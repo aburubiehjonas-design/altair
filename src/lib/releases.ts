@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.319.0",
+    version: "0.320.0",
     date: "2026-12-11",
     title: "HACCP : refroidissement rapide tracé, avec la courbe",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
       { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
       { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
+    ],
+  },
+  {
+    version: "0.319.0",
+    date: "2026-12-11",
+    title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
+    highlights: [
+      { text: "Les étiquettes DLC reviennent dans le HACCP : touchez le produit (préparation, produit entamé ou plat témoin), vérifiez la DLC, le préparateur et les allergènes déjà remplis, puis Imprimer.", href: "/haccp/etiquettes" },
+      { text: "Le préparateur est imprimé sur l'étiquette : l'équipe du planning du jour est proposée en premier, et la tablette se souvient du dernier choisi." },
+      { text: "Avec une Brother QL-820NWB ou QL-1110NWB et l'application gratuite Brother Smooth Print, l'étiquette part en un geste (réglage « Imprimante » sur l'écran). Sinon, le PDF au format du rouleau s'imprime par AirPrint comme avant." },
     ],
   },
   {

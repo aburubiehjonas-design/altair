@@ -18,6 +18,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/refroidissement", label: "Refroidissement rapide", hint: "Courbe mesurée, zone de danger quittée en combien de temps." },
     { href: "/haccp/temperatures-produit", label: "Températures produit", hint: "Cuisson, remise en température, contrôle à cœur." },
     { href: "/haccp/tracabilite", label: "Traçabilité", hint: "Lots, dates limites, origine des produits." },
+    { href: "/haccp/etiquettes", label: "Étiquettes DLC", hint: "Imprimer les étiquettes DLC, préparateur et allergènes." },
     { href: "/haccp/nuisibles", label: "Nuisibles", hint: "Passages du prestataire et constats." },
     { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
   ] },
@@ -29,6 +30,7 @@ export const HACCP_REGISTER_GROUPS = [
   ] },
   { title: "Réglages", items: [
     { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs et plages de température." },
+    { href: "/haccp/etiquettes/conservation", label: "Durées de conservation", hint: "J+n des préparations et des produits entamés." },
     { href: "/haccp/sondes", label: "Sondes", hint: "Sondes de température connectées." },
     { href: "/haccp/appareils", label: "Tablettes et téléphones", hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP." },
   ] },

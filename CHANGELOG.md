@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.319.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+## [0.320.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
 
 ### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
 - **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
@@ -8,7 +8,15 @@
 - **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
 - **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
 - **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
-- Migration `0184_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+- Migration `0185_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
+
+### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)
+- **Étiquettes DLC de retour dans le HACCP** (retirées des menus en v0.197, pages gardées) : tuile « Étiquettes DLC » sur l'accueil HACCP (ordinateur, tablette, téléphone), entrées « Étiquettes DLC » et « Durées de conservation » dans Registres et réglages.
+- **Écran en tuiles** (`/haccp/etiquettes`) : Préparations (fiches techniques), Produits entamés (base produit), Plat témoin ; recherche ; produits imprimés récemment sur l'appareil en premier ; pastille J+n ou « Durée à indiquer ». Un toucher ouvre « Vérifier et imprimer » : DLC en gros (jour de la semaine), préparateur, allergènes et traces, nombre d'étiquettes, format ; dates, DLC d'origine, lot fournisseur et quantité repliés dans « Plus d'options ». « Autre produit / plat » pour ce qui n'est pas dans la base.
+- **Préparateur** : `kitchen_labels.prepared_by` (migration `0184_etiquettes_preparateur`), imprimé « Préparé par Max F. » (aussi sur la petite 62 × 29). Salariés actifs de l'établissement, ceux du planning du jour en premier (`labelPreparers`), le dernier choisi mémorisé sur l'appareil ; sur la tablette HACCP partagée, le préparateur est obligatoire (sinon « Tablette HACCP » serait imprimé).
+- **Impression directe Brother** (réglage « Imprimante de cet appareil », gardé dans le navigateur) : « Brother en direct » ouvre l'application gratuite Brother Smooth Print (`brotherwebprint://print`, `src/lib/haccp/brother.ts`) qui télécharge le PDF par un lien signé de 10 minutes (`src/lib/haccp/print-link.ts`, route `/api/haccp/etiquettes/brother/<jeton>/etiquette.pdf`, organisation et étiquettes fixées par le jeton, étiquette annulée jamais servie). « Par le PDF » (défaut) garde l'AirPrint. Rouleau prédécoupé ou continu, format par défaut. Réimpressions par le même réglage. Registre des intégrations mis à jour (jamais essayé sur une vraie imprimante, K-394).
+- Tests `etiqueteuse-brother` (jeton, rouleaux, URL) et `etiquettes-repas` (préparateur, équipe du jour, jeton d'une autre organisation refusé).
 
 ## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
 

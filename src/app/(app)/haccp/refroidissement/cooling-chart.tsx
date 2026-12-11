@@ -3,7 +3,7 @@ import { fmtTime } from "@/lib/haccp/format";
 import { degText } from "@/lib/haccp/cooling-text";
 
 /**
- * Courbe de refroidissement mesurée (v0.319) : chaque point est une mesure réelle (heure serveur), reliés par une ligne.
+ * Courbe de refroidissement mesurée (v0.320) : chaque point est une mesure réelle (heure serveur), reliés par une ligne.
  * Bande de la zone de danger (cible → 63 °C), ligne du délai (2 h par défaut). Aucun point inventé entre deux mesures.
  * Les nombres servent seulement au dessin (pixels), jamais à un calcul de conformité : celui-ci est fait par le serveur.
  */

@@ -1,5 +1,5 @@
 /**
- * Refroidissement rapide (v0.319) : courbe mesurée, sortie de la zone de danger, conformité.
+ * Refroidissement rapide (v0.320) : courbe mesurée, sortie de la zone de danger, conformité.
  * Fonctions pures, sans base de données. Températures en Decimal (jamais de flottant).
  *
  * Règle de référence (arrêté du 21 décembre 2009, annexe IV, et GBPH restaurateur) : un plat cuisiné refroidi passe de

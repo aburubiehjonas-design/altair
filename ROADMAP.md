@@ -1,6 +1,7 @@
 # Feuille de route
 
-**11/12/2026 (v0.319)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.
+**11/12/2026 (v0.320)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.
+**11/12/2026 (v0.319)** : HACCP, étiqueteuse DLC en tuiles (produit, vérifier, imprimer), préparateur sur l'étiquette, impression directe Brother (Smooth Print).
 **11/12/2026 (v0.318)** : planning, repos hebdomadaire en favori et prérempli selon les disponibilités ; shift « repas sur place compris ».
 **11/12/2026 (v0.317)** : « / » avec une session périmée ouvre le site public ; lien de retour au site sur la connexion.
 **10/12/2026 (v0.316)** : site public, `robots.txt` autorise le plan du site et les fichiers d'affichage.

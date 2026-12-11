@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Snowflake } from "lucide-react";
+import { ClipboardList, Flame, Snowflake, Tag } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -17,6 +17,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
   const more = [
+    { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
     { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
   ];
