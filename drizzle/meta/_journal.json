@@ -1317,6 +1317,13 @@
       "when": 1797005919989,
       "tag": "0187_refroidissement_rapide",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797008844656,
+      "tag": "0188_autorisations_travail",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 # Feuille de route
 
+**11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
 **11/12/2026 (v0.325)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.
 **11/12/2026 (v0.324)** : site public, chargement allégé (préchargement à l'intention, cache des images), apparence identique.
 **11/12/2026 (v0.323)** : export du mois avec la signature du salarié (colonne + page de preuve) ; e-mails d'équipe envoyés par la boîte ALTAIR, au nom du restaurant, tant que Gmail n'est pas relié (limite par heure et par jour).

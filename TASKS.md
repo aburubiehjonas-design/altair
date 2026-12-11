@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH : bloc « Autorisation de travail » dans Nouveau salarié / fiche (liste officielle avec recherche, plusieurs documents, alerte « non reçue ») (v0.326).
 - [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.325).
 - [x] Site public : préchargement des liens à l'intention, cache des images, animations en pause hors écran (v0.324).
 - [x] Export du mois : colonne « Signature salarié » et page « Signatures des salariés » (preuve des présences signées) (v0.323).
