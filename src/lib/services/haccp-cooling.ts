@@ -1,0 +1,249 @@
+/**
+ * HACCP : refroidissement rapide tracé (v0.325).
+ * - Méthodes par établissement (cellule, bain glacé, paliers…) avec volume conseillé, T° cible (≤ 10 °C), délai (≤ 2 h), rappel de mesure.
+ * - Un refroidissement = une ligne de product_temperatures (kind « refroidissement ») + ses points intermédiaires
+ *   (product_temperature_points, ajout seul, annulation motivée). Heures posées par le serveur, auteur de chaque point.
+ * - À la fin, le serveur calcule la sortie de zone de danger (première mesure sous la cible) et la conformité ; un écart exige
+ *   l'action corrective (contrainte en base).
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { HaccpError } from "@/lib/haccp/errors";
+import { parseTemperature } from "@/lib/haccp/rules";
+import { COOLING_LIMIT, COOLING_METHODS, analyseCooling, coolingMethodLabel, validateCoolingSettings, type CoolingMethodKind, type CurvePoint } from "@/lib/haccp/cooling";
+import { toDecimal, type Period } from "@/lib/finance";
+import { writeAudit } from "./audit";
+import { requireEstablishment } from "./scope";
+
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
+const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
+const temp = (raw: string) => { try { return parseTemperature(raw); } catch (e) { throw new HaccpError((e as Error).message); } };
+const M = schema.coolingMethods, P = schema.productTemperatures, PT = schema.productTemperaturePoints;
+const methodCodes = COOLING_METHODS.map((m) => m.code) as [CoolingMethodKind, ...CoolingMethodKind[]];
+
+/** Quantité en kg (« 4,5 », « 12 ») : chaîne décimale positive, jamais de flottant. */
+function parseKg(raw: string | null | undefined): string | null {
+  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".").replace(/kg$/i, "");
+  if (!v) return null;
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) throw new HaccpError(`Quantité illisible : « ${raw} » (en kg, ex. 4,5).`);
+  const d = toDecimal(v);
+  if (d.lte(0)) throw new HaccpError("La quantité doit être positive.");
+  return d.toFixed(2);
+}
+const optInt = (raw: string | number | null | undefined) => {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) throw new HaccpError("Nombre de minutes invalide.");
+  return n;
+};
+
+/* ──────────────── Méthodes (réglages) ──────────────── */
+
+export const coolingMethodSchema = z.object({
+  id: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Méthode introuvable"),
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  name: z.string().trim().min(2, "Nom obligatoire (ex. Cellule cuisine, Bain glacé plonge)").max(80),
+  method: z.enum(methodCodes, { message: "Type de méthode invalide" }),
+  equipmentId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Équipement invalide"),
+  maxQuantityKg: z.string().optional().nullable(),
+  container: optText(80),
+  targetTemp: z.string().optional().nullable(),
+  maxMinutes: z.union([z.string(), z.number()]).optional().nullable(),
+  checkEveryMinutes: z.union([z.string(), z.number()]).optional().nullable(),
+  steps: optText(600),
+});
+
+export async function listCoolingMethods(ctx: AccessContext, establishmentId: string, opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.select({ method: M, equipmentName: schema.equipment.name }).from(M).leftJoin(schema.equipment, eq(schema.equipment.id, M.equipmentId))
+    .where(and(eq(M.organizationId, ctx.organizationId), eq(M.establishmentId, establishmentId), opts.includeArchived ? undefined : isNull(M.archivedAt)))
+    .orderBy(asc(M.position), asc(M.name));
+}
+
+/** Crée ou modifie une méthode (réglage, pas un registre : modifiable, chaque changement est tracé). */
+export async function saveCoolingMethod(ctx: AccessContext, input: z.input<typeof coolingMethodSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const d = coolingMethodSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const target = d.targetTemp?.trim() ? temp(d.targetTemp) : COOLING_LIMIT.targetTemp;
+  const maxMinutes = optInt(d.maxMinutes) ?? COOLING_LIMIT.maxMinutes;
+  const every = optInt(d.checkEveryMinutes);
+  const bad = validateCoolingSettings(target, maxMinutes, every);
+  if (bad) throw new HaccpError(bad);
+  if (d.equipmentId) {
+    const [e] = await dbx.select({ id: schema.equipment.id }).from(schema.equipment)
+      .where(and(eq(schema.equipment.id, d.equipmentId), eq(schema.equipment.organizationId, ctx.organizationId), eq(schema.equipment.establishmentId, d.establishmentId)));
+    if (!e) throw new HaccpError("Équipement introuvable dans cet établissement.");
+  }
+  const values = { name: d.name, method: d.method, equipmentId: d.equipmentId, maxQuantityKg: parseKg(d.maxQuantityKg), container: d.container,
+    targetTemp: target, maxMinutes, checkEveryMinutes: every, steps: d.steps };
+  return dbx.transaction(async (tx) => {
+    if (d.id) {
+      const [before] = await tx.select().from(M).where(and(eq(M.id, d.id), eq(M.organizationId, ctx.organizationId), eq(M.establishmentId, d.establishmentId)));
+      if (!before) throw new HaccpError("Méthode introuvable.");
+      const [row] = await tx.update(M).set(values).where(eq(M.id, d.id)).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling_method.update", entityType: "cooling_method", entityId: d.id, before, after: row });
+      return row!;
+    }
+    const [row] = await tx.insert(M).values({ organizationId: ctx.organizationId, establishmentId: d.establishmentId, ...values, createdBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling_method.create", entityType: "cooling_method", entityId: row!.id, after: row });
+    return row!;
+  });
+}
+
+export async function archiveCoolingMethod(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  if (!isUuid(id)) throw new HaccpError("Méthode introuvable.");
+  const [before] = await dbx.select().from(M).where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  if (!before) throw new HaccpError("Méthode introuvable.");
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(M).set({ archivedAt: archived ? new Date() : null }).where(eq(M.id, id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "cooling_method.archive" : "cooling_method.restore", entityType: "cooling_method", entityId: id, before, after: row });
+  });
+}
+
+/* ──────────────── Refroidissements ──────────────── */
+
+export const coolingStartSchema = z.object({
+  establishmentId: z.string().uuid("Établissement obligatoire"),
+  productLabel: z.string().trim().min(1, "Produit obligatoire").max(160),
+  methodId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Méthode introuvable"),
+  /** Sans méthode réglée : le type choisi sur l'écran (cellule, bain glacé, paliers, autre). */
+  method: z.enum(methodCodes).optional().nullable(),
+  quantityKg: z.string().optional().nullable(),
+  container: optText(80),
+  temperature: z.string(),
+  comment: optText(500),
+});
+
+/** Démarre un refroidissement : mesure de départ (heure serveur), méthode et quantité, seuils figés pour ce refroidissement. */
+export async function startCooling(ctx: AccessContext, input: z.input<typeof coolingStartSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const d = coolingStartSchema.parse(input);
+  await requireEstablishment(ctx, d.establishmentId, dbx);
+  const t = temp(d.temperature);
+  let m: typeof M.$inferSelect | undefined;
+  if (d.methodId) {
+    [m] = await dbx.select().from(M).where(and(eq(M.id, d.methodId), eq(M.organizationId, ctx.organizationId), eq(M.establishmentId, d.establishmentId), isNull(M.archivedAt)));
+    if (!m) throw new HaccpError("Méthode introuvable ou archivée.");
+  }
+  const kind = m?.method ?? d.method ?? null;
+  const qty = parseKg(d.quantityKg);
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(P).values({
+      organizationId: ctx.organizationId, establishmentId: d.establishmentId, kind: "refroidissement", productLabel: d.productLabel, startTemp: t, status: "en_cours",
+      coolingMethodId: m?.id ?? null, coolingMethod: kind, coolingMethodName: m?.name ?? (kind ? coolingMethodLabel(kind) : null),
+      quantityKg: qty, container: d.container ?? m?.container ?? null,
+      targetTemp: m?.targetTemp ?? COOLING_LIMIT.targetTemp, maxMinutes: m?.maxMinutes ?? COOLING_LIMIT.maxMinutes,
+      comment: d.comment, recordedBy: ctx.userId,
+    }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling.start", entityType: "product_temperature", entityId: row!.id, after: row });
+    const warn = m?.maxQuantityKg && qty && toDecimal(qty).gt(toDecimal(m.maxQuantityKg)) ? `Quantité au-dessus du conseillé pour ${m.name} (${m.maxQuantityKg.replace(".", ",")} kg) : répartissez si possible.` : null;
+    return { ...row!, warning: warn };
+  });
+}
+
+async function loadRunning(ctx: AccessContext, id: string, dbx: DB) {
+  if (!isUuid(id)) throw new HaccpError("Refroidissement introuvable.");
+  const [r] = await dbx.select().from(P).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId), eq(P.kind, "refroidissement")));
+  if (!r) throw new HaccpError("Refroidissement introuvable.");
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce refroidissement est déjà terminé ou annulé.");
+  return r;
+}
+
+/** Ajoute un point intermédiaire (heure serveur). */
+export async function addCoolingPoint(ctx: AccessContext, input: { id: string; temperature: string; note?: string | null }, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const r = await loadRunning(ctx, input.id, dbx);
+  const t = temp(input.temperature);
+  const note = input.note?.trim().slice(0, 160) || null;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(PT).values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, productTemperatureId: r.id, measuredAt: now, temperature: t, note, recordedBy: ctx.userId }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling.point", entityType: "product_temperature", entityId: r.id, after: row });
+    return row!;
+  });
+}
+
+async function pointsOf(organizationId: string, ids: string[], dbx: DB) {
+  if (!ids.length) return new Map<string, { point: typeof PT.$inferSelect; by: string }[]>();
+  const rows = await dbx.select({ point: PT, by: schema.users.displayName }).from(PT).innerJoin(schema.users, eq(schema.users.id, PT.recordedBy))
+    .where(and(eq(PT.organizationId, organizationId), inArray(PT.productTemperatureId, ids))).orderBy(asc(PT.measuredAt));
+  const out = new Map<string, typeof rows>();
+  for (const r of rows) out.set(r.point.productTemperatureId, [...(out.get(r.point.productTemperatureId) ?? []), r]);
+  return out;
+}
+
+/** Courbe mesurée (points annulés exclus). */
+export function curveOf(r: typeof P.$inferSelect, points: { point: typeof PT.$inferSelect; by?: string }[], startBy?: string | null, endBy?: string | null): CurvePoint[] {
+  return [
+    { at: new Date(r.startAt), temp: r.startTemp, kind: "debut" as const, by: startBy ?? null },
+    ...points.filter((p) => !p.point.cancelledAt).map((p) => ({ at: new Date(p.point.measuredAt), temp: p.point.temperature, kind: "point" as const, note: p.point.note, by: p.by ?? null })),
+    ...(r.endAt && r.endTemp ? [{ at: new Date(r.endAt), temp: r.endTemp, kind: "fin" as const, by: endBy ?? null }] : []),
+  ];
+}
+
+/** Termine : mesure de fin, sortie de zone de danger et conformité calculées par le serveur ; action corrective si écart. */
+export async function finishCooling(ctx: AccessContext, input: { id: string; temperature: string; correctiveAction?: string | null; comment?: string | null }, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  const r = await loadRunning(ctx, input.id, dbx);
+  const t = temp(input.temperature);
+  const pts = (await pointsOf(ctx.organizationId, [r.id], dbx)).get(r.id) ?? [];
+  const curve = [...curveOf(r, pts), { at: now, temp: t, kind: "fin" as const }];
+  const a = analyseCooling(curve, { targetTemp: r.targetTemp, maxMinutes: r.maxMinutes, finished: true });
+  const action = input.correctiveAction?.trim() || null;
+  if (!a.conform && !action) throw new HaccpError(`Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`);
+  const comment = [r.comment, input.comment?.trim()].filter(Boolean).join(" · ") || null;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx.update(P).set({ endAt: now, endTemp: t, status: "termine", conform: a.conform, correctiveAction: a.conform ? null : action, completedBy: ctx.userId, comment,
+      dangerExitAt: a.dangerExitAt, dangerMinutes: a.dangerMinutes }).where(eq(P.id, r.id)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling.finish", entityType: "product_temperature", entityId: r.id, before: r, after: row });
+    return { ...row!, minutes: a.elapsedMinutes, problems: a.problems, remarks: a.remarks };
+  });
+}
+
+/** Annule un point mal saisi (motif obligatoire, il reste visible barré). */
+export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  const why = reason.trim();
+  if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
+  if (!isUuid(pointId)) throw new HaccpError("Mesure introuvable.");
+  const [p] = await dbx.select().from(PT).where(and(eq(PT.id, pointId), eq(PT.organizationId, ctx.organizationId)));
+  if (!p) throw new HaccpError("Mesure introuvable.");
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  if (p.cancelledAt) throw new HaccpError("Cette mesure est déjà annulée.");
+  const [parent] = await dbx.select({ status: P.status }).from(P).where(eq(P.id, p.productTemperatureId));
+  if (parent?.status !== "en_cours") throw new HaccpError("Refroidissement terminé : annulez le refroidissement entier avec un motif.");
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.update(PT).set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) }).where(eq(PT.id, pointId)).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cooling.point_cancel", entityType: "product_temperature", entityId: p.productTemperatureId, before: p, after: row });
+  });
+}
+
+export type CoolingRow = Awaited<ReturnType<typeof listCoolings>>[number];
+
+/** Refroidissements d'une période (ou en cours), avec leurs points et l'auteur de chaque mesure. */
+export async function listCoolings(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean; id?: string; limit?: number } = {}, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const ender = sql<string | null>`(SELECT display_name FROM users WHERE users.id = ${P.completedBy})`;
+  const rows = await dbx.select({ row: P, establishmentName: schema.establishments.name, by: schema.users.displayName, endBy: ender }).from(P)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
+    .innerJoin(schema.users, eq(schema.users.id, P.recordedBy))
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), eq(P.kind, "refroidissement"),
+      opts.id ? (isUuid(opts.id) ? eq(P.id, opts.id) : sql`false`)
+        : opts.inProgressOnly ? and(eq(P.status, "en_cours"), isNull(P.cancelledAt)) : sql`${dayOf(P.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
+    .orderBy(desc(P.startAt)).limit(opts.limit ?? 2000);
+  const pts = await pointsOf(ctx.organizationId, rows.map((r) => r.row.id), dbx);
+  return rows.map((r) => {
+    const points = pts.get(r.row.id) ?? [];
+    const curve = curveOf(r.row, points, r.by, r.endBy);
+    return { ...r, points, curve };
+  });
+}

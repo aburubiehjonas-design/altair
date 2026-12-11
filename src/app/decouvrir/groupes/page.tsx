@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { Browser, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "ALTAIR pour les groupes de restauration", description: "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par établissement, journal d'audit, HACCP, planning et achats suivis site par site.", alternates: { canonical: "/decouvrir/groupes" } };
 
@@ -26,7 +26,7 @@ const SOON: [string, string][] = [
 ];
 
 export default async function GroupsPage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   const admin = moduleBySlug("multi-etablissements")!;
   return (
     <>

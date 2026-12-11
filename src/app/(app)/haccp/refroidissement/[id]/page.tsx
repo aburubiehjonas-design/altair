@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { listCoolings, listCoolingMethods } from "@/lib/services/haccp-cooling";
+import { analyseCooling, formatMinutes } from "@/lib/haccp/cooling";
+import { coolingSummaryText, dangerExitText, degText } from "@/lib/haccp/cooling-text";
+import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "../../../scope-data";
+import { fmtDateTime, fmtTime } from "../../ui";
+import { CoolingChart } from "../cooling-chart";
+
+export const metadata: Metadata = { title: "Refroidissement rapide : détail" };
+
+/** Fiche d'un refroidissement : la courbe mesurée, chaque point avec son heure et son auteur, la réponse « zone de danger quittée en… ». */
+export default async function CoolingDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("haccp.view");
+  const { id } = await params;
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const [r] = scope.establishments.length ? await listCoolings(s.ctx, scope.establishments.map((e) => e.id), { from: "2000-01-01", to: "2100-01-01" }, { id }) : [];
+  if (!r) notFound();
+  const p = r.row;
+  const method = p.coolingMethodId ? (await listCoolingMethods(s.ctx, p.establishmentId, { includeArchived: true })).find((m) => m.method.id === p.coolingMethodId)?.method : undefined;
+  const a = analyseCooling(r.curve, { targetTemp: p.targetTemp, maxMinutes: p.maxMinutes, checkEveryMinutes: method?.checkEveryMinutes, finished: p.status === "termine", now: new Date() });
+  const ender = r.endBy ?? r.by;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR HACCP · Refroidissement rapide" title={p.productLabel}
+        description={`${coolingSummaryText(p)} · démarré le ${fmtDateTime(p.startAt)} par ${r.by} · ${r.establishmentName}`}
+        actions={<Link href={`/haccp/refroidissement?e=${p.establishmentId}`} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Retour au registre</Link>} />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <Card className="min-w-0">
+          <CardTitle hint="mesures réelles, heures du serveur">Courbe de refroidissement</CardTitle>
+          <CoolingChart curve={r.curve} targetTemp={p.targetTemp ?? "10"} maxMinutes={p.maxMinutes ?? 120} nowMinutes={p.status === "en_cours" ? a.elapsedMinutes : null} label={`Courbe de refroidissement de ${p.productLabel}`} />
+          <div className="mt-4 overflow-x-auto">
+            <table className={tableClass} data-testid="cooling-points">
+              <caption className="sr-only">Mesures du refroidissement</caption>
+              <thead><tr><th>Heure</th><th className="text-right">T°</th><th className="text-right">Depuis le départ</th><th>Étape</th><th>Par</th></tr></thead>
+              <tbody>
+                <tr><td className="num">{fmtTime(p.startAt)}</td><td className="num text-right">{p.startTemp.replace(".", ",")} °C</td><td className="num text-right">0 min</td><td>Départ</td><td className="text-xs">{r.by}</td></tr>
+                {r.points.map(({ point: x, by }) => (
+                  <tr key={x.id} className={x.cancelledAt ? "opacity-50" : undefined}>
+                    <td className="num">{fmtTime(x.measuredAt)}</td><td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
+                    <td className="num text-right">{formatMinutes(Math.round((new Date(x.measuredAt).getTime() - new Date(p.startAt).getTime()) / 60_000))}</td>
+                    <td>{x.note ?? "Point intermédiaire"}{x.cancelledAt && <span className="block text-[11px]"><Badge>annulée</Badge> {x.cancelReason}</span>}</td><td className="text-xs">{by}</td>
+                  </tr>
+                ))}
+                {p.endAt && p.endTemp && <tr><td className="num">{fmtTime(p.endAt)}</td><td className="num text-right">{p.endTemp.replace(".", ",")} °C</td>
+                  <td className="num text-right">{formatMinutes(Math.round((new Date(p.endAt).getTime() - new Date(p.startAt).getTime()) / 60_000))}</td><td>Fin</td><td className="text-xs">{ender}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <Card className="min-w-0 xl:self-start">
+          <CardTitle>Réponse au contrôle</CardTitle>
+          <dl className="space-y-3 text-sm">
+            <div><dt className="text-xs text-muted">En combien de temps le produit a quitté la zone de danger ?</dt><dd className="mt-0.5 text-base font-semibold" data-testid="cooling-answer">{dangerExitText(p.status === "en_cours" ? { ...p, dangerExitAt: a.dangerExitAt, dangerMinutes: a.dangerMinutes } : p)}</dd></div>
+            <div><dt className="text-xs text-muted">Règle appliquée</dt><dd>moins de {degText(p.targetTemp ?? "10")} °C en {formatMinutes(p.maxMinutes ?? 120)} au plus</dd></div>
+            <div><dt className="text-xs text-muted">Résultat</dt><dd>{p.cancelledAt ? <><Badge>annulé</Badge> {p.cancelReason}</> : p.conform === null ? <Badge>en cours</Badge> : p.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
+              {a.problems.length > 0 && <p className="mt-1 text-xs text-danger">{a.problems.join(" · ")}</p>}
+              {p.correctiveAction && <p className="mt-1 text-xs">Action corrective : {p.correctiveAction}</p>}</dd></div>
+            {a.remarks.length > 0 && <div><dt className="text-xs text-muted">Remarques</dt><dd className="text-xs">{a.remarks.join(" · ")}</dd></div>}
+            {p.comment && <div><dt className="text-xs text-muted">Commentaire</dt><dd>{p.comment}</dd></div>}
+            <p className="border-t border-border pt-3 text-[11px] leading-relaxed text-muted">Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.</p>
+          </dl>
+        </Card>
+      </div>
+    </>
+  );
+}

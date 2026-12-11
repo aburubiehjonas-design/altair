@@ -2,7 +2,7 @@
 import { requestMeta } from "@/lib/auth/session";
 import { countRecent, recordFailure } from "@/lib/services/auth";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
-import { publicHaccpShareView, shareScopeOf, type HaccpShareCount } from "@/lib/services/haccp-inspector-share";
+import { publicHaccpShareView, shareScopeOf, type HaccpCoolingSummary, type HaccpShareCount } from "@/lib/services/haccp-inspector-share";
 import { todayParis } from "@/lib/web/scope";
 
 /** Jetons invalides tolérés par adresse IP sur 15 minutes avant blocage (choix ALTAIR). */
@@ -11,7 +11,7 @@ const MAX_BAD_TOKENS = 10;
 export type ShareInfo = { kind: "conformite"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string;
   documents: { title: string; category: string; expiresOn: string | null }[]; generated: string[] }
   | { kind: "haccp"; establishment: string; label: string | null; createdByName: string; expiresAt: string; from: string; to: string;
-    counts: HaccpShareCount[]; corrective: { total: number; open: number } };
+    counts: HaccpShareCount[]; cooling: HaccpCoolingSummary; corrective: { total: number; open: number } };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
   const { ip } = await requestMeta();

@@ -1,10 +1,48 @@
 # Journal des modifications
 
-## [0.324.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
+## [0.328.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
 
 ### Ajouté (Jonas, 11/12/2026 : « Dans Relevés de température, je souhaite une case aussi pour les sondes […] automatique quand je mettrais les sondes connectées, mais toujours la possibilité de choisir manuellement »)
 - `/haccp/releves` : sur chaque équipement, choix « Sonde connectée » / « Manuel » (`RoundForm`, `role="radiogroup"`). Sonde active reliée et non muette : « Sonde connectée » par défaut, dernière mesure reçue affichée (valeur telle qu'envoyée, « Donnée manquante » si aucune), rien n'est saisi ni envoyé pour cet équipement (la sonde enregistre elle-même ses relevés). Sonde muette : « Manuel » par défaut avec un avertissement. Sans sonde : l'option explique comment en relier une (lien vers Sondes pour `haccp.manage`). « Manuel » reste toujours possible et fonctionne comme avant (hors plage, action corrective, hors ligne).
 - Étape e2e « HACCP sur téléphone » : vérifie le choix et le message sans sonde. Aucune migration.
+
+## [0.327.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+
+### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
+- **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0189_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
+- **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
+- Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
+- Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
+## [0.326.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+
+### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
+- Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
+- Liste `WORK_PERMIT_TYPES` (`src/lib/team/work-permits.ts`, 43 intitulés) d'après l'article R. 5221-3 du Code du travail et la fiche Service-Public F2734 (vérifiées le 11/12/2026), plus les intitulés anciens encore présentés (« Compétences et talents », « Étudiant Algérien »).
+- Colonne `employees.work_permits` (jsonb, migration `0188_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
+- Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
+- Tests `work-permits` (unitaires) et `team` (intégration).
+
+## [0.325.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+
+### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
+- **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
+- **Règle** (`src/lib/haccp/cooling.ts`) : sortie de zone de danger = première MESURE sous la cible, sans interpolation ; non conforme si fin ≥ cible, sortie au-delà du délai ou jamais mesuré sous la cible ; départ sous 63 °C et mesures trop espacées notés en remarque. Le refroidissement en deux mesures de « Températures produit » passe par la même analyse (`finishProductTemperature` → `finishCooling`).
+- **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
+- **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
+- **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
+- Migration `0187_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+
+## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
+
+### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)
+- **Préchargements** : les liens du site passent par `SiteLink` (`src/components/site/link.tsx`). Le menu et le pied de page faisaient précharger 26 pages à chaque visite, soit 26 rendus serveur ; la page n'est plus préchargée qu'au survol, au focus ou au doigt posé. Accueil : 65 requêtes → 31.
+- **Images et logos** (`/site/`, `/brand/`) : gardés un jour par le navigateur (`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`) au lieu de `max-age=0`.
+- **Inscriptions ouvertes ?** : réponse gardée 20 s en mémoire pour les boutons du site (`src/lib/site/signup.ts`) au lieu de deux requêtes en base par page. Le formulaire d'inscription vérifie toujours en direct.
+- **Animations en boucle** : en pause quand leur section est hors de l'écran (`data-rest`, posé par `SiteMotion`).
+- Mesuré sur un build de production, 10 captures pleine page avant/après : 0 pixel différent. Fluidité du défilement inchangée dans la mesure (elle dépend des effets de lumière eux-mêmes ; `will-change` essayé puis retiré, il la dégradait). Aucune migration, aucune dépendance.
 
 ## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
 

@@ -4,6 +4,7 @@
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
 import { canonicalNationality } from "@/lib/team/nationalities";
+import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,9 +29,9 @@ const HR_SENSITIVE_REFUSED = "Votre rôle ne permet pas de saisir le titre de s�
 const HR_SENSITIVE_FIELDS = ["workPermitType", "workPermitNumber", "workPermitExpiry", "medicalVisitDate", "medicalVisitNextDue"] as const;
 type HrSensitive = Record<(typeof HR_SENSITIVE_FIELDS)[number], string | null>;
 const hideHrSensitive = <T extends HrSensitive>(ctx: AccessContext, e: T): T =>
-  hasPermission(ctx, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])) };
+  hasPermission(ctx, "team.sensitive") ? e : { ...e, ...Object.fromEntries(HR_SENSITIVE_FIELDS.map((k) => [k, null])), ...("workPermits" in e ? { workPermits: [] } : {}) };
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
-  Object.fromEntries(Object.entries(fields).filter(([k]) => !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k))) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
+  Object.fromEntries(Object.entries(fields).filter(([k]) => k !== "workPermits" && !(HR_SENSITIVE_FIELDS as readonly string[]).includes(k))) as Omit<T, (typeof HR_SENSITIVE_FIELDS)[number]>;
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -65,6 +66,11 @@ export const employeeSchema = z.object({
   workPermitType: optText(80),
   workPermitNumber: optText(40),
   workPermitExpiry: optDate,
+  /**
+   * v0.326 : autorisations de travail (plusieurs). Non transmis = inchangé. Transmis : remplace la liste, et les trois champs
+   * ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`).
+   */
+  workPermits: workPermitsSchema.optional(),
   email: z.string().trim().max(160).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "E-mail invalide"),
   phone: optText(30),
   addressLine: optText(160),
@@ -139,6 +145,12 @@ async function loadEmployee(ctx: AccessContext, id: string, dbx: DB) {
   return e;
 }
 
+/** Liste d'autorisations transmise : elle est enregistrée et les anciens champs (type, n°, fin de validité) en sont déduits. */
+function withWorkPermits<T extends { workPermits?: z.output<typeof workPermitsSchema> }>(fields: T) {
+  const { workPermits, ...rest } = fields;
+  return workPermits === undefined ? rest : { ...rest, workPermits, ...legacyWorkPermitFields(workPermits) };
+}
+
 export async function createEmployee(ctx: AccessContext, input: EmployeeInput & { contract?: ContractInput }, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const data = employeeSchema.parse(input);
@@ -146,9 +158,10 @@ export async function createEmployee(ctx: AccessContext, input: EmployeeInput & 
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if ((data.socialSecurity || data.iban) && !hasPermission(ctx, "team.sensitive")) throw new TeamError("Votre rôle ne permet pas de saisir le NIR ou l'IBAN.");
   if (data.medicalVisitNextDue !== undefined && !hasPermission(ctx, "team.sensitive")) throw new TeamError(NEXT_DUE_REFUSED);
-  if (!hasPermission(ctx, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate)) throw new TeamError(HR_SENSITIVE_REFUSED);
+  if (!hasPermission(ctx, "team.sensitive") && (data.workPermitType || data.workPermitNumber || data.workPermitExpiry || data.medicalVisitDate || data.workPermits?.length)) throw new TeamError(HR_SENSITIVE_REFUSED);
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
-  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...fields } = data;
+  const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...rawFields } = data;
+  const fields = withWorkPermits(rawFields);
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + ctx.organizationId}))`);
     const [m] = await tx.select({ n: max(schema.employees.registryNumber) }).from(schema.employees).where(eq(schema.employees.organizationId, ctx.organizationId));
@@ -175,7 +188,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   const nir = sealSensitive("nir", data.socialSecurity), iban = sealSensitive("iban", data.iban);
   const { socialSecurity: _s, iban: _i, medicalVisitNextDue: nextDue, ...all } = data;
   // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
-  const fields = sensitive ? all : withoutHrSensitive(all);
+  const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.employees).set({
       ...fields, lastName: fields.lastName ?? fields.birthName, updatedAt: new Date(),

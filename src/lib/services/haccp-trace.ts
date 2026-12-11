@@ -3,7 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -13,6 +13,7 @@ import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
 import { sniffMime } from "./employee-space";
 import { writeAudit } from "./audit";
+import { finishCooling } from "./haccp-cooling";
 import { requireEstablishment } from "./scope";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -263,6 +264,8 @@ export async function finishProductTemperature(ctx: AccessContext, input: { id: 
   if (!r) throw new HaccpError("Contrôle introuvable.");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.status !== "en_cours" || r.cancelledAt) throw new HaccpError("Ce contrôle est déjà terminé.");
+  // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
+  if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
   const t = temp(input.temperature);
   const minutes = Math.round((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
   const check = productTempCheck(r.kind as ProductTempKind, r.startTemp, t, minutes);
@@ -277,7 +280,7 @@ export async function finishProductTemperature(ctx: AccessContext, input: { id: 
   });
 }
 
-export async function listProductTemperatures(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean; limit?: number } = {}, dbx: DB = defaultDb) {
+export async function listProductTemperatures(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean; limit?: number; excludeKind?: ProductTempKind } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!establishmentIds.length) return [];
   await scopeAll(ctx, establishmentIds, dbx);
@@ -285,7 +288,7 @@ export async function listProductTemperatures(ctx: AccessContext, establishmentI
   return dbx.select({ row: p, establishmentName: schema.establishments.name, by: schema.users.displayName }).from(p)
     .innerJoin(schema.establishments, eq(schema.establishments.id, p.establishmentId))
     .innerJoin(schema.users, eq(schema.users.id, p.recordedBy))
-    .where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds),
+    .where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
       opts.inProgressOnly ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt)) : sql`${dayOf(p.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`))
     .orderBy(desc(p.startAt)).limit(opts.limit ?? 2000);
 }
@@ -322,8 +325,11 @@ export async function traceStats(ctx: AccessContext, establishmentId: string, no
   const [ts] = await dbx.select({ last: sql<Date | null>`max(${t.takenAt})`, total: sql<number>`count(*)::int` }).from(t).where(and(eq(t.establishmentId, establishmentId), isNull(t.cancelledAt)));
   const [ps] = await dbx.select({ last: sql<Date | null>`max(${p.startAt})`, total: sql<number>`count(*)::int`,
     nc: sql<number>`count(*) filter (where ${p.conform} = false and ${p.startAt} >= ${since})::int`,
-    inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours')::int` }).from(p).where(and(eq(p.establishmentId, establishmentId), isNull(p.cancelledAt)));
+    inProgress: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} <> 'refroidissement')::int`,
+    cooling: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement')::int`,
+    coolingLate: sql<number>`count(*) filter (where ${p.status} = 'en_cours' and ${p.kind} = 'refroidissement' and ${p.startAt} < ${now.toISOString()}::timestamptz - make_interval(mins => coalesce(${p.maxMinutes}, 120)))::int` }).from(p).where(and(eq(p.establishmentId, establishmentId), isNull(p.cancelledAt)));
   const d = (v: Date | string | null) => (v ? new Date(v) : null);
   const tl = d(ts!.last), pl = d(ps!.last);
-  return { traces: { last: tl, total: Number(ts!.total), freshness: freshness(tl, now) }, productTemps: { last: pl, total: Number(ps!.total), inProgress: Number(ps!.inProgress), freshness: freshness(pl, now) }, nonConform7d: Number(ps!.nc), today: parisDay(now) };
+  return { traces: { last: tl, total: Number(ts!.total), freshness: freshness(tl, now) }, productTemps: { last: pl, total: Number(ps!.total), inProgress: Number(ps!.inProgress), freshness: freshness(pl, now) },
+    cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate) }, nonConform7d: Number(ps!.nc), today: parisDay(now) };
 }

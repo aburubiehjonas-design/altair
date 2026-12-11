@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
 import { Browser, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { APPS, COMING_SOON, MODULES } from "@/lib/site/catalog";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "L'écosystème ALTAIR : tous les modules", description: "HACCP, RH & Planning, Achats, Marketing, multi-établissements : tous les modules d'ALTAIR ouverts aux membres, leurs fonctions, et ceux qui arrivent bientôt.", alternates: { canonical: "/decouvrir/ecosysteme" } };
 
 export default async function EcosystemPage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   return (
     <>
       <PageHero eyebrow="L'écosystème" title={<>Tout votre restaurant. <span className="st-grad">Dans un seul univers.</span></>} lead="Des modules qui se suffisent à eux-mêmes et qui travaillent ensemble : la commande devient une réception à contrôler, le planning devient une feuille de pointage, l'équipe est la même partout.">
