@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { CURRENT_RELEASE } from "@/lib/releases";

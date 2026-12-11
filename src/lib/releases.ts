@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "Site public plus léger à charger",
+    highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
+  },
+  {
     version: "0.323.0",
     date: "2026-12-11",
     title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",
