@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.340.0",
+    date: "2026-12-12",
+    title: "ALTAIR passe sur altair.paris",
+    highlights: [
+      { text: "La nouvelle adresse d'ALTAIR est altair.paris. Les liens des e-mails, des QR codes et du site public l'utilisent." },
+      { text: "L'ancienne adresse altair.klencio.fr continue de marcher : un visiteur y est renvoyé vers altair.paris. Si vous êtes déjà connecté, ou si une tablette est déjà reliée, rien ne change pour vous. Les applications des stores continuent de fonctionner." },
+    ],
+  },
+  {
     version: "0.339.0",
     date: "2026-12-11",
     title: "Accès salarié : plus d'ancien « Espace salarié »",

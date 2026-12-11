@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [ ] Nouvelle adresse altair.paris (v0.340) : DNS OVH (porteur), `deploy/add-domain.sh` sur le serveur, mise en ligne, adresses de retour Google/Canva, Search Console (porteur), applications des stores sur altair.paris à leur prochaine mise à jour.
 - [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).
 - [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).
