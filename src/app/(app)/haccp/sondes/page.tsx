@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { BellRing, ClipboardCheck, Download, MoonStar, Plug } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -13,6 +15,34 @@ import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSe
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
 export const metadata: Metadata = { title: "Sondes de température" };
+
+/** Les 4 promesses des sondes connectées (texte de Jonas, 11/12/2026). */
+const PROMESSES = [
+  { icon: MoonStar, title: "Relevés 24/7, même fermé", text: "Les températures de vos frigos et chambres froides sont relevées en continu. Le week-end, la nuit, les jours fériés : les capteurs ne dorment pas." },
+  { icon: Plug, title: "Branchez, c'est parti", text: "Installation en quelques minutes. Pas de technicien, pas de câblage. Vous branchez, on vous guide pour le reste." },
+  { icon: BellRing, title: "Alerte en cas d'écart", text: "Un frigo dépasse le seuil que vous avez fixé ? Une alerte part par notification et par e-mail, sans attendre le prochain relevé." },
+  { icon: ClipboardCheck, title: "Registres HACCP automatiques", text: "Plus besoin de noter les températures : les capteurs le font. Vos relevés s'enregistrent au fil de la journée et s'exportent en un clic." },
+] as const;
+
+function Promesses() {
+  return (
+    <section aria-labelledby="capteurs-24-7" className="space-y-4">
+      <div>
+        <h2 id="capteurs-24-7" className="text-lg font-semibold text-fg">Capteurs connectés 24/7</h2>
+        <p className="mt-1 text-sm text-muted">La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.</p>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {PROMESSES.map(({ icon: Icon, title, text }) => (
+          <div key={title} className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text"><Icon className="h-5 w-5" aria-hidden /></span>
+            <h3 className="mt-4 text-base font-semibold text-fg">{title}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default async function SensorsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
@@ -31,6 +61,12 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
         actions={<EstablishmentPicker action="/haccp/sondes" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
+          <Promesses />
+          <div className="flex flex-wrap gap-2">
+            <a href={`/haccp/temperatures/export?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Download className="h-4 w-4" aria-hidden />Exporter les relevés (CSV)</a>
+            <Link href={`/haccp/dossier?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Dossier HACCP en PDF</Link>
+            <Link href="/notifications/preferences" className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><BellRing className="h-4 w-4" aria-hidden />Choisir où recevoir les alertes</Link>
+          </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
             ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h ouvre une action corrective.
           </Alert>
