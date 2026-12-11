@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "HACCP : choix « Sonde connectée » ou « Manuel » dans les relevés de température",
+    highlights: [
+      { text: "Dans Relevés de température, chaque équipement a deux boutons : « Sonde connectée » ou « Manuel ». Quand une sonde est reliée, « Sonde connectée » est choisi d'office et affiche la dernière mesure : rien à saisir. Vous pouvez toujours passer en « Manuel » pour saisir la température vous-même.", href: "/haccp/releves" },
+    ],
+  },
+  {
     version: "0.323.0",
     date: "2026-12-11",
     title: "Signature du salarié dans l'export du mois ; e-mails d'équipe envoyés même sans Gmail relié",

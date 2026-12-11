@@ -1402,6 +1402,12 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/haccp/releves");
   if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  // Case « Sonde connectée » (v0.324) : sans sonde reliée, le relevé reste en « Manuel » par défaut et l'option l'explique.
+  const modes = p.getByRole("radiogroup", { name: "Mode de relevé Frigo cuisine (démo)" });
+  assert.equal(await modes.getByRole("radio", { name: "Manuel" }).getAttribute("aria-checked"), "true");
+  await modes.getByRole("radio", { name: "Sonde connectée" }).click();
+  await p.getByText("Aucune sonde connectée reliée à cet équipement").first().waitFor();
+  await modes.getByRole("radio", { name: "Manuel" }).click();
   await p.getByLabel("Température Frigo cuisine (démo)").fill("7");
   await p.getByText("Hors plage : que faites-vous ?").waitFor();
   // Clavier de l'iPhone sans touche « − » : le signe est déjà dans le champ du congélateur et y reste (v0.244).

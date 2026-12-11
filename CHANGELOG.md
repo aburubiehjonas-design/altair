@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.324.0] — 11/12/2026 — HACCP : « Sonde connectée » ou « Manuel » dans les relevés de température
+
+### Ajouté (Jonas, 11/12/2026 : « Dans Relevés de température, je souhaite une case aussi pour les sondes […] automatique quand je mettrais les sondes connectées, mais toujours la possibilité de choisir manuellement »)
+- `/haccp/releves` : sur chaque équipement, choix « Sonde connectée » / « Manuel » (`RoundForm`, `role="radiogroup"`). Sonde active reliée et non muette : « Sonde connectée » par défaut, dernière mesure reçue affichée (valeur telle qu'envoyée, « Donnée manquante » si aucune), rien n'est saisi ni envoyé pour cet équipement (la sonde enregistre elle-même ses relevés). Sonde muette : « Manuel » par défaut avec un avertissement. Sans sonde : l'option explique comment en relier une (lien vers Sondes pour `haccp.manage`). « Manuel » reste toujours possible et fonctionne comme avant (hors plage, action corrective, hors ligne).
+- Étape e2e « HACCP sur téléphone » : vérifie le choix et le message sans sonde. Aucune migration.
+
 ## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
 
 ### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
