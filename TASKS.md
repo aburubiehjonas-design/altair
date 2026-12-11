@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH : feuille de présence mois / semaine / jour (prévu, pointé, heures réalisées, photo et signature de borne, signature du planning) et PDF de contrôle URSSAF (v0.333).
 - [x] Compte ALTAIR : menu de supervision par module (HACCP vue d'ensemble/relevés/actions, RH plannings/salariés/pointages, Marketing vue d'ensemble/avis, Achats existant), plus de planning ni « Nouveau salarié » à lui (v0.332).
 - [x] Avis Google : bouton « Répondre à tous les anciens avis » sans aperçu ; règles de réponses = 5 réponses + Valider + Automatique ; ton, langue, mots interdits, alertes et transmissions retirés (v0.329).
 - [x] RH : bloc « Autorisation de travail » dans Nouveau salarié / fiche (liste officielle avec recherche, plusieurs documents, alerte « non reçue ») (v0.326).
@@ -117,9 +118,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (11/12/2026, v0.333 « Achats : chaque restaurant autonome »)
+## Terminé (11/12/2026, v0.334 « Achats : chaque restaurant autonome »)
 - [x] Fournisseurs, mercuriales, meilleur prix, fiches produit et réglages ouverts à chaque compte ; départ vide ; Base Achats masquée ; numéros client saisis par le restaurant.
-- [ ] Effacer les données de la Base Achats et délier les anciennes copies (K-405) : seulement sur accord du porteur.
+- [ ] Effacer les données de la Base Achats et délier les anciennes copies (K-406) : seulement sur accord du porteur.
 
 ## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.

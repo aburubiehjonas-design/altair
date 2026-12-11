@@ -1,6 +1,7 @@
 # Feuille de route
 
-**11/12/2026 (v0.333)** : Achats, chaque restaurant gère seul fournisseurs, mercuriales, meilleur prix, produits et numéros client ; départ vide à l'inscription ; Base Achats ALTAIR masquée (données gardées).
+**11/12/2026 (v0.334)** : Achats, chaque restaurant gère seul fournisseurs, mercuriales, meilleur prix, produits et numéros client ; départ vide à l'inscription ; Base Achats ALTAIR masquée (données gardées).
+**11/12/2026 (v0.333)** : RH, feuille de présence mois par mois (détail semaine et jour) avec les preuves de présence et la signature du planning ; PDF pour un contrôle URSSAF.
 **11/12/2026 (v0.332)** : compte ALTAIR = contrôle de tous les clients, module par module (HACCP, RH & Planning, Achats, Marketing), sans planning ni page de restaurant à lui.
 **11/12/2026 (v0.329)** : avis Google, « Répondre à tous les anciens avis » (40 par minute) ; règles de réponses simplifiées (une réponse par note, Automatique) ; alertes et transmissions retirées.
 **11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).

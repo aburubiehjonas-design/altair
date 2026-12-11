@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.333.0",
+    version: "0.334.0",
     date: "2026-12-11",
     title: "Achats : chaque restaurant gère tout lui-même",
     highlights: [
@@ -25,6 +25,17 @@ export const RELEASES = [
       { text: "Nouveau produit et nouveau fournisseur directement depuis Mercuriales ; vos seuils d'alerte de prix dans Achats › Réglages.", href: "/stocks/produits/nouveau" },
       { text: "Vos numéros client se saisissent sur la fiche de chaque fournisseur, un par établissement ; le bon de commande imprime celui de l'établissement qui commande.", href: "/fournisseurs" },
       { text: "Un nouveau restaurant démarre sans aucune liste imposée. L'équipe ALTAIR ne modifie plus vos achats : elle peut seulement les consulter." },
+    ],
+  },
+  {
+    version: "0.333.0",
+    date: "2026-12-11",
+    title: "RH : feuille de présence mois par mois, avec la preuve des signatures",
+    highlights: [
+      { text: "Nouvel onglet RH › Feuille de présence : pour chaque salarié, ce qui était prévu au planning, l'heure d'arrivée et de départ pointée, les heures réalisées et la preuve de présence.", href: "/rh/presence" },
+      { text: "Vue Mois, Semaine ou Jour : cliquez sur un jour ou une semaine du mois pour voir le détail. En vue Jour, la photo et la signature tracées sur la borne au pointage (gardées 31 jours).", href: "/rh/presence" },
+      { text: "La signature du planning par le salarié (semaine ou mois) s'affiche avec sa date et l'image de la signature. Un point rouge signale un jour prévu sans aucun pointage." },
+      { text: "Bouton « PDF pour un contrôle » : la feuille de présence de la période, une page par salarié en vue mois, à remettre à un contrôleur URSSAF." },
     ],
   },
   {

@@ -1335,7 +1335,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  // v0.333 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
+  // v0.334 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
   await setCentralPurchasing(false);
   try {
     for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif", "/achats/reglages", "/stocks/produits/nouveau"]) {
@@ -2989,15 +2989,15 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
-  // Base Achats commune retirée (v0.333) : introuvable pour tous.
+  // Base Achats commune retirée (v0.334) : introuvable pour tous.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.333 : le restaurant gère lui-même Fournisseurs et Mercuriales.
+  // v0.334 : le restaurant gère lui-même Fournisseurs et Mercuriales.
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
   await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.333).
+  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.334).
   for (const path of ["/stocks", "/stocks/pertes"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();

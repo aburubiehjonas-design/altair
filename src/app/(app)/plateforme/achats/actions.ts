@@ -12,7 +12,7 @@ import type { FormState } from "@/components/ui/action-form";
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
 async function manager() {
   const s = await requirePage();
-  // Base Achats retirée (v0.333) : plus aucune action, données gardées.
+  // Base Achats retirée (v0.334) : plus aucune action, données gardées.
   if (!BASE_ACHATS_ACTIVE || !(await platformPurchasingRole(s.user.id))) notFound();
   return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
 }

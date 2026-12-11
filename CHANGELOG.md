@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.333.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
+## [0.334.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
 
 ### Modifié (Jonas, 11/12/2026 : « je veux que chaque établissement gère sa propre mercuriale, fiche technique, fournisseurs, meilleurs prix, en total indépendance (depuis leur compte) » ; carte : « Aucune base, départ vide » ; « ALTAIR ne gère aucune Base Achats, il voit seulement tout quand il se connecte à tel compte »)
 - Inverse v0.233/v0.235 : `/fournisseurs`, `/achats/mercuriales`, `/achats/prix`, `/achats/comparatif`, `/achats/reglages` et `/stocks/produits` ouverts à chaque compte (`SELF_MANAGED_PURCHASING_PATHS`, gardes de mise en page supprimées). Restent hors du menu d'un restaurant : tableau de bord `/achats`, factures, `/stocks` (sauf inventaires et fiches produit).
@@ -10,6 +10,13 @@
 - Mercuriales : boutons « Nouveau produit » et « Créer un fournisseur ». Commander : franco, e-mail et numéro client manquants renvoient à la fiche du fournisseur. Liens vers les factures affichés seulement à l'administration.
 - Correction : un restaurant dont le fournisseur venait de la base ne pouvait pas importer sa mercuriale (« Réservé à l'administration ALTAIR »).
 - Aucune migration. Tests : menu, numéros client (restaurant), inscription et ajout d'Achats sans copie, e2e.
+## [0.333.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
+
+### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)
+- Onglet **RH › Feuille de présence** (`/rh/presence`, droit `team.view`) : vues Mois (tableau salariés × jours, heures réalisées en gras ou prévues en gris, codes d'absence, pastille de preuve, totaux prévu / réalisé / jours émargés, signature du planning), Semaine (prévu, arrivée → départ, icônes photo et signature, heures, signature de la semaine) et Jour (miniatures photo et signature de la borne, pause, heures, validé). Navigation ← →, clic sur un jour ou une semaine du mois.
+- Service `presenceSheet` (`src/lib/services/presence-sheet.ts`), lecture seule : shifts, absences et pointages « ok » de l'établissement ; heures réalisées = heures validées à l'émargement, sinon sessions pointées (`buildSessions`) ; preuve du jour `dayProof` (émargé = arrivée avec photo **et** signature, pointé, validé, pas venu, prévu sans pointage, à venir, absence). Signature du planning reprise de `monthSignatures` (mois) ou `weekSignatures` (semaine, jour), avec l'image apposée. Photos et signatures de borne visibles avec `clock.manage` seulement (comme l'émargement).
+- PDF `/rh/presence/pdf?e=&vue=&d=` (`renderPresenceSheetPdf`, A4 portrait) : une partie par salarié (une page chacun en vue mois), une ligne par jour non vide, signature de borne à l'arrivée quand elle est encore gardée, cadre « Signature du planning par le salarié » (image, date et heure). Téléchargement journalisé (`logGeneratedDownload`).
+- `cleaner` et `fit` exportés de `planning-month-pdf.ts`. Aucune migration. Test `presence-sheet`. K-405.
 
 ## [0.332.0] — 11/12/2026 — Compte ALTAIR : vue globale de tous les clients, module par module
 

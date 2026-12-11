@@ -5,9 +5,10 @@ import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
-export type RhTab = "surveiller" | "conges" | "bande" | "acomptes" | "absences";
+export type RhTab = "surveiller" | "presence" | "conges" | "bande" | "acomptes" | "absences";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean }[] = [
   { key: "surveiller", href: "/rh", label: "À surveiller" },
+  { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },

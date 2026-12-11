@@ -137,7 +137,7 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   });
 });
 
-describe("Chaque restaurant gère seul ses achats (v0.333)", () => {
+describe("Chaque restaurant gère seul ses achats (v0.334)", () => {
   it("client : Fournisseurs, Mercuriales, Meilleur prix, Réglages et fiches produit ouverts", async () => {
     const { purchasingEntries } = await import("@/lib/shell/categories");
     const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } = await import("@/lib/purchasing/central");

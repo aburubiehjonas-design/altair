@@ -89,7 +89,7 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
 }
 
 
-/** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.333 : le restaurant les gère lui-même). */
+/** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.334 : le restaurant les gère lui-même). */
 export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("purchases.manage");
   const supplierId = String(f.get("supplierId") ?? "");
