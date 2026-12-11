@@ -17,11 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.330.0",
+    version: "0.331.0",
     date: "2026-12-11",
     title: "Planning : petite coche verte sur les shifts validés",
     highlights: [
       { text: "Quand vous validez un shift, une minuscule pastille verte avec une coche apparaît sur sa carte (semaine) et sur sa barre (vue Jour). La couleur du shift ne change pas.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.330.0",
+    date: "2026-12-11",
+    title: "Fiches techniques : importer celles déjà faites dans Excel",
+    highlights: [
+      { text: "Fiches techniques › « Importer (Excel) » : déposez votre fichier (ou le modèle à télécharger), chaque ingrédient est relié à vos produits, puis les fiches sont créées avec leur coût calculé.", href: "/menus/importer" },
+      { text: "Avant d'importer, un aperçu montre chaque fiche : produit retenu pour chaque ingrédient, ce qui bloque (unité impossible, produit introuvable), fiches déjà présentes ignorées." },
+      { text: "Les produits que vous n'avez pas encore peuvent être créés au passage ; leur prix reste à compléter." },
     ],
   },
   {

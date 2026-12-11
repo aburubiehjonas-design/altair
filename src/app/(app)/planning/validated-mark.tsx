@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 /**
- * Pastille verte minuscule « shift validé » (v0.330) : s'ajoute sur la carte ou la barre du shift
+ * Pastille verte minuscule « shift validé » (v0.331) : s'ajoute sur la carte ou la barre du shift
  * sans toucher à sa couleur (la couleur reste celle du poste ou de l'équipe).
  */
 export function ValidatedMark({ className }: { className?: string }) {
