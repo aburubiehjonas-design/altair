@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.333.0",
+    date: "2026-12-11",
+    title: "RH : feuille de présence mois par mois, avec la preuve des signatures",
+    highlights: [
+      { text: "Nouvel onglet RH › Feuille de présence : pour chaque salarié, ce qui était prévu au planning, l'heure d'arrivée et de départ pointée, les heures réalisées et la preuve de présence.", href: "/rh/presence" },
+      { text: "Vue Mois, Semaine ou Jour : cliquez sur un jour ou une semaine du mois pour voir le détail. En vue Jour, la photo et la signature tracées sur la borne au pointage (gardées 31 jours).", href: "/rh/presence" },
+      { text: "La signature du planning par le salarié (semaine ou mois) s'affiche avec sa date et l'image de la signature. Un point rouge signale un jour prévu sans aucun pointage." },
+      { text: "Bouton « PDF pour un contrôle » : la feuille de présence de la période, une page par salarié en vue mois, à remettre à un contrôleur URSSAF." },
+    ],
+  },
+  {
     version: "0.332.0",
     date: "2026-12-11",
     title: "Compte ALTAIR : tout voir, module par module",

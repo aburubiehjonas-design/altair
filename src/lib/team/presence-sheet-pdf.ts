@@ -1,0 +1,138 @@
+/**
+ * Feuille de présence en PDF (v0.333, A4 portrait) : une partie par salarié (nouvelle page en vue mois), une ligne par
+ * jour où il y a quelque chose (prévu, absence, pointage) : prévu, arrivée, départ, pause, heures réalisées, preuve,
+ * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
+ * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
+ */
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
+import { cleaner, fit } from "./planning-month-pdf";
+import { absenceLabel, fmtHours } from "./planning";
+
+type Proof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
+export interface PresencePdfDay {
+  date: string; planned: { start: string; end: string; breakMinutes: number }[]; absences: { kind: string; part: string }[];
+  arrival: { id: string; time: string; photo: boolean; signature: boolean } | null; departure: { id: string; time: string; photo: boolean; signature: boolean } | null;
+  plannedMin: number; workedMin: number | null; breakMin: number | null; validated: boolean; proof: Proof;
+}
+export interface PresencePdfRow {
+  employee: { name: string; team: string }; days: PresencePdfDay[];
+  plannedMin: number; workedMin: number; daysPresent: number; daysEmarged: number; daysMissing: number;
+  signature: { status: string; label: string; signedAt: Date | null; png: Uint8Array | null; detail: string };
+}
+export interface PresencePdfInput {
+  establishment: string; periodLabel: string; generatedAt: string; newPagePerEmployee: boolean;
+  rows: PresencePdfRow[];
+  /** Signatures de borne (PNG) par identifiant de pointage, quand elles sont encore gardées. */
+  kioskSignatures: Map<string, Uint8Array>;
+}
+
+const hex = (h: string): RGB => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const NAVY = hex("#0C3974"), INK = hex("#1C1C21"), MUTED = hex("#73737A"), LINE = hex("#E2DED6"), BAND = hex("#F4F0E6");
+const TONE: Record<Proof, string> = { emarge: "#1F6B3A", pointe: "#0C3974", valide: "#0C3974", absent: "#A3242A", manquant: "#A3242A", a_venir: "#73737A", absence: "#7A2E6E", aucun: "#73737A" };
+const PROOF_TEXT: Record<Proof, string> = { emarge: "Émargé : photo + signature", pointe: "Pointé", valide: "Validé par le responsable", absent: "Pas venu", manquant: "Aucun pointage", a_venir: "À venir", absence: "Absence", aucun: "" };
+const WEEKDAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const dayLabel = (iso: string) => `${WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const parisStamp = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d).replace(" ", " à ");
+
+export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(`Feuille de présence ${p.periodLabel} · ${p.establishment}`);
+  doc.setAuthor("ALTAIR");
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const clean = cleaner(reg);
+  const W = 595.28, H = 841.89, M = 32, BOTTOM = 46;
+  const put = (pg: PDFPage, t: string, x: number, y: number, o: { size?: number; font?: PDFFont; color?: RGB; width?: number; align?: "left" | "center" | "right" } = {}) => {
+    const size = o.size ?? 8, font = o.font ?? reg;
+    let s = clean(t);
+    if (o.width) s = fit(s, font, size, o.width);
+    const w = font.widthOfTextAtSize(s, size);
+    const dx = o.width && o.align === "center" ? (o.width - w) / 2 : o.width && o.align === "right" ? o.width - w : 0;
+    pg.drawText(s, { x: x + dx, y, size, font, color: o.color ?? INK });
+  };
+  const images = new Map<string, PDFImage>();
+  for (const [id, png] of p.kioskSignatures) { try { images.set(id, await doc.embedPng(png)); } catch { /* image illisible : texte seul */ } }
+  const planImages = new Map<PresencePdfRow, PDFImage>();
+  for (const r of p.rows) if (r.signature.png) { try { planImages.set(r, await doc.embedPng(r.signature.png)); } catch { /* texte seul */ } }
+
+  // Colonnes : Date | Prévu | Arrivée | Départ | Pause | Heures | Preuve (+ signature de borne)
+  const cols = [
+    { k: "date", w: 62, t: "Jour" }, { k: "plan", w: 104, t: "Prévu au planning" }, { k: "in", w: 46, t: "Arrivée" }, { k: "out", w: 46, t: "Départ" },
+    { k: "pause", w: 38, t: "Pause" }, { k: "h", w: 42, t: "Heures" }, { k: "proof", w: W - 2 * M - 338, t: "Preuve de présence" },
+  ];
+  const xs: number[] = []; { let x = M; for (const c of cols) { xs.push(x); x += c.w; } }
+  const rowH = 22, headH = 16;
+
+  let page!: PDFPage, y = 0, pageNo = 0;
+  const pages: PDFPage[] = [];
+  const header = (pg: PDFPage) => {
+    put(pg, "Feuille de présence", M, H - M - 4, { size: 15, font: bold, color: NAVY });
+    put(pg, `${p.establishment} · ${p.periodLabel}`, M, H - M - 20, { size: 10 });
+    put(pg, `Édité le ${p.generatedAt} par ALTAIR`, M, H - M - 20, { size: 7.5, color: MUTED, width: W - 2 * M, align: "right" });
+    pg.drawLine({ start: { x: M, y: H - M - 28 }, end: { x: W - M, y: H - M - 28 }, thickness: 1, color: NAVY });
+  };
+  const newPage = () => { page = doc.addPage([W, H]); pages.push(page); pageNo++; header(page); y = H - M - 44; };
+  const tableHead = () => {
+    page.drawRectangle({ x: M, y: y - headH, width: W - 2 * M, height: headH, color: BAND });
+    cols.forEach((c, i) => put(page, c.t, xs[i]! + 4, y - 11, { size: 7, font: bold, color: MUTED, width: c.w - 8 }));
+    y -= headH;
+  };
+  const ensure = (h: number, withHead: boolean) => { if (y - h < BOTTOM) { newPage(); if (withHead) tableHead(); } };
+
+  newPage();
+  if (!p.rows.length) put(page, "Aucun shift prévu, aucune absence ni aucun pointage sur cette période.", M, y - 10, { size: 10, color: MUTED });
+  p.rows.forEach((r, idx) => {
+    if (idx > 0 && p.newPagePerEmployee) newPage();
+    ensure(40 + headH + rowH * 2, false);
+    put(page, r.employee.name, M, y - 12, { size: 11.5, font: bold });
+    put(page, r.employee.team, M, y - 24, { size: 8, color: MUTED });
+    put(page, `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${r.daysPresent} jour(s) de présence · ${r.daysEmarged} émargé(s)${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`,
+      M, y - 12, { size: 8, color: MUTED, width: W - 2 * M, align: "right" });
+    y -= 32;
+    tableHead();
+    const shown = r.days.filter((d) => d.proof !== "aucun");
+    if (!shown.length) { put(page, "Rien ce jour-là.", M + 4, y - 14, { size: 8, color: MUTED }); y -= rowH; }
+    for (const d of shown) {
+      ensure(rowH, true);
+      page.drawLine({ start: { x: M, y: y - rowH }, end: { x: W - M, y: y - rowH }, thickness: 0.5, color: LINE });
+      const ty = y - 14;
+      put(page, dayLabel(d.date), xs[0]! + 4, ty, { size: 8, font: bold, width: cols[0]!.w - 6 });
+      const plan = d.planned.length ? d.planned.map((s) => `${s.start}-${s.end}`).join(" / ") : d.absences.map((a) => `${absenceLabel(a.kind)}${a.part !== "journee" ? " (1/2 j)" : ""}`).join(", ") || "-";
+      put(page, plan, xs[1]! + 4, ty, { size: 8, width: cols[1]!.w - 6, color: d.planned.length ? INK : hex("#7A2E6E") });
+      put(page, d.arrival?.time ?? "-", xs[2]! + 4, ty, { size: 8, width: cols[2]!.w - 6 });
+      put(page, d.departure?.time ?? "-", xs[3]! + 4, ty, { size: 8, width: cols[3]!.w - 6 });
+      put(page, d.breakMin != null ? `${d.breakMin} min` : "-", xs[4]! + 4, ty, { size: 8, width: cols[4]!.w - 6 });
+      put(page, d.workedMin != null ? fmtHours(d.workedMin) : "-", xs[5]! + 4, ty, { size: 8, font: bold, width: cols[5]!.w - 6 });
+      const sig = d.arrival?.signature ? images.get(d.arrival.id) : undefined;
+      const proofW = cols[6]!.w - 8 - (sig ? 58 : 0);
+      put(page, `${PROOF_TEXT[d.proof]}${d.validated && d.proof !== "valide" ? " · validé" : ""}`, xs[6]! + 4, ty, { size: 7.5, font: bold, color: hex(TONE[d.proof]), width: proofW });
+      if (sig) {
+        const s = sig.scaleToFit(54, rowH - 4);
+        page.drawImage(sig, { x: W - M - 4 - s.width, y: y - rowH + 2, width: s.width, height: s.height });
+      }
+      y -= rowH;
+    }
+    // Signature du planning par le salarié
+    ensure(66, false);
+    y -= 8;
+    page.drawRectangle({ x: M, y: y - 52, width: W - 2 * M, height: 52, borderColor: LINE, borderWidth: 0.8 });
+    put(page, "Signature du planning par le salarié", M + 8, y - 13, { size: 8, font: bold, color: MUTED });
+    const tone = r.signature.status === "signe" ? "#1F6B3A" : r.signature.status === "aucun" ? "#73737A" : r.signature.status === "partiel" || r.signature.status === "envoye" ? "#9A4A12" : "#A3242A";
+    put(page, r.signature.label, M + 8, y - 27, { size: 9.5, font: bold, color: hex(tone) });
+    const when = r.signature.signedAt ? `Dernière signature le ${parisStamp(r.signature.signedAt)}` : "";
+    put(page, [when, r.signature.detail].filter(Boolean).join(" · "), M + 8, y - 40, { size: 7.5, color: MUTED, width: W - 2 * M - 150 });
+    const img = planImages.get(r);
+    if (img && r.signature.status === "signe") {
+      const s = img.scaleToFit(120, 40);
+      page.drawImage(img, { x: W - M - 8 - s.width, y: y - 46, width: s.width, height: s.height });
+    }
+    y -= 64;
+  });
+
+  // Note de bas de page + pagination
+  pages.forEach((pg, i) => {
+    put(pg, "Heures réalisées : validées à l'émargement, sinon calculées sur les pointages.", M, 32, { size: 6.5, color: MUTED, width: W - 2 * M - 40 });
+    put(pg, "Photos et signatures de la borne gardées 31 jours ; signature du planning (date, heure, adresse IP, empreinte des horaires) gardée.", M, 23, { size: 6.5, color: MUTED, width: W - 2 * M - 40 });
+    put(pg, `${i + 1}/${pageNo}`, M, 26, { size: 7, color: MUTED, width: W - 2 * M, align: "right" });
+  });
+  return doc.save();
+}
