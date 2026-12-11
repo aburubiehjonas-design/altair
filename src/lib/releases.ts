@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.324.0",
+    version: "0.325.0",
     date: "2026-12-11",
     title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
     highlights: [
@@ -25,6 +25,12 @@ export const RELEASES = [
       { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
       { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
     ],
+  },
+  {
+    version: "0.324.0",
+    date: "2026-12-11",
+    title: "Site public plus léger à charger",
+    highlights: [{ text: "Le site public se charge avec deux fois moins de requêtes et garde ses images en mémoire ; son apparence ne change pas.", href: "/decouvrir" }],
   },
   {
     version: "0.323.0",

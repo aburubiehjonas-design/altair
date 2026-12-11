@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.324.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+## [0.325.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
 
 ### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
 - Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
@@ -8,6 +8,15 @@
 - Colonne `employees.work_permits` (jsonb, migration `0187_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
 - Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
 - Tests `work-permits` (unitaires) et `team` (intégration).
+
+## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
+
+### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)
+- **Préchargements** : les liens du site passent par `SiteLink` (`src/components/site/link.tsx`). Le menu et le pied de page faisaient précharger 26 pages à chaque visite, soit 26 rendus serveur ; la page n'est plus préchargée qu'au survol, au focus ou au doigt posé. Accueil : 65 requêtes → 31.
+- **Images et logos** (`/site/`, `/brand/`) : gardés un jour par le navigateur (`Cache-Control: public, max-age=86400, stale-while-revalidate=604800`) au lieu de `max-age=0`.
+- **Inscriptions ouvertes ?** : réponse gardée 20 s en mémoire pour les boutons du site (`src/lib/site/signup.ts`) au lieu de deux requêtes en base par page. Le formulaire d'inscription vérifie toujours en direct.
+- **Animations en boucle** : en pause quand leur section est hors de l'écran (`data-rest`, posé par `SiteMotion`).
+- Mesuré sur un build de production, 10 captures pleine page avant/après : 0 pixel différent. Fluidité du défilement inchangée dans la mesure (elle dépend des effets de lumière eux-mêmes ; `will-change` essayé puis retiré, il la dégradait). Aucune migration, aucune dépendance.
 
 ## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
 

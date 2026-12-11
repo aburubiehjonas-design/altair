@@ -1426,7 +1426,7 @@ export const employees = pgTable("employees", {
   workPermitNumber: text("work_permit_number"),
   workPermitExpiry: date("work_permit_expiry"),
   /**
-   * v0.324 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
+   * v0.325 : autorisations de travail (plusieurs par salarié : type officiel, numéro, début, expiration, date d'autorisation,
    * « pas encore reçue »). Les trois colonnes ci-dessus reprennent l'autorisation en cours (`legacyWorkPermitFields`). Réservé à team.sensitive.
    */
   workPermits: jsonb("work_permits").$type<WorkPermit[]>().notNull().default(sql`'[]'::jsonb`),

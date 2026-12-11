@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";

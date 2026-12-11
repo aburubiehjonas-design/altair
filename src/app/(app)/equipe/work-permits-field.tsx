@@ -83,7 +83,7 @@ function Row({ label, htmlFor, children, hint }: { label: string; htmlFor: strin
 }
 
 /**
- * Autorisations de travail (v0.324) : une carte par document (titre de séjour, récépissé…), autant que nécessaire.
+ * Autorisations de travail (v0.325) : une carte par document (titre de séjour, récépissé…), autant que nécessaire.
  * La liste part dans un champ caché `workPermits` (JSON) ; le serveur la vérifie et en déduit l'autorisation en cours.
  */
 export function WorkPermitsField({ initial, errors }: { initial: WorkPermit[]; errors: Record<string, string> }) {

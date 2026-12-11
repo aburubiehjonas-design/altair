@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, Check, ExternalLink, Minus } from "lucide-react";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { StackCompare } from "@/components/site/scenes";
 import { CATEGORIES, NOT_REPLACED, PRICES_CHECKED_LABEL, UNIT_LABEL } from "@/lib/site/competitors";
 import { formatEuros } from "@/lib/site/savings";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "Comparateur : ALTAIR face aux logiciels de restauration", description: "Prix publics de Combo, Skello, Traqfood, Octopus HACCP, Melba, Yokitup, Koust, Guest Suite et Canva, vérifiés et sourcés, comparés à ALTAIR : 0 €.", alternates: { canonical: "/decouvrir/comparateur" } };
 
 export default async function ComparePage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   return (
     <>
       <PageHero eyebrow="Comparateur de logiciels" title={<>Pourquoi payer dix logiciels <span className="st-grad">quand un seul peut tout réunir ?</span></>} lead={`Des prix publics, relevés le ${PRICES_CHECKED_LABEL}, avec leur source. Un éditeur qui ne publie pas ses prix est écrit « sur devis ». Aucun chiffre n'est inventé.`}>

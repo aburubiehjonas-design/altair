@@ -3,7 +3,7 @@ import { currentWorkPermit, employeeWorkPermits, legacyWorkPermitFields, searchW
 import { watchItems, type WatchEmployee } from "@/lib/team/rh";
 import { maskPersonalData } from "@/lib/services/audit";
 
-// Autorisations de travail (v0.324). Données fictives.
+// Autorisations de travail (v0.325). Données fictives.
 const P = (p: Partial<WorkPermit>): WorkPermit => ({ type: null, number: null, validFrom: null, expiry: null, authorizationDate: null, pending: false, ...p });
 
 describe("liste des types de document", () => {

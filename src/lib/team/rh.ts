@@ -120,7 +120,7 @@ export interface WatchEmployee {
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
   dpaeMissing: boolean;
   workPermitExpiry: string | null;
-  /** v0.324 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
+  /** v0.325 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
   workPermitPending?: boolean;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
