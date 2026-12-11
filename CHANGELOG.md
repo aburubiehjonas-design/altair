@@ -1,12 +1,24 @@
 # Journal des modifications
 
-## [0.332.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
+## [0.333.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
 
 ### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)
 - Onglet **RH › Feuille de présence** (`/rh/presence`, droit `team.view`) : vues Mois (tableau salariés × jours, heures réalisées en gras ou prévues en gris, codes d'absence, pastille de preuve, totaux prévu / réalisé / jours émargés, signature du planning), Semaine (prévu, arrivée → départ, icônes photo et signature, heures, signature de la semaine) et Jour (miniatures photo et signature de la borne, pause, heures, validé). Navigation ← →, clic sur un jour ou une semaine du mois.
 - Service `presenceSheet` (`src/lib/services/presence-sheet.ts`), lecture seule : shifts, absences et pointages « ok » de l'établissement ; heures réalisées = heures validées à l'émargement, sinon sessions pointées (`buildSessions`) ; preuve du jour `dayProof` (émargé = arrivée avec photo **et** signature, pointé, validé, pas venu, prévu sans pointage, à venir, absence). Signature du planning reprise de `monthSignatures` (mois) ou `weekSignatures` (semaine, jour), avec l'image apposée. Photos et signatures de borne visibles avec `clock.manage` seulement (comme l'émargement).
 - PDF `/rh/presence/pdf?e=&vue=&d=` (`renderPresenceSheetPdf`, A4 portrait) : une partie par salarié (une page chacun en vue mois), une ligne par jour non vide, signature de borne à l'arrivée quand elle est encore gardée, cadre « Signature du planning par le salarié » (image, date et heure). Téléchargement journalisé (`logGeneratedDownload`).
-- `cleaner` et `fit` exportés de `planning-month-pdf.ts`. Aucune migration. Test `presence-sheet`.
+- `cleaner` et `fit` exportés de `planning-month-pdf.ts`. Aucune migration. Test `presence-sheet`. K-405.
+
+## [0.332.0] — 11/12/2026 — Compte ALTAIR : vue globale de tous les clients, module par module
+
+### Ajouté (Jonas, 11/12/2026 : « sur le compte ALTAIR admin le BUT c'est qu'il contrôle tout et voit tout, donc pas besoin d'avoir un planning ou la section d'ajout salarié, mais il voit toutes les catégories avec la totalité de tous dans chaque catégorie, en dehors qu'il peut se connecter à leurs comptes »)
+- Service `platform-oversight` (lecture seule, `withoutTenant`, accès relu en base : super-administrateur ou pôle du module, restaurants confiés respectés) : `haccpOverview` (7 derniers jours par établissement : relevés, non conformes, dernier relevé, nettoyages, réceptions et refus, actions correctives ouvertes), `listAllReadings`, `listAllCorrectiveActions`, `listAllEmployees` (contrat en cours ; aucune donnée sensible), `allWeekPlannings` (une ligne par salarié, shifts non attribués à part, absences), `listAllClockEvents` (journée de service), `marketingOverview` (cartes, affiches, avis et note moyenne calculée en base, sans réponse, posts Google), `listAllReviews`.
+- Pages `/plateforme/haccp`, `/plateforme/haccp/releves`, `/plateforme/haccp/actions`, `/plateforme/plannings` (semaine précédente/suivante), `/plateforme/salaries`, `/plateforme/pointages` (jour précédent/suivant), `/plateforme/marketing`, `/plateforme/marketing/avis`, toutes filtrables par client ou établissement.
+- Onglets de la console rangés par module (Clients · HACCP · RH & Planning · Achats · Marketing · Site · Équipe), puis les pages du module ouvert.
+
+### Modifié
+- Menu du compte ALTAIR (société de test, hors assistance) : chaque catégorie de module ne montre que la supervision de tous les clients (`platformEntries`), selon les pôles du compte (`platformPoles` dans la session) ; Pilotage, Finance et Salle & clients disparaissent ; Réglages inchangé. Le menu d'un restaurant client ne change pas.
+- « / » sur le compte ALTAIR ouvre toujours la console, même si ce compte garde un établissement.
+- Aucune migration. Test `platform-oversight`, test de menu.
 
 ## [0.331.0] — 11/12/2026 — Planning : pastille verte « shift validé »
 

@@ -4,7 +4,7 @@ import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { isPresenceView, presenceSheetPdf } from "@/lib/services/presence-sheet";
 
-/** Feuille de présence en PDF (?e=établissement&vue=mois|semaine|jour&d=AAAA-MM-JJ), v0.332. */
+/** Feuille de présence en PDF (?e=établissement&vue=mois|semaine|jour&d=AAAA-MM-JJ), v0.333. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

@@ -1,5 +1,5 @@
 /**
- * Feuille de présence (v0.332, demande de Jonas du 11/12/2026) : RH › Feuille de présence, mois par mois, avec le détail
+ * Feuille de présence (v0.333, demande de Jonas du 11/12/2026) : RH › Feuille de présence, mois par mois, avec le détail
  * d'une semaine ou d'un jour. Pour chaque salarié et chaque jour : l'horaire prévu au planning, l'absence posée, les
  * pointages (arrivée, départ), les heures réalisées (validées à l'émargement, sinon déduites des pointages) et la preuve
  * de présence : photo et signature tracée sur la borne au pointage (gardées 31 jours), puis la signature du planning par

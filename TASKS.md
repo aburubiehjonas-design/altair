@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] RH : feuille de présence mois / semaine / jour (prévu, pointé, heures réalisées, photo et signature de borne, signature du planning) et PDF de contrôle URSSAF (v0.332).
+- [x] RH : feuille de présence mois / semaine / jour (prévu, pointé, heures réalisées, photo et signature de borne, signature du planning) et PDF de contrôle URSSAF (v0.333).
+- [x] Compte ALTAIR : menu de supervision par module (HACCP vue d'ensemble/relevés/actions, RH plannings/salariés/pointages, Marketing vue d'ensemble/avis, Achats existant), plus de planning ni « Nouveau salarié » à lui (v0.332).
 - [x] Avis Google : bouton « Répondre à tous les anciens avis » sans aperçu ; règles de réponses = 5 réponses + Valider + Automatique ; ton, langue, mots interdits, alertes et transmissions retirés (v0.329).
 - [x] RH : bloc « Autorisation de travail » dans Nouveau salarié / fiche (liste officielle avec recherche, plusieurs documents, alerte « non reçue ») (v0.326).
 - [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.325).
