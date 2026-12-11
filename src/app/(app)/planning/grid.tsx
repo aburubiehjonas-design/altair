@@ -284,7 +284,7 @@ function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }
               className={cn("rounded-full py-1.5 font-medium", tab === t ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg")}>{t === "shift" ? "Nouveau shift" : "Nouvelle absence"}</button>
           ))}
         </div>
-        {cell.employeeId && g.favoriteAbsences.length > 0 && <FavoriteAbsenceButtons cell={cell} onDone={onClose} />}
+        {tab === "shift" && cell.employeeId && g.favoriteAbsences.length > 0 && <FavoriteAbsenceButtons cell={cell} onDone={onClose} />}
         {tab === "shift" ? <NewShiftForm cell={cell} onDone={onClose} /> : <NewAbsenceForm cell={cell} onDone={onClose} />}
       </aside>
     </div>,
