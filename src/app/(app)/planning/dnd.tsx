@@ -9,6 +9,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 import { moveShiftDnd, type DndResult } from "./actions";
+import { ValidatedMark } from "./validated-mark";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -55,7 +56,7 @@ const hmOf = (m: number) => { const t = toHHMM(m); return `${Number(t.slice(0, 2
  * Barre d'un shift dans la frise du jour : glisser pour décaler (pas de 15 min), glisser le bord gauche pour changer le début,
  * le bord droit pour changer la fin (v0.285). Un simple clic ouvre le shift.
  */
-export function TimelineBar({ id, href, start, end, from, to, label, className, canEdit }: { id: string; href: string; start: number; end: number; from: number; to: number; label: string; className?: string; canEdit: boolean }) {
+export function TimelineBar({ id, href, start, end, from, to, label, className, canEdit, validated }: { id: string; href: string; start: number; end: number; from: number; to: number; label: string; className?: string; canEdit: boolean; validated?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [delta, setDelta] = useState<{ s: number; e: number } | null>(null);
@@ -96,6 +97,7 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
       className={cn("absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-[11px]", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
       style={{ left, width: w }}>
       <span className="num pointer-events-none whitespace-nowrap">{delta ? `${hmOf(s0)} - ${hmOf(e0)}` : label}</span>
+      {validated && <ValidatedMark className="pointer-events-none ml-1" />}
       {canEdit && <span aria-hidden data-edge="start" onPointerDown={onDown("start")} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-md bg-fg/10 hover:bg-fg/25" />}
       {canEdit && <span aria-hidden data-edge="end" onPointerDown={onDown("end")} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25" />}
       {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-[14px] border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop">{msg.message}</span>}

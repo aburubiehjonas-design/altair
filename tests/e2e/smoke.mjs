@@ -735,7 +735,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.locator("[data-shift-popover]").getByRole("link", { name: "Plus d'options" }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
-  await row.getByText("✓").waitFor();
+  await row.locator("[data-shift-validated-mark]").first().waitFor();
   await p.locator("[data-stats-toggle]").click();
   await p.getByRole("link", { name: "Heures et budget par salarié" }).click();
   await p.fill("#bu-sales", "12 000");

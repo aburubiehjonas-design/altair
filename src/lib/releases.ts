@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.331.0",
+    version: "0.332.0",
     date: "2026-12-11",
     title: "Compte ALTAIR : tout voir, module par module",
     highlights: [
@@ -26,6 +26,14 @@ export const RELEASES = [
       { text: "RH & Planning : les plannings de la semaine de chaque restaurant, tous les salariés avec leur contrat, les pointages du jour.", href: "/plateforme/plannings" },
       { text: "Marketing : cartes, affiches, avis (note moyenne, sans réponse) et posts Google de chaque établissement, et la liste de tous les avis.", href: "/plateforme/marketing" },
       { text: "Chaque page se filtre par client ou par établissement. Tout est en lecture : pour agir, « Se connecter » sur le compte du client. Un membre de l'équipe ALTAIR ne voit que ses modules et ses restaurants." },
+    ],
+  },
+  {
+    version: "0.331.0",
+    date: "2026-12-11",
+    title: "Planning : petite coche verte sur les shifts validés",
+    highlights: [
+      { text: "Quand vous validez un shift, une minuscule pastille verte avec une coche apparaît sur sa carte (semaine) et sur sa barre (vue Jour). La couleur du shift ne change pas.", href: "/planning" },
     ],
   },
   {
