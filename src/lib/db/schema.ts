@@ -6606,6 +6606,8 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   copies: smallint("copies").notNull().default(1),
   traceLabelId: uuid("trace_label_id").references(() => traceLabels.id, { onDelete: "set null" }),
   printedBy: uuid("printed_by").notNull().references(() => users.id),
+  /** Préparateur imprimé sur l'étiquette (v0.319) : choisi sur la tablette HACCP partagée ; vide = la personne connectée. */
+  preparedBy: text("prepared_by"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),

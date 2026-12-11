@@ -1,12 +1,21 @@
 # Journal des modifications
 
-## [0.319.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
+## [0.320.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
 
 ### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)
 - `/haccp/sondes` : 4 blocs de présentation sous le titre « Capteurs connectés 24/7 » et sa phrase sur les huiles et les frigos (texte exact de Jonas, icônes, thème du logo) en haut de page, puis « Exporter les relevés (CSV) » (`/haccp/temperatures/export`, relevés des sondes compris), « Dossier HACCP en PDF » et « Choisir où recevoir les alertes » (`/notifications/preferences`). L'encadré honnête « aucun fabricant vérifié » est conservé.
 
 ### Corrigé
 - Une mesure de sonde hors plage ouvrait une action corrective mais ne prévenait personne (le relevé à la main, lui, notifiait). `ingestForSensor` envoie maintenant la notification `hygiene` / `temperature_hors_plage` aux membres `haccp.manage` de l'établissement (cloche, e-mail via la boîte Gmail connectée de l'organisation, push, selon préférences), une seule fois par épisode. Test `haccp-auto`. Aucune migration.
+
+## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
+
+### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)
+- **Étiquettes DLC de retour dans le HACCP** (retirées des menus en v0.197, pages gardées) : tuile « Étiquettes DLC » sur l'accueil HACCP (ordinateur, tablette, téléphone), entrées « Étiquettes DLC » et « Durées de conservation » dans Registres et réglages.
+- **Écran en tuiles** (`/haccp/etiquettes`) : Préparations (fiches techniques), Produits entamés (base produit), Plat témoin ; recherche ; produits imprimés récemment sur l'appareil en premier ; pastille J+n ou « Durée à indiquer ». Un toucher ouvre « Vérifier et imprimer » : DLC en gros (jour de la semaine), préparateur, allergènes et traces, nombre d'étiquettes, format ; dates, DLC d'origine, lot fournisseur et quantité repliés dans « Plus d'options ». « Autre produit / plat » pour ce qui n'est pas dans la base.
+- **Préparateur** : `kitchen_labels.prepared_by` (migration `0184_etiquettes_preparateur`), imprimé « Préparé par Max F. » (aussi sur la petite 62 × 29). Salariés actifs de l'établissement, ceux du planning du jour en premier (`labelPreparers`), le dernier choisi mémorisé sur l'appareil ; sur la tablette HACCP partagée, le préparateur est obligatoire (sinon « Tablette HACCP » serait imprimé).
+- **Impression directe Brother** (réglage « Imprimante de cet appareil », gardé dans le navigateur) : « Brother en direct » ouvre l'application gratuite Brother Smooth Print (`brotherwebprint://print`, `src/lib/haccp/brother.ts`) qui télécharge le PDF par un lien signé de 10 minutes (`src/lib/haccp/print-link.ts`, route `/api/haccp/etiquettes/brother/<jeton>/etiquette.pdf`, organisation et étiquettes fixées par le jeton, étiquette annulée jamais servie). « Par le PDF » (défaut) garde l'AirPrint. Rouleau prédécoupé ou continu, format par défaut. Réimpressions par le même réglage. Registre des intégrations mis à jour (jamais essayé sur une vraie imprimante, K-394).
+- Tests `etiqueteuse-brother` (jeton, rouleaux, URL) et `etiquettes-repas` (préparateur, équipe du jour, jeton d'une autre organisation refusé).
 
 ## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
 

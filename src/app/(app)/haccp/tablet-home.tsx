@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Flame } from "lucide-react";
+import { ClipboardList, Flame, Tag } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -16,6 +16,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
   const more = [
+    { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Refroidissement, remise en T°", icon: Flame, alert: false },
   ];
   return (

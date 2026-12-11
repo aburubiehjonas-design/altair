@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.319.0",
+    version: "0.320.0",
     date: "2026-12-11",
     title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",
     highlights: [
       { text: "La page Sondes de température présente les capteurs connectés 24/7 : relevés 24/7 même fermé, installation sans technicien, alerte en cas d'écart, registres HACCP automatiques. Les boutons « Exporter les relevés » et « Dossier HACCP en PDF » sont juste en dessous.", href: "/haccp/sondes" },
       { text: "Quand une sonde mesure une température hors de la plage fixée, les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail et téléphone selon leurs préférences), une fois par écart et pas à chaque mesure.", href: "/notifications/preferences" },
+    ],
+  },
+  {
+    version: "0.319.0",
+    date: "2026-12-11",
+    title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
+    highlights: [
+      { text: "Les étiquettes DLC reviennent dans le HACCP : touchez le produit (préparation, produit entamé ou plat témoin), vérifiez la DLC, le préparateur et les allergènes déjà remplis, puis Imprimer.", href: "/haccp/etiquettes" },
+      { text: "Le préparateur est imprimé sur l'étiquette : l'équipe du planning du jour est proposée en premier, et la tablette se souvient du dernier choisi." },
+      { text: "Avec une Brother QL-820NWB ou QL-1110NWB et l'application gratuite Brother Smooth Print, l'étiquette part en un geste (réglage « Imprimante » sur l'écran). Sinon, le PDF au format du rouleau s'imprime par AirPrint comme avant." },
     ],
   },
   {
