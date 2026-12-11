@@ -9,6 +9,15 @@
 - **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
 - **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
 - Migration `0185_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+
+## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
+
+### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)
+- `/haccp/sondes` : 4 blocs de présentation sous le titre « Capteurs connectés 24/7 » et sa phrase sur les huiles et les frigos (texte exact de Jonas, icônes, thème du logo) en haut de page, puis « Exporter les relevés (CSV) » (`/haccp/temperatures/export`, relevés des sondes compris), « Dossier HACCP en PDF » et « Choisir où recevoir les alertes » (`/notifications/preferences`). L'encadré honnête « aucun fabricant vérifié » est conservé.
+
+### Corrigé
+- Une mesure de sonde hors plage ouvrait une action corrective mais ne prévenait personne (le relevé à la main, lui, notifiait). `ingestForSensor` envoie maintenant la notification `hygiene` / `temperature_hors_plage` aux membres `haccp.manage` de l'établissement (cloche, e-mail via la boîte Gmail connectée de l'organisation, push, selon préférences), une seule fois par épisode. Test `haccp-auto`. Aucune migration.
+
 ## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
 
 ### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)

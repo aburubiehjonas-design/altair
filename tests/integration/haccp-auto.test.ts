@@ -71,6 +71,11 @@ describe("sondes connectées", () => {
     const r2 = await ingestSensorReading(token, { temperature: "8" }, mins(21));
     expect(r2.stored).toBe(true);
     expect(r2.correctiveActionId).toBe(r1.correctiveActionId);
+    // Alerte au début de l'écart seulement (cloche + e-mail/téléphone selon préférences), pas une par mesure.
+    const alerts = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.ctx.organizationId), eq(schema.notifications.kind, "temperature_hors_plage")));
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.userId).toBe(A.ctx.userId);
+    expect(alerts[0]!.title).toBe("Frigo 1 : 7,5 °C hors plage");
     // Retour dans la plage : conservé (fin de l'écart visible).
     expect((await ingestSensorReading(token, { temperature: "3.9" }, mins(22))).stored).toBe(true);
     const open = await listCorrectiveActions(A.ctx, [est]);

@@ -28,6 +28,15 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.321.0",
+    date: "2026-12-11",
+    title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",
+    highlights: [
+      { text: "La page Sondes de température présente les capteurs connectés 24/7 : relevés 24/7 même fermé, installation sans technicien, alerte en cas d'écart, registres HACCP automatiques. Les boutons « Exporter les relevés » et « Dossier HACCP en PDF » sont juste en dessous.", href: "/haccp/sondes" },
+      { text: "Quand une sonde mesure une température hors de la plage fixée, les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail et téléphone selon leurs préférences), une fois par écart et pas à chaque mesure.", href: "/notifications/preferences" },
+    ],
+  },
+  {
     version: "0.320.0",
     date: "2026-12-11",
     title: "Site public : l'HACCP raconté en quatre situations",

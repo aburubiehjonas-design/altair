@@ -16,6 +16,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { openCorrectiveActionTx } from "./haccp-corrective";
+import { dispatchNotification, membersWith } from "./notification-center";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -137,13 +138,25 @@ async function ingestForSensor(row: { sensor: typeof schema.temperatureSensors.$
       const CA = schema.haccpCorrectiveActions;
       const [pending] = await tx.select({ id: CA.id }).from(CA)
         .where(and(eq(CA.organizationId, s.organizationId), eq(CA.source, "sonde_hors_plage"), isNull(CA.closedAt), like(CA.dedupKey, `sonde_hors_plage:${s.id}:%`))).limit(1);
-      ca = pending ? pending.id : await openCorrectiveActionTx(tx, {
-        organizationId: s.organizationId, establishmentId: s.establishmentId, source: "sonde_hors_plage", sourceId: reading!.id,
-        dedupKey: `sonde_hors_plage:${s.id}:${reading!.id}`,
-        title: `${q.name} : ${t.replace(".", ",")} °C (plage ${formatRange(q.tempMin, q.tempMax)})`,
-        detail: `Mesure de la sonde « ${s.name} ». Vérifier la porte, le chargement et le groupe froid ; contrôler les produits (température à cœur) avant de décider de les garder ou de les jeter.`,
-        detectedAt: at,
-      });
+      if (pending) ca = pending.id;
+      else {
+        ca = await openCorrectiveActionTx(tx, {
+          organizationId: s.organizationId, establishmentId: s.establishmentId, source: "sonde_hors_plage", sourceId: reading!.id,
+          dedupKey: `sonde_hors_plage:${s.id}:${reading!.id}`,
+          title: `${q.name} : ${t.replace(".", ",")} °C (plage ${formatRange(q.tempMin, q.tempMax)})`,
+          detail: `Mesure de la sonde « ${s.name} ». Vérifier la porte, le chargement et le groupe froid ; contrôler les produits (température à cœur) avant de décider de les garder ou de les jeter.`,
+          detectedAt: at,
+        });
+        // Début d'écart : les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail, téléphone selon leurs préférences),
+        // une seule fois par épisode (pas une alerte par mesure tant que l'action corrective est ouverte).
+        const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
+        await dispatchNotification(tx, s.organizationId, who, {
+          category: "hygiene", kind: "temperature_hors_plage",
+          title: `${q.name} : ${t.replace(".", ",").replace("-", "−")} °C hors plage`,
+          body: `Mesure de la sonde « ${s.name} » (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid.`,
+          href: `/haccp/actions-correctives?e=${s.establishmentId}`,
+        });
+      }
     }
     return { stored: true, conform, readingId: reading!.id, correctiveActionId: ca };
   });
