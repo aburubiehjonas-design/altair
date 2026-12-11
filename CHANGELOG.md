@@ -10,6 +10,7 @@
 - Mercuriales : boutons « Nouveau produit » et « Créer un fournisseur ». Commander : franco, e-mail et numéro client manquants renvoient à la fiche du fournisseur. Liens vers les factures affichés seulement à l'administration.
 - Correction : un restaurant dont le fournisseur venait de la base ne pouvait pas importer sa mercuriale (« Réservé à l'administration ALTAIR »).
 - Aucune migration. Tests : menu, numéros client (restaurant), inscription et ajout d'Achats sans copie, e2e.
+
 ## [0.333.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
 
 ### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)
