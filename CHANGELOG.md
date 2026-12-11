@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.325.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+
+### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
+- **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
+- **Règle** (`src/lib/haccp/cooling.ts`) : sortie de zone de danger = première MESURE sous la cible, sans interpolation ; non conforme si fin ≥ cible, sortie au-delà du délai ou jamais mesuré sous la cible ; départ sous 63 °C et mesures trop espacées notés en remarque. Le refroidissement en deux mesures de « Températures produit » passe par la même analyse (`finishProductTemperature` → `finishCooling`).
+- **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
+- **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
+- **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
+- Migration `0187_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+
 ## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
 
 ### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)

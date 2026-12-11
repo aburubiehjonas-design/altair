@@ -45,6 +45,7 @@ export function InspectionShareView() {
 }
 
 const n = (v: number) => v.toLocaleString("fr-FR");
+const mins = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
 
 /** Accès contrôleur HACCP : synthèse de la période en lecture seule et dossier HACCP scellé (PDF, demandé en POST). */
 function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "haccp" }>; token: string }) {
@@ -67,6 +68,18 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
               <td className="py-2 text-right">{info.corrective.open ? <span className="font-semibold text-danger">{n(info.corrective.open)} à traiter</span> : info.corrective.total ? "toutes traitées" : "-"}</td></tr>
           </tbody>
         </table>
+        <div className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3" data-testid="haccp-share-cooling">
+          <h3 className="text-sm font-semibold">Refroidissement rapide : en combien de temps le produit a quitté la zone de danger ?</h3>
+          {info.cooling.done === 0 ? <p className="mt-1 text-xs text-muted">Aucun refroidissement terminé sur la période : donnée manquante.</p> : (
+            <p className="mt-1 text-xs leading-relaxed">
+              {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé{info.cooling.done > 1 ? "s" : ""}
+              {info.cooling.medianMinutes !== null && <> · durée médiane <strong>{mins(info.cooling.medianMinutes)}</strong></>}
+              {info.cooling.maxMinutes !== null && <> · la plus longue <strong>{mins(info.cooling.maxMinutes)}</strong></>}
+              {" · "}{info.cooling.late ? <span className="font-semibold text-danger">{n(info.cooling.late)} hors délai ou jamais mesuré sous la cible (action corrective au dossier)</span> : "tous dans le délai"}.
+              <span className="block text-muted">Mesures réelles horodatées (départ, points intermédiaires, fin) : le détail heure par heure est dans le PDF.</span>
+            </p>
+          )}
+        </div>
         <form method="post" action="/controle/haccp" className="mt-4">
           <input type="hidden" name="token" value={token} />
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger le dossier HACCP (PDF scellé)</button>
