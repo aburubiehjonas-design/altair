@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.339.0",
+    date: "2026-12-11",
+    title: "Accès salarié : plus d'ancien « Espace salarié »",
+    highlights: [
+      { text: "La case « Espace salarié (ancien accès) » disparaît de la fiche salarié. Un salarié qui l'avait apparaît avec « Mon planning » coché ; ses accès changent seulement quand vous enregistrez.", href: "/equipe" },
+    ],
+  },
+  {
     version: "0.338.0",
     date: "2026-12-11",
     title: "DPAE : un seul bouton, envoyée directement à l'URSSAF",

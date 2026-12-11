@@ -24,7 +24,7 @@ export const ACCESS_PART_LABEL: Record<AccessPart, { label: string; hint: string
   commande: { label: "Commande", hint: "commander aux fournisseurs, réceptionner, compter les inventaires, consulter les fiches techniques", color: "#a24a07", soft: "#fbe8d4" },
   marketing: { label: "Marketing", hint: "la carte du restaurant, les affiches, la fiche Google et les réseaux sociaux", color: "#7f5a00", soft: "#f6ebc8" },
   rh: { label: "RH et planning", hint: "responsable d'équipe : fiches salariés, planning de toute l'équipe, pointeuse, documents RH", color: "#6438b5", soft: "#ece5f8" },
-  espace: { label: "Espace salarié (ancien accès)", hint: "son planning, les tâches, la caisse et les pannes ; décochez-le pour passer aux modules ci-dessus", color: "#5b6472", soft: "#eceef1" },
+  espace: { label: "Espace salarié", hint: "ancien accès : son planning, les tâches, la caisse et les pannes (n'est plus proposé)", color: "#5b6472", soft: "#eceef1" },
 };
 
 /** Ce que chaque case apporte en plus du rôle de base. */
@@ -121,5 +121,14 @@ export const PART_HOME: Record<AccessPart, string> = {
  * plus toute case déjà cochée (un ancien accès reste visible pour pouvoir le retirer).
  */
 export function visibleParts(checked: readonly AccessPart[], hidden: (path: string) => boolean = () => false): AccessPart[] {
-  return ACCESS_PARTS.filter((p) => checked.includes(p) || ((OFFERED_PARTS as readonly AccessPart[]).includes(p) && !hidden(PART_HOME[p])));
+  return ACCESS_PARTS.filter((p) => p !== "espace" && (checked.includes(p) || ((OFFERED_PARTS as readonly AccessPart[]).includes(p) && !hidden(PART_HOME[p]))));
+}
+
+/**
+ * v0.339 (porteur, 11/12/2026 : « enlève Espace salarié (ancien accès) ») : la case n'est plus jamais affichée. Un ancien
+ * accès « Espace salarié » s'affiche comme « Mon planning » coché (ses tâches, caisse et pannes sont des modules masqués) ;
+ * ses droits ne changent qu'à l'enregistrement.
+ */
+export function formParts(parts: readonly AccessPart[]): AccessPart[] {
+  return normalizeParts(parts.map((p) => (p === "espace" ? "planning" : p)));
 }

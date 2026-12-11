@@ -1,5 +1,6 @@
 # Feuille de route
 
+**11/12/2026 (v0.339)** : accès salarié, l'ancienne case « Espace salarié » n'est plus affichée.
 **11/12/2026 (v0.337)** : accès salarié, modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning) ; le salarié ne voit que ceux-là.
 **11/12/2026 (v0.336)** : Achats, chaque restaurant gère seul fournisseurs, mercuriales, meilleur prix, produits et numéros client ; départ vide à l'inscription ; Base Achats ALTAIR masquée (données gardées).
 **11/12/2026 (v0.335)** : Ma carte, éditeur libre (zoom, textes déplacés à la souris ou au doigt, taille, gras, italique, couleur, textes, traits et rectangles ajoutés).
