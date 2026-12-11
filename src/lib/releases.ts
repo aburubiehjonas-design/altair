@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.334.0",
+    version: "0.335.0",
     date: "2026-12-11",
     title: "Achats : chaque restaurant gère tout lui-même",
     highlights: [
@@ -25,6 +25,17 @@ export const RELEASES = [
       { text: "Nouveau produit et nouveau fournisseur directement depuis Mercuriales ; vos seuils d'alerte de prix dans Achats › Réglages.", href: "/stocks/produits/nouveau" },
       { text: "Vos numéros client se saisissent sur la fiche de chaque fournisseur, un par établissement ; le bon de commande imprime celui de l'établissement qui commande.", href: "/fournisseurs" },
       { text: "Un nouveau restaurant démarre sans aucune liste imposée. L'équipe ALTAIR ne modifie plus vos achats : elle peut seulement les consulter." },
+    ],
+  },
+  {
+    version: "0.334.0",
+    date: "2026-12-11",
+    title: "Cinq applications pour les stores, une par module",
+    highlights: [
+      { text: "ALTAIR - HACCP, ALTAIR - PLANNING, ALTAIR - MARKETING, ALTAIR - POINTEUSE et ALTAIR - COMMANDE sont prêtes à être publiées sur Google Play et l'App Store (publication à venir)." },
+      { text: "Chaque application ne montre que son module : une page d'un autre module explique où la trouver et ramène au module." },
+      { text: "Gérants de plusieurs restaurants : un bouton « Restaurant » en haut de l'application pour passer de l'un à l'autre avec un seul compte, le choix est retenu." },
+      { text: "Sans connexion internet, l'application affiche un écran clair et repart seule dès que le réseau revient." },
     ],
   },
   {

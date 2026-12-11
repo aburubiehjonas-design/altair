@@ -29,7 +29,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const { id } = await params;
   const c = await getPlatformClient(s.user.id, id).catch((e) => { if (e instanceof PlatformActionError) notFound(); throw e; });
   // Fournisseurs attribués (v0.231) : réservé au super-administrateur (service relu en base).
-  // Base Achats retirée (v0.334) : ni attribution de fournisseurs ni numéros client ici, le restaurant les gère lui-même.
+  // Base Achats retirée (v0.335) : ni attribution de fournisseurs ni numéros client ici, le restaurant les gère lui-même.
   const base = access.admin && BASE_ACHATS_ACTIVE ? await listOrganizationSuppliers(s.user.id, id) : null;
   // Numéros client par établissement (v0.296) : super-administrateur, comptes Achats.
   const refs = access.admin && BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;

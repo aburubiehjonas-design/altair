@@ -56,7 +56,7 @@ describe("numéros client par établissement (v0.296)", () => {
   });
 });
 
-describe("le restaurant saisit lui-même ses numéros client (v0.334)", () => {
+describe("le restaurant saisit lui-même ses numéros client (v0.335)", () => {
   it("fiche fournisseur : un numéro par établissement, doublon refusé, périmètre et autre compte refusés", async () => {
     await setSupplierCustomerRefs(R1.ctx, sup, [{ establishmentId: estA, customerRef: "R-10" }, { establishmentId: estB, customerRef: "R-20" }]);
     expect((await supplierCustomerRefs(R1.ctx, sup)).map((e) => [e.name, e.customerRef])).toEqual([["Restaurant A exemple", "R-10"], ["Restaurant B exemple", "R-20"]]);

@@ -75,7 +75,7 @@ describe("base Achats commune : fournisseurs et prix partagés (v0.227)", () => 
     await saveCatalogOffer(ADMIN.userId, null, { supplierId: primeur.id, itemId: item.id, supplierRef: "CG-2", priceHt: "13", contentQuantity: "5" });
   });
 
-  it("inscription (v0.334) : départ vide, aucun fournisseur ni prix copié ; supprimé : archivé chez qui ne l'utilise pas", async () => {
+  it("inscription (v0.335) : départ vide, aucun fournisseur ni prix copié ; supprimé : archivé chez qui ne l'utilise pas", async () => {
     const hidden = await createCatalogSupplier(ADMIN.userId, { name: "Caviste Exemple", defaultCategory: "beverage" });
     await setCatalogSupplierHidden(ADMIN.userId, hidden.supplier.id, true);
     const ip = "198.51.100.78";

@@ -86,7 +86,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
         actions={canImport ? (
           <div className="flex flex-wrap items-center gap-2">
-            {/* v0.334 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
+            {/* v0.335 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
             <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
             {suppliers.length ? (
               <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">

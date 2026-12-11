@@ -1,5 +1,5 @@
 /**
- * Pages autrefois réservées à la centrale d'achat (v0.233). Depuis la v0.334 (porteur, 11/12/2026 : « chaque établissement
+ * Pages autrefois réservées à la centrale d'achat (v0.233). Depuis la v0.335 (porteur, 11/12/2026 : « chaque établissement
  * gère sa propre mercuriale, ses fiches techniques, ses fournisseurs, ses meilleurs prix, en totale indépendance, depuis son
  * compte »), chaque compte restaurant gère lui-même fournisseurs, mercuriales, historique des prix, meilleur prix et produits.
  */
@@ -7,7 +7,7 @@ export const SELF_MANAGED_PURCHASING_PATHS = ["/fournisseurs", "/achats/mercuria
 
 /**
  * Hors de la base des restaurants (v0.235, décision du porteur du 06/12/2026 : « les restaurants c'est juste la base ») :
- * factures, tableau de bord Achats (les réglages leur sont rendus en v0.334), produits et stock (tout /stocks sauf les inventaires et leur historique).
+ * factures, tableau de bord Achats (les réglages leur sont rendus en v0.335), produits et stock (tout /stocks sauf les inventaires et leur historique).
  * Les restaurants gardent Commander, Commandes, Réceptions (photo du BL, contrôle), Demandes d'avoir, Inventaires,
  * Fiches techniques et Tablettes et téléphones.
  */
@@ -18,7 +18,7 @@ const CLIENT_OPEN_PATHS = ["/stocks/inventaires"] as const;
 const CLIENT_HIDDEN_EXACT = ["/achats"] as const;
 
 /**
- * Base Achats ALTAIR (v0.226-0.302) retirée en v0.334 (porteur, 11/12/2026 : « ALTAIR ne gère aucune Base Achats, il voit
+ * Base Achats ALTAIR (v0.226-0.302) retirée en v0.335 (porteur, 11/12/2026 : « ALTAIR ne gère aucune Base Achats, il voit
  * seulement tout quand il se connecte à tel compte ») : pages et actions masquées, données gardées en base, jamais effacées.
  * Passer à true la rend de nouveau visible à l'administration ALTAIR.
  */
@@ -31,7 +31,7 @@ const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`
 
 /**
  * La page est-elle réservée à l'administration ALTAIR (ex. /stocks/pertes, /achats/factures, /achats) ? Fournisseurs,
- * mercuriales, prix, meilleur prix et fiches produit sont ouverts à chaque restaurant (v0.334). La requête est ignorée.
+ * mercuriales, prix, meilleur prix et fiches produit sont ouverts à chaque restaurant (v0.335). La requête est ignorée.
  */
 export const isCentralPurchasingPath = (href: string) => {
   const path = href.split(/[?#]/)[0]!;

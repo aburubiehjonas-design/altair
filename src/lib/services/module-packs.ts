@@ -20,7 +20,7 @@ export async function setModulePacks(ctx: AccessContext, packs: readonly string[
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select({ p: schema.organizations.modulePacks }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
     await tx.update(schema.organizations).set({ modulePacks: [...next] }).where(eq(schema.organizations.id, ctx.organizationId));
-    // Achats ajouté (v0.334) : départ vide, le restaurant crée lui-même ses fournisseurs, produits et prix.
+    // Achats ajouté (v0.335) : départ vide, le restaurant crée lui-même ses fournisseurs, produits et prix.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "organization.module_packs", entityType: "organization", entityId: ctx.organizationId, before: { packs: normalizePacks(before?.p) }, after: { packs: next } });
     return next;
   });

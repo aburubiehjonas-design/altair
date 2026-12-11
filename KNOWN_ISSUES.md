@@ -430,5 +430,10 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Vue globale du compte ALTAIR (v0.332)
 - K-404 : les pages de supervision sont en lecture et limitées (500 relevés, 300 avis, 2 000 salariés ou pointages, plannings d'une semaine) ; pour aller plus loin, filtrer par client ou « Se connecter » sur son compte. Les pages d'un restaurant (/planning, /equipe/nouveau…) restent ouvrables par leur adresse sur le compte ALTAIR, seulement retirées du menu.
 
-## Achats autonomes par restaurant (v0.334)
-- K-406 : les données de la Base Achats (produits, fournisseurs, prix, prix par compte, masquages) restent en base, inutilisées ; les restaurants inscrits avant gardent leurs copies, encore reliées à la base (colonnes `platform_*_id`) sans plus jamais être mises à jour. Effacement seulement sur accord du porteur. Les icônes de familles restent celles choisies avant (plus modifiables tant que la base est masquée).
+## Applications des stores (v0.334)
+- K-406 : rien n'est encore publié : il faut les fiches dans App Store Connect et Play Console, les clés d'envoi dans GitHub et la signature (lot 2). Pas de notifications push (clés APNs et Firebase à créer).
+- K-407 : l'application a besoin d'internet (pas de saisie hors ligne) ; sans réseau, écran « Pas de connexion » qui repart seul.
+- K-408 : l'identité « AltairApp/<code> » est déclarative : elle sert à l'ergonomie (module seul), pas à la sécurité ; les droits restent vérifiés côté serveur comme dans le navigateur.
+
+## Achats autonomes par restaurant (v0.335)
+- K-409 : les données de la Base Achats (produits, fournisseurs, prix, prix par compte, masquages) restent en base, inutilisées ; les restaurants inscrits avant gardent leurs copies, encore reliées à la base (colonnes `platform_*_id`) sans plus jamais être mises à jour. Effacement seulement sur accord du porteur. Les icônes de familles restent celles choisies avant (plus modifiables tant que la base est masquée).
