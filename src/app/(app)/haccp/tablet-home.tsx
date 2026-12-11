@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Tag } from "lucide-react";
+import { ClipboardList, Flame, Snowflake, Tag } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
+import { traceStats } from "@/lib/services/haccp-trace";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 
@@ -11,13 +12,14 @@ import { DayBanner, ModuleTiles } from "./module-tiles";
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId)]);
+  const [grid, ca, tr] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
   const more = [
     { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
-    { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Refroidissement, remise en T°", icon: Flame, alert: false },
+    { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
+    { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
   ];
   return (
     <div className="space-y-5" data-tablet-home>

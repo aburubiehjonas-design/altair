@@ -1,5 +1,5 @@
 {
-  "id": "0622279a-dff4-4913-b82e-296fca6bf551",
+  "id": "3a5756cd-cd6d-48a4-ba81-528c4189ccba",
   "prevId": "ba0f0a67-a8bc-4413-be33-8b8f53f38419",
   "version": "7",
   "dialect": "postgresql",
@@ -7674,6 +7674,246 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.cooling_methods": {
+      "name": "cooling_methods",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "method": {
+          "name": "method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "equipment_id": {
+          "name": "equipment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_quantity_kg": {
+          "name": "max_quantity_kg",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "container": {
+          "name": "container",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_temp": {
+          "name": "target_temp",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'10'"
+        },
+        "max_minutes": {
+          "name": "max_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 120
+        },
+        "check_every_minutes": {
+          "name": "check_every_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "steps": {
+          "name": "steps",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cooling_methods_org_idx": {
+          "name": "cooling_methods_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cooling_methods_est_idx": {
+          "name": "cooling_methods_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cooling_methods_equipment_idx": {
+          "name": "cooling_methods_equipment_idx",
+          "columns": [
+            {
+              "expression": "equipment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cooling_methods_organization_id_organizations_id_fk": {
+          "name": "cooling_methods_organization_id_organizations_id_fk",
+          "tableFrom": "cooling_methods",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cooling_methods_establishment_id_establishments_id_fk": {
+          "name": "cooling_methods_establishment_id_establishments_id_fk",
+          "tableFrom": "cooling_methods",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "cooling_methods_equipment_id_equipment_id_fk": {
+          "name": "cooling_methods_equipment_id_equipment_id_fk",
+          "tableFrom": "cooling_methods",
+          "tableTo": "equipment",
+          "columnsFrom": [
+            "equipment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cooling_methods_created_by_users_id_fk": {
+          "name": "cooling_methods_created_by_users_id_fk",
+          "tableFrom": "cooling_methods",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cooling_methods_method_ck": {
+          "name": "cooling_methods_method_ck",
+          "value": "\"cooling_methods\".\"method\" IN ('cellule', 'bain_glace', 'paliers', 'autre')"
+        },
+        "cooling_methods_target_ck": {
+          "name": "cooling_methods_target_ck",
+          "value": "\"cooling_methods\".\"target_temp\" <= 10 AND \"cooling_methods\".\"target_temp\" >= -5"
+        },
+        "cooling_methods_minutes_ck": {
+          "name": "cooling_methods_minutes_ck",
+          "value": "\"cooling_methods\".\"max_minutes\" BETWEEN 10 AND 120"
+        },
+        "cooling_methods_every_ck": {
+          "name": "cooling_methods_every_ck",
+          "value": "\"cooling_methods\".\"check_every_minutes\" IS NULL OR \"cooling_methods\".\"check_every_minutes\" BETWEEN 5 AND 120"
+        },
+        "cooling_methods_qty_ck": {
+          "name": "cooling_methods_qty_ck",
+          "value": "\"cooling_methods\".\"max_quantity_kg\" IS NULL OR \"cooling_methods\".\"max_quantity_kg\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.credit_request_lines": {
       "name": "credit_request_lines",
       "schema": "",
@@ -11598,13 +11838,6 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
-        },
-        "work_permits": {
-          "name": "work_permits",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "social_security_enc": {
           "name": "social_security_enc",
@@ -32573,6 +32806,218 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.product_temperature_points": {
+      "name": "product_temperature_points",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_temperature_id": {
+          "name": "product_temperature_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "temperature": {
+          "name": "temperature",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_temperature_points_org_idx": {
+          "name": "product_temperature_points_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "product_temperature_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_temperature_points_pt_idx": {
+          "name": "product_temperature_points_pt_idx",
+          "columns": [
+            {
+              "expression": "product_temperature_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "measured_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_temperature_points_est_idx": {
+          "name": "product_temperature_points_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_temperature_points_organization_id_organizations_id_fk": {
+          "name": "product_temperature_points_organization_id_organizations_id_fk",
+          "tableFrom": "product_temperature_points",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "product_temperature_points_establishment_id_establishments_id_fk": {
+          "name": "product_temperature_points_establishment_id_establishments_id_fk",
+          "tableFrom": "product_temperature_points",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "product_temperature_points_product_temperature_id_product_temperatures_id_fk": {
+          "name": "product_temperature_points_product_temperature_id_product_temperatures_id_fk",
+          "tableFrom": "product_temperature_points",
+          "tableTo": "product_temperatures",
+          "columnsFrom": [
+            "product_temperature_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "product_temperature_points_recorded_by_users_id_fk": {
+          "name": "product_temperature_points_recorded_by_users_id_fk",
+          "tableFrom": "product_temperature_points",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_temperature_points_cancelled_by_users_id_fk": {
+          "name": "product_temperature_points_cancelled_by_users_id_fk",
+          "tableFrom": "product_temperature_points",
+          "tableTo": "users",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.product_temperatures": {
       "name": "product_temperatures",
       "schema": "",
@@ -32657,6 +33102,60 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cooling_method_id": {
+          "name": "cooling_method_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cooling_method": {
+          "name": "cooling_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cooling_method_name": {
+          "name": "cooling_method_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity_kg": {
+          "name": "quantity_kg",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "container": {
+          "name": "container",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_temp": {
+          "name": "target_temp",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_minutes": {
+          "name": "max_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "danger_exit_at": {
+          "name": "danger_exit_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "danger_minutes": {
+          "name": "danger_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "recorded_by": {
           "name": "recorded_by",
           "type": "uuid",
@@ -32696,6 +33195,21 @@
         }
       },
       "indexes": {
+        "product_temperatures_cooling_method_idx": {
+          "name": "product_temperatures_cooling_method_idx",
+          "columns": [
+            {
+              "expression": "cooling_method_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "product_temperatures_est_idx": {
           "name": "product_temperatures_est_idx",
           "columns": [
@@ -32751,6 +33265,19 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
+        "product_temperatures_cooling_method_id_cooling_methods_id_fk": {
+          "name": "product_temperatures_cooling_method_id_cooling_methods_id_fk",
+          "tableFrom": "product_temperatures",
+          "tableTo": "cooling_methods",
+          "columnsFrom": [
+            "cooling_method_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "product_temperatures_recorded_by_users_id_fk": {
           "name": "product_temperatures_recorded_by_users_id_fk",
           "tableFrom": "product_temperatures",
@@ -32795,6 +33322,14 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "product_temperatures_cooling_method_ck": {
+          "name": "product_temperatures_cooling_method_ck",
+          "value": "\"product_temperatures\".\"cooling_method\" IS NULL OR \"product_temperatures\".\"cooling_method\" IN ('cellule', 'bain_glace', 'paliers', 'autre')"
+        },
+        "product_temperatures_quantity_ck": {
+          "name": "product_temperatures_quantity_ck",
+          "value": "\"product_temperatures\".\"quantity_kg\" IS NULL OR \"product_temperatures\".\"quantity_kg\" > 0"
+        },
         "product_temperatures_kind_ck": {
           "name": "product_temperatures_kind_ck",
           "value": "\"product_temperatures\".\"kind\" IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')"

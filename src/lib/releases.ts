@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.325.0",
+    version: "0.326.0",
     date: "2026-12-11",
     title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
     highlights: [
       { text: "Dans « Nouveau salarié » et « Modifier la fiche », un bloc « Autorisation de travail » : type de document choisi dans une liste déroulante avec recherche (titres de séjour, visas, récépissés, APS…), numéro, début de validité, expiration, date d'autorisation et « pas encore reçue ».", href: "/equipe/nouveau" },
       { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
       { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.325.0",
+    date: "2026-12-11",
+    title: "HACCP : refroidissement rapide tracé, avec la courbe",
+    highlights: [
+      { text: "Nouvelle page Refroidissement rapide : démarrez avec la température de départ, ajoutez des points pendant le service, terminez. Chaque mesure est horodatée et signée : la courbe est réelle, jamais supposée.", href: "/haccp/refroidissement" },
+      { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
+      { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
+      { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
     ],
   },
   {

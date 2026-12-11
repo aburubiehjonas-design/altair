@@ -92,7 +92,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         </div>
         {!canSensitive && <p className="text-xs text-muted sm:col-span-2">Autorisations de travail : réservées aux rôles direction et comptable.</p>}
       </Section>
-      {/* v0.325 : autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche). */}
+      {/* v0.326 : autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche). */}
       {canSensitive && (
         <Section title="Autorisation de travail">
           <WorkPermitsField errors={fe} initial={employee ? employeeWorkPermits({ workPermits: employee.workPermits, workPermitType: v("workPermitType") || null, workPermitNumber: v("workPermitNumber") || null, workPermitExpiry: v("workPermitExpiry") || null }) : []} />
