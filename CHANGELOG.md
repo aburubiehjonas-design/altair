@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.334.0] — 11/12/2026 — Applications des stores : une par module
+
+### Ajouté (Jonas, 11/12/2026 : « plusieurs applications téléchargeables sur Play Store et Apple Store : ALTAIR - HACCP, ALTAIR-PLANNING, ALTAIR-MARKETING, ALTAIR-POINTEUSE, ALTAIR-COMMANDE pour bien différencier et ne pas interférer sur les modules » ; « lier les mêmes restaurants d'un seul groupe pour leurs gérants »)
+- **Liste unique** `src/lib/pwa/store-apps.json` (nom store, identifiant `fr.ajm.altair.<code>`, page de départ, pages permises, couleurs, raison de l'appareil photo) et règles pures `src/lib/pwa/store-apps.ts` (`storeAppFromUserAgent`, `storeAppAllows`, `storeAppRedirect`).
+- **Dossier `mobile/`** : générateur `mobile/scripts/build-app.mjs <code>` (Capacitor 9, Node 24) qui crée les projets Android et iOS dans `mobile/build/<code>/` (non commité) : site ouvert sur le module (`server.url`), user-agent `AltairApp/<code>`, icônes et écran de démarrage aux couleurs du module à partir de l'emblème, écran « Pas de connexion » (`mobile/www/offline.html`, retour automatique), permission appareil photo (Android `CAMERA`, iOS `NSCameraUsageDescription` par application), `ITSAppUsesNonExemptEncryption = false`, numéros de version depuis `APP_VERSION`/`BUILD_NUMBER`. Fiches store en français `mobile/store/<code>.md`, guide `mobile/README.md`.
+- **CI** `.github/workflows/mobile.yml` : les 5 applications compilées à chaque changement (APK de test Android téléchargeable, compilation simulateur iOS sans signature). Rien n'est envoyé aux stores.
+- **Bouton « Restaurant »** (`RestaurantSwitcher`, `switchRestaurantAction`) dans l'en-tête des applications : établissements de la société en cours (« Tous » s'il y en a plusieurs) et autres sociétés du compte ; l'établissement choisi est retenu (témoin `altair_etablissement`, relu par `loadScope` quand l'adresse ne précise pas `e`, seulement parmi les établissements accessibles). Un seul restaurant : pas de bouton.
+- Page `/hors-application` : page d'un autre module demandée dans une application.
+
+### Modifié
+- `src/proxy.ts` : requête GET d'une application des stores hors de son module → « / » vers la page de départ, autre page vers `/hors-application` (303). Le site dans un navigateur ne change pas.
+- Mise en page de l'application (`(app)/layout.tsx`) dans une application des stores : menu et onglets limités aux pages du module, pastille du module et bouton « Restaurant » à la place des catégories.
+- Connexion dans une application : ni « Créer un compte » ni « Retour au site » (l'inscription reste sur le site : Apple impose la suppression de compte dans l'application si on peut en créer un).
+- Aucune migration. Test `store-apps`.
+
 ## [0.333.0] — 11/12/2026 — RH : feuille de présence (mois, semaine, jour) et PDF de contrôle
 
 ### Ajouté (Jonas, 11/12/2026 : « dans RH, ajouter feuille de présence, mois par mois et sous semaine ou jour pour avoir les données et preuve des signatures présence du planning »)

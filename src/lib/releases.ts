@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.334.0",
+    date: "2026-12-11",
+    title: "Cinq applications pour les stores, une par module",
+    highlights: [
+      { text: "ALTAIR - HACCP, ALTAIR - PLANNING, ALTAIR - MARKETING, ALTAIR - POINTEUSE et ALTAIR - COMMANDE sont prêtes à être publiées sur Google Play et l'App Store (publication à venir)." },
+      { text: "Chaque application ne montre que son module : une page d'un autre module explique où la trouver et ramène au module." },
+      { text: "Gérants de plusieurs restaurants : un bouton « Restaurant » en haut de l'application pour passer de l'un à l'autre avec un seul compte, le choix est retenu." },
+      { text: "Sans connexion internet, l'application affiche un écran clair et repart seule dès que le réseau revient." },
+    ],
+  },
+  {
     version: "0.333.0",
     date: "2026-12-11",
     title: "RH : feuille de présence mois par mois, avec la preuve des signatures",
