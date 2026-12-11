@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Export du mois : colonnes fixes AT, ATJ, MP, MAT, PAT, SS, AI en plus de R, CP, AM ; « Envoyer à signer » automatique chaque semaine ou chaque mois (v0.319).
 - [x] Planning : « Repos hebdomadaire » en favori (glisser, un clic, étoiles), prérempli sur les jours indisponibles de la fiche salarié, shift « repas sur place compris » y compris sur les horaires types (v0.318).
 - [x] « / » avec un témoin de session périmé → site public, lien « Retour au site » sur la connexion (v0.317).
 - [x] Site public : `robots.txt` autorise `/sitemap.xml` et `/_next/static/` (v0.316).

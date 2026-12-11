@@ -1,5 +1,6 @@
 # Feuille de route
 
+**11/12/2026 (v0.319)** : export du mois avec toutes les absences courantes en colonnes ; planning envoyé à signer automatiquement (semaine ou mois).
 **11/12/2026 (v0.318)** : planning, repos hebdomadaire en favori et prérempli selon les disponibilités ; shift « repas sur place compris ».
 **11/12/2026 (v0.317)** : « / » avec une session périmée ouvre le site public ; lien de retour au site sur la connexion.
 **10/12/2026 (v0.316)** : site public, `robots.txt` autorise le plan du site et les fichiers d'affichage.
