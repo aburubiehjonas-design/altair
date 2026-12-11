@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.318.0",
+    date: "2026-12-11",
+    title: "Planning : repos hebdomadaire en favori et prérempli, repas sur place compris",
+    highlights: [
+      { text: "« Repos hebdomadaire » est en favori au-dessus de la grille : glissez-le sur la case d'un salarié. Il se pose aussi en un clic dans le volet « + ». Choisissez vos absences favorites avec l'étoile dans Horaires types.", href: "/planning/modeles" },
+      { text: "Les jours « Indisponible » de la fiche salarié (Disponibilités) sont posés d'avance en repos hebdomadaire sur le planning, dès la semaine en cours. Vous les déplacez ou les supprimez librement : un repos retiré n'est jamais reposé.", href: "/planning" },
+      { text: "Un shift peut être marqué « Repas sur place compris » (avantage en nature), aussi sur un horaire type : le repas suit chaque shift posé avec lui, s'affiche 🍽️ et part dans l'export du mois pour le comptable." },
+    ],
+  },
+  {
     version: "0.317.0",
     date: "2026-12-11",
     title: "L'adresse du site n'enferme plus sur la connexion",

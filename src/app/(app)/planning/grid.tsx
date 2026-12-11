@@ -21,15 +21,16 @@ import {
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
+const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
 const ABSENCE_MIME = "application/x-altair-absence";
 /** Case de départ d'un shift ou d'une absence glissé : un dépôt sur la même case ne fait rien. */
 const ORIGIN_MIME = "application/x-altair-origin";
 
-type Template = { id: string; name: string; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; team: string | null; cls: string };
+type Template = { id: string; name: string; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; team: string | null; cls: string; meals?: number };
 type Person = { id: string; name: string; team: string };
 type Day = { date: string; label: string };
 type GridCtx = {
-  establishmentId: string; canManage: boolean; templates: Template[]; moreHref: (q: string) => string;
+  establishmentId: string; canManage: boolean; templates: Template[]; moreHref: (q: string) => string; favoriteAbsences: string[];
   employees: Person[]; days: Day[]; publishLabel: string | null; openCreate: (cell: CellInfo) => void;
   selecting: boolean; setSelecting: (v: boolean) => void; selected: Set<string>; toggle: (id: string) => void; clear: () => void;
 };
@@ -37,8 +38,8 @@ const Ctx = createContext<GridCtx | null>(null);
 const useGrid = () => useContext(Ctx)!;
 
 /** Fournit à toutes les cases les données communes (horaires types, établissement) sans les répéter dans chaque case. */
-export function PlanningGrid({ establishmentId, canManage, templates, baseHref, employees, days, publishLabel, children }: {
-  establishmentId: string; canManage: boolean; templates: Template[]; baseHref: string; employees: Person[]; days: Day[]; publishLabel: string | null; children: ReactNode;
+export function PlanningGrid({ establishmentId, canManage, templates, favoriteAbsences = [], baseHref, employees, days, publishLabel, children }: {
+  establishmentId: string; canManage: boolean; templates: Template[]; favoriteAbsences?: string[]; baseHref: string; employees: Person[]; days: Day[]; publishLabel: string | null; children: ReactNode;
 }) {
   const [creating, setCreating] = useState<CellInfo | null>(null);
   const [selecting, setSel] = useState(false);
@@ -46,7 +47,7 @@ export function PlanningGrid({ establishmentId, canManage, templates, baseHref, 
   const toggle = (id: string) => setSelected((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const clear = () => setSelected(new Set());
   const setSelecting = (v: boolean) => { setSel(v); if (!v) clear(); };
-  const value: GridCtx = { establishmentId, canManage, templates, moreHref: (q) => `${baseHref}&${q}`, employees, days, publishLabel, openCreate: setCreating, selecting, setSelecting, selected, toggle, clear };
+  const value: GridCtx = { establishmentId, canManage, templates, favoriteAbsences, moreHref: (q) => `${baseHref}&${q}`, employees, days, publishLabel, openCreate: setCreating, selecting, setSelecting, selected, toggle, clear };
   return (
     <Ctx.Provider value={value}>
       {children}
@@ -183,7 +184,7 @@ export function GridCell({ cell, disabled, className, children }: { cell: CellIn
   const [over, setOver] = useState(false);
   const { pending, run } = useRun();
   const [choice, setChoice] = useState<{ x: number; y: number; what: string; act: (copy: boolean) => void } | null>(null);
-  const accepts = (t: DataTransfer) => t.types.includes(SHIFT_MIME) || t.types.includes(TEMPLATE_MIME) || (cell.employeeId !== null && t.types.includes(ABSENCE_MIME));
+  const accepts = (t: DataTransfer) => t.types.includes(SHIFT_MIME) || t.types.includes(TEMPLATE_MIME) || (cell.employeeId !== null && (t.types.includes(ABSENCE_MIME) || t.types.includes(FAVORITE_ABSENCE_MIME)));
   const canEdit = g.canManage && !disabled && !g.selecting;
   return (
     <td className={cn("relative align-top", className, over && "outline-2 -outline-offset-2 outline-dashed outline-accent", pending && "opacity-60")}
@@ -192,7 +193,7 @@ export function GridCell({ cell, disabled, className, children }: { cell: CellIn
       onDragOver={(e) => {
         if (!canEdit || !accepts(e.dataTransfer)) return;
         e.preventDefault();
-        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(TEMPLATE_MIME) || e.altKey || e.ctrlKey || e.metaKey ? "copy" : "move";
+        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(TEMPLATE_MIME) || e.dataTransfer.types.includes(FAVORITE_ABSENCE_MIME) || e.altKey || e.ctrlKey || e.metaKey ? "copy" : "move";
         setOver(true);
       }}
       onDragLeave={() => setOver(false)}
@@ -203,6 +204,8 @@ export function GridCell({ cell, disabled, className, children }: { cell: CellIn
         const modifier = e.altKey || e.ctrlKey || e.metaKey;
         const key = `${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`;
         if (templateId) { e.preventDefault(); run(dropTemplateDnd({ templateId, employeeId: cell.employeeId, team: cell.team, date: cell.date })); return; }
+        const favorite = e.dataTransfer.getData(FAVORITE_ABSENCE_MIME);
+        if (favorite && cell.employeeId) { e.preventDefault(); run(quickSetAbsence({ employeeId: cell.employeeId, date: cell.date, kind: favorite })); return; }
         if (!shiftId && !(abs && cell.employeeId)) return;
         e.preventDefault();
         if (e.dataTransfer.getData(ORIGIN_MIME) === key) return;
@@ -281,10 +284,28 @@ function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }
               className={cn("rounded-full py-1.5 font-medium", tab === t ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg")}>{t === "shift" ? "Nouveau shift" : "Nouvelle absence"}</button>
           ))}
         </div>
+        {cell.employeeId && g.favoriteAbsences.length > 0 && <FavoriteAbsenceButtons cell={cell} onDone={onClose} />}
         {tab === "shift" ? <NewShiftForm cell={cell} onDone={onClose} /> : <NewAbsenceForm cell={cell} onDone={onClose} />}
       </aside>
     </div>,
     document.body,
+  );
+}
+
+/** Absences en favori (v0.318) : un clic pose l'absence sur la journée de la case, sans ouvrir le formulaire. */
+function FavoriteAbsenceButtons({ cell, onDone }: { cell: CellInfo; onDone: () => void }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  return (
+    <div className="mx-5 mt-3 flex flex-wrap items-center gap-1.5 text-[12px]" data-favorite-absences>
+      <span className="text-muted">En un clic :</span>
+      {g.favoriteAbsences.map((code) => (
+        <button key={code} type="button" disabled={pending} onClick={() => run(quickSetAbsence({ employeeId: cell.employeeId!, date: cell.date, kind: code }), (r) => { if (r.ok) onDone(); })}
+          className="rounded-full border border-border bg-surface-2 px-2.5 py-1 font-medium text-fg hover:border-border-strong disabled:opacity-50">
+          {ABSENCE_KINDS.find((k) => k.code === code)?.label ?? code}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -346,6 +367,7 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
     setTag(t.name); setStart(t.startTime); setEnd(t.endTime);
     setSplit(t.resumeStart && t.resumeEnd ? { start: t.resumeStart, end: t.resumeEnd } : null);
     setBreaks(t.breakMinutes ? [{ minutes: String(t.breakMinutes), paid: false }] : []);
+    setMeals(t.meals ?? 0);
   };
   const people = g.employees.map((e) => ({ value: e.id, label: e.name, hint: e.team }));
   const submit = (e: React.FormEvent) => {
@@ -395,14 +417,20 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
             ))}
             <button type="button" onClick={() => setBreaks((x) => [...x, { minutes: "30", paid: false }])} className="flex items-center gap-1.5 text-[13px] font-medium text-fg hover:text-accent"><Plus className="h-4 w-4" />Ajouter une pause</button>
           </div>
-          <div><p className={lbl}>Repas</p>
-            {Array.from({ length: meals }, (_, i) => (
-              <div key={i} className="mb-2 flex items-center gap-2">
-                <span className={cn(field, "flex h-9 flex-1 items-center")}>Avantage en nature</span>
-                <button type="button" aria-label={`Retirer le repas ${i + 1}`} onClick={() => setMeals((m) => m - 1)} className="rounded p-1 text-danger hover:bg-danger/10"><Trash2 className="h-4 w-4" /></button>
+          <div data-new-shift-meal>
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-fg">
+              <input type="checkbox" checked={meals > 0} onChange={(e) => setMeals(e.target.checked ? 1 : 0)} className="h-4 w-4 accent-[var(--accent)]" />
+              Repas sur place compris
+            </label>
+            <p className="ml-6 text-[12px] text-muted">Avantage en nature, repris dans l&apos;export du mois pour le comptable.</p>
+            {meals > 0 && (
+              <div className="ml-6 mt-1 flex items-center gap-2 text-[12px]">
+                <span className="text-muted">Nombre de repas</span>
+                <button type="button" aria-label="Un repas de moins" disabled={meals <= 1} onClick={() => setMeals((m) => Math.max(1, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>
+                <span className="num w-4 text-center font-semibold">{meals}</span>
+                <button type="button" aria-label="Un repas de plus" disabled={meals >= 3} onClick={() => setMeals((m) => Math.min(3, m + 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">+</button>
               </div>
-            ))}
-            {meals < 3 && <button type="button" onClick={() => setMeals((m) => m + 1)} className="flex items-center gap-1.5 text-[13px] font-medium text-fg hover:text-accent"><Plus className="h-4 w-4" />Ajouter un repas</button>}
+            )}
           </div>
           <div><label htmlFor="ns-note" className={lbl}>Notes</label>
             <textarea id="ns-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={250} rows={3} placeholder="Notes" className={cn(field, "h-auto py-2")} /></div>
@@ -578,11 +606,16 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
       <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals) }), done); }} className="space-y-2" data-shift-popover>
           <ShiftFields v={v} set={(k, x) => setV((o) => ({ ...o, [k]: x }))} idp={`sp-${shift.id.slice(0, 8)}`} />
           {/* v0.268 : repas pris sur place (avantage en nature), affiché 🍽️ sur le shift et compté dans l'export du mois. */}
-          <div className="flex items-center gap-2 text-[12px]" data-shift-meals>
-            <span className="text-muted">🍽️ Repas sur place</span>
-            <button type="button" aria-label="Un repas de moins" disabled={meals <= 0} onClick={() => setMeals((m) => Math.max(0, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>
+          <div className="flex flex-wrap items-center gap-2 text-[12px]" data-shift-meals>
+            <label className="flex cursor-pointer items-center gap-1.5 font-medium text-fg">
+              <input type="checkbox" checked={meals > 0} onChange={(e) => setMeals(e.target.checked ? 1 : 0)} className="h-4 w-4 accent-[var(--accent)]" />
+              🍽️ Repas sur place compris
+            </label>
+            {meals > 0 && <>
+            <button type="button" aria-label="Un repas de moins" disabled={meals <= 1} onClick={() => setMeals((m) => Math.max(1, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>
             <span className="num w-4 text-center font-semibold">{meals}</span>
             <button type="button" aria-label="Un repas de plus" disabled={meals >= 3} onClick={() => setMeals((m) => Math.min(3, m + 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">+</button>
+            </>}
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>

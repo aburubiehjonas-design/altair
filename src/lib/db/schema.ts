@@ -221,6 +221,8 @@ export const establishments = pgTable("establishments", {
   currency: text("currency").notNull().default("EUR"),
   /** Bande d'heures (lissage annuel, v0.241) : salariés payés sur leur contrat, écarts cumulés dans un compteur remis à 0 au 1er janvier. */
   hourBank: boolean("hour_bank").notNull().default(false),
+  /** Absences en favori au planning (v0.318) : glissées sur la grille comme un shift prédéfini. Par défaut : repos hebdomadaire. */
+  planningFavoriteAbsences: text("planning_favorite_absences").array().notNull().default(sql`ARRAY['repos_hebdo']::text[]`),
   createdAt: createdAt(),
 }, (t) => [index("establishments_org_idx").on(t.organizationId)]);
 
@@ -1629,11 +1631,14 @@ export const shiftTemplates = pgTable("shift_templates", {
   resumeEnd: text("resume_end"),
   tag: text("tag"),
   color: text("color"),
+  /** Repas pris sur place compris dans ce shift (avantage en nature, v0.318) : reporté sur chaque shift posé avec ce modèle. */
+  meals: integer("meals").notNull().default(0),
   position: integer("position").notNull().default(0),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
   index("shift_templates_est_idx").on(t.establishmentId),
+  check("shift_templates_meals_ck", sql`${t.meals} >= 0 AND ${t.meals} <= 3`),
   check("shift_templates_time_ck", sql`${t.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.startTime} <> ${t.endTime}`),
   check("shift_templates_break_ck", sql`${t.breakMinutes} >= 0 AND ${t.breakMinutes} <= 240`),
   check("shift_templates_resume_ck", sql`(${t.resumeStart} IS NULL) = (${t.resumeEnd} IS NULL)`),
@@ -1654,6 +1659,23 @@ export const planningAbsences = pgTable("planning_absences", {
 }, (t) => [
   uniqueIndex("planning_absences_uq").on(t.employeeId, t.date, t.part),
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
+]);
+
+/**
+ * Repos hebdomadaire prérempli d'après les disponibilités de la fiche salarié (v0.318) : un jour déjà traité n'est plus
+ * jamais prérempli, pour que le repos reste librement déplaçable ou supprimable au planning.
+ */
+export const planningRestPrefills = pgTable("planning_rest_prefills", {
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  /** pose = repos posé ; ignore = jour déjà occupé (shift ou absence), laissé tel quel */
+  outcome: text("outcome").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.employeeId, t.date] }),
+  index("planning_rest_prefills_org_idx").on(t.organizationId, t.employeeId),
+  check("planning_rest_prefills_outcome_ck", sql`${t.outcome} IN ('pose', 'ignore')`),
 ]);
 
 
