@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import Link from "next/link";
-import { SENTIMENT_LABEL, languageLabel, replyActionLabel, sentimentOf, sourceLabel, themeLabel, themesOf, toneLabel } from "@/lib/reputation/rules";
+import { reviewAlertsEnabled, SENTIMENT_LABEL, replyActionLabel, sentimentOf, sourceLabel, themeLabel, themesOf } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/reputation";
 import { publicationsFor } from "@/lib/services/review-autopublish";
@@ -35,7 +35,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <div className="min-w-0 space-y-6">
           <Card>
             <div className="mb-2 flex flex-wrap items-center gap-2"><Stars n={r.rating} /><Badge tone={sent === "negatif" ? "danger" : sent === "neutre" ? "warning" : "success"}>{SENTIMENT_LABEL[sent]}</Badge>
-              {g.ruleAction && <Badge tone={g.ruleAction === "alerte" ? "danger" : g.ruleAction === "transmettre" ? "warning" : "neutral"}>Règle : {replyActionLabel(g.ruleAction)}</Badge>}
+              {reviewAlertsEnabled() && g.ruleAction && <Badge tone={g.ruleAction === "alerte" ? "danger" : g.ruleAction === "transmettre" ? "warning" : "neutral"}>Règle : {replyActionLabel(g.ruleAction)}</Badge>}
               {g.assignee && <Badge tone="info">Transmis à {g.assignee.id === s.ctx.userId ? "vous" : g.assignee.name}</Badge>}
               <GoogleReplyBadge origin={r.replyOrigin} pub={pub} />
               {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
@@ -93,7 +93,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
               <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                 <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
-                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé à partir d&apos;un modèle ({toneLabel(g.tone).toLowerCase()}, {languageLabel(g.language).toLowerCase()}) selon la règle {r.rating} ★ ({replyActionLabel(g.action).toLowerCase()}), sans IA (assistant non activé). Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue). <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse</Link></p>
+                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue). <Link href="/reputation/reponses" className="text-accent underline">Règles de réponses</Link></p>
               </ActionForm>
             </Card>
             <Card>

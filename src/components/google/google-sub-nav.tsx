@@ -7,7 +7,7 @@ export function GoogleSubNav() {
       { href: "/reputation/fiche", label: "Ma fiche" },
       { href: "/reputation", label: "Avis", exact: true },
       { href: "/reputation/analyse", label: "Analyse" },
-      { href: "/reputation/reponses", label: "Règles de réponse" },
+      { href: "/reputation/reponses", label: "Règles de réponses" },
       { href: "/reputation/lien", label: "Lien et QR code" },
       { href: "/reputation/actualites", label: "Actualités Google" },
       { href: "/reputation/photos", label: "Mes photos" },

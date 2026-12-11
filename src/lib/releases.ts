@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.329.0",
+    version: "0.330.0",
     date: "2026-12-11",
     title: "Fiches techniques : importer celles déjà faites dans Excel",
     highlights: [
       { text: "Fiches techniques › « Importer (Excel) » : déposez votre fichier (ou le modèle à télécharger), chaque ingrédient est relié à vos produits, puis les fiches sont créées avec leur coût calculé.", href: "/menus/importer" },
       { text: "Avant d'importer, un aperçu montre chaque fiche : produit retenu pour chaque ingrédient, ce qui bloque (unité impossible, produit introuvable), fiches déjà présentes ignorées." },
       { text: "Les produits que vous n'avez pas encore peuvent être créés au passage ; leur prix reste à compléter." },
+    ],
+  },
+  {
+    version: "0.329.0",
+    date: "2026-12-11",
+    title: "Avis Google : répondre à tous les anciens avis d'un coup, règles de réponses toutes simples",
+    highlights: [
+      { text: "Page Avis : « Répondre à tous les anciens avis » publie sur Google une réponse à chaque ancien avis sans réponse, avec votre réponse de sa note. L'envoi se fait tout seul, 40 par minute, de 8 h à 22 h.", href: "/reputation" },
+      { text: "Règles de réponses : écrivez une réponse par note, de 5 à 1 étoile, et validez. C'est exactement votre texte qui est publié ({prenom} devient le prénom du client).", href: "/reputation/reponses" },
+      { text: "Interrupteur « Automatique » : chaque nouvel avis Google reçoit votre réponse de sa note dès qu'il arrive.", href: "/reputation/reponses" },
+      { text: "Retirés pour faire simple : ton, langue, mots interdits, alertes et transmissions des avis." },
     ],
   },
   {

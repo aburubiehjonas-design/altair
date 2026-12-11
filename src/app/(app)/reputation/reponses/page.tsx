@@ -2,176 +2,89 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { LANGUAGES, LEVELS, REPLY_ACTIONS, TEMPLATE_PLACEHOLDERS, TONES, languageLabel, replyActionLabel, toneLabel, type PolicyOrigin } from "@/lib/reputation/rules";
-import { getReputationPolicy, reviewAssignees } from "@/lib/services/reputation-policy";
-import { AUTOPUBLISH_CONFIRMATION, LEVEL_KEYS, autopublishOverview, getAutopublish } from "@/lib/services/review-autopublish";
-import { saveAutopublishAction } from "../google-actions";
-import { mailboxSummary } from "@/lib/services/mail";
+import { getReputationPolicy } from "@/lib/services/reputation-policy";
+import { LEVEL_KEYS, getAutopublish } from "@/lib/services/review-autopublish";
+import { saveReplyRulesAction } from "../google-actions";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { saveReputationPolicyAction } from "../actions";
+import { Stars } from "../ui";
 
-export const metadata: Metadata = { title: "Règles de réponse aux avis" };
-const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
-const ORIGIN: Record<PolicyOrigin, string> = { etablissement: "établissement", organisation: "organisation", defaut: "défaut" };
-const NOTICE_MANUAL = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Meta ni Tripadvisor ; sur Google, seulement si la publication automatique est activée ci-dessous (Google connecté).";
-const NOTICE_NOT_CONNECTED = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Google tant que Google n'est pas connecté et l'établissement Google choisi (Réputation › Google) ; rien sur Meta ni Tripadvisor.";
-const NOTICE_AUTO_ORG = "Publication automatique active sur Google pour au moins un établissement (réglage par établissement, onglets ci-dessus). Les réponses sont générées par modèles (sans IA) ; un mot interdit bloque toujours la publication. Rien n'est publié sur Meta ni Tripadvisor.";
-const NOTICE_PENDING = "Les réponses sont préparées à partir de modèles (sans IA : l'assistant IA n'est pas activé). ALTAIR ne publie rien sur Google, Meta ni Tripadvisor : l'accès à l'API Google n'est pas encore accordé (Réputation › Google).";
-const NOTICE_AUTO = "Publication automatique active sur Google pour certaines notes (voir plus bas). Les réponses sont générées par modèles (sans IA) ; un mot interdit bloque toujours la publication. Rien n'est publié sur Meta ni Tripadvisor.";
+export const metadata: Metadata = { title: "Règles de réponses" };
+const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const EXAMPLE: Record<string, string> = {
+  "5": "Merci beaucoup {prenom} pour ces 5 étoiles ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
+  "4": "Merci {prenom} pour votre avis ! Nous serons ravis de vous accueillir à nouveau à {etablissement}.",
+  "3": "Merci {prenom} pour votre retour. Nous allons travailler sur vos remarques pour faire encore mieux.",
+  "2": "Bonjour {prenom}, nous sommes désolés que votre visite n'ait pas été à la hauteur. Merci de nous avoir prévenus.",
+  "1": "Bonjour {prenom}, nous sommes sincèrement désolés. Votre avis a été transmis à la direction.",
+};
 
-/** « 0 min » → « dès sa lecture », 90 → « 1 h 30 », 45 → « 45 min ». */
-const delayLabel = (m: number) => (m === 0 ? "sa lecture, sans attendre" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`);
-
+/**
+ * Règles de réponses, version simple (v0.329, Jonas 11/12/2026) : une réponse par note de 5 ★ à 1 ★, « Valider »,
+ * et un interrupteur « Automatique ». Ton, langue, mots interdits, alertes et transmission ne sont plus affichés
+ * (réglages déjà enregistrés conservés).
+ */
 export default async function ReplyRulesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const manage = hasPermission(s.ctx, "reviews.manage");
-  // Le réglage de l'organisation n'est proposé qu'à un accès à tous les établissements avec le droit de gérer les avis.
-  const orgAllowed = manage && s.ctx.establishmentIds === null;
   const raw = typeof sp.c === "string" ? sp.c : "";
-  const fallback = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0] ?? null;
-  const est = scope.establishments.find((e) => e.id === raw) ?? (orgAllowed ? null : fallback);
-  if (!est && !orgAllowed) return <EmptyState title="Aucun établissement accessible" />;
-  const target = est?.id ?? null;
-  const p = await getReputationPolicy(s.ctx, target);
-  const people = manage ? await reviewAssignees(s.ctx, target) : [];
-  const mail = await mailboxSummary(s.ctx.organizationId);
-  const auto = est ? await getAutopublish(s.ctx, est.id) : null;
-  const overview = await autopublishOverview(s.ctx);
-  // Avis : publication automatique de CET établissement (onglet établissement) ou d'au moins un établissement (onglet organisation).
-  const anyAuto = est ? !!auto && auto.googleConnected && !auto.pausedReason && LEVEL_KEYS.some((k) => auto.levels[k].enabled) : overview.activeEstablishments > 0;
-  const notice = anyAuto ? (est ? NOTICE_AUTO : NOTICE_AUTO_ORG)
-    : overview.connected ? NOTICE_MANUAL : overview.configured ? NOTICE_NOT_CONNECTED : NOTICE_PENDING;
-  const eff = p.effective, parent = p.parent, own = p.own;
-  const estName = est?.name ?? "votre établissement";
-  const signature = p.signature || `L'équipe de ${estName}`;
+  const est = scope.establishments.find((e) => e.id === raw) ?? scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0] ?? null;
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const p = await getReputationPolicy(s.ctx, est.id);
+  const auto = await getAutopublish(s.ctx, est.id);
+  const isDemo = !!s.org?.isDemo || auto.isDemo;
+  const ready = auto.googleConnected && !!auto.location && !isDemo;
+  const autoOn = ready && !auto.pausedReason && LEVEL_KEYS.some((k) => auto.levels[k].enabled);
   const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
-  const mailState = s.org?.isDemo ? "Organisation de démonstration : aucun e-mail n'est envoyé, l'alerte reste dans ALTAIR (cloche)."
-    : mail.active ? `Boîte d'envoi active (${mail.address}) : l'alerte 1 ★ part aussi par e-mail si l'option est cochée.`
-      : "Boîte d'envoi non configurée : alerte dans ALTAIR seulement (cloche et centre d'alertes).";
+  const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
   return (
     <>
-      <PageHeader eyebrow={`Marketing · Google · ${est ? est.name : "Organisation"}`} title="Règles de réponse aux avis"
-        description="Pour chaque note, ce qu'ALTAIR fait quand un avis arrive : brouillon de remerciement, demande de retour, transmission à un responsable ou alerte immédiate à la direction." />
-      <div className="mb-4"><Alert tone={anyAuto ? "warning" : "info"} title={notice} /></div>
-      <nav aria-label="Niveau du réglage" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-        {orgAllowed && <Link href="/reputation/reponses?c=organisation" aria-current={!est ? "page" : undefined} className={tab(!est)}>Organisation (défaut)</Link>}
-        {scope.establishments.map((e) => <Link key={e.id} href={`/reputation/reponses?c=${e.id}`} aria-current={est?.id === e.id ? "page" : undefined} className={tab(est?.id === e.id)}>{e.name}</Link>)}
-      </nav>
-      <p className="mb-4 text-sm text-muted">{est ? "Champ vide : la valeur de l'organisation (ou le défaut) s'applique." : "Champ vide : le défaut d'ALTAIR s'applique. Chaque établissement peut ensuite avoir ses propres règles."}</p>
-
+      <PageHeader eyebrow={`Marketing · Google · ${est.name}`} title="Règles de réponses"
+        description="Écrivez une réponse pour chaque note. C'est exactement ce texte qui est publié sous l'avis sur Google." />
+      {scope.establishments.length > 1 && (
+        <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+          {scope.establishments.map((e) => <Link key={e.id} href={`/reputation/reponses?c=${e.id}`} aria-current={est.id === e.id ? "page" : undefined} className={tab(est.id === e.id)}>{e.name}</Link>)}
+        </nav>
+      )}
+      {auto.pausedReason && <div className="mb-4"><Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} /></div>}
       {manage ? (
-        <ActionForm action={saveReputationPolicyAction} hidden={{ establishmentId: target ?? "" }} submit="Enregistrer les règles"
-          buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+        <ActionForm action={saveReplyRulesAction} hidden={{ establishmentId: est.id, autoWas: autoOn ? "on" : "" }} submit="Valider"
+          buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
           <Card>
-            <CardTitle hint={`Marqueurs possibles dans un modèle : ${TEMPLATE_PLACEHOLDERS.join(", ")}. Sans modèle, ALTAIR utilise son texte selon le ton et la langue.`}>Action par note</CardTitle>
-            <ul className="space-y-5">{LEVELS.map((n) => (
-              <li key={n} className="grid gap-3 lg:grid-cols-[120px_1fr_1fr]" data-level={n}>
-                <p className="text-sm font-semibold">{n} ★</p>
-                <div className="min-w-0 space-y-2">
-                  <Label htmlFor={`action_${n}`}>Action</Label>
-                  <Select id={`action_${n}`} name={`action_${n}`} defaultValue={own?.levels?.[String(n) as "1"]?.action ?? ""}>
-                    <option value="">Hériter ({replyActionLabel(parent.levels[n].action)}, {ORIGIN[parent.levels[n].origin]})</option>
-                    {REPLY_ACTIONS.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}
-                  </Select>
-                  <Label htmlFor={`template_${n}`}>Modèle personnalisé (facultatif)</Label>
-                  <textarea id={`template_${n}`} name={`template_${n}`} maxLength={1000} defaultValue={own?.levels?.[String(n) as "1"]?.template ?? ""} className={area} placeholder="Ex. : Merci {prenom} pour votre visite à {etablissement} !" />
-                  <Label htmlFor={`keywords_${n}`}>Mots-clés pour Google (facultatif, séparés par des virgules)</Label>
-                  <Input id={`keywords_${n}`} name={`keywords_${n}`} maxLength={230} defaultValue={(own?.levels?.[String(n) as "1"]?.keywords ?? []).join(", ")}
-                    placeholder={n >= 4 ? "Ex. : brunch à Paris, terrasse, cocktails maison" : "Ex. : service, accueil"} />
-                  <p className="text-xs text-muted">5 au plus, en alternance. Laissé vide : ALTAIR prend les mots-clés de votre fiche Référencement (ou « restaurant + ville », « cuisine + ville »). Les réponses aux avis positifs en reprennent deux ; {"{motcle}"} place le premier dans un modèle.</p>
-                </div>
-                <p className="min-w-0 self-start rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-muted">Réponse écrite automatiquement pour chaque avis ({replyActionLabel(eff.levels[n].action).toLowerCase()}), avec le prénom du client{n >= 4 ? " et deux mots-clés" : ""}.</p>
+            <CardTitle hint="{prenom} est remplacé par le prénom du client, {etablissement} par le nom du restaurant. Laissé vide : ALTAIR écrit la réponse lui-même.">Vos réponses par note</CardTitle>
+            <ul className="space-y-4">{LEVEL_KEYS.map((k) => (
+              <li key={k} data-level={k}>
+                <label htmlFor={`text_${k}`} className="mb-1 flex items-center gap-1 text-sm font-semibold"><Stars n={Number(k)} /> <span className="ml-1">{k} étoile{k === "1" ? "" : "s"}</span></label>
+                <textarea id={`text_${k}`} name={`text_${k}`} maxLength={1000} defaultValue={text(k)} className={area} placeholder={EXAMPLE[k]} />
               </li>
             ))}</ul>
           </Card>
           <Card>
-            <CardTitle>Ton, langue et mots interdits</CardTitle>
-            <div className="grid gap-3 lg:grid-cols-2">
-              <div><Label htmlFor="tone">Ton</Label><Select id="tone" name="tone" defaultValue={own?.tone ?? ""}>
-                <option value="">Hériter ({toneLabel(parent.tone)})</option>{TONES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
-              <div><Label htmlFor="language">Langue des réponses</Label><Select id="language" name="language" defaultValue={own?.language ?? ""}>
-                <option value="">Hériter ({languageLabel(parent.language)})</option>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</Select>
-                <p className="mt-1 text-xs text-muted">Langue choisie ici : ALTAIR ne détecte pas la langue de l&apos;avis.</p></div>
-            </div>
-            <div className="mt-3">
-              <Label htmlFor="forbiddenWords">Mots interdits (un par ligne)</Label>
-              <textarea id="forbiddenWords" name="forbiddenWords" defaultValue={(own?.forbiddenWords ?? []).join("\n")} className={area} placeholder={"gratuit\nremboursement"} />
-              {est && <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" name="forbiddenInherit" defaultChecked={own?.forbiddenWords == null} className="h-5 w-5" /> Utiliser la liste de l&apos;organisation{parent.forbiddenWords.length ? ` (${parent.forbiddenWords.join(", ")})` : " (vide)"}</label>}
-              <p className="mt-1 text-xs text-muted">Mot entier, sans tenir compte des accents ni des majuscules. Un brouillon qui contient un mot interdit ne peut pas être copié ni enregistré tant qu&apos;il n&apos;est pas corrigé.</p>
-            </div>
-          </Card>
-          <Card>
-            <CardTitle>Alertes et transmission</CardTitle>
-            <div className="grid gap-3 lg:grid-cols-2">
-              <div><Label htmlFor="emailAlerts">Prévenir aussi par e-mail (alerte 1 ★)</Label>
-                <Select id="emailAlerts" name="emailAlerts" defaultValue={own?.emailAlerts === true ? "oui" : own?.emailAlerts === false ? "non" : ""}>
-                  <option value="">Hériter ({parent.emailAlerts ? "oui" : "non"})</option><option value="oui">Oui</option><option value="non">Non</option></Select>
-                <p className="mt-1 text-xs text-muted" data-mail-state>{mailState}</p></div>
-              <div><Label htmlFor="escalateTo">Responsable désigné (règle « transmettre »)</Label>
-                <Select id="escalateTo" name="escalateTo" defaultValue={own?.escalateTo ?? ""}>
-                  <option value="">{est && parent.escalateTo ? "Hériter du responsable de l'organisation" : "Aucun : les gérants de l'établissement sont prévenus"}</option>
-                  {people.map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)}</Select>
-                <p className="mt-1 text-xs text-muted">Alerte immédiate : propriétaires, administrateurs et direction ayant accès à l&apos;établissement, sauf la personne qui saisit l&apos;avis. Seulement pour un avis daté de moins de 7 jours.</p></div>
-            </div>
-            {est && <div className="mt-3"><Label htmlFor="signature">Signature des réponses</Label><Input id="signature" name="signature" defaultValue={p.signature ?? ""} maxLength={200} placeholder={`L'équipe de ${est.name}`} /></div>}
+            <label className={`flex items-start gap-3 ${ready ? "" : "opacity-60"}`} data-auto-switch>
+              <input type="checkbox" name="auto" role="switch" defaultChecked={autoOn} disabled={!ready} className="mt-0.5 h-6 w-6 shrink-0" />
+              <span>
+                <span className="block text-sm font-semibold">Automatique</span>
+                <span className="block text-sm text-muted">
+                  {ready ? "Activé : chaque nouvel avis Google reçoit votre réponse de sa note dès qu'il arrive (relevé chaque minute, publication de 8 h à 22 h). Désactivé : rien n'est publié tout seul."
+                    : isDemo ? "Organisation de démonstration : rien n'est publié sur Google."
+                    : <>Reliez d&apos;abord votre fiche Google pour l&apos;activer. <Link href="/reputation/google" className="text-accent underline">Connexion Google</Link></>}
+                </span>
+              </span>
+            </label>
           </Card>
         </ActionForm>
       ) : (
         <Card>
-          <CardTitle>Règles appliquées</CardTitle>
-          <ul className="space-y-3">{LEVELS.map((n) => (
-            <li key={n} className="text-sm" data-level={n}><span className="font-semibold">{n} ★</span> : {replyActionLabel(eff.levels[n].action)} <Badge tone="neutral">{ORIGIN[eff.levels[n].origin]}</Badge></li>
+          <CardTitle>Réponses par note</CardTitle>
+          <ul className="space-y-3">{LEVEL_KEYS.map((k) => (
+            <li key={k} className="text-sm" data-level={k}><span className="font-semibold">{k} ★</span> : {text(k) || "réponse écrite par ALTAIR"}</li>
           ))}</ul>
-          <p className="mt-3 text-sm">Ton : {toneLabel(eff.tone)} · Langue : {languageLabel(eff.language)} · Mots interdits : {eff.forbiddenWords.length ? eff.forbiddenWords.join(", ") : "aucun"}</p>
-          <p className="mt-1 text-xs text-muted" data-mail-state>{mailState}</p>
+          <p className="mt-3 text-sm">Automatique : {autoOn ? "activé" : "désactivé"}</p>
         </Card>
       )}
-      {est && auto && <AutopublishSection estId={est.id} auto={auto} manage={manage} isDemo={!!s.org?.isDemo} />}
     </>
   );
 }
-
-function AutopublishSection({ estId, auto, manage, isDemo }: { estId: string; auto: Awaited<ReturnType<typeof getAutopublish>>; manage: boolean; isDemo: boolean }) {
-  const ready = auto.googleConnected && !!auto.location && !isDemo && !auto.isDemo;
-  return (
-    <div className="mt-6" data-autopublish>
-      <Card>
-        <CardTitle hint="Désactivée par défaut. Seulement les nouveaux avis Google (jamais l'historique), jamais une réponse déjà présente, jamais une réponse avec un mot interdit.">Publication automatique sur Google</CardTitle>
-        {isDemo || auto.isDemo ? <Alert tone="demo" title="Organisation de démonstration : aucune publication sur Google." />
-          : !ready ? (
-            <p className="text-sm">{!auto.googleConnected ? "Google n'est pas connecté" : "Aucune fiche Google n'est reliée à cet établissement"} : la publication automatique se règle une fois la connexion faite. <Link href="/reputation/google" className="text-accent underline">Connexion Google</Link></p>
-          ) : (
-            <>
-              {auto.pausedReason && <div className="mb-3"><Alert tone="warning" title={`En pause : ${auto.pausedReason}`} /></div>}
-              {auto.emergencyStop && <div className="mb-3"><Alert tone="warning" title="Arrêt d'urgence des automatisations actif : rien n'est publié tant qu'il dure."><Link href="/automatisations" className="underline">Automatisations</Link></Alert></div>}
-              <p className="mb-3 text-xs text-muted">Fiche Google : {auto.locationTitle ?? auto.location}. Publication entre 8 h et 22 h, après le délai choisi (le temps de relire, modifier ou annuler sur la fiche de l&apos;avis). Les alertes 1 ★ et transmissions 2 ★ continuent.</p>
-              {manage ? (
-                <ActionForm action={saveAutopublishAction} hidden={{ establishmentId: estId }} submit="Enregistrer la publication automatique" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
-                  <ul className="space-y-4">{LEVEL_KEYS.map((k) => (
-                    <li key={k} className="grid gap-3 lg:grid-cols-[200px_1fr]" data-auto-level={k}>
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name={`auto_${k}`} defaultChecked={auto.levels[k].enabled} className="h-5 w-5" /> {k} ★ : publier</label>
-                        <div><Label htmlFor={`delay_${k}`}>Délai avant publication (minutes)</Label><Input id={`delay_${k}`} name={`delay_${k}`} type="number" min={0} max={10080} step={1} defaultValue={auto.levels[k].delayMinutes} /></div>
-                      </div>
-                      <div className="min-w-0">
-                        {(auto.previews[k].blocked.length > 0 || auto.previews[k].tooLong) && <Badge tone="danger">Bloquée : {auto.previews[k].tooLong ? "trop longue" : "mot interdit"}</Badge>}
-                      </div>
-                    </li>
-                  ))}</ul>
-                  <div><Label htmlFor="confirmation">Pour activer un niveau, tapez {AUTOPUBLISH_CONFIRMATION}</Label><Input id="confirmation" name="confirmation" autoComplete="off" placeholder={AUTOPUBLISH_CONFIRMATION} />
-                    <p className="mt-1 text-xs text-muted">Inutile pour désactiver. Chaque réponse reprend le prénom, les thèmes de l&apos;avis et vos mots-clés.</p></div>
-                </ActionForm>
-              ) : (
-                <ul className="space-y-1 text-sm">{LEVEL_KEYS.map((k) => <li key={k} data-auto-level={k}>{k} ★ : {auto.levels[k].enabled ? `publiée automatiquement après ${delayLabel(auto.levels[k].delayMinutes)}` : "non publiée"}</li>)}</ul>
-              )}
-            </>
-          )}
-      </Card>
-    </div>
-  );
-}
-

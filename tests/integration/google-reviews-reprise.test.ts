@@ -111,7 +111,7 @@ describe("reprise des anciens avis Google", () => {
     expect(await syncGoogleReviews(A.ctx, est2, later(60), db, fake)).toMatchObject({ added: 500, truncated: false });
     expect(await stored(est2)).toBe(1500);
     expect(await cfgOf(est2)).toMatchObject({ backfillDone: true });
-  });
+  }, 30_000); // 1 500 avis insérés : près de 5 s en local, plus sur la CI chargée
 
   it("jeton de reprise refusé : erreur gardée, nouvel essai, arrêt après 3 échecs ; les nouveaux avis restent lus", async () => {
     const [c] = await db.select().from(schema.integrationConnections).where(eq(schema.integrationConnections.establishmentId, est2));

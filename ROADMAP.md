@@ -1,5 +1,6 @@
 # Feuille de route
 
+**11/12/2026 (v0.329)** : avis Google, « Répondre à tous les anciens avis » (40 par minute) ; règles de réponses simplifiées (une réponse par note, Automatique) ; alertes et transmissions retirées.
 **11/12/2026 (v0.326)** : RH, autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche, alerte « non reçue »).
 **11/12/2026 (v0.325)** : HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe réelle), méthodes réglées selon le matériel (cellule, bain glacé, paliers, volumes), réponse « zone de danger quittée en… » au registre, dans le PDF et l'accès contrôleur.
 **11/12/2026 (v0.324)** : site public, chargement allégé (préchargement à l'intention, cache des images), apparence identique.
@@ -107,7 +108,7 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
-- ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.329.
+- ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.330.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.
 - ✓ 08/12/2026 (v0.271) : contrats CDI remplis depuis les trames de l'avocat (Administration ALTAIR › Contrats), PDF à signer et Word. Reste : trames d'avenants et d'attestations.
 - ✓ 08/12/2026 (v0.272) : plannings envoyés à signer par semaine ou par mois, signature gardée (un clic), preuve de chaque signature, date et heure sous les signatures des documents.
