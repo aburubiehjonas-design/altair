@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Avis Google : bouton « Répondre à tous les anciens avis » sans aperçu ; règles de réponses = 5 réponses + Valider + Automatique ; ton, langue, mots interdits, alertes et transmissions retirés (v0.327).
+- [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.325).
 - [x] Site public : préchargement des liens à l'intention, cache des images, animations en pause hors écran (v0.324).
 - [x] Export du mois : colonne « Signature salarié » et page « Signatures des salariés » (preuve des présences signées) (v0.323).
 - [x] E-mails : boîte ALTAIR en secours pour un restaurant sans Gmail relié (plannings, signatures, invitations, commandes), 40/h et 150/jour par restaurant (v0.323).

@@ -10,6 +10,8 @@ import { cleaningFrequencyLabel, equipmentKindLabel, formatTemperature, oilCheck
 import { listReadings } from "./haccp";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "./haccp-routines";
 import { listProductTemperatures, listTraces } from "./haccp-trace";
+import { listCoolings } from "./haccp-cooling";
+import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";
 
 export const HISTORY_MODULES = [
   { code: "temperatures", label: "Relevés de température", search: "Un équipement" },
@@ -17,6 +19,7 @@ export const HISTORY_MODULES = [
   { code: "nettoyage", label: "Nettoyage", search: "Une zone, un poste" },
   { code: "checklists", label: "Listes de contrôle", search: "Nom de la liste de contrôle" },
   { code: "huiles", label: "Huiles de friture", search: "Une friteuse" },
+  { code: "refroidissement", label: "Refroidissement rapide", search: "Un produit, une méthode" },
   { code: "produit", label: "Températures produit", search: "Un produit" },
 ] as const;
 export type HistoryModule = (typeof HISTORY_MODULES)[number]["code"];
@@ -73,8 +76,15 @@ export async function haccpHistory(ctx: AccessContext, establishmentIds: string[
         conform: c.conform, action: c.correctiveAction, comment: c.comment, by, cancelledAt: c.cancelledAt, cancelReason: c.cancelReason,
       }));
       break;
+    case "refroidissement":
+      rows = (await listCoolings(ctx, establishmentIds, period, { limit: 5000 }, dbx)).map(({ row: p, curve, establishmentName, by }) => ({
+        id: p.id, at: p.startAt, establishmentName, item: p.productLabel, detail: coolingSummaryText(p),
+        value: coolingCurveText(curve, p),
+        conform: p.conform, action: p.correctiveAction, comment: p.comment, by, cancelledAt: p.cancelledAt, cancelReason: p.cancelReason,
+      }));
+      break;
     case "produit":
-      rows = (await listProductTemperatures(ctx, establishmentIds, period, { limit: 5000 }, dbx)).map(({ row: p, establishmentName, by }) => ({
+      rows = (await listProductTemperatures(ctx, establishmentIds, period, { limit: 5000, excludeKind: "refroidissement" }, dbx)).map(({ row: p, establishmentName, by }) => ({
         id: p.id, at: p.startAt, establishmentName, item: p.productLabel, detail: productTempKindLabel(p.kind),
         value: [formatTemperature(p.startTemp), p.endTemp !== null ? formatTemperature(p.endTemp) : p.status === "en_cours" ? "en cours" : null].filter(Boolean).join(" → "),
         conform: p.conform, action: p.correctiveAction, comment: p.comment, by, cancelledAt: p.cancelledAt, cancelReason: p.cancelReason,

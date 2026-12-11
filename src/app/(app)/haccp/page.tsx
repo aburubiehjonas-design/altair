@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, TabletSmartphone, Tag, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -55,8 +55,9 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
           <ModuleTiles grid={grid!} query={q} />
           <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {[
+              { href: `/haccp/refroidissement${q}`, title: "Refroidissement rapide", hint: tr!.cooling.late ? `${tr!.cooling.late} hors délai` : tr!.cooling.inProgress ? `${tr!.cooling.inProgress} en cours` : "Courbe mesurée, 63 → 10 °C", icon: Snowflake, alert: tr!.cooling.late > 0 },
               ...(canRecord ? [{ href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Produit, vérifier, imprimer", icon: Tag, alert: false }] : []),
-              { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Refroidissement, remise en T°", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
+              { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Remise en T°, contrôle à cœur", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
@@ -108,8 +109,13 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
           ) : (
             <Alert tone="success" title="Tous les relevés de température du jour sont faits." />
           )}
+          {tr!.cooling.inProgress > 0 && (
+            <Alert tone={tr!.cooling.late ? "danger" : "warning"} title={`${tr!.cooling.inProgress} refroidissement(s) en cours${tr!.cooling.late ? `, dont ${tr!.cooling.late} au-delà du délai` : ""}`}>
+              <Link href={`/haccp/refroidissement${q}`} className="underline underline-offset-2">Ajouter une mesure ou terminer</Link>
+            </Alert>
+          )}
           {tr!.productTemps.inProgress > 0 && (
-            <Alert tone="warning" title={`${tr!.productTemps.inProgress} refroidissement(s) ou remise(s) en température à terminer`}>
+            <Alert tone="warning" title={`${tr!.productTemps.inProgress} remise(s) en température à terminer`}>
               <Link href={`/haccp/temperatures-produit${q}`} className="underline underline-offset-2">Prendre la température de fin</Link>
             </Alert>
           )}

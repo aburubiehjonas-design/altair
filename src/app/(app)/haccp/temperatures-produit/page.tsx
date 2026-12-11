@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listProductTemperatures, productTempChoices } from "@/lib/services/haccp-trace";
@@ -24,8 +25,8 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
   const today = todayParis();
   const period = { from: minus(today, 30), to: today };
   const [running, rows, recipes] = est ? await Promise.all([
-    listProductTemperatures(s.ctx, [est.id], period, { inProgressOnly: true }),
-    listProductTemperatures(s.ctx, [est.id], period),
+    listProductTemperatures(s.ctx, [est.id], period, { inProgressOnly: true, excludeKind: "refroidissement" }),
+    listProductTemperatures(s.ctx, [est.id], period, { excludeKind: "refroidissement" }),
     canRecord ? productTempChoices(s.ctx) : [],
   ]) : [[], [], []];
   const history = rows.filter((r) => r.row.status !== "en_cours" || r.row.cancelledAt);
@@ -34,10 +35,12 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Températures produit"
-        description="Refroidissement rapide (de 63 °C à moins de 10 °C en moins de 2 h), remise en température (63 °C en moins d'1 h), contrôles à cœur : arrêté du 21 décembre 2009."
+        description="Remise en température (63 °C en moins d'1 h) et contrôles à cœur : arrêté du 21 décembre 2009. Le refroidissement rapide a sa page, avec la courbe complète."
         actions={<EstablishmentPicker action="/haccp/temperatures-produit" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {fin && <div className="mb-6"><Alert tone={fin.conform ? "success" : "warning"}
         title={`${fin.productLabel} : terminé en ${dur(mins(fin.startAt, fin.endAt!))} à ${formatTemperature(fin.endTemp!)}, ${fin.conform ? "conforme." : "non conforme, action corrective enregistrée."}`} /></div>}
+      {est && <div className="mb-6"><Alert tone="info" title="Refroidissement rapide : départ, points intermédiaires et fin, avec la courbe.">
+        <Link href={`/haccp/refroidissement?e=${est.id}`} className="underline underline-offset-2">Ouvrir le refroidissement rapide</Link></Alert></div>}
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
           <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
@@ -53,7 +56,7 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
               ))}</ul>
             </Card>}
             {canRecord && <Card className="min-w-0"><CardTitle>Nouveau contrôle</CardTitle>
-              <StartForm establishmentId={est.id} kinds={PRODUCT_TEMP_KINDS} products={recipes} /></Card>}
+              <StartForm establishmentId={est.id} kinds={PRODUCT_TEMP_KINDS.filter((k) => k.code !== "refroidissement")} products={recipes} /></Card>}
           </div>
           <Card className="min-w-0 2xl:self-start">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>

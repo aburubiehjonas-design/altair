@@ -28,6 +28,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.325.0",
+    date: "2026-12-11",
+    title: "HACCP : refroidissement rapide tracé, avec la courbe",
+    highlights: [
+      { text: "Nouvelle page Refroidissement rapide : démarrez avec la température de départ, ajoutez des points pendant le service, terminez. Chaque mesure est horodatée et signée : la courbe est réelle, jamais supposée.", href: "/haccp/refroidissement" },
+      { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
+      { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
+      { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
+    ],
+  },
+  {
     version: "0.324.0",
     date: "2026-12-11",
     title: "Site public plus léger à charger",
