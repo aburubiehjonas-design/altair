@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
-import { customerRefFor, listCustomerRefs, setCustomerRefs, suppliersWithCustomerRef } from "@/lib/services/supplier-customer-refs";
+import { CustomerRefError, customerRefFor, listCustomerRefs, setCustomerRefs, setSupplierCustomerRefs, supplierCustomerRefs, suppliersWithCustomerRef } from "@/lib/services/supplier-customer-refs";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -52,5 +53,24 @@ describe("numéros client par établissement (v0.296)", () => {
     expect(await customerRefFor(db, R1.org.id, estA, sup)).toBe("C-002");
     expect(await customerRefFor(db, R1.org.id, estB, sup)).toBe("C-001");
     expect([...await suppliersWithCustomerRef(R1.ctx, estB)]).toEqual([sup]);
+  });
+});
+
+describe("le restaurant saisit lui-même ses numéros client (v0.333)", () => {
+  it("fiche fournisseur : un numéro par établissement, doublon refusé, périmètre et autre compte refusés", async () => {
+    await setSupplierCustomerRefs(R1.ctx, sup, [{ establishmentId: estA, customerRef: "R-10" }, { establishmentId: estB, customerRef: "R-20" }]);
+    expect((await supplierCustomerRefs(R1.ctx, sup)).map((e) => [e.name, e.customerRef])).toEqual([["Restaurant A exemple", "R-10"], ["Restaurant B exemple", "R-20"]]);
+    expect(await customerRefFor(db, R1.org.id, estB, sup)).toBe("R-20");
+    await expect(setSupplierCustomerRefs(R1.ctx, sup, [{ establishmentId: estB, customerRef: "r-10" }])).rejects.toBeInstanceOf(CustomerRefError);
+    await setSupplierCustomerRefs(R1.ctx, sup, [{ establishmentId: estB, customerRef: "" }]);
+    expect(await customerRefFor(db, R1.org.id, estB, sup)).toBeNull();
+    // Fournisseur d'un autre compte, établissement hors périmètre, simple lecture : refusés.
+    await expect(setSupplierCustomerRefs(R1.ctx, otherSup, [{ establishmentId: estA, customerRef: "X" }])).rejects.toBeInstanceOf(CustomerRefError);
+    const onlyA: AccessContext = { ...R1.ctx, establishmentIds: [estA] };
+    await expect(setSupplierCustomerRefs(onlyA, sup, [{ establishmentId: estB, customerRef: "X" }])).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect((await supplierCustomerRefs(onlyA, sup)).map((e) => e.name)).toEqual(["Restaurant A exemple"]);
+    await expect(setSupplierCustomerRefs({ ...R1.ctx, role: "viewer" } as AccessContext, sup, [])).rejects.toBeInstanceOf(PermissionDeniedError);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "supplier.customer_ref"));
+    expect(audit.some((a) => (a.after as { source?: string } | null)?.source === "restaurant")).toBe(true);
   });
 });

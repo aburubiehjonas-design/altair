@@ -84,11 +84,17 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
-        actions={canImport && suppliers.length ? (
-          <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">
-            <Select name="fournisseur" aria-label="Fournisseur de la mercuriale" className="h-10 max-w-52 text-[13px]" required defaultValue="">{[<option key="" value="" disabled>Fournisseur…</option>, ...suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</Select>
-            <button className={buttonClass("primary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Déposer une mercuriale</button>
-          </form>
+        actions={canImport ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* v0.333 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
+            <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
+            {suppliers.length ? (
+              <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">
+                <Select name="fournisseur" aria-label="Fournisseur de la mercuriale" className="h-10 max-w-52 text-[13px]" required defaultValue="">{[<option key="" value="" disabled>Fournisseur…</option>, ...suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</Select>
+                <button className={buttonClass("primary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Déposer une mercuriale</button>
+              </form>
+            ) : <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}>Créer un fournisseur</Link>}
+          </div>
         ) : undefined} />
       <StatusTabs label="Vue" active={view} items={[
         { key: "produits", label: "Produits", count: byItem.size, href: href("produits") },

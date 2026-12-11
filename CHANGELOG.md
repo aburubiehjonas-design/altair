@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.333.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
+
+### Modifié (Jonas, 11/12/2026 : « je veux que chaque établissement gère sa propre mercuriale, fiche technique, fournisseurs, meilleurs prix, en total indépendance (depuis leur compte) » ; carte : « Aucune base, départ vide » ; « ALTAIR ne gère aucune Base Achats, il voit seulement tout quand il se connecte à tel compte »)
+- Inverse v0.233/v0.235 : `/fournisseurs`, `/achats/mercuriales`, `/achats/prix`, `/achats/comparatif`, `/achats/reglages` et `/stocks/produits` ouverts à chaque compte (`SELF_MANAGED_PURCHASING_PATHS`, gardes de mise en page supprimées). Restent hors du menu d'un restaurant : tableau de bord `/achats`, factures, `/stocks` (sauf inventaires et fiches produit).
+- Inscription et ajout du pack Achats : plus aucune copie de la Base Achats (départ vide). Les restaurants déjà inscrits gardent leurs données, désormais les leurs.
+- Base Achats ALTAIR masquée (`BASE_ACHATS_ACTIVE = false`) : page `/plateforme/achats`, onglet, menu « Centrale d'achat », actions serveur, cartes « Fournisseurs du compte » et « Numéros client » de la fiche client. Aucune donnée effacée ; la supervision en lecture (commandes, avoirs, fiches, inventaires) reste.
+- Numéros client par établissement saisis par le restaurant sur la fiche fournisseur (`supplierCustomerRefs`, `setSupplierCustomerRefs` : `purchases.manage`, `requireEstablishment`, doublon refusé, journal `source: restaurant`).
+- Mercuriales : boutons « Nouveau produit » et « Créer un fournisseur ». Commander : franco, e-mail et numéro client manquants renvoient à la fiche du fournisseur. Liens vers les factures affichés seulement à l'administration.
+- Correction : un restaurant dont le fournisseur venait de la base ne pouvait pas importer sa mercuriale (« Réservé à l'administration ALTAIR »).
+- Aucune migration. Tests : menu, numéros client (restaurant), inscription et ajout d'Achats sans copie, e2e.
+
 ## [0.332.0] — 11/12/2026 — Compte ALTAIR : vue globale de tous les clients, module par module
 
 ### Ajouté (Jonas, 11/12/2026 : « sur le compte ALTAIR admin le BUT c'est qu'il contrôle tout et voit tout, donc pas besoin d'avoir un planning ou la section d'ajout salarié, mais il voit toutes les catégories avec la totalité de tous dans chaque catégorie, en dehors qu'il peut se connecter à leurs comptes »)

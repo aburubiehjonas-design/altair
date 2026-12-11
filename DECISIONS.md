@@ -569,3 +569,8 @@
 - Contexte : le porteur veut que le compte ALTAIR « contrôle tout et voie tout », sans planning ni ajout de salarié à lui.
 - Décision : sur la société de test (hors assistance), le menu remplace chaque catégorie de module par des pages `/plateforme/*` en lecture sur tous les clients, selon les pôles du compte (`platformPoles`, calculés dans la session). Un service par lecture (`platform-oversight`), même contrôle d'accès que la supervision Achats (v0.242) : super-administrateur, ou pôle du module avec ses restaurants confiés. Aucune écriture : agir passe par « Se connecter » (assistance auditée).
 - Conséquences : aucune migration ; aucune donnée sensible de salarié dans la vue globale ; le menu d'un restaurant client est inchangé.
+
+## ADR-260 — Achats : chaque restaurant autonome, Base Achats masquée (v0.333, 11/12/2026)
+- Contexte : le porteur veut que chaque compte gère seul fournisseurs, mercuriales, fiches techniques et meilleur prix ; nouveau restaurant « départ vide » (carte) ; l'administration ALTAIR ne gère plus aucune base, elle consulte.
+- Décision : pages rouvertes aux comptes ; plus de copie à l'inscription ; Base Achats masquée par un interrupteur unique `BASE_ACHATS_ACTIVE` (pages, menus, actions) plutôt que supprimée, données gardées ; numéros client saisis par le restaurant.
+- Conséquences : aucune migration ; réactivation possible en un changement ; services de la base conservés et testés mais injoignables depuis l'interface.

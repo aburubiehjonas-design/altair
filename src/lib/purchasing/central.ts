@@ -1,21 +1,28 @@
 /**
- * Pages de la centrale d'achat (v0.233, décision du porteur du 06/12/2026) : fournisseurs, mercuriales, prix et meilleur prix
- * sont gérés par l'administration ALTAIR (Base Achats). Les comptes clients n'ont, dans Achats, que commander, suivre les
- * commandes et réceptions, inventaires, fiches techniques et tablettes.
+ * Pages autrefois réservées à la centrale d'achat (v0.233). Depuis la v0.333 (porteur, 11/12/2026 : « chaque établissement
+ * gère sa propre mercuriale, ses fiches techniques, ses fournisseurs, ses meilleurs prix, en totale indépendance, depuis son
+ * compte »), chaque compte restaurant gère lui-même fournisseurs, mercuriales, historique des prix, meilleur prix et produits.
  */
-export const CENTRAL_PURCHASING_PATHS = ["/fournisseurs", "/achats/mercuriales", "/achats/prix", "/achats/comparatif"] as const;
+export const SELF_MANAGED_PURCHASING_PATHS = ["/fournisseurs", "/achats/mercuriales", "/achats/prix", "/achats/comparatif", "/achats/reglages", "/stocks/produits"] as const;
 
 /**
  * Hors de la base des restaurants (v0.235, décision du porteur du 06/12/2026 : « les restaurants c'est juste la base ») :
- * factures, réglages, tableau de bord Achats, produits et stock (tout /stocks sauf les inventaires et leur historique).
+ * factures, tableau de bord Achats (les réglages leur sont rendus en v0.333), produits et stock (tout /stocks sauf les inventaires et leur historique).
  * Les restaurants gardent Commander, Commandes, Réceptions (photo du BL, contrôle), Demandes d'avoir, Inventaires,
  * Fiches techniques et Tablettes et téléphones.
  */
-export const CLIENT_HIDDEN_PATHS = ["/achats/factures", "/achats/reglages", "/stocks"] as const;
+export const CLIENT_HIDDEN_PATHS = ["/achats/factures", "/stocks"] as const;
 /** Pages ouvertes aux restaurants sous un préfixe masqué. */
 const CLIENT_OPEN_PATHS = ["/stocks/inventaires"] as const;
 /** Pages masquées seulement à l'adresse exacte (« /achats » est le tableau de bord, pas ses sous-pages). */
 const CLIENT_HIDDEN_EXACT = ["/achats"] as const;
+
+/**
+ * Base Achats ALTAIR (v0.226-0.302) retirée en v0.333 (porteur, 11/12/2026 : « ALTAIR ne gère aucune Base Achats, il voit
+ * seulement tout quand il se connecte à tel compte ») : pages et actions masquées, données gardées en base, jamais effacées.
+ * Passer à true la rend de nouveau visible à l'administration ALTAIR.
+ */
+export const BASE_ACHATS_ACTIVE = false as boolean;
 
 /** Vrai pour un membre de l'administration ALTAIR (super-administrateur ou pôle Achats), hors assistance sur un compte client. */
 export const isCentralPurchasing = (u: { platformAdmin: boolean; platformPurchasing: boolean } | null | undefined) => !!u && (u.platformAdmin || u.platformPurchasing);
@@ -23,13 +30,12 @@ export const isCentralPurchasing = (u: { platformAdmin: boolean; platformPurchas
 const under = (path: string, p: string) => path === p || path.startsWith(`${p}/`);
 
 /**
- * La page est-elle réservée à l'administration ALTAIR (ex. /fournisseurs/123, /achats/prix/abc, /stocks/pertes, /achats) ?
- * Le logo d'un fournisseur reste public pour l'affichage. La requête (« ?vue=… ») est ignorée.
+ * La page est-elle réservée à l'administration ALTAIR (ex. /stocks/pertes, /achats/factures, /achats) ? Fournisseurs,
+ * mercuriales, prix, meilleur prix et fiches produit sont ouverts à chaque restaurant (v0.333). La requête est ignorée.
  */
 export const isCentralPurchasingPath = (href: string) => {
   const path = href.split(/[?#]/)[0]!;
-  if (/^\/fournisseurs\/[^/]+\/logo$/.test(path)) return false;
-  if (CENTRAL_PURCHASING_PATHS.some((p) => under(path, p))) return true;
+  if (SELF_MANAGED_PURCHASING_PATHS.some((p) => under(path, p))) return false;
   if (CLIENT_OPEN_PATHS.some((p) => under(path, p))) return false;
   return CLIENT_HIDDEN_EXACT.some((p) => path === p) || CLIENT_HIDDEN_PATHS.some((p) => under(path, p));
 };

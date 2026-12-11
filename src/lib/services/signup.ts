@@ -17,7 +17,6 @@
  *   reçoit seulement un avertissement), inscription fermable par la plateforme.
  * - Comptes jamais confirmés : supprimés avec leur organisation après 7 jours (planificateur).
  */
-import { seedOrganizationCatalog } from "./platform-catalog";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -197,7 +196,7 @@ async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
     await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
     await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...v.modulePacks], requireMfa: false }).where(eq(schema.organizations.id, home.id));
-    if (v.modulePacks.includes("achats")) await seedOrganizationCatalog(tx, home.id, user.id);
+    // v0.333 (porteur, 11/12/2026 : « aucune base, départ vide ») : un restaurant crée lui-même fournisseurs, produits et prix.
     await tx.update(schema.companies).set({ legalName: v.companyName }).where(eq(schema.companies.organizationId, home.id));
     await tx.update(schema.establishments).set({ name: v.establishmentName, city: v.city }).where(eq(schema.establishments.organizationId, home.id));
     await writeAudit(tx, { organizationId: home.id, userId: user.id, action: "auth.signup_replaced", entityType: "user", entityId: user.id, ip: meta.ip,
@@ -250,8 +249,7 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
       await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { legalName: v.companyName } });
       await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: { name: v.establishmentName, city: v.city } });
       await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner", activated: true } });
-      // Base Achats commune (v0.226) : produits de départ copiés pour un abonné Achats.
-      if (v.modulePacks.includes("achats")) await seedOrganizationCatalog(tx, organizationId, user!.id);
+      // Achats (v0.333) : départ vide, plus aucune copie de la Base Achats ALTAIR.
       return { ok: true as const, outcome: "created" as const, sent: false, organizationId, email: user!.email };
     });
   } catch (e) {

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
+import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
 import { type CatalogItemInput, type CatalogSupplierInput, createCatalogItem, createCatalogSupplier, deleteCatalogOffer, deleteCatalogSupplier, listCatalog, saveCatalogOffer, setCatalogOfferRestaurants, setOfferHiddenRestaurants, setSupplierHiddenRestaurants, setSupplierForAccount, setAccountOfferPrice, setCatalogSupplierHidden, updateCatalogSupplier, deleteCatalogItem, importCatalog, platformPurchasingRole, setCatalogItemHidden, setCatalogItemsFamily, setCatalogManager, fillCatalogVat, updateCatalogItem } from "@/lib/services/platform-catalog";
 import { setFamilyIcon } from "@/lib/services/platform-family-icons";
@@ -11,7 +12,8 @@ import type { FormState } from "@/components/ui/action-form";
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
 async function manager() {
   const s = await requirePage();
-  if (!(await platformPurchasingRole(s.user.id))) notFound();
+  // Base Achats retirée (v0.333) : plus aucune action, données gardées.
+  if (!BASE_ACHATS_ACTIVE || !(await platformPurchasingRole(s.user.id))) notFound();
   return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
 }
 function fail(e: unknown): FormState {

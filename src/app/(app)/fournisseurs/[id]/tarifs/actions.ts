@@ -6,7 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
 import { PriceImportError, applyPriceList, createItemsFromPriceList, previewPriceList, priceListThreshold, type PreviewStatus } from "@/lib/services/price-import";
 import { fmtThreshold } from "@/lib/finance";
-import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform-price-list";
 
@@ -47,7 +47,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     const list = extractPriceRows(readTable(file.name, new Uint8Array(await file.arrayBuffer())));
     // Fournisseur de la Base Achats (v0.238) : l'aperçu se fait sur les prix de la base, partagés avec tous les restaurants.
     const baseId = String(f.get("baseSupplierId") ?? "");
-    if (baseId && !isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
+    if (baseId && (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user))) return { status: "error", message: "Réservé à l'administration ALTAIR." };
     const lines = baseId ? await previewCatalogPriceList(s.user.id, baseId, list.rows, basis, await priceListThreshold(s.ctx), undefined, accountsOf(f)) : await previewPriceList(s.ctx, supplierId, list.rows, basis);
     return {
       status: "preview", fileName: file.name, effectiveDate, basis, accounts: baseId ? accountsOf(f) : [], columns: list.columns, headerLine: list.headerLine,
@@ -69,7 +69,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     const toCreate = JSON.parse(String(f.get("create") ?? "[]")) as { name: string; unit: string; ref: string | null; priceHt: string }[];
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId) {
-      if (!isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
+      if (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user)) return { status: "error", message: "Réservé à l'administration ALTAIR." };
       const r = await applyCatalogPriceList(s.user.id, baseId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines, create: toCreate as never, organizationIds: accountsOf(f) }, { ip: (await requestMeta()).ip });
       revalidatePath("/", "layout");
       const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;

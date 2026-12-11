@@ -9,6 +9,7 @@ import { MemberError } from "@/lib/services/members";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, platformAccess, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import { setCustomerRefs } from "@/lib/services/supplier-customer-refs";
+import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import { addBackground, archiveBackground, setEstablishmentStyle, updateBackground } from "@/lib/services/poster-backgrounds";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -145,6 +146,7 @@ export async function setTeamClientsAction(_p: FormState, f: FormData): Promise<
 /** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */
 export async function setOrganizationSuppliersAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  if (!BASE_ACHATS_ACTIVE) return { status: "error", message: "Retiré : chaque restaurant gère lui-même ses fournisseurs et ses numéros client." };
   const organizationId = String(f.get("organizationId") ?? "");
   const restricted = f.get("mode") === "selection";
   try {
@@ -160,6 +162,7 @@ export async function setOrganizationSuppliersAction(_p: FormState, f: FormData)
 /** Numéros client par établissement (v0.296) : champs « ref:<établissement>:<fournisseur> », case vide = retiré. */
 export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
+  if (!BASE_ACHATS_ACTIVE) return { status: "error", message: "Retiré : chaque restaurant gère lui-même ses fournisseurs et ses numéros client." };
   const organizationId = String(f.get("organizationId") ?? "");
   const entries = [...f.entries()].filter(([k]) => k.startsWith("ref:")).map(([k, v]) => {
     const [, establishmentId = "", supplierId = ""] = k.split(":");
