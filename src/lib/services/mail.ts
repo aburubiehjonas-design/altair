@@ -14,6 +14,8 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "./audit";
 import { listHeaders } from "@/lib/mail/messages";
+import { withoutTenant } from "@/lib/db/tenant";
+import { platformMail } from "./platform-settings";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class MailError extends Error {}
@@ -36,7 +38,11 @@ export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
 const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
 
-export interface MailConfig { address: string; senderName: string; appUrl: string }
+export interface MailConfig {
+  address: string; senderName: string; appUrl: string;
+  /** « plateforme » : boîte d'envoi d'ALTAIR, en secours d'un restaurant sans Gmail relié (v0.323). */
+  via?: "plateforme";
+}
 
 export const mailSettingsSchema = z.object({
   address: z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(200),
@@ -88,6 +94,54 @@ export async function activeMailConfig(organizationId: string, dbx: DB | Tx = de
   if (await isSuspended(organizationId, dbx)) return null;
   const cfg = c.publicConfig as Partial<MailConfig>;
   return cfg.address && cfg.senderName && cfg.appUrl ? { address: cfg.address, senderName: cfg.senderName, appUrl: cfg.appUrl } : null;
+}
+
+/**
+ * Boîte ALTAIR en secours (v0.323, choix de Jonas le 11/12) : un restaurant qui n'a pas relié sa boîte Gmail envoie quand même
+ * les e-mails de son équipe (plannings, documents et périodes à signer, invitations, notifications, bons de commande) depuis la
+ * boîte d'envoi de la plateforme, au nom du restaurant (« <Restaurant> via ALTAIR »). Garde-fous : boîte de la plateforme
+ * connectée ET appartenant à l'exploitant (organisation de test), restaurant ni de démonstration ni suspendu, au plus
+ * PLATFORM_FALLBACK_PER_HOUR e-mails par heure et PLATFORM_FALLBACK_PER_DAY par jour et par restaurant, et au plus
+ * PLATFORM_FALLBACK_GLOBAL_PER_DAY envois par jour pour toute la plateforme (limite de Gmail, environ 500 par jour) : au-delà,
+ * les e-mails attendent en file. Campagnes, réservations, devis et réponses aux clients restent réservés à la boîte du restaurant.
+ */
+export const PLATFORM_FALLBACK_PER_HOUR = 40;
+export const PLATFORM_FALLBACK_PER_DAY = 150;
+export const PLATFORM_FALLBACK_GLOBAL_PER_DAY = 450;
+export const PLATFORM_FALLBACK_FOOTER = "E-mail envoyé par ALTAIR pour le compte de";
+
+async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new Date()): Promise<boolean> {
+  const o = schema.emailOutbox;
+  const [r] = await dbx.select({
+    hour: sql<number>`count(*) FILTER (WHERE ${o.createdAt} > ${new Date(now.getTime() - 3_600_000)})::int`,
+    day: sql<number>`count(*)::int`,
+  }).from(o).where(and(eq(o.organizationId, organizationId), eq(o.via, "plateforme"), gt(o.createdAt, new Date(now.getTime() - 86_400_000))));
+  return (r?.hour ?? 0) < PLATFORM_FALLBACK_PER_HOUR && (r?.day ?? 0) < PLATFORM_FALLBACK_PER_DAY;
+}
+
+/** Boîte de la plateforme utilisable en secours (avec son mot de passe chiffré), ou null. */
+async function platformSender(): Promise<{ organizationId: string; cfg: MailConfig; secretEnc: string } | null> {
+  const p = await platformMail();
+  if (!p || !p.isTest) return null;
+  // Sans isolation (ADR-180) : lecture de la boîte de l'organisation de l'exploitant, depuis l'envoi d'un autre restaurant.
+  const c = await withoutTenant(() => connection(p.organizationId, defaultDb));
+  return c?.secretEnc ? { organizationId: p.organizationId, cfg: p.cfg, secretEnc: c.secretEnc } : null;
+}
+
+/**
+ * Boîte d'envoi des e-mails d'équipe : celle du restaurant si elle est active, sinon la boîte ALTAIR en secours (via « plateforme »),
+ * sinon null. À ne pas utiliser pour un e-mail adressé à la boîte du restaurant elle-même (cfg.address) : utiliser activeMailConfig.
+ */
+export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
+  const own = await activeMailConfig(organizationId, dbx);
+  if (own) return own;
+  const [org] = await dbx.select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+    .from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+  if (!org || org.isDemo || org.suspendedAt) return null;
+  const p = await platformMail();
+  if (!p || !p.isTest || p.organizationId === organizationId) return null;
+  if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;
+  return { address: p.cfg.address, senderName: `${org.name} via ALTAIR`.slice(0, 80), appUrl: p.cfg.appUrl, via: "plateforme" };
 }
 
 /** Enregistre la boîte puis la teste (connexion SMTP et e-mail de test à la boîte elle-même). */
@@ -162,9 +216,11 @@ export async function enqueueMail(dbx: DB | Tx, organizationId: string, mail: Ou
 export async function enqueueMailId(dbx: DB | Tx, organizationId: string, mail: OutgoingMail, cfg?: MailConfig | null): Promise<string | null> {
   const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
   if (!active) return null;
+  // Boîte ALTAIR en secours : limite par heure et par jour vérifiée à chaque e-mail (un envoi groupé ne la dépasse pas).
+  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx))) return null;
   const to = mail.to.trim().toLowerCase();
   if (!z.string().email().safeParse(to).success) return null;
-  const [row] = await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, attachmentId: mail.attachmentId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null }).returning({ id: schema.emailOutbox.id });
+  const [row] = await dbx.insert(schema.emailOutbox).values({ organizationId, kind: mail.kind, toEmail: to, subject: mail.subject.slice(0, 200), text: mail.text, signatureRequestId: mail.signatureRequestId ?? null, attachmentId: mail.attachmentId ?? null, listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null, via: active.via ?? null }).returning({ id: schema.emailOutbox.id });
   return row?.id ?? null;
 }
 
@@ -195,22 +251,32 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
   const lease = new Date(now.getTime() + CLAIM_MIN * 60_000);
   const done = new Set<string>();
   try {
+    if (await isSuspended(organizationId, dbx)) return { sent, failed };
     const c = await connection(organizationId, dbx);
-    if (!c?.secretEnc || c.status !== "connected" || await isSuspended(organizationId, dbx)) return { sent, failed };
-    const cfg = c.publicConfig as MailConfig;
+    const own = c?.secretEnc && c.status === "connected" ? { c, secretEnc: c.secretEnc, cfg: c.publicConfig as MailConfig } : null;
+    // E-mails mis en file par la boîte ALTAIR en secours : envoyés par la boîte de la plateforme, sauf si elle a atteint sa limite du jour.
+    const plat = await platformSender();
+    const platOk = !!plat && (await withoutTenant(async () => {
+      const [r] = await defaultDb.select({ n: sql<number>`count(*)::int` }).from(schema.emailOutbox)
+        .where(and(eq(schema.emailOutbox.via, "plateforme"), eq(schema.emailOutbox.status, "envoye"), gt(schema.emailOutbox.sentAt, new Date(now.getTime() - 86_400_000))));
+      return (r?.n ?? 0) < PLATFORM_FALLBACK_GLOBAL_PER_DAY;
+    }));
+    if (!own && !platOk) return { sent, failed };
+    const route = own && platOk ? undefined : own ? isNull(schema.emailOutbox.via) : eq(schema.emailOutbox.via, "plateforme");
+    const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
     // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
     // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
     const pending = await dbx.transaction(async (tx) => {
       const rows = await tx.select().from(schema.emailOutbox)
         .where(and(eq(schema.emailOutbox.organizationId, organizationId), eq(schema.emailOutbox.status, "en_attente"), lt(schema.emailOutbox.attempts, MAX_ATTEMPTS),
-          or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now))))
+          or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now)), route))
         .orderBy(asc(schema.emailOutbox.createdAt)).limit(50).for("update", { skipLocked: true });
       if (rows.length) await tx.update(schema.emailOutbox).set({ nextAttemptAt: lease }).where(inArray(schema.emailOutbox.id, rows.map((m) => m.id)));
       return rows;
     });
     if (!pending.length) return { sent, failed };
     claimed = pending;
-    const t = transporter(cfg.address, open(c.secretEnc));
+    let tOwn: Transporter | null = null, tPlat: Transporter | null = null;
     const signIds = pending.map((m) => m.signatureRequestId).filter((x): x is string => !!x);
     const docs = signIds.length ? await dbx.select({ id: schema.signatureRequests.id, pdf: schema.signatureRequests.signedPdf, fileName: schema.signatureRequests.fileName })
       .from(schema.signatureRequests).where(inArray(schema.signatureRequests.id, signIds)) : [];
@@ -222,13 +288,17 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
       const att = m.attachmentId ? atts.find((a) => a.id === m.attachmentId) : undefined;
       // Pièce jointe purgée (envoi très tardif ou renvoi) : l'e-mail part sans elle et le dit.
       const attachmentGone = !!m.attachmentId && !att?.content;
+      const viaPlat = m.via === "plateforme";
+      const sender = viaPlat ? { address: plat!.cfg.address, senderName: `${org?.name ?? "Votre restaurant"} via ALTAIR`.slice(0, 80) } : own!.cfg;
       try {
+        const t = viaPlat ? (tPlat ??= transporter(plat!.cfg.address, open(plat!.secretEnc))) : (tOwn ??= transporter(own!.cfg.address, open(own!.secretEnc)));
         // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
         if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid")) throw Object.assign(new Error("simulé"), { responseCode: 421 });
         await t.sendMail({
-          from: { name: cfg.senderName, address: cfg.address }, replyTo: cfg.address, to: m.toEmail, subject: m.subject,
-          text: attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text,
-          headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, cfg.address) : undefined,
+          from: { name: sender.senderName, address: sender.address }, replyTo: viaPlat ? undefined : sender.address, to: m.toEmail, subject: m.subject,
+          text: (attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text)
+            + (viaPlat ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${org?.name ?? "votre restaurant"}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.` : ""),
+          headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
           attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }]
             : att?.content ? [{ filename: att.fileName, content: Buffer.from(att.content), contentType: att.mime }] : undefined,
         });
@@ -247,7 +317,8 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
           ...(final && ALWAYS_SCRUBBED.includes(m.kind) ? { text: SCRUBBED_TEXT } : {}) }).where(eq(schema.emailOutbox.id, m.id));
         failed++;
         if ((e as { code?: string }).code === "EAUTH") {
-          await dbx.update(schema.integrationConnections).set({ status: "error", lastError: explain(e) }).where(eq(schema.integrationConnections.id, c.id));
+          // Boîte de la plateforme refusée : on n'abîme pas l'état de la boîte du restaurant ; l'exploitant voit l'échec dans sa console.
+          if (!viaPlat && own) await dbx.update(schema.integrationConnections).set({ status: "error", lastError: explain(e) }).where(eq(schema.integrationConnections.id, own.c.id));
           break;
         }
       }

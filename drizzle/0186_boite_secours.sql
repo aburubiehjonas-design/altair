@@ -1,0 +1,2 @@
+ALTER TABLE "email_outbox" ADD COLUMN "via" text;--> statement-breakpoint
+ALTER TABLE "email_outbox" ADD CONSTRAINT "email_outbox_via_ck" CHECK ("email_outbox"."via" IS NULL OR "email_outbox"."via" = 'plateforme');

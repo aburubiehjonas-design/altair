@@ -18,7 +18,7 @@ import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken, validatePasswordPolicy, createSession } from "./auth";
 import { setAbsence } from "./planning";
 import { assertAttachable, hasMembershipOutside } from "./password-reset";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { dispatchNotification, membersWith } from "./notification-center";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
@@ -449,7 +449,7 @@ export async function decideAbsenceRequest(ctx: AccessContext, id: string, accep
     // Dans la même transaction : si la suite échoue, l'absence n'est pas posée et la demande reste en attente.
     if (accept) await setAbsence(ctx, { employeeId: r.r.employeeId, date: r.r.startDate, until: r.r.endDate, kind: r.r.kind, part: r.r.part, note: r.r.comment }, tx as unknown as DB);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: accept ? "absence_request.accept" : "absence_request.refuse", entityType: "employee", entityId: r.r.employeeId, after: { id, note: decisionNote } });
-    const cfg = await activeMailConfig(ctx.organizationId, tx);
+    const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx.select({ email: schema.employees.email, firstName: schema.employees.firstName, userId: schema.employees.userId }).from(schema.employees).where(eq(schema.employees.id, r.r.employeeId));
     if (e?.userId) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
@@ -506,7 +506,7 @@ function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart
  */
 async function queueAppInstallMails(tx: DB, ctx: AccessContext, to: { email: string; firstName: string }, parts: readonly AccessPart[], password: "invitation" | "fixed" | "existing"): Promise<number> {
   if (!parts.length) return 0;
-  const cfg = await activeMailConfig(ctx.organizationId, tx);
+  const cfg = await teamMailConfig(ctx.organizationId, tx);
   if (!cfg) return 0;
   const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   let n = 0;
@@ -581,7 +581,7 @@ export async function grantEmployeeAccess(ctx: AccessContext, employeeId: string
     }
     let emailed = false;
     if (token && expiresAt) {
-      const cfg = await activeMailConfig(ctx.organizationId, tx);
+      const cfg = await teamMailConfig(ctx.organizationId, tx);
       const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
       if (cfg) emailed = await enqueueMail(tx, ctx.organizationId, { kind: "invitation", to: email, ...invitationMail({ firstName: e.firstName, organization: org?.name ?? "", link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
     }
