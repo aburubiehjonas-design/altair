@@ -1,6 +1,9 @@
 # Journal des modifications
 
-## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR quand le restaurant n'a pas relié Gmail
+## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
+
+### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
+- Export du mois (PDF et Excel) : dernière colonne « Signature salarié ». PDF : la signature tracée si le mois est signé (mois signé tel quel, ou chaque semaine travaillée du mois signée et à jour), sinon « Partiel 2/4 sem. », « À re-signer » (planning modifié après signature) ou « Non signé ». Nouvelle page « Signatures des salariés » : état, périodes signées avec date et heure, signature. Excel : même colonne en texte et liste des périodes signées. Service `monthSignatures` (planning-signatures.ts). Test `planning-export-signature`.
 
 ### Ajouté (Jonas, 11/12/2026 : « Envoyer à signer j'ai rien reçu par email » ; choix « Oui, boîte ALTAIR en secours »)
 - `teamMailConfig` (mail.ts) : boîte du restaurant si elle est active, sinon boîte d'envoi de la plateforme (celle de l'exploitant, organisation de test), au nom du restaurant (« <Restaurant> via ALTAIR »). Utilisée pour les notifications (dont « Envoyer à signer »), les plannings publiés ou retirés, les invitations et accès salariés, les réponses aux absences, les documents à signer (demande, code, rappel, copie signée au salarié) et les bons de commande fournisseurs. Campagnes, réservations, devis, avis et réponses aux clients restent réservés à la boîte du restaurant ; un e-mail adressé à la boîte du restaurant elle-même n'est jamais envoyé à la boîte ALTAIR.

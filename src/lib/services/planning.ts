@@ -17,6 +17,7 @@ import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type Clo
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "./hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
+import { monthSignatures } from "./planning-signatures";
 import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGroup, type MonthGridRow } from "@/lib/team/planning-month-pdf";
 import { fmtCents, monthDeductions } from "./payroll-deductions";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
@@ -1047,6 +1048,16 @@ export async function monthPlanningData(ctx: AccessContext, establishmentId: str
   if (hasPermission(ctx, "team.sensitive")) {
     const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
     for (const x of rows) { const d = ded.get(x.id); x.row.acompte = d?.acompte ? fmtCents(d.acompte) : ""; x.row.saisie = d?.saisie ? fmtCents(d.saisie) : ""; }
+  }
+  // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
+  const sigs = await monthSignatures(ctx, rows.map((x) => x.id), month, dbx);
+  const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
+  for (const x of rows) {
+    const g = sigs.get(x.id);
+    if (!g) continue;
+    const label = g.status === "signe" ? `Signé le ${g.signedAt!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`
+      : g.status === "partiel" ? `Partiel ${g.weeksSigned}/${g.weeksTotal} sem.` : g.status === "a_resigner" ? "À re-signer" : g.status === "non_signe" ? "Non signé" : "-";
+    x.row.signature = { status: g.status, label, png: g.png, periods: g.periods.map((q) => ({ label: q.label, signedAt: at(q.signedAt) })) };
   }
   // Groupes par poste (intitulé du contrat, sinon l'équipe), rangés par équipe puis par poste.
   const groups: MonthGridGroup[] = [];

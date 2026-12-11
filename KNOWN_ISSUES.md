@@ -411,6 +411,8 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Envoi automatique du planning à signer (v0.322)
 - K-397 : l'envoi part à la première passe du planificateur après 9 h (Paris) ; un serveur arrêté ce jour-là envoie au redémarrage, pas avant. Seuls les salariés avec un accès Mon planning (e-mail) reçoivent la demande, comme à la main.
+## Signature dans l'export du mois (v0.323)
+- K-399 : le mois compte comme signé si le mois entier est signé, ou si chaque semaine où le salarié a une journée au planning dans ce mois est signée et à jour ; une semaine à cheval sur deux mois couverte seulement par la signature du mois voisin n'est pas comptée. Un salarié sans accès Mon planning reste « Non signé ». Le PDF n'est pas une signature électronique qualifiée : c'est le relevé, avec le journal de preuve conservé dans ALTAIR.
 ## Boîte ALTAIR en secours (v0.323)
 - K-398 : les salariés et fournisseurs ne peuvent pas répondre à un e-mail envoyé « via ALTAIR » (pas d'adresse de réponse, mention « ne pas répondre »). Gmail grand public limite la boîte de la plateforme à environ 500 envois par jour : au-delà de 450 envois par jour pour tous les restaurants, les e-mails attendent en file (nouvel essai jusqu'à 7 jours). La boîte d'envoi de la plateforme doit être reliée et choisie dans la console ALTAIR (/plateforme/site) ; sinon rien ne change. Une copie « document signé » destinée à l'employeur n'est envoyée que par sa propre boîte.
 ## Étiqueteuse DLC et Brother en direct (v0.319)
