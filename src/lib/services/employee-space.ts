@@ -496,7 +496,7 @@ function assertCanGive(ctx: AccessContext, perms: Iterable<Permission>) {
 /** Cases d'accès demandées : liste de cases, ou ancien type unique (staff / cuisine / rh). */
 function resolveParts(input: EmployeeAccessKind | readonly string[]): AccessPart[] {
   const parts = typeof input === "string" ? (isAccessKind(input) ? partsOfKind(input) : []) : normalizeParts(input);
-  if (!parts.length) throw new SpaceError(typeof input === "string" ? "Type d'accès invalide." : "Cochez au moins un accès : Espace salarié, HACCP ou RH et planning.");
+  if (!parts.length) throw new SpaceError(typeof input === "string" ? "Type d'accès invalide." : "Cochez au moins un module : HACCP, Mon planning, Pointeuse, Commande, Marketing ou RH et planning.");
   return parts;
 }
 
@@ -624,7 +624,7 @@ export async function setEmployeePassword(ctx: AccessContext, employeeId: string
   });
 }
 
-/** Change les accès d'un salarié déjà relié : Espace salarié, HACCP, RH et planning, seuls ou cumulés. */
+/** Change les modules d'un salarié déjà relié (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), seuls ou cumulés. */
 export async function setEmployeeAccessParts(ctx: AccessContext, employeeId: string, access: EmployeeAccessKind | readonly string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const parts = resolveParts(access);

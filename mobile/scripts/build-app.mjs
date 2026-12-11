@@ -113,7 +113,21 @@ if (wantAndroid) {
     .replace(/<string name="title_activity_main">[^<]*<\/string>/, `<string name="title_activity_main">${xml(app.storeName)}</string>`));
   edit("android/app/build.gradle", (s) => s
     .replace(/versionCode \d+/, `versionCode ${build}`)
-    .replace(/versionName "[^"]*"/, `versionName "${version}"`));
+    .replace(/versionName "[^"]*"/, `versionName "${version}"`)
+    // Signature de publication (clé d'envoi Google Play) : lue dans l'environnement au moment de la compilation, jamais écrite ici.
+    .replace(/    buildTypes \{\n        release \{/, `    signingConfigs {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
+                storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "upload"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release`));
 }
 
 if (wantIos) {

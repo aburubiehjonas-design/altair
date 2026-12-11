@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).
 - [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).
 - [ ] Applications des stores, lot 2 : fiches créées par le porteur dans App Store Connect (AJM) et Play Console (KLENCIO), clés d'envoi dans les secrets GitHub, signature et envoi en test par la CI, compte de démonstration pour les vérificateurs.
@@ -792,7 +793,7 @@
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
 - [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
-- [x] Envoi direct par l'API DPAE de l'URSSAF, un seul bouton « Envoyer la DPAE », accusé rangé seul dans le dossier (v0.337, Jonas 11/12/2026)
+- [x] Envoi direct par l'API DPAE de l'URSSAF, un seul bouton « Envoyer la DPAE », accusé rangé seul dans le dossier (v0.338, Jonas 11/12/2026)
 
 ## Terminé (v0.138, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente

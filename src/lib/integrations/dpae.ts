@@ -1,5 +1,5 @@
 /**
- * Connecteur « API DPAE » de l'URSSAF (v0.337 : envoi sur clic confirmé).
+ * Connecteur « API DPAE » de l'URSSAF (v0.338 : envoi sur clic confirmé).
  *
  * Sources lues le 10/12/2026 (PDF officiels) :
  *  - Guide d'implémentation API DPAE (oct. 2021) https://www.dpae-edi.urssaf.fr/5492-DPAE-Guide-ImplementationAPI-Oct2021.pdf :
@@ -48,7 +48,7 @@ export function dpaeCredentials(env: Record<string, string | undefined> = proces
 }
 
 /**
- * Mode d'envoi (v0.337, demande de Jonas du 11/12/2026 : « seulement le bouton d'envoyer la DPAE ») :
+ * Mode d'envoi (v0.338, demande de Jonas du 11/12/2026 : « seulement le bouton d'envoyer la DPAE ») :
  * identifiants posés sur le serveur = envoi par l'API. DPAE_URSSAF_TEST=oui force l'indicateur de test (1) pour un essai :
  * l'URSSAF contrôle sans rien enregistrer. Chaque envoi réel part d'un clic confirmé sur « Envoyer la DPAE ».
  */

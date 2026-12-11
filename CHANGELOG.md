@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.337.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
+## [0.338.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
 
 ### Ajouté (Jonas, 11/12/2026 : « je souhaite avoir le bouton seulement d'envoyer la DPAE, vu que j'ai l'API, et que la DPAE se met direct sur le dossier du salarié concerné »)
 - Documentation de l'API lue le 10/12/2026 : les 3 PDF de https://www.dpae-edi.urssaf.fr/, le guide de l'API DSN v6.9 (net-entreprises.fr) et le format XML de https://www.due.urssaf.fr/declarant/upload.jsf (DUE_Upload.xsd).
@@ -11,6 +11,16 @@
 - Mentions employeur : « Code URSSAF (DPAE) » et « Code du service de santé au travail (DPAE) » (réglages RH de la société).
 - Tests : `tests/unit/dpae-xml.test.ts`, `tests/integration/dpae-api-test.test.ts` (URSSAF simulée). Aucune migration. Aucun appel réel fait à l'URSSAF pendant le développement.
 
+## [0.337.0] — 11/12/2026 — Accès salarié : modules exacts à cocher
+
+### Modifié (Jonas, 11/12/2026 : « Accès salarié à remodifier justement pour mettre les modules exacts à cocher pour les salariés et pour leur donner accès à un ou plusieurs modules »)
+- Fiche salarié › Planification et accès : cases par module, en tuiles aux couleurs des applications (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), chacune avec le lien de son application.
+- `src/lib/team/access-parts.ts` : nouvelles cases `pointeuse` (clock.view + clock.kiosk), `commande` (purchases.view/manage, stock.view/manage, recipes.view), `marketing` (marketing.view/manage). Hors RH, le rôle « Salarié » part de zéro et ne reçoit que les droits des cases ; HACCP seul garde le rôle « Compte cuisine » ; RH comprend la pointeuse.
+- L'ancien « Espace salarié » n'est plus proposé ; il reste reconnu et affiché (« ancien accès ») pour les comptes qui l'ont, pour pouvoir le retirer (K-412).
+- Modules fermés pour l'organisation (packs, `pathHidden`) non proposés, sauf case déjà cochée (`visibleParts`).
+- E-mail d'installation : Pointeuse → `/pointeuse`, Commande → `/achats/accueil`, Marketing → `/ma-carte`.
+- `landingFor` : un compte Marketing seul arrive sur « Ma carte » au lieu de son profil.
+- Pas de migration.
 ## [0.336.0] — 11/12/2026 — Achats : chaque restaurant autonome, Base Achats ALTAIR retirée
 
 ### Modifié (Jonas, 11/12/2026 : « je veux que chaque établissement gère sa propre mercuriale, fiche technique, fournisseurs, meilleurs prix, en total indépendance (depuis leur compte) » ; carte : « Aucune base, départ vide » ; « ALTAIR ne gère aucune Base Achats, il voit seulement tout quand il se connecte à tel compte »)
