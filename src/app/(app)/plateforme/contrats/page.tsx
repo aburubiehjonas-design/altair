@@ -24,7 +24,7 @@ export default async function PlatformContractsPage() {
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="contrats" admin={access.admin} achats={access.poles.includes("achats")} rh />
+      <PlatformTabs active="contrats" admin={access.admin} poles={access.poles} />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardTitle>Trames de CDI · {done} / {rows.length} postes</CardTitle>

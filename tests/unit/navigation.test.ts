@@ -173,8 +173,8 @@ describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () =
     const { categoriesFor, platformPurchasingEntries } = await import("@/lib/shell/categories");
     expect(platformPurchasingEntries(["achats"]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats", "/achats/mercuriales", "/fournisseurs", "/achats/comparatif"]);
     expect(platformPurchasingEntries([]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats"]);
-    const achats = (o: { centralPurchasing?: boolean; platformSupervision?: boolean }) => categoriesFor([], ["achats", "stocks", "menus"], () => true, o).find((c) => c.code === "achats")!.entries.map((e) => e.href);
-    const admin = achats({ centralPurchasing: true, platformSupervision: true });
+    const achats = (o: { centralPurchasing?: boolean; platformPoles?: string[] }) => categoriesFor([], ["achats", "stocks", "menus"], () => true, o).find((c) => c.code === "achats")!.entries.map((e) => e.href);
+    const admin = achats({ centralPurchasing: true, platformPoles: ["achats"] });
     for (const h of ["/achats/catalogue", "/achats/receptions", "/achats/appareils", "/achats/commandes"]) expect(admin).not.toContain(h);
     expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue"); // centrale avec restaurants (démonstration) : inchangé
   });
@@ -183,5 +183,22 @@ describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () =
     const { categoriesFor } = await import("@/lib/shell/categories");
     const rh = categoriesFor([], ["planning", "rh-suivi", "rh", "pointeuse"]).find((c) => c.code === "rh")!;
     expect(rh.entries.map((e) => e.href)).toEqual(["/planning", "/equipe", "/pointeuse", "/rh"]);
+  });
+
+  it("compte ALTAIR (v0.330) : chaque catégorie supervise tous les clients, sans planning ni « Nouveau salarié » à lui", async () => {
+    const { categoriesFor } = await import("@/lib/shell/categories");
+    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "ma-carte", "affichage", "finance", "administration"];
+    const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformPoles: ["haccp", "rh", "achats", "marketing"], platformAdmin: true });
+    const by = Object.fromEntries(all.map((c) => [c.code, c.entries.map((e) => e.href)]));
+    expect(Object.keys(by)).toEqual(["haccp", "rh", "achats", "marketing", "reglages"]);
+    expect(by.haccp).toEqual(["/plateforme/haccp", "/plateforme/haccp/releves", "/plateforme/haccp/actions"]);
+    expect(by.rh).toEqual(["/plateforme/plannings", "/plateforme/salaries", "/plateforme/pointages", "/plateforme/contrats"]);
+    expect(by.marketing).toEqual(["/plateforme/marketing", "/plateforme/marketing/avis", "/plateforme/affichage"]);
+    for (const h of ["/planning", "/equipe", "/equipe/nouveau", "/haccp", "/achats/catalogue"]) expect(Object.values(by).flat()).not.toContain(h);
+    // Membre du pôle RH : sa seule catégorie de module, sans les fonds d'affiche.
+    const rh = categoriesFor([], mods, () => true, { platformPoles: ["rh"] });
+    expect(rh.map((c) => c.code)).toEqual(["rh", "reglages"]);
+    // Restaurant client (aucun pôle) : menu habituel.
+    expect(categoriesFor([], mods, () => true, { platformPoles: [] }).find((c) => c.code === "rh")!.entries[0]!.href).toBe("/planning");
   });
 });
