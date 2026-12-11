@@ -4364,6 +4364,11 @@ export const reviewPublications = pgTable("review_publications", {
   blockedWords: jsonb("blocked_words").$type<string[]>(),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   googleReplyState: text("google_reply_state"),
+  /**
+   * v0.327 : réponse demandée par « Répondre à tous les anciens avis » (personne qui a appuyé). Publiée avec ses droits,
+   * même si la publication automatique de cette note est désactivée ; null = publication automatique des nouveaux avis.
+   */
+  requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

@@ -4,7 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { REVIEW_SOURCES, isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
 import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
-import { publicationsFor } from "@/lib/services/review-autopublish";
+import { oldReviewsState, publicationsFor } from "@/lib/services/review-autopublish";
+import { replyToOldReviewsAction } from "./google-actions";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Pager } from "@/components/ui/pager";
@@ -34,6 +35,9 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const rows = showAll ? all : all.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
+  // « Répondre à tous les anciens avis » (v0.327) : pour un établissement précis (ou le seul accessible).
+  const bulkEst = scope.establishments.find((e) => e.id === scope.selection) ?? (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
+  const old = manage && bulkEst ? await oldReviewsState(s.ctx, bulkEst.id) : null;
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
   const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const link = (f: string, t?: string, p: number | "tout" = 1) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
@@ -51,10 +55,29 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
+          {old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
+            <Card className="mb-4" data-old-reviews>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{old.unanswered > 0 ? `${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis Google sans réponse` : "Anciens avis : réponses en cours d'envoi"}</p>
+                  <p className="text-xs text-muted">
+                    {old.pending > 0 ? `${old.pending} réponse${old.pending > 1 ? "s" : ""} en cours d'envoi (40 par minute, de 8 h à 22 h)${old.published ? `, ${old.published} publiée${old.published > 1 ? "s" : ""}` : ""}. `
+                      : old.published ? `${old.published} déjà publiée${old.published > 1 ? "s" : ""}. ` : ""}
+                    {old.unanswered > 0 && <>Chaque avis reçoit votre réponse de sa note (<Link href={`/reputation/reponses?c=${bulkEst!.id}`} className="text-accent underline">Règles de réponses</Link>).</>}
+                  </p>
+                </div>
+                {old.unanswered > 0 && (
+                  <ActionForm action={replyToOldReviewsAction} hidden={{ establishmentId: bulkEst!.id }} submit="Répondre à tous les anciens avis" pending="Envoi en cours…"
+                    confirm={`Publier sur Google une réponse à ${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis, avec vos réponses par note ?`} className="space-y-2"
+                    buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10" />
+                )}
+              </div>
+            </Card>
+          )}
           <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
             {REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => <Link key={f} href={link(f, theme)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
           </nav>
-          <p className="mb-3 text-sm"><Link href="/reputation/analyse" className="text-accent underline">Voir l&apos;évolution et le comparatif</Link>{manage && <> · <Link href="/reputation/reponses" className="text-accent underline">Règles de réponse par note</Link></>}</p>
+          <p className="mb-3 text-sm"><Link href="/reputation/analyse" className="text-accent underline">Voir l&apos;évolution et le comparatif</Link>{manage && <> · <Link href="/reputation/reponses" className="text-accent underline">Règles de réponses</Link></>}</p>
           {theme && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge><Link href={link(filter)} className="text-accent underline">Retirer ce thème</Link></p>}
           {rows.length === 0 ? (
             <EmptyState title={filter === "tous" ? "Aucun avis enregistré" : "Rien à traiter"}>

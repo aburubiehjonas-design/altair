@@ -12,7 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
-import { and, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
@@ -145,7 +145,7 @@ export async function saveAutopublish(ctx: AccessContext, establishmentId: strin
     let cancelled = 0;
     if (off.length) {
       const c = await tx.update(P).set({ status: "cancelled", lastError: "Publication automatique désactivée pour cette note.", nextAttemptAt: null, updatedAt: now })
-        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), inArray(P.status, ["scheduled", "failed"]),
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), inArray(P.status, ["scheduled", "failed"]), isNull(P.requestedBy),
           sql`${P.reviewId} IN (SELECT id FROM reviews WHERE rating IN (${sql.join(off.map((n) => sql`${n}`), sql`, `)}))`)).returning({ id: P.id });
       cancelled = c.length;
     }
@@ -194,6 +194,92 @@ export async function scheduleAutoReplies(tx: Tx, ctx: AccessContext, establishm
   return out;
 }
 
+/* ───────── Répondre à tous les anciens avis (v0.327) ───────── */
+
+/** Réponses publiées par minute au plus pour une demande « anciens avis » : 2 appels Google chacune (relecture + réponse), loin du quota de 300 par minute. */
+export const BULK_PER_MINUTE = 40;
+/** Avis repris au plus par demande (une nouvelle demande reprend la suite). */
+export const BULK_MAX = 5000;
+
+/** Anciens avis Google d'un établissement sans réponse, pas encore prévus ni publiés (une publication annulée ou abandonnée est reprise). */
+async function unansweredOld(organizationId: string, establishmentId: string, dbx: DB | Tx) {
+  return dbx.select({ id: V.id, rating: V.rating, author: V.author, text: V.text, pubStatus: P.status, pubNext: P.nextAttemptAt })
+    .from(V).leftJoin(P, eq(P.reviewId, V.id))
+    .where(and(eq(V.organizationId, organizationId), eq(V.establishmentId, establishmentId), eq(V.source, "google"), isNull(V.replyText), isNotNull(V.externalName),
+      or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt)))))
+    .orderBy(desc(V.reviewedOn)).limit(BULK_MAX);
+}
+
+/** Bouton « Répondre à tous les anciens avis » : combien d'avis il reprendrait, et où en sont les réponses déjà demandées. */
+export async function oldReviewsState(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const ready = isConnected(await orgConnection(ctx.organizationId, dbx)) && !!locationOf(await establishmentConnection(ctx.organizationId, e.id, dbx));
+  const [{ n } = { n: 0 }] = await dbx.select({ n: sql<number>`count(*)::int` }).from(V).leftJoin(P, eq(P.reviewId, V.id))
+    .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, e.id), eq(V.source, "google"), isNull(V.replyText), isNotNull(V.externalName),
+      or(isNull(P.id), eq(P.status, "cancelled"), and(eq(P.status, "failed"), isNull(P.nextAttemptAt)))));
+  const counts = await dbx.select({ status: P.status, n: sql<number>`count(*)::int` }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, e.id), isNotNull(P.requestedBy))).groupBy(P.status);
+  const by = Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>;
+  const [last] = await dbx.select({ at: sql<Date | null>`max(${P.scheduledFor})` }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, e.id), isNotNull(P.requestedBy), inArray(P.status, ["scheduled", "failed", "publishing"])));
+  return {
+    ready, demo: await orgIsDemo(ctx.organizationId, dbx), unanswered: n,
+    pending: (by.scheduled ?? 0) + (by.publishing ?? 0) + (by.failed ?? 0), published: by.published ?? 0, blocked: by.blocked ?? 0,
+    lastAt: last?.at ? new Date(last.at) : null,
+  };
+}
+
+/**
+ * Jonas (11/12/2026) : « un bouton pour répondre automatiquement aux anciens avis pas répondus d'un seul coup », sans aperçu.
+ * Chaque ancien avis Google sans réponse reçoit la réponse des règles de Réputation (modèle, mots-clés, ton, signature),
+ * publiée par la même file que la publication automatique : 40 par minute au plus, de 8 h à 22 h, jamais deux fois,
+ * jamais par-dessus une réponse déjà présente chez Google, mots interdits revérifiés juste avant. Un mot interdit : bloquée.
+ */
+export async function replyToOldReviews(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  if (await orgIsDemo(ctx.organizationId, dbx)) throw new AutopublishError("Organisation de démonstration : rien n'est publié sur Google.");
+  if (!isConnected(await orgConnection(ctx.organizationId, dbx)) || !locationOf(await establishmentConnection(ctx.organizationId, e.id, dbx))) {
+    throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Marketing › Google › Connexion).");
+  }
+  const rows = await unansweredOld(ctx.organizationId, e.id, dbx);
+  if (!rows.length) throw new AutopublishError("Aucun ancien avis sans réponse : tout est déjà répondu ou en cours.");
+  return dbx.transaction(async (tx) => {
+    const policy = (await reputationPolicyFor(ctx, [e.id], tx)).get(e.id)!;
+    const out = { scheduled: 0, blocked: 0, words: new Set<string>(), until: now };
+    let slot = 0;
+    for (const r of rows) {
+      const d = await draftFor(ctx.organizationId, e.id, r, tx, policy);
+      const blocked = d.blocked.length > 0 || d.tooLong;
+      const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
+      const values = {
+        status: blocked ? "blocked" : "scheduled", rating: r.rating, text: d.text, scheduledFor: blocked ? null : when, nextAttemptAt: blocked ? null : when, attempts: 0,
+        blockedWords: d.blocked.length ? d.blocked : null, lastError: blocked ? (d.tooLong ? `Réponse de plus de ${REPLY_MAX_BYTES} octets.` : "Mot interdit dans la réponse.") : null,
+        requestedBy: ctx.userId, publishedAt: null, googleReplyState: null, updatedAt: now,
+      };
+      const [ins] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId: e.id, reviewId: r.id, ...values })
+        .onConflictDoUpdate({ target: P.reviewId, set: values, setWhere: sql`${P.status} = 'cancelled' OR (${P.status} = 'failed' AND ${P.nextAttemptAt} IS NULL)` })
+        .returning({ id: P.id });
+      if (!ins) continue;
+      if (blocked) { out.blocked++; d.blocked.forEach((w) => out.words.add(w)); continue; }
+      out.scheduled++; slot++;
+      if (when > out.until) out.until = when;
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review.bulk_reply", entityType: "establishment", entityId: e.id,
+      after: { scheduled: out.scheduled, blocked: out.blocked, until: out.until.toISOString(), perMinute: BULK_PER_MINUTE } });
+    if (out.blocked) {
+      const people = await reviewRecipients(tx, ctx.organizationId, e.id, ALERT_ROLES);
+      await notify(tx, ctx.organizationId, people.map((p) => p.id), {
+        kind: "avis_alerte", title: `Anciens avis : ${out.blocked} réponse${out.blocked > 1 ? "s" : ""} bloquée${out.blocked > 1 ? "s" : ""}`,
+        body: out.words.size ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} »). Rien n'a été publié pour ces avis ; brouillons à corriger.` : "Réponse trop longue : rien n'a été publié pour ces avis.",
+        href: "/reputation/reponses",
+      });
+    }
+    return { scheduled: out.scheduled, blocked: out.blocked, until: out.until };
+  });
+}
+
 async function alertBlocked(tx: Tx | DB, organizationId: string, establishmentId: string, estName: string, reviewId: string, rating: number, words: string[]) {
   const people = await reviewRecipients(tx, organizationId, establishmentId, ALERT_ROLES);
   await notify(tx, organizationId, people.map((p) => p.id), {
@@ -218,6 +304,14 @@ async function enablerContext(row: typeof A.$inferSelect, dbx: DB): Promise<Acce
   return ctx;
 }
 
+/** Droits de la personne qui a demandé « Répondre à tous les anciens avis » (compte actif, gère toujours les avis). */
+async function requesterContext(userId: string, organizationId: string, dbx: DB): Promise<AccessContext | null> {
+  const [u] = await dbx.select({ disabledAt: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.id, userId));
+  if (!u || u.disabledAt) return null;
+  const ctx = await loadAccessContext(userId, organizationId, dbx);
+  return ctx && hasPermission(ctx.role, "reviews.manage") ? ctx : null;
+}
+
 /**
  * Publie les réponses dues d'une organisation (8 h – 22 h, heure de Paris). Rien en démonstration ni pendant l'arrêt d'urgence.
  * Réservation atomique de chaque publication (jamais deux PUT pour un même avis, même avec deux passes en parallèle).
@@ -237,18 +331,38 @@ export async function publishDueReplies(organizationId: string, now: Date = new 
   const byEst = new Map<string, Pub[]>();
   for (const p of due) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
   let token: string | null = null;
+  const requesters = new Map<string, AccessContext | null>();
   for (const [establishmentId, pubs] of byEst) {
-    const row = await settingsRow(organizationId, establishmentId, dbx);
-    if (!row || row.pausedReason) continue;
-    const ctx = await enablerContext(row, dbx);
-    if (!ctx) { await pauseFor(dbx, row, "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la."); continue; }
     if (!isConnected(await orgConnection(organizationId, dbx)) || !locationOf(await establishmentConnection(organizationId, establishmentId, dbx))) continue;
+    // Publication automatique des nouveaux avis : réglage de l'établissement et droits de la personne qui l'a activée.
+    const auto = pubs.filter((p) => !p.requestedBy);
+    const bulk = pubs.filter((p) => p.requestedBy);
+    let autoCtx: AccessContext | null = null, levels: AutopublishLevels | null = null;
+    if (auto.length) {
+      const row = await settingsRow(organizationId, establishmentId, dbx);
+      if (row && !row.pausedReason) {
+        autoCtx = await enablerContext(row, dbx);
+        if (!autoCtx) await pauseFor(dbx, row, "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la.");
+        else levels = levelsOf(row);
+      }
+    }
+    const work: { p: Pub; ctx: AccessContext; levels: AutopublishLevels | null }[] = [];
+    if (autoCtx && levels) for (const p of auto) work.push({ p, ctx: autoCtx, levels });
+    // « Répondre à tous les anciens avis » (v0.327) : publié avec les droits de la personne qui a appuyé, relus à chaque passe.
+    for (const p of bulk) {
+      const uid = p.requestedBy!;
+      if (!requesters.has(uid)) requesters.set(uid, await requesterContext(uid, organizationId, dbx));
+      const ctx = requesters.get(uid);
+      if (ctx && canAccessEstablishment(ctx, establishmentId)) work.push({ p, ctx, levels: null });
+      else await dbx.update(P).set({ status: "cancelled", lastError: "La personne qui a demandé ces réponses n'a plus les droits sur les avis : rien n'a été publié.", nextAttemptAt: null, updatedAt: now })
+        .where(and(eq(P.id, p.id), inArray(P.status, ["scheduled", "failed"])));
+    }
+    if (!work.length) continue;
     if (!token) {
       try { token = await accessToken(organizationId, dbx, f, now); } catch (e) { console.error("[google] jeton", safeError(e)); return res; }
     }
-    const levels = levelsOf(row);
-    for (const p of pubs) {
-      const r = await publishOne(p, ctx, levels, token, now, dbx, f);
+    for (const w of work) {
+      const r = await publishOne(w.p, w.ctx, w.levels, token, now, dbx, f);
       if (r === "stop") { res.paused = true; return res; }
       if (r) res[r]++;
     }
@@ -266,7 +380,7 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
 }
 
 /** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
-async function publishOne(p: Pub, ctx: AccessContext, levels: AutopublishLevels, token: string, now: Date, dbx: DB, f?: GoogleFetcher): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | null> {
+async function publishOne(p: Pub, ctx: AccessContext, levels: AutopublishLevels | null, token: string, now: Date, dbx: DB, f?: GoogleFetcher): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | null> {
   // Réservation atomique, arrêt d'urgence relu dans la même transaction.
   const claimed = await dbx.transaction(async (tx) => {
     const [st] = await tx.select({ paused: schema.automationSettings.paused }).from(schema.automationSettings).where(eq(schema.automationSettings.organizationId, p.organizationId));
@@ -289,7 +403,8 @@ async function publishOne(p: Pub, ctx: AccessContext, levels: AutopublishLevels,
   };
   const [review] = await dbx.select().from(V).where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
   if (!review) return null;
-  if (!levels[levelOf(review.rating)].enabled) { await finish("cancelled", { lastError: "Publication automatique désactivée pour cette note.", nextAttemptAt: null }); return "skipped"; }
+  // Réponse demandée à la main (anciens avis) : publiée quel que soit le réglage de la publication automatique.
+  if (levels && !levels[levelOf(review.rating)].enabled) { await finish("cancelled", { lastError: "Publication automatique désactivée pour cette note.", nextAttemptAt: null }); return "skipped"; }
   if (review.replyText) { await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null }); return "skipped"; }
   // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
   if (review.rating !== p.rating) {

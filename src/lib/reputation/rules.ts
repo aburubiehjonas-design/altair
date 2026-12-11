@@ -91,6 +91,12 @@ export const languageLabel = (c: string) => LANGUAGES.find((l) => l.code === c)?
 
 /** Une alerte immédiate ou une transmission ne vaut que pour un avis récent (un import d'historique ne réveille personne). */
 export const IMMEDIATE_WINDOW_DAYS = 7;
+/**
+ * Alertes 1 ★ et transmissions 2 ★ à l'arrivée d'un avis (cloche, e-mail, responsable désigné, automatisation « avis négatif »).
+ * Retirées le 11/12/2026 à la demande de Jonas (« alerte et transmissions à enlever ») : ALTAIR_REVIEW_ALERTS=1 les rétablit,
+ * les réglages enregistrés (e-mail, responsable) sont conservés.
+ */
+export const reviewAlertsEnabled = () => process.env.ALTAIR_REVIEW_ALERTS === "1";
 export const TEMPLATE_PLACEHOLDERS = ["{prenom}", "{etablissement}", "{themes}", "{motcle}"] as const;
 /** Mots-clés par note (v0.280) : 5 au plus, 40 caractères chacun ; un seul par réponse, choisi en alternance selon l'avis. */
 export const KEYWORDS_MAX = 5;
@@ -365,6 +371,9 @@ export function buildReplyDraft(r: { rating: number; author: string | null; text
         : (b ? ` Au plaisir de vous retrouver pour ${a}, et à très vite pour ${b} !` : ` Au plaisir de vous retrouver pour ${a} !`);
     }
   }
+  // v0.327 (Jonas, 11/12/2026) : « une réponse type par note […] celle que j'aurais mise » : son texte est publié tel quel,
+  // sans salutation, formule ni signature ajoutées (seuls les marqueurs sont remplacés).
+  if (o.template) return { text: body, blocked: findForbiddenWords(body, o.forbiddenWords), method: "modele" };
   const closing = CLOSING[lang][tone];
   const text = `${greeting(first, tone, lang)}\n\n${body}${closing ? `\n\n${closing}` : ""}\n\n${o.signature}`.trim();
   return { text, blocked: findForbiddenWords(text, o.forbiddenWords), method: "modele" };
