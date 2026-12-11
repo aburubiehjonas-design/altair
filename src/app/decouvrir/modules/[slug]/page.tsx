@@ -93,6 +93,22 @@ export default async function ModulePage({ params }: Props) {
         </section>
       )}
 
+      {m.moments && (
+        <section className="py-24 sm:py-32">
+          <div className="st-wrap">
+            <SectionHead eyebrow="Sur le terrain" title="Pensé pour les vraies journées d'une cuisine." />
+            <ul className="mt-14 grid gap-4 sm:grid-cols-2">
+              {m.moments.map((x, i) => (
+                <li key={x.title} className="rounded-[26px] border border-border bg-surface p-7 shadow-xs" data-reveal style={delay(i * 100)}>
+                  <h3 className="font-display text-xl font-bold text-fg">{x.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{x.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
       <section className="ink st-night py-24 sm:py-32">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" />
         <div className="st-wrap">

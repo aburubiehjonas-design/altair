@@ -25,6 +25,8 @@ export interface SiteModule {
   problems: string[];
   features: { title: string; text: string }[];
   useCases: { who: string; text: string }[];
+  /** Situations de terrain (v0.319). Chaque phrase décrit une fonction vérifiée dans l'application. */
+  moments?: { title: string; text: string }[];
   benefits: string[];
   replaces: CategoryId[];
   apps?: string[];
@@ -60,6 +62,15 @@ export const MODULES: SiteModule[] = [
       { who: "Le matin en cuisine", text: "Le second ouvre la tablette : elle montre directement ce qu'il reste à relever. Deux minutes, et la tuile passe au vert." },
       { who: "À la livraison", text: "Le cuisinier contrôle la réception depuis la commande passée la veille, sans rien ressaisir." },
       { who: "Le jour du contrôle", text: "Le gérant ouvre un accès en lecture seule : l'inspecteur consulte l'historique sans compte ni papier." },
+    ],
+    // Vérifié dans l'application le 11/12/2026 : file hors ligne des tournées de température (`src/lib/haccp/offline-queue`),
+    // aucun plafond de membres, dossier PDF scellé par période et export Excel de l'historique, photo jointe à la
+    // réception, à l'étiquette (traçabilité) et au nettoyage.
+    moments: [
+      { title: "En plein coup de feu", text: "Entre la mise en place et le service, personne n'a le temps d'ouvrir un classeur. Un relevé prend quelques secondes sur la tablette ou le téléphone. Si le réseau coupe pendant la tournée des températures, les relevés restent sur l'appareil et partent dès qu'il revient." },
+      { title: "Une équipe qui change", text: "Extras, saisonniers, nouveaux commis : l'écran montre ce qu'il reste à faire et signale tout écart. Vous ajoutez autant de personnes que vous voulez, sans limite ni supplément." },
+      { title: "Un contrôle à l'improviste", text: "L'inspecteur demande les relevés du mois dernier ? L'historique se retrouve par période, s'exporte vers Excel, et le dossier HACCP sort en PDF pour les dates choisies." },
+      { title: "Les papiers qui s'entassent", text: "Une photo à la réception d'une livraison, une photo de l'étiquette d'un produit : elle est rangée avec l'enregistrement concerné, et se retrouve en quelques secondes." },
     ],
     benefits: ["Zéro papier en cuisine", "Une tablette qui s'ouvre directement sur l'HACCP", "Un historique complet, consultable à tout moment"],
     replaces: ["haccp"], apps: ["HACCP"],

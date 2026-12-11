@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.319.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
+
+### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)
+- Page `/decouvrir/modules/haccp` : section « Sur le terrain » (champ `moments` de `src/lib/site/catalog.ts`), textes reformulés.
+- Chaque affirmation vérifiée dans l'application et ajustée : « hors connexion » limité à ce qui existe (tournée des températures gardée sur l'appareil puis envoyée au retour du réseau, page déjà ouverte) ; « export PDF » = dossier HACCP PDF par période + export Excel de l'historique ; « fiches techniques » retiré (ce n'est pas un document HACCP joint par photo) ; aucun plafond de membres dans le code. Test `site-public`. Aucune migration.
+
 ## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
 
 ### Ajouté (Jonas, 11/12/2026 : « possibilité de mettre en favoris Repos hebdomadaire et surtout dans disponibilité fiche salarié si indisponible sur planning mettre repos hebdomadaire directement sur les jours mis […] Shift avec repas sur place compris »)
