@@ -127,3 +127,18 @@ describe("Accueil avec une session périmée (v0.317)", () => {
     expect(readFileSync("src/app/login/page.tsx", "utf8")).toContain('href="/decouvrir"');
   });
 });
+
+describe("Situations de terrain HACCP (v0.320)", () => {
+  it("quatre blocs, sans promesse non tenue", () => {
+    const m = moduleBySlug("haccp")!.moments!;
+    expect(m).toHaveLength(4);
+    const all = m.map((x) => `${x.title} ${x.text}`).join(" ");
+    // Le hors-ligne n'existe que pour la tournée des températures : jamais présenté comme général.
+    expect(all).not.toMatch(/hors connexion|hors ligne/i);
+    expect(all).toContain("tournée des températures");
+    expect(all).not.toMatch(/fiches? techniques?/i);
+    expect(existsSync("src/lib/haccp/offline-queue.ts")).toBe(true);
+    expect(existsSync("src/app/(app)/haccp/dossier/pdf/route.ts")).toBe(true);
+    expect(existsSync("src/app/(app)/haccp/historique/export/route.ts")).toBe(true);
+  });
+});
