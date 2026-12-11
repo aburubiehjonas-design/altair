@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.317.0] — 11/12/2026 — L'adresse du site n'enferme plus sur la connexion
+
+### Corrigé (Jonas, 11/12/2026 : « altair.klencio.fr est encore sur le login, impossible de changer »)
+- Un navigateur qui gardait un témoin de session périmé (session expirée ou fermée ailleurs, appareil désappairé) était pris pour un compte connecté par le proxy : « / » partait vers l'application, qui renvoyait à `/login`, et `/login` ne proposait aucun chemin vers le site public. Désormais `requirePage` envoie « / » sans session valide vers `/decouvrir` (`STALE_HOME`) ; les autres pages gardent le retour vers la connexion (`/login?suite=…`).
+- Page de connexion : lien « ← Retour au site ALTAIR ».
+- Vérifié sur un build de production : témoin périmé sur « / » → site public ; sur `/haccp` → connexion avec retour ; sans témoin → site public. Aucune migration.
+
 ## [0.316.0] — 10/12/2026 — Site public : Google peut lire le plan du site
 
 ### Corrigé (Jonas, 10/12/2026 : Search Console « Impossible de récupérer le sitemap »)

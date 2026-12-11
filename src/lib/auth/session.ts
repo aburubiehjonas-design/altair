@@ -188,6 +188,9 @@ export async function routeSession() {
 /** Application salarié « Mon planning » (v0.235). */
 export const PLANNING_APP = "/mon-planning";
 
+/** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
+export const STALE_HOME = "/decouvrir";
+
 export async function requirePage(permission?: Permission) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
@@ -196,6 +199,10 @@ export async function requirePage(permission?: Permission) {
     // HACCP, Commandes, Mon planning sur le même téléphone) qui demande sa propre connexion et y revient ensuite.
     const t = await currentTablet();
     const path = await requestPath();
+    // « / » avec un témoin de session périmé (session expirée ou fermée ailleurs, appareil désappairé) : le proxy a cru
+    // à un compte connecté et n'a pas affiché le site public. On y envoie le visiteur au lieu de l'enfermer sur la
+    // connexion, d'où « / » ramenait toujours à la connexion (v0.317).
+    if (!t && path === "/") redirect(STALE_HOME);
     redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
   }
   if (!s.ctx || !s.org) redirect("/sans-organisation");
