@@ -1314,8 +1314,15 @@
     {
       "idx": 187,
       "version": "7",
-      "when": 1797006466735,
-      "tag": "0187_contenance_produits",
+      "when": 1797005919989,
+      "tag": "0187_refroidissement_rapide",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797008211246,
+      "tag": "0188_contenance_produits",
       "breakpoints": true
     }
   ]

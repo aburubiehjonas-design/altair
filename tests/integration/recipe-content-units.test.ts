@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Fiche technique en L, cl et ml (v0.325)", () => {
+describe("Fiche technique en L, cl et ml (v0.326)", () => {
   it("lit 75 cl dans le nom et calcule seul le coût de 12 cl", async () => {
     const opts = await recipeItemOptions(A.ctx);
     expect(opts.find((o) => o.id === vin)!.content).toEqual({ quantity: "75", unit: "cl", detected: true });

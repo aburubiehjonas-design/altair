@@ -1,14 +1,24 @@
 # Journal des modifications
 
-## [0.325.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+## [0.326.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
 
 ### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
 - **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
-- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0187_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0188_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
 - **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
 - **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
 - Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
 - Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
+## [0.325.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+
+### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
+- **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
+- **Règle** (`src/lib/haccp/cooling.ts`) : sortie de zone de danger = première MESURE sous la cible, sans interpolation ; non conforme si fin ≥ cible, sortie au-delà du délai ou jamais mesuré sous la cible ; départ sous 63 °C et mesures trop espacées notés en remarque. Le refroidissement en deux mesures de « Températures produit » passe par la même analyse (`finishProductTemperature` → `finishCooling`).
+- **Méthodes** (`/haccp/refroidissement/methodes`, haccp.manage) : table `cooling_methods` (cellule reliée à un équipement « cellule », bain glacé, paliers, autre ; quantité max., contenant, T° cible ≤ 10 °C, délai ≤ 120 min, rappel, étapes). Seuils copiés sur chaque refroidissement au départ.
+- **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
+- **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
+- Migration `0187_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
 
 ## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
 

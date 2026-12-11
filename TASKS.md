@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP : refroidissement rapide tracé (départ, points intermédiaires, fin, courbe), méthodes cellule / bain glacé / paliers avec volumes, sortie de zone de danger au registre, dans le PDF, l'accès contrôleur et l'export (v0.325).
 - [x] Site public : préchargement des liens à l'intention, cache des images, animations en pause hors écran (v0.324).
 - [x] Export du mois : colonne « Signature salarié » et page « Signatures des salariés » (preuve des présences signées) (v0.323).
 - [x] E-mails : boîte ALTAIR en secours pour un restaurant sans Gmail relié (plannings, signatures, invitations, commandes), 40/h et 150/jour par restaurant (v0.323).
@@ -113,7 +114,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (11/12/2026, v0.325 « Fiches techniques en L, cl et ml »)
+## Terminé (11/12/2026, v0.326 « Fiches techniques en L, cl et ml »)
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
 - [ ] Importer des fiches techniques déjà faites depuis un fichier Excel (demande de Jonas du 11/12/2026, lot suivant).
 

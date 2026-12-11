@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.325.0",
+    version: "0.326.0",
     date: "2026-12-11",
     title: "Fiches techniques : litres, centilitres et millilitres, calculés tout seuls",
     highlights: [
       { text: "Dans une fiche technique, chaque ingrédient peut se doser en L, cl, ml, kg ou g, même un produit acheté à la bouteille : 4 cl d'une bouteille de 70 cl sont calculés seuls.", href: "/menus/nouvelle" },
       { text: "La contenance est lue dans le nom du produit (« Rhum 70cl », « Coca 6x33 cl ») ; sinon on l'indique une fois, directement dans la fiche ou sur la fiche produit, et toutes les fiches la reprennent." },
       { text: "ALTAIR ne convertit jamais un poids en volume (kg ↔ L) sans densité : la ligne est signalée et son coût reste « Donnée manquante »." },
+    ],
+  },
+  {
+    version: "0.325.0",
+    date: "2026-12-11",
+    title: "HACCP : refroidissement rapide tracé, avec la courbe",
+    highlights: [
+      { text: "Nouvelle page Refroidissement rapide : démarrez avec la température de départ, ajoutez des points pendant le service, terminez. Chaque mesure est horodatée et signée : la courbe est réelle, jamais supposée.", href: "/haccp/refroidissement" },
+      { text: "Le registre répond à l'inspecteur : « sorti de la zone de danger en 1 h 15, à 13:35 ». Hors délai ou jamais sous 10 °C : action corrective obligatoire. Aussi dans le dossier PDF, l'accès contrôleur et l'export Excel." },
+      { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
+      { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
     ],
   },
   {
