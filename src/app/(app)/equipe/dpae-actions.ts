@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { DpaeError, attachDpaeReceipt, declareDpae } from "@/lib/services/dpae";
+import { DpaeError, attachDpaeReceipt, declareDpae, sendDpae } from "@/lib/services/dpae";
 import { SpaceError } from "@/lib/services/employee-space";
 import { TeamError } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
@@ -38,4 +38,15 @@ export async function attachDpaeReceiptAction(_p: FormState, f: FormData): Promi
   } catch (e) { return fail(e); }
   refresh();
   return { status: "success", message: "Accusé rangé dans le dossier du salarié : DPAE enregistrée." };
+}
+
+/** v0.338 : « Envoyer la DPAE » à l'URSSAF par l'API ; la DPAE et son accusé se rangent seuls dans le dossier du salarié. */
+export async function sendDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  let r;
+  try { r = await sendDpae(s.ctx, str(f, "contractId"), { hireTime: str(f, "hireTime") || null }); } catch (e) { return fail(e); }
+  refresh();
+  if (!r.accepted) return { status: "error", message: "L'URSSAF a rejeté le fichier (avis de rejet) : rien n'est enregistré. Vérifiez la fiche et réessayez." };
+  const essai = r.test ? "DPAE d'ESSAI reçue par l'URSSAF (aucune embauche enregistrée). " : "DPAE envoyée à l'URSSAF et rangée dans le dossier du salarié. ";
+  return { status: "success", message: essai + (r.registered ? "Accusé de réception reçu et rangé." : "L'accusé de réception se rangera seul dans le dossier dès que l'URSSAF le remet (quelques minutes).") };
 }

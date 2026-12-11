@@ -46,6 +46,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     // v0.298 : URSSAF de rattachement déduite du code postal de l'établissement tant qu'elle n'est pas saisie.
     urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)), pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
+    urssafCode: h.urssafCode ?? null, occupationalHealthCode: h.occupationalHealthCode ?? null,
   };
   return { employer, establishment: r.e, company: r.c };
 }
@@ -54,6 +55,9 @@ const opt = (max: number) => z.string().trim().max(max).optional().nullable().tr
 export const employerSchema = z.object({
   representativeName: opt(120), representativeTitle: opt(80), urssaf: opt(80),
   representativeCivility: z.enum(["Monsieur", "Madame", ""]).optional().nullable().transform((v) => v || null), rcsCity: opt(60), urssafNumber: opt(40), mobilityArea: opt(200), pensionFund: opt(120), healthInsurer: opt(120), welfareFund: opt(120), occupationalHealth: opt(160),
+  // v0.338 : codes demandés par le fichier DPAE officiel (code URSSAF et code du service de santé au travail, 3 caractères chacun).
+  urssafCode: z.string().trim().toUpperCase().regex(/^([0-9A-Z]{3})?$/, "Code URSSAF : 3 caractères.").optional().nullable().transform((v) => v || null),
+  occupationalHealthCode: z.string().trim().regex(/^(\d{3})?$/, "Code du service de santé au travail : 3 chiffres.").optional().nullable().transform((v) => v || null),
   siret: siretField,
   apeCode: apeField,
   addressLine: opt(160), postalCode: opt(10), city: opt(80),

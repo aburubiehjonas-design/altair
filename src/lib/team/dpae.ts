@@ -96,18 +96,21 @@ export function dpaeLines(em: Employer, p: DpaePerson, c: DpaeContract): DpaeLin
 }
 
 /** Document « DPAE prête à déposer » : récapitulatif des rubriques et marche à suivre, jamais présenté comme un accusé. */
-export function dpaeDoc(em: Employer, p: DpaePerson, c: DpaeContract, now: Date): Block[] {
+export function dpaeDoc(em: Employer, p: DpaePerson, c: DpaeContract, now: Date, sent?: { fluxId: string | null; test: boolean }): Block[] {
   const lines = dpaeLines(em, p, c);
   const at = now.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
   const blocks: Block[] = [
     { kind: "title", text: "Déclaration préalable à l'embauche (DPAE)" },
     { kind: "subtitle", text: `${p.firstName} ${p.lastName} · embauche le ${frDate(c.startDate)}` },
-    { kind: "para", text: `Préparée par ALTAIR le ${at} à partir de la fiche salarié et du contrat. Ce document n'est pas un accusé de réception de l'URSSAF : la déclaration n'est faite qu'une fois déposée et l'accusé reçu.`, size: 9 },
+    { kind: "para", text: sent
+      ? `${sent.test ? "DPAE de TEST envoyée" : "Envoyée"} à l'URSSAF par ALTAIR (API DPAE) le ${at}${sent.fluxId ? `, flux n° ${sent.fluxId}` : ""}. Ce document n'est pas l'accusé de réception : celui-ci est rangé dans le dossier dès que l'URSSAF le remet.`
+      : `Préparée par ALTAIR le ${at} à partir de la fiche salarié et du contrat. Ce document n'est pas un accusé de réception de l'URSSAF : la déclaration n'est faite qu'une fois déposée et l'accusé reçu.`, size: 9 },
   ];
   for (const section of ["Employeur", "Salarié", "Embauche"] as const) {
     blocks.push({ kind: "heading", text: section });
     blocks.push({ kind: "table", columns: [{ label: "Rubrique", width: 2 }, { label: "Valeur", width: 3 }], rows: lines.filter((l) => l.section === section).map((l) => [l.label, l.value ?? "Donnée manquante"]) });
   }
+  if (sent) return blocks;
   blocks.push(
     { kind: "heading", text: "Marche à suivre" },
     { kind: "list", items: [

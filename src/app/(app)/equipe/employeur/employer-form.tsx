@@ -5,7 +5,7 @@ import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 
-type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth", string | null>>;
+type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth" | "urssafCode" | "occupationalHealthCode", string | null>>;
 
 /** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({ establishmentId, values, compact = false }: { establishmentId: string; values: V; compact?: boolean }) {
@@ -55,6 +55,8 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {f("welfareFund", "Prévoyance (nom et adresse)")}
         {f("healthInsurer", "Complémentaire santé (mutuelle)")}
         <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
+        {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
+        {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", { maxLength: 3, inputMode: "numeric", placeholder: "3 chiffres, sur un accusé de DPAE" })}
         <div className="sm:col-span-2">{f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", { placeholder: "Par défaut : la commune de Paris et la petite couronne" })}</div>
       </fieldset>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>

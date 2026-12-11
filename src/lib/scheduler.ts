@@ -11,6 +11,7 @@ import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
+import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
@@ -157,6 +158,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
     { name: "sorties de salariés", run: async () => { const ex = await runEmployeeExits(todayParis(now)); if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`); } },
+    // DPAE envoyées par l'API (v0.338) : accusés de réception rangés seuls dans le dossier du salarié (lecture toutes les 10 minutes).
+    { name: "accusés DPAE", run: async () => { const d = await runDpaeReceipts(now); if (d.filed) info(`accusés DPAE rangés : ${d.filed} sur ${d.checked}`); } },
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
     { name: "report des pointages", run: async () => {
       const ca = await runClockAutoApply(now);

@@ -128,7 +128,7 @@
 
 ## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
-- [x] Importer des fiches techniques déjà faites depuis un fichier Excel ou CSV (v0.330).
+- [x] Importer des fiches techniques déjà faites depuis un fichier Excel ou CSV (v0.331).
 
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.
@@ -793,7 +793,7 @@
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
 - [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
-- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-243)
+- [x] Envoi direct par l'API DPAE de l'URSSAF, un seul bouton « Envoyer la DPAE », accusé rangé seul dans le dossier (v0.338, Jonas 11/12/2026)
 
 ## Terminé (v0.138, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
