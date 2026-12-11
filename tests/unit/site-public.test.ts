@@ -142,3 +142,13 @@ describe("Situations de terrain HACCP (v0.320)", () => {
     expect(existsSync("src/app/(app)/haccp/historique/export/route.ts")).toBe(true);
   });
 });
+
+describe("Chargement du site public (v0.324)", () => {
+  it("aucun lien du site ne précharge d'office, les images sont mises en cache", () => {
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+    const files = [...walk("src/components/site"), ...walk("src/app/decouvrir")].filter((f) => f.endsWith(".tsx") && !f.endsWith("site/link.tsx"));
+    for (const f of files) expect(readFileSync(f, "utf8"), f).not.toContain('from "next/link"');
+    expect(readFileSync("src/components/site/link.tsx", "utf8")).toContain("prefetch={false}");
+    expect(readFileSync("next.config.ts", "utf8")).toContain('source: "/site/:path*"');
+  });
+});

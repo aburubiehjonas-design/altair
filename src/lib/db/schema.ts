@@ -2033,6 +2033,8 @@ export const emailOutbox = pgTable("email_outbox", {
   attachmentId: uuid("attachment_id").references((): AnyPgColumn => emailAttachments.id, { onDelete: "set null" }),
   /** Campagnes : adresse de désabonnement en un clic (en-têtes List-Unsubscribe, RFC 8058). */
   listUnsubscribe: text("list_unsubscribe"),
+  /** « plateforme » : envoyé par la boîte ALTAIR en secours d'un restaurant sans Gmail relié (v0.323) ; null = boîte du restaurant. */
+  via: text("via"),
   /** en_attente, envoye, echec */
   status: text("status").notNull().default("en_attente"),
   attempts: integer("attempts").notNull().default(0),
@@ -2044,6 +2046,7 @@ export const emailOutbox = pgTable("email_outbox", {
 }, (t) => [
   index("email_outbox_pending_idx").on(t.organizationId, t.status),
   check("email_outbox_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec')`),
+  check("email_outbox_via_ck", sql`${t.via} IS NULL OR ${t.via} = 'plateforme'`),
 ]);
 
 /** Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). */

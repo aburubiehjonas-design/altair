@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { ZeroForever } from "@/components/site/scenes";
-import { signupAvailability } from "@/lib/services/signup";
+import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = { title: "Pourquoi ALTAIR est gratuit, et le restera", description: "ALTAIR ne sera jamais payant. Il a été créé par un restaurateur pour que chaque restaurant, même sans moyens, ait accès aux outils que d'autres facturent chaque mois.", alternates: { canonical: "/decouvrir/pourquoi" } };
 
@@ -15,7 +15,7 @@ const BELIEFS: [string, string][] = [
 ];
 
 export default async function WhyPage() {
-  const signupOpen = (await signupAvailability()).open;
+  const signupOpen = await siteSignupOpen();
   return (
     <>
       <PageHero eyebrow="Pourquoi ALTAIR ?" title={<>ALTAIR ne sera <span className="st-grad">jamais payant.</span></>} lead="Ce n'est pas une offre de lancement. C'est la raison d'être du projet." />

@@ -16,7 +16,7 @@ import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken } from "./auth";
-import { activeMailConfig, enqueueMail } from "./mail";
+import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { INVITE_DAYS } from "./employee-space";
 import { RESET_ADMIN_HOURS, assertAttachable, createResetToken, hasMembershipOutside } from "./password-reset";
 
@@ -127,7 +127,7 @@ async function newInvite(tx: DB, ctx: AccessContext, user: { id: string; email: 
   const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
   await tx.insert(schema.accountInvites).values({ organizationId: ctx.organizationId, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: ctx.userId });
   let emailed = false;
-  const cfg = await activeMailConfig(ctx.organizationId, tx);
+  const cfg = await teamMailConfig(ctx.organizationId, tx);
   if (cfg) {
     const [org] = await tx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
     const [m] = await tx.select({ role: schema.memberships.role, added: schema.memberships.permissionsAdded, removed: schema.memberships.permissionsRemoved }).from(schema.memberships).where(and(eq(schema.memberships.userId, user.id), eq(schema.memberships.organizationId, ctx.organizationId)));
