@@ -81,19 +81,18 @@ jobs:
         run: |
           printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
-      - name: Compiler et signer (signature gérée par Apple)
+      # Archive non signée : une archive signée exigerait un profil de développement, donc un iPhone enregistré. La
+      # signature App Store est faite à l'export, dans le cloud d'Apple (clé « Admin »).
+      - name: Compiler
         working-directory: mobile/build/${{ matrix.app }}/ios/App
         shell: bash
         env:
-          KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: >-
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS'
           -archivePath "$RUNNER_TEMP/App.xcarchive" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic
-          -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$KEY_ID"
-          -authenticationKeyIssuerID "$ISSUER" archive | tail -n 60
-      - name: Envoyer vers App Store Connect
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive | tail -n 60
+      - name: Signer et envoyer vers App Store Connect
         shell: bash
         env:
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
