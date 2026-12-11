@@ -9,8 +9,15 @@ import { assertKnownVatRate } from "./vat";
 
 const FACTORS: Record<string, { base: string; factor: string }> = {
   kg: { base: "kg", factor: "1" }, g: { base: "kg", factor: "0.001" },
-  L: { base: "L", factor: "1" }, cl: { base: "L", factor: "0.01" },
+  L: { base: "L", factor: "1" }, cl: { base: "L", factor: "0.01" }, ml: { base: "L", factor: "0.001" },
 };
+
+/** Unités de poids et de volume, convertibles entre elles dans leur famille (kg ↔ g, L ↔ cl ↔ ml). */
+export const MEASURE_UNITS = ["kg", "g", "L", "cl", "ml"] as const;
+/** Unités possibles pour la contenance d'une unité achetée (ex. 1 bouteille = 75 cl). */
+export const CONTENT_UNITS = ["L", "cl", "ml", "kg", "g"] as const;
+
+export const isMeasureUnit = (u: string) => u in FACTORS;
 
 /** Unités dans lesquelles on peut exprimer une quantité d'un article acheté dans `itemUnit`. */
 export function compatibleUnits(itemUnit: string): string[] {
@@ -27,13 +34,93 @@ export function convertQuantity(quantity: DecimalInput, from: string, to: string
   return q.times(a.factor).div(b.factor);
 }
 
-export interface RecipeLineCost { quantity: string; unit: string; itemUnit: string; unitPriceHt: string | null }
+/**
+ * Contenance d'une unité achetée au compte (bouteille, pièce, fût…) : 1 bouteille = 75 cl, 1 barquette = 2,5 kg.
+ * Permet de doser en L, cl, ml, kg ou g un produit acheté à l'unité. `detected` : lue dans le nom du produit.
+ */
+export interface ItemContent { quantity: string; unit: string; detected?: boolean }
+
+const PER_PIECE_UNITS = new Set(["pièce", "bouteille", "fût", "botte"]);
+const NAME_UNIT: Record<string, string> = { kg: "kg", g: "g", l: "L", cl: "cl", ml: "ml", litre: "L", litres: "L" };
+
+/**
+ * Contenance lue dans le nom : « Vin rouge 75cl », « Coca 6x33 cl », « Huile d'olive 1 L », « Farine T55 25 kg ».
+ * « 6x33 cl » vaut 33 cl pour une bouteille ou une pièce, 198 cl pour un carton, un colis ou un lot.
+ * Rien n'est inventé : sans quantité lisible dans le nom, null.
+ */
+export function contentFromName(name: string, itemUnit: string): ItemContent | null {
+  if (isMeasureUnit(itemUnit)) return null;
+  const m = /(?:^|[^\d.,])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|litres?|l|cl|ml)(?![a-zà-ÿ])/i.exec(name);
+  if (!m) return null;
+  const unit = NAME_UNIT[m[3]!.toLowerCase()]!;
+  let q = new D(m[2]!.replace(",", "."));
+  if (q.lte(0)) return null;
+  if (m[1] && !PER_PIECE_UNITS.has(itemUnit)) q = q.times(m[1]);
+  return { quantity: q.toString(), unit, detected: true };
+}
+
+/** Contenance retenue : celle saisie sur le produit, sinon celle lue dans son nom, sinon aucune. */
+export function resolveItemContent(item: { name: string; unit: string; netQuantity?: string | null; netUnit?: string | null }): ItemContent | null {
+  if (isMeasureUnit(item.unit)) return null;
+  if (item.netQuantity && item.netUnit && isMeasureUnit(item.netUnit)) return { quantity: item.netQuantity, unit: item.netUnit };
+  return contentFromName(item.name, item.unit);
+}
+
+/** Unités proposées pour doser un produit dans une fiche : son unité d'achat, puis L, cl, ml, kg, g. */
+export function recipeUnitChoices(itemUnit: string): string[] {
+  return [...new Set([itemUnit, ...compatibleUnits(itemUnit), "L", "cl", "ml", "kg", "g"])];
+}
+
+/**
+ * Pourquoi une quantité en `from` ne peut pas être ramenée à l'unité d'achat :
+ * - density : poids ↔ volume (kg ↔ L) — jamais converti sans densité connue ;
+ * - content : produit acheté au compte (bouteille…) sans contenance connue ;
+ * - unit : unités sans rapport (ex. botte → pièce).
+ */
+export type ConversionIssue = "density" | "content" | "unit";
+export function conversionIssue(from: string, itemUnit: string, content?: ItemContent | null): ConversionIssue | null {
+  if (from === itemUnit) return null;
+  const a = FACTORS[from], b = FACTORS[itemUnit];
+  if (a && b) return a.base === b.base ? null : "density";
+  if (!a) return "unit";
+  if (!content) return "content";
+  const c = FACTORS[content.unit];
+  return c && c.base === a.base ? null : "density";
+}
+
+/** Quantité exprimée dans l'unité d'achat : 4 cl d'une bouteille de 75 cl = 4/75 de bouteille. Exact, sans arrondi. */
+export function convertToItemUnit(quantity: DecimalInput, from: string, itemUnit: string, content?: ItemContent | null): D {
+  const issue = conversionIssue(from, itemUnit, content);
+  if (issue) throw new FinancialInputError(`Unités incompatibles : ${from} → ${itemUnit}`);
+  if (from === itemUnit || isMeasureUnit(itemUnit)) return convertQuantity(quantity, from, itemUnit);
+  return convertQuantity(quantity, from, content!.unit).div(toDecimal(content!.quantity, "contenance"));
+}
+
+/** Explication en clair d'une conversion impossible, pour la fiche technique. */
+export function conversionIssueMessage(issue: ConversionIssue, name: string, itemUnit: string, unit: string): string {
+  if (issue === "content") return `« ${name} » est acheté à l'unité (${itemUnit}) : indiquez sa contenance (ex. 1 ${itemUnit} = 75 cl) pour le doser en ${unit}.`;
+  if (issue === "density") return `« ${name} » est acheté en ${itemUnit} : conversion en ${unit} impossible sans densité connue (poids ↔ volume). Dosez-le en ${isMeasureUnit(itemUnit) ? compatibleUnits(itemUnit).join(" ou ") : itemUnit}.`;
+  return `« ${name} » est acheté en ${itemUnit} : unité ${unit} impossible.`;
+}
+
+/** Libellé court d'une contenance : « 1 bouteille = 75 cl ». */
+export function contentLabel(itemUnit: string, content: ItemContent): string {
+  return `1 ${itemUnit} = ${content.quantity.replace(".", ",")} ${content.unit}`;
+}
+
+export interface RecipeLineCost {
+  quantity: string; unit: string; itemUnit: string; unitPriceHt: string | null;
+  /** Contenance d'une unité achetée au compte (bouteille de 75 cl…), pour doser en L, cl, ml, kg ou g. */
+  itemContent?: ItemContent | null;
+}
 export interface RecipeCost {
   /** null si au moins un ingrédient n'a pas de prix connu (« Donnée manquante »). */
   totalCost: Money | null;
   costPerPortion: Money | null;
   lineCosts: (Money | null)[];
   missingPrices: number;
+  /** Lignes dont l'unité ne se ramène pas à l'unité d'achat (kg ↔ L sans densité, bouteille sans contenance) : coût inconnu. */
+  unconvertible: number;
   sellingPriceHt: Money | null;
   /** Coût matière ÷ prix de vente HT × 100, arrondi à 0,1. */
   foodCostPct: D | null;
@@ -46,14 +133,18 @@ export function computeRecipeCost(lines: readonly RecipeLineCost[], portions: De
   const p = toDecimal(portions, "portions");
   if (p.lte(0)) throw new FinancialInputError("Le nombre de portions doit être positif.");
   const rate = assertKnownVatRate(vatRate);
-  const lineCosts = lines.map((l) => (l.unitPriceHt === null ? null : Money.of(convertQuantity(l.quantity, l.unit, l.itemUnit).times(toDecimal(l.unitPriceHt, "prix")))));
-  const missingPrices = lineCosts.filter((c) => c === null).length;
-  const totalCost = missingPrices || !lines.length ? null : Money.sum(lineCosts as Money[]);
+  let unconvertible = 0;
+  const lineCosts = lines.map((l) => {
+    if (conversionIssue(l.unit, l.itemUnit, l.itemContent)) { unconvertible++; return null; }
+    return l.unitPriceHt === null ? null : Money.of(convertToItemUnit(l.quantity, l.unit, l.itemUnit, l.itemContent).times(toDecimal(l.unitPriceHt, "prix")));
+  });
+  const missingPrices = lineCosts.filter((c) => c === null).length - unconvertible;
+  const totalCost = missingPrices || unconvertible || !lines.length ? null : Money.sum(lineCosts as Money[]);
   const costPerPortion = totalCost ? totalCost.div(p) : null;
   const sellingPriceHt = sellingPriceTtc ? Money.of(sellingPriceTtc).div(new D(1).plus(rate)) : null;
   const ok = costPerPortion && sellingPriceHt && !sellingPriceHt.isZero();
   return {
-    totalCost, costPerPortion, lineCosts, missingPrices, sellingPriceHt,
+    totalCost, costPerPortion, lineCosts, missingPrices, unconvertible, sellingPriceHt,
     foodCostPct: ok ? costPerPortion!.amount.div(sellingPriceHt!.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP) : null,
     marginPerPortionHt: ok ? sellingPriceHt!.sub(costPerPortion!) : null,
     coefficient: ok && !costPerPortion!.isZero() ? sellingPriceHt!.amount.div(costPerPortion!.amount).toDecimalPlaces(2, D.ROUND_HALF_UP) : null,

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.327.0] — 11/12/2026 — Fiches techniques : L, cl, ml et contenance des produits achetés à l'unité
+
+### Ajouté (Jonas, 11/12/2026 : « Nouvelle fiche technique : ajouté L et cl dans Unité et faire le calcul tout seul »)
+- **Unités d'une ligne de fiche** : l'unité d'achat du produit puis L, cl, ml, kg, g pour tout produit (`recipeUnitChoices`). `ml` ajouté aux conversions (`FACTORS`) et au rendement des préparations.
+- **Contenance d'une unité achetée au compte** : `purchase_items.net_quantity` / `net_unit` (migration `0189_contenance_produits`, contrôle `purchase_items_net_ck`). 4 cl d'une bouteille de 70 cl = 4/70 de bouteille (`convertToItemUnit`, décimal exact). Saisie sur la fiche produit (« 1 bouteille = 75 cl ») ou directement sous la ligne de la fiche technique (`setProductContent`, droit `stock.manage`, audité).
+- **Lecture dans le nom** quand rien n'est saisi (`contentFromName`) : « 75cl », « 1 L », « 1,5 kg », « 6x33 cl » (33 cl la bouteille ou la pièce, 198 cl le carton ou le lot). Affiché « lu dans le nom du produit ».
+- **Jamais de conversion poids ↔ volume sans densité** (`conversionIssue` : density, content, unit) : la ligne est signalée avec la marche à suivre, son coût reste « Donnée manquante » (`RecipeCost.unconvertible`), l'enregistrement est refusé avec le même message.
+- Même conversion dans le coût des fiches (sous-recettes comprises), le stock théorique (ventes × fiches) et le coût des fiches à date (menu engineering).
+- Tests `recipe-units` (unités, contenance, nom, densité, graphe, stock théorique) et `recipe-content-units` (intégration : lu dans le nom, saisie, autre organisation refusée, kg ↔ L refusé).
+
 ## [0.326.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
 
 ### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)

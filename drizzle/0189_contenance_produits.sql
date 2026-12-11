@@ -1,0 +1,3 @@
+ALTER TABLE "purchase_items" ADD COLUMN "net_quantity" numeric(19, 4);--> statement-breakpoint
+ALTER TABLE "purchase_items" ADD COLUMN "net_unit" text;--> statement-breakpoint
+ALTER TABLE "purchase_items" ADD CONSTRAINT "purchase_items_net_ck" CHECK (("purchase_items"."net_quantity" IS NULL AND "purchase_items"."net_unit" IS NULL) OR ("purchase_items"."net_quantity" > 0 AND "purchase_items"."net_unit" IN ('L', 'cl', 'ml', 'kg', 'g')));

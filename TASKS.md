@@ -115,6 +115,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
+- [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
+- [ ] Importer des fiches techniques déjà faites depuis un fichier Excel (demande de Jonas du 11/12/2026, lot suivant).
+
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.
 

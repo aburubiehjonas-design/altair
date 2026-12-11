@@ -37,7 +37,7 @@ describe("coût des sous-recettes", () => {
   });
   it("unités possibles d'une préparation", () => {
     expect(subRecipeUnits({ yieldQuantity: null, yieldUnit: null })).toEqual(["portion"]);
-    expect(subRecipeUnits({ yieldQuantity: "2", yieldUnit: "L" })).toEqual(["portion", "L", "cl"]);
+    expect(subRecipeUnits({ yieldQuantity: "2", yieldUnit: "L" })).toEqual(["portion", "L", "cl", "ml"]);
   });
 });
 

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
 
 /**
- * Lien du site public (v0.321). Le menu et le pied de page portent une trentaine de liens : préchargés d'office, ils
+ * Lien du site public (v0.325). Le menu et le pied de page portent une trentaine de liens : préchargés d'office, ils
  * faisaient rendre autant de pages au serveur à chaque visite. Ici la page n'est préchargée qu'à l'intention
  * (survol, focus, doigt posé) : la navigation reste immédiate, sans ces requêtes inutiles. Rien ne change à l'écran.
  */

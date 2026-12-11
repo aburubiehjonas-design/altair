@@ -1324,6 +1324,13 @@
       "when": 1797008844656,
       "tag": "0188_autorisations_travail",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797009723355,
+      "tag": "0189_contenance_produits",
+      "breakpoints": true
     }
   ]
 }

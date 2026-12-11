@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.327.0",
+    date: "2026-12-11",
+    title: "Fiches techniques : litres, centilitres et millilitres, calculés tout seuls",
+    highlights: [
+      { text: "Dans une fiche technique, chaque ingrédient peut se doser en L, cl, ml, kg ou g, même un produit acheté à la bouteille : 4 cl d'une bouteille de 70 cl sont calculés seuls.", href: "/menus/nouvelle" },
+      { text: "La contenance est lue dans le nom du produit (« Rhum 70cl », « Coca 6x33 cl ») ; sinon on l'indique une fois, directement dans la fiche ou sur la fiche produit, et toutes les fiches la reprennent." },
+      { text: "ALTAIR ne convertit jamais un poids en volume (kg ↔ L) sans densité : la ligne est signalée et son coût reste « Donnée manquante »." },
+    ],
+  },
+  {
     version: "0.326.0",
     date: "2026-12-11",
     title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
