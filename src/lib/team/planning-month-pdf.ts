@@ -108,7 +108,7 @@ export function rowCounts(cells: MonthGridCell[]) {
   return out;
 }
 /**
- * Colonnes de totaux toujours présentes à droite du tableau (v0.320, demande du porteur du 11/12) : repos, congés payés et
+ * Colonnes de totaux toujours présentes à droite du tableau (v0.321, demande du porteur du 11/12) : repos, congés payés et
  * les arrêts et absences les plus courants, même à zéro, pour que la ou le comptable retrouve chaque mois les mêmes colonnes.
  */
 export const ALWAYS_COUNTED = ["rest", "conge_paye", "maladie", "accident_travail", "accident_trajet", "maladie_pro", "conge_maternite", "conge_paternite", "sans_solde", "absence_injustifiee"] as const;
@@ -170,7 +170,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
 
   const nameW = 128, contractW = 28, hoursW = 42, daysW = 22, bankW = hasBank ? 34 : 0;
   const mealW = hasMeals ? 24 : 0, advW = hasAdvance ? 44 : 0, seizW = hasSeizure ? 44 : 0, payW = mealW + advW + seizW;
-  // v0.320 : colonnes de totaux plus étroites quand elles sont nombreuses, pour garder des cases de jour lisibles (13 pt).
+  // v0.321 : colonnes de totaux plus étroites quand elles sont nombreuses, pour garder des cases de jour lisibles (13 pt).
   const cntW = Math.min(19, Math.max(12, (W - 2 * M - nameW - hoursW - daysW - bankW - payW - 13 * p.days.length) / Math.max(1, countCols.length)));
   const cellW = (W - 2 * M - nameW - hoursW - daysW - bankW - payW - countCols.length * cntW) / p.days.length;
   const rowH = 15, headH = 24;

@@ -1,12 +1,17 @@
 # Journal des modifications
 
-## [0.320.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+## [0.321.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
 
 ### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
 - Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
 - Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
 - Migration `0185_signature_auto`. Test `planning-signature-auto`.
 
+## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
+
+### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)
+- Page `/decouvrir/modules/haccp` : section « Sur le terrain » (champ `moments` de `src/lib/site/catalog.ts`), textes reformulés.
+- Chaque affirmation vérifiée dans l'application et ajustée : « hors connexion » limité à ce qui existe (tournée des températures gardée sur l'appareil puis envoyée au retour du réseau, page déjà ouverte) ; « export PDF » = dossier HACCP PDF par période + export Excel de l'historique ; « fiches techniques » retiré (ce n'est pas un document HACCP joint par photo) ; aucun plafond de membres dans le code. Test `site-public`. Aucune migration.
 ## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
 
 ### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)

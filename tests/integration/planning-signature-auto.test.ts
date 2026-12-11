@@ -1,4 +1,4 @@
-/** v0.320 : envoi automatique du planning à signer (chaque semaine ou chaque mois) et colonnes fixes de l'export du mois. Données fictives. */
+/** v0.321 : envoi automatique du planning à signer (chaque semaine ou chaque mois) et colonnes fixes de l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
