@@ -1,0 +1,78 @@
+"use server";
+import { notFound, redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { requestMeta, requirePage } from "@/lib/auth/session";
+import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform";
+import { addGroupManager, createEstablishmentGroup, deleteEstablishmentGroup, removeGroupManager, renameEstablishmentGroup, setGroupEstablishments } from "@/lib/services/establishment-groups";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import type { FormState } from "@/components/ui/action-form";
+
+/** Groupes d'établissements (v0.340) : super-administrateur seulement, droit relu en base à chaque action. */
+async function admin() {
+  const s = await requirePage();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
+  return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
+}
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof PlatformAccessError) notFound();
+  if (e instanceof PlatformActionError) return { status: "error", message: e.message };
+  console.error("[plateforme, groupes]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+}
+async function origin() {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+const refresh = () => { revalidatePath("/plateforme/groupes", "layout"); };
+
+export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  let id: string;
+  try { id = (await createEstablishmentGroup(a.userId, str(f, "name"), a.meta)).id; } catch (e) { return fail(e); }
+  refresh();
+  redirect(`/plateforme/groupes/${id}`);
+}
+
+export async function renameGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try { await renameEstablishmentGroup(a.userId, str(f, "groupId"), str(f, "name"), a.meta); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Nom enregistré." };
+}
+
+export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  let n: number;
+  try { n = (await setGroupEstablishments(a.userId, str(f, "groupId"), f.getAll("establishmentIds").map(String), a.meta)).length; } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: `${n} établissement${n > 1 ? "s" : ""} dans le groupe. Les accès des gérants sont à jour.` };
+}
+
+export async function addGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    const r = await addGroupManager(a.userId, str(f, "groupId"), { name: str(f, "name"), email: str(f, "email") }, a.meta);
+    refresh();
+    if (!r.token) return { status: "success", message: "Gérant ajouté. Il se connecte avec son mot de passe habituel et voit maintenant tous les établissements du groupe." };
+    if (r.emailed) deliverAfterResponse(r.organizationId);
+    return { status: "success", message: r.emailed ? "Invitation envoyée par e-mail. Vous pouvez aussi lui transmettre ce lien :" : "Gérant ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
+      link: `${await origin()}/bienvenue#jeton=${r.token}`, linkLabel: "Lien à transmettre (valable 7 jours, une seule utilisation) :" };
+  } catch (e) { return fail(e); }
+}
+
+export async function removeGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try { await removeGroupManager(a.userId, str(f, "groupId"), str(f, "userId"), a.meta); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Gérant retiré : ses accès venus de ce groupe sont fermés." };
+}
+
+export async function deleteGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try { await deleteEstablishmentGroup(a.userId, str(f, "groupId"), a.meta); } catch (e) { return fail(e); }
+  refresh();
+  redirect("/plateforme/groupes");
+}

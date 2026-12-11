@@ -1,0 +1,289 @@
+/**
+ * Groupes d'établissements (v0.340, demande du porteur du 11/12/2026 : « la possibilité à l'admin de lier des établissements
+ * sous un même groupe d'établissements, et surtout de donner des accès au gérant de ce groupe »).
+ *
+ * - Le super-administrateur ALTAIR crée un groupe, y coche des établissements (même de comptes clients différents) et lui
+ *   donne un ou plusieurs gérants (nom + e-mail).
+ * - Un gérant reçoit un seul compte : dans chaque compte client touché, un accès « Directeur » limité aux établissements de
+ *   ses groupes (memberships.via_group). Il passe de l'un à l'autre par le sélecteur sous le logo et le bouton « Restaurant ».
+ * - Un accès donné par le restaurant lui-même (via_group faux) n'est jamais modifié ni retiré par un groupe.
+ * - Chaque changement recalcule les accès des gérants concernés (`syncManager`), ferme leurs sessions dans les comptes
+ *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
+ */
+import { randomBytes } from "node:crypto";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { memberInvitationMail } from "@/lib/mail/messages";
+import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { writeAudit } from "./audit";
+import { hashPassword, hashToken } from "./auth";
+import { INVITE_DAYS } from "./employee-space";
+import { enqueueMail, teamMailConfig } from "./mail";
+import { PlatformActionError, assertPlatformAdmin } from "./platform";
+
+type Meta = { ip: string | null };
+
+/** Rôle donné au gérant dans chaque compte client du groupe. */
+export const GROUP_MANAGER_ROLE: Role = "director";
+
+export type GroupEstablishment = { id: string; name: string; organizationId: string; organizationName: string };
+export type GroupManager = { userId: string; displayName: string; email: string; lastLoginAt: Date | null; ownAccess: string[] };
+export type EstablishmentGroup = { id: string; name: string; createdAt: Date; establishments: GroupEstablishment[]; managers: GroupManager[] };
+/** Établissements que l'administrateur peut ranger dans un groupe, par compte client. */
+export type GroupableClient = { id: string; name: string; establishments: { id: string; name: string }[] };
+
+const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
+const nameSchema = z.string().trim().min(2, "Nom du groupe obligatoire (2 caractères au moins)").max(120);
+export const groupManagerSchema = z.object({
+  name: z.string().trim().min(2, "Nom obligatoire").max(120),
+  email: z.string().trim().toLowerCase().email("E-mail invalide").max(200),
+});
+
+function parse<T>(s: z.ZodType<T>, v: unknown): T {
+  const r = s.safeParse(v);
+  if (!r.success) throw new PlatformActionError(r.error.issues[0]?.message ?? "Saisie invalide.");
+  return r.data;
+}
+
+async function loadGroup(dbx: DB, groupId: string) {
+  if (!isUuid(groupId)) throw new PlatformActionError("Groupe introuvable.");
+  const [g] = await dbx.select().from(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, groupId));
+  if (!g) throw new PlatformActionError("Groupe introuvable.");
+  return g;
+}
+
+/**
+ * Recalcule les accès d'un gérant : pour chaque compte client, les établissements de tous ses groupes. Accès créé (Directeur,
+ * limité) s'il manque, établissements remplacés s'il vient d'un groupe, retiré s'il n'en reste aucun. Les accès propres au
+ * restaurant ne bougent pas. Renvoie les comptes clients dont l'accès a changé.
+ */
+export async function syncManager(tx: DB, adminUserId: string, userId: string, meta: Meta): Promise<string[]> {
+  const wanted = await tx.select({ est: schema.establishments.id, org: schema.establishments.organizationId })
+    .from(schema.establishmentGroupManagers)
+    .innerJoin(schema.establishmentGroupEstablishments, eq(schema.establishmentGroupEstablishments.groupId, schema.establishmentGroupManagers.groupId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(and(eq(schema.establishmentGroupManagers.userId, userId), isNull(schema.organizations.deletedAt)));
+  const byOrg = new Map<string, Set<string>>();
+  for (const w of wanted) { if (!byOrg.has(w.org)) byOrg.set(w.org, new Set()); byOrg.get(w.org)!.add(w.est); }
+  const current = await tx.select({ id: schema.memberships.id, org: schema.memberships.organizationId, viaGroup: schema.memberships.viaGroup })
+    .from(schema.memberships).where(eq(schema.memberships.userId, userId)).for("update");
+  const changed: string[] = [];
+  const closeSessions = (org: string) => tx.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.organizationId, org)));
+  for (const m of current) {
+    if (!m.viaGroup || byOrg.has(m.org)) continue;
+    await tx.delete(schema.memberships).where(eq(schema.memberships.id, m.id));
+    await closeSessions(m.org);
+    await writeAudit(tx, { organizationId: m.org, userId: adminUserId, action: "platform.group_access_remove", entityType: "membership", entityId: m.id, before: { userId }, ip: meta.ip });
+    changed.push(m.org);
+  }
+  for (const [org, set] of byOrg) {
+    const ests = [...set].sort();
+    const m = current.find((x) => x.org === org);
+    if (m && !m.viaGroup) continue;
+    if (!m) {
+      const [nm] = await tx.insert(schema.memberships).values({ userId, organizationId: org, role: GROUP_MANAGER_ROLE, allEstablishments: false, viaGroup: true }).returning({ id: schema.memberships.id });
+      await tx.insert(schema.membershipEstablishments).values(ests.map((establishmentId) => ({ membershipId: nm!.id, establishmentId })));
+      await writeAudit(tx, { organizationId: org, userId: adminUserId, action: "platform.group_access_add", entityType: "membership", entityId: nm!.id, after: { userId, role: GROUP_MANAGER_ROLE, establishments: ests }, ip: meta.ip });
+      changed.push(org);
+      continue;
+    }
+    const prev = (await tx.select({ id: schema.membershipEstablishments.establishmentId }).from(schema.membershipEstablishments)
+      .where(eq(schema.membershipEstablishments.membershipId, m.id))).map((r) => r.id).sort();
+    if (prev.join() === ests.join()) continue;
+    await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, m.id));
+    await tx.insert(schema.membershipEstablishments).values(ests.map((establishmentId) => ({ membershipId: m.id, establishmentId })));
+    await tx.update(schema.memberships).set({ allEstablishments: false }).where(eq(schema.memberships.id, m.id));
+    await closeSessions(org);
+    await writeAudit(tx, { organizationId: org, userId: adminUserId, action: "platform.group_access_update", entityType: "membership", entityId: m.id, before: { establishments: prev }, after: { establishments: ests }, ip: meta.ip });
+    changed.push(org);
+  }
+  return changed;
+}
+
+async function managersOf(tx: DB, groupId: string) {
+  return (await tx.select({ id: schema.establishmentGroupManagers.userId }).from(schema.establishmentGroupManagers)
+    .where(eq(schema.establishmentGroupManagers.groupId, groupId))).map((r) => r.id);
+}
+
+/* ───────────── Lecture ───────────── */
+
+async function listGroupsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<EstablishmentGroup[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const groups = await dbx.select().from(schema.establishmentGroups).orderBy(asc(schema.establishmentGroups.name));
+  if (!groups.length) return [];
+  const ids = groups.map((g) => g.id);
+  const ests = await dbx.select({ groupId: schema.establishmentGroupEstablishments.groupId, id: schema.establishments.id, name: schema.establishments.name, organizationId: schema.organizations.id, organizationName: schema.organizations.name })
+    .from(schema.establishmentGroupEstablishments)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId))
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(and(inArray(schema.establishmentGroupEstablishments.groupId, ids), isNull(schema.organizations.deletedAt)))
+    .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
+  const mgrs = await dbx.select({ groupId: schema.establishmentGroupManagers.groupId, userId: schema.users.id, displayName: schema.users.displayName, email: schema.users.email, lastLoginAt: schema.users.lastLoginAt })
+    .from(schema.establishmentGroupManagers).innerJoin(schema.users, eq(schema.users.id, schema.establishmentGroupManagers.userId))
+    .where(inArray(schema.establishmentGroupManagers.groupId, ids)).orderBy(asc(schema.users.displayName));
+  // Accès propres au restaurant (non gérés par un groupe) : signalés, car le groupe ne les modifie pas.
+  const own = mgrs.length ? await dbx.select({ userId: schema.memberships.userId, org: schema.memberships.organizationId }).from(schema.memberships)
+    .where(and(inArray(schema.memberships.userId, [...new Set(mgrs.map((m) => m.userId))]), eq(schema.memberships.viaGroup, false))) : [];
+  return groups.map((g) => {
+    const establishments = ests.filter((e) => e.groupId === g.id).map(({ groupId: _g, ...e }) => e);
+    const orgs = new Set(establishments.map((e) => e.organizationId));
+    return {
+      id: g.id, name: g.name, createdAt: g.createdAt, establishments,
+      managers: mgrs.filter((m) => m.groupId === g.id).map(({ groupId: _g, ...m }) => ({ ...m, ownAccess: own.filter((o) => o.userId === m.userId && orgs.has(o.org)).map((o) => o.org) })),
+    };
+  });
+}
+
+/** Comptes clients (ni démonstration, ni supprimés) et leurs établissements, pour composer un groupe. */
+async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<GroupableClient[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const rows = await dbx.select({ orgId: schema.organizations.id, orgName: schema.organizations.name, id: schema.establishments.id, name: schema.establishments.name })
+    .from(schema.establishments).innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false)))
+    .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
+  const out: GroupableClient[] = [];
+  for (const r of rows) {
+    let c = out.find((x) => x.id === r.orgId);
+    if (!c) { c = { id: r.orgId, name: r.orgName, establishments: [] }; out.push(c); }
+    c.establishments.push({ id: r.id, name: r.name });
+  }
+  return out;
+}
+
+/** Noms des groupes dont une personne est gérante (sélecteur sous le logo). */
+async function managedGroupNamesUnscoped(userId: string, dbx: DB = defaultDb): Promise<string[]> {
+  const rows = await dbx.select({ name: schema.establishmentGroups.name }).from(schema.establishmentGroupManagers)
+    .innerJoin(schema.establishmentGroups, eq(schema.establishmentGroups.id, schema.establishmentGroupManagers.groupId))
+    .where(eq(schema.establishmentGroupManagers.userId, userId)).orderBy(asc(schema.establishmentGroups.name));
+  return rows.map((r) => r.name);
+}
+
+/* ───────────── Écriture (super-administrateur) ───────────── */
+
+async function createGroupUnscoped(adminUserId: string, name: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const n = parse(nameSchema, name);
+  return dbx.transaction(async (tx) => {
+    const [dup] = await tx.select({ id: schema.establishmentGroups.id }).from(schema.establishmentGroups).where(sql`lower(${schema.establishmentGroups.name}) = lower(${n})`).limit(1);
+    if (dup) throw new PlatformActionError("Un groupe porte déjà ce nom.");
+    const [g] = await tx.insert(schema.establishmentGroups).values({ name: n, createdBy: adminUserId }).returning();
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_create", entityType: "establishment_group", entityId: g!.id, after: { name: n }, ip: meta.ip });
+    return g!;
+  });
+}
+
+async function renameGroupUnscoped(adminUserId: string, groupId: string, name: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const n = parse(nameSchema, name);
+  const g = await loadGroup(dbx, groupId);
+  await dbx.transaction(async (tx) => {
+    const [dup] = await tx.select({ id: schema.establishmentGroups.id }).from(schema.establishmentGroups).where(and(sql`lower(${schema.establishmentGroups.name}) = lower(${n})`, sql`${schema.establishmentGroups.id} <> ${g.id}`)).limit(1);
+    if (dup) throw new PlatformActionError("Un groupe porte déjà ce nom.");
+    await tx.update(schema.establishmentGroups).set({ name: n }).where(eq(schema.establishmentGroups.id, g.id));
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_rename", entityType: "establishment_group", entityId: g.id, before: { name: g.name }, after: { name: n }, ip: meta.ip });
+  });
+}
+
+/** Établissements du groupe (remplace la sélection) ; les accès des gérants suivent aussitôt. */
+async function setGroupEstablishmentsUnscoped(adminUserId: string, groupId: string, establishmentIds: readonly string[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const g = await loadGroup(dbx, groupId);
+  const ids = [...new Set(establishmentIds.filter(isUuid))];
+  const kept = ids.length ? (await dbx.select({ id: schema.establishments.id }).from(schema.establishments)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+    .where(and(inArray(schema.establishments.id, ids), isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false)))).map((r) => r.id) : [];
+  if (kept.length !== ids.length) throw new PlatformActionError("Établissement introuvable.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const before = (await tx.select({ id: schema.establishmentGroupEstablishments.establishmentId }).from(schema.establishmentGroupEstablishments)
+      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))).map((r) => r.id);
+    await tx.delete(schema.establishmentGroupEstablishments).where(eq(schema.establishmentGroupEstablishments.groupId, g.id));
+    if (kept.length) await tx.insert(schema.establishmentGroupEstablishments).values(kept.map((establishmentId) => ({ groupId: g.id, establishmentId })));
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_establishments", entityType: "establishment_group", entityId: g.id, before: { establishments: before }, after: { establishments: kept }, ip: meta.ip });
+    for (const u of await managersOf(t, g.id)) await syncManager(t, adminUserId, u, meta);
+    return kept;
+  });
+}
+
+export type GroupInvite = { created: boolean; token: string | null; emailed: boolean; organizationId: string };
+
+/**
+ * Ajoute un gérant au groupe. Adresse inconnue : compte créé et lien pour choisir son mot de passe (envoyé par e-mail si une
+ * boîte d'envoi est prête, et toujours rendu pour être affiché à l'administrateur). Compte existant : il garde son mot de passe et reçoit
+ * les nouveaux accès ; s'il ne s'est jamais connecté, un nouveau lien lui est donné.
+ */
+async function addGroupManagerUnscoped(adminUserId: string, groupId: string, input: z.input<typeof groupManagerSchema>, meta: Meta = { ip: null }, dbx: DB = defaultDb): Promise<GroupInvite> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const d = parse(groupManagerSchema, input);
+  const g = await loadGroup(dbx, groupId);
+  const [first] = await dbx.select({ org: schema.establishments.organizationId }).from(schema.establishmentGroupEstablishments)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId))
+    .where(eq(schema.establishmentGroupEstablishments.groupId, g.id)).orderBy(asc(schema.establishments.name)).limit(1);
+  if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
+  return dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    let [u] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${d.email}`).limit(1).for("update");
+    if (u?.disabledAt) throw new PlatformActionError("Ce compte est désactivé.");
+    if (u?.platformAdmin) throw new PlatformActionError("Le super-administrateur voit déjà tous les restaurants.");
+    const created = !u;
+    if (!u) [u] = await tx.insert(schema.users).values({ email: d.email, displayName: d.name, passwordHash: await hashPassword(randomBytes(32).toString("base64url")), createdByOrganizationId: first.org }).returning();
+    const user = u!;
+    const [already] = await tx.select({ id: schema.establishmentGroupManagers.userId }).from(schema.establishmentGroupManagers)
+      .where(and(eq(schema.establishmentGroupManagers.groupId, g.id), eq(schema.establishmentGroupManagers.userId, user.id)));
+    if (already) throw new PlatformActionError("Cette personne gère déjà ce groupe.");
+    await tx.insert(schema.establishmentGroupManagers).values({ groupId: g.id, userId: user.id });
+    await syncManager(t, adminUserId, user.id, meta);
+    let token: string | null = null, emailed = false;
+    if (!user.lastLoginAt) {
+      // Lien d'invitation (mot de passe choisi par la personne), rattaché au premier compte client du groupe.
+      await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
+      token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000);
+      await tx.insert(schema.accountInvites).values({ organizationId: first.org, userId: user.id, tokenHash: hashToken(token), expiresAt, createdBy: adminUserId });
+      const cfg = await teamMailConfig(first.org, t);
+      if (cfg) emailed = await enqueueMail(tx, first.org, { kind: "invitation", to: user.email, ...memberInvitationMail({ name: user.displayName, organization: g.name, role: `${ROLE_LABEL[GROUP_MANAGER_ROLE]} du groupe`, link: `${cfg.appUrl}/bienvenue#jeton=${token}`, expiresAt, sender: cfg.senderName }) }, cfg);
+    }
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_manager_add", entityType: "establishment_group", entityId: g.id, after: { userId: user.id, created, invite: !!token, emailed }, ip: meta.ip });
+    return { created, token, emailed, organizationId: first.org };
+  });
+}
+
+/** Retire un gérant du groupe : ses accès venus de ce groupe disparaissent (ceux d'autres groupes et du restaurant restent). */
+async function removeGroupManagerUnscoped(adminUserId: string, groupId: string, userId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const g = await loadGroup(dbx, groupId);
+  if (!isUuid(userId)) throw new PlatformActionError("Gérant introuvable.");
+  await dbx.transaction(async (tx) => {
+    const del = await tx.delete(schema.establishmentGroupManagers).where(and(eq(schema.establishmentGroupManagers.groupId, g.id), eq(schema.establishmentGroupManagers.userId, userId))).returning();
+    if (!del.length) throw new PlatformActionError("Gérant introuvable.");
+    await syncManager(tx as unknown as DB, adminUserId, userId, meta);
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_manager_remove", entityType: "establishment_group", entityId: g.id, before: { userId }, ip: meta.ip });
+  });
+}
+
+/** Supprime le groupe : les accès de ses gérants qui en venaient sont retirés. Les établissements et comptes restent. */
+async function deleteGroupUnscoped(adminUserId: string, groupId: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const g = await loadGroup(dbx, groupId);
+  await dbx.transaction(async (tx) => {
+    const t = tx as unknown as DB;
+    const users = await managersOf(t, g.id);
+    await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
+    for (const u of users) await syncManager(t, adminUserId, u, meta);
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.group_delete", entityType: "establishment_group", entityId: g.id, before: { name: g.name, managers: users }, ip: meta.ip });
+  });
+}
+
+/** Sans isolation (ADR-180) : un groupe traverse volontairement plusieurs comptes clients. */
+export const listEstablishmentGroups = (...a: Parameters<typeof listGroupsUnscoped>) => withoutTenant(() => listGroupsUnscoped(...a));
+export const listGroupableClients = (...a: Parameters<typeof listGroupableUnscoped>) => withoutTenant(() => listGroupableUnscoped(...a));
+export const managedGroupNames = (...a: Parameters<typeof managedGroupNamesUnscoped>) => withoutTenant(() => managedGroupNamesUnscoped(...a));
+export const createEstablishmentGroup = (...a: Parameters<typeof createGroupUnscoped>) => withoutTenant(() => createGroupUnscoped(...a));
+export const renameEstablishmentGroup = (...a: Parameters<typeof renameGroupUnscoped>) => withoutTenant(() => renameGroupUnscoped(...a));
+export const setGroupEstablishments = (...a: Parameters<typeof setGroupEstablishmentsUnscoped>) => withoutTenant(() => setGroupEstablishmentsUnscoped(...a));
+export const addGroupManager = (...a: Parameters<typeof addGroupManagerUnscoped>) => withoutTenant(() => addGroupManagerUnscoped(...a));
+export const removeGroupManager = (...a: Parameters<typeof removeGroupManagerUnscoped>) => withoutTenant(() => removeGroupManagerUnscoped(...a));
+export const deleteEstablishmentGroup = (...a: Parameters<typeof deleteGroupUnscoped>) => withoutTenant(() => deleteGroupUnscoped(...a));

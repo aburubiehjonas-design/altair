@@ -32,6 +32,8 @@ import { employeeWorkPermits } from "@/lib/team/work-permits";
 import { SMIC_REFERENCE, belowSmic } from "@/lib/team/minimum-wage";
 import { ArchiveEmployeeForm, DeleteEmployeeForm, PlanningHiddenForm } from "../contract-forms";
 import { DevelopmentCard } from "@/components/team/development-card";
+import { transferTargets } from "@/lib/services/employee-transfer";
+import { transferEmployeeAction } from "../transfer-actions";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -78,6 +80,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const origin = publicOrigin(await headers());
   const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
   const hierarchy = await employeeHierarchy(s.ctx, e.id);
+  // Établissements du même groupe d'établissements (Admin ALTAIR, v0.340) où le transférer.
+  const targets = canManage && !e.archivedAt && tab === "acces" ? await transferTargets(s.ctx, e.id).catch(() => []) : [];
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (
     <>
@@ -263,6 +267,20 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                 <div className="mt-4 border-t border-border pt-4">
                   <p className="mb-2 text-xs text-muted">{e.planningHidden ? "Masqué du planning : il n'y apparaît que s'il a un shift ou une absence dans la semaine. Il reste dans les effectifs, le registre et la masse salariale." : "Masquer du planning une personne qui reste dans les effectifs mais n'est pas planifiée (direction, absence longue…)."}</p>
                   <PlanningHiddenForm id={e.id} hidden={e.planningHidden} />
+                </div>
+              )}
+              {targets.length > 0 && (
+                <div className="mt-4 border-t border-border pt-4" data-transfert>
+                  <p className="mb-2 text-xs text-muted">Transférer vers un autre établissement du groupe. Même compte : il change d&apos;établissement, contrat inchangé. Autre société : sa fiche et son contrat sont recopiés chez le nouvel employeur à partir de la date choisie, et le contrat ici se termine la veille (DPAE à faire par le nouvel employeur).</p>
+                  <ActionForm action={transferEmployeeAction} hidden={{ employeeId: e.id }} submit="Transférer" pending="Transfert…" className="grid gap-2 sm:grid-cols-[1fr_170px_auto] sm:items-end sm:space-y-0"
+                    confirm={`Transférer ${e.firstName} ${e.lastName} vers l'établissement choisi ?`}>
+                    <div><Label htmlFor="tr-target" required>Établissement</Label>
+                      <Select id="tr-target" name="targetEstablishmentId" required defaultValue="">
+                        <option value="" disabled>Choisir</option>
+                        {targets.map((t) => <option key={t.id} value={t.id}>{t.sameAccount ? t.name : `${t.name} · ${t.organizationName}`}</option>)}
+                      </Select></div>
+                    <div><Label htmlFor="tr-date" required>À partir du</Label><Input id="tr-date" name="date" type="date" required defaultValue={today} /></div>
+                  </ActionForm>
                 </div>
               )}
               <div className="mt-4 border-t border-border pt-4">

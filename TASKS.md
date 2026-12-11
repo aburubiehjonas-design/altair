@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Admin ALTAIR : groupes d'établissements (plusieurs comptes clients), gérants du groupe avec un seul identifiant, transfert d'un salarié dans le groupe (v0.340). Reste possible : tableau de bord consolidé de tout le groupe en une page (aujourd'hui, restaurant par restaurant).
 - [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).
 - [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).

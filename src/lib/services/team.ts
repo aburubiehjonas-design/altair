@@ -427,7 +427,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
 export const END_REASONS = [
   { code: "fin_cdd", label: "Fin de CDD" }, { code: "demission", label: "Démission" }, { code: "rupture_conventionnelle", label: "Rupture conventionnelle" },
   { code: "licenciement", label: "Licenciement" }, { code: "fin_periode_essai", label: "Rupture de la période d'essai" }, { code: "retraite", label: "Départ à la retraite" },
-  { code: "autre", label: "Autre" },
+  { code: "mutation_groupe", label: "Mutation dans le groupe" }, { code: "autre", label: "Autre" },
 ] as const;
 
 /** Fin de contrat : fixe la date de fin et le motif. Le salarié sort des effectifs si plus aucun contrat ne court après cette date. */
