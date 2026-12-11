@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.319.0",
+    date: "2026-12-11",
+    title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
+    highlights: [
+      { text: "Les étiquettes DLC reviennent dans le HACCP : touchez le produit (préparation, produit entamé ou plat témoin), vérifiez la DLC, le préparateur et les allergènes déjà remplis, puis Imprimer.", href: "/haccp/etiquettes" },
+      { text: "Le préparateur est imprimé sur l'étiquette : l'équipe du planning du jour est proposée en premier, et la tablette se souvient du dernier choisi." },
+      { text: "Avec une Brother QL-820NWB ou QL-1110NWB et l'application gratuite Brother Smooth Print, l'étiquette part en un geste (réglage « Imprimante » sur l'écran). Sinon, le PDF au format du rouleau s'imprime par AirPrint comme avant." },
+    ],
+  },
+  {
     version: "0.318.0",
     date: "2026-12-11",
     title: "Planning : repos hebdomadaire en favori et prérempli, repas sur place compris",
