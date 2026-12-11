@@ -103,7 +103,9 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(blanquette.detail).toBe("Cellule cuisine · 12,5 kg · bac GN 1/1, 5 cm");
     expect(blanquette.value).toMatch(/→ .* 41,0 °C \(passage en cellule\) → .* sous 3 °C en 1 h 15/);
     expect((await haccpHistory(A.ctx, [est], "produit", { from: today(), to: today() })).length).toBe(0);
-    const sum = await haccpPeriodSummary(A.org.id, est, { from: today(), to: today() });
+    // Départ 3 h plus tôt : entre minuit et 3 h (Paris), il tombe la veille ; la période part donc de son jour.
+    const startDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - 3 * 3600_000));
+    const sum = await haccpPeriodSummary(A.org.id, est, { from: startDay, to: today() });
     expect(sum.counts.find((c) => c.label === "Refroidissements rapides")).toEqual({ label: "Refroidissements rapides", total: 4, nonConform: 1 });
     expect(sum.cooling).toEqual({ done: 3, measured: 3, maxMinutes: 140, medianMinutes: 75, late: 1 });
   });
