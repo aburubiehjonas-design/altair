@@ -7,6 +7,7 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { TeamError, addContract, correctContract, deleteContract, createEmployee, deleteEmployee, endContract, recordDpae, setEmployeeArchived, setEmployeePlanningHidden, updateEmployee } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
+import { parseWorkPermitsField } from "@/lib/team/work-permits";
 import { AddressDirectoryError, searchAddresses, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -36,6 +37,9 @@ function employeeValues(f: FormData, prefix = "", sensitive = false) {
   // Prochaine visite médicale (ADR-095) : transmise seulement pour un rôle team.sensitive dont le formulaire affiche le champ ;
   // sinon la clé est absente et la date enregistrée reste inchangée.
   if (sensitive && f.has("medicalVisitNextDue")) v.medicalVisitNextDue = str(f, "medicalVisitNextDue");
+  // Autorisations de travail (v0.322) : liste JSON du formulaire ; elle remplace les trois anciens champs, déduits côté service.
+  const permits = sensitive ? parseWorkPermitsField(f.get("workPermits")) : undefined;
+  if (permits !== undefined) { v.workPermits = permits; delete v.workPermitType; delete v.workPermitNumber; delete v.workPermitExpiry; }
   // Champs sensibles : absents du formulaire = inchangés ; case « effacer » = vidés.
   for (const k of ["socialSecurity", "iban"] as const) {
     const raw = f.get(k);

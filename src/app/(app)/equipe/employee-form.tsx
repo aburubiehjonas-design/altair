@@ -6,10 +6,12 @@ import { NATIONALITIES, canonicalNationality } from "@/lib/team/nationalities";
 import { ContractFields } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { AddressField } from "./address-field";
+import { WorkPermitsField } from "./work-permits-field";
+import { employeeWorkPermits, type WorkPermit } from "@/lib/team/work-permits";
 
 export type EmployeeValues = Partial<Record<"establishmentId" | "team" | "gender" | "firstName" | "birthName" | "lastName" | "birthDate" | "birthPlace" | "birthCountry" | "birthDepartment" | "nationality" | "familySituation"
   | "workPermitType" | "workPermitNumber" | "workPermitExpiry" | "email" | "phone" | "addressLine" | "postalCode" | "city" | "emergencyContact" | "emergencyPhone"
-  | "bic" | "accountHolder" | "medicalVisitDate" | "medicalVisitNextDue" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean };
+  | "bic" | "accountHolder" | "medicalVisitDate" | "medicalVisitNextDue" | "notes", string | null>> & { disability?: boolean; reinforcedMedical?: boolean; workPermits?: WorkPermit[] | null };
 
 const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorcé(e)", "Veuf / veuve"];
 
@@ -88,14 +90,14 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
           <Label htmlFor="e-familySituation">Situation familiale</Label>
           <Select id="e-familySituation" name="familySituation" defaultValue={v("familySituation")}><option value="">Non renseignée</option>{FAMILY.map((x) => <option key={x}>{x}</option>)}</Select>
         </div>
-        {canSensitive ? (
-          <>
-            {field("workPermitType", "Titre de séjour / autorisation de travail", { placeholder: "Si salarié hors UE" })}
-            {field("workPermitNumber", "N° du titre")}
-            {field("workPermitExpiry", "Fin de validité du titre", { type: "date" })}
-          </>
-        ) : <p className="text-xs text-muted sm:col-span-2">Titre de séjour : réservé aux rôles direction et comptable.</p>}
+        {!canSensitive && <p className="text-xs text-muted sm:col-span-2">Autorisations de travail : réservées aux rôles direction et comptable.</p>}
       </Section>
+      {/* v0.322 : autorisations de travail (plusieurs documents, type choisi dans la liste officielle avec recherche). */}
+      {canSensitive && (
+        <Section title="Autorisation de travail">
+          <WorkPermitsField errors={fe} initial={employee ? employeeWorkPermits({ workPermits: employee.workPermits, workPermitType: v("workPermitType") || null, workPermitNumber: v("workPermitNumber") || null, workPermitExpiry: v("workPermitExpiry") || null }) : []} />
+        </Section>
+      )}
       <Section title="Coordonnées">
         {field("email", "E-mail", { type: "email", autoComplete: "off" })}
         {field("phone", "Téléphone", { type: "tel", autoComplete: "off" })}

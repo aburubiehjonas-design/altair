@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.322.0] — 11/12/2026 — RH : autorisations de travail (plusieurs documents, liste officielle)
+
+### Ajouté (Jonas, 11/12/2026 : « Quand je crée un salarié je dois avoir ces options et sur menu déroulant », captures d'une autre application RH, mise en page seulement)
+- Bloc « Autorisation de travail » dans le formulaire salarié (création et modification, rôles `team.sensitive`) : cartes repliables, « Type de document » en liste déroulante avec recherche (accents ignorés, mots-clés : APS, récépissé, algérien…), numéro, début de validité, expiration, date d'autorisation de travail, interrupteur « L'autorisation n'a pas encore été reçue », « Supprimer ce document », « + Ajouter une autorisation de travail » (10 au plus). Rappel des conditions d'emploi sous certains types (étudiant 964 h, récépissé avec mention, carte salarié = autorisation ANEF).
+- Liste `WORK_PERMIT_TYPES` (`src/lib/team/work-permits.ts`, 43 intitulés) d'après l'article R. 5221-3 du Code du travail et la fiche Service-Public F2734 (vérifiées le 11/12/2026), plus les intitulés anciens encore présentés (« Compétences et talents », « Étudiant Algérien »).
+- Colonne `employees.work_permits` (jsonb, migration `0185_autorisations_travail`, reprise de l'ancien titre unique). Les colonnes `work_permit_type/number/expiry` reprennent l'autorisation en cours (reçue, expiration la plus lointaine) : contrats, registre, conformité, DPAE et alertes inchangés. Masquée au journal d'audit, réservée à `team.sensitive` (ADR-095).
+- Fiche salarié : une ligne par autorisation. `/rh` À surveiller : « Autorisation de travail non reçue » (rouge) tant qu'aucun document reçu n'est valable.
+- Tests `work-permits` (unitaires) et `team` (intégration).
+
 ## [0.321.0] — 11/12/2026 — HACCP Sondes : présentation des capteurs connectés, alerte immédiate sur écart
 
 ### Ajouté (Jonas, 11/12/2026 : textes « Relevés 24/7, même fermé », « Branchez, c'est parti », « Alerte en cas d'écart », « Registres HACCP automatiques » pour /haccp/sondes)

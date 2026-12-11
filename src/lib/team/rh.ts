@@ -120,6 +120,8 @@ export interface WatchEmployee {
   /** Contrats qui commencent (racines) sans DPAE enregistrée. */
   dpaeMissing: boolean;
   workPermitExpiry: string | null;
+  /** v0.322 : une autorisation de travail est marquée « pas encore reçue » (et aucune autre n'est valable aujourd'hui). */
+  workPermitPending?: boolean;
   medicalVisitDate: string | null;
   medicalVisitNextDue: string | null;
   /** Dernier entretien professionnel réalisé. */
@@ -159,6 +161,8 @@ export function watchItems(list: readonly WatchEmployee[], today: string, opts: 
       if (n <= 60) out.push({ key: `sejour-${e.id}`, severity: n <= 30 ? "rouge" : "orange", title: "Titre de séjour", date: e.workPermitExpiry,
         detail: `${e.name} · ${n < 0 ? "expiré le" : "expire le"} ${frDate(e.workPermitExpiry)}`, href: fiche(e.id), action: "Fiche" });
     }
+    if (opts.sensitive && e.workPermitPending) out.push({ key: `autorisation-${e.id}`, severity: "rouge", title: "Autorisation de travail non reçue",
+      detail: `${e.name} · à recevoir avant de le faire travailler`, href: `${fiche(e.id)}?modifier=1`, action: "Fiche" });
     if (c?.endDate && (c.kind === "cdd" || c.kind === "saisonnier" || c.kind === "apprentissage" || c.kind === "professionnalisation") && c.endDate >= today) {
       const n = daysBetween(today, c.endDate);
       if (n <= 30) out.push({ key: `cdd-${e.id}`, severity: "orange", title: c.kind === "cdd" ? "Fin de CDD" : "Fin de contrat", date: c.endDate,

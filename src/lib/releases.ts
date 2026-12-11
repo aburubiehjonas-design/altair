@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.322.0",
+    date: "2026-12-11",
+    title: "RH : autorisations de travail des salariés étrangers, choisies dans la liste officielle",
+    highlights: [
+      { text: "Dans « Nouveau salarié » et « Modifier la fiche », un bloc « Autorisation de travail » : type de document choisi dans une liste déroulante avec recherche (titres de séjour, visas, récépissés, APS…), numéro, début de validité, expiration, date d'autorisation et « pas encore reçue ».", href: "/equipe/nouveau" },
+      { text: "Un salarié peut avoir plusieurs documents (ancien titre, récépissé, nouveau titre) : « Ajouter une autorisation de travail », « Supprimer ce document ». Le plus récent sert aux contrats, au registre du personnel et aux alertes." },
+      { text: "RH À surveiller signale en rouge une autorisation pas encore reçue, et toujours le titre qui expire dans les 60 jours.", href: "/rh" },
+    ],
+  },
+  {
     version: "0.321.0",
     date: "2026-12-11",
     title: "HACCP : la page Sondes présente les capteurs connectés, alerte immédiate en cas d'écart",
