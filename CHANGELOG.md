@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.323.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
+## [0.324.0] — 11/12/2026 — Site public : chargement allégé, apparence inchangée
 
 ### Modifié (Jonas, 11/12/2026 : « le site vitrine rame, accélérer sans rien changer au site »)
 - **Préchargements** : les liens du site passent par `SiteLink` (`src/components/site/link.tsx`). Le menu et le pied de page faisaient précharger 26 pages à chaque visite, soit 26 rendus serveur ; la page n'est plus préchargée qu'au survol, au focus ou au doigt posé. Accueil : 65 requêtes → 31.
@@ -8,6 +8,18 @@
 - **Inscriptions ouvertes ?** : réponse gardée 20 s en mémoire pour les boutons du site (`src/lib/site/signup.ts`) au lieu de deux requêtes en base par page. Le formulaire d'inscription vérifie toujours en direct.
 - **Animations en boucle** : en pause quand leur section est hors de l'écran (`data-rest`, posé par `SiteMotion`).
 - Mesuré sur un build de production, 10 captures pleine page avant/après : 0 pixel différent. Fluidité du défilement inchangée dans la mesure (elle dépend des effets de lumière eux-mêmes ; `will-change` essayé puis retiré, il la dégradait). Aucune migration, aucune dépendance.
+
+## [0.323.0] — 11/12/2026 — E-mails d'équipe envoyés par la boîte ALTAIR sans Gmail relié ; signature du salarié dans l'export du mois
+
+### Ajouté (Jonas, 11/12/2026 : « une case à la fin avec la signature du salarié s'il a signé tout le mois, pour preuve de contrôle chez un contrôleur URSSAF »)
+- Export du mois (PDF et Excel) : dernière colonne « Signature salarié ». PDF : la signature tracée si le mois est signé (mois signé tel quel, ou chaque semaine travaillée du mois signée et à jour), sinon « Partiel 2/4 sem. », « À re-signer » (planning modifié après signature) ou « Non signé ». Nouvelle page « Signatures des salariés » : état, périodes signées avec date et heure, signature. Excel : même colonne en texte et liste des périodes signées. Service `monthSignatures` (planning-signatures.ts). Test `planning-export-signature`.
+
+### Ajouté (Jonas, 11/12/2026 : « Envoyer à signer j'ai rien reçu par email » ; choix « Oui, boîte ALTAIR en secours »)
+- `teamMailConfig` (mail.ts) : boîte du restaurant si elle est active, sinon boîte d'envoi de la plateforme (celle de l'exploitant, organisation de test), au nom du restaurant (« <Restaurant> via ALTAIR »). Utilisée pour les notifications (dont « Envoyer à signer »), les plannings publiés ou retirés, les invitations et accès salariés, les réponses aux absences, les documents à signer (demande, code, rappel, copie signée au salarié) et les bons de commande fournisseurs. Campagnes, réservations, devis, avis et réponses aux clients restent réservés à la boîte du restaurant ; un e-mail adressé à la boîte du restaurant elle-même n'est jamais envoyé à la boîte ALTAIR.
+- Garde-fous : 40 e-mails par heure et 150 par jour et par restaurant (vérifié à chaque e-mail), 450 envois par jour pour toute la plateforme (au-delà, les e-mails attendent en file) ; jamais pour une démonstration ou un restaurant suspendu ; pied de message « Merci de ne pas répondre » et pas d'adresse de réponse.
+- `email_outbox.via` (« plateforme » ou vide) : `deliverOutbox` envoie chaque e-mail par la bonne boîte ; un refus d'identification de la boîte ALTAIR ne met pas la boîte du restaurant en erreur.
+- Équipe › E-mails : encadré « En attendant, ALTAIR envoie pour vous » tant que la boîte n'est pas reliée.
+- Migration `0186_boite_secours`. Test `mail-platform-fallback`.
 
 ## [0.322.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
 

@@ -9,7 +9,7 @@ import { availableDocuments, employeeDossier, employerSignatureInfo } from "@/li
 import { initialsOf } from "@/lib/documents/drawn-signature";
 import { FILE_CATEGORIES, fileCategoryLabel, listEmployeeFilesDetailed } from "@/lib/services/employee-space";
 import { SIGNABLE_KINDS, SIGNATURE_STATUS_LABEL, listSignatures, signatureFileCategory } from "@/lib/services/signatures";
-import { activeMailConfig } from "@/lib/services/mail";
+import { teamMailConfig } from "@/lib/services/mail";
 import { signatureEventLabel } from "@/lib/documents/sign";
 import { signatureLog } from "@/lib/services/planning-signatures";
 import { SETTLEMENT_LINES, WARNING_KINDS } from "@/lib/team/templates";
@@ -28,7 +28,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
 }) {
   const [docs, dossier, fileList, signatures, mail, planningLog] = await Promise.all([
     availableDocuments(ctx, e.id), employeeDossier(ctx, e.id), listEmployeeFilesDetailed(ctx, e.id), listSignatures(ctx, e.id),
-    canManage ? activeMailConfig(ctx.organizationId) : Promise.resolve(null), signatureLog(ctx, e.id),
+    canManage ? teamMailConfig(ctx.organizationId) : Promise.resolve(null), signatureLog(ctx, e.id),
   ]);
   // v0.286 : signature, tampon et paraphe de l'employeur, à placer sur le document avant « Signer et tamponner ».
   const employerMarks = canManage && sp.fenetre === "generer" ? await employerSignatureInfo(ctx, e.establishmentId).catch(() => null) : null;

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { canResend, getMailSettings, recentMails } from "@/lib/services/mail";
+import { PLATFORM_FALLBACK_PER_DAY, PLATFORM_FALLBACK_PER_HOUR, canResend, getMailSettings, recentMails, teamMailConfig } from "@/lib/services/mail";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { disconnectMailAction, retryMailAction, saveMailAction, testMailAction } from "./actions";
@@ -27,6 +27,8 @@ export default async function MailSettingsPage() {
   const m = await getMailSettings(s.ctx);
   const mails = canEdit ? await recentMails(s.ctx) : [];
   const st = STATUS[m.status] ?? STATUS.not_configured!;
+  // Boîte ALTAIR en secours (v0.323) : utilisée tant que le restaurant n'a pas relié sa boîte Gmail.
+  const fallback = m.status !== "connected" ? (await teamMailConfig(s.ctx.organizationId))?.via === "plateforme" : false;
   const now = new Date();
   const resendable = m.status === "connected" ? mails.filter((x) => canResend(x, now)).length : 0;
   return (
@@ -38,6 +40,7 @@ export default async function MailSettingsPage() {
         <Card>
           <CardTitle hint={m.verifiedAt ? `Dernier test réussi : ${when(m.verifiedAt)}` : undefined}>Boîte d&apos;envoi Gmail <Badge tone={st.tone} className="ml-2">{st.label}</Badge></CardTitle>
           {m.lastError && <div className="mb-3"><Alert tone="danger" title={m.lastError} /></div>}
+          {fallback && <div className="mb-3"><Alert tone="info" title="En attendant, ALTAIR envoie pour vous.">Sans boîte Gmail reliée, les plannings, documents et périodes à signer, invitations et bons de commande partent de la boîte d&apos;envoi ALTAIR, au nom du restaurant (« via ALTAIR »), dans la limite de {PLATFORM_FALLBACK_PER_HOUR} e-mails par heure et {PLATFORM_FALLBACK_PER_DAY} par jour. Les salariés ne peuvent pas y répondre : reliez votre boîte pour qu&apos;ils puissent vous écrire directement.</Alert></div>}
           {canEdit ? (
             <>
               <ActionForm action={saveMailAction} submit="Enregistrer et tester" pending="Connexion à Gmail…">
