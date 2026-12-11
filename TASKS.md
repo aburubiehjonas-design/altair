@@ -122,6 +122,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (11/12/2026, v0.341 « Référencement du site public »)
+- 6 pages Solutions, titres par requête, données structurées, llms.txt, canonical corrigé.
+- À faire par Jonas : propriété Search Console « altair.paris » (domaine, TXT DNS), envoi du sitemap, « Changement d'adresse » depuis altair.klencio.fr.
+
 ## Terminé (11/12/2026, v0.336 « Achats : chaque restaurant autonome »)
 - [x] Fournisseurs, mercuriales, meilleur prix, fiches produit et réglages ouverts à chaque compte ; départ vide ; Base Achats masquée ; numéros client saisis par le restaurant.
 - [ ] Effacer les données de la Base Achats et délier les anciennes copies (K-410) : seulement sur accord du porteur.

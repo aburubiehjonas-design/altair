@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.341.0",
+    date: "2026-12-11",
+    title: "Site public : mieux trouvé sur Google",
+    highlights: [
+      { text: "Six nouvelles pages « Solutions » sur le site public : logiciel de restaurant gratuit, logiciel HACCP, planning, pointeuse, commandes fournisseurs et fiches techniques. Chacune explique le besoin en clair et renvoie au module.", href: "/decouvrir/solutions/logiciel-restaurant-gratuit" },
+      { text: "Titres et descriptions des pages réécrits avec les mots que les restaurateurs tapent dans Google, et chaque page déclare sa propre adresse de référence (altair.paris)." },
+      { text: "Informations lisibles par Google (logiciel gratuit, organisation, fil d'Ariane, questions fréquentes), sans aucune note ni avis inventé, et un résumé du site pour les assistants de recherche." },
+    ],
+  },
+  {
     version: "0.339.0",
     date: "2026-12-11",
     title: "Accès salarié : plus d'ancien « Espace salarié »",

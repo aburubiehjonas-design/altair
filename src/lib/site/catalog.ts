@@ -18,6 +18,8 @@ export interface SiteModule {
   color: string; soft: string;
   icon: "ShieldCheck" | "CalendarRange" | "PackageSearch" | "Megaphone" | "Building2";
   tagline: string;
+  /** Balise <title> de la page du module (référencement, v0.341) : le besoin cherché sur Google en tête. */
+  seoTitle: string;
   title: string;
   intro: string;
   /** Captures RÉELLES de l'application (organisation de démonstration, données fictives). */
@@ -38,6 +40,7 @@ export const MODULES: SiteModule[] = [
   {
     slug: "haccp", name: "HACCP", color: "var(--mod-haccp)", soft: "var(--mod-haccp-soft)", icon: "ShieldCheck",
     tagline: "L'hygiène, sans classeur.",
+    seoTitle: "Logiciel HACCP gratuit pour restaurant : températures, traçabilité, nettoyage",
     title: "Votre plan de maîtrise sanitaire tient dans une tablette.",
     intro: "Températures, réceptions, nettoyage, traçabilité : chaque geste se fait en quelques secondes sur la tablette de la cuisine. Vert, c'est fait. Rouge, c'est à faire. Le jour du contrôle, tout est déjà prêt.",
     shots: {
@@ -78,6 +81,7 @@ export const MODULES: SiteModule[] = [
   {
     slug: "rh-planning", name: "RH & Planning", color: "var(--mod-rh)", soft: "var(--mod-rh-soft)", icon: "CalendarRange",
     tagline: "Votre équipe, d'un seul regard.",
+    seoTitle: "Planning et pointeuse restaurant gratuits : équipe, contrats, export comptable",
     title: "Le planning se construit à la main. Tout le reste suit.",
     intro: "Vous glissez les shifts dans la semaine, vous publiez, l'équipe signe. La pointeuse compare le prévu et le réel, et l'export du mois part chez votre comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
     shots: {
@@ -110,6 +114,7 @@ export const MODULES: SiteModule[] = [
   {
     slug: "achats", name: "Achats", color: "var(--mod-achats)", soft: "var(--mod-achats-soft)", icon: "PackageSearch",
     tagline: "Commander. Recevoir. Compter.",
+    seoTitle: "Commandes fournisseurs, inventaires et fiches techniques pour restaurant, gratuits",
     title: "De la commande à l'inventaire, sans ressaisie.",
     intro: "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Et parce qu'ALTAIR se construit pour l'entraide, la base de produits est commune à tous les membres.",
     shots: {
@@ -140,6 +145,7 @@ export const MODULES: SiteModule[] = [
   {
     slug: "marketing", name: "Marketing", color: "var(--mod-marketing)", soft: "var(--mod-marketing-soft)", icon: "Megaphone",
     tagline: "Faites-vous voir. Faites-vous choisir.",
+    seoTitle: "Affiches, carte et avis Google du restaurant, sans agence et gratuits",
     title: "Vos affiches, votre carte et vos avis, sans agence.",
     intro: "Un soir de match, un brunch, une nouvelle carte : décrivez-le en une phrase, ALTAIR prépare l'affiche au bon format. Votre carte se corrige en ligne, vos avis se suivent et se répondent au même endroit.",
     shots: {
@@ -169,6 +175,7 @@ export const MODULES: SiteModule[] = [
   {
     slug: "multi-etablissements", name: "Multi-établissements", color: "var(--mod-pilotage)", soft: "var(--mod-pilotage-soft)", icon: "Building2",
     tagline: "Un restaurant ou plusieurs. La même interface.",
+    seoTitle: "Logiciel multi-établissements gratuit pour groupes de restaurants",
     title: "Votre groupe, organisé comme il existe vraiment.",
     intro: "Sociétés, participations, établissements : ALTAIR reprend la structure de votre groupe. Chaque membre voit ses établissements, avec un rôle par module. Tout ce qui est modifié est écrit dans un journal.",
     shots: {

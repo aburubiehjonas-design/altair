@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.341.0] — 11/12/2026 — Référencement du site public (altair.paris)
+
+### Ajouté (Jonas, 11/12/2026 : « tu fais tout et le référencement à fond du site ! altair.paris »)
+- `src/lib/site/guides.ts` + `/decouvrir/solutions/[slug]` : 6 pages « Solutions » par requête visée (logiciel restaurant gratuit, logiciel HACCP, planning, pointeuse, commandes fournisseurs, fiches techniques). Contenu limité aux fonctions déjà décrites dans `catalog.ts` et à des repères réglementaires cités (règlement (CE) 852/2004, arrêté du 21/12/2009, art. D3171-8). FAQ + `FAQPage` par page. Liens dans le menu Solutions, le pied de page et les pages modules (« Pour aller plus loin »).
+- `src/lib/site/schema.ts` : graphe schema.org Organization + WebSite (alternateName « ALTAIR restaurant », « ALTAIR logiciel restaurant ») + SoftwareApplication (gratuit, featureList) ; BreadcrumbList et WebPage sur les modules. Aucun `aggregateRating` ni `review` (test).
+- `/llms.txt` (résumé du site public pour les assistants), ouvert dans robots.txt.
+- Sitemap : `lastModified` = date de la version en ligne ; solutions en priorité 0,8.
+
+### Modifié
+- Titres : accueil « ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats » ; `seoTitle` par module.
+- CORRECTION : `src/app/decouvrir/layout.tsx` déclarait `alternates.canonical: "/"`, hérité par toute page publique sans canonical propre ; retiré (chaque page déclare la sienne, test).
+- Canonical, sitemap et robots suivent `siteUrl()` (altair.paris via APP_URL, fil « Passer ALTAIR sur altair.paris »).
+- Tests : `tests/unit/site-seo.test.ts`. Pas de migration.
+
 ## [0.339.0] — 11/12/2026 — Accès salarié : ancienne case « Espace salarié » retirée
 
 ### Modifié (Jonas, 11/12/2026 : « dans accès salarié fiche du salarié enlève Espace salarié (ancien accès) si il sert à rien »)
