@@ -100,8 +100,8 @@ export default async function CoolingPage({ searchParams }: { searchParams: Prom
                     <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap"><Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">{fmtDateTime(p.startAt)}</Link></td>
                       <td className="min-w-44">{p.productLabel}<p className="text-[11px] text-muted">{coolingSummaryText(p)}</p></td>
-                      <td className="min-w-40 text-xs">{curve.map((x, i) => <span key={i} className="num whitespace-nowrap">{i ? " → " : ""}{fmtTime(x.at)} {x.temp.replace(".", ",")}°</span>)}</td>
-                      <td className="text-xs">{dangerExitText(p)}</td>
+                      <td className="min-w-28 text-xs leading-relaxed">{curve.map((x, i) => <span key={i} className="num block whitespace-nowrap">{fmtTime(x.at)} · {x.temp.replace(".", ",")} °C{x.note ? <span className="text-muted"> · {x.note}</span> : null}</span>)}</td>
+                      <td className="min-w-36 text-xs font-medium">{dangerExitText(p)}</td>
                       <td>{p.conform === null ? <Badge>non terminé</Badge> : p.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
                         {p.correctiveAction && <p className="text-[11px] text-muted">Action : {p.correctiveAction}</p>}
                         {p.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {p.cancelReason}</p>}</td>

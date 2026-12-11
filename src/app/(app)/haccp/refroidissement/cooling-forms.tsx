@@ -5,6 +5,7 @@ import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { kgText } from "@/lib/haccp/cooling-text";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
@@ -42,7 +43,7 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
         ))}</div>
       </fieldset>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="cr-q">Quantité (kg)</Label><Input id="cr-q" name="quantityKg" inputMode="decimal" maxLength={8} className={big} placeholder={m?.maxQuantityKg ? `≤ ${m.maxQuantityKg.replace(".", ",")}` : "Ex. 6"} /></div>
+        <div><Label htmlFor="cr-q">Quantité (kg)</Label><Input id="cr-q" name="quantityKg" inputMode="decimal" maxLength={8} className={big} placeholder={m?.maxQuantityKg ? `≤ ${kgText(m.maxQuantityKg)}` : "Ex. 6"} /></div>
         <div><Label htmlFor="cr-k">Contenant</Label><Input id="cr-k" name="container" maxLength={80} className={big} key={methodId} defaultValue={m?.container ?? ""} placeholder="Ex. bac GN 1/1, 5 cm" /></div>
       </div>
       <div><Label htmlFor="cr-t" required>Température de départ (°C)</Label>

@@ -54,8 +54,8 @@ export function CoolingChart({ curve, targetTemp, maxMinutes, nowMinutes, compac
             <circle cx={x(p.m)} cy={y(p.v)} r={12} fill="transparent"><title>{`${fmtTime(p.at)} · ${p.temp.replace(".", ",")} °C`}</title></circle>
           </g>
         ))}
-        {!compact && exit && <text x={x(exit.m) + 7} y={y(exit.v) - 7} fontSize={11} fontWeight={600} fill="var(--text)">sous {degText(targetTemp)} °C à {fmtTime(exit.at)}</text>}
-        {!compact && !exit && <text x={x(last.m) + 7} y={y(last.v) - 7} fontSize={11} fill="var(--text)">{last.temp.replace(".", ",")} °C à {fmtTime(last.at)}</text>}
+        {!compact && exit && <text x={x(exit.m) > W * 0.6 ? x(exit.m) - 7 : x(exit.m) + 7} textAnchor={x(exit.m) > W * 0.6 ? "end" : "start"} y={y(exit.v) - 9} fontSize={11} fontWeight={600} fill="var(--text)">sous {degText(targetTemp)} °C à {fmtTime(exit.at)}</text>}
+        {!compact && !exit && <text x={x(last.m) > W * 0.6 ? x(last.m) - 7 : x(last.m) + 7} textAnchor={x(last.m) > W * 0.6 ? "end" : "start"} y={y(last.v) - 9} fontSize={11} fill="var(--text)">{last.temp.replace(".", ",")} °C à {fmtTime(last.at)}</text>}
       </svg>
     </figure>
   );
