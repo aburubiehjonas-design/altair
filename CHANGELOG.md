@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.320.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
+## [0.322.0] — 11/12/2026 — HACCP : refroidissement rapide tracé, avec la courbe
 
 ### Ajouté (Jonas, 11/12/2026 : « Refroidissement rapide : temps et température tracés. Début, points intermédiaires, fin : la courbe de refroidissement est explicite, pas supposée […] Cellule de refroidissement, bain glacé, refroidissement par paliers […] L'inspecteur a sa réponse »)
 - **Page `/haccp/refroidissement`** : départ (produit, méthode, quantité, contenant, T°), points intermédiaires (heure serveur, auteur, étape facultative) et fin depuis un seul champ « Ajouter le point / Terminer » ; chrono, barre de délai et rappel « prochaine mesure vers… » en direct ; courbe SVG (zone de danger, ligne du délai, point de sortie) ; registre 30 jours ; fiche détail `/haccp/refroidissement/[id]` avec la réponse « zone de danger quittée en … (à HH:MM) ».
@@ -9,6 +9,11 @@
 - **Registre inviolable** : table `product_temperature_points` (ajout seul, annulation motivée par un responsable tant que le refroidissement est en cours, ni suppression ni TRUNCATE) ; colonnes `danger_exit_at`/`danger_minutes` posées une seule fois à la fin (garde `altair_product_temp_guard` étendue).
 - **Contrôle et exports** : section dédiée dans le dossier HACCP PDF (chaque mesure, heure, auteur), rubrique « Refroidissements rapides » et encadré « en combien de temps… » (médiane, maximum, hors délai) dans l'accès contrôleur `/controle`, module « Refroidissement rapide » dans l'historique et l'export Excel ; tuiles accueil HACCP et tablette, alertes « en cours » et « hors délai ».
 - Migration `0185_refroidissement_rapide`. Tests `haccp-cooling` (unitaire et intégration).
+## [0.320.0] — 11/12/2026 — Site public : quatre situations de terrain sur la page HACCP
+
+### Ajouté (Jonas, 11/12/2026 : quatre blocs « Le coup de feu », « Une équipe qui tourne », « Le contrôle sans prévenir », « Les papiers qui s'empilent »)
+- Page `/decouvrir/modules/haccp` : section « Sur le terrain » (champ `moments` de `src/lib/site/catalog.ts`), textes reformulés.
+- Chaque affirmation vérifiée dans l'application et ajustée : « hors connexion » limité à ce qui existe (tournée des températures gardée sur l'appareil puis envoyée au retour du réseau, page déjà ouverte) ; « export PDF » = dossier HACCP PDF par période + export Excel de l'historique ; « fiches techniques » retiré (ce n'est pas un document HACCP joint par photo) ; aucun plafond de membres dans le code. Test `site-public`. Aucune migration.
 ## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
 
 ### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.320.0",
+    version: "0.322.0",
     date: "2026-12-11",
     title: "HACCP : refroidissement rapide tracé, avec la courbe",
     highlights: [
@@ -26,6 +26,12 @@ export const RELEASES = [
       { text: "Réglez vos méthodes selon votre matériel : cellule de refroidissement, bain glacé, paliers, avec quantité conseillée, rappel de mesure et étapes proposées en un toucher. Plus strict que la règle si vous voulez, jamais moins.", href: "/haccp/refroidissement/methodes" },
       { text: "Sur la tablette et le téléphone HACCP, une tuile Refroidissement montre ceux en cours et passe au rouge au-delà du délai." },
     ],
+  },
+  {
+    version: "0.320.0",
+    date: "2026-12-11",
+    title: "Site public : l'HACCP raconté en quatre situations",
+    highlights: [{ text: "La page HACCP du site public présente quatre situations de terrain : le coup de feu, l'équipe qui change, le contrôle à l'improviste, les papiers qui s'entassent.", href: "/decouvrir/modules/haccp" }],
   },
   {
     version: "0.319.0",
