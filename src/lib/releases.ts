@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.317.0",
+    date: "2026-12-11",
+    title: "L'adresse du site n'enferme plus sur la connexion",
+    highlights: [
+      { text: "Après une session expirée, l'adresse du site ouvre de nouveau la page d'accueil publique au lieu de rester sur l'écran de connexion." },
+      { text: "L'écran de connexion a un lien « Retour au site ALTAIR ».", href: "/login" },
+    ],
+  },
+  {
     version: "0.316.0",
     date: "2026-12-10",
     title: "Site public : Google peut lire le plan du site",

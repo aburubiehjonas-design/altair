@@ -118,3 +118,12 @@ describe("Adresse publique du site (v0.314)", () => {
     }
   });
 });
+
+describe("Accueil avec une session périmée (v0.317)", () => {
+  it("« / » mène au site public et la connexion offre un retour au site", () => {
+    const session = readFileSync("src/lib/auth/session.ts", "utf8");
+    expect(session).toContain('export const STALE_HOME = "/decouvrir"');
+    expect(session).toContain('if (!t && path === "/") redirect(STALE_HOME);');
+    expect(readFileSync("src/app/login/page.tsx", "utf8")).toContain('href="/decouvrir"');
+  });
+});
