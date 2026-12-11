@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listShiftTemplates, suggestShiftTemplates } from "@/lib/services/planning";
+import { listShiftTemplates, planningFavoriteAbsences, suggestShiftTemplates } from "@/lib/services/planning";
 import { teamNames } from "@/lib/services/team";
-import { fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
+import { ABSENCE_KINDS, fmtHours, shiftColor, templateHours, templateMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
-import { DeleteTemplateButton, TemplateForm } from "../editors";
+import { DeleteTemplateButton, FavoriteAbsenceToggle, TemplateForm } from "../editors";
 import { SuggestionButton } from "./suggestion";
 
 export const metadata: Metadata = { title: "Horaires types" };
@@ -21,7 +21,7 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Horaires types" /><EmptyState title="Aucun établissement" /></>;
   const canManage = hasPermission(s.ctx, "team.manage");
-  const [templates, teams, suggestions] = await Promise.all([listShiftTemplates(s.ctx, est.id), teamNames(s.ctx), canManage ? suggestShiftTemplates(s.ctx, est.id, todayParis()) : Promise.resolve([])]);
+  const [templates, teams, suggestions, favorites] = await Promise.all([listShiftTemplates(s.ctx, est.id), teamNames(s.ctx), canManage ? suggestShiftTemplates(s.ctx, est.id, todayParis()) : Promise.resolve([]), planningFavoriteAbsences(s.ctx, est.id)]);
   const c = { establishmentId: est.id, vue: "semaine" };
   const editId = typeof sp.modifier === "string" ? sp.modifier : null;
   return (
@@ -38,7 +38,7 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
                 <li key={t.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
-                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">coupure</span>}
+                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">coupure</span>}{t.meals > 0 && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted" data-template-meal-badge>🍽️ repas compris</span>}
                     <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(templateMinutes(t))} · {t.team ?? "toutes équipes"}</span>
                     {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
@@ -53,6 +53,13 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
             <Card>
               <CardTitle>Nouveau shift prédéfini</CardTitle>
               <TemplateForm c={c} teams={teams} />
+            </Card>
+            <Card data-favorite-absences-card>
+              <CardTitle hint="Glissez-les sur la grille comme un shift prédéfini">Absences en favori</CardTitle>
+              <p className="mb-3 text-[13px] text-muted">Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un clic dans le volet « + ».</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {ABSENCE_KINDS.map((k) => <FavoriteAbsenceToggle key={k.code} c={c} kind={k.code} label={k.label} on={favorites.includes(k.code)} />)}
+              </div>
             </Card>
             {suggestions.length > 0 && (
               <Card data-suggestions>

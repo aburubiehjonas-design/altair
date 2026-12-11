@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
+import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, toggleFavoriteAbsenceAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -298,7 +298,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
 }
 
 /** Création ou modification d'un shift prédéfini. */
-export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; tag: string | null; color: string | null } }) {
+export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; template?: { id: string; name: string; team: string | null; startTime: string; endTime: string; resumeStart?: string | null; resumeEnd?: string | null; breakMinutes: number; tag: string | null; color: string | null; meals?: number } }) {
   const [s, a, p] = useActionState(saveTemplateAction, init);
   const aSubmit = useKeptSubmit(s, a);
   const pre = template ? `tp-${template.id.slice(0, 8)}` : "tp-new";
@@ -322,9 +322,30 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
         <div><Label htmlFor={`${pre}-rend`}>Fin</Label><Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} /></div>
         <p className="self-end text-[11px] text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
       </fieldset>
+      {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
+      <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>
+        <input type="checkbox" name="meals" value="1" defaultChecked={(template?.meals ?? 0) > 0} className="h-4 w-4 accent-[var(--accent)]" />
+        🍽️ Repas sur place compris <span className="text-[12px] text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+      </label>
       <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
       <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
       <Msg s={s} />
+    </form>
+  );
+}
+
+/** Étoile d'une absence dans « Absences en favori » (v0.318) : ajoute ou retire l'absence des favoris du planning. */
+export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: string; label: string; on: boolean }) {
+  const [s, a, p] = useActionState(toggleFavoriteAbsenceAction, init);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} data-favorite-toggle={kind}>
+      <Hidden c={c} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="on" value={on ? "0" : "1"} />
+      <button type="submit" disabled={p} aria-pressed={on} title={on ? "Retirer des favoris" : "Mettre en favori"}
+        className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium disabled:opacity-50", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2")}>
+        <span aria-hidden className="text-[15px] leading-none">{on ? "★" : "☆"}</span>{label}
+      </button>
+      {s.status === "error" && <p className="text-[11px] text-danger">{s.message}</p>}
     </form>
   );
 }

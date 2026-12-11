@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
+
+### Ajouté (Jonas, 11/12/2026 : « possibilité de mettre en favoris Repos hebdomadaire et surtout dans disponibilité fiche salarié si indisponible sur planning mettre repos hebdomadaire directement sur les jours mis […] Shift avec repas sur place compris »)
+- **Absences en favori** : `establishments.planning_favorite_absences` (défaut `{repos_hebdo}`), étoiles dans Horaires types (`/planning/modeles`, `FavoriteAbsenceToggle`), pastilles « ★ Repos hebdomadaire » glissables au-dessus de la grille (`DraggableAbsence`, dépôt sur la case d'un salarié = `setAbsence`), boutons « En un clic » dans le volet « + ». Services `planningFavoriteAbsences`, `setPlanningFavoriteAbsence` (audit `planning.favorite_absences`).
+- **Repos prérempli** : `prefillWeeklyRest`, appelé à l'ouverture du planning (gestionnaire seulement, semaine en cours et suivantes, mois ouvert) : chaque jour « indisponible » des disponibilités, sous contrat, sans shift ni absence, reçoit un « Repos hebdomadaire » (note « Prérempli selon les disponibilités »). Table `planning_rest_prefills` (RLS) : un jour n'est traité qu'une fois, donc un repos déplacé ou supprimé n'est jamais reposé ; un jour déjà occupé est noté « ignore ». Audit `absence.prefill_rest`. Rappel sous Disponibilités sur la fiche salarié.
+- **Repas sur place compris** : case à cocher dans le volet « + » et la fenêtre d'un shift (nombre de repas si plus d'un) ; `shift_templates.meals` (case dans Horaires types, 🍽️ sur la pastille) reporté par `addShiftFromTemplate` et par le choix de l'horaire type. Le repas était déjà compté dans l'export du mois (colonne Repas AN, v0.267).
+- Migration `0183_repos_prerempli`. Test `planning-repos-prerempli`.
+
 ## [0.317.0] — 11/12/2026 — L'adresse du site n'enferme plus sur la connexion
 
 ### Corrigé (Jonas, 11/12/2026 : « altair.klencio.fr est encore sur le login, impossible de changer »)

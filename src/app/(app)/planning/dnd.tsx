@@ -12,6 +12,7 @@ import { moveShiftDnd, type DndResult } from "./actions";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
+const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
 
 function useDrop() {
   const router = useRouter();
@@ -30,6 +31,16 @@ export function DraggableTemplate({ id, className, children, title }: { id: stri
   return (
     <span draggable data-template-id={id} title={title} className={cn("cursor-grab select-none active:cursor-grabbing", className)}
       onDragStart={(e) => { e.dataTransfer.setData(TEMPLATE_MIME, id); e.dataTransfer.effectAllowed = "copy"; }}>
+      {children}
+    </span>
+  );
+}
+
+/** Absence en favori (v0.318, « Repos hebdomadaire » par défaut) : se glisse sur la case d'un salarié comme un shift prédéfini. */
+export function DraggableAbsence({ kind, className, children, title }: { kind: string; className?: string; title?: string; children: ReactNode }) {
+  return (
+    <span draggable data-favorite-absence={kind} title={title} className={cn("cursor-grab select-none active:cursor-grabbing", className)}
+      onDragStart={(e) => { e.dataTransfer.setData(FAVORITE_ABSENCE_MIME, kind); e.dataTransfer.effectAllowed = "copy"; }}>
       {children}
     </span>
   );

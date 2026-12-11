@@ -405,3 +405,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Police d'origine dans Ma carte (v0.312)
 - K-392 : seules les polices TrueType (FontFile2) et OpenType (FontFile3 /OpenType) embarquées avec leur table de caractères sont reprises. Une police Type 1 / CFF nue, ou un sous-ensemble sans table de caractères (certains exports, dont pdf-lib), garde la police standard la plus proche. Un caractère absent de toutes les polices de la famille (ex. une lettre jamais utilisée sur la carte) est aussi écrit en police standard, mot entier compris.
+
+## Repos prérempli selon les disponibilités (v0.318)
+- K-393 : le repos est prérempli à l'ouverture du planning par un gestionnaire (semaine affichée, en cours ou à venir), pas en tâche de fond : une semaine jamais ouverte n'a pas encore ses repos (la vue Mon planning du salarié ne les voit qu'après). Un changement de disponibilités ne retire pas les repos déjà posés. Les jours « partiel » ne posent rien.

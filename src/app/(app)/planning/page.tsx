@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/hour-bank";
-import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, weekPerformance } from "@/lib/services/planning";
+import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, planningFavoriteAbsences, prefillWeeklyRest, weekPerformance } from "@/lib/services/planning";
 import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip } from "@/lib/services/planning-strip";
 import { CostStrip } from "@/components/planning/cost-strip";
@@ -17,7 +17,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/c
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton, DayNoteForm } from "./editors";
-import { DraggableTemplate, TimelineBar } from "./dnd";
+import { DraggableAbsence, DraggableTemplate, TimelineBar } from "./dnd";
 import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
 
 export const metadata: Metadata = { title: "Planning" };
@@ -61,7 +61,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   const vue = sp.vue === "jour" ? "jour" : sp.vue === "heures" ? "heures" : "semaine";
   const jour = isDate(sp.jour) && mondayOf(sp.jour) === monday ? sp.jour : monday <= today && today <= addDays(monday, 6) ? today : monday;
-  const [perf, templates, clocked, balances, strip] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday)]);
+  // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
+  await prefillWeeklyRest(s.ctx, est.id, monday, { today });
+  const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday), planningFavoriteAbsences(s.ctx, est.id)]);
   const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
   // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
   const unsigned = [...sigs.entries()].filter(([, v]) => v.status === "envoye" || v.status === "a_resigner").map(([id]) => id);
@@ -168,10 +170,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
   const seg = (on: boolean) => cn("rounded-lg px-3 py-1", on ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg");
-  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, resumeStart: t.resumeStart, resumeEnd: t.resumeEnd, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls }));
+  const tplView = templates.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, resumeStart: t.resumeStart, resumeEnd: t.resumeEnd, breakMinutes: t.breakMinutes, team: t.team, cls: shiftColor({ color: t.color, team: t.team ?? "" }).cls, meals: t.meals }));
 
   return (
-    <PlanningGrid establishmentId={est.id} canManage={canManage} templates={tplView} employees={employees} days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
+    <PlanningGrid establishmentId={est.id} canManage={canManage} templates={tplView} favoriteAbsences={favoriteAbsences} employees={employees} days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
       publishLabel={w.status === "brouillon" ? "Planning non publié" : w.status === "modifie" ? "Modifié depuis la publication" : w.publishedTeams ? `Publié pour ${w.publishedTeams.join(", ")}` : "Planning publié"} baseHref={`${base}&semaine=${monday}${vue === "jour" ? `&vue=jour&jour=${jour}` : vue === "heures" ? "&vue=heures" : ""}`}>
       <h1 className="sr-only">Planning</h1>
       <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
@@ -254,14 +256,21 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="font-bold underline">Relancer</Link>
         </div>
       )}
-      {canManage && vue === "semaine" && templates.length > 0 && (
+      {canManage && vue === "semaine" && (templates.length > 0 || favoriteAbsences.length > 0) && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] print:hidden" data-template-palette>
           <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (
-            <DraggableTemplate key={t.id} id={t.id} title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
-              {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>
+            <DraggableTemplate key={t.id} id={t.id} title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}${t.meals ? ", repas sur place compris" : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
+              {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>{t.meals > 0 && <span aria-label="repas sur place compris"> 🍽️</span>}
             </DraggableTemplate>
           ))}
+          {/* v0.318 : absences en favori (Repos hebdomadaire par défaut), à glisser sur la case d'un salarié. */}
+          {favoriteAbsences.map((k) => (
+            <DraggableAbsence key={k} kind={k} title="Glisser sur la case d'un salarié" className={cn("rounded-md border px-2 py-0.5 font-semibold", k === "repos_hebdo" ? "border-fg/20 bg-fg/70 text-bg" : "border-border bg-surface-2 text-fg")}>
+              ★ {absenceLabel(k)}
+            </DraggableAbsence>
+          ))}
+          <Link href={`/planning/modeles?e=${est.id}`} className="ml-1 text-muted underline-offset-2 hover:text-fg hover:underline">Gérer les favoris</Link>
         </div>
       )}
 

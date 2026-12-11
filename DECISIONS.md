@@ -539,3 +539,8 @@
 ## ADR-253 — Affichage : 20 polices de plus, réduites sauf nom réservé (v0.313, 10/12/2026)
 - Polices Google Fonts sous OFL 1.1 (ou Apache 2.0) ; variables figées en 400 et 700 puis réduites au jeu WinAnsi (fontTools), comme en v0.275. Une police à « Reserved Font Name » n'est jamais modifiée : fichier fourni tel quel (sans gras dessiné). Polices variables à nom réservé (Lora, Raleway, Quicksand…) écartées pour ne pas livrer de fichiers lourds non figés.
 - Liste déroulante native (`<select>` avec groupes) plutôt qu'une liste maison : accessible, clavier et mobile ; le nom de chaque police y est écrit dans sa police quand le navigateur le permet.
+
+## ADR-254 — Repos hebdomadaire prérempli une seule fois par jour (v0.318, 11/12/2026)
+- Contexte : Jonas veut le repos posé d'avance sur les jours indisponibles de la fiche salarié, puis rester libre de le déplacer ou le supprimer.
+- Décision : de vraies absences `repos_hebdo` posées à l'ouverture du planning, et une trace par salarié et par jour (`planning_rest_prefills`, pose ou ignore) pour ne jamais reposer un repos retiré. Rien avant la semaine en cours, ni dans un mois clos, ni sur un jour déjà occupé.
+- Écarté : un repos « virtuel » calculé à l'affichage (pas déplaçable, absent des exports) ; un remplissage à l'enregistrement des disponibilités (semaines futures sans fin, contrats à venir).
