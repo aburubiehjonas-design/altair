@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.330.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
+
+### Ajouté (Jonas, 11/12/2026 : « je souhaite avoir le bouton seulement d'envoyer la DPAE, vu que j'ai l'API, et que la DPAE se met direct sur le dossier du salarié concerné »)
+- Documentation de l'API lue le 10/12/2026 : les 3 PDF de https://www.dpae-edi.urssaf.fr/, le guide de l'API DSN v6.9 (net-entreprises.fr) et le format XML de https://www.due.urssaf.fr/declarant/upload.jsf (DUE_Upload.xsd).
+- `src/lib/team/dpae-xml.ts` : fichier DPAE au format XML 120 (ordre et longueurs du schéma, ISO-8859-1), contrôles de norme de l'URSSAF avec leurs codes, clé du NIR.
+- `src/lib/integrations/dpae.ts` : client de l'API DPAE (jeton https://mon.urssaf.fr/authentifier_dpae, service 25, dépôt, retours, téléchargement limité au domaine de l'URSSAF), lecture de l'accusé de réception (codes Error1/Error2, référence du dossier). Identifiants de l'abonné urssaf.fr uniquement dans `.env.local` (`DPAE_URSSAF_SIRET`, `DPAE_URSSAF_NOM`, `DPAE_URSSAF_PRENOM`, `DPAE_URSSAF_MOTDEPASSE`) ; `DPAE_URSSAF_TEST=oui` envoie des DPAE d'essai (indicateur 1).
+- Fiche salarié › Contrats › DPAE : un seul bouton « Envoyer la DPAE » (avec confirmation) à la place de « Déclarer la DPAE » et « Ranger l'accusé de réception ». La DPAE envoyée est rangée dans le dossier (non visible du salarié) ; l'accusé de réception est rangé en PDF (visible du salarié) et la DPAE passe à « enregistrée » avec la référence du dossier. Un second envoi est refusé tant qu'un accusé est attendu ou que la DPAE est enregistrée. « Saisir à la main ou corriger » reste disponible.
+- Planificateur : étape « accusés DPAE » (toutes les 10 minutes, envois des 30 derniers jours).
+- Mentions employeur : « Code URSSAF (DPAE) » et « Code du service de santé au travail (DPAE) » (réglages RH de la société).
+- Tests : `tests/unit/dpae-xml.test.ts`, `tests/integration/dpae-api-test.test.ts` (URSSAF simulée). Aucune migration. Aucun appel réel fait à l'URSSAF pendant le développement.
+
 ## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 
 ### Ajouté (Jonas, 11/12/2026 : « un bouton pour répondre automatiquement aux anciens avis pas répondus d'un seul coup », « pas d'aperçu, réponse automatiquement », « je mets 1 réponse aux avis par étoile 5 à 1 et je valide et si je décide de mettre en auto tu réponds avec mes réponses […] directement à la publication de l'avis »)

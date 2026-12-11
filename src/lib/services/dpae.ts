@@ -4,14 +4,14 @@
  * à « enregistrée ». Aucun envoi à l'URSSAF : le connecteur « API DPAE » n'est pas habilité (src/lib/integrations/dpae.ts).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open as openSecret } from "@/lib/auth/secret-box";
 import { renderPdf } from "@/lib/documents/pdf";
 import { DPAE_NOT_APPLICABLE, dpaeBlocking, dpaeDoc, dpaeMissing, type DpaeContract, type DpaePerson } from "@/lib/team/dpae";
-import { DPAE_REAL_SENDING_UNLOCKED, DpaeApiError, authenticate, deposit, dpaeCredentials, dpaeReturnLabel, dpaeTransportStatus, listReturns, type DpaeTransportStatus } from "@/lib/integrations/dpae";
+import { DPAE_ERROR_LABEL, DpaeApiError, authenticate, deposit, downloadReturn, dpaeCredentials, dpaeTransportStatus, listReturns, parseDpaeAr, type DpaeTransportStatus } from "@/lib/integrations/dpae";
 import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, type DpaeXmlInput } from "@/lib/team/dpae-xml";
 import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "./hr-documents";
@@ -24,6 +24,7 @@ export class DpaeError extends Error {}
 const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const day = (iso: string) => iso.split("-").reverse().join("/");
+const frDateIso = day;
 
 async function loadContract(ctx: AccessContext, contractId: string, dbx: DB) {
   if (!isUuid(contractId)) throw new DpaeError("Contrat introuvable.");
@@ -60,9 +61,10 @@ export interface DpaeOverview {
   transport: DpaeTransportStatus;
   prepared: { id: string; title: string; createdAt: Date } | null;
   receipt: { id: string; title: string; createdAt: Date } | null;
-  /** v0.300 : ce qui manque au fichier officiel (codes URSSAF, NIR…) et dernier envoi de test. */
+  /** Ce qui manque au fichier officiel (heure d'embauche à part : elle se saisit à côté du bouton). */
   xmlMissing: string[];
-  lastTest: { at: Date; fluxId: string | null; accepted: boolean } | null;
+  /** Dernier envoi par l'API (v0.330) : flux, accepté au dépôt, essai ou réel, résultat de l'accusé s'il est arrivé. */
+  lastSend: { at: Date; fluxId: string | null; accepted: boolean; test: boolean; result: "en_attente" | "enregistree" | "rejetee"; detail: string | null } | null;
 }
 
 /** État de la DPAE d'un contrat initial : rubriques manquantes, document préparé, accusé rangé. Lecture seule. */
@@ -77,13 +79,24 @@ export async function dpaeOverview(ctx: AccessContext, contractId: string, dbx: 
   const pick = (cat: string) => files.find((f) => f.category === cat) ?? null;
   const strip = (f: (typeof files)[number] | null) => (f ? { id: f.id, title: f.title, createdAt: f.createdAt } : null);
   // Le NIR n'est pas déchiffré pour un simple affichage : il est contrôlé au moment de l'envoi.
-  const xmlMissing = dpaeXmlCheck(xmlInputOf(employer, establishment, e, c, null), todayParis()).map((a) => a.message);
-  const A = schema.auditLog;
-  const [t] = await dbx.select({ at: A.createdAt, after: A.after }).from(A)
-    .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "dpae.test_send"), eq(A.entityId, c.id))).orderBy(desc(A.createdAt)).limit(1);
-  const ta = (t?.after ?? null) as { fluxId?: string | null; accepted?: boolean } | null;
+  const xmlMissing = dpaeXmlCheck(xmlInputOf(employer, establishment, e, c, null), todayParis()).filter((a) => a.field !== "hireTime").map((a) => a.message);
   return { contractId: c.id, notApplicable: DPAE_NOT_APPLICABLE[c.kind] ?? null, missing, blocking: dpaeBlocking(missing), transport: dpaeTransportStatus(), prepared: strip(pick("dpae_preparee")), receipt: strip(pick("dpae")),
-    xmlMissing, lastTest: t ? { at: t.at, fluxId: ta?.fluxId ?? null, accepted: !!ta?.accepted } : null };
+    xmlMissing, lastSend: await lastSendOf(dbx, ctx.organizationId, c.id) };
+}
+
+/** Dernier envoi par l'API et son issue, d'après le journal (dpae.send puis dpae.ar). */
+async function lastSendOf(dbx: DB, organizationId: string, contractId: string): Promise<DpaeOverview["lastSend"]> {
+  const A = schema.auditLog;
+  const rows = await dbx.select({ at: A.createdAt, action: A.action, after: A.after }).from(A)
+    .where(and(eq(A.organizationId, organizationId), eq(A.entityType, "employee_contract"), eq(A.entityId, contractId), inArray(A.action, ["dpae.send", "dpae.ar"])))
+    .orderBy(desc(A.createdAt)).limit(10);
+  const send = rows.find((r) => r.action === "dpae.send");
+  if (!send) return null;
+  const sa = (send.after ?? {}) as { fluxId?: string | null; accepted?: boolean; test?: boolean };
+  const ar = rows.find((r) => r.action === "dpae.ar" && r.at >= send.at && (r.after as { fluxId?: string })?.fluxId === sa.fluxId);
+  const aa = (ar?.after ?? null) as { registered?: boolean; detail?: string | null } | null;
+  return { at: send.at, fluxId: sa.fluxId ?? null, accepted: !!sa.accepted, test: !!sa.test,
+    result: !sa.accepted ? "rejetee" : aa ? (aa.registered ? "enregistree" : "rejetee") : "en_attente", detail: aa?.detail ?? null };
 }
 
 /**
@@ -155,25 +168,39 @@ function xmlInputOf(em: Awaited<ReturnType<typeof loadEmployer>>["employer"], es
 }
 
 /**
- * « Envoyer une DPAE de test » (v0.300) : fabrique le fichier officiel avec l'indicateur de TEST (1) et le dépose par l'API.
- * L'URSSAF contrôle le fichier et répond, sans enregistrer d'embauche. L'envoi réel (indicateur 120) est verrouillé
- * (DPAE_REAL_SENDING_UNLOCKED) : il viendra dans un lot séparé, après les tests et l'accord du porteur.
+ * « Envoyer la DPAE » (v0.330, demande de Jonas du 11/12/2026) : un clic confirmé envoie la déclaration à l'URSSAF par l'API
+ * (indicateur 120, ou 1 si DPAE_URSSAF_TEST=oui), range la DPAE envoyée dans le dossier du salarié, puis l'accusé de
+ * réception dès que l'URSSAF le remet (tout de suite si possible, sinon par le planificateur) : la DPAE passe alors à
+ * « enregistrée » sans aucune autre action.
  */
-export async function sendDpaeTest(ctx: AccessContext, contractId: string, dbx: DB = defaultDb, fetchFn?: typeof fetch) {
+export async function sendDpae(ctx: AccessContext, contractId: string, input: { hireTime?: string | null } = {}, dbx: DB = defaultDb, fetchFn?: typeof fetch) {
   assertPermission(ctx, "team.manage");
-  const { c, e } = await loadContract(ctx, contractId, dbx);
+  let { c, e } = await loadContract(ctx, contractId, dbx);
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
+  if (c.dpaeStatus === "enregistree") throw new DpaeError("La DPAE de ce contrat est déjà enregistrée.");
+  const transport = dpaeTransportStatus();
   const creds = dpaeCredentials();
-  if (!creds) throw new DpaeError("API de l'URSSAF non reliée : les identifiants de l'abonné urssaf.fr ne sont pas posés sur le serveur.");
+  if (transport.mode !== "api" || !creds) throw new DpaeError("Envoi par l'API de l'URSSAF pas encore relié sur le serveur.");
+  const last = await lastSendOf(dbx, ctx.organizationId, c.id);
+  if (last && !last.test && last.result === "en_attente") throw new DpaeError("Une DPAE est déjà partie pour ce contrat : son accusé de réception arrive dans le dossier.");
+  const hireTime = input.hireTime?.trim() || null;
+  if (hireTime && hireTime !== c.hireTime) {
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    const before = c.hireTime;
+    [c] = await dbx.transaction(async (tx) => {
+      const rows = await tx.update(schema.employeeContracts).set({ hireTime, updatedAt: new Date() })
+        .where(and(eq(schema.employeeContracts.id, c.id), eq(schema.employeeContracts.organizationId, ctx.organizationId))).returning();
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "contract.hire_time", entityType: "employee_contract", entityId: c.id, before: { hireTime: before }, after: { hireTime } });
+      return rows;
+    }) as [typeof c];
+  }
   const { employer, establishment } = await loadEmployer(ctx, e.establishmentId, dbx);
   let nir: string | null = null;
   if (e.socialSecurityEnc) { try { nir = openSecret(e.socialSecurityEnc); } catch { nir = null; } }
-  const input = xmlInputOf(employer, establishment, e, c, nir);
-  const anomalies = dpaeXmlCheck(input, todayParis());
+  const input2 = xmlInputOf(employer, establishment, e, c, nir);
+  const anomalies = dpaeXmlCheck(input2, todayParis());
   if (anomalies.length) throw new DpaeError(`À compléter avant l'envoi : ${anomalies.map((a) => a.message).join(" ")}`);
-  const test = true; // seul mode autorisé tant que DPAE_REAL_SENDING_UNLOCKED est faux
-  if (!test && !DPAE_REAL_SENDING_UNLOCKED) throw new DpaeError("Envoi réel verrouillé.");
-  const file = latin1Bytes(buildDpaeXml(input, { test, today: todayParis() }));
+  const file = latin1Bytes(buildDpaeXml(input2, { test: transport.test, today: todayParis() }));
   let result;
   try {
     const token = await authenticate(creds, fetchFn);
@@ -182,24 +209,103 @@ export async function sendDpaeTest(ctx: AccessContext, contractId: string, dbx: 
     if (err instanceof DpaeApiError) throw new DpaeError(err.message);
     throw err;
   }
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "dpae.test_send", entityType: "employee_contract", entityId: c.id,
-    after: { test: true, fluxId: result.fluxId, accepted: result.accepted, httpStatus: result.status } });
-  return { accepted: result.accepted, fluxId: result.fluxId };
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "dpae.send", entityType: "employee_contract", entityId: c.id,
+    after: { test: transport.test, fluxId: result.fluxId, accepted: result.accepted, httpStatus: result.status } });
+  if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
+  // La DPAE envoyée, rangée dans le dossier (non visible du salarié).
+  const slug = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const bytes = await renderPdf(dpaeDoc(employer, personOf(e, "clair"), c as DpaeContract, new Date(), { fluxId: result.fluxId, test: transport.test }), {
+    title: `DPAE · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · DPAE envoyée par ALTAIR · ${e.firstName} ${e.lastName}`,
+  });
+  await uploadEmployeeFileDetailed(ctx, e.id, {
+    category: "dpae_preparee", title: `${transport.test ? "DPAE d'essai envoyée" : "DPAE envoyée à l'URSSAF"} · embauche le ${day(c.startDate)}`,
+    fileName: `dpae-${slug(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`, bytes, visibleToEmployee: false,
+  }, dbx);
+  // L'accusé est parfois déjà prêt : on essaie tout de suite, sinon le planificateur le range plus tard.
+  let registered = false;
+  try { registered = (await collectDpaeReceipt(ctx, c.id, dbx, fetchFn)) === "enregistree"; } catch { registered = false; }
+  return { accepted: true, test: transport.test, fluxId: result.fluxId, registered };
 }
 
-/** Retours de l'URSSAF pour le dernier envoi de test d'un contrat (lecture seule, rien n'est rangé comme accusé réel). */
-export async function dpaeTestReturns(ctx: AccessContext, contractId: string, dbx: DB = defaultDb, fetchFn?: typeof fetch) {
-  assertPermission(ctx, "team.view");
-  const o = await dpaeOverview(ctx, contractId, dbx);
-  if (!o.lastTest?.fluxId) throw new DpaeError("Aucun envoi de test avec un identifiant de flux pour ce contrat.");
+/**
+ * Lit les retours du dernier envoi ; si l'accusé de réception de la DPAE (retour 41) est là, il est rangé dans le dossier
+ * (PDF, visible du salarié) et, pour un envoi réel accepté, la DPAE passe à « enregistrée » avec la référence du dossier.
+ * Un envoi d'essai n'enregistre jamais la DPAE. Renvoie l'issue, ou null si rien n'est encore arrivé.
+ */
+export async function collectDpaeReceipt(ctx: AccessContext, contractId: string, dbx: DB = defaultDb, fetchFn?: typeof fetch): Promise<"enregistree" | "rejetee" | null> {
+  assertPermission(ctx, "team.manage");
+  const { c, e } = await loadContract(ctx, contractId, dbx);
+  const last = await lastSendOf(dbx, ctx.organizationId, c.id);
+  if (!last?.fluxId || !last.accepted || last.result !== "en_attente") return null;
   const creds = dpaeCredentials();
-  if (!creds) throw new DpaeError("API de l'URSSAF non reliée.");
+  if (!creds) return null;
+  let returns, token;
   try {
-    const token = await authenticate(creds, fetchFn);
-    const returns = await listReturns(token, o.lastTest.fluxId, fetchFn);
-    return returns.map((r) => ({ ...r, label: dpaeReturnLabel(r.nature) }));
+    token = await authenticate(creds, fetchFn);
+    returns = await listReturns(token, last.fluxId, fetchFn);
   } catch (err) {
     if (err instanceof DpaeApiError) throw new DpaeError(err.message);
     throw err;
   }
+  const ban = returns.find((r) => r.nature === "11" && r.statut === "KO");
+  const ar = returns.find((r) => r.nature === "41" && r.url);
+  if (!ar && !ban) return null;
+  let parsed = { registered: false, reference: null as string | null, error1: null as string | null, error2: null as string | null };
+  let text = "";
+  if (ar?.url) {
+    try { text = new TextDecoder("latin1").decode(await downloadReturn(token, ar.url, fetchFn)); } catch (err) { if (err instanceof DpaeApiError) throw new DpaeError(err.message); throw err; }
+    parsed = parseDpaeAr(text);
+  }
+  const code = parsed.error2 && !/^0+$/.test(parsed.error2) ? parsed.error2.replace(/^0+(?=\d)/, "") : null;
+  const detail = !ar ? "Bilan d'anomalies de l'URSSAF : déclaration non conforme." : code ? `Code ${code} : ${DPAE_ERROR_LABEL[code] ?? "voir l'accusé"}.` : null;
+  const registered = !!ar && parsed.registered;
+  if (ar) {
+    const { employer } = await loadEmployer(ctx, e.establishmentId, dbx);
+    const lines = text.split(/\r?\n/).map((l) => l.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 120);
+    const pdf = await renderPdf([
+      { kind: "title", text: "Accusé de réception de la DPAE" },
+      { kind: "subtitle", text: `${e.firstName} ${e.lastName} · embauche le ${frDateIso(c.startDate)}` },
+      { kind: "para", text: `Remis par l'URSSAF (API DPAE, flux n° ${last.fluxId})${parsed.reference ? `, référence du dossier ${parsed.reference}` : ""}. ${last.test ? "Envoi d'ESSAI : aucune embauche enregistrée." : registered ? "DPAE enregistrée." : `DPAE non enregistrée${detail ? ` (${detail})` : ""}.`}`, size: 9 },
+      { kind: "heading", text: "Contenu de l'accusé" },
+      { kind: "list", items: lines.length ? lines : ["(accusé vide)"] },
+    ], { title: `Accusé DPAE · ${e.firstName} ${e.lastName}`, author: employer.companyName, footer: `${employer.companyName} · accusé de réception DPAE (URSSAF)` });
+    await uploadEmployeeFileDetailed(ctx, e.id, {
+      category: last.test ? "dpae_preparee" : "dpae", title: `${last.test ? "Accusé d'essai DPAE" : "Accusé de réception DPAE"} · embauche le ${day(c.startDate)}`,
+      fileName: `accuse-dpae-${c.startDate}.pdf`, bytes: pdf, visibleToEmployee: !last.test && registered,
+    }, dbx);
+  }
+  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "dpae.ar", entityType: "employee_contract", entityId: c.id,
+    after: { fluxId: last.fluxId, registered: registered && !last.test, test: last.test, reference: parsed.reference, error1: parsed.error1, error2: parsed.error2, detail } });
+  if (registered && !last.test) {
+    await recordDpae(ctx, c.id, { status: "enregistree", declaredOn: last.at.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }), reference: parsed.reference, note: null }, dbx);
+    return "enregistree";
+  }
+  return last.test && registered ? "enregistree" : "rejetee";
+}
+
+/**
+ * Planificateur (v0.330) : accusés de réception des DPAE envoyées ces 30 derniers jours et pas encore rangés.
+ * Au plus une lecture toutes les 10 minutes. Agit au nom de la personne qui a envoyé la DPAE (droits du propriétaire,
+ * limités à son organisation), comme les autres traitements automatiques.
+ */
+export async function runDpaeReceipts(now: Date, dbx: DB = defaultDb, fetchFn?: typeof fetch): Promise<{ checked: number; filed: number }> {
+  if (now.getUTCMinutes() % 10 !== 0 || !dpaeCredentials()) return { checked: 0, filed: 0 };
+  const A = schema.auditLog;
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const sends = await dbx.select({ org: A.organizationId, user: A.userId, contractId: A.entityId }).from(A)
+    .where(and(eq(A.action, "dpae.send"), eq(A.entityType, "employee_contract"), gte(A.createdAt, since))).orderBy(desc(A.createdAt));
+  const seen = new Set<string>();
+  let checked = 0, filed = 0;
+  for (const s of sends) {
+    if (!s.org || !s.user || !s.contractId || seen.has(s.contractId)) continue;
+    seen.add(s.contractId);
+    const last = await lastSendOf(dbx, s.org, s.contractId);
+    if (!last || last.result !== "en_attente" || !last.fluxId) continue;
+    checked++;
+    try {
+      const r = await collectDpaeReceipt({ userId: s.user, organizationId: s.org, role: "owner", establishmentIds: null }, s.contractId, dbx, fetchFn);
+      if (r) filed++;
+    } catch (err) { console.warn("[dpae] accusé non lu", s.contractId, err instanceof Error ? err.message : err); }
+  }
+  return { checked, filed };
 }

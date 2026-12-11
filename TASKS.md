@@ -783,7 +783,7 @@
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
 - [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
-- [ ] Habilitation à l'API DPAE de l'URSSAF et envoi direct (accord du porteur, K-243)
+- [x] Envoi direct par l'API DPAE de l'URSSAF, un seul bouton « Envoyer la DPAE », accusé rangé seul dans le dossier (v0.330, Jonas 11/12/2026)
 
 ## Terminé (v0.138, 01/12/2026, bénéfice avant et après impôt)
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente

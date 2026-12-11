@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.330.0",
+    date: "2026-12-11",
+    title: "DPAE : un seul bouton, envoyée directement à l'URSSAF",
+    highlights: [
+      { text: "Fiche salarié › Contrats : un seul bouton « Envoyer la DPAE ». ALTAIR envoie la déclaration à l'URSSAF par l'API, après une confirmation." },
+      { text: "La DPAE envoyée se range toute seule dans le dossier du salarié, puis l'accusé de réception dès que l'URSSAF le remet. La DPAE passe alors à « enregistrée », sans rien d'autre à faire." },
+      { text: "Avant l'envoi, ALTAIR vérifie les mêmes règles que l'URSSAF et dit ce qu'il manque. Deux champs s'ajoutent aux mentions employeur : le code URSSAF et le code du service de santé au travail.", href: "/equipe/employeur" },
+    ],
+  },
+  {
     version: "0.329.0",
     date: "2026-12-11",
     title: "Avis Google : répondre à tous les anciens avis d'un coup, règles de réponses toutes simples",

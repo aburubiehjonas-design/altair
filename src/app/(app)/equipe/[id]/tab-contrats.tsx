@@ -8,14 +8,13 @@ import { RectifyPositionFields } from "../contract-fields";
 import { CDD_REASONS, MEAL_BENEFITS, categoryLabel, contractKindLabel, type contractChains } from "@/lib/team/hr";
 import { DISPENSE_REASONS, TRANSPORT_KINDS, periodOf, transportLabel, listCoverages, listTransport } from "@/lib/services/employee-file";
 import { dpaeOverview, type DpaeOverview } from "@/lib/services/dpae";
-import { DPAE_API } from "@/lib/integrations/dpae";
 import { DPAE_STATE_LABEL, dpaeState } from "@/lib/compliance/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { AddContractForm, CorrectContractForm, EndContractForm } from "../contract-forms";
 import { recordDpaeAction } from "../actions";
-import { attachDpaeReceiptAction, declareDpaeAction, dpaeTestReturnsAction, sendDpaeTestAction } from "../dpae-actions";
+import { sendDpaeAction } from "../dpae-actions";
 import { addTransportAction, deleteCoverageAction, deleteTransportAction, rectifyContractAction } from "../fiche-actions";
 import { deleteContractAction } from "../actions";
 import { CoverageForm } from "./fiche-forms";
@@ -312,37 +311,27 @@ export function DpaeBlock({ contract, canManage, today, overview: o }: { contrac
         {o?.prepared && <a href={`/fichiers/${o.prepared.id}`} target="_blank" rel="noopener" className="text-accent hover:underline">DPAE préparée le {o.prepared.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</a>}
       </p>
       {o && o.notApplicable && <p className="mt-1 text-muted">{o.notApplicable}</p>}
-      {o && !o.notApplicable && canManage && st !== "enregistree" && st !== "non_concernee_declaree" && (
-        <div className="mt-2 space-y-2" data-dpae-un-clic>
-          {o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).length > 0 ? (
+      {o?.lastSend && <p className="mt-1 text-muted" data-dpae-envoi={o.lastSend.result}>
+        {o.lastSend.test ? "Essai envoyé" : "Envoyée à l'URSSAF"} le {o.lastSend.at.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}
+        {o.lastSend.fluxId ? ` (flux ${o.lastSend.fluxId})` : ""} : {o.lastSend.result === "en_attente" ? "accusé de réception en attente, il se rangera seul dans le dossier." : o.lastSend.result === "enregistree" ? (o.lastSend.test ? "essai conforme." : "accusé reçu et rangé dans le dossier.") : `non enregistrée${o.lastSend.detail ? ` (${o.lastSend.detail})` : ""}.`}
+      </p>}
+      {o && !o.notApplicable && canManage && st !== "enregistree" && st !== "non_concernee_declaree" && !(o.lastSend && !o.lastSend.test && o.lastSend.result === "en_attente") && (
+        <div className="mt-2 space-y-2" data-dpae-envoyer>
+          {o.transport.mode !== "api" ? (
+            <p className="text-muted">{o.transport.reason}</p>
+          ) : o.xmlMissing.length > 0 ? (
             <div className="rounded-lg border border-border bg-surface p-3">
-              <p className="mb-1 font-medium">Pour déclarer en un clic, complétez :</p>
-              <ul className="list-disc pl-4">{o.blocking.filter((x) => !x.startsWith("Heure d'embauche")).map((m) => <li key={m}>{m}</li>)}</ul>
+              <p className="mb-1 font-medium">Pour envoyer la DPAE, complétez :</p>
+              <ul className="list-disc pl-4">{o.xmlMissing.map((m) => <li key={m}>{m}</li>)}</ul>
             </div>
           ) : (
-            <ActionForm action={declareDpaeAction} hidden={{ contractId: contract.id }} submit={o.prepared ? "Préparer à nouveau la DPAE" : "Déclarer la DPAE"} pending="Préparation…" buttonClass={btn} className="flex flex-wrap items-end gap-2 space-y-0">
+            <ActionForm action={sendDpaeAction} hidden={{ contractId: contract.id }} submit={o.transport.test ? "Envoyer la DPAE (essai)" : "Envoyer la DPAE"} pending="Envoi à l'URSSAF…" buttonClass={btn}
+              confirm={o.transport.test ? "Envoyer une DPAE d'essai à l'URSSAF ? Aucune embauche ne sera enregistrée." : "Envoyer la DPAE à l'URSSAF maintenant ? C'est la vraie déclaration d'embauche."}
+              className="flex flex-wrap items-end gap-2 space-y-0">
               <div><Label htmlFor={`dpae-h-${contract.id}`} required>Heure d&apos;embauche</Label><Input id={`dpae-h-${contract.id}`} name="hireTime" type="time" required defaultValue={contract.hireTime ?? ""} className="h-8 w-28" /></div>
             </ActionForm>
           )}
-          {o.missing.some((x) => x.startsWith("Numéro de sécurité sociale")) && <p className="text-muted">Numéro de sécurité sociale non renseigné : la DPAE se fait alors avec la date et le lieu de naissance.</p>}
-          <p className="text-muted">{o.transport.reason} Tout est repris de la fiche et du contrat : rien à ressaisir. Dépôt sur <a href={DPAE_API.manualUrl} target="_blank" rel="noopener" className="text-accent hover:underline">net-entreprises.fr</a> ou urssaf.fr.</p>
-          {o.transport.mode === "test" && (
-            <div className="rounded-lg border border-border bg-surface p-3" data-dpae-test>
-              <p className="mb-1 font-medium">Essai de l&apos;API de l&apos;URSSAF (DPAE de test : contrôlée par l&apos;URSSAF, aucune embauche enregistrée)</p>
-              {o.xmlMissing.length > 0
-                ? <><p className="mb-1">Pour le fichier officiel, complétez :</p><ul className="list-disc pl-4">{o.xmlMissing.map((m) => <li key={m}>{m}</li>)}</ul></>
-                : <div className="flex flex-wrap gap-2">
-                    <ActionForm action={sendDpaeTestAction} hidden={{ contractId: contract.id }} submit="Envoyer une DPAE de test" pending="Envoi du test…" buttonClass={btn} className="space-y-0" />
-                    {o.lastTest?.fluxId && <ActionForm action={dpaeTestReturnsAction} hidden={{ contractId: contract.id }} submit="Voir les retours du test" pending="Lecture…" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="space-y-0" />}
-                  </div>}
-              {o.lastTest && <p className="mt-1 text-muted">Dernier test le {o.lastTest.at.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : {o.lastTest.accepted ? "reçu par l'URSSAF" : "rejeté"}{o.lastTest.fluxId ? ` (flux ${o.lastTest.fluxId})` : ""}.</p>}
-            </div>
-          )}
-          <ActionForm action={attachDpaeReceiptAction} hidden={{ contractId: contract.id }} submit="Ranger l'accusé de réception" pending="Envoi…" reset buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="flex flex-wrap items-end gap-2 space-y-0">
-            <div><Label htmlFor={`dpae-ar-${contract.id}`} required>Accusé de réception (PDF ou photo)</Label><Input id={`dpae-ar-${contract.id}`} name="file" type="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="h-8 pt-1 text-xs" /></div>
-            <div><Label htmlFor={`dpae-ard-${contract.id}`}>Date</Label><Input id={`dpae-ard-${contract.id}`} name="declaredOn" type="date" max={today} defaultValue={today} className="h-8" /></div>
-            <div><Label htmlFor={`dpae-arr-${contract.id}`}>N° (facultatif)</Label><Input id={`dpae-arr-${contract.id}`} name="reference" maxLength={40} className="h-8 w-36" /></div>
-          </ActionForm>
+          {o.transport.mode === "api" && o.missing.some((x) => x.startsWith("Numéro de sécurité sociale")) && <p className="text-muted">Numéro de sécurité sociale non renseigné : la DPAE part avec la date et le lieu de naissance.</p>}
         </div>
       )}
       {canManage && (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, nirKeyValid, splitNir, urssafText, type DpaeXmlInput } from "@/lib/team/dpae-xml";
 import {
-  DPAE_API, DPAE_REAL_SENDING_UNLOCKED, authBody, authenticate, deposit, downloadReturn, dpaeCredentials, dpaeTransportStatus, extractFluxId, listReturns, parseReturns,
+  DPAE_API, authBody, parseDpaeAr, authenticate, deposit, downloadReturn, dpaeCredentials, dpaeTransportStatus, extractFluxId, listReturns, parseReturns,
 } from "@/lib/integrations/dpae";
 
 // Données fictives uniquement (aucun vrai salarié, aucun vrai identifiant).
@@ -77,14 +77,23 @@ describe("Fichier DPAE officiel (XML format 120)", () => {
   });
 });
 
-describe("Connecteur API DPAE : mode test seulement", () => {
+describe("Connecteur API DPAE", () => {
   const env = { DPAE_URSSAF_SIRET: "12345678900007", DPAE_URSSAF_NOM: "Exemple", DPAE_URSSAF_PRENOM: "Alex", DPAE_URSSAF_MOTDEPASSE: "motdepasse-fictif" };
 
-  it("sans identifiants : préparation ; avec : test ; jamais d'envoi réel", () => {
+  it("sans identifiants : préparation ; avec : envoi par l'API, essai seulement si DPAE_URSSAF_TEST=oui", () => {
     expect(dpaeTransportStatus({}).mode).toBe("preparation");
     expect(dpaeCredentials({ ...env, DPAE_URSSAF_SIRET: "123" })).toBeNull();
-    expect(dpaeTransportStatus(env).mode).toBe("test");
-    expect(DPAE_REAL_SENDING_UNLOCKED).toBe(false);
+    expect(dpaeTransportStatus(env)).toMatchObject({ mode: "api", test: false });
+    expect(dpaeTransportStatus({ ...env, DPAE_URSSAF_TEST: "oui" })).toMatchObject({ mode: "api", test: true });
+  });
+
+  it("accusé de réception : codes retour et référence lus, doublon ou erreur = non enregistrée", () => {
+    expect(parseDpaeAr("<FR_Contract.Error1.Text>00</FR_Contract.Error1.Text><FR_Contract.Error2.Text>0</FR_Contract.Error2.Text><FR_Contract.FileReference.Text>AB123456</FR_Contract.FileReference.Text>"))
+      .toEqual({ error1: "00", error2: "0", reference: "AB123456", registered: true });
+    expect(parseDpaeAr("<FR_Contract.Error1.Text>00</FR_Contract.Error1.Text><FR_Contract.Error2.Text>99</FR_Contract.Error2.Text>").registered).toBe(true);
+    expect(parseDpaeAr("<FR_Contract.Error1.Text>00</FR_Contract.Error1.Text><FR_Contract.Error2.Text>98</FR_Contract.Error2.Text>").registered).toBe(false);
+    expect(parseDpaeAr("<FR_Contract.Error1.Text>11</FR_Contract.Error1.Text><FR_Contract.Error2.Text>0</FR_Contract.Error2.Text>").registered).toBe(false);
+    expect(parseDpaeAr("").registered).toBe(false);
   });
 
   it("authentification au format de l'API DSN, service 25", async () => {

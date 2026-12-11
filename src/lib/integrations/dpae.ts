@@ -1,5 +1,5 @@
 /**
- * Connecteur « API DPAE » de l'URSSAF (v0.300) : mode TEST seulement, l'envoi réel est verrouillé dans le code.
+ * Connecteur « API DPAE » de l'URSSAF (v0.330 : envoi sur clic confirmé).
  *
  * Sources lues le 10/12/2026 (PDF officiels) :
  *  - Guide d'implémentation API DPAE (oct. 2021) https://www.dpae-edi.urssaf.fr/5492-DPAE-Guide-ImplementationAPI-Oct2021.pdf :
@@ -31,15 +31,9 @@ export const DPAE_API = {
   manualUrl: "https://www.net-entreprises.fr/",
 } as const;
 
-/**
- * Verrou de l'envoi réel (indicateur 120). Il reste à false tant que le porteur n'a pas validé les tests et donné son accord
- * pour le lot « envoi réel » : aucune variable d'environnement ne peut le lever.
- */
-export const DPAE_REAL_SENDING_UNLOCKED = false as const;
-
 export type DpaeTransportStatus =
   | { mode: "preparation"; reason: string }
-  | { mode: "test"; reason: string };
+  | { mode: "api"; test: boolean; reason: string };
 
 export interface DpaeCredentials { siret: string; nom: string; prenom: string; motdepasse: string }
 
@@ -53,10 +47,17 @@ export function dpaeCredentials(env: Record<string, string | undefined> = proces
   return { siret, nom, prenom, motdepasse };
 }
 
-/** Mode d'envoi : « test » dès que les identifiants sont posés sur le serveur ; jamais « réel » (verrou ci-dessus). */
+/**
+ * Mode d'envoi (v0.330, demande de Jonas du 11/12/2026 : « seulement le bouton d'envoyer la DPAE ») :
+ * identifiants posés sur le serveur = envoi par l'API. DPAE_URSSAF_TEST=oui force l'indicateur de test (1) pour un essai :
+ * l'URSSAF contrôle sans rien enregistrer. Chaque envoi réel part d'un clic confirmé sur « Envoyer la DPAE ».
+ */
 export function dpaeTransportStatus(env: Record<string, string | undefined> = process.env): DpaeTransportStatus {
-  if (!dpaeCredentials(env)) return { mode: "preparation", reason: "Envoi par l'API de l'URSSAF pas encore relié : ALTAIR prépare la déclaration, vous la déposez en ligne." };
-  return { mode: "test", reason: "API de l'URSSAF reliée en mode test : une DPAE de test est contrôlée par l'URSSAF mais n'enregistre aucune embauche. La déclaration réelle se dépose encore en ligne." };
+  if (!dpaeCredentials(env)) return { mode: "preparation", reason: "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants de l'abonné urssaf.fr à poser)." };
+  const test = env.DPAE_URSSAF_TEST === "oui";
+  return { mode: "api", test, reason: test
+    ? "API de l'URSSAF reliée en mode ESSAI : la DPAE est contrôlée par l'URSSAF mais aucune embauche n'est enregistrée."
+    : "API de l'URSSAF reliée : la DPAE part directement à l'URSSAF et l'accusé de réception se range seul dans le dossier du salarié." };
 }
 
 export class DpaeApiError extends Error {
@@ -131,3 +132,26 @@ export async function downloadReturn(token: string, url: string, fetchFn: Fetch 
   if (!r.ok) throw new DpaeApiError(`Téléchargement du retour impossible (code ${r.status}).`, r.status);
   return new Uint8Array(await r.arrayBuffer());
 }
+
+/**
+ * Accusé de réception de la DPAE (retour 41, format 120) : codes retour Error1 (traitement du message, 00 = correct) et
+ * Error2 (données, 0 = correct, 99 = enregistrée avec une erreur sur un champ facultatif, 98 = doublon), et référence du dossier.
+ * Lecture tolérante (balises XML ou zones R_… du format texte) : forme exacte à confirmer sur le premier accusé réel.
+ */
+export function parseDpaeAr(text: string): { error1: string | null; error2: string | null; reference: string | null; registered: boolean } {
+  const v = (re: RegExp) => text.match(re)?.[1]?.trim() || null;
+  const error1 = v(/<(?:\w+:)?FR_Contract\.Error1\.Text>\s*([^<]*)</) ?? v(/C_RET_AR_LOT\s*[=:]\s*"?(\w+)/);
+  const error2 = v(/<(?:\w+:)?FR_Contract\.Error2\.Text>\s*([^<]*)</) ?? v(/C_RETOUR_AR\s*[=:]\s*"?(\w+)/);
+  const reference = v(/<(?:\w+:)?[\w.]*(?:Reference|Dossier)[\w.]*>\s*([0-9A-Za-z/-]{4,40})\s*</) ?? v(/R_DOSSIER\s*[=:]\s*"?([0-9A-Za-z/-]{4,40})/);
+  const ok1 = error1 === null || /^0+$/.test(error1);
+  const ok2 = error2 !== null ? /^(0+|99)$/.test(error2) : !!reference;
+  return { error1, error2, reference, registered: ok1 && ok2 && (error2 !== null || !!reference) };
+}
+
+export const DPAE_ERROR_LABEL: Record<string, string> = {
+  "1": "SIRET invalide", "2": "code URSSAF invalide", "3": "code APE invalide", "5": "raison sociale invalide", "6": "adresse invalide", "7": "code postal invalide",
+  "8": "commune invalide", "31": "nom du salarié invalide", "32": "prénom invalide", "33": "date de naissance invalide", "34": "lieu de naissance invalide",
+  "35": "date ou heure d'embauche invalide", "38": "numéro de sécurité sociale invalide", "43": "sexe invalide", "44": "type de contrat invalide",
+  "46": "date de fin de CDD invalide", "47": "département de naissance invalide", "50": "code du service de santé au travail invalide",
+  "98": "DPAE déjà enregistrée (doublon)", "99": "enregistrée, avec une erreur sur une donnée facultative",
+};
