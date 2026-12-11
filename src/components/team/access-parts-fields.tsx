@@ -1,4 +1,4 @@
-import { ACCESS_PART_LABEL, OFFERED_PARTS, visibleParts, type AccessPart } from "@/lib/team/access-parts";
+import { ACCESS_PART_LABEL, OFFERED_PARTS, formParts, visibleParts, type AccessPart } from "@/lib/team/access-parts";
 import { appsForPart } from "@/lib/team/app-install";
 
 /**
@@ -7,7 +7,8 @@ import { appsForPart } from "@/lib/team/app-install";
  * installer à côté, envoyé aussi par e-mail). `hidden` : pages fermées pour l'organisation (packs), non proposées.
  * `origin` (adresse du site) affiche le lien complet, à copier ou à envoyer.
  */
-export function AccessPartsFields({ defaults = ["planning"], form, legend = "Modules donnés", origin = "", hidden }: { defaults?: readonly AccessPart[]; form?: string; legend?: string; origin?: string; hidden?: readonly string[] }) {
+export function AccessPartsFields({ defaults: given = ["planning"], form, legend = "Modules donnés", origin = "", hidden }: { defaults?: readonly AccessPart[]; form?: string; legend?: string; origin?: string; hidden?: readonly string[] }) {
+  const defaults = formParts(given);
   const parts = visibleParts(defaults, hidden ? (p) => hidden.includes(p) : undefined);
   const offered = parts.filter((p) => (OFFERED_PARTS as readonly AccessPart[]).includes(p));
   return (

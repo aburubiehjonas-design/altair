@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ROLE_PERMISSIONS, effectivePermissions, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
-import { OFFERED_PARTS, accessForParts, describeParts, isPlanningOnly, partsOfKind, partsOfMembership, visibleParts } from "@/lib/team/access-parts";
+import { OFFERED_PARTS, accessForParts, formParts, describeParts, isPlanningOnly, partsOfKind, partsOfMembership, visibleParts } from "@/lib/team/access-parts";
 import { appsForPart } from "@/lib/team/app-install";
 import { landingFor } from "@/lib/shell/navigation";
 import { taskCounters, type DailyGrid } from "@/lib/services/haccp-daily";
@@ -36,7 +36,7 @@ describe("Accès salarié par cases cumulables", () => {
     const p = effectivePermissions("rh", all.added, all.removed);
     for (const perm of [...ROLE_PERMISSIONS.rh, "self.view", "haccp.record", "cash.count"] as const) expect(p.has(perm)).toBe(true);
     expect(partsOfMembership({ role: "rh", permissionsAdded: all.added })).toEqual(["espace", "haccp", "rh"]);
-    expect(describeParts(["espace", "haccp", "rh"])).toBe("Espace salarié (ancien accès) + HACCP + RH et planning");
+    expect(describeParts(["espace", "haccp", "rh"])).toBe("Espace salarié + HACCP + RH et planning");
   });
 
   it("au moins une case ; rôles de responsable non concernés", () => {
@@ -90,7 +90,8 @@ describe("Accès salarié par modules exacts (v0.337)", () => {
 
   it("cases proposées : modules ouverts pour l'organisation, plus les cases déjà cochées ; ancien Espace salarié jamais proposé", () => {
     expect(visibleParts([])).toEqual(["planning", "haccp", "pointeuse", "commande", "marketing", "rh"]);
-    expect(visibleParts(["espace"])).toContain("espace");
+    expect(visibleParts(["espace"])).not.toContain("espace");
+    expect(formParts(["espace", "haccp"])).toEqual(["planning", "haccp"]);
     expect(visibleParts([], (p) => p === "/ma-carte")).not.toContain("marketing");
     expect(visibleParts(["marketing"], (p) => p === "/ma-carte")).toContain("marketing");
     expect(OFFERED_PARTS).not.toContain("espace");

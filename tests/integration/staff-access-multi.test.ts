@@ -65,7 +65,7 @@ describe("Accès salarié : plusieurs accès à la fois, plusieurs salariés d'u
 
   it("ouverture en groupe : chacun traité, refus expliqué sans bloquer les autres", async () => {
     const r = await grantEmployeeAccessBulk(A.ctx, [ids.cyd!, ids.dan!, "pas-un-id"], ["espace", "haccp"]);
-    expect(r.label).toBe("Espace salarié (ancien accès) + HACCP");
+    expect(r.label).toBe("Espace salarié + HACCP");
     expect(r.results).toHaveLength(2);
     const cyd = r.results.find((x) => x.employeeId === ids.cyd)!, dan = r.results.find((x) => x.employeeId === ids.dan)!;
     expect(cyd).toMatchObject({ ok: true, name: "Cyd Exemple" });

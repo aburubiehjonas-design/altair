@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.339.0] — 11/12/2026 — Accès salarié : ancienne case « Espace salarié » retirée
+
+### Modifié (Jonas, 11/12/2026 : « dans accès salarié fiche du salarié enlève Espace salarié (ancien accès) si il sert à rien »)
+- `visibleParts` n'affiche plus jamais la case `espace` ; `formParts` la présente comme « Mon planning » coché (tâches, caisse et pannes sont des modules masqués). Les droits d'un ancien accès ne changent qu'à l'enregistrement (K-412). Le service accepte toujours `espace` (anciens appels, tests).
+- Pas de migration.
+
 ## [0.338.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
 
 ### Ajouté (Jonas, 11/12/2026 : « je souhaite avoir le bouton seulement d'envoyer la DPAE, vu que j'ai l'API, et que la DPAE se met direct sur le dossier du salarié concerné »)
