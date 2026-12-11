@@ -2786,7 +2786,9 @@ export const coolingMethods = pgTable("cooling_methods", {
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
-  index("cooling_methods_est_idx").on(t.organizationId, t.establishmentId),
+  index("cooling_methods_org_idx").on(t.organizationId, t.establishmentId),
+  index("cooling_methods_est_idx").on(t.establishmentId),
+  index("cooling_methods_equipment_idx").on(t.equipmentId),
   check("cooling_methods_method_ck", sql`${t.method} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
   check("cooling_methods_target_ck", sql`${t.targetTemp} <= 10 AND ${t.targetTemp} >= -5`),
   check("cooling_methods_minutes_ck", sql`${t.maxMinutes} BETWEEN 10 AND 120`),
@@ -2810,7 +2812,8 @@ export const productTemperaturePoints = pgTable("product_temperature_points", {
   cancelReason: text("cancel_reason"),
   createdAt: createdAt(),
 }, (t) => [
-  index("product_temperature_points_pt_idx").on(t.organizationId, t.productTemperatureId, t.measuredAt),
+  index("product_temperature_points_org_idx").on(t.organizationId, t.productTemperatureId),
+  index("product_temperature_points_pt_idx").on(t.productTemperatureId, t.measuredAt),
   index("product_temperature_points_est_idx").on(t.establishmentId),
 ]);
 
@@ -2854,6 +2857,7 @@ export const productTemperatures = pgTable("product_temperatures", {
 }, (t) => [
   check("product_temperatures_cooling_method_ck", sql`${t.coolingMethod} IS NULL OR ${t.coolingMethod} IN ('cellule', 'bain_glace', 'paliers', 'autre')`),
   check("product_temperatures_quantity_ck", sql`${t.quantityKg} IS NULL OR ${t.quantityKg} > 0`),
+  index("product_temperatures_cooling_method_idx").on(t.coolingMethodId),
   index("product_temperatures_est_idx").on(t.organizationId, t.establishmentId, t.startAt),
   check("product_temperatures_kind_ck", sql`${t.kind} IN ('refroidissement', 'remise_en_temperature', 'coeur_chaud', 'coeur_froid')`),
   check("product_temperatures_status_ck", sql`${t.status} IN ('en_cours', 'termine')`),

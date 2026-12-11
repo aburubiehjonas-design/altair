@@ -1,5 +1,5 @@
 {
-  "id": "629802a6-54e9-4c50-8aed-3ae229bc1efd",
+  "id": "adb6e970-9f78-4138-9040-c4bdcb08bf01",
   "prevId": "f0f8a11a-16d6-45ab-8cf3-8cf6fbe987fc",
   "version": "7",
   "dialect": "postgresql",
@@ -7781,8 +7781,8 @@
         }
       },
       "indexes": {
-        "cooling_methods_est_idx": {
-          "name": "cooling_methods_est_idx",
+        "cooling_methods_org_idx": {
+          "name": "cooling_methods_org_idx",
           "columns": [
             {
               "expression": "organization_id",
@@ -7792,6 +7792,36 @@
             },
             {
               "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cooling_methods_est_idx": {
+          "name": "cooling_methods_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cooling_methods_equipment_idx": {
+          "name": "cooling_methods_equipment_idx",
+          "columns": [
+            {
+              "expression": "equipment_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -32824,8 +32854,8 @@
         }
       },
       "indexes": {
-        "product_temperature_points_pt_idx": {
-          "name": "product_temperature_points_pt_idx",
+        "product_temperature_points_org_idx": {
+          "name": "product_temperature_points_org_idx",
           "columns": [
             {
               "expression": "organization_id",
@@ -32833,6 +32863,21 @@
               "asc": true,
               "nulls": "last"
             },
+            {
+              "expression": "product_temperature_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_temperature_points_pt_idx": {
+          "name": "product_temperature_points_pt_idx",
+          "columns": [
             {
               "expression": "product_temperature_id",
               "isExpression": false,
@@ -33117,6 +33162,21 @@
         }
       },
       "indexes": {
+        "product_temperatures_cooling_method_idx": {
+          "name": "product_temperatures_cooling_method_idx",
+          "columns": [
+            {
+              "expression": "cooling_method_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "product_temperatures_est_idx": {
           "name": "product_temperatures_est_idx",
           "columns": [
