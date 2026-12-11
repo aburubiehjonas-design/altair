@@ -1,5 +1,5 @@
 {
-  "id": "fc18c84a-92b5-4967-944d-4e504f0fb5bc",
+  "id": "454d445c-30db-4c7b-abd7-a2320c60f8ee",
   "prevId": "f0f8a11a-16d6-45ab-8cf3-8cf6fbe987fc",
   "version": "7",
   "dialect": "postgresql",
@@ -12756,18 +12756,6 @@
           "notNull": true,
           "default": "ARRAY['repos_hebdo']::text[]"
         },
-        "planning_signature_auto": {
-          "name": "planning_signature_auto",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "planning_signature_auto_last": {
-          "name": "planning_signature_auto_last",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12824,12 +12812,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "establishments_signature_auto_ck": {
-          "name": "establishments_signature_auto_ck",
-          "value": "\"establishments\".\"planning_signature_auto\" IS NULL OR \"establishments\".\"planning_signature_auto\" IN ('semaine', 'mois')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.expense_entries": {
@@ -18466,6 +18449,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "prepared_by": {
+          "name": "prepared_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "cancelled_at": {
           "name": "cancelled_at",

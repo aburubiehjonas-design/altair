@@ -1,11 +1,20 @@
 # Journal des modifications
 
-## [0.319.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
+## [0.320.0] — 11/12/2026 — Export du mois : absences courantes en colonnes ; envoi automatique à signer
 
 ### Ajouté (Jonas, 11/12/2026 : « Export du mois pour la comptable dans les cases tout à droite rajouter les autres accident de travail, maladie… » et « dans Envoyer à signer avoir aussi une option qui envoie automatiquement chaque semaine ou une fois par mois »)
 - Export du mois (PDF et Excel) : colonnes fixes `ALWAYS_COUNTED` (R, CP, AM, AT, ATJ, MP, MAT, PAT, SS, AI), même à zéro, puis les autres codes présents ; légende complète ; règles de paie limitées aux codes du mois. Colonnes plus étroites (12 à 19 pt) et texte des cases réduit au besoin pour garder les jours lisibles.
 - Envoyer à signer : carte « Envoi automatique » (à la main, chaque semaine, une fois par mois). `establishments.planning_signature_auto` et `planning_signature_auto_last` ; étape de planificateur « planning à signer » (`runPlanningSignatureAuto`, dès 9 h Paris, au nom d'un responsable du planning, salariés « non envoyé » ou « à re-signer », une fois par période, organisations de démonstration exclues). La période déjà terminée au moment du réglage n'est pas envoyée d'office. Audit `planning.signature_auto`.
-- Migration `0184_signature_auto`. Test `planning-signature-auto`.
+- Migration `0185_signature_auto`. Test `planning-signature-auto`.
+
+## [0.319.0] — 11/12/2026 — HACCP : étiqueteuse DLC (produit, vérifier, imprimer), Brother en direct
+
+### Ajouté (Jonas, 11/12/2026 : « Étiqueteuse alimentaire DLC, DDM, préparateur : tout en 2 secondes. Sélectionnez votre produit, appuyez, c'est imprimé […] Une Brother pro »)
+- **Étiquettes DLC de retour dans le HACCP** (retirées des menus en v0.197, pages gardées) : tuile « Étiquettes DLC » sur l'accueil HACCP (ordinateur, tablette, téléphone), entrées « Étiquettes DLC » et « Durées de conservation » dans Registres et réglages.
+- **Écran en tuiles** (`/haccp/etiquettes`) : Préparations (fiches techniques), Produits entamés (base produit), Plat témoin ; recherche ; produits imprimés récemment sur l'appareil en premier ; pastille J+n ou « Durée à indiquer ». Un toucher ouvre « Vérifier et imprimer » : DLC en gros (jour de la semaine), préparateur, allergènes et traces, nombre d'étiquettes, format ; dates, DLC d'origine, lot fournisseur et quantité repliés dans « Plus d'options ». « Autre produit / plat » pour ce qui n'est pas dans la base.
+- **Préparateur** : `kitchen_labels.prepared_by` (migration `0184_etiquettes_preparateur`), imprimé « Préparé par Max F. » (aussi sur la petite 62 × 29). Salariés actifs de l'établissement, ceux du planning du jour en premier (`labelPreparers`), le dernier choisi mémorisé sur l'appareil ; sur la tablette HACCP partagée, le préparateur est obligatoire (sinon « Tablette HACCP » serait imprimé).
+- **Impression directe Brother** (réglage « Imprimante de cet appareil », gardé dans le navigateur) : « Brother en direct » ouvre l'application gratuite Brother Smooth Print (`brotherwebprint://print`, `src/lib/haccp/brother.ts`) qui télécharge le PDF par un lien signé de 10 minutes (`src/lib/haccp/print-link.ts`, route `/api/haccp/etiquettes/brother/<jeton>/etiquette.pdf`, organisation et étiquettes fixées par le jeton, étiquette annulée jamais servie). « Par le PDF » (défaut) garde l'AirPrint. Rouleau prédécoupé ou continu, format par défaut. Réimpressions par le même réglage. Registre des intégrations mis à jour (jamais essayé sur une vraie imprimante, K-394).
+- Tests `etiqueteuse-brother` (jeton, rouleaux, URL) et `etiquettes-repas` (préparateur, équipe du jour, jeton d'une autre organisation refusé).
 
 ## [0.318.0] — 11/12/2026 — Planning : repos hebdomadaire en favori et prérempli, repas sur place compris
 

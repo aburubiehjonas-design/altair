@@ -223,7 +223,7 @@ export const establishments = pgTable("establishments", {
   hourBank: boolean("hour_bank").notNull().default(false),
   /** Absences en favori au planning (v0.318) : glissées sur la grille comme un shift prédéfini. Par défaut : repos hebdomadaire. */
   planningFavoriteAbsences: text("planning_favorite_absences").array().notNull().default(sql`ARRAY['repos_hebdo']::text[]`),
-  /** Envoi automatique du planning à signer (v0.319) : « semaine » (chaque lundi, la semaine passée), « mois » (le 1er, le mois passé) ; vide = à la main. */
+  /** Envoi automatique du planning à signer (v0.320) : « semaine » (chaque lundi, la semaine passée), « mois » (le 1er, le mois passé) ; vide = à la main. */
   planningSignatureAuto: text("planning_signature_auto"),
   /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
   planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
@@ -6610,6 +6610,8 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   copies: smallint("copies").notNull().default(1),
   traceLabelId: uuid("trace_label_id").references(() => traceLabels.id, { onDelete: "set null" }),
   printedBy: uuid("printed_by").notNull().references(() => users.id),
+  /** Préparateur imprimé sur l'étiquette (v0.319) : choisi sur la tablette HACCP partagée ; vide = la personne connectée. */
+  preparedBy: text("prepared_by"),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),

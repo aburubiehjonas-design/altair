@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.319.0",
+    version: "0.320.0",
     date: "2026-12-11",
     title: "Export du mois : toutes les absences courantes ; planning envoyé à signer tout seul",
     highlights: [
       { text: "Export du mois pour la comptable : les colonnes de droite montrent toujours repos, congés payés, arrêt maladie, accident du travail, accident de trajet, maladie professionnelle, maternité, paternité, sans solde et absence injustifiée, même à zéro, puis les autres absences du mois.", href: "/planning/export-mois" },
       { text: "« Envoyer à signer » : choisissez un envoi automatique chaque semaine (le lundi à 9 h, la semaine passée) ou une fois par mois (le 1er à 9 h, le mois passé). Ceux qui ont déjà signé ne sont pas relancés.", href: "/planning/signatures" },
+    ],
+  },
+  {
+    version: "0.319.0",
+    date: "2026-12-11",
+    title: "HACCP : étiquettes DLC en deux gestes, imprimante Brother en direct",
+    highlights: [
+      { text: "Les étiquettes DLC reviennent dans le HACCP : touchez le produit (préparation, produit entamé ou plat témoin), vérifiez la DLC, le préparateur et les allergènes déjà remplis, puis Imprimer.", href: "/haccp/etiquettes" },
+      { text: "Le préparateur est imprimé sur l'étiquette : l'équipe du planning du jour est proposée en premier, et la tablette se souvient du dernier choisi." },
+      { text: "Avec une Brother QL-820NWB ou QL-1110NWB et l'application gratuite Brother Smooth Print, l'étiquette part en un geste (réglage « Imprimante » sur l'écran). Sinon, le PDF au format du rouleau s'imprime par AirPrint comme avant." },
     ],
   },
   {

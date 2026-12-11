@@ -118,7 +118,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "réservations des plateformes", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
     { name: "rappels de réservation", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
-    // Planning à signer (v0.319) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
+    // Planning à signer (v0.320) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
     { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
     { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.

@@ -282,7 +282,7 @@ export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: 
   return rows.map((r) => ({ ...r, label: periodLabel(r.period as SignPeriod, r.start, r.end ?? addDays(r.start, 6)) }));
 }
 
-/* ──────────────── Envoi automatique (v0.319, demande du porteur du 11/12) ──────────────── */
+/* ──────────────── Envoi automatique (v0.320, demande du porteur du 11/12) ──────────────── */
 
 export type SignatureAuto = SignPeriod | null;
 

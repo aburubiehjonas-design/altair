@@ -544,3 +544,9 @@
 - Contexte : Jonas veut le repos posé d'avance sur les jours indisponibles de la fiche salarié, puis rester libre de le déplacer ou le supprimer.
 - Décision : de vraies absences `repos_hebdo` posées à l'ouverture du planning, et une trace par salarié et par jour (`planning_rest_prefills`, pose ou ignore) pour ne jamais reposer un repos retiré. Rien avant la semaine en cours, ni dans un mois clos, ni sur un jour déjà occupé.
 - Écarté : un repos « virtuel » calculé à l'affichage (pas déplaçable, absent des exports) ; un remplissage à l'enregistrement des disponibilités (semaines futures sans fin, contrats à venir).
+
+## ADR-255 — Étiqueteuse : Brother Smooth Print plutôt qu'un pilote ou le Bluetooth du navigateur (v0.319, 11/12/2026)
+- Contexte : Jonas veut « sélectionnez votre produit, appuyez, c'est imprimé » sur une Brother pro, depuis la tablette HACCP (application web).
+- Décision : deux modes réglés par appareil. Par défaut le PDF au format du rouleau (AirPrint, service d'impression Android, pilote), qui marche partout. En option l'application gratuite Brother Smooth Print, ouverte par le schéma `brotherwebprint://print` avec le lien du PDF signé (10 min) : un seul geste, Wi-Fi ou Bluetooth, QL-820NWB / QL-1110NWB.
+- Écarté : Web Bluetooth (absent de Safari sur iPad, et les QL parlent en Bluetooth classique, pas BLE) ; b-PAC (Windows seulement) ; SDK mobile Brother (application native à publier) ; impression réseau brute port 9100 (impossible depuis un navigateur).
+
