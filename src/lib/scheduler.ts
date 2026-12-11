@@ -158,7 +158,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
     { name: "sorties de salariés", run: async () => { const ex = await runEmployeeExits(todayParis(now)); if (ex) info(`salariés sortis des effectifs (accès et code PIN retirés) : ${ex}`); } },
-    // DPAE envoyées par l'API (v0.331) : accusés de réception rangés seuls dans le dossier du salarié (lecture toutes les 10 minutes).
+    // DPAE envoyées par l'API (v0.337) : accusés de réception rangés seuls dans le dossier du salarié (lecture toutes les 10 minutes).
     { name: "accusés DPAE", run: async () => { const d = await runDpaeReceipts(now); if (d.filed) info(`accusés DPAE rangés : ${d.filed} sur ${d.checked}`); } },
     // Pointeuse : heures pointées de la veille reportées dans le planning (à partir de 6 h, établissements qui l'ont activé).
     { name: "report des pointages", run: async () => {

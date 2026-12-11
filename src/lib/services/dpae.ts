@@ -63,7 +63,7 @@ export interface DpaeOverview {
   receipt: { id: string; title: string; createdAt: Date } | null;
   /** Ce qui manque au fichier officiel (heure d'embauche à part : elle se saisit à côté du bouton). */
   xmlMissing: string[];
-  /** Dernier envoi par l'API (v0.331) : flux, accepté au dépôt, essai ou réel, résultat de l'accusé s'il est arrivé. */
+  /** Dernier envoi par l'API (v0.337) : flux, accepté au dépôt, essai ou réel, résultat de l'accusé s'il est arrivé. */
   lastSend: { at: Date; fluxId: string | null; accepted: boolean; test: boolean; result: "en_attente" | "enregistree" | "rejetee"; detail: string | null } | null;
 }
 
@@ -168,7 +168,7 @@ function xmlInputOf(em: Awaited<ReturnType<typeof loadEmployer>>["employer"], es
 }
 
 /**
- * « Envoyer la DPAE » (v0.331, demande de Jonas du 11/12/2026) : un clic confirmé envoie la déclaration à l'URSSAF par l'API
+ * « Envoyer la DPAE » (v0.337, demande de Jonas du 11/12/2026) : un clic confirmé envoie la déclaration à l'URSSAF par l'API
  * (indicateur 120, ou 1 si DPAE_URSSAF_TEST=oui), range la DPAE envoyée dans le dossier du salarié, puis l'accusé de
  * réception dès que l'URSSAF le remet (tout de suite si possible, sinon par le planificateur) : la DPAE passe alors à
  * « enregistrée » sans aucune autre action.
@@ -284,7 +284,7 @@ export async function collectDpaeReceipt(ctx: AccessContext, contractId: string,
 }
 
 /**
- * Planificateur (v0.331) : accusés de réception des DPAE envoyées ces 30 derniers jours et pas encore rangés.
+ * Planificateur (v0.337) : accusés de réception des DPAE envoyées ces 30 derniers jours et pas encore rangés.
  * Au plus une lecture toutes les 10 minutes. Agit au nom de la personne qui a envoyé la DPAE (droits du propriétaire,
  * limités à son organisation), comme les autres traitements automatiques.
  */

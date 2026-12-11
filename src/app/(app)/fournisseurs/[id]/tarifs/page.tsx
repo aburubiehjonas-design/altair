@@ -9,7 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PriceImportForm } from "./price-import-form";
 import { supplierAccounts } from "@/lib/services/platform-catalog";
-import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 
 export const metadata: Metadata = { title: "Tarifs fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -25,7 +25,7 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
   // Seuil de hausse de l'organisation (FIN-PURCH-004), réglable dans Achats › Réglages.
   const threshold = await priceListThreshold(s.ctx);
   // Fournisseur relié à la Base Achats (v0.238) : la mercuriale met à jour la base et tous les restaurants, sans doublon.
-  const base = isCentralPurchasing(s.user) && sup.platformSupplierId ? sup.platformSupplierId : null;
+  const base = BASE_ACHATS_ACTIVE && isCentralPurchasing(s.user) && sup.platformSupplierId ? sup.platformSupplierId : null;
   const acc = base ? await supplierAccounts(s.user.id, base) : { accounts: [], usedBy: [] };
   return (
     <>

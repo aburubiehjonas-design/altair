@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { FileDown, MessageSquare, Redo2, RotateCcw, Save, TrendingUp, Undo2 } from "lucide-react";
+import { Bold, Copy, FileDown, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Redo2, RotateCcw, Save, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
   ROUNDINGS, SEASONS, bumpAllPrices, parseEuroChange, cleanEdits, cssFont, cssFontName, isEdited, isPrice, itemText,
   type CardEdits, type CardItem, type Rounding,
 } from "@/lib/carte/rules";
 import { applyCardChat, CHAT_EXAMPLES, type ChatChoice } from "@/lib/carte/chat";
-import { allItems, cleanLayout, current, drawOps, isAddedId, type CardLayout } from "@/lib/carte/layout";
+import { ADDED_FROM, MAX_ADDED, MAX_SHAPES, SHAPE_FROM, allItems, cleanLayout, current, drawOps, isAddedId, styledFont, type CardLayout, type CardShape } from "@/lib/carte/layout";
 import { saveMenuCardAction } from "./actions";
 
 type Page = { n: number; w: number; h: number; rotate: number };
@@ -17,6 +17,16 @@ export type CardEditorProps = {
   fontStacks?: Record<string, string[]>;
 };
 type ChatLine = { who: "moi" | "altair"; text: string; choices?: ChatChoice[]; undo?: boolean };
+type Sel = { kind: "item" | "shape"; id: string } | null;
+type Drag = { sel: NonNullable<Sel>; x: number; y: number; scale: number; moved: boolean; base: CardLayout; wasSelected: boolean };
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/** Déplace un texte ou une forme de (ddx, ddy) points à partir de la mise en page `base` (éditeur libre, v0.335). */
+function moveIn(base: CardLayout, sel: NonNullable<Sel>, ddx: number, ddy: number): CardLayout {
+  if (sel.kind === "shape") return { ...base, shapes: (base.shapes ?? []).map((sh) => (sh.id === sel.id ? { ...sh, x: r2(sh.x + ddx), y: r2(sh.y + ddy) } : sh)) };
+  if (isAddedId(sel.id)) return { ...base, added: base.added.map((a) => (a.id === sel.id ? { ...a, x: r2(a.x + ddx), y: r2(a.y + ddy) } : a)) };
+  return { ...base, moves: { ...base.moves, [sel.id]: r2((base.moves[sel.id] ?? 0) + ddy) }, dx: { ...(base.dx ?? {}), [sel.id]: r2((base.dx?.[sel.id] ?? 0) + ddx) } };
+}
 
 const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
@@ -42,6 +52,12 @@ export function CardEditor(p: CardEditorProps) {
   const [rounding, setRounding] = useState<Rounding>("0.1");
   const [msg, setMsg] = useState<{ tone: "success" | "danger" | "info"; text: string } | null>(null);
   const [saving, start] = useTransition();
+  // Éditeur libre (v0.335) : zoom, élément sélectionné, déplacement à la souris ou au doigt.
+  const [zoom, setZoom] = useState(1);
+  const [sel, setSel] = useState<Sel>(null);
+  const drag = useRef<Drag | null>(null);
+  const pageEls = useRef(new Map<number, HTMLDivElement>());
+  const zoomBox = useRef<HTMLDivElement>(null);
   const snap = (e: CardEdits, l: CardLayout) => JSON.stringify({ e: cleanEdits(p.items, e), l: cleanLayout(p.items, l) });
   const saved = useRef(JSON.stringify({ c: snap(p.edits, p.layout), t: p.title, s: p.season }));
   const dirty = JSON.stringify({ c: snap(edits, layout), t: title, s: season }) !== saved.current;
@@ -95,8 +111,111 @@ export function CardEditor(p: CardEditorProps) {
     setEdits(next.edits); setLayout(next.layout); setFuture((f) => f.slice(0, -1));
     setActive(null);
   };
-  const keys = useRef({ undo, redo });
-  keys.current = { undo, redo };
+  const nudge = (ddx: number, ddy: number) => {
+    if (!sel || !p.canManage || active) return false;
+    remember(); setLayout((l) => moveIn(l, sel, ddx, ddy)); return true;
+  };
+  const keys = useRef({ undo, redo, nudge, deselect: () => setSel(null) });
+  keys.current = { undo, redo, nudge, deselect: () => setSel(null) };
+
+  /* ───── Éditeur libre (v0.335) ───── */
+  const selItem = sel?.kind === "item" ? every.find((i) => i.id === sel.id) ?? null : null;
+  const selShape = sel?.kind === "shape" ? (layout.shapes ?? []).find((x) => x.id === sel.id) ?? null : null;
+  const startDrag = (e: React.PointerEvent, target: NonNullable<Sel>, page: number) => {
+    if (!p.canManage || active || e.button !== 0) return;
+    const el = pageEls.current.get(page);
+    const pg = p.pages.find((x) => x.n === page);
+    if (!el || !pg) return;
+    const wasSelected = sel?.kind === target.kind && sel.id === target.id;
+    setSel(target);
+    // Au doigt, seul un élément déjà sélectionné se déplace (sinon le doigt fait défiler la page).
+    if (e.pointerType !== "mouse" && !wasSelected) return;
+    drag.current = { sel: target, x: e.clientX, y: e.clientY, scale: pg.w / el.getBoundingClientRect().width, moved: false, base: layout, wasSelected };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const px = e.clientX - d.x, py = e.clientY - d.y;
+    if (!d.moved && Math.hypot(px, py) < 4) return;
+    if (!d.moved) { d.moved = true; remember(); }
+    setLayout(moveIn(d.base, d.sel, px * d.scale, py * d.scale));
+  };
+  const endDrag = (it?: CardItem) => {
+    const d = drag.current;
+    drag.current = null;
+    // Clic sans déplacement sur un texte déjà sélectionné : modifier son texte.
+    if (d && !d.moved && d.wasSelected && it) open(it);
+  };
+  const nextAddedId = (page: number) => `p${page}-${Math.max(ADDED_FROM - 1, ...layout.added.map((a) => Number(a.id.split("-")[1]))) + 1}`;
+  const addText = () => {
+    if (layout.added.length >= MAX_ADDED) { setMsg({ tone: "danger", text: `${MAX_ADDED} textes ajoutés au plus.` }); return; }
+    const page = (selItem ?? selShape)?.page ?? p.pages[0]?.n ?? 1;
+    const pg = p.pages.find((x) => x.n === page)!;
+    const model = selItem;
+    const size = model ? (opById.get(model.id)?.size ?? model.size) : 14;
+    const it: CardItem = { id: nextAddedId(page), page, x: r2(pg.w * 0.3), y: r2(pg.h * 0.5), w: r2(pg.w * 0.4), size, font: model ? styledFont(model, layout) : { serif: false, bold: false, italic: false },
+      color: model ? layout.style?.[model.id]?.color ?? model.color : "#000000", bg: model?.bg ?? "#ffffff", text: "Nouveau texte" };
+    remember();
+    setLayout((l) => ({ ...l, added: [...l.added, it] }));
+    setSel({ kind: "item", id: it.id }); setActive(it.id); setDraft(it.text);
+  };
+  const addShape = (kind: CardShape["kind"]) => {
+    const shapes = layout.shapes ?? [];
+    if (shapes.length >= MAX_SHAPES) { setMsg({ tone: "danger", text: `${MAX_SHAPES} formes au plus.` }); return; }
+    const page = (selItem ?? selShape)?.page ?? p.pages[0]?.n ?? 1;
+    const pg = p.pages.find((x) => x.n === page)!;
+    const n = Math.max(SHAPE_FROM - 1, ...shapes.map((x) => Number(x.id.split("-")[1]))) + 1;
+    const sh: CardShape = kind === "trait"
+      ? { id: `s${page}-${n}`, page, kind, x: r2(pg.w * 0.25), y: r2(pg.h * 0.5), w: r2(pg.w * 0.5), h: 1, color: "#000000" }
+      : { id: `s${page}-${n}`, page, kind, x: r2(pg.w * 0.35), y: r2(pg.h * 0.45), w: r2(pg.w * 0.3), h: r2(pg.h * 0.06), color: "#ffffff" };
+    remember();
+    setLayout((l) => ({ ...l, shapes: [...(l.shapes ?? []), sh] }));
+    setSel({ kind: "shape", id: sh.id });
+  };
+  const setShape = (id: string, patch: Partial<CardShape>) => { remember(); setLayout((l) => ({ ...l, shapes: (l.shapes ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) })); };
+  const setStyle = (it: CardItem, patch: { size?: number; color?: string; bold?: boolean; italic?: boolean }) => {
+    remember();
+    if (isAddedId(it.id)) {
+      setLayout((l) => ({ ...l, added: l.added.map((a) => (a.id === it.id ? { ...a, ...(patch.size ? { size: patch.size } : {}), ...(patch.color ? { color: patch.color } : {}),
+        font: { ...a.font, ...(patch.bold !== undefined ? { bold: patch.bold } : {}), ...(patch.italic !== undefined ? { italic: patch.italic } : {}) } } : a)) }));
+    } else setLayout((l) => ({ ...l, style: { ...(l.style ?? {}), [it.id]: { ...(l.style?.[it.id] ?? {}), ...patch } } }));
+  };
+  const removeSel = () => {
+    if (!sel) return;
+    remember();
+    if (sel.kind === "shape") setLayout((l) => ({ ...l, shapes: (l.shapes ?? []).filter((x) => x.id !== sel.id) }));
+    else if (isAddedId(sel.id)) setLayout((l) => ({ ...l, added: l.added.filter((a) => a.id !== sel.id) }));
+    else setEdits((e) => ({ ...e, [sel.id]: "" }));
+    setSel(null);
+  };
+  const duplicateSel = () => {
+    if (selShape) {
+      const shapes = layout.shapes ?? [];
+      if (shapes.length >= MAX_SHAPES) return;
+      const n = Math.max(SHAPE_FROM - 1, ...shapes.map((x) => Number(x.id.split("-")[1]))) + 1;
+      const c = { ...selShape, id: `s${selShape.page}-${n}`, y: r2(selShape.y + Math.max(selShape.h, 6) + 4) };
+      remember(); setLayout((l) => ({ ...l, shapes: [...(l.shapes ?? []), c] })); setSel({ kind: "shape", id: c.id });
+    } else if (selItem) {
+      if (layout.added.length >= MAX_ADDED) return;
+      const op = opById.get(selItem.id);
+      const cur = current(selItem, edits, layout);
+      const c: CardItem = { ...selItem, id: nextAddedId(selItem.page), x: op?.x ?? cur.x, y: r2(cur.y + (op?.size ?? selItem.size) * 1.4), size: op?.size ?? selItem.size,
+        font: styledFont(selItem, layout), color: op?.color ?? selItem.color, text: cur.text, align: undefined, room: undefined };
+      remember(); setLayout((l) => ({ ...l, added: [...l.added, c] })); setSel({ kind: "item", id: c.id });
+    }
+  };
+  const restoreSel = () => {
+    if (!selItem || isAddedId(selItem.id)) return;
+    const id = selItem.id;
+    remember();
+    setEdits((e) => { const n = { ...e }; delete n[id]; return n; });
+    setLayout((l) => {
+      const moves = { ...l.moves }, dx = { ...(l.dx ?? {}) }, style = { ...(l.style ?? {}) };
+      delete moves[id]; delete dx[id]; delete style[id];
+      return { ...l, moves, dx, style };
+    });
+  };
   useEffect(() => {
     if (!p.canManage) return;
     // Ctrl+Z / Cmd+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit (hors champ de saisie, qui garde son propre retour arrière).
@@ -107,9 +226,31 @@ export function CardEditor(p: CardEditorProps) {
       if (k === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo(); }
       else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); keys.current.redo(); }
     };
+    // Flèches : déplacer l'élément sélectionné d'un point (dix avec Maj) ; Échap : le désélectionner.
+    const onArrow = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || el?.closest("input, textarea, select, [contenteditable]")) return;
+      const step = e.shiftKey ? 10 : 1;
+      const d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
+      if (d && keys.current.nudge(d[0], d[1])) e.preventDefault();
+      if (e.key === "Escape") keys.current.deselect();
+    };
+    window.addEventListener("keydown", onArrow);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keydown", onArrow); };
   }, [p.canManage]);
+  useEffect(() => {
+    // Ctrl + molette (ou pincement sur un pavé tactile) : zoom de la carte.
+    const el = zoomBox.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((z) => Math.min(3, Math.max(0.5, Math.round((z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)) * 100) / 100)));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
   const faces = useMemo(() => [...new Set(Object.values(p.fontStacks ?? {}).flat())].map((ref) =>
     `@font-face{font-family:"${cssFontName(ref)}";src:url("/ma-carte/${p.id}/police?ref=${encodeURIComponent(ref)}") format("truetype");font-weight:100 900;font-style:normal italic;font-display:swap}`).join(""), [p.fontStacks, p.id]);
   const send = (text: string) => {
@@ -159,22 +300,46 @@ export function CardEditor(p: CardEditorProps) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="space-y-4" data-card-pages>
+      <div className="min-w-0 space-y-3">
         {faces && <style>{faces}</style>}
-        {p.canManage && (
-          <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-canvas/95 py-1 backdrop-blur" data-card-history>
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-canvas/95 py-1 backdrop-blur" data-card-history>
+          {p.canManage && <>
             <button type="button" className={small} onClick={undo} disabled={!history.length} title="Annuler (Ctrl+Z)" data-card-undo-bar><Undo2 className="size-4" aria-hidden />Annuler</button>
             <button type="button" className={small} onClick={redo} disabled={!future.length} title="Rétablir (Ctrl+Y)" data-card-redo><Redo2 className="size-4" aria-hidden />Rétablir</button>
-            <p className="text-sm text-muted">Cliquez sur un texte de la carte pour le changer. Entrée pour valider, Échap pour annuler.</p>
+            <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+            <button type="button" className={small} onClick={addText} data-card-add="texte"><Type className="size-4" aria-hidden />Texte</button>
+            <button type="button" className={small} onClick={() => addShape("trait")} data-card-add="trait"><Minus className="size-4" aria-hidden />Trait</button>
+            <button type="button" className={small} onClick={() => addShape("rect")} data-card-add="rect" title="Rectangle plein, par exemple pour cacher une partie de la carte"><Square className="size-4" aria-hidden />Rectangle</button>
+            <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+          </>}
+          <div className="flex items-center gap-1" role="group" aria-label="Zoom" data-card-zoom-bar>
+            <button type="button" className={small} aria-label="Zoom arrière" onClick={() => setZoom((z) => ZOOMS.slice().reverse().find((v) => v < z - 0.01) ?? 0.5)} disabled={zoom <= 0.5}><ZoomOut className="size-4" aria-hidden /></button>
+            <span className="w-14 text-center text-sm font-semibold tabular-nums" data-card-zoom>{Math.round(zoom * 100)} %</span>
+            <button type="button" className={small} aria-label="Zoom avant" onClick={() => setZoom((z) => ZOOMS.find((v) => v > z + 0.01) ?? 3)} disabled={zoom >= 3}><ZoomIn className="size-4" aria-hidden /></button>
+            <button type="button" className={small} onClick={() => setZoom(1)} disabled={zoom === 1} title="Toute la largeur"><Maximize2 className="size-4" aria-hidden />Ajuster</button>
           </div>
-        )}
+          {p.canManage && <p className="w-full text-xs text-muted">Cliquez sur un texte pour le choisir, glissez-le pour le déplacer (flèches du clavier : au point près), cliquez encore pour changer le texte. Ctrl + molette : zoom.</p>}
+        </div>
+        <div ref={zoomBox} className="max-h-[calc(100vh-9rem)] overflow-auto rounded-md" data-card-scroll onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+          <div className="space-y-4" style={{ width: `${zoom * 100}%` }} data-card-pages>
         {p.pages.map((pg) => (
-          <div key={pg.n} className="relative w-full overflow-hidden rounded-md border border-border bg-white shadow-sm" style={{ containerType: "inline-size", aspectRatio: `${pg.w} / ${pg.h}` }} data-card-page={pg.n}>
+          <div key={pg.n} ref={(el) => { if (el) pageEls.current.set(pg.n, el); else pageEls.current.delete(pg.n); }}
+            className="relative w-full overflow-hidden rounded-md border border-border bg-white shadow-sm" style={{ containerType: "inline-size", aspectRatio: `${pg.w} / ${pg.h}` }} data-card-page={pg.n}
+            onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "IMG") setSel(null); }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/ma-carte/${p.id}/page/${pg.n}`} alt={`Page ${pg.n} de la carte d'origine`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
             {ops.masks.filter((m) => m.page === pg.n).map((m, k) => (
               <span key={`m${k}`} aria-hidden className="absolute" style={{ left: pct(m.x, pg.w), top: pct(m.y, pg.h), width: pct(m.w, pg.w), height: pct(m.h, pg.h), background: m.color }} />
             ))}
+            {ops.shapes.filter((x) => x.page === pg.n).map((x) => {
+              const on = sel?.kind === "shape" && sel.id === x.id;
+              return (
+                <div key={x.id} role={p.canManage ? "button" : undefined} aria-label={x.kind === "trait" ? "Trait" : "Rectangle"} data-card-shape={x.kind}
+                  onPointerDown={(e) => startDrag(e, { kind: "shape", id: x.id }, pg.n)} onPointerMove={onDrag} onPointerUp={() => endDrag()} onPointerCancel={() => { drag.current = null; }}
+                  className={`absolute ${p.canManage ? "cursor-move" : ""} ${on ? "outline outline-2 outline-offset-2 outline-accent" : p.canManage ? "hover:outline hover:outline-1 hover:outline-accent/60" : ""}`}
+                  style={{ left: pct(x.x, pg.w), top: pct(x.y, pg.h), width: pct(x.w, pg.w), height: `max(${pct(x.h, pg.h)}, 1px)`, background: x.color, touchAction: on ? "none" : undefined }} />
+              );
+            })}
             {ops.texts.filter((t) => t.page === pg.n).map((t) => (
               <span key={`t${t.id}`} aria-hidden data-card-drawn={t.state}
                 className={`pointer-events-none absolute whitespace-nowrap rounded-[2px] ${t.state === "added" ? "bg-success/15 ring-1 ring-success/50" : t.state === "edited" ? "bg-accent/10 ring-1 ring-accent/40" : ""}`}
@@ -186,32 +351,80 @@ export function CardEditor(p: CardEditorProps) {
               const cur = current(it, edits, layout);
               if (!cur.text.trim() && active !== it.id) return null;
               const op = opById.get(it.id);
-              const x = op?.x ?? it.x, y = op?.y ?? cur.y, size = op?.size ?? it.size, w = Math.max(op?.width ?? it.w, size);
+              const x = op?.x ?? cur.x, y = op?.y ?? cur.y, size = op?.size ?? it.size, w = Math.max(op?.width ?? it.w, size);
               const box = { x: x - size * 0.12, y: y - size * 0.92, w: w + size * 0.24, h: size * 1.18 };
               if (active === it.id) {
-                const iw = Math.max(box.w, it.size * 8);
+                const iw = Math.max(box.w, size * 8);
                 const left = Math.max(0, it.align === "right" ? box.x + box.w - iw : it.align === "center" ? box.x + box.w / 2 - iw / 2 : box.x);
+                const font = op?.font ?? styledFont(it, layout);
                 return (
                   <input key={it.id} autoFocus value={draft} maxLength={300} aria-label="Texte de la carte"
                     onChange={(e) => setDraft(e.target.value)} onBlur={commit}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { e.preventDefault(); setActive(null); } }}
                     className="absolute z-10 rounded-sm border-0 px-0 outline outline-2 outline-accent"
-                    style={{ left: pct(left, pg.w), top: pct(box.y, pg.h), width: pct(Math.min(iw, pg.w - left), pg.w), height: pct(box.h, pg.h), background: it.bg, color: it.color,
-                      ...cssFont(it.font, p.fontStacks), fontSize: cq(it.size, pg.w), lineHeight: 1, textAlign: it.align ?? "left" }} />
+                    style={{ left: pct(left, pg.w), top: pct(box.y, pg.h), width: pct(Math.min(iw, pg.w - left), pg.w), height: pct(box.h, pg.h), background: it.bg, color: op?.color ?? it.color,
+                      ...cssFont(font, p.fontStacks), fontSize: cq(size, pg.w), lineHeight: 1, textAlign: it.align ?? "left" }} />
                 );
               }
+              const on = sel?.kind === "item" && sel.id === it.id;
               return (
-                <button key={it.id} type="button" onClick={() => open(it)} disabled={!p.canManage} title={p.canManage ? "Modifier ce texte" : undefined} data-card-item={cur.text}
-                  className={`absolute block rounded-[2px] bg-transparent p-0 ${p.canManage ? "cursor-text hover:outline hover:outline-2 hover:outline-accent/60" : "cursor-default"}`}
-                  style={{ left: pct(box.x, pg.w), top: pct(box.y, pg.h), width: pct(box.w, pg.w), height: pct(box.h, pg.h) }} />
+                <button key={it.id} type="button" disabled={!p.canManage} title={p.canManage ? (on ? "Glisser pour déplacer, cliquer pour changer le texte" : "Choisir ce texte") : undefined} data-card-item={cur.text}
+                  onPointerDown={(e) => startDrag(e, { kind: "item", id: it.id }, pg.n)} onPointerMove={onDrag} onPointerUp={() => endDrag(it)} onPointerCancel={() => { drag.current = null; }}
+                  onDoubleClick={() => open(it)}
+                  className={`absolute block rounded-[2px] bg-transparent p-0 ${p.canManage ? (on ? "cursor-move outline outline-2 outline-offset-1 outline-accent" : "cursor-pointer hover:outline hover:outline-2 hover:outline-accent/60") : "cursor-default"}`}
+                  style={{ left: pct(box.x, pg.w), top: pct(box.y, pg.h), width: pct(box.w, pg.w), height: pct(box.h, pg.h), touchAction: on ? "none" : undefined }} />
               );
             })}
             {pg.rotate % 360 !== 0 && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-xs text-muted">Page tournée : ses textes ne sont pas modifiables.</p>}
           </div>
         ))}
+          </div>
+        </div>
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        {p.canManage && (selItem || selShape) && (
+          <div className="space-y-3 rounded-[var(--radius-card)] border border-accent/40 bg-surface p-4 shadow-xs" data-card-selected={sel?.kind}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-sm font-semibold"><Move className="size-4" aria-hidden />{selShape ? (selShape.kind === "trait" ? "Trait" : "Rectangle") : "Texte choisi"}</p>
+              <button type="button" className="text-xs font-semibold text-muted hover:text-fg" onClick={() => setSel(null)}>Fermer</button>
+            </div>
+            {selItem && (() => {
+              const op = opById.get(selItem.id);
+              const size = op?.size ?? selItem.size;
+              const font = op?.font ?? styledFont(selItem, layout);
+              const color = op?.color ?? layout.style?.[selItem.id]?.color ?? selItem.color;
+              const toggle = (on: boolean) => `${small} ${on ? "border-accent bg-accent-soft" : ""}`;
+              return <>
+                <p className="truncate text-sm" data-card-selected-text>« {current(selItem, edits, layout).text} »</p>
+                <button type="button" className={small} onClick={() => open(selItem)}><Type className="size-4" aria-hidden />Changer le texte</button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-muted">Taille</span>
+                  <button type="button" className={small} aria-label="Plus petit" onClick={() => setStyle(selItem, { size: Math.max(4, r2(size - 1)) })}><Minus className="size-4" aria-hidden /></button>
+                  <span className="w-12 text-center text-sm tabular-nums" data-card-size>{String(Math.round(size * 10) / 10).replace(".", ",")}</span>
+                  <button type="button" className={small} aria-label="Plus grand" onClick={() => setStyle(selItem, { size: Math.min(200, r2(size + 1)) })}><Plus className="size-4" aria-hidden /></button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" className={toggle(font.bold)} aria-pressed={font.bold} onClick={() => setStyle(selItem, { bold: !font.bold })}><Bold className="size-4" aria-hidden />Gras</button>
+                  <button type="button" className={toggle(font.italic)} aria-pressed={font.italic} onClick={() => setStyle(selItem, { italic: !font.italic })}><Italic className="size-4" aria-hidden />Italique</button>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-muted">Couleur<input type="color" value={color} onChange={(e) => setStyle(selItem, { color: e.target.value })} className="h-9 w-10 cursor-pointer rounded border border-border bg-surface" /></label>
+                </div>
+              </>;
+            })()}
+            {selShape && (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs text-muted">Largeur (pt)<Input type="number" min={1} max={2000} value={selShape.w} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) setShape(selShape.id, { w: v }); }} /></label>
+                <label className="text-xs text-muted">{selShape.kind === "trait" ? "Épaisseur (pt)" : "Hauteur (pt)"}<Input type="number" min={0.2} step={selShape.kind === "trait" ? 0.5 : 1} max={2000} value={selShape.h} onChange={(e) => { const v = Number(e.target.value); if (v >= 0.2) setShape(selShape.id, { h: v }); }} /></label>
+                <label className="col-span-2 inline-flex items-center gap-1.5 text-xs text-muted">Couleur<input type="color" value={selShape.color} onChange={(e) => setShape(selShape.id, { color: e.target.value })} className="h-9 w-10 cursor-pointer rounded border border-border bg-surface" /></label>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
+              <button type="button" className={small} onClick={duplicateSel}><Copy className="size-4" aria-hidden />Dupliquer</button>
+              {selItem && !isAddedId(selItem.id) && <button type="button" className={small} onClick={restoreSel}><RotateCcw className="size-4" aria-hidden />D&apos;origine</button>}
+              <button type="button" className={`${small} text-danger`} onClick={removeSel} data-card-remove><Trash2 className="size-4" aria-hidden />Supprimer</button>
+            </div>
+          </div>
+        )}
         {p.canManage && (
           <div className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface shadow-xs" data-card-chat>
             <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-3">

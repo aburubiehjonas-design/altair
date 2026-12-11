@@ -6,6 +6,8 @@ import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/signup";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -16,10 +18,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const existing = await currentSession();
   if (existing && !existing.tablet) redirect(suite ?? "/");
   // Lien « Créer un compte » montré seulement quand l'inscription est vraiment possible (jamais un lien vers « indisponible »).
-  const signupOpen = (await signupAvailability()).open;
+  // Application des stores (v0.333) : connexion seule ; l'inscription et le site se font dans le navigateur.
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const signupOpen = !storeApp && (await signupAvailability()).open;
   return (
-    <AuthShell brandTitle subtitle="Connectez-vous pour retrouver votre restaurant." footer={<>
-      <p className="mt-5 text-center text-sm lg:text-left"><Link href="/decouvrir" className="font-medium text-accent hover:underline">← Retour au site ALTAIR</Link></p>
+    <AuthShell brandTitle subtitle={storeApp ? `${storeApp.storeName} : connectez-vous avec votre compte ALTAIR.` : "Connectez-vous pour retrouver votre restaurant."} footer={<>
+      {!storeApp && <p className="mt-5 text-center text-sm lg:text-left"><Link href="/decouvrir" className="font-medium text-accent hover:underline">← Retour au site ALTAIR</Link></p>}
       {signupOpen && <p className="mt-3 text-center text-sm lg:text-left"><Link href="/inscription" className="font-medium text-accent hover:underline">Créer un compte pour mon restaurant</Link></p>}
       <p className="mt-4 text-center text-xs text-muted lg:text-left"><Link href="/cgu" className="hover:text-fg">Conditions d&apos;utilisation</Link> · <Link href="/confidentialite" className="hover:text-fg">Confidentialité</Link></p>
       <p className="mt-2 text-center text-xs text-muted lg:text-left">Connexion protégée : alerte à chaque connexion depuis un nouvel appareil.</p>

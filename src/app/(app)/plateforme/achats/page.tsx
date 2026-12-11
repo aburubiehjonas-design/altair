@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import Link from "next/link";
 import { listCatalog, listCatalogManagers, listCatalogSuppliers, platformPurchasingRole } from "@/lib/services/platform-catalog";
 import { PURCHASE_UNITS } from "@/lib/services/purchases";
@@ -56,7 +57,7 @@ function ItemFields({ item, prefix, families }: { item?: Item; prefix: string; f
 export default async function PlatformPurchasingPage({ searchParams }: { searchParams: Promise<{ q?: string; famille?: string; masques?: string; vue?: string; page?: string; modifier?: string; ouvrir?: string; compte?: string; icones?: string }> }) {
   const s = await requirePage();
   const role = await platformPurchasingRole(s.user.id);
-  if (!role) notFound();
+  if (!role || !BASE_ACHATS_ACTIVE) notFound();
   const sp = await searchParams;
   const [{ items, subscribers, restaurantsPerItem }, managers, base, chosenIcons] = await Promise.all([listCatalog(s.user.id), role === "admin" ? listCatalogManagers(s.user.id) : Promise.resolve([]), listCatalogSuppliers(s.user.id, undefined, sp.compte ?? null), listFamilyIcons()]);
   const vue = sp.vue === "fournisseurs" ? "fournisseurs" : "produits";

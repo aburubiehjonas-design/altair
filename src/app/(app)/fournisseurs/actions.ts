@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requirePage } from "@/lib/auth/session";
+import { requestMeta, requirePage } from "@/lib/auth/session";
+import { CustomerRefError, setSupplierCustomerRefs } from "@/lib/services/supplier-customer-refs";
 import type { FormState } from "@/components/ui/action-form";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue, type CataloguePreview, type CatalogueImportResult } from "@/lib/services/supplier-import";
@@ -87,3 +88,19 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
   } catch (e) { return importError(e); }
 }
 
+
+/** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.336 : le restaurant les gère lui-même). */
+export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  const supplierId = String(f.get("supplierId") ?? "");
+  const refs = f.getAll("establishmentId").map(String).map((establishmentId) => ({ establishmentId, customerRef: String(f.get(`ref-${establishmentId}`) ?? "") }));
+  try {
+    const r = await setSupplierCustomerRefs(s.ctx, supplierId, refs, { ip: (await requestMeta()).ip });
+    revalidatePath(`/fournisseurs/${supplierId}`);
+    return { status: "success", message: r.changed ? `${r.changed} numéro${r.changed > 1 ? "s" : ""} client enregistré${r.changed > 1 ? "s" : ""}.` : "Aucun changement." };
+  } catch (e) {
+    if (e instanceof CustomerRefError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[numeros-client]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+}

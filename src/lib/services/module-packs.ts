@@ -3,7 +3,6 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { writeAudit } from "./audit";
-import { seedOrganizationCatalog } from "./platform-catalog";
 
 export class ModulePacksError extends Error {}
 
@@ -21,8 +20,7 @@ export async function setModulePacks(ctx: AccessContext, packs: readonly string[
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select({ p: schema.organizations.modulePacks }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
     await tx.update(schema.organizations).set({ modulePacks: [...next] }).where(eq(schema.organizations.id, ctx.organizationId));
-    // Achats ajouté : produits de départ de la base Achats commune (v0.226).
-    if (next.includes("achats") && !normalizePacks(before?.p).includes("achats")) await seedOrganizationCatalog(tx, ctx.organizationId, ctx.userId);
+    // Achats ajouté (v0.336) : départ vide, le restaurant crée lui-même ses fournisseurs, produits et prix.
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "organization.module_packs", entityType: "organization", entityId: ctx.organizationId, before: { packs: normalizePacks(before?.p) }, after: { packs: next } });
     return next;
   });

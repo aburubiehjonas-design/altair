@@ -1,4 +1,3 @@
-import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +18,6 @@ const catLabel = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.la
 
 export default async function InventoryPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ import?: string }> }) {
   const s = await requirePage("stock.view");
-  const central = isCentralPurchasing(s.user);
   const { id } = await params;
   const imported = (await searchParams).import === "1";
   const data = await getInventory(s.ctx, id);
@@ -67,7 +65,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
             )}
             <p className="text-xs text-muted">Comptez de préférence à la fermeture, avant les livraisons du lendemain. Le stock théorique = dernier inventaire validé + achats − pertes ; « attendu selon les ventes » retire en plus ce que les ventes de caisse ont consommé d&apos;après les fiches (estimation, produits associés à une fiche seulement).</p>
           </div>
-          {!rows.length ? <EmptyState title="Aucun produit à compter" action={central ? <Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link> : undefined}>{central ? <>Créez vos produits (ou saisissez une facture d&apos;achat) pour pouvoir les compter.</> : "Les produits de votre compte apparaîtront ici dès qu'ils seront ajoutés par ALTAIR."}</EmptyState> : <CountForm id={inv.id} rows={rows} />}
+          {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou déposez la mercuriale d&apos;un fournisseur) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} />}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">Supprimer ce brouillon</Button>

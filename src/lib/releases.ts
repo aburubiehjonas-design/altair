@@ -17,13 +17,77 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.331.0",
+    version: "0.337.0",
     date: "2026-12-11",
     title: "DPAE : un seul bouton, envoyée directement à l'URSSAF",
     highlights: [
       { text: "Fiche salarié › Contrats : un seul bouton « Envoyer la DPAE ». ALTAIR envoie la déclaration à l'URSSAF par l'API, après une confirmation." },
       { text: "La DPAE envoyée se range toute seule dans le dossier du salarié, puis l'accusé de réception dès que l'URSSAF le remet. La DPAE passe alors à « enregistrée », sans rien d'autre à faire." },
       { text: "Avant l'envoi, ALTAIR vérifie les mêmes règles que l'URSSAF et dit ce qu'il manque. Deux champs s'ajoutent aux mentions employeur : le code URSSAF et le code du service de santé au travail.", href: "/equipe/employeur" },
+    ],
+  },
+  {
+    version: "0.336.0",
+    date: "2026-12-11",
+    title: "Achats : chaque restaurant gère tout lui-même",
+    highlights: [
+      { text: "Fournisseurs, mercuriales, historique des prix, meilleur prix et fiches produit sont de retour dans votre compte : vous les créez et les modifiez vous-même.", href: "/achats/mercuriales" },
+      { text: "Nouveau produit et nouveau fournisseur directement depuis Mercuriales ; vos seuils d'alerte de prix dans Achats › Réglages.", href: "/stocks/produits/nouveau" },
+      { text: "Vos numéros client se saisissent sur la fiche de chaque fournisseur, un par établissement ; le bon de commande imprime celui de l'établissement qui commande.", href: "/fournisseurs" },
+      { text: "Un nouveau restaurant démarre sans aucune liste imposée. L'équipe ALTAIR ne modifie plus vos achats : elle peut seulement les consulter." },
+    ],
+  },
+  {
+    version: "0.335.0",
+    date: "2026-12-11",
+    title: "Ma carte : modifiez votre carte librement",
+    highlights: [
+      { text: "Zoomez sur la carte (boutons ou Ctrl + molette) pour travailler les détails.", href: "/ma-carte" },
+      { text: "Cliquez sur un texte pour le choisir, puis glissez-le où vous voulez. Les flèches du clavier le déplacent au point près, un second clic change le texte.", href: "/ma-carte" },
+      { text: "Pour le texte choisi : taille, gras, italique, couleur, dupliquer, remettre d'origine ou supprimer.", href: "/ma-carte" },
+      { text: "Ajoutez un texte, un trait ou un rectangle (par exemple pour cacher une partie de la carte). Tout se retrouve dans le PDF à imprimer.", href: "/ma-carte" },
+    ],
+  },
+  {
+    version: "0.334.0",
+    date: "2026-12-11",
+    title: "Cinq applications pour les stores, une par module",
+    highlights: [
+      { text: "ALTAIR - HACCP, ALTAIR - PLANNING, ALTAIR - MARKETING, ALTAIR - POINTEUSE et ALTAIR - COMMANDE sont prêtes à être publiées sur Google Play et l'App Store (publication à venir)." },
+      { text: "Chaque application ne montre que son module : une page d'un autre module explique où la trouver et ramène au module." },
+      { text: "Gérants de plusieurs restaurants : un bouton « Restaurant » en haut de l'application pour passer de l'un à l'autre avec un seul compte, le choix est retenu." },
+      { text: "Sans connexion internet, l'application affiche un écran clair et repart seule dès que le réseau revient." },
+    ],
+  },
+  {
+    version: "0.333.0",
+    date: "2026-12-11",
+    title: "RH : feuille de présence mois par mois, avec la preuve des signatures",
+    highlights: [
+      { text: "Nouvel onglet RH › Feuille de présence : pour chaque salarié, ce qui était prévu au planning, l'heure d'arrivée et de départ pointée, les heures réalisées et la preuve de présence.", href: "/rh/presence" },
+      { text: "Vue Mois, Semaine ou Jour : cliquez sur un jour ou une semaine du mois pour voir le détail. En vue Jour, la photo et la signature tracées sur la borne au pointage (gardées 31 jours).", href: "/rh/presence" },
+      { text: "La signature du planning par le salarié (semaine ou mois) s'affiche avec sa date et l'image de la signature. Un point rouge signale un jour prévu sans aucun pointage." },
+      { text: "Bouton « PDF pour un contrôle » : la feuille de présence de la période, une page par salarié en vue mois, à remettre à un contrôleur URSSAF." },
+    ],
+  },
+  {
+    version: "0.332.0",
+    date: "2026-12-11",
+    title: "Compte ALTAIR : tout voir, module par module",
+    highlights: [
+      { text: "Le compte ALTAIR n'a plus de planning, de « Nouveau salarié » ni aucune page de restaurant à lui : il contrôle tous les comptes clients.", href: "/plateforme" },
+      { text: "HACCP : une vue d'ensemble de tous les établissements (relevés, nettoyages, réceptions et actions ouvertes des 7 derniers jours), tous les relevés de température et toutes les actions correctives.", href: "/plateforme/haccp" },
+      { text: "RH & Planning : les plannings de la semaine de chaque restaurant, tous les salariés avec leur contrat, les pointages du jour.", href: "/plateforme/plannings" },
+      { text: "Marketing : cartes, affiches, avis (note moyenne, sans réponse) et posts Google de chaque établissement, et la liste de tous les avis.", href: "/plateforme/marketing" },
+      { text: "Chaque page se filtre par client ou par établissement. Tout est en lecture : pour agir, « Se connecter » sur le compte du client. Un membre de l'équipe ALTAIR ne voit que ses modules et ses restaurants." },
+    ],
+  },
+  {
+    version: "0.331.0",
+    date: "2026-12-11",
+    title: "Planning : petite coche verte sur les shifts validés",
+    highlights: [
+      { text: "Quand vous validez un shift, une minuscule pastille verte avec une coche apparaît sur sa carte (semaine) et sur sa barre (vue Jour). La couleur du shift ne change pas.", href: "/planning" },
     ],
   },
   {

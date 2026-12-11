@@ -1,3 +1,4 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,6 +37,7 @@ function Sparkline({ points }: { points: { unitPriceHt: string }[] }) {
 export default async function ItemPricePage({ params }: { params: Promise<{ itemId: string }> }) {
   const s = await requirePage("purchases.view");
   const { itemId } = await params;
+  const central = isCentralPurchasing(s.user);
   const h = await priceHistory(s.ctx, itemId);
   if (!h) notFound();
   const pts = h.points;
@@ -49,7 +51,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   return (
     <>
       <PageHeader eyebrow="Historique des prix" title={`${h.item.name} (${h.item.unit})`} description="Chaque point est une ligne de facture d'achat non annulée (avoirs exclus)."
-        actions={<Link href="/achats/prix" className="text-sm text-muted hover:text-fg">← Tous les articles</Link>} />
+        actions={<div className="flex items-center gap-3"><Link href={`/stocks/produits/${itemId}`} className="text-sm text-muted hover:text-fg">Fiche produit</Link><Link href="/achats/prix" className="text-sm text-muted hover:text-fg">← Tous les articles</Link></div>} />
       <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardTitle hint={`Fenêtre ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} % (réglage de l'organisation)`}>Hausse et impact annuel</CardTitle>
@@ -137,7 +139,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <tr key={`${p.invoiceId}-${i}`}>
                     <td className="num">{day(p.date)}</td>
                     <td>{p.supplier}<p className="text-xs text-muted">{p.establishment}</p></td>
-                    <td>{p.source === "pennylane" ? <span>n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span></span> : <Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link>}</td>
+                    <td>{p.source === "pennylane" ? <span>n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span></span> : central ? <Link href={`/achats/factures/${p.invoiceId}`} className="hover:text-accent">n° {p.invoiceNumber}</Link> : <span>n° {p.invoiceNumber}</span>}</td>
                     <td className="num text-right">{formatUnitPrice(p.unitPriceHt)}</td>
                     <td className="text-right"><ChangeBadge pct={p.changePct} thresholdPct={threshold} /></td>
                   </tr>

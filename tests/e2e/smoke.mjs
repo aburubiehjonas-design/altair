@@ -735,7 +735,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.locator("[data-shift-popover]").getByRole("link", { name: "Plus d'options" }).click();
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
-  await row.getByText("✓").waitFor();
+  await row.locator("[data-shift-validated-mark]").first().waitFor();
   await p.locator("[data-stats-toggle]").click();
   await p.getByRole("link", { name: "Heures et budget par salarié" }).click();
   await p.fill("#bu-sales", "12 000");
@@ -1335,15 +1335,15 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/receptions");
   await p.locator("[data-status-tabs]").getByRole("link", { name: /À recevoir/ }).waitFor();
   await shot(p, "18e-receptions-tablette");
-  // Fournisseurs, mercuriales et meilleur prix : réservés à l'administration ALTAIR (v0.233), absents pour un compte client.
+  // v0.336 : chaque restaurant gère lui-même fournisseurs, mercuriales et meilleur prix (plus de centrale d'achat ALTAIR).
   await setCentralPurchasing(false);
   try {
-    for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif"]) {
+    for (const path of ["/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/comparatif", "/achats/reglages", "/stocks/produits/nouveau"]) {
       await p.goto(BASE + path);
-      await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+      assert.equal(await p.getByRole("heading", { name: "Page introuvable" }).count(), 0, `${path} ouvert au restaurant`);
     }
     await p.goto(BASE + "/achats/accueil");
-    assert.equal(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"], a[href="/achats/comparatif"]').count(), 0, "centrale d'achat absente pour un compte client");
+    assert.ok(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"]').count() > 0, "mercuriales et fournisseurs proposés au restaurant");
   } finally { await setCentralPurchasing(true); }
   assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
   await p.goto(BASE + "/achats/demandes-de-prix");
@@ -2989,16 +2989,16 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Page « introuvable » (le statut peut rester 200 quand la page est envoyée en flux après l'écran de chargement).
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   assert.equal(await p.getByText("Administration ALTAIR").count(), 0);
-  // Base Achats commune (v0.226) : réservée aussi au super-administrateur et au responsable des achats.
+  // Base Achats commune retirée (v0.336) : introuvable pour tous.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.233 : un compte client n'ouvre ni Fournisseurs ni Mercuriales.
+  // v0.336 : le restaurant gère lui-même Fournisseurs et Mercuriales.
   await p.goto(BASE + "/fournisseurs");
-  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
-  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
-  // v0.235 : un restaurant n'a que la base (commander, commandes, réceptions, demandes d'avoir, inventaires, fiches, tablettes).
-  for (const path of ["/stocks", "/stocks/pertes", "/achats/reglages"]) {
+  await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
+  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.336).
+  for (const path of ["/stocks", "/stocks/pertes"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
@@ -3009,7 +3009,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/achats/catalogue");
   const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
   await restoNav.getByRole("link", { name: "Demandes d'avoir" }).waitFor();
-  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs", "Réglages"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
+  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
   await p.goto(BASE + "/");

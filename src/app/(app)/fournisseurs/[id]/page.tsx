@@ -8,7 +8,9 @@ import { getSupplier, listInvoices } from "@/lib/services/purchases";
 import { listEstablishments } from "@/lib/services/structure";
 import { listOffers } from "@/lib/services/supplier-offers";
 import { Money, comparisonBase, formatEUR, formatQuantity, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
-import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Card, CardTitle, EmptyState, Input, Label, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { supplierCustomerRefs } from "@/lib/services/supplier-customer-refs";
+import { saveCustomerRefsAction } from "../actions";
 import { SupplierForm } from "../supplier-form";
 import { supplierRatings } from "@/lib/services/supplier-rating";
 import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
@@ -20,7 +22,7 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { SupplierLogoForm } from "./logo-form";
 import { PriceImportForm } from "./tarifs/price-import-form";
 import { priceListThreshold } from "@/lib/services/price-import";
-import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { supplierAccounts } from "@/lib/services/platform-catalog";
 
 export const metadata: Metadata = { title: "Fournisseur" };
@@ -33,11 +35,13 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const sup = await getSupplier(s.ctx, id);
   if (!sup) notFound();
   // Mercuriale d'un fournisseur de la Base Achats (v0.302) : établissements à cocher.
-  const baseId = sup.platformSupplierId ?? null;
-  const acc = baseId && isCentralPurchasing(s.user) ? await supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] };
+  const baseId = BASE_ACHATS_ACTIVE && isCentralPurchasing(s.user) ? sup.platformSupplierId ?? null : null;
+  const acc = baseId ? await supplierAccounts(s.user.id, baseId) : { accounts: [], usedBy: [] };
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  const central = isCentralPurchasing(s.user);
+  const customerRefs = await supplierCustomerRefs(s.ctx, id);
   const canPrices = hasPermission(s.ctx, "stock.manage");
   const offers = await listOffers(s.ctx, { supplierId: id });
   const rating = (await supplierRatings(s.ctx, ests, todayParis(), { supplierIds: [id] })).get(id);
@@ -49,7 +53,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         actions={<div className="flex items-center gap-3">
           <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">← Fournisseurs</Link>
           {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer une mercuriale</Link>}
-          {canManage && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
+          {canManage && central && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SupplierAvatar id={sup.id} name={sup.name} logo={logo} size="lg" />
@@ -75,7 +79,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                   {invoices.map(({ inv, establishmentName }) => (
                     <tr key={inv.id}>
                       <td className="num">{day(inv.invoiceDate)}</td>
-                      <td><Link href={`/achats/factures/${inv.id}`} className="hover:text-accent">{inv.invoiceNumber}</Link>{inv.kind === "credit_note" && <Badge tone="warning" className="ml-2">Avoir</Badge>}</td>
+                      <td>{central ? <Link href={`/achats/factures/${inv.id}`} className="hover:text-accent">{inv.invoiceNumber}</Link> : inv.invoiceNumber}{inv.kind === "credit_note" && <Badge tone="warning" className="ml-2">Avoir</Badge>}</td>
                       <td className="text-xs text-muted">{establishmentName}</td>
                       <td className="num text-right">{formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}</td>
                       <td className="num text-right text-muted">{formatEUR(inv.kind === "credit_note" ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc))}</td>
@@ -84,6 +88,24 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 </tbody>
               </table>
             </div>
+          )}
+        </Card>
+        <Card className="xl:col-span-2" data-supplier-customer-refs>
+          <CardTitle hint="Imprimé sur le bon de commande de l'établissement qui commande, jamais celui d'un autre">Numéros client</CardTitle>
+          {!customerRefs.length ? <EmptyState title="Aucun établissement" /> : canManage && !sup.archivedAt ? (
+            <ActionForm action={saveCustomerRefsAction} submit="Enregistrer les numéros" hidden={{ supplierId: sup.id }}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {customerRefs.map((e) => (
+                  <div key={e.establishmentId}>
+                    <input type="hidden" name="establishmentId" value={e.establishmentId} />
+                    <Label htmlFor={`ref-${e.establishmentId}`}>{e.name}</Label>
+                    <Input id={`ref-${e.establishmentId}`} name={`ref-${e.establishmentId}`} maxLength={60} defaultValue={e.customerRef ?? ""} placeholder="Numéro client chez ce fournisseur" />
+                  </div>
+                ))}
+              </div>
+            </ActionForm>
+          ) : (
+            <dl className="grid grid-cols-[1fr_1fr] gap-y-2 text-sm">{customerRefs.map((e) => <div key={e.establishmentId} className="contents"><dt className="text-muted">{e.name}</dt><dd>{e.customerRef ?? "À communiquer"}</dd></div>)}</dl>
           )}
         </Card>
         <Card className="xl:col-span-2" data-supplier-rating>

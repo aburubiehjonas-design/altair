@@ -8,7 +8,7 @@
  */
 import { MENU_ALSO } from "@/lib/shell/navigation";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
-import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { BASE_ACHATS_ACTIVE, isCentralPurchasingPath } from "@/lib/purchasing/central";
 
 export const CATEGORY_TONES = ["espace", "pilotage", "finance", "haccp", "rh", "achats", "clients", "marketing", "reglages"] as const;
 export type CategoryTone = (typeof CATEGORY_TONES)[number];
@@ -90,20 +90,22 @@ export interface NavCategory {
  * Catégories proposées à un compte : `personal` et `modules` viennent de `navigationFor` (déjà filtrés par les droits).
  * Une catégorie sans entrée n'est pas affichée.
  */
-export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformSupervision?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
+export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformPoles?: readonly string[] | null; platformAdmin?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
+  // Compte ALTAIR (v0.330) : aucune page de restaurant à lui ; chaque catégorie de module montre tous les comptes clients.
+  const platform = opts.platformPoles?.length ? opts.platformPoles : null;
   for (const c of CATEGORIES) {
     const entries: NavEntry[] = [];
     // « Mon espace » retiré du menu (demande du porteur, 05/12/2026) : planning et pointage du salarié restent dans les onglets du téléphone.
     if (c.code === "espace") continue;
-    if (c.code === ("espace" as CategoryTone)) {
+    if (platform && c.code !== "reglages") {
+      entries.push(...platformEntries(c.code, platform, modules, !!opts.platformAdmin));
+    } else if (c.code === ("espace" as CategoryTone)) {
       for (const href of personal) {
         const d = PERSONAL_DEFS[href];
         if (d && !TOOL_ENTRIES.includes(href)) entries.push({ href, label: d.label, icon: d.icon, also: [], ...(d.exact ? { exact: true } : {}) });
       }
-    } else if (c.code === "achats" && opts.platformSupervision) {
-      entries.push(...platformPurchasingEntries(modules));
     } else if (c.code === "achats" && modules.includes("achats")) {
       entries.push(...purchasingEntries(modules, opts.centralPurchasing !== false, opts.purchasingManage !== false));
     } else {
@@ -160,13 +162,42 @@ export function platformPurchasingEntries(modules: readonly string[]): NavEntry[
     e("Établissements", "/plateforme/avoirs", "Demandes d'avoir", "FileMinus"),
     e("Établissements", "/plateforme/fiches", "Fiches techniques", "ChefHat"),
     e("Établissements", "/plateforme/inventaires", "Inventaires", "ClipboardCheck"),
-    e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes"),
-    ...(own ? [
+    // Base Achats et centrale d'achat retirées (v0.336) : l'administration voit les établissements, elle ne gère plus leurs achats.
+    ...(BASE_ACHATS_ACTIVE ? [e("Centrale d'achat", "/plateforme/achats", "Base Achats", "Boxes")] : []),
+    ...(own && BASE_ACHATS_ACTIVE ? [
       e("Centrale d'achat", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
       e("Centrale d'achat", "/fournisseurs", "Fournisseurs", "Store"),
       e("Centrale d'achat", "/achats/comparatif", "Meilleur prix", "Percent"),
     ] : []),
   ];
+}
+
+/**
+ * Menu du compte ALTAIR (v0.330, porteur 11/12/2026 : « il contrôle tout et voit tout ; pas besoin d'avoir un planning ou la
+ * section d'ajout salarié ») : une catégorie par pôle tenu, chacune en lecture sur tous les comptes clients. Pilotage,
+ * Finance et Salle & clients n'ont rien à superviser ; Réglages (Mon compte, Administration) reste le menu habituel.
+ * `admin` : super-administrateur (les fonds d'affiche restent à lui seul, comme l'onglet de la console).
+ */
+export function platformEntries(code: CategoryTone, poles: readonly string[], modules: readonly string[], admin = false): NavEntry[] {
+  const e = (section: string, href: string, label: string, icon: string, exact = false): NavEntry => ({ href, label, icon, also: [], section, ...(exact ? { exact } : {}) });
+  if (code === "haccp" && poles.includes("haccp")) return [
+    e("Tous les établissements", "/plateforme/haccp", "Vue d'ensemble", "LayoutGrid", true),
+    e("Tous les établissements", "/plateforme/haccp/releves", "Relevés de température", "Thermometer"),
+    e("Tous les établissements", "/plateforme/haccp/actions", "Actions correctives", "TriangleAlert"),
+  ];
+  if (code === "rh" && poles.includes("rh")) return [
+    e("Tous les établissements", "/plateforme/plannings", "Plannings", "CalendarRange"),
+    e("Tous les établissements", "/plateforme/salaries", "Salariés", "Users"),
+    e("Tous les établissements", "/plateforme/pointages", "Pointages", "Timer"),
+    e("ALTAIR", "/plateforme/contrats", "Trames de contrat", "FileSignature"),
+  ];
+  if (code === "achats" && poles.includes("achats")) return platformPurchasingEntries(modules);
+  if (code === "marketing" && poles.includes("marketing")) return [
+    e("Tous les établissements", "/plateforme/marketing", "Vue d'ensemble", "LayoutGrid", true),
+    e("Tous les établissements", "/plateforme/marketing/avis", "Avis clients", "Star"),
+    ...(admin ? [e("ALTAIR", "/plateforme/affichage", "Fonds d'affiche", "Image")] : []),
+  ];
+  return [];
 }
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */

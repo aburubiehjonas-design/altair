@@ -54,7 +54,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const view = viewOf(s0.org);
   // Administration ALTAIR (v0.234) : l'administrateur principal n'a pas de restaurant ; sans établissement dans le compte
   // ouvert, l'accueil d'un membre de l'équipe ALTAIR (super-administrateur ou pôle) est l'espace administrateur.
-  if (s0.user.platformTeam && !s0.tablet && (await listEstablishments(s0.ctx)).length === 0) redirect("/plateforme");
+  // v0.330 : le compte ALTAIR lui-même (société de test) n'est jamais un restaurant, même s'il garde un établissement.
+  if (s0.user.platformTeam && !s0.tablet && (s0.org.isTest || (await listEstablishments(s0.ctx)).length === 0)) redirect("/plateforme");
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));

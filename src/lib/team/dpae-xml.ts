@@ -1,5 +1,5 @@
 /**
- * Fichier DPAE officiel au format XML « 120 » de l'URSSAF (v0.331), fabriqué depuis la fiche salarié et le contrat.
+ * Fichier DPAE officiel au format XML « 120 » de l'URSSAF (v0.337), fabriqué depuis la fiche salarié et le contrat.
  * Fonctions pures et testées. Sources lues le 10/12/2026 :
  *  - schéma DUE_Upload.xsd et exemples du paquet https://www.due.urssaf.fr/static_declarant/upload/DPAE_par_telechargement_xml.zip
  *    (ordre des balises, longueurs : nom 32, prénom 16, commune de l'employeur 24, code URSSAF 3, service de santé 3 chiffres,

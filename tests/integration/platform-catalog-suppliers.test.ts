@@ -75,20 +75,18 @@ describe("base Achats commune : fournisseurs et prix partagés (v0.227)", () => 
     await saveCatalogOffer(ADMIN.userId, null, { supplierId: primeur.id, itemId: item.id, supplierRef: "CG-2", priceHt: "13", contentQuantity: "5" });
   });
 
-  it("inscription : fournisseurs visibles et leurs prix copiés ; masqué : non ; supprimé : archivé chez qui ne l'utilise pas", async () => {
+  it("inscription (v0.336) : départ vide, aucun fournisseur ni prix copié ; supprimé : archivé chez qui ne l'utilise pas", async () => {
     const hidden = await createCatalogSupplier(ADMIN.userId, { name: "Caviste Exemple", defaultCategory: "beverage" });
     await setCatalogSupplierHidden(ADMIN.userId, hidden.supplier.id, true);
     const ip = "198.51.100.78";
     const r = await registerRestaurant({ companyName: "SAS Fournis", establishmentName: "Le Fournis", city: "Lyon", firstName: "Sam", lastName: "Durand", email: "fournis-base@test.local", password: "MotDePasse-123", acceptTerms: true, modulePacks: ["achats"] },
       { ip, userAgent: "vitest" }, { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" });
     const orgId = (r as { organizationId: string }).organizationId;
-    expect((await suppliersOf(orgId)).map((s) => [s.name, s.minOrderHt, s.orderCutoff])).toEqual([["Primeur Exemple", "200.0000", "20:00"]]);
-    const offers = await offersOf(orgId);
-    expect(offers.map((o) => [o.supplierRef, o.priceHt])).toEqual([["CG-2", "13.000000"]]);
-    expect(await history(offers[0]!.id)).toHaveLength(1);
+    expect(await suppliersOf(orgId)).toEqual([]);
+    expect(await offersOf(orgId)).toEqual([]);
     const primeur = (await listCatalogSuppliers(ADMIN.userId)).suppliers.find((s) => s.name === "Primeur Exemple")!;
     const del = await deleteCatalogSupplier(ADMIN.userId, primeur.id);
-    expect(del.restaurants).toBe(2); // R1 et le nouveau ; R2 garde sa fiche (prix négocié encore actif)
+    expect(del.restaurants).toBe(1); // R1 ; R2 garde sa fiche (prix négocié encore actif) ; le nouveau n'a rien reçu
     expect(await suppliersOf(orgId)).toHaveLength(0);
     expect((await suppliersOf(R2.org.id)).map((s) => s.name).sort()).toEqual(["Caviste Exemple", "Primeur Exemple"]); // Caviste ajouté avant d'être masqué
   });

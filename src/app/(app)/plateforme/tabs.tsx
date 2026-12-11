@@ -1,29 +1,46 @@
 import Link from "next/link";
+import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 
-type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe";
+type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe"
+  | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis";
+type Group = "clients" | "haccp" | "rh" | "achats" | "marketing" | "site" | "equipe";
+
+/** Pages de chaque groupe : [onglet, lien, libellé, réservé au super-administrateur]. */
+const GROUPS: { key: Group; label: string; pages: [Tab, string, string, boolean?][] }[] = [
+  { key: "clients", label: "Clients", pages: [["clients", "/plateforme", "Clients"]] },
+  { key: "haccp", label: "HACCP", pages: [["haccp", "/plateforme/haccp", "Vue d'ensemble"], ["releves", "/plateforme/haccp/releves", "Relevés"], ["actions", "/plateforme/haccp/actions", "Actions correctives"]] },
+  { key: "rh", label: "RH & Planning", pages: [["plannings", "/plateforme/plannings", "Plannings"], ["salaries", "/plateforme/salaries", "Salariés"], ["pointages", "/plateforme/pointages", "Pointages"], ["contrats", "/plateforme/contrats", "Contrats"]] },
+  { key: "achats", label: "Achats", pages: [["commandes", "/plateforme/commandes", "Commandes"], ["avoirs", "/plateforme/avoirs", "Avoirs"], ["fiches", "/plateforme/fiches", "Fiches techniques"], ["inventaires", "/plateforme/inventaires", "Inventaires"], ...(BASE_ACHATS_ACTIVE ? [["achats", "/plateforme/achats", "Base Achats"] as [Tab, string, string]] : [])] },
+  { key: "marketing", label: "Marketing", pages: [["marketing", "/plateforme/marketing", "Vue d'ensemble"], ["avis", "/plateforme/marketing/avis", "Avis"], ["affichage", "/plateforme/affichage", "Fonds d'affiche", true]] },
+  { key: "site", label: "Site", pages: [["site", "/plateforme/site", "Site", true]] },
+  { key: "equipe", label: "Équipe", pages: [["equipe", "/plateforme/equipe", "Équipe", true]] },
+];
+
 /**
- * Onglets de l'espace administrateur ALTAIR : Clients · Commandes · Avoirs · Fiches techniques · Inventaires · Site · Base Achats · Fonds d'affiche · Contrats · Équipe.
- * Contrats (v0.271) : trames de l'avocat, super-administrateur et pôle RH & Planning.
- * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module), plus la supervision Achats (v0.242 : commandes,
- * avoirs, fiches techniques et inventaires de tous les établissements) et la Base Achats pour le pôle Achats.
+ * Onglets de l'espace administrateur ALTAIR, rangés par module (v0.330) : Clients · HACCP · RH & Planning · Achats · Marketing
+ * · Site · Équipe, puis les pages du module ouvert. Chaque module montre la totalité des comptes clients, en lecture.
+ * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module) et les modules de ses pôles ; Site, Équipe et
+ * Fonds d'affiche restent au super-administrateur. `poles` (prioritaire) ou, pour les pages plus anciennes, `achats`/`rh`.
  */
-export function PlatformTabs({ active, admin = true, achats = true, rh = false }: { active: Tab; admin?: boolean; achats?: boolean; rh?: boolean }) {
-  const tab = (key: Tab, href: string, label: string) => (
-    <Link href={href} aria-current={active === key ? "page" : undefined}
-      className={active === key ? "rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white" : "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
+export function PlatformTabs({ active, admin = true, achats = true, rh = false, poles }: { active: Tab; admin?: boolean; achats?: boolean; rh?: boolean; poles?: readonly string[] }) {
+  const has = (g: Group) => {
+    if (admin) return true;
+    if (g === "clients") return true;
+    if (g === "site" || g === "equipe") return false;
+    return poles ? poles.includes(g) : (g === "achats" && achats) || (g === "rh" && rh);
+  };
+  const groups = GROUPS.filter((g) => has(g.key)).map((g) => ({ ...g, pages: g.pages.filter((p) => admin || !p[3]) })).filter((g) => g.pages.length);
+  const current = groups.find((g) => g.pages.some((p) => p[0] === active));
+  const pill = (on: boolean, href: string, label: string, small = false) => (
+    <Link key={href} href={href} aria-current={on ? "page" : undefined}
+      className={on ? `rounded-full ${small ? "bg-accent-soft text-accent" : "bg-accent text-white"} px-3.5 py-1.5 text-[13px] font-semibold` : "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
   );
   return (
-    <nav aria-label="Administration ALTAIR" className="mb-6 flex flex-wrap gap-1">
-      {tab("clients", "/plateforme", "Clients")}
-      {(admin || achats) && tab("commandes", "/plateforme/commandes", "Commandes")}
-      {(admin || achats) && tab("avoirs", "/plateforme/avoirs", "Avoirs")}
-      {(admin || achats) && tab("fiches", "/plateforme/fiches", "Fiches techniques")}
-      {(admin || achats) && tab("inventaires", "/plateforme/inventaires", "Inventaires")}
-      {admin && tab("site", "/plateforme/site", "Site")}
-      {(admin || achats) && tab("achats", "/plateforme/achats", "Base Achats")}
-      {admin && tab("affichage", "/plateforme/affichage", "Fonds d'affiche")}
-      {(admin || rh) && tab("contrats", "/plateforme/contrats", "Contrats")}
-      {admin && tab("equipe", "/plateforme/equipe", "Équipe")}
+    <nav aria-label="Administration ALTAIR" className="mb-6 space-y-2">
+      <div className="flex flex-wrap gap-1">{groups.map((g) => pill(g === current, g.pages[0]![1], g.label))}</div>
+      {current && current.pages.length > 1 && (
+        <div className="flex flex-wrap gap-1 border-t border-border pt-2" data-platform-subtabs>{current.pages.map((p) => pill(p[0] === active, p[1], p[2], true))}</div>
+      )}
     </nav>
   );
 }
