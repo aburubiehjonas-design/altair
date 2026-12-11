@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.330.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
+## [0.331.0] — 11/12/2026 — DPAE : un seul bouton « Envoyer la DPAE » par l'API URSSAF
 
 ### Ajouté (Jonas, 11/12/2026 : « je souhaite avoir le bouton seulement d'envoyer la DPAE, vu que j'ai l'API, et que la DPAE se met direct sur le dossier du salarié concerné »)
 - Documentation de l'API lue le 10/12/2026 : les 3 PDF de https://www.dpae-edi.urssaf.fr/, le guide de l'API DSN v6.9 (net-entreprises.fr) et le format XML de https://www.due.urssaf.fr/declarant/upload.jsf (DUE_Upload.xsd).
@@ -10,6 +10,15 @@
 - Planificateur : étape « accusés DPAE » (toutes les 10 minutes, envois des 30 derniers jours).
 - Mentions employeur : « Code URSSAF (DPAE) » et « Code du service de santé au travail (DPAE) » (réglages RH de la société).
 - Tests : `tests/unit/dpae-xml.test.ts`, `tests/integration/dpae-api-test.test.ts` (URSSAF simulée). Aucune migration. Aucun appel réel fait à l'URSSAF pendant le développement.
+
+## [0.330.0] — 11/12/2026 — Fiches techniques : import depuis Excel ou CSV
+
+### Ajouté (Jonas, 11/12/2026 : « importer aussi des fiches techniques si déjà fait ultérieurement (Excel à importer) »)
+- **Page `/menus/importer`** (bouton « Importer (Excel) » sur les fiches techniques, droit `recipes.manage`) et **modèle** `/menus/importer/modele` (exemples fictifs).
+- **Lecture** (`src/lib/imports/recipe-file.ts`) : colonnes reconnues par leur titre (Fiche, Portions, Prix de vente TTC, Catégorie, Rendement, Unité de rendement, Ingrédient, Quantité, Unité, Perte %), titre au-dessus de l'en-tête toléré, une ligne sans nom de fiche continue la fiche du dessus, unités ramenées à celles d'ALTAIR (litre → L, gr → g, pce → pièce…), ligne illisible signalée.
+- **Aperçu puis création** (`src/lib/services/recipe-import.ts`) : ingrédient relié à un produit (nom identique, sinon début de nom unique), à une fiche existante ou à une préparation du même fichier (créée d'abord) ; contenance et règle « jamais kg ↔ L sans densité » de v0.327 ; fiche déjà présente ignorée (ré-import sans doublon) ; produits manquants créés sur demande (droit `stock.manage`, prix à compléter). Chaque fiche passe par `saveRecipe` (droits, organisation, audit) ; un audit `recipe.import` résume l'import.
+- Tests `recipe-file` (modèle relu, titres variés, unités, type de plat) et `recipe-import` (aperçu, préparations, kg ↔ L bloqué, produits créés, autre organisation).
+
 
 ## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 

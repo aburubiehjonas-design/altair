@@ -40,7 +40,7 @@ export async function attachDpaeReceiptAction(_p: FormState, f: FormData): Promi
   return { status: "success", message: "Accusé rangé dans le dossier du salarié : DPAE enregistrée." };
 }
 
-/** v0.330 : « Envoyer la DPAE » à l'URSSAF par l'API ; la DPAE et son accusé se rangent seuls dans le dossier du salarié. */
+/** v0.331 : « Envoyer la DPAE » à l'URSSAF par l'API ; la DPAE et son accusé se rangent seuls dans le dossier du salarié. */
 export async function sendDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   let r;
