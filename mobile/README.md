@@ -44,6 +44,24 @@ Sortie : `mobile/build/<code>/` (jamais commité). La CI (`.github/workflows/mob
 - Apple : équipe **AJM (FR)**.
 - Diffusion : **France uniquement** sur les deux stores (porteur, 11/12/2026).
 
+## Publier (production directe, France uniquement : choix du porteur du 11/12/2026)
+
+Onglet Actions › « Publier les applications » › Run workflow (`.github/workflows/publish-mobile.yml`).
+
+**Apple (équipe AJM)** — secrets `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`, `APPLE_API_KEY_P8` (contenu du .p8), `APPLE_TEAM_ID`.
+1. Étape `apple-identifiants` : enregistre les 5 identifiants (`mobile/scripts/apple-register.mjs`, API App Store Connect).
+2. Le porteur crée les 5 fiches dans App Store Connect (« + » › Nouvelle app, iOS, nom, français, identifiant de lot de la liste, SKU = l'identifiant).
+3. Étape `apple` : compile, signe (signature gérée par Apple, clé « Admin ») et envoie chaque version vers App Store Connect.
+4. Dans chaque fiche : textes de `mobile/store/<code>.md`, captures, confidentialité, disponibilité France, puis « Soumettre pour vérification ».
+
+**Google Play (organisation KLENCIO)** — secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` (clé d'envoi, alias `upload`).
+1. Étape `google` : fichiers `ALTAIR-<code>.aab` signés, téléchargeables dans l'exécution.
+2. Play Console › l'application › Production › Créer une release › déposer le .aab (signature d'application par Google
+   acceptée), pays : France, puis fiche, questionnaires et « Envoyer pour examen ».
+
+Les mises à jour du site arrivent seules dans les applications ; une nouvelle version store n'est utile que si l'icône,
+le nom ou une autorisation change.
+
 ## Ce qui reste (lot 2, avec l'accord du porteur)
 
 1. Le porteur crée les 5 fiches d'application dans App Store Connect (bouton « + ») et dans Play Console
