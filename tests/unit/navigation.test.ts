@@ -137,46 +137,27 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
   });
 });
 
-describe("Centrale d'achat réservée à l'administration ALTAIR (v0.233)", () => {
-  it("client : ni Fournisseurs, ni Mercuriales, ni Meilleur prix ; Commander, Réceptions, Commandes, Inventaires, Fiches techniques et Tablettes restent", async () => {
+describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
+  it("client : Fournisseurs, Mercuriales, Meilleur prix, Réglages et fiches produit ouverts", async () => {
     const { purchasingEntries } = await import("@/lib/shell/categories");
-    const { isCentralPurchasing, isCentralPurchasingPath } = await import("@/lib/purchasing/central");
+    const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } = await import("@/lib/purchasing/central");
     const all = ["achats", "stocks", "menus"];
     const client = purchasingEntries(all, false).map((e) => e.href);
-    expect(client).toEqual(expect.arrayContaining(["/achats/catalogue", "/achats/receptions", "/achats/commandes", "/stocks/inventaires", "/menus", "/achats/appareils"]));
-    expect(client).not.toEqual(expect.arrayContaining(["/fournisseurs"]));
-    for (const h of ["/fournisseurs", "/achats/mercuriales", "/achats/comparatif"]) expect(client).not.toContain(h);
-    expect(purchasingEntries(all, true).map((e) => e.href)).toEqual(expect.arrayContaining(["/fournisseurs", "/achats/mercuriales", "/achats/comparatif"]));
-    expect(isCentralPurchasingPath("/achats/prix/abc")).toBe(true);
-    expect(isCentralPurchasingPath("/fournisseurs/123/logo")).toBe(false); // logos affichés dans Commander
-    expect(isCentralPurchasingPath("/achats/catalogue")).toBe(false);
+    expect(client).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/achats/commandes", "/achats/avoirs", "/achats/mercuriales", "/fournisseurs", "/menus", "/achats/comparatif", "/achats/appareils", "/achats/reglages"]);
+    for (const h of ["/fournisseurs", "/fournisseurs/123", "/fournisseurs/123/tarifs", "/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/prix/abc", "/achats/comparatif", "/achats/reglages", "/stocks/produits/1", "/stocks/produits/nouveau", "/achats/catalogue", "/stocks/inventaires/1", "/menus"]) expect(isCentralPurchasingPath(h), h).toBe(false);
+    for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/pertes", "/stocks/seuils"]) expect(isCentralPurchasingPath(h), h).toBe(true);
     expect([isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }), isCentralPurchasing({ platformAdmin: false, platformPurchasing: true })]).toEqual([false, true]);
-    const ctx = { role: "owner" } as unknown as AccessContext;
-    const tabs = (central: boolean) => navigationFor({ ...ctx, role: "purchasing" } as AccessContext, { hasEmployee: false, centralPurchasing: central }).tabs;
-    expect(tabs(false)).not.toContain("/fournisseurs");
-  });
-  it("restaurant : juste la base (v0.235), commander, commandes, réceptions, demandes d'avoir, inventaires, fiches, tablettes", async () => {
-    const { purchasingEntries } = await import("@/lib/shell/categories");
-    const { isCentralPurchasingPath } = await import("@/lib/purchasing/central");
-    const all = ["achats", "stocks", "menus"];
-    expect(purchasingEntries(all, false).map((e) => e.href)).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/achats/commandes", "/achats/avoirs", "/menus", "/achats/appareils"]);
-    const admin = purchasingEntries(all, true).map((e) => e.href);
-    expect(admin).toEqual(expect.arrayContaining(["/stocks", "/stocks/pertes", "/achats", "/achats/reglages", "/achats/accueil"]));
-    expect(admin).not.toContain("/achats/avoirs"); // inclus dans « Factures et avoirs »
-    for (const h of ["/achats", "/achats/factures/nouvelle", "/achats/reglages", "/stocks", "/stocks/pertes", "/stocks/produits/1", "/stocks/seuils"]) expect(isCentralPurchasingPath(h), h).toBe(true);
-    for (const h of ["/achats/catalogue", "/achats/commandes/1", "/achats/receptions", "/achats/avoirs/1", "/stocks/inventaires", "/stocks/inventaires/1", "/achats/accueil", "/menus"]) expect(isCentralPurchasingPath(h), h).toBe(false);
-    expect(isCentralPurchasingPath("/fournisseurs?vue=planning")).toBe(true);
+    expect(BASE_ACHATS_ACTIVE).toBe(false);
     const ctx = { role: "purchasing" } as unknown as AccessContext;
     expect(navigationFor(ctx, { hasEmployee: false, centralPurchasing: false }).tabs).not.toContain("/stocks");
   });
-  it("compte ALTAIR (v0.242) : supervision des établissements et centrale, sans Commander ni Réceptions", async () => {
+  it("compte ALTAIR : supervision des établissements seulement, plus de Base Achats ni de centrale d'achat", async () => {
     const { categoriesFor, platformPurchasingEntries } = await import("@/lib/shell/categories");
-    expect(platformPurchasingEntries(["achats"]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats", "/achats/mercuriales", "/fournisseurs", "/achats/comparatif"]);
-    expect(platformPurchasingEntries([]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires", "/plateforme/achats"]);
+    expect(platformPurchasingEntries(["achats"]).map((e) => e.href)).toEqual(["/plateforme/commandes", "/plateforme/avoirs", "/plateforme/fiches", "/plateforme/inventaires"]);
     const achats = (o: { centralPurchasing?: boolean; platformPoles?: string[] }) => categoriesFor([], ["achats", "stocks", "menus"], () => true, o).find((c) => c.code === "achats")!.entries.map((e) => e.href);
     const admin = achats({ centralPurchasing: true, platformPoles: ["achats"] });
-    for (const h of ["/achats/catalogue", "/achats/receptions", "/achats/appareils", "/achats/commandes"]) expect(admin).not.toContain(h);
-    expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue"); // centrale avec restaurants (démonstration) : inchangé
+    for (const h of ["/achats/catalogue", "/achats/receptions", "/achats/appareils", "/achats/commandes", "/plateforme/achats", "/fournisseurs"]) expect(admin).not.toContain(h);
+    expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue");
   });
 
   it("RH & Planning : la ligne « RH » est tout en bas (porteur, 10/12/2026)", async () => {

@@ -579,3 +579,8 @@
 - Contexte : Jonas veut zoomer, déplacer, ajouter, « tout pour modifier ma carte comme je le souhaite ».
 - Décision : garder le principe de la v0.274 (page d'origine intacte, pastilles puis textes réécrits) et étendre la mise en page de la version : déplacement horizontal (`dx`), style par texte (`style`), formes (`shapes`). Même `drawOps` pour l'écran et le PDF. Zoom par largeur de page (unités de conteneur), déplacement par événements pointeur (souris, doigt, stylet).
 - Écarté : convertir la carte en document vectoriel modifiable (polices, images et fonds perdus ou approximés) ; bibliothèque de canevas (poids, rendu PDF différent de l'aperçu).
+
+## ADR-262 — Achats : chaque restaurant autonome, Base Achats masquée (v0.336, 11/12/2026)
+- Contexte : le porteur veut que chaque compte gère seul fournisseurs, mercuriales, fiches techniques et meilleur prix ; nouveau restaurant « départ vide » (carte) ; l'administration ALTAIR ne gère plus aucune base, elle consulte.
+- Décision : pages rouvertes aux comptes ; plus de copie à l'inscription ; Base Achats masquée par un interrupteur unique `BASE_ACHATS_ACTIVE` (pages, menus, actions) plutôt que supprimée, données gardées ; numéros client saisis par le restaurant.
+- Conséquences : aucune migration ; réactivation possible en un changement ; services de la base conservés et testés mais injoignables depuis l'interface.

@@ -1,3 +1,4 @@
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { productCategories } from "@/lib/stock/inventory-groups";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,7 +17,7 @@ export default async function NewProductPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Stocks" title="Nouveau produit" description="Un produit est ce que vous stockez, comptez et utilisez dans vos recettes. Les factures d'achat le reconnaissent par son nom et son unité."
-        actions={<Link href="/stocks" className="text-sm text-muted hover:text-fg">← Stock</Link>} />
+        actions={<Link href={isCentralPurchasing(s.user) ? "/stocks" : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}</Link>} />
       <Card>
         <ProductForm unitLocked={false} units={PURCHASE_UNITS} categories={productCategories()}
           suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}

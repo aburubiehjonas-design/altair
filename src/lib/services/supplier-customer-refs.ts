@@ -1,7 +1,8 @@
 /**
  * Numéros client par établissement (v0.296, demande du porteur du 09/12/2026 : « les fournisseurs de tous, mais chaque
  * établissement a son propre numéro client, pour ne pas faire d'erreur »). Saisis par le super-administrateur ALTAIR depuis la
- * fiche du client ; le bon de commande n'imprime que celui de l'établissement qui commande, jamais celui d'un autre.
+ * fiche du client, et depuis la v0.336 par le restaurant lui-même sur la fiche du fournisseur (« chaque établissement gère tout
+ * depuis son compte ») ; le bon de commande n'imprime que celui de l'établissement qui commande, jamais celui d'un autre.
  */
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -10,6 +11,11 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "./platform";
 import { writeAudit } from "./audit";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { listEstablishments } from "./structure";
+import { requireEstablishment } from "./scope";
+
+/** Erreur lisible pour un restaurant qui saisit ses numéros client (v0.336). */
+export class CustomerRefError extends Error {}
 
 type Meta = { ip: string | null };
 const uuid = z.string().uuid();
@@ -49,10 +55,15 @@ export type CustomerRefEntry = { establishmentId: string; supplierId: string; cu
 export async function setCustomerRefsUnscoped(adminUserId: string, organizationId: string, entries: CustomerRefEntry[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {
   await assertAdmin(adminUserId, dbx);
   await loadOrg(organizationId, dbx);
+  return saveRefs(dbx, organizationId, adminUserId, entries, meta, "admin_altair", (m) => new PlatformActionError(m));
+}
+
+/** Grille commune (Admin ALTAIR et restaurant) : contrôles, doublons refusés, journal. */
+async function saveRefs(dbx: DB, organizationId: string, userId: string, entries: CustomerRefEntry[], meta: Meta, source: "admin_altair" | "restaurant", fail: (m: string) => Error) {
   const S = schema.suppliers, E = schema.establishments;
   const clean = entries.filter((x) => uuid.safeParse(x.establishmentId).success && uuid.safeParse(x.supplierId).success)
     .map((x) => ({ ...x, customerRef: x.customerRef.replace(/\s+/g, " ").trim() }));
-  for (const x of clean) if (x.customerRef.length > 60) throw new PlatformActionError(`Numéro client trop long (60 caractères au plus) : « ${x.customerRef.slice(0, 20)}… ».`);
+  for (const x of clean) if (x.customerRef.length > 60) throw fail(`Numéro client trop long (60 caractères au plus) : « ${x.customerRef.slice(0, 20)}… ».`);
   return dbx.transaction(async (tx) => {
     const ests = await tx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
     const estName = new Map(ests.map((e) => [e.id, e.name]));
@@ -61,7 +72,7 @@ export async function setCustomerRefsUnscoped(adminUserId: string, organizationI
     const supName = new Map(sups.map((s) => [s.id, s.name]));
     const wanted = new Map<string, CustomerRefEntry>();
     for (const x of clean) {
-      if (!estName.has(x.establishmentId) || !supName.has(x.supplierId)) throw new PlatformActionError("Établissement ou fournisseur d'un autre client : rien n'a été enregistré.");
+      if (!estName.has(x.establishmentId) || !supName.has(x.supplierId)) throw fail("Établissement ou fournisseur d'un autre compte : rien n'a été enregistré.");
       wanted.set(key(x.establishmentId, x.supplierId), x);
     }
     const current = await tx.select().from(R()).where(eq(R().organizationId, organizationId));
@@ -73,7 +84,7 @@ export async function setCustomerRefsUnscoped(adminUserId: string, organizationI
       const [est, sup] = k.split("|") as [string, string];
       const d = `${sup}|${ref.toLowerCase()}`;
       const other = seen.get(d);
-      if (other) throw new PlatformActionError(`Le numéro « ${ref} » chez ${supName.get(sup) ?? "ce fournisseur"} est déjà celui de ${estName.get(other)} : un numéro par établissement. Rien n'a été enregistré.`);
+      if (other) throw fail(`Le numéro « ${ref} » chez ${supName.get(sup) ?? "ce fournisseur"} est déjà celui de ${estName.get(other)} : un numéro par établissement. Rien n'a été enregistré.`);
       seen.set(d, est);
     }
     let changed = 0;
@@ -86,13 +97,36 @@ export async function setCustomerRefsUnscoped(adminUserId: string, organizationI
     for (const [k, x] of wanted) {
       const cur = byKey.get(k);
       if (cur?.customerRef === x.customerRef || (!cur && !x.customerRef)) continue;
-      if (x.customerRef) await tx.insert(R()).values({ organizationId, establishmentId: x.establishmentId, supplierId: x.supplierId, customerRef: x.customerRef, updatedBy: adminUserId });
-      await writeAudit(tx, { organizationId, userId: adminUserId, action: "supplier.customer_ref", entityType: "supplier", entityId: x.supplierId, ip: meta.ip,
-        before: { establishmentId: x.establishmentId, customerRef: cur?.customerRef ?? null }, after: { establishmentId: x.establishmentId, customerRef: x.customerRef || null, source: "admin_altair" } });
+      if (x.customerRef) await tx.insert(R()).values({ organizationId, establishmentId: x.establishmentId, supplierId: x.supplierId, customerRef: x.customerRef, updatedBy: userId });
+      await writeAudit(tx, { organizationId, userId, action: "supplier.customer_ref", entityType: "supplier", entityId: x.supplierId, ip: meta.ip,
+        before: { establishmentId: x.establishmentId, customerRef: cur?.customerRef ?? null }, after: { establishmentId: x.establishmentId, customerRef: x.customerRef || null, source } });
       changed++;
     }
     return { changed };
   });
+}
+
+/** Numéros client d'un fournisseur pour les établissements accessibles à l'utilisateur (fiche fournisseur, v0.336). */
+export async function supplierCustomerRefs(ctx: AccessContext, supplierId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  if (!uuid.safeParse(supplierId).success) return [];
+  const ests = (await listEstablishments(ctx, dbx)).map((r) => r.e);
+  const rows = await dbx.select({ e: R().establishmentId, ref: R().customerRef }).from(R()).where(and(eq(R().organizationId, ctx.organizationId), eq(R().supplierId, supplierId)));
+  const refs = new Map(rows.map((r) => [r.e, r.ref]));
+  return ests.map((e) => ({ establishmentId: e.id, name: e.name, customerRef: refs.get(e.id) ?? null }));
+}
+
+/**
+ * Le restaurant saisit lui-même ses numéros client chez un fournisseur (v0.336) : un par établissement, case vide = retiré,
+ * même numéro pour deux établissements refusé. Seuls les établissements de son périmètre.
+ */
+export async function setSupplierCustomerRefs(ctx: AccessContext, supplierId: string, refs: { establishmentId: string; customerRef: string }[], meta: Meta = { ip: null }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!uuid.safeParse(supplierId).success) throw new CustomerRefError("Fournisseur introuvable.");
+  const [sup] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (!sup) throw new CustomerRefError("Fournisseur introuvable.");
+  for (const r of refs) await requireEstablishment(ctx, r.establishmentId, dbx);
+  return saveRefs(dbx, ctx.organizationId, ctx.userId, refs.map((r) => ({ ...r, supplierId })), meta, "restaurant", (m) => new CustomerRefError(m));
 }
 
 /** Numéro client de l'établissement qui commande chez ce fournisseur ; null = à saisir (jamais celui d'un autre établissement). */

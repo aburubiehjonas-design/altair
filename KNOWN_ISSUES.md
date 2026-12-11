@@ -437,3 +437,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Éditeur libre de Ma carte (v0.335)
 - K-409 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).
+
+## Achats autonomes par restaurant (v0.336)
+- K-410 : les données de la Base Achats (produits, fournisseurs, prix, prix par compte, masquages) restent en base, inutilisées ; les restaurants inscrits avant gardent leurs copies, encore reliées à la base (colonnes `platform_*_id`) sans plus jamais être mises à jour. Effacement seulement sur accord du porteur. Les icônes de familles restent celles choisies avant (plus modifiables tant que la base est masquée).
