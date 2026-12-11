@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.330.0] — 11/12/2026 — Planning : pastille verte « shift validé »
+
+### Modifié (Jonas, 11/12/2026 : « quand je valide un shift faut un petit logo minuscule en validation vert, sans toucher à la couleur du shift »)
+- Grille de la semaine : le « ✓ » texte des shifts validés devient une pastille verte de 12 px avec coche blanche (`ValidatedMark`, `src/app/(app)/planning/validated-mark.tsx`, `role="img"`, « Shift validé »), à droite du nom du poste. La couleur de la carte (poste ou équipe) est inchangée ; « absent » reste en rouge pour un shift validé absent.
+- Vue Jour : la même pastille sur la barre d'un shift validé (`TimelineBar` prop `validated`).
+- Étape e2e « planning » : attend `[data-shift-validated-mark]`. Aucune migration.
+
 ## [0.329.0] — 11/12/2026 — Avis Google : répondre à tous les anciens avis d'un coup ; règles de réponses simplifiées
 
 ### Ajouté (Jonas, 11/12/2026 : « un bouton pour répondre automatiquement aux anciens avis pas répondus d'un seul coup », « pas d'aperçu, réponse automatiquement », « je mets 1 réponse aux avis par étoile 5 à 1 et je valide et si je décide de mettre en auto tu réponds avec mes réponses […] directement à la publication de l'avis »)
