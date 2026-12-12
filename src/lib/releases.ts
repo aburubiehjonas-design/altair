@@ -23,6 +23,7 @@ export const RELEASES = [
     highlights: [
       { text: "Dans le panneau du bas du planning, chaque ligne a sa case : ventes de la semaine, heures max, productivité minimale, coût max en euros et masse salariale max en %. Tapez votre montant, il compte tout de suite.", href: "/planning" },
       { text: "Nouveau : un coût maximum en euros pour la semaine, en rouge s'il est dépassé." },
+      { text: "RH › Objectifs du planning : fixez vos objectifs une fois, ils restent valables pour les semaines suivantes tant que vous ne les changez pas, avec l'historique.", href: "/rh/objectifs" },
     ],
   },
   {

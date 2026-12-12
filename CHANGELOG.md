@@ -6,6 +6,7 @@
 - Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
 - Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0197_objectif_cout_planning`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
 - `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
+- RH › Objectifs du planning (`/rh/objectifs`, nouvel onglet de `RhShell`) : objectifs en vigueur, formulaire « à partir de la semaine du » (`saveObjectivesFormAction`, droit `team.manage`), historique des changements (`planningObjectives`). Un objectif reste valable les semaines suivantes tant qu'il n'est pas changé ; les ventes de la semaine restent propres à chaque semaine.
 - Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
 
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone

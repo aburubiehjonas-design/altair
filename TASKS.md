@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) (v0.366).
+- [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.366).
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
 - [x] Applications, lot 2 : barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes (v0.365). Reste possible : autres tableaux larges en cartes, page par page (Semaine de la pointeuse, Émargement, Équipe).
 - [x] Photos en lot : deux formats du même article (dimensions dans le nom) ne sont plus pris pour des doublons (v0.363).

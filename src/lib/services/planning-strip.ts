@@ -233,3 +233,20 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
     return after!;
   });
 }
+
+/**
+ * RH › Objectifs (v0.366) : objectifs du planning en vigueur à une date et leur historique (une ligne par changement).
+ * Chaque objectif reste valable les semaines suivantes tant qu'il n'est pas changé.
+ */
+export async function planningObjectives(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const p = schema.payrollParameters;
+  const rows = await dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId))).orderBy(desc(p.effectiveFrom));
+  const at = (d: string) => rows.filter((r) => r.effectiveFrom <= d);
+  const pick = (d: string, k: "laborAlertPct" | "minProductivityHt" | "maxWeeklyHours" | "maxWeeklyCost") => at(d).find((r) => r[k] !== null)?.[k] ?? null;
+  const current = { maxCostPct: pick(today, "laborAlertPct"), minProductivityHt: pick(today, "minProductivityHt"), maxWeeklyHours: pick(today, "maxWeeklyHours"), maxWeeklyCost: pick(today, "maxWeeklyCost") };
+  const history = rows.filter((r) => r.laborAlertPct !== null || r.minProductivityHt !== null || r.maxWeeklyHours !== null || r.maxWeeklyCost !== null)
+    .map((r) => ({ effectiveFrom: r.effectiveFrom, maxCostPct: r.laborAlertPct, minProductivityHt: r.minProductivityHt, maxWeeklyHours: r.maxWeeklyHours, maxWeeklyCost: r.maxWeeklyCost }));
+  return { current, history };
+}

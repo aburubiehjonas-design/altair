@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setWeekBudget, validateShift } from "@/lib/services/planning";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { planningCostStrip, planningRealStrip, saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
+import { planningCostStrip, planningObjectives, planningRealStrip, saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
 import { saveBudget } from "@/lib/services/budget";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -109,5 +109,14 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     expect(r.week.budget?.value).toBe("7000.00");
     expect(r.maxWeeklyCost).toBe("500.00"); // gardé
     await expect(savePlanningObjectives(A.ctx, est, monday, { maxWeeklyCost: "-3" })).rejects.toThrow(/Coût max/);
+  });
+
+  it("RH › Objectifs : objectifs en vigueur et historique, valables les semaines suivantes", async () => {
+    const o = await planningObjectives(A.ctx, est, "2027-03-01");
+    expect(o.current).toMatchObject({ maxCostPct: "30.00", minProductivityHt: "60.00", maxWeeklyHours: "40.00", maxWeeklyCost: "500.00" });
+    expect(o.history[0]!.effectiveFrom).toBe(monday);
+    const avant = await planningObjectives(A.ctx, est, "2026-11-23");
+    expect(avant.current).toMatchObject({ maxCostPct: "25.00", maxWeeklyCost: null });
+    await expect(planningObjectives(B.ctx, est, monday)).rejects.toThrow(PermissionDeniedError);
   });
 });
