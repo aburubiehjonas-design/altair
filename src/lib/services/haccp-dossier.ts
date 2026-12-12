@@ -9,7 +9,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/haccp/format";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
-  cleaningFrequencyLabel, equipmentKindLabel, formatRange, formatTemperature, oilCheckKindLabel, productTempKindLabel, receptionCategoryLabel, traceUsageLabel,
+  cleaningFrequencyLabel, equipmentKindLabel, formatRange, formatTemperature, oilCheckKindLabel, productTempKindLabel, receptionGoodsLabel, receptionCategoryLabel, traceUsageLabel,
 } from "@/lib/haccp/rules";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
@@ -109,9 +109,9 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { kind: "heading", text: "Contrôles à réception" },
     ...(receptionDetails.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Fournisseur, camion", width: 2.4 }, { label: "Produits contrôlés", width: 4.4 }, { label: "Décision, action", width: 2.4 }, { label: "Par", width: 1.4 }],
       rows: asc(receptionDetails).map(({ control: c, lines, by }) => [fmtDateTime(c.receivedAt),
-        join(c.supplierName, c.deliveryNote ? `BL ${c.deliveryNote}` : null, c.truckTemperature ? `camion ${t(c.truckTemperature)}` : null, c.vehicleClean === false ? "camion sale" : null),
-        lines.map((l) => join(l.label, receptionCategoryLabel(l.category), l.temperature ? t(l.temperature) : null, l.dlc ? `DLC ${fr(l.dlc)}` : null, l.lotNumber ? `lot ${l.lotNumber}` : null, l.conform ? null : "NON CONFORME")).join("\n"),
-        join(decisionLabel(c.decision), c.correctiveAction, c.comment) + cancelled(c), by]) }] : [none("réceptions")]),
+        join(c.supplierName, c.deliveryNote ? `BL ${c.deliveryNote}` : null, c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : null, c.truckTemperature ? `camion ${t(c.truckTemperature)}` : null, c.vehicleClean === false ? "camion sale" : null),
+        (lines.length ? "" : c.goods.length ? "sans température (produits secs)" : "") + lines.map((l) => join(l.label, receptionCategoryLabel(l.category), l.temperature ? t(l.temperature) : null, l.dlc ? `DLC ${fr(l.dlc)}` : null, l.lotNumber ? `lot ${l.lotNumber}` : null, l.conform ? null : "NON CONFORME")).join("\n"),
+        join(decisionLabel(c.decision), c.problem, c.correctiveAction, c.comment) + cancelled(c), by]) }] : [none("réceptions")]),
 
     { kind: "heading", text: "Refroidissement rapide : courbe mesurée (règle : de 63 °C à moins de 10 °C en 2 h au plus)" },
     ...(coolings.length ? [{ kind: "table" as const, columns: [{ label: "Début", width: 1.8 }, { label: "Produit, méthode", width: 2.6 }, { label: "Mesures (heure, T°, étape)", width: 3.2 }, { label: "Zone de danger quittée", width: 2 }, { label: "Résultat, action", width: 2.4 }, { label: "Par", width: 1.4 }],

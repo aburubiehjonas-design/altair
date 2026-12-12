@@ -3,14 +3,14 @@ import { logGeneratedDownload } from "@/lib/services/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
 import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp";
-import { receptionCategoryLabel } from "@/lib/haccp/rules";
+import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { fmtDateTime } from "@/lib/haccp/format";
 import { resolveEstablishmentScope } from "@/lib/services/scope";
 import { listEstablishments } from "@/lib/services/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
 
-/** Export CSV : une ligne par produit contrôlé, avec les informations de la livraison. */
+/** Export CSV : une ligne par température relevée (une seule pour une réception sans température), avec les informations de la livraison. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
@@ -18,16 +18,20 @@ export async function GET(req: Request) {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const ests = await listEstablishments(s.ctx);
   const scope = parseScope(sp, ests.map((e) => e.e.id));
-  const head = ["Date et heure", "Établissement", "Fournisseur", "Bon de livraison", "T° camion (°C)", "Camion propre", "Produit", "Catégorie", "Température (°C)", "Maximum (°C)", "DLC", "Lot", "Emballage", "Étiquetage", "Produit conforme", "Décision", "Action corrective", "Commentaire", "Fait par", "Annulé le", "Motif d'annulation"];
+  const head = ["Date et heure", "Établissement", "Fournisseur", "Bon de livraison", "Photo du BL", "Catégories livrées", "État déclaré", "Problème constaté", "T° camion (°C)", "Camion propre", "Contrôle", "Catégorie", "Température (°C)", "Maximum (°C)", "DLC", "Lot", "Emballage", "Étiquetage", "Produit conforme", "Décision", "Action corrective", "Commentaire", "Fait par", "Annulé ou corrigé le", "Motif", "Corrige le contrôle"];
   const out: string[] = [];
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
     for (const row of await listReceptionControls(s.ctx, ids, scope.period)) {
-      const { control: c, lines, by, establishmentName } = await getReceptionControl(s.ctx, row.control.id);
-      for (const l of lines) out.push([
-        fmtDateTime(c.receivedAt), cell(establishmentName), cell(c.supplierName), cell(c.deliveryNote), num(c.truckTemperature), c.vehicleClean === null ? "" : c.vehicleClean ? "oui" : "non",
+      const { control: c, lines, by, establishmentName, hasPhoto } = await getReceptionControl(s.ctx, row.control.id);
+      // Une réception sans température (produits secs) garde sa ligne dans l'export.
+      for (const l of lines.length ? lines : [null]) out.push([
+        fmtDateTime(c.receivedAt), cell(establishmentName), cell(c.supplierName), cell(c.deliveryNote), hasPhoto ? "oui" : "non", cell(c.goods.map(receptionGoodsLabel).join(", ")),
+        c.declaredConform === null ? "" : c.declaredConform ? "conforme" : "non conforme", cell(c.problem), num(c.truckTemperature), c.vehicleClean === null ? "" : c.vehicleClean ? "oui" : "non",
+        ...(l ? [
         cell(l.label), cell(receptionCategoryLabel(l.category)), num(l.temperature), num(l.tempMax), l.dlc ?? "", cell(l.lotNumber), l.packagingOk ? "ok" : "abîmé", l.labelOk ? "ok" : "absent",
-        l.conform ? "oui" : "non", cell(decisionLabel(c.decision)), cell(c.correctiveAction), cell(c.comment), cell(by), c.cancelledAt ? fmtDateTime(c.cancelledAt) : "", cell(c.cancelReason),
+        l.conform ? "oui" : "non"] : ["", "", "", "", "", "", "", "", c.conform ? "oui" : "non"]),
+        cell(decisionLabel(c.decision)), cell(c.correctiveAction), cell(c.comment), cell(by), c.cancelledAt ? fmtDateTime(c.cancelledAt) : "", cell(c.cancelReason), c.replacesId ?? "",
       ].join(";"));
     }
   } catch { return new Response("Accès refusé", { status: 403 }); }

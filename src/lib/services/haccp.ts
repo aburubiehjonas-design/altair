@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
-  EQUIPMENT_KINDS, RECEPTION_CATEGORIES, TemperatureInputError, dlcExpired, freshness, isConform, parseTemperature, type EquipmentKind, type Freshness, type ReceptionCategory,
+  EQUIPMENT_KINDS, EXTRA_CONTROL_LABELS, RECEPTION_CATEGORIES, RECEPTION_GOODS, TemperatureInputError, receptionCategoryLabel, type ReceptionGoods, dlcExpired, freshness, isConform, parseTemperature, type EquipmentKind, type Freshness, type ReceptionCategory,
 } from "@/lib/haccp/rules";
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "./audit";
@@ -289,9 +289,19 @@ export const receptionSchema = z.object({
   decision: z.enum(DECISIONS.map((d) => d.code) as [Decision, ...Decision[]], { message: "Décision invalide" }),
   correctiveAction: optText(1000),
   comment: optText(1000),
+  /** Réception simplifiée (v0.350) : catégories livrées, état déclaré, problème et une température par catégorie. */
+  goods: z.array(z.enum(RECEPTION_GOODS.map((g) => g.code) as [ReceptionGoods, ...ReceptionGoods[]], { message: "Catégorie de produits invalide" }))
+    .max(4).default([]).transform((v) => RECEPTION_GOODS.map((g) => g.code).filter((c) => v.includes(c))),
+  declaredConform: z.boolean().nullable().default(null),
+  problem: optText(1000),
+  temperatures: z.object({ frais: optTemp, surgele: optTemp, autres: optTemp }).partial().default({}),
+  /** Correction historisée : le contrôle remplacé est annulé avec le motif, dans la même transaction. */
+  replacesId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Contrôle à corriger invalide"),
+  correctionReason: optText(300),
   lines: z.array(z.object({
     itemId: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isUuid(v), "Produit invalide"),
-    label: z.string().trim().min(1, "Produit obligatoire").max(160),
+    /** Facultatif depuis v0.350 : un contrôle complémentaire sans nom prend le nom de sa catégorie (fin du blocage « Produit obligatoire »). */
+    label: optText(160),
     category: z.enum(RECEPTION_CATEGORIES.map((c) => c.code) as [ReceptionCategory, ...ReceptionCategory[]], { message: "Catégorie invalide" }),
     temperature: optTemp,
     dlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
@@ -302,7 +312,7 @@ export const receptionSchema = z.object({
     packagingOk: z.boolean().default(true),
     labelOk: z.boolean().default(true),
     note: optText(300),
-  })).min(1, "Ajoutez au moins un produit contrôlé").max(100, "100 produits au maximum"),
+  })).max(100, "100 contrôles au maximum").default([]),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 
@@ -318,11 +328,26 @@ export function receptionLineCheck(l: { category: ReceptionCategory; temperature
   return { max, conform: problems.length === 0, problems };
 }
 
+/** Lignes enregistrées : une par catégorie livrée qui demande une température, puis les contrôles complémentaires. */
+function receptionLines(data: z.output<typeof receptionSchema>) {
+  const out: { itemId: string | null; label: string; category: ReceptionCategory; temperature: string | null; dlc: string | null; lotNumber: string | null; quantity: string | null; packagingOk: boolean; labelOk: boolean; note: string | null }[] = [];
+  for (const g of RECEPTION_GOODS) {
+    if (!data.goods.includes(g.code) || !g.category) continue;
+    const t = data.temperatures[g.code as "frais" | "surgele" | "autres"] ?? null;
+    if (g.required && t === null) throw new HaccpError(`${g.tempLabel} : saisissez la température relevée.`);
+    if (t === null) continue;
+    out.push({ itemId: null, label: receptionCategoryLabel(g.category), category: g.category, temperature: t, dlc: null, lotNumber: null, quantity: null, packagingOk: true, labelOk: true, note: null });
+  }
+  for (const l of data.lines) out.push({ ...l, label: l.label ?? `Contrôle complémentaire : ${EXTRA_CONTROL_LABELS[l.category] ?? receptionCategoryLabel(l.category)}` });
+  return out;
+}
+
 export async function createReceptionControl(ctx: AccessContext, input: ReceptionInput, now: Date = new Date(), dbx: DB = defaultDb, photoBytes: Uint8Array | null = null) {
   assertPermission(ctx, "haccp.record");
   const data = receptionSchema.parse(input);
   const photo = proofPhoto(photoBytes, "La photo de la livraison");
   await requireEstablishment(ctx, data.establishmentId, dbx);
+  if (!data.goods.length && !data.lines.length) throw new HaccpError("Cochez au moins une catégorie de produits livrés (frais, surgelé, sec ou autres).");
   let supplierName = data.supplierName;
   if (data.supplierId) {
     const [s] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
@@ -334,32 +359,53 @@ export async function createReceptionControl(ctx: AccessContext, input: Receptio
     const [po] = await dbx.select().from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.id, data.purchaseOrderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
     if (!po || po.establishmentId !== data.establishmentId) throw new HaccpError("Commande introuvable pour cet établissement.");
   }
-  const itemIds = [...new Set(data.lines.map((l) => l.itemId).filter((v): v is string => !!v))];
+  const lines = receptionLines(data);
+  const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is string => !!v))];
   if (itemIds.length) {
     const found = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, itemIds)));
     if (found.length !== itemIds.length) throw new HaccpError("Un produit est introuvable.");
   }
+  let replaced: typeof schema.receptionControls.$inferSelect | null = null;
+  if (data.replacesId) {
+    replaced = (await getReceptionControl(ctx, data.replacesId, dbx)).control;
+    if (replaced.cancelledAt) throw new HaccpError("Ce contrôle est déjà annulé ou corrigé : corrigez sa dernière version.");
+    if (replaced.establishmentId !== data.establishmentId) throw new HaccpError("Une correction reste dans le même établissement.");
+    if (!data.correctionReason || data.correctionReason.length < 3) throw new HaccpError("Indiquez le motif de la correction.");
+  }
   const day = parisDay(now);
-  const checks = data.lines.map((l) => receptionLineCheck(l, day));
+  const checks = lines.map((l) => receptionLineCheck(l, day));
   const missingTemp = checks.findIndex((c) => c.problems.includes("température manquante"));
-  if (missingTemp >= 0) throw new HaccpError(`Ligne ${missingTemp + 1} (${data.lines[missingTemp]!.label}) : température obligatoire pour un produit frais ou surgelé.`);
-  const conform = checks.every((c) => c.conform) && data.vehicleClean !== false;
+  if (missingTemp >= 0) throw new HaccpError(`${lines[missingTemp]!.label} : température obligatoire pour un produit frais ou surgelé.`);
+  if (data.declaredConform === false && !data.problem) throw new HaccpError("Livraison non conforme : décrivez le problème constaté.");
+  const conform = checks.every((c) => c.conform) && data.vehicleClean !== false && data.declaredConform !== false;
   if (!conform && !data.correctiveAction) throw new HaccpError("Non-conformité constatée : indiquez l'action corrective (refus, reprise par le livreur, avoir demandé, produit isolé…).");
   if (!conform && data.decision === "accepte") throw new HaccpError("Non-conformité constatée : choisissez « Acceptée avec réserves » ou « Livraison refusée ».");
   return dbx.transaction(async (tx) => {
     const [row] = await tx.insert(schema.receptionControls).values({
       organizationId: ctx.organizationId, establishmentId: data.establishmentId, supplierId: data.supplierId, supplierName, purchaseOrderId: data.purchaseOrderId,
-      receivedAt: now, deliveryNote: data.deliveryNote, truckTemperature: data.truckTemperature, vehicleClean: data.vehicleClean, conform, decision: data.decision,
-      correctiveAction: data.correctiveAction, comment: data.comment, recordedBy: ctx.userId,
+      receivedAt: replaced?.receivedAt ?? now, deliveryNote: data.deliveryNote, truckTemperature: data.truckTemperature, vehicleClean: data.vehicleClean, conform, decision: data.decision,
+      correctiveAction: data.correctiveAction, comment: data.comment, goods: data.goods, declaredConform: data.declaredConform, problem: data.problem,
+      replacesId: replaced?.id ?? null, recordedBy: ctx.userId,
     }).returning();
-    const lotIds = data.decision === "refuse" ? data.lines.map(() => null)
-      : await linkReceptionLots(tx as unknown as DB, ctx, data.establishmentId, data.purchaseOrderId, day, data.lines.map((l, i) => ({ ...l, conform: checks[i]!.conform })));
-    await tx.insert(schema.receptionControlLines).values(data.lines.map((l, i) => ({
+    const lotIds = data.decision === "refuse" || !lines.length ? lines.map(() => null)
+      : await linkReceptionLots(tx as unknown as DB, ctx, data.establishmentId, data.purchaseOrderId, day, lines.map((l, i) => ({ ...l, conform: checks[i]!.conform })));
+    if (lines.length) await tx.insert(schema.receptionControlLines).values(lines.map((l, i) => ({
       organizationId: ctx.organizationId, controlId: row!.id, position: i + 1, itemId: l.itemId, label: l.label, category: l.category, temperature: l.temperature,
       tempMax: checks[i]!.max, dlc: l.dlc, lotNumber: l.lotNumber, quantity: l.quantity, stockLotId: lotIds[i] ?? null, packagingOk: l.packagingOk, labelOk: l.labelOk, conform: checks[i]!.conform, note: l.note,
     })));
     if (photo) await tx.insert(schema.receptionControlPhotos).values({ controlId: row!.id, organizationId: ctx.organizationId, data: photo.data, mime: photo.mime, size: photo.data.length });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: data.lines.length, stockLots: lotIds.filter(Boolean).length, photo: !!photo } });
+    else if (replaced) {
+      // La photo du BL suit la correction : copiée, l'originale reste attachée au contrôle remplacé.
+      const [old] = await tx.select().from(schema.receptionControlPhotos).where(and(eq(schema.receptionControlPhotos.controlId, replaced.id), eq(schema.receptionControlPhotos.organizationId, ctx.organizationId)));
+      if (old) await tx.insert(schema.receptionControlPhotos).values({ controlId: row!.id, organizationId: ctx.organizationId, data: old.data, mime: old.mime, size: old.size });
+    }
+    if (replaced) {
+      const [after] = await tx.update(schema.receptionControls).set({ cancelledAt: now, cancelledBy: ctx.userId, cancelReason: `Corrigé : ${data.correctionReason}`.slice(0, 300) })
+        .where(and(eq(schema.receptionControls.id, replaced.id), eq(schema.receptionControls.organizationId, ctx.organizationId), isNull(schema.receptionControls.cancelledAt))).returning();
+      if (!after) throw new HaccpError("Ce contrôle vient d'être corrigé ou annulé : rechargez la page.");
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.correct", entityType: "reception_control", entityId: replaced.id, before: replaced, after: { ...after, replacedBy: row!.id } });
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "reception_control.create", entityType: "reception_control", entityId: row!.id, after: { ...row, lines: lines.length, stockLots: lotIds.filter(Boolean).length, photo: !!photo } });
     return row!;
   });
 }
@@ -416,7 +462,9 @@ export async function getReceptionControl(ctx: AccessContext, id: string, dbx: D
   await requireEstablishment(ctx, row.control.establishmentId, dbx);
   const lines = await dbx.select().from(schema.receptionControlLines).where(eq(schema.receptionControlLines.controlId, id)).orderBy(asc(schema.receptionControlLines.position));
   const [ph] = await dbx.select({ id: schema.receptionControlPhotos.controlId }).from(schema.receptionControlPhotos).where(eq(schema.receptionControlPhotos.controlId, id));
-  return { ...row, lines, hasPhoto: !!ph };
+  const [next] = await dbx.select({ id: schema.receptionControls.id }).from(schema.receptionControls)
+    .where(and(eq(schema.receptionControls.replacesId, id), eq(schema.receptionControls.organizationId, ctx.organizationId)));
+  return { ...row, lines, hasPhoto: !!ph, replacedById: next?.id ?? null };
 }
 
 /** Photo d'un contrôle à réception, pour les personnes qui ont accès à l'établissement. */
@@ -498,5 +546,10 @@ export async function receptionChoices(ctx: AccessContext, dbx: DB = defaultDb) 
     dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name }).from(schema.purchaseItems)
       .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt))).orderBy(asc(schema.purchaseItems.name)),
   ]);
-  return { suppliers, items };
+  // Fournisseurs saisis à la main lors des réceptions précédentes (sans fiche Achats) : proposés dans la liste.
+  const known = new Set(suppliers.map((x) => x.name.toLowerCase()));
+  const free = await dbx.selectDistinct({ name: schema.receptionControls.supplierName }).from(schema.receptionControls)
+    .where(and(eq(schema.receptionControls.organizationId, ctx.organizationId), isNull(schema.receptionControls.supplierId), isNull(schema.receptionControls.cancelledAt)))
+    .orderBy(asc(schema.receptionControls.supplierName)).limit(50);
+  return { suppliers, items, otherSuppliers: free.map((f) => f.name).filter((n) => !known.has(n.toLowerCase())) };
 }
