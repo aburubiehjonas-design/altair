@@ -10,6 +10,9 @@ import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
+import { QrScanner } from "./qr-scanner";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
 
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
@@ -20,6 +23,10 @@ export const metadata: Metadata = { title: "Tablette de l'établissement" };
 export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const t = await currentTablet();
   const { code } = await searchParams;
+  // Applications des stores (v0.343) : POINTEUSE, COMMANDE et HACCP s'appairent ; PLANNING et MARKETING se connectent
+  // seulement avec le compte du salarié.
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  if (storeApp && !storeAppPairingMode(storeApp) && !t) redirect("/login");
   // Code d'appairage reçu (QR code scanné) : le formulaire s'affiche même si le téléphone est déjà appairé à un autre
   // module, pour ajouter ce module à côté (v0.253) ; avant, le téléphone repartait sur son premier module.
   if (!t || code) {
@@ -28,12 +35,15 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
         <div className="w-full max-w-md">
           <div className="mb-6 flex flex-col items-center text-center">
             <AltairMark className="h-16 w-16" />
-            <h1 className="mt-4 text-xl font-semibold">Appairer cette tablette ou ce téléphone</h1>
-            <p className="mt-2 text-sm text-muted">Dans ALTAIR, sur votre ordinateur ou votre téléphone : <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez ici le code affiché (valable 15 minutes).</p>
+            <h1 className="mt-4 text-xl font-semibold">{storeApp ? `Appairer avec un QR code ou un code` : "Appairer cette tablette ou ce téléphone"}</h1>
+            <p className="mt-2 text-sm text-muted">{storeApp
+              ? <>Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans ALTAIR : <span className="text-fg">{PAIRING_PLACE[storeApp.code]}</span>. Scannez le QR code ou tapez le code (valable 15 minutes).</>
+              : <>Dans ALTAIR, sur votre ordinateur ou votre téléphone : <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez ici le code affiché (valable 15 minutes).</>}</p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
             <ActionForm action={pairAction} submit="Appairer l'appareil" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
-              <label className="block text-sm font-medium" htmlFor="code">Code d&apos;appairage</label>
+              <QrScanner />
+              <label className="block pt-1 text-sm font-medium" htmlFor="code">Ou tapez le code d&apos;appairage</label>
               <input id="code" name="code" required autoComplete="off" autoCapitalize="characters" spellCheck={false} defaultValue={code ?? ""} maxLength={12} placeholder="K7PM-4QXT"
                 className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg" />
             </ActionForm>
@@ -58,6 +68,13 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
     </main>
   );
 }
+
+/** Où le responsable crée le code, par application des stores. */
+const PAIRING_PLACE: Record<string, string> = {
+  pointeuse: "Pointeuse › Tablettes et téléphones",
+  haccp: "HACCP › Tablettes et téléphones",
+  commande: "Achats › Tablettes et téléphones",
+};
 
 function TabletHeader({ title, name, establishment }: { title: string; name: string; establishment: string }) {
   return (

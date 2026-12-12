@@ -27,6 +27,18 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.347.0",
+    date: "2026-12-12",
+    title: "Applications POINTEUSE, COMMANDE et HACCP : appairer avec un QR code",
+    highlights: [
+      { text: "Dans les applications ALTAIR - POINTEUSE, ALTAIR - COMMANDE et ALTAIR - HACCP, l'écran de connexion propose aussi « Appairer avec un QR code ou un code » : idéal pour la tablette ou le téléphone partagé du restaurant, sans compte personnel." },
+      { text: "Le QR code se scanne directement dans l'application avec l'appareil photo. Le code se crée dans Tablettes et téléphones du module (Pointeuse, HACCP ou Achats).", href: "/pointeuse/appareils" },
+      { text: "Un code d'un autre module est refusé avec le nom de la bonne application à ouvrir, et il reste valable." },
+      { text: "ALTAIR - PLANNING et ALTAIR - MARKETING restent sur le compte de chaque salarié (son espace complet et son planning, et le Marketing seulement si ce module est coché sur sa fiche)." },
+    ],
+    fixes: ["Les photos des produits et des plats s'affichent dans les applications des stores."],
+  },
+  {
     version: "0.346.0",
     date: "2026-12-12",
     title: "Des e-mails ALTAIR plus soignés",

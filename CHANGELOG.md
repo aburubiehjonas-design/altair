@@ -9,6 +9,18 @@
 - E-mail et téléphone de la société : non publiés par l'annuaire ; l'e-mail reprend l'e-mail de connexion tant qu'il n'est pas changé. Nouvelles colonnes `establishments.contact_email` / `contact_phone`, modifiables dans Administration › établissement.
 - Modules : `organizations.modules_chosen_at` (nul = pas encore choisis ; comptes existants renseignés par la migration). L'accueil d'un compte de direction sans choix montre « Quels modules voulez-vous utiliser ? » (`module-chooser.tsx`, rien de coché d'avance) ; `setModulePacks` enregistre la date.
 - Migration `0192_inscription_siret` (numéro provisoire, à renuméroter à la fusion). Tests : `tests/integration/signup.test.ts`, `tests/unit/module-packs.test.ts`.
+## [0.347.0] — 12/12/2026 — Applications des stores : appairer par QR code ou code (POINTEUSE, COMMANDE, HACCP)
+
+### Ajouté (Jonas, 12/12/2026 : « avoir l'option de lier avec le QR code ou code appairage aussi non ? pour pointeuse, commande, haccp ? sauf planning […] et marketing avec le compte »)
+- `storeAppPairingMode` (`src/lib/pwa/store-apps.ts`) : pointeuse → `pointeuse`, haccp → `haccp`, commande → `achats` ; planning et marketing → null (compte seulement).
+- `/login` dans ces trois applications : bouton secondaire « Appairer avec un QR code ou un code » sous la connexion par compte, qui reste en premier (applications en cours d'examen chez Apple et Google : parcours de connexion inchangé).
+- `/tablette` : lecteur de QR code dans la page (`qr-scanner.tsx`, caméra arrière + `jsqr`, chargé à la demande), le code lu remplit le champ et l'envoie ; `codeFromQr` n'accepte qu'un lien `/tablette?code=` ou un code au bon alphabet. Dans PLANNING et MARKETING, `/tablette` renvoie à `/login`.
+- `pairTablet(…, expectedMode)` : dans une application, un code d'un autre module est refusé sans être consommé ni compté comme essai raté, avec le nom de l'application à ouvrir (`pairingModeMismatch`).
+- Côté responsable : le bloc du code (Tablettes et téléphones de chaque module) nomme l'application et le bouton à toucher.
+
+### Corrigé
+- Les photos `/produits/photo/…` et `/media/…` étaient renvoyées vers `/hors-application` dans les applications des stores (images cassées dans COMMANDE) : ajoutées aux pages communes.
+- Tests : `tests/unit/store-apps.test.ts`, `tests/integration/tablets.test.ts`. Pas de migration. Dépendance ajoutée : `jsqr` 1.4.0 (Apache-2.0).
 ## [0.346.0] — 12/12/2026 — E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page aux couleurs du logo, liens altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « mettre mon email aburubiehaltair@gmail.com au propre pour mon site avec signature etc, car il sera l'adresse du site et surtout celui qui envoie toutes les notifs »)

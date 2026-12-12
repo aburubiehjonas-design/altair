@@ -79,6 +79,14 @@ describe("Tablettes de l'établissement", () => {
     expect(() => punchPhoto(new Uint8Array(400 * 1024).fill(0xff))).toThrow(/300 Ko/);
   });
 
+  it("application d'un module : un code d'un autre module est refusé sans être consommé (v0.343)", async () => {
+    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Cuisine (app)" }, T0);
+    await expect(pairTablet(code, at(1), undefined, "10.9.1.1", "pointeuse")).rejects.toThrow(/ALTAIR - HACCP/);
+    await expect(pairTablet(code, at(1), undefined, "10.9.1.1", "achats")).rejects.toThrow(/ALTAIR - HACCP/);
+    // Toujours valable dans la bonne application.
+    expect((await pairTablet(code, at(1), undefined, "10.9.1.1", "haccp")).mode).toBe("haccp");
+  });
+
   it("appairage : essais limités par connexion, sans gêner une autre connexion", async () => {
     const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "pointeuse", name: "Essais" }, T0);
     for (let i = 0; i < PAIRING_MAX_FAILURES; i++) await expect(pairTablet("ZZZZZZZZ", at(1), undefined, "10.9.0.1")).rejects.toThrow(/inconnu ou expiré/);
