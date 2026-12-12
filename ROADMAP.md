@@ -1,6 +1,6 @@
 # Feuille de route
 
-**12/12/2026 (v0.345)** : applications POINTEUSE, COMMANDE et HACCP, appairage de l'appareil partagé par QR code ou code depuis l'écran de connexion ; PLANNING et MARKETING sur le compte du salarié.
+**12/12/2026 (v0.347)** : applications POINTEUSE, COMMANDE et HACCP, appairage de l'appareil partagé par QR code ou code depuis l'écran de connexion ; PLANNING et MARKETING sur le compte du salarié.
 **12/12/2026 (v0.343)** : groupes d'établissements dans Admin ALTAIR (établissements de plusieurs comptes, gérants avec un seul identifiant) et transfert d'un salarié vers un autre établissement du groupe.
 **11/12/2026 (v0.339)** : accès salarié, l'ancienne case « Espace salarié » n'est plus affichée.
 **11/12/2026 (v0.337)** : accès salarié, modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning) ; le salarié ne voit que ceux-là.

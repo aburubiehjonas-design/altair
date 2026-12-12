@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.345.0",
+    version: "0.347.0",
     date: "2026-12-12",
     title: "Applications POINTEUSE, COMMANDE et HACCP : appairer avec un QR code",
     highlights: [
@@ -27,6 +27,15 @@ export const RELEASES = [
       { text: "ALTAIR - PLANNING et ALTAIR - MARKETING restent sur le compte de chaque salarié (son espace complet et son planning, et le Marketing seulement si ce module est coché sur sa fiche)." },
     ],
     fixes: ["Les photos des produits et des plats s'affichent dans les applications des stores."],
+  },
+  {
+    version: "0.346.0",
+    date: "2026-12-12",
+    title: "Des e-mails ALTAIR plus soignés",
+    highlights: [
+      { text: "Les e-mails envoyés par ALTAIR (inscription, mot de passe, invitations, notifications) arrivent au nom « ALTAIR », avec le logo, une mise en page claire et un bouton pour ouvrir chaque lien." },
+      { text: "Tous les liens des e-mails mènent à altair.paris, la nouvelle adresse d'ALTAIR." },
+    ],
   },
   {
     version: "0.344.0",
