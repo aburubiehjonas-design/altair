@@ -15,7 +15,7 @@ const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.n
 export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformTeam: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {
   const teamId = s.assistance?.adminId ?? (s.user.platformTeam ? s.user.id : null);
   if (!teamId) {
-    // Gérant d'un groupe d'établissements (v0.340) : le nom du groupe au-dessus de ses restaurants.
+    // Gérant d'un groupe d'établissements (v0.343) : le nom du groupe au-dessus de ses restaurants.
     const names = s.orgs.length > 1 ? await managedGroupNames(s.user.id).catch(() => []) : [];
     return [{ label: names.length ? names.join(" · ") : null, options: own(s.orgs) }];
   }

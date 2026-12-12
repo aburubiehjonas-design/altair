@@ -80,7 +80,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const origin = publicOrigin(await headers());
   const role = access.linked && access.active && access.role ? access.role as keyof typeof ROLE_LABEL : null;
   const hierarchy = await employeeHierarchy(s.ctx, e.id);
-  // Établissements du même groupe d'établissements (Admin ALTAIR, v0.340) où le transférer.
+  // Établissements du même groupe d'établissements (Admin ALTAIR, v0.343) où le transférer.
   const targets = canManage && !e.archivedAt && tab === "acces" ? await transferTargets(s.ctx, e.id).catch(() => []) : [];
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (

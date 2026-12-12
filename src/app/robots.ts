@@ -11,7 +11,7 @@ import { siteUrl } from "@/lib/site/url";
  * « /_next/image » sont ouverts pour que Google affiche les pages publiques comme un visiteur ; ils ne contiennent
  * aucune donnée de l'application.
  */
-export const ROBOTS_ALLOW = ["/$", "/decouvrir", "/sitemap.xml", "/site/", "/brand/", "/_next/static/", "/_next/image"];
+export const ROBOTS_ALLOW = ["/$", "/decouvrir", "/sitemap.xml", "/llms.txt", "/site/", "/brand/", "/_next/static/", "/_next/image"];
 
 export default function robots(): MetadataRoute.Robots {
   return { rules: [{ userAgent: "*", allow: ROBOTS_ALLOW, disallow: ["/"] }], sitemap: `${siteUrl()}/sitemap.xml` };

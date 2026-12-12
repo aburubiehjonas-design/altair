@@ -1,5 +1,5 @@
 /**
- * Transfert d'un salarié vers un autre établissement du même groupe (v0.340, demande du porteur du 11/12/2026).
+ * Transfert d'un salarié vers un autre établissement du même groupe (v0.343, demande du porteur du 11/12/2026).
  *
  * - Même compte client : le salarié change simplement d'établissement à partir de la date choisie (contrats et historique
  *   inchangés ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).

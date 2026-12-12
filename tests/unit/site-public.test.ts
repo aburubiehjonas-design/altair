@@ -66,7 +66,7 @@ describe("site public : contenu", () => {
     for (const m of MODULES) for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) { expect(existsSync(join("public", s.src)), s.src).toBe(true); expect(s.alt.length).toBeGreaterThan(10); }
     for (const a of APPS) expect(existsSync(join("public", a.icon)), a.icon).toBe(true);
     for (const p of ALL_SITE_PATHS) {
-      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : join("src/app", p);
+      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : p.includes("/solutions/") ? "src/app/decouvrir/solutions/[slug]" : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });
@@ -106,13 +106,13 @@ describe("Adresse publique du site (v0.314)", () => {
     try {
       for (const bad of ["", "  ", "altair.klencio.fr", "javascript:alert(1)"]) {
         process.env.APP_URL = bad;
-        expect(siteUrl()).toBe("https://altair.klencio.fr");
+        expect(siteUrl()).toBe("https://altair.paris");
         expect(() => new URL(siteUrl())).not.toThrow();
       }
       process.env.APP_URL = "https://exemple.test/";
       expect(siteUrl()).toBe("https://exemple.test");
       delete process.env.APP_URL;
-      expect(siteUrl()).toBe("https://altair.klencio.fr");
+      expect(siteUrl()).toBe("https://altair.paris");
     } finally {
       if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before;
     }
@@ -150,5 +150,36 @@ describe("Chargement du site public (v0.324)", () => {
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toContain('from "next/link"');
     expect(readFileSync("src/components/site/link.tsx", "utf8")).toContain("prefetch={false}");
     expect(readFileSync("next.config.ts", "utf8")).toContain('source: "/site/:path*"');
+  });
+});
+
+describe("Passage sur altair.paris (v0.342)", () => {
+  const base = { method: "GET", host: "altair.klencio.fr", pathAndQuery: "/decouvrir/tarifs?x=1", isStoreApp: false, hasSession: false };
+
+  it("renvoie un visiteur de navigateur sans session de l'ancienne adresse vers altair.paris, chemin compris", async () => {
+    const { legacyRedirect } = await import("@/lib/site/url");
+    expect(legacyRedirect(base, "https://altair.paris")).toBe("https://altair.paris/decouvrir/tarifs?x=1");
+    expect(legacyRedirect({ ...base, method: "HEAD", host: "ALTAIR.klencio.fr:443", pathAndQuery: "/" }, "https://altair.paris")).toBe("https://altair.paris/");
+  });
+
+  it("laisse sur place les applications des stores, les comptes connectés, les tablettes appairées et les envois de formulaire", async () => {
+    const { legacyRedirect } = await import("@/lib/site/url");
+    expect(legacyRedirect({ ...base, isStoreApp: true }, "https://altair.paris")).toBeNull();
+    expect(legacyRedirect({ ...base, hasSession: true }, "https://altair.paris")).toBeNull();
+    expect(legacyRedirect({ ...base, method: "POST" }, "https://altair.paris")).toBeNull();
+  });
+
+  it("ne fait rien sur la nouvelle adresse, ni tant que l'adresse officielle est encore l'ancienne", async () => {
+    const { legacyRedirect } = await import("@/lib/site/url");
+    expect(legacyRedirect({ ...base, host: "altair.paris" }, "https://altair.paris")).toBeNull();
+    expect(legacyRedirect({ ...base, host: null }, "https://altair.paris")).toBeNull();
+    expect(legacyRedirect(base, "https://altair.klencio.fr")).toBeNull();
+  });
+
+  it("le proxy applique la redirection permanente et reconnaît les applications des stores", () => {
+    const src = readFileSync("src/proxy.ts", "utf8");
+    expect(src).toContain("legacyRedirect(");
+    expect(src).toContain("NextResponse.redirect(moved, 301)");
+    expect(src).toContain("AltairApp");
   });
 });

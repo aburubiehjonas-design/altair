@@ -1,6 +1,6 @@
 # Feuille de route
 
-**11/12/2026 (v0.340)** : groupes d'établissements dans Admin ALTAIR (établissements de plusieurs comptes, gérants avec un seul identifiant) et transfert d'un salarié vers un autre établissement du groupe.
+**12/12/2026 (v0.343)** : groupes d'établissements dans Admin ALTAIR (établissements de plusieurs comptes, gérants avec un seul identifiant) et transfert d'un salarié vers un autre établissement du groupe.
 **11/12/2026 (v0.339)** : accès salarié, l'ancienne case « Espace salarié » n'est plus affichée.
 **11/12/2026 (v0.337)** : accès salarié, modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning) ; le salarié ne voit que ceux-là.
 **11/12/2026 (v0.336)** : Achats, chaque restaurant gère seul fournisseurs, mercuriales, meilleur prix, produits et numéros client ; départ vide à l'inscription ; Base Achats ALTAIR masquée (données gardées).
@@ -116,6 +116,8 @@ Registres et administration (v0.162, 01/12/2026) : registres EPI, incendie, cont
 Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-dessert à choix et suppléments, commandes du jour (qui commander, combien, au colis, rappel du matin), annulation de réservation par le client depuis un lien. Suite possible : prévision des commandes par les réservations.
 
 ## Prochaines étapes recommandées (ordre)
+
+- Référencement (v0.341 fait) : suivre Search Console altair.paris (indexation, requêtes), enrichir les pages Solutions avec les vraies questions vues dans les requêtes, obtenir des liens depuis des annuaires de logiciels gratuits.
 - ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.331.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.
 - ✓ 08/12/2026 (v0.271) : contrats CDI remplis depuis les trames de l'avocat (Administration ALTAIR › Contrats), PDF à signer et Word. Reste : trames d'avenants et d'attestations.
@@ -127,7 +129,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 - ✓ 05/12/2026 (v0.211) : fiche salarié, adresse et commune de naissance proposées automatiquement (Base Adresse Nationale), bouton SMIC (SMIC ou minimum HCR) et salaire mensuel calculé dès le taux horaire.
 - ✓ 01/12/2026 : refonte graphique complète (design system v2, page publique, 198 pages relues en clair, sombre et téléphone). Reste : vrais témoignages, ouverture de la page publique aux moteurs de recherche sur accord du porteur.
 0. ✓ v0.154 (01/12/2026) : tablettes de l'établissement (borne de pointage et tablette HACCP sans compte ouvert, guide d'installation). ✓ v0.163 : tablettes verrouillées sur leur usage, accueil HACCP en tuiles avec compteurs et onglets, code choisi par le salarié en option, accès salarié cumulables et ouverture en groupe. Ensuite : relevés HACCP hors ligne sur la tablette.
-1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
+1. ✓ En ligne sur https://altair.klencio.fr (28/11/2026), puis https://altair.paris (v0.342, 12/12/2026 ; l'ancienne adresse renvoie vers la nouvelle), déploiement automatique à chaque push sur `main`. Données fictives uniquement tant que K-001/K-002/K-004 ne sont pas levés.
 2. ✓ Lot 1 « sécurité du compte » (v0.4.0) : profil, mot de passe, 2FA, CSP, limitation de débit. Reste de la Phase 1 : invitations, rôles dans l'interface, RLS.
 3. Plan par lots validé avec le porteur le 28/11 : 2) achats et fournisseurs, 3) stocks et fiches techniques, 4) équipe et planning, 5) HACCP/tâches/maintenance, 6) réservations/plan de salle/clientèle, 7) banque et trésorerie puis Pennylane, 8) documents/devis/rapports, puis marketing et IA.
 4. Obtenir un export Cashpad réel anonymisé → mappage dédié ; demander à Cashpad l'existence d'une API partenaire.

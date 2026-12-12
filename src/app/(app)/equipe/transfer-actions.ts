@@ -8,7 +8,7 @@ import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-/** Transfert d'un salarié vers un autre établissement du même groupe (v0.340). */
+/** Transfert d'un salarié vers un autre établissement du même groupe (v0.343). */
 export async function transferEmployeeAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");

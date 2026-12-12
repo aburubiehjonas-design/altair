@@ -1,5 +1,5 @@
 /**
- * Groupes d'établissements (v0.340, demande du porteur du 11/12/2026 : « la possibilité à l'admin de lier des établissements
+ * Groupes d'établissements (v0.343, demande du porteur du 11/12/2026 : « la possibilité à l'admin de lier des établissements
  * sous un même groupe d'établissements, et surtout de donner des accès au gérant de ce groupe »).
  *
  * - Le super-administrateur ALTAIR crée un groupe, y coche des établissements (même de comptes clients différents) et lui

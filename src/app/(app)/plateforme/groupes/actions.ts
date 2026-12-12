@@ -8,7 +8,7 @@ import { addGroupManager, createEstablishmentGroup, deleteEstablishmentGroup, re
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
-/** Groupes d'établissements (v0.340) : super-administrateur seulement, droit relu en base à chaque action. */
+/** Groupes d'établissements (v0.343) : super-administrateur seulement, droit relu en base à chaque action. */
 async function admin() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();

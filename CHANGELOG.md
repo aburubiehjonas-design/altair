@@ -1,14 +1,40 @@
 # Journal des modifications
 
-## [0.340.0] — 11/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
+<<<<<<< HEAD
+## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
 
 ### Ajouté (Jonas, 11/12/2026 : « la possibilité à l'admin de lier des établissements sous un même groupe d'établissements », « et surtout aussi de donner des accès au gérant de ce groupe même », « aussi le transfert d'un salarié vers un autre établissement possible du même groupe »)
 - Admin ALTAIR › Clients › Groupes d'établissements (super-administrateur) : créer, renommer, supprimer un groupe ; cocher ses établissements parmi tous les comptes clients ; ajouter ou retirer ses gérants (nom + e-mail).
 - `src/lib/services/establishment-groups.ts` : un gérant reçoit un seul compte (créé et invité si l'adresse est inconnue, lien affiché et envoyé si une boîte est prête) et, dans chaque compte client du groupe, un accès « Directeur » limité aux établissements de ses groupes (`memberships.via_group`). Accès recalculés à chaque changement (`syncManager`), sessions fermées dans les comptes modifiés, journal de la plateforme et du client. Un accès donné par le restaurant lui-même n'est jamais touché.
 - Sélecteur sous le logo : le nom du groupe au-dessus des restaurants du gérant.
 - `src/lib/services/employee-transfer.ts` + fiche salarié › Effectifs « Transférer » : vers un établissement d'un groupe commun, avec « team.manage » des deux côtés. Même compte : établissement changé (shifts déjà posés signalés). Autre compte : fiche + contrat recopiés à la date choisie (DPAE à faire, rien n'est envoyé), contrat d'origine terminé la veille, motif « Mutation dans le groupe » ; NIR/IBAN/titre de séjour recopiés seulement avec « team.sensitive » des deux côtés.
-- Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-413 à K-415.
+- Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-416 à K-418.
 - Test : `tests/integration/establishment-groups.test.ts`.
+=======
+## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
+
+### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)
+- `src/lib/site/url.ts` : adresse par défaut `https://altair.paris` ; `LEGACY_HOSTS` (altair.klencio.fr) et `legacyRedirect`.
+- `src/proxy.ts` : sur altair.klencio.fr, une lecture (GET/HEAD) d'un navigateur sans session ni tablette appairée reçoit une redirection 301 vers la même page sur altair.paris. Restent sur l'ancienne adresse : les applications des stores (agent `AltairApp/`, adresse inscrite dans leur code), les comptes connectés et les tablettes appairées (témoins `__Host-` liés à l'adresse), les envois de formulaire et `/api` (hors du proxy). Sans effet tant qu'APP_URL désigne encore l'ancienne adresse.
+- `deploy/add-domain.sh` : ajoute le site Nginx `altair-altair.paris` (sans default_server, `nginx -t` avant rechargement), certificat Let's Encrypt pour altair.paris et www.altair.paris seuls (`certbot certonly`, aucun fichier Nginx touché par certbot), www et http renvoyés vers https://altair.paris, `APP_URL=https://altair.paris` dans `/opt/altair/.env`, contrôles avant/après de Klencio. `--retirer` pour revenir en arrière. Le site `altair` (altair.klencio.fr) n'est pas modifié.
+- Textes : aide « Applications », résumé de groupe, RUNBOOK (surveillance), DEPLOYMENT (adresses Canva), KLENCIO-COHABITATION.
+- À faire par le porteur : zone DNS OVH, adresses de retour Google et Canva pour altair.paris, propriété Search Console. Les applications des stores gardent altair.klencio.fr jusqu'à leur prochaine mise à jour.
+- Pas de migration.
+
+## [0.341.0] — 11/12/2026 — Référencement du site public (altair.paris)
+
+### Ajouté (Jonas, 11/12/2026 : « tu fais tout et le référencement à fond du site ! altair.paris »)
+- `src/lib/site/guides.ts` + `/decouvrir/solutions/[slug]` : 6 pages « Solutions » par requête visée (logiciel restaurant gratuit, logiciel HACCP, planning, pointeuse, commandes fournisseurs, fiches techniques). Contenu limité aux fonctions déjà décrites dans `catalog.ts` et à des repères réglementaires cités (règlement (CE) 852/2004, arrêté du 21/12/2009, art. D3171-8). FAQ + `FAQPage` par page. Liens dans le menu Solutions, le pied de page et les pages modules (« Pour aller plus loin »).
+- `src/lib/site/schema.ts` : graphe schema.org Organization + WebSite (alternateName « ALTAIR restaurant », « ALTAIR logiciel restaurant ») + SoftwareApplication (gratuit, featureList) ; BreadcrumbList et WebPage sur les modules. Aucun `aggregateRating` ni `review` (test).
+- `/llms.txt` (résumé du site public pour les assistants), ouvert dans robots.txt.
+- Sitemap : `lastModified` = date de la version en ligne ; solutions en priorité 0,8.
+
+### Modifié
+- Titres : accueil « ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats » ; `seoTitle` par module.
+- CORRECTION : `src/app/decouvrir/layout.tsx` déclarait `alternates.canonical: "/"`, hérité par toute page publique sans canonical propre ; retiré (chaque page déclare la sienne, test).
+- Canonical, sitemap et robots suivent `siteUrl()` (altair.paris via APP_URL, fil « Passer ALTAIR sur altair.paris »).
+- Tests : `tests/unit/site-seo.test.ts`. Pas de migration.
+>>>>>>> origin/main
 
 ## [0.339.0] — 11/12/2026 — Accès salarié : ancienne case « Espace salarié » retirée
 

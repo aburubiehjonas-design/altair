@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Administration ALTAIR · Groupes d'�
 export const dynamic = "force-dynamic";
 
 /**
- * Groupes d'établissements (v0.340) : l'administrateur réunit des établissements, même de comptes clients différents, et
+ * Groupes d'établissements (v0.343) : l'administrateur réunit des établissements, même de comptes clients différents, et
  * donne à leurs gérants un seul identifiant pour tous. Super-administrateur seulement.
  */
 export default async function GroupsPage() {

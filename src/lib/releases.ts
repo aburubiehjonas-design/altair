@@ -17,12 +17,31 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.340.0",
-    date: "2026-12-11",
+    version: "0.343.0",
+    date: "2026-12-12",
     title: "Groupes d'établissements et transfert de salarié",
     highlights: [
       { text: "L'administrateur ALTAIR réunit des établissements, même de comptes différents, dans un groupe et lui donne un ou plusieurs gérants : un seul identifiant ouvre tous les restaurants du groupe, en Directeur." },
       { text: "Fiche salarié › Effectifs : « Transférer » vers un autre établissement du même groupe. Même société : il change d'établissement. Autre société : sa fiche et son contrat sont recopiés chez le nouvel employeur et le contrat d'ici se termine la veille.", href: "/equipe" },
+    ],
+  },
+  {
+    version: "0.342.0",
+    date: "2026-12-12",
+    title: "ALTAIR passe sur altair.paris",
+    highlights: [
+      { text: "La nouvelle adresse d'ALTAIR est altair.paris. Les liens des e-mails, des QR codes et du site public l'utilisent." },
+      { text: "L'ancienne adresse altair.klencio.fr continue de marcher : un visiteur y est renvoyé vers altair.paris. Si vous êtes déjà connecté, ou si une tablette est déjà reliée, rien ne change pour vous. Les applications des stores continuent de fonctionner." },
+    ],
+  },
+  {
+    version: "0.341.0",
+    date: "2026-12-11",
+    title: "Site public : mieux trouvé sur Google",
+    highlights: [
+      { text: "Six nouvelles pages « Solutions » sur le site public : logiciel de restaurant gratuit, logiciel HACCP, planning, pointeuse, commandes fournisseurs et fiches techniques. Chacune explique le besoin en clair et renvoie au module.", href: "/decouvrir/solutions/logiciel-restaurant-gratuit" },
+      { text: "Titres et descriptions des pages réécrits avec les mots que les restaurateurs tapent dans Google, et chaque page déclare sa propre adresse de référence (altair.paris)." },
+      { text: "Informations lisibles par Google (logiciel gratuit, organisation, fil d'Ariane, questions fréquentes), sans aucune note ni avis inventé, et un résumé du site pour les assistants de recherche." },
     ],
   },
   {

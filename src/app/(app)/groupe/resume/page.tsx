@@ -19,7 +19,7 @@ export default async function GroupSummaryPage() {
   const s = await requirePage("dashboard.view");
   const manage = canScheduleGroupSummary(s.ctx);
   const [{ summary, dashboard }, schedules, mail, people] = await Promise.all([
-    weeklyGroupSummary(s.ctx, s.org.name, todayParis(), publicAppUrl() ?? "https://altair.klencio.fr"),
+    weeklyGroupSummary(s.ctx, s.org.name, todayParis(), publicAppUrl() ?? "https://altair.paris"),
     manage ? listSchedules(s.ctx, undefined, { kind: "groupe" }) : [],
     manage ? activeMailConfig(s.ctx.organizationId) : null,
     summaryRecipientCandidates(s.ctx),

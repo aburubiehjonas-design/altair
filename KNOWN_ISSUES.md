@@ -372,6 +372,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 | K-218 | Info | SMS du centre de notifications simulés : aucun prestataire choisi (pas de service payant au 30/11/2026), rien n'est envoyé | Choisir un prestataire si le porteur le décide, l'ajouter comme `SmsProvider` et dans le registre (source, date) |
 | K-219 | Faible | Push jamais envoyé vers un vrai service de notification depuis la production (transport simulé en test) ; sur iPhone, il faut d'abord installer ALTAIR sur l'écran d'accueil | Activer le push sur un téléphone du Soleil d'Or et vérifier l'historique après la mise en ligne |
 | K-220 | Faible | Messages d'équipe non lus, signatures, invitations et e-mails aux clients restent hors du centre (e-mails de service ou réglage propre, `users.message_emails`) ; un salarié sans compte ALTAIR reçoit son planning par l'e-mail de sa fiche, sans préférence | Ranger le rappel de messages dans le centre (sujet « messages ») |
+| K-414 | Moyenne | Changement d'adresse (v0.342) : les applications des stores ont altair.klencio.fr inscrit dans leur code, et les témoins de session et de tablette sont liés à l'adresse. L'ancienne adresse reste donc servie pour elles, sans redirection. Les connexions Google et Canva échouent tant que les adresses de retour altair.paris ne sont pas ajoutées dans leurs consoles | Applis : passer `store-apps.json` sur altair.paris (avec altair.klencio.fr dans `allowNavigation`) à la prochaine mise à jour des stores. Google/Canva : le porteur ajoute `https://altair.paris/connect/oauth/google/retour` et `…/canva/retour` |
 
 ## Icônes par module sur l'écran d'accueil (v0.224)
 - iPhone : une icône de l'écran d'accueil a un stockage séparé de Safari ; il peut falloir se connecter une fois dans chaque icône (ensuite, retour direct sur le module).
@@ -436,16 +437,17 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - K-407 : l'application a besoin d'internet (pas de saisie hors ligne) ; sans réseau, écran « Pas de connexion » qui repart seul.
 - K-408 : l'identité « AltairApp/<code> » est déclarative : elle sert à l'ergonomie (module seul), pas à la sécurité ; les droits restent vérifiés côté serveur comme dans le navigateur.
 
-## Groupes d'établissements (v0.340)
-- K-413 : le gérant d'un groupe voit ses restaurants compte client par compte client (sélecteur sous le logo) ; pas encore de vue consolidée de tous les comptes du groupe sur une seule page.
-- K-414 : un propriétaire de restaurant peut retirer le gérant de son compte (Administration › Membres) ; l'accès revient au prochain changement du groupe dans Admin ALTAIR.
-- K-415 : transfert vers une autre société : le compte de l'application salarié, les documents, congés et pointages restent dans l'ancien compte ; la DPAE du nouvel employeur reste à envoyer depuis sa fiche.
+## Groupes d'établissements (v0.343)
+- K-416 : le gérant d'un groupe voit ses restaurants compte client par compte client (sélecteur sous le logo) ; pas encore de vue consolidée de tous les comptes du groupe sur une seule page.
+- K-417 : un propriétaire de restaurant peut retirer le gérant de son compte (Administration › Membres) ; l'accès revient au prochain changement du groupe dans Admin ALTAIR.
+- K-418 : transfert vers une autre société : le compte de l'application salarié, les documents, congés et pointages restent dans l'ancien compte ; la DPAE du nouvel employeur reste à envoyer depuis sa fiche.
 
 ## Éditeur libre de Ma carte (v0.335)
 - K-409 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).
 
 ## Accès salarié par modules (v0.337)
 - K-411 : la case « Pointeuse » donne la vue « qui est là aujourd'hui » de l'établissement (heures pointées de l'équipe), pas seulement la borne : à réserver à la personne qui tient la borne. Le pointage par téléphone reste masqué (v0.207).
+- K-413 : le site public reste aussi servi sur `/decouvrir` (doublon de `/` pour un visiteur sans session) ; Google le regroupe grâce au lien canonique vers `/`, mais les liens internes (logo, pied de page) pointent encore vers `/decouvrir` (v0.341).
 - K-412 : un ancien accès « Espace salarié » (tâches, caisse, pannes) reste tel quel tant qu'on ne l'enregistre pas ; la fiche l'affiche comme « Mon planning » (v0.339) et l'enregistrer retire ces droits (modules masqués aujourd'hui) ainsi que la vue du planning de l'équipe si seul « Mon planning » reste coché.
 ## Achats autonomes par restaurant (v0.336)
 - K-410 : les données de la Base Achats (produits, fournisseurs, prix, prix par compte, masquages) restent en base, inutilisées ; les restaurants inscrits avant gardent leurs copies, encore reliées à la base (colonnes `platform_*_id`) sans plus jamais être mises à jour. Effacement seulement sur accord du porteur. Les icônes de familles restent celles choisies avant (plus modifiables tant que la base est masquée).

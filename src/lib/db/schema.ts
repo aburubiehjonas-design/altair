@@ -161,7 +161,7 @@ export const memberships = pgTable("memberships", {
   permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
   permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
   /**
-   * Accès ouvert par un groupe d'établissements d'Admin ALTAIR (v0.340) : géré par la plateforme (établissements recalculés,
+   * Accès ouvert par un groupe d'établissements d'Admin ALTAIR (v0.343) : géré par la plateforme (établissements recalculés,
    * retiré avec le dernier groupe). Faux : accès donné par le restaurant lui-même, jamais modifié par un groupe.
    */
   viaGroup: boolean("via_group").notNull().default(false),
@@ -169,7 +169,7 @@ export const memberships = pgTable("memberships", {
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
 
 /**
- * Groupe d'établissements (v0.340, Admin ALTAIR) : l'administrateur réunit des établissements, même de comptes clients
+ * Groupe d'établissements (v0.343, Admin ALTAIR) : l'administrateur réunit des établissements, même de comptes clients
  * différents, et donne à leurs gérants un seul identifiant qui les ouvre tous (rôle Directeur, limité à ces établissements).
  * Niveau plateforme : pas d'organization_id, lu et écrit sans isolation (ADR-180) par le seul super-administrateur.
  */

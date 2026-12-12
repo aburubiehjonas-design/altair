@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";
-import { PAGES, SITE_HOME } from "@/lib/site/nav";
+import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 import { SiteIcon } from "./icons";
 
 type MenuId = "ecosysteme" | "solutions" | "comparer";
@@ -92,7 +92,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
                 </div>
               </div>
             )}
-            {open === "solutions" && <MenuCards items={[PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />}
+            {open === "solutions" && <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />}
             {open === "comparer" && <MenuCards items={[PAGES.comparateur, PAGES.calculateur, PAGES.demonstration]} />}
           </div>
         </div>
@@ -103,7 +103,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
         <div className="st-menu-in fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-[#06142e] xl:hidden">
           <nav aria-label="Menu" className="st-wrap flex flex-col gap-7 py-7">
             <DrawerGroup title="Écosystème" links={[...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })), PAGES.ecosysteme]} />
-            <DrawerGroup title="Solutions" links={[PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
+            <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
             <DrawerGroup title="Comparer" links={[PAGES.comparateur, PAGES.calculateur, PAGES.demonstration]} />
             <DrawerGroup title="En savoir plus" links={[PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
