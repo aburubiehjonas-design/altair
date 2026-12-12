@@ -6,20 +6,26 @@ import { Alert, Badge, Card, buttonClass, tableClass } from "@/components/ui/pri
 import { PHOTO_LOT_BATCH_BYTES, isLotImage, type LotMatch } from "@/lib/services/product-photo-lot-rules";
 import { applyPhotoLotAction, planPhotoLotAction } from "./actions";
 
-type Img = { path: string; bytes: Uint8Array; url: string };
+type Img = { path: string; bytes: Uint8Array; url: string; sha: string };
 const MIME: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
 const mimeOf = (p: string) => MIME[p.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 const shortName = (p: string) => p.split("/").slice(-2).join(" › ");
 
 /** Lit le ZIP dans le navigateur (aucun envoi tant que l'aperçu n'est pas validé) ; des images seules sont aussi acceptées. */
+/** Empreinte SHA-256 : repère une même image en double, ou déjà sur le produit (v0.356). */
+async function sha256(bytes: Uint8Array) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+  return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function readImages(list: FileList): Promise<Img[]> {
   const out: Img[] = [];
   for (const f of Array.from(list)) {
     const buf = new Uint8Array(await f.arrayBuffer());
     if (/\.zip$/i.test(f.name)) {
       const entries = await new Promise<Record<string, Uint8Array>>((ok, ko) => unzip(buf, { filter: (e) => isLotImage(e.name) && e.originalSize <= 5 * 1024 * 1024 }, (err, r) => (err ? ko(err) : ok(r))));
-      for (const [path, bytes] of Object.entries(entries)) out.push({ path, bytes, url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeOf(path) })) });
-    } else if (isLotImage(f.name)) out.push({ path: f.name, bytes: buf, url: URL.createObjectURL(f) });
+      for (const [path, bytes] of Object.entries(entries)) out.push({ path, bytes, sha: await sha256(bytes), url: URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeOf(path) })) });
+    } else if (isLotImage(f.name)) out.push({ path: f.name, bytes: buf, sha: await sha256(buf), url: URL.createObjectURL(f) });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path, "fr"));
 }
@@ -29,31 +35,46 @@ const STATUS: Record<LotMatch["status"], { label: string; tone: "success" | "war
   photo_restaurant: { label: "Votre photo est gardée", tone: "neutral" },
   aucun_produit: { label: "Aucun produit à ce nom", tone: "warning" },
   plusieurs: { label: "Plusieurs produits possibles", tone: "warning" },
-  doublon: { label: "Image en double", tone: "neutral" },
+  doublon: { label: "En double : pas posée", tone: "neutral" },
+  deja_en_place: { label: "Déjà en place : pas reposée", tone: "neutral" },
 };
 
 /** Ordre d'affichage de l'aperçu : ce qui sera posé, puis ce qui demande votre choix. */
-const ORDER: Record<LotMatch["status"], number> = { place: 0, plusieurs: 1, aucun_produit: 2, photo_restaurant: 3, doublon: 4 };
+const ORDER: Record<LotMatch["status"], number> = { place: 0, plusieurs: 1, aucun_produit: 2, photo_restaurant: 3, deja_en_place: 4, doublon: 5 };
 
-export function PhotoLotForm() {
+type Product = { id: string; name: string; photo: "aucune" | "lot" | "restaurant" };
+const SKIP = "skip";
+const link = "text-xs font-semibold text-accent underline underline-offset-2 hover:no-underline disabled:opacity-50";
+
+export function PhotoLotForm({ products }: { products: Product[] }) {
   const [imgs, setImgs] = useState<Img[]>([]);
   const [plan, setPlan] = useState<LotMatch[] | null>(null);
   const [replaceOwn, setReplaceOwn] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ placed: number; failed: { file: string; reason: string }[] } | null>(null);
+  /** Choix faits dans l'aperçu (v0.356) : fichier → produit choisi (« Changer », « Déposer quand même ») ou « ne pas poser ». */
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productByName = useMemo(() => new Map(products.map((p) => [p.name.toLowerCase(), p])), [products]);
+  const [taken, setTaken] = useState<string | null>(null);
+  /** Produit déjà visé par une autre image de l'aperçu (jamais deux images pour un produit). */
+  const targetedBy = (itemId: string, except: string) => plan?.find((m) => m.file !== except && overrides[m.file] !== SKIP
+    && (overrides[m.file] ? overrides[m.file] === itemId : m.status === "place" && m.itemId === itemId))?.file ?? null;
+  const setChoice = (file: string, value: string | null) => setOverrides((o) => { const n = { ...o }; if (value === null) delete n[file]; else n[file] = value; return n; });
+  const [done, setDone] = useState<{ placed: number; skipped: number; failed: { file: string; reason: string }[] } | null>(null);
   useEffect(() => () => imgs.forEach((i) => URL.revokeObjectURL(i.url)), [imgs]);
   const byPath = useMemo(() => new Map(imgs.map((i) => [i.path, i])), [imgs]);
 
   const preview = async (list: Img[], own: boolean) => {
     setBusy("Rapprochement avec vos produits…");
-    const r = await planPhotoLotAction(list.map((i) => i.path), own).catch(() => ({ ok: false as const, message: "Serveur injoignable : réessayez." }));
+    const r = await planPhotoLotAction(list.map((i) => i.path), own, Object.fromEntries(list.map((i) => [i.path, i.sha]))).catch(() => ({ ok: false as const, message: "Serveur injoignable : réessayez." }));
     setBusy(null);
     if (r.ok) setPlan(r.matches); else setError(r.message);
   };
   const choose = async (list: FileList | null) => {
     if (!list?.length) return;
-    setError(null); setDone(null); setPlan(null);
+    setError(null); setDone(null); setPlan(null); setOverrides({}); setEditing(null);
     setBusy("Lecture du ZIP…");
     let read: Img[] = [];
     try { read = await readImages(list); } catch { setBusy(null); setError("Ce fichier ne s'ouvre pas : déposez un ZIP d'images WebP, JPEG ou PNG."); return; }
@@ -61,7 +82,9 @@ export function PhotoLotForm() {
     if (!read.length) { setBusy(null); setError("Aucune image WebP, JPEG ou PNG dans ce fichier."); return; }
     await preview(read, replaceOwn);
   };
-  const toPlace = plan?.filter((m) => m.status === "place") ?? [];
+  const chosenOf = (m: LotMatch) => { const o = overrides[m.file]; return o && o !== SKIP ? productById.get(o) ?? null : null; };
+  const willPlace = (m: LotMatch) => (overrides[m.file] === SKIP ? false : chosenOf(m) ? true : m.status === "place");
+  const toPlace = plan?.filter(willPlace) ?? [];
   const apply = async () => {
     setError(null);
     const all = imgs.map((i) => i.path);
@@ -73,21 +96,23 @@ export function PhotoLotForm() {
       if (size + img.bytes.length > PHOTO_LOT_BATCH_BYTES && batches.at(-1)!.length) { batches.push([]); size = 0; }
       batches.at(-1)!.push(img); size += img.bytes.length;
     }
-    let placed = 0;
+    let placed = 0, skipped = 0;
     const failed: { file: string; reason: string }[] = [];
     for (const [n, batch] of batches.entries()) {
       setBusy(`Pose des photos… ${placed} / ${toPlace.length}${batches.length > 1 ? ` (envoi ${n + 1} sur ${batches.length})` : ""}`);
       const fd = new FormData();
       fd.set("all", JSON.stringify(all));
       fd.set("replaceOwn", replaceOwn ? "1" : "");
+      fd.set("overrides", JSON.stringify(overrides));
+      fd.set("hashes", JSON.stringify(Object.fromEntries(imgs.map((i) => [i.path, i.sha]))));
       for (const i of batch) fd.append(`img:${i.path}`, new File([i.bytes as BlobPart], i.path.split("/").pop()!, { type: mimeOf(i.path) }));
       const r = await applyPhotoLotAction(fd).catch(() => ({ ok: false as const, message: "Serveur injoignable pendant l'envoi : relancez, les photos déjà posées sont gardées." }));
       if (!r.ok) { setError(r.message); break; }
-      placed += r.placed; failed.push(...r.failed);
+      placed += r.placed; skipped += r.skipped; failed.push(...r.failed);
     }
     setBusy(null);
-    setDone({ placed, failed });
-    setPlan(null);
+    setDone({ placed, skipped, failed });
+    setPlan(null); setOverrides({}); setEditing(null);
   };
 
   const counts = plan ? Object.fromEntries((Object.keys(STATUS) as LotMatch["status"][]).map((k) => [k, plan.filter((m) => m.status === k).length])) as Record<LotMatch["status"], number> : null;
@@ -109,33 +134,60 @@ export function PhotoLotForm() {
         {error && <Alert tone="danger" title={error} />}
         {done && (
           <Alert tone={done.failed.length ? "warning" : "success"} title={`${done.placed} photo${done.placed > 1 ? "s" : ""} posée${done.placed > 1 ? "s" : ""} sur vos produits.`}>
-            {done.failed.length ? <ul className="mt-1 list-disc pl-5">{done.failed.map((f) => <li key={f.file}>{shortName(f.file)} : {f.reason}</li>)}</ul> : "Elles s'affichent partout : Commander, panier, mercuriales, stock."}
+            {done.failed.length ? <ul className="mt-1 list-disc pl-5">{done.failed.map((f) => <li key={f.file}>{shortName(f.file)} : {f.reason}</li>)}</ul> : `Elles s'affichent partout : Commander, panier, mercuriales, stock.${done.skipped ? ` ${done.skipped} déjà en place, pas reposée${done.skipped > 1 ? "s" : ""}.` : ""}`}
           </Alert>
         )}
       </div>
       {plan && counts && (
         <Card className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm"><strong>{counts.place}</strong> sur {plan.length} image{plan.length > 1 ? "s" : ""} trouvent leur produit.
+            <p className="text-sm"><strong>{toPlace.length}</strong> sur {plan.length} image{plan.length > 1 ? "s" : ""} seront posées.
               {counts.aucun_produit ? ` ${counts.aucun_produit} sans produit à ce nom.` : ""}{counts.plusieurs ? ` ${counts.plusieurs} avec plusieurs produits possibles.` : ""}{counts.photo_restaurant ? ` ${counts.photo_restaurant} gardent votre photo.` : ""}</p>
             <button type="button" className={buttonClass("primary", "sm") + " h-10"} disabled={!!busy || !toPlace.length} onClick={() => void apply()} data-photo-lot-apply>
               <ImagePlus className="h-4 w-4" aria-hidden /> Poser {toPlace.length} photo{toPlace.length > 1 ? "s" : ""}
             </button>
           </div>
           <table className={tableClass + " mt-4"}>
-            <thead><tr><th>Image</th><th>Fichier</th><th>Produit</th><th>Résultat</th></tr></thead>
+            <thead><tr><th>Image</th><th>Fichier</th><th>Produit</th><th>Résultat</th><th>Action</th></tr></thead>
             <tbody>
               {[...plan].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((m) => (
                 <tr key={m.file} data-photo-lot-row={m.status}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <td><img src={byPath.get(m.file)?.url} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" /></td>
                   <td className="text-xs">{shortName(m.file)}</td>
-                  <td>{"itemName" in m && m.status !== "doublon" ? m.itemName : m.status === "plusieurs" ? <span className="text-xs text-muted">{m.candidates.join(" · ")}</span> : m.status === "doublon" ? <span className="text-xs text-muted">même nom que {shortName(m.itemName)}</span> : <span className="text-xs text-muted">Donnée manquante : créez le produit ou renommez l&apos;image</span>}</td>
-                  <td><Badge tone={STATUS[m.status].tone}>{m.status === "place" && m.replaces !== "aucune" ? (m.replaces === "lot" ? "Remplace la photo du lot précédent" : "Remplace votre photo") : STATUS[m.status].label}</Badge></td>
+                  <td>
+                    {editing === m.file ? (
+                      <input autoFocus list="photo-lot-produits" aria-label={`Produit pour ${shortName(m.file)}`} placeholder="Tapez le nom du produit…"
+                        className="h-9 w-full min-w-48 rounded-[10px] border border-border bg-surface px-2 text-sm"
+                        onChange={(e) => {
+                          const p = productByName.get(e.target.value.trim().toLowerCase());
+                          if (!p) return;
+                          const other = targetedBy(p.id, m.file);
+                          if (other) { setTaken(`« ${p.name} » reçoit déjà ${shortName(other)} : choisissez « Ne pas poser » sur cette image d'abord.`); return; }
+                          setTaken(null); setChoice(m.file, p.id); setEditing(null);
+                        }}
+                        onKeyDown={(e) => { if (e.key === "Escape") { setEditing(null); setTaken(null); } }} data-photo-lot-choose />
+                    ) : null}
+                    {editing === m.file && taken ? <p className="mt-1 text-xs font-semibold text-danger" role="alert" data-photo-lot-taken>{taken}</p> : null}
+                    {editing === m.file ? null : chosenOf(m) ? <strong>{chosenOf(m)!.name}</strong>
+                      : "itemName" in m && m.status !== "doublon" ? m.itemName : m.status === "plusieurs" ? <span className="text-xs text-muted">{m.candidates.join(" · ")}</span> : m.status === "doublon" ? <span className="text-xs text-muted">même nom ou même image que {shortName(m.itemName)}</span> : <span className="text-xs text-muted">Donnée manquante : choisissez le produit avec « Changer »</span>}
+                  </td>
+                  <td>{overrides[m.file] === SKIP ? <Badge tone="neutral">Ne sera pas posée</Badge>
+                    : chosenOf(m) ? <Badge tone="success">{chosenOf(m)!.photo === "restaurant" ? "Remplacera votre photo" : "Sera posée (choisi)"}</Badge>
+                    : <Badge tone={STATUS[m.status].tone}>{m.status === "place" && m.replaces !== "aucune" ? (m.replaces === "lot" ? "Remplace la photo du lot précédent" : "Remplace votre photo") : STATUS[m.status].label}</Badge>}</td>
+                  <td>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      {m.status === "photo_restaurant" && !overrides[m.file] && <button type="button" className={link} disabled={!!busy} onClick={() => setChoice(m.file, m.itemId)} data-photo-lot-force>Déposer quand même</button>}
+                      {m.status !== "doublon" && m.status !== "deja_en_place" && <button type="button" className={link} disabled={!!busy} onClick={() => setEditing(editing === m.file ? null : m.file)} data-photo-lot-change>{editing === m.file ? "Fermer" : "Changer"}</button>}
+                      {willPlace(m) && <button type="button" className={link} disabled={!!busy} onClick={() => setChoice(m.file, SKIP)}>Ne pas poser</button>}
+                      {overrides[m.file] && <button type="button" className={link} disabled={!!busy} onClick={() => setChoice(m.file, null)}>Annuler</button>}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <datalist id="photo-lot-produits">{products.map((p) => <option key={p.id} value={p.name} />)}</datalist>
         </Card>
       )}
     </div>

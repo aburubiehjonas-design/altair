@@ -48,4 +48,10 @@ describe("photos de produits en lot : rapprochement (v0.353)", () => {
     const r = matchPhotoLot(["A/x/aneth.webp", "A/y/aneth.webp"], [item("1", "Aneth")]);
     expect(r.map((m) => m.status)).toEqual(["place", "doublon"]);
   });
+  it("doublons jamais posés : même image deux fois, ou image déjà sur le produit (v0.356)", () => {
+    const h = "a".repeat(64), k = "b".repeat(64);
+    const r = matchPhotoLot(["A/aneth.webp", "A/basilic.webp", "A/carotte.webp"], [item("1", "Aneth"), item("2", "Basilic"), { ...item("3", "Carotte", "lot"), photoSha: k }], false,
+      { "A/aneth.webp": h, "A/basilic.webp": h, "A/carotte.webp": k });
+    expect(r.map((m) => m.status)).toEqual(["place", "doublon", "deja_en_place"]);
+  });
 });

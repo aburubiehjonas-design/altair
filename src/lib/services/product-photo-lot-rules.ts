@@ -35,21 +35,25 @@ export function isLotImage(path: string): boolean {
   return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
 }
 
-export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant" };
+/** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.356). */
+export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant"; photoSha?: string | null };
 export type LotMatch =
   | { file: string; status: "place"; itemId: string; itemName: string; replaces: "aucune" | "lot" | "restaurant" }
   | { file: string; status: "photo_restaurant"; itemId: string; itemName: string }
   | { file: string; status: "aucun_produit" }
   | { file: string; status: "plusieurs"; candidates: string[] }
-  | { file: string; status: "doublon"; itemName: string };
+  | { file: string; status: "doublon"; itemName: string }
+  | { file: string; status: "deja_en_place"; itemId: string; itemName: string };
 
 /**
  * Rapproche chaque image d'un produit. Une image va sur le produit dont le nom contient tous ses mots, en préférant celui
  * qui a le moins de mots en plus (« carotte » → « Carotte » avant « Carotte jaune »). Une image et un produit ne servent
  * qu'une fois (une photo = un produit dans la médiathèque). Plusieurs produits aussi proches : rien n'est posé, la liste
  * est rendue pour que le restaurant choisisse lui-même.
+ * Doublons jamais posés (v0.356, demande du porteur) : même nom ou même image (empreinte `hashes`) qu'une image précédente
+ * du lot, ou image identique à la photo déjà sur le produit (« Déjà en place »).
  */
-export function matchPhotoLot(files: readonly string[], items: readonly LotItem[], replaceOwn = false): LotMatch[] {
+export function matchPhotoLot(files: readonly string[], items: readonly LotItem[], replaceOwn = false, hashes: Readonly<Record<string, string>> = {}): LotMatch[] {
   const prods = items.map((it) => ({ ...it, words: new Set(nameWords(it.name)) })).filter((p) => p.words.size);
   type Cand = { fi: number; pi: number; extra: number; size: number };
   const cands: Cand[] = [];
@@ -63,11 +67,14 @@ export function matchPhotoLot(files: readonly string[], items: readonly LotItem[
   const out = new Map<number, LotMatch>();
   const takenItem = new Set<number>();
   const seenName = new Map<string, string>();
+  const seenHash = new Map<string, string>();
   files.forEach((f, fi) => {
     const key = fileWords[fi]!.slice().sort().join(" ");
-    const first = seenName.get(key);
-    if (key && first !== undefined) out.set(fi, { file: f, status: "doublon", itemName: first });
-    else if (key) seenName.set(key, f);
+    const h = hashes[f];
+    const first = (key ? seenName.get(key) : undefined) ?? (h ? seenHash.get(h) : undefined);
+    if (first !== undefined) { out.set(fi, { file: f, status: "doublon", itemName: first }); return; }
+    if (key) seenName.set(key, f);
+    if (h) seenHash.set(h, f);
   });
   for (const c of cands) {
     if (out.has(c.fi) || takenItem.has(c.pi)) continue;
@@ -78,6 +85,8 @@ export function matchPhotoLot(files: readonly string[], items: readonly LotItem[
     }
     const p = prods[c.pi]!;
     takenItem.add(c.pi);
+    const h = hashes[files[c.fi]!];
+    if (h && p.photoSha === h) { out.set(c.fi, { file: files[c.fi]!, status: "deja_en_place", itemId: p.id, itemName: p.name }); continue; }
     out.set(c.fi, p.photo === "restaurant" && !replaceOwn
       ? { file: files[c.fi]!, status: "photo_restaurant", itemId: p.id, itemName: p.name }
       : { file: files[c.fi]!, status: "place", itemId: p.id, itemName: p.name, replaces: p.photo });
