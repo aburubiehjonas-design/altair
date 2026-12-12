@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.359.0",
+    version: "0.360.0",
     date: "2026-12-12",
     title: "Fournisseurs : rangés par famille",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "« Sélectionner », cochez des fournisseurs puis « Changer de famille » : tous sont rangés d'un coup." },
       { text: "La liste est rangée par famille, avec des pastilles pour n'en afficher qu'une. Les cartes sont plus petites et montrent téléphone, délai, franco, jours de livraison et nombre de références." },
       { text: "Une famille mal tapée (« boucheries », « cremerie ») est ramenée à la bonne : pas de doublon." },
+    ],
+  },
+  {
+    version: "0.359.0",
+    date: "2026-12-12",
+    title: "Sur ordinateur, l'application est plus compacte",
+    highlights: [
+      { text: "Sur PC, à 100 % dans Chrome, textes, menus et cartes sont un peu plus petits : on voit plus de chaque module sans faire défiler." },
+      { text: "La taille s'adapte à l'écran : 85 % sur un portable, 87,5 % sur un écran moyen, 90 % sur un grand écran." },
+      { text: "Téléphones, tablettes et site public ne changent pas." },
     ],
   },
   {

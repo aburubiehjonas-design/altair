@@ -170,7 +170,7 @@ export async function deleteSuppliersAction(ids: string[], expectedPrices: numbe
 
 export type FamilyChangeState = { ok: true; updated: number; family: string | null } | { ok: false; error: string };
 
-/** « Changer de famille » sur les fournisseurs cochés (v0.359). Famille vide = retirer la famille. */
+/** « Changer de famille » sur les fournisseurs cochés (v0.360). Famille vide = retirer la famille. */
 export async function setSuppliersFamilyAction(ids: string[], family: string): Promise<FamilyChangeState> {
   const s = await requirePage("purchases.manage");
   try {

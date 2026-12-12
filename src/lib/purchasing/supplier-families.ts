@@ -1,5 +1,5 @@
 /**
- * Familles de fournisseurs (v0.359, demande du porteur du 12/12/2026 : « avoir les familles prédéfinies et la possibilité
+ * Familles de fournisseurs (v0.360, demande du porteur du 12/12/2026 : « avoir les familles prédéfinies et la possibilité
  * d'en créer une aussi »). Liste proposée = familles prédéfinies + familles déjà utilisées par le compte (fournisseurs et
  * produits de la mercuriale), sans doublon : une famille qui ressemble à une autre (casse, accents, pluriel, faute d'une
  * lettre) est ramenée à celle-ci, comme pour les familles de produits (v0.259).

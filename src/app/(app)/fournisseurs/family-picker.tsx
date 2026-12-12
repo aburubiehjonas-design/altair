@@ -6,7 +6,7 @@ import { similarFamily } from "@/lib/purchasing/families";
 const NEW = "__nouvelle";
 
 /**
- * Choix de la famille d'un fournisseur (v0.359) : liste des familles prédéfinies et de celles du compte, ou
+ * Choix de la famille d'un fournisseur (v0.360) : liste des familles prédéfinies et de celles du compte, ou
  * « Nouvelle famille… » pour en créer une. Une nouvelle famille qui ressemble à une famille de la liste est signalée
  * (le serveur la ramène de toute façon à celle-ci : ni faute ni doublon).
  */

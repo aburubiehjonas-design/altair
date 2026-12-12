@@ -5,6 +5,7 @@
  * stampDx, stampDy) et sont bornés côté PDF (±120 en largeur, ±40 en hauteur).
  */
 import { useRef, useState } from "react";
+import { pageZoom } from "@/lib/web/page-zoom";
 
 export type EmployerMarksPreview = { signature: string | null; stamp: string | null; initials: string; employeeInitials: string };
 
@@ -19,7 +20,7 @@ function Draggable({ label, pos, onMove, children, testId }: { label: string; po
       className="absolute cursor-grab touch-none select-none rounded-md border-2 border-dashed border-accent bg-white/40 active:cursor-grabbing"
       style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); start.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y }; }}
-      onPointerMove={(e) => { const s = start.current; if (s) onMove({ x: s.x + e.clientX - s.px, y: s.y + e.clientY - s.py }); }}
+      onPointerMove={(e) => { const s = start.current; if (s) { const z = pageZoom(e.currentTarget); onMove({ x: s.x + (e.clientX - s.px) / z, y: s.y + (e.clientY - s.py) / z }); } }}
       onPointerUp={() => { start.current = null; }}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 10 : 3;

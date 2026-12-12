@@ -1,12 +1,21 @@
 # Journal des modifications
 
-## [0.359.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
+## [0.360.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
 
 ### Modifié (Jonas, 12/12/2026 : « dans fournisseur > fiche fournisseur avoir les familles predefini et la possibilite d'en crée une aussi », « changer de familles des fournisseurs en cochant ceux que je veux », « reduits les cases et met plus d'infos par fournisseur et meme fait les familles pour avoir moins sur la page »)
 - Fiche fournisseur : champ « Famille » en liste (`FamilyPicker`) : 19 familles prédéfinies (`SUPPLIER_FAMILY_PRESETS`, `src/lib/purchasing/supplier-families.ts`) + familles déjà utilisées par les fournisseurs et les produits du compte (`listSupplierFamilies`, filtrage `organization_id`), et « + Nouvelle famille… ». Une saisie qui ressemble à une famille existante (casse, accents, pluriel, une lettre) est ramenée à celle-ci, à l'écran et côté serveur (`resolveSupplierFamily`, création et modification).
 - Liste « Les fournisseurs » : mode « Sélectionner » → « Changer de famille » (`setSuppliersFamily` : permission `purchases.manage`, ligne verrouillée, fournisseurs du compte non supprimés seulement, journal `supplier.family` par fournisseur) ; famille vide = retirer. « Cocher la famille » par section. Cases cochées en bleu (plus en rouge) puisqu'il y a deux actions.
 - Liste rangée par famille : pastilles de filtre (`?famille=`, avec le nombre), sections repliables, « Sans famille » en dernier. Cartes plus petites (jusqu'à 4 par ligne) avec téléphone, contact, ville, délai et heure limite, franco, jours de livraison (aucun jour coché = tous), nombre de références ; la note fournisseur n'y figure que si elle existe (détail sur la fiche).
 - Tests : `tests/unit/supplier-families.test.ts`, `tests/integration/supplier-families.test.ts` (isolation entre deux comptes, droits, journal). Pas de migration.
+
+## [0.359.0] — 12/12/2026 — Application plus compacte sur ordinateur
+
+### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)
+- `globals.css` : zoom CSS de l'application connectée (`:root:has(.app-grid)`) uniquement avec souris (`hover: hover` et `pointer: fine`) et à partir de 1024 px : 85 % jusqu'à 1439 px, 87,5 % jusqu'à 1919 px, 90 % au-delà (`--app-zoom`). Un même facteur pour tout (les nombreuses tailles en px, `text-[13px]`…, rendaient une réduction de la taille de base `rem` inégale). Téléphones, tablettes tactiles, tablettes appairées, site public, connexion et « Mon planning » inchangés.
+- Hauteurs plein écran compensées (`min-h-dvh`, `h-dvh`, `lg:h-dvh`, borne pointeuse) : le menu de gauche occupe toute la hauteur et son bouton « replier » redevient visible sans défiler.
+- `src/lib/web/page-zoom.ts` (`pageZoom()`) : conversion écran ↔ pixels CSS pour les gestes à la souris (pavé de signature, emplacement signature/tampon des contrats, fenêtre flottante et étirement des shifts du planning).
+- Contenu : largeur maximale 1440 → 1600 px pour profiter de la place gagnée.
+- Test : `tests/unit/app-zoom.test.ts`. Pas de migration.
 
 ## [0.358.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
 

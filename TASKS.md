@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Fournisseurs : familles prédéfinies ou créées sur la fiche, « Changer de famille » en lot, liste compacte rangée par famille avec pastilles (v0.359).
+- [x] Fournisseurs : familles prédéfinies ou créées sur la fiche, « Changer de famille » en lot, liste compacte rangée par famille avec pastilles (v0.360).
 - [x] Photos en lot : « Changer », « Déposer quand même », « Ne pas poser », aucun doublon (v0.358).
 - [x] Mercuriales : clic sur un produit ou une référence → fiche produit complète, offres fournisseurs modifiables (prix, référence, conditionnement, masquer, supprimer, ajouter) (v0.357).
 - [x] Fournisseurs : fiche remplie par le SIRET ou le nom (annuaire des entreprises) et adresse à suggestions (BAN), saisie existante proposée jamais écrasée, en création et en modification (v0.355).
