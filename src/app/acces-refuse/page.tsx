@@ -12,7 +12,7 @@ import { logoutAction } from "../login/actions";
 
 /**
  * « Accès refusé » en langage simple (UX-001) : le droit manquant en clair et les personnes qui peuvent l'accorder.
- * v0.371 (demande du porteur, 12/12/2026) : on n'enferme jamais personne. Le compte connecté est nommé et « Se déconnecter »
+ * v0.376 (demande du porteur, 12/12/2026) : on n'enferme jamais personne. Le compte connecté est nommé et « Se déconnecter »
  * ramène à la connexion (dans une application des stores, celle du module) pour entrer avec le bon compte. Dans une
  * application des stores, « Retour à l'accueil » rouvrait la page de départ du module, donc ce même écran : il est remplacé
  * par la déconnexion (et « Mon planning » pour un salarié qui a son propre planning).

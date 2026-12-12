@@ -1021,7 +1021,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.waitForURL(/\/mon-planning$/);
   await m.goto(BASE + "/equipe");
   await m.waitForURL(/acces-refuse/);
-  // v0.371 : jamais enfermé sur ce refus (application PLANNING) : compte nommé, déconnexion et son propre planning.
+  // v0.376 : jamais enfermé sur ce refus (application PLANNING) : compte nommé, déconnexion et son propre planning.
   await m.locator("[data-acces-compte]").waitFor();
   await m.locator("[data-acces-deconnexion]").waitFor();
   await m.getByRole("link", { name: "Voir mon planning" }).waitFor();

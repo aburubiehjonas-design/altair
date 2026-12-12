@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.372.0",
+    version: "0.376.0",
     date: "2026-12-12",
     title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",
     highlights: [

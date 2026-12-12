@@ -221,7 +221,7 @@ export async function requirePage(permission?: Permission) {
     if (path !== "/profil") redirect("/profil?2fa=obligatoire");
   }
   // Salarié sans « Voir l'équipe et le planning » qui ouvre le planning (application des stores PLANNING, dont c'est la page
-  // de départ) : son propre planning plutôt qu'« Accès refusé » (v0.371, l'application restait bloquée sur ce refus).
+  // de départ) : son propre planning plutôt qu'« Accès refusé » (v0.376, l'application restait bloquée sur ce refus).
   if (permission === "team.view" && !s.tablet && !hasPermission(s.ctx, permission) && hasPermission(s.ctx, "self.view")) {
     const path = await requestPath();
     if (path === "/planning" || path.startsWith("/planning/")) redirect(PLANNING_APP);

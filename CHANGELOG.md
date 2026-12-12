@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.372.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
 
 ### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
 - `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).

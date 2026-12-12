@@ -7,7 +7,7 @@
  * - Seule exception : un restaurant qui n'a pas sa propre boîte Gmail fait envoyer le lien par la boîte de la plateforme,
  *   UNIQUEMENT si cette boîte appartient à une organisation de test (`is_test`, la société qui exploite ALTAIR : ses
  *   administrateurs sont déjà les administrateurs de la plateforme). Pour un compte du restaurant déjà utilisé (salariés
- *   compris depuis v0.371), sans nom dans l'e-mail, au plus PLATFORM_RESET_MAX_PER_ORG_HOUR envois par heure et par
+ *   compris depuis v0.376), sans nom dans l'e-mail, au plus PLATFORM_RESET_MAX_PER_ORG_HOUR envois par heure et par
  *   restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
  *   le texte de l'e-mail est effacé de la file dès l'envoi ou l'échec définitif (au plus tard 2 heures après), et Équipe › E-mails
  *   ne montre que le destinataire et l'objet ; Gmail en garde toutefois une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
@@ -138,12 +138,12 @@ export async function requestPasswordReset(email: string, meta: Meta, dbx: DB = 
   return { ok: true, sent: false };
 }
 
-/** Liens de nouveau mot de passe envoyés par la boîte de la plateforme pour un même restaurant, par heure (v0.371). */
+/** Liens de nouveau mot de passe envoyés par la boîte de la plateforme pour un même restaurant, par heure (v0.376). */
 export const PLATFORM_RESET_MAX_PER_ORG_HOUR = 10;
 
 /**
  * Boîte de la plateforme pour le lien de nouveau mot de passe d'un compte dont le restaurant n'a pas de Gmail à lui, ou null.
- * v0.371 (demande du porteur, 12/12/2026 : « les salariés modifient leur mot de passe avec un lien reçu par e-mail ») : ouvert
+ * v0.376 (demande du porteur, 12/12/2026 : « les salariés modifient leur mot de passe avec un lien reçu par e-mail ») : ouvert
  * aux comptes créés par le restaurant (Membres, accès salarié) et plus seulement au compte qui a fait l'inscription.
  * Conditions : compte appartenant à ce restaurant (créé par lui, aucune autre organisation : vérifié par l'appelant) et déjà
  * utilisé (une connexion au moins, ou adresse confirmée par le lien d'inscription) ; restaurant ni démonstration ni suspendu ;

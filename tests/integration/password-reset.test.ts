@@ -142,7 +142,7 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     expect((await platformRows()).length).toBe(before);
   });
 
-  it("salarié ou membre créé par le restaurant (v0.371) : lien reçu dès que le compte a servi, sans aucun texte du restaurant", async () => {
+  it("salarié ou membre créé par le restaurant (v0.376) : lien reçu dès que le compte a servi, sans aucun texte du restaurant", async () => {
     const r = await inviteMember(S.ctx, { name: "GAGNEZ 1000 EUR sur http://evil.example", email: "salarie@ailleurs.example", role: "manager", allEstablishments: true });
     // Jamais utilisé (aucune connexion) : rien n'est envoyé par la boîte de la plateforme.
     expect(await requestPasswordReset("salarie@ailleurs.example", M)).toEqual({ ok: true, sent: false });
