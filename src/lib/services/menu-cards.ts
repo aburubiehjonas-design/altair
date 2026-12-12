@@ -4,7 +4,7 @@
  * (« Carte d'hiver », « Carte d'été ») garde seulement les textes modifiés. Le PDF exporté repart de l'original.
  * Droits : `marketing.view` (voir, télécharger), `marketing.manage` (déposer, modifier, dupliquer, retirer). Rien n'est envoyé.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -15,6 +15,11 @@ import {
 import { CardReadError, readCardFontRefs, readCardPdf } from "@/lib/carte/pdf-read";
 import { extractPdfFonts, familyKey, findFont, type PdfFont } from "@/lib/carte/fonts";
 import { cardPdf } from "@/lib/carte/pdf-write";
+import { renderPdfPages } from "@/lib/carte/pdf-read";
+import { canSellOut, soldOutToday, toggleSoldOut } from "@/lib/carte/sold-out";
+import { allItems, current } from "@/lib/carte/layout";
+import { qrSheetPdf } from "@/lib/carte/qr-sheet";
+import { siteUrl } from "@/lib/site/url";
 import { cardLayoutSchema, cleanLayout, emptyLayout, parseLayout, type CardLayout } from "@/lib/carte/layout";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -28,15 +33,23 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 export type CardPageMeta = { n: number; w: number; h: number; ox: number; top: number; rotate: number; pxW: number; pxH: number };
 export type MenuCardRow = {
   id: string; establishmentId: string; sourceId: string; title: string; season: Season | null; edits: CardEdits; layout: CardLayout; createdAt: Date; updatedAt: Date;
+  /** Carte en ligne (v0.380) : jeton de la page publique, null = pas en ligne. */
+  publicToken: string | null;
+  /** Plats épuisés aujourd'hui (v0.380). */
+  soldOut: string[];
 };
 export type MenuCardFull = MenuCardRow & { fileName: string; pages: CardPageMeta[]; items: CardItem[] };
 
-const cardCols = { id: C.id, establishmentId: C.establishmentId, sourceId: C.sourceId, title: C.title, season: C.season, edits: C.edits, layout: C.layout, createdAt: C.createdAt, updatedAt: C.updatedAt };
+const cardCols = {
+  id: C.id, establishmentId: C.establishmentId, sourceId: C.sourceId, title: C.title, season: C.season, edits: C.edits, layout: C.layout, createdAt: C.createdAt, updatedAt: C.updatedAt,
+  publicToken: C.publicToken, soldOut: C.soldOut,
+};
 function hydrate(r: { [K in keyof typeof cardCols]: unknown }): MenuCardRow {
   const p = cardEditsSchema.safeParse(r.edits);
   return {
     id: String(r.id), establishmentId: String(r.establishmentId), sourceId: String(r.sourceId), title: String(r.title),
     season: isSeason(r.season) ? r.season : null, edits: p.success ? p.data : {}, layout: parseLayout(r.layout), createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
+    publicToken: typeof r.publicToken === "string" ? r.publicToken : null, soldOut: soldOutToday(r.soldOut),
   };
 }
 
@@ -128,7 +141,7 @@ export async function listMenuCards(ctx: AccessContext, establishmentIds: string
     .innerJoin(schema.establishments, eq(schema.establishments.id, C.establishmentId))
     .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds), isNull(C.archivedAt)))
     .orderBy(desc(C.updatedAt)).limit(200);
-  return rows.map((r) => ({ ...hydrate(r), establishmentName: r.establishmentName, fileName: r.fileName, editCount: Object.keys(hydrate(r).edits).length }));
+  return rows.map((r) => ({ ...hydrate(r), establishmentName: r.establishmentName, fileName: r.fileName, editCount: (() => { const h = hydrate(r); return Object.keys(h.edits).length + h.layout.added.length; })() }));
 }
 
 export async function getMenuCard(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<MenuCardFull> {
@@ -279,4 +292,101 @@ export async function siblingCards(ctx: AccessContext, sourceId: string, dbx: DB
   assertPermission(ctx, "marketing.view");
   return dbx.select({ id: C.id, title: C.title, season: C.season }).from(C)
     .where(and(eq(C.sourceId, sourceId), eq(C.organizationId, ctx.organizationId), isNull(C.archivedAt))).orderBy(asc(C.createdAt));
+}
+
+/* ──────────────── Carte en ligne et plats épuisés (v0.380) ──────────────── */
+
+const tokenRe = /^[A-Za-z0-9_-]{20,40}$/;
+
+/**
+ * Met la carte en ligne (page publique /carte/[jeton], à ouvrir avec le QR code des tables) ou la retire.
+ * Remise en ligne = nouveau jeton : les QR codes imprimés avant le retrait ne marchent plus.
+ */
+export async function setMenuCardOnline(ctx: AccessContext, id: string, on: boolean, dbx: DB = defaultDb): Promise<string | null> {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getMenuCard(ctx, id, dbx);
+  if (on && before.publicToken) return before.publicToken;
+  if (!on && !before.publicToken) return null;
+  const token = on ? randomBytes(18).toString("base64url") : null;
+  await dbx.transaction(async (tx) => {
+    await tx.update(C).set({ publicToken: token, updatedBy: ctx.userId }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: on ? "menu_card.online" : "menu_card.offline", entityType: "menu_card", entityId: before.id,
+      before: { online: !!before.publicToken }, after: { online: on } });
+  });
+  return token;
+}
+
+/** Marque un plat « épuisé » pour aujourd'hui (carte en ligne), ou le remet. Enregistré tout de suite, sans « Enregistrer ». */
+export async function setMenuCardSoldOut(ctx: AccessContext, id: string, itemId: string, on: boolean, dbx: DB = defaultDb): Promise<string[]> {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getMenuCard(ctx, id, dbx);
+  const it = allItems(before.items, before.layout).find((i) => i.id === itemId);
+  if (!it) throw new MenuCardError("Ce texte n'est plus sur la carte.");
+  if (on && !canSellOut(current(it, before.edits, before.layout).text)) throw new MenuCardError("Choisissez le nom du plat (pas son prix).");
+  const [raw] = await dbx.select({ soldOut: C.soldOut }).from(C).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+  const next = toggleSoldOut(raw?.soldOut, itemId, on);
+  await dbx.transaction(async (tx) => {
+    await tx.update(C).set({ soldOut: next }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: on ? "menu_card.sold_out" : "menu_card.back_in_stock", entityType: "menu_card", entityId: before.id,
+      after: { item: itemId, text: current(it, before.edits, before.layout).text.slice(0, 120), day: next.day } });
+  });
+  return next.ids;
+}
+
+export type PublicMenuCard = {
+  id: string; title: string; establishmentName: string; city: string | null; updatedAt: Date;
+  pages: { n: number; w: number; h: number }[]; soldOut: string[]; items: CardItem[]; edits: CardEdits; layout: CardLayout;
+  /** Jeton de la page publique des allergènes de l'établissement, si elle est ouverte. */
+  allergenToken: string | null;
+};
+
+/** Page publique de la carte (sans session) : seules les cartes mises en ligne, non retirées, répondent. */
+export async function publicMenuCard(token: string, dbx: DB = defaultDb): Promise<PublicMenuCard | null> {
+  if (!tokenRe.test(token)) return null;
+  const [r] = await dbx.select({ ...cardCols, organizationId: C.organizationId, pages: S.pages, items: S.items, name: schema.establishments.name, city: schema.establishments.city })
+    .from(C).innerJoin(S, eq(S.id, C.sourceId)).innerJoin(schema.establishments, eq(schema.establishments.id, C.establishmentId))
+    .where(and(eq(C.publicToken, token), isNull(C.archivedAt)));
+  if (!r) return null;
+  const card = hydrate(r);
+  const AP = schema.allergenPages;
+  const [ap] = await dbx.select({ token: AP.token }).from(AP).where(and(eq(AP.establishmentId, card.establishmentId), eq(AP.organizationId, String(r.organizationId)), eq(AP.enabled, true)));
+  return {
+    id: card.id, title: card.title, establishmentName: r.name, city: r.city ?? null, updatedAt: card.updatedAt,
+    pages: parsePages(r.pages).map(({ n, w, h }) => ({ n, w, h })), soldOut: card.soldOut, items: parseItems(r.items), edits: card.edits, layout: card.layout,
+    allergenToken: ap?.token ?? null,
+  };
+}
+
+/** Images des pages de la carte en ligne, gardées en mémoire tant que la carte n'a pas changé (quelques cartes). */
+const publicPages = new Map<string, Promise<Buffer[]>>();
+export async function publicMenuCardPage(token: string, pageNo: number, dbx: DB = defaultDb): Promise<Buffer | null> {
+  if (!tokenRe.test(token)) return null;
+  const [r] = await dbx.select({ id: C.id, updatedAt: C.updatedAt, sourceId: C.sourceId, title: C.title, edits: C.edits, layout: C.layout, pages: S.pages, items: S.items, pdf: S.pdf })
+    .from(C).innerJoin(S, eq(S.id, C.sourceId)).where(and(eq(C.publicToken, token), isNull(C.archivedAt)));
+  if (!r) return null;
+  const key = `${r.id}:${r.updatedAt.getTime()}`;
+  let job = publicPages.get(key);
+  if (!job) {
+    const edits = cardEditsSchema.safeParse(r.edits);
+    job = cardPdf(new Uint8Array(r.pdf), parsePages(r.pages), parseItems(r.items), edits.success ? edits.data : {}, r.title, parseLayout(r.layout)).then((pdf) => renderPdfPages(pdf));
+    for (const k of publicPages.keys()) if (k.startsWith(`${r.id}:`)) publicPages.delete(k);
+    publicPages.set(key, job);
+    job.catch(() => publicPages.delete(key));
+    while (publicPages.size > 8) publicPages.delete(publicPages.keys().next().value!);
+  }
+  const pages = await job;
+  return pages[pageNo - 1] ?? null;
+}
+
+/** Adresse de la carte en ligne (v0.380). */
+export const menuCardPublicUrl = (token: string) => `${siteUrl()}/carte/${token}`;
+
+/** Planche de QR codes à imprimer pour une carte en ligne (v0.380). */
+export async function menuCardQrSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<Uint8Array> {
+  const card = await getMenuCard(ctx, id, dbx);
+  if (!card.publicToken) throw new MenuCardError("Mettez d'abord la carte en ligne.");
+  const [e] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(and(eq(schema.establishments.id, card.establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  const AP = schema.allergenPages;
+  const [ap] = await dbx.select({ id: AP.id }).from(AP).where(and(eq(AP.establishmentId, card.establishmentId), eq(AP.organizationId, ctx.organizationId), eq(AP.enabled, true)));
+  return qrSheetPdf({ name: e?.name ?? "", title: card.title, url: menuCardPublicUrl(card.publicToken), allergens: !!ap });
 }

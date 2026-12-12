@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.380.0",
+    date: "2026-12-12",
+    title: "Ma carte : carte en ligne avec QR code, plats épuisés et mentions obligatoires",
+    highlights: [
+      { text: "Mes cartes s'affichent en vignettes, avec un badge « En ligne » et le nombre de plats épuisés du jour.", href: "/ma-carte" },
+      { text: "Onglet « En ligne » d'une carte : mettez-la en ligne en un clic, puis imprimez la planche de QR codes (4 chevalets A6) pour vos tables. Vos clients lisent la carte sur leur téléphone, toujours à jour." },
+      { text: "En plein service, choisissez un plat puis « Épuisé aujourd'hui » : il est barré sur la carte en ligne jusqu'à minuit, puis revient tout seul." },
+      { text: "Onglet « Mentions » : ALTAIR relit la carte et signale ce qui manque (prix service compris, origine des viandes, boisson comprise dans les menus, allergènes, prix hors taxe). Un bouton ajoute la phrase en bas de la carte." },
+    ],
+  },
+  {
     version: "0.372.0",
     date: "2026-12-12",
     title: "« Se déconnecter » en bas du menu : sur téléphone seulement",

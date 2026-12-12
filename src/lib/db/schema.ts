@@ -4881,6 +4881,13 @@ export const menuCards = pgTable("menu_cards", {
   edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
   /** Mise en page modifiée par le chat (v0.294) : textes déplacés (points) et plats ajoutés (`src/lib/carte/layout.ts`). */
   layout: jsonb("layout").$type<{ moves: Record<string, number>; added: unknown[] }>().notNull().default(sql`'{"moves":{},"added":[]}'::jsonb`),
+  /**
+   * Carte en ligne (v0.380) : jeton de la page publique /carte/[jeton] (QR code sur les tables), null = pas en ligne.
+   * Un jeton retiré puis remis en ligne change : les anciens QR codes cessent de marcher.
+   */
+  publicToken: text("public_token"),
+  /** Plats épuisés (v0.380) : `{ day: "2026-12-12", ids: ["p1-4"] }`, montrés sur la carte en ligne ce jour-là seulement. */
+  soldOut: jsonb("sold_out").$type<{ day?: string; ids?: string[] }>().notNull().default(sql`'{}'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -4892,6 +4899,7 @@ export const menuCards = pgTable("menu_cards", {
   index("menu_cards_source_idx").on(t.sourceId),
   index("menu_cards_created_by_idx").on(t.createdBy),
   index("menu_cards_updated_by_idx").on(t.updatedBy),
+  uniqueIndex("menu_cards_public_token_uq").on(t.publicToken),
   check("menu_cards_season_ck", sql`${t.season} IS NULL OR ${t.season} IN ('hiver', 'printemps', 'ete', 'automne')`),
 ]);
 

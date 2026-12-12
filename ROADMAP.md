@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.380)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.
 **12/12/2026 (v0.371)** : familles, « Poissons » n'est plus confondu avec « Boissons » (correction d'une faute seulement si la première lettre est la même).
 **12/12/2026 (v0.370)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.
 **12/12/2026 (v0.367)** : Achats, 11 images de catégorie ALTAIR appliquées automatiquement aux catégories du même nom et proposées au choix.

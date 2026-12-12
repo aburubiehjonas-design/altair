@@ -7,6 +7,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
   MenuCardError, archiveMenuCard, duplicateMenuCard, exportMenuCardPdf, getMenuCard, listMenuCards, menuCardFont, menuCardFontStacks, menuCardPageImage, saveMenuCard, siblingCards, uploadMenuCard,
+  menuCardQrSheet, publicMenuCard, publicMenuCardPage, setMenuCardOnline, setMenuCardSoldOut,
 } from "@/lib/services/menu-cards";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -158,6 +159,43 @@ describe("ma carte", () => {
     await archiveMenuCard(A.ctx, ete);
     await expect(getMenuCard(A.ctx, ete)).rejects.toThrow(MenuCardError);
     expect((await listMenuCards(A.ctx, [est])).map((r) => r.id)).toEqual([id]);
+  });
+
+  it("carte en ligne (v0.380) : jeton public, page en image, QR à imprimer, plats épuisés du jour, retrait", async () => {
+    const card = await uploadMenuCard(A.ctx, { establishmentId: est, fileName: "carte.pdf", bytes: await sampleCard() });
+    await expect(publicMenuCard("x".repeat(24))).resolves.toBeNull();
+    await expect(menuCardQrSheet(A.ctx, card)).rejects.toThrow(/en ligne/);
+    await expect(setMenuCardOnline(as("viewer"), card, true)).rejects.toThrow(PermissionDeniedError);
+    await expect(setMenuCardOnline(B.ctx, card, true)).rejects.toThrow(MenuCardError);
+    const token = (await setMenuCardOnline(A.ctx, card, true))!;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(await setMenuCardOnline(A.ctx, card, true)).toBe(token); // déjà en ligne : même QR code
+    const soup = (await getMenuCard(A.ctx, card)).items.find((i) => i.text === "Velouté de potimarron")!;
+    const price = (await getMenuCard(A.ctx, card)).items.find((i) => i.text === "9,50 €")!;
+    await saveMenuCard(A.ctx, card, { edits: { [soup.id]: "Velouté de châtaigne" } });
+    const pub = (await publicMenuCard(token))!;
+    expect(pub).toMatchObject({ title: "Ma carte", establishmentName: "Le Bistrot Test", soldOut: [], edits: { [soup.id]: "Velouté de châtaigne" }, allergenToken: null });
+    const img = (await publicMenuCardPage(token, 1))!;
+    expect(img.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff])); // JPEG
+    expect(await publicMenuCardPage(token, 2)).toBeNull();
+    const qr = await menuCardQrSheet(A.ctx, card);
+    expect(Buffer.from(qr.subarray(0, 5)).toString()).toBe("%PDF-");
+    expect((await extractText(await getDocumentProxy(qr), { mergePages: true })).text).toMatch(/Notre carte/);
+    await expect(setMenuCardSoldOut(A.ctx, card, price.id, true)).rejects.toThrow(/nom du plat/);
+    await expect(setMenuCardSoldOut(A.ctx, card, "p1-99999", true)).rejects.toThrow(MenuCardError);
+    expect(await setMenuCardSoldOut(A.ctx, card, soup.id, true)).toEqual([soup.id]);
+    expect((await publicMenuCard(token))!.soldOut).toEqual([soup.id]);
+    expect((await listMenuCards(A.ctx, [est])).find((r) => r.id === card)).toMatchObject({ publicToken: token, soldOut: [soup.id] });
+    expect(await setMenuCardSoldOut(A.ctx, card, soup.id, false)).toEqual([]);
+    expect(await setMenuCardOnline(A.ctx, card, false)).toBeNull();
+    await expect(publicMenuCard(token)).resolves.toBeNull();
+    await expect(publicMenuCardPage(token, 1)).resolves.toBeNull();
+    const again = (await setMenuCardOnline(A.ctx, card, true))!;
+    expect(again).not.toBe(token); // nouveau QR code
+    await archiveMenuCard(A.ctx, card);
+    await expect(publicMenuCard(again)).resolves.toBeNull();
+    const audit = await db.select({ action: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.entityId, card));
+    expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["menu_card.online", "menu_card.offline", "menu_card.sold_out", "menu_card.back_in_stock"]));
   });
 
   it("isolation : une autre organisation ne voit ni la carte, ni ses pages, ni son PDF", async () => {

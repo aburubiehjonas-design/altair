@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Bold, Copy, FileDown, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Redo2, RotateCcw, Save, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Ban, Bold, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
+  RotateCcw, Save, ShieldCheck, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut,
+} from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
   ROUNDINGS, SEASONS, bumpAllPrices, parseEuroChange, cleanEdits, cssFont, cssFontName, isEdited, isPrice, itemText,
@@ -8,14 +11,28 @@ import {
 } from "@/lib/carte/rules";
 import { applyCardChat, CHAT_EXAMPLES, type ChatChoice } from "@/lib/carte/chat";
 import { ADDED_FROM, MAX_ADDED, MAX_SHAPES, SHAPE_FROM, allItems, cleanLayout, current, drawOps, isAddedId, styledFont, type CardLayout, type CardShape } from "@/lib/carte/layout";
-import { saveMenuCardAction } from "./actions";
+import { checkMentions, mentionScore } from "@/lib/carte/mentions";
+import { canSellOut, soldOutBoxes } from "@/lib/carte/sold-out";
+import { saveMenuCardAction, setMenuCardOnlineAction, setMenuCardSoldOutAction } from "./actions";
 
 type Page = { n: number; w: number; h: number; rotate: number };
 export type CardEditorProps = {
   id: string; title: string; season: string; edits: CardEdits; layout: CardLayout; items: CardItem[]; pages: Page[]; canManage: boolean;
   /** Polices d'origine de la carte à essayer pour chaque police du PDF (v0.312). */
   fontStacks?: Record<string, string[]>;
+  /** Carte en ligne (v0.380) : adresse publique et QR code, null = pas en ligne ; plats épuisés aujourd'hui. */
+  publicUrl?: string | null;
+  qr?: { d: string; size: number } | null;
+  soldOut?: string[];
 };
+type Tab = "message" | "mentions" | "en-ligne" | "prix" | "historique";
+const TABS: { k: Tab; label: string; icon: typeof MessageSquare }[] = [
+  { k: "message", label: "Message", icon: MessageSquare },
+  { k: "mentions", label: "Mentions", icon: ShieldCheck },
+  { k: "en-ligne", label: "En ligne", icon: QrCode },
+  { k: "prix", label: "Prix", icon: TrendingUp },
+  { k: "historique", label: "Modifs", icon: History },
+];
 type ChatLine = { who: "moi" | "altair"; text: string; choices?: ChatChoice[]; undo?: boolean };
 type Sel = { kind: "item" | "shape"; id: string } | null;
 type Drag = { sel: NonNullable<Sel>; x: number; y: number; scale: number; moved: boolean; base: CardLayout; wasSelected: boolean };
@@ -52,6 +69,11 @@ export function CardEditor(p: CardEditorProps) {
   const [rounding, setRounding] = useState<Rounding>("0.1");
   const [msg, setMsg] = useState<{ tone: "success" | "danger" | "info"; text: string } | null>(null);
   const [saving, start] = useTransition();
+  const [tab, setTab] = useState<Tab>(p.canManage ? "message" : "mentions");
+  const [online, setOnline] = useState<string | null>(p.publicUrl ?? null);
+  const [qr, setQr] = useState(p.qr ?? null);
+  const [soldOut, setSoldOut] = useState<string[]>(p.soldOut ?? []);
+  const [busy, startBusy] = useTransition();
   // Éditeur libre (v0.335) : zoom, élément sélectionné, déplacement à la souris ou au doigt.
   const [zoom, setZoom] = useState(1);
   const [sel, setSel] = useState<Sel>(null);
@@ -71,6 +93,9 @@ export function CardEditor(p: CardEditorProps) {
   const ops = useMemo(() => drawOps(p.items, edits, layout), [p.items, edits, layout]);
   const opById = useMemo(() => new Map(ops.texts.map((t) => [t.id, t])), [ops]);
   const changed = p.items.filter((it) => isEdited(it, edits));
+  const mentions = useMemo(() => checkMentions(every.map((it) => current(it, edits, layout).text)), [every, edits, layout]);
+  const mentionCount = mentionScore(mentions);
+  const soldBoxes = useMemo(() => (online ? soldOutBoxes(p.items, edits, layout, soldOut) : []), [online, p.items, edits, layout, soldOut]);
   const priceCount = p.items.filter((it) => isPrice(itemText(it, edits))).length;
   const chatEnd = useRef<HTMLDivElement>(null);
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [chat]);
@@ -173,6 +198,38 @@ export function CardEditor(p: CardEditorProps) {
     setLayout((l) => ({ ...l, shapes: [...(l.shapes ?? []), sh] }));
     setSel({ kind: "shape", id: sh.id });
   };
+  /** Ajoute une mention obligatoire en bas de la dernière page, centrée, dans le style le plus courant de la carte. */
+  const addMention = (text: string) => {
+    if (layout.added.length >= MAX_ADDED) { setMsg({ tone: "danger", text: `${MAX_ADDED} textes ajoutés au plus.` }); return; }
+    const pg = p.pages.at(-1);
+    if (!pg) return;
+    const onPage = p.items.filter((i) => i.page === pg.n && !isPrice(i.text));
+    const count = (k: (i: CardItem) => string) => { const m = new Map<string, number>(); for (const i of onPage) m.set(k(i), (m.get(k(i)) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+    const color = count((i) => i.color) ?? "#333333";
+    const model = onPage.find((i) => i.color === color && !i.font.bold) ?? onPage[0];
+    const size = Math.max(7, Math.min(10, Math.round(pg.w / 70)));
+    const stacked = layout.added.filter((a) => a.page === pg.n && a.y > pg.h - 80).length;
+    const it: CardItem = { id: nextAddedId(pg.n), page: pg.n, x: r2(pg.w * 0.1), y: r2(pg.h - 16 - stacked * size * 1.5), w: r2(pg.w * 0.8), size,
+      font: { serif: model?.font.serif ?? false, bold: false, italic: true, ...(model?.font.ref ? { ref: model.font.ref } : {}) }, color, bg: "#ffffff", text, align: "center" };
+    remember();
+    setLayout((l) => ({ ...l, added: [...l.added, it] }));
+    setSel({ kind: "item", id: it.id });
+    setMsg({ tone: "info", text: "Mention ajoutée en bas de la dernière page. Vérifiez puis enregistrez." });
+  };
+  const goOnline = (on: boolean) => {
+    if (!on && !window.confirm("Retirer la carte en ligne ? Les QR codes déjà imprimés ne marcheront plus.")) return;
+    startBusy(async () => {
+      const r = await setMenuCardOnlineAction(p.id, on);
+      if (!r.ok) { setMsg({ tone: "danger", text: r.message }); return; }
+      setOnline(r.url); setQr(r.qr);
+      setMsg({ tone: "success", text: on ? "La carte est en ligne. Imprimez le QR code pour vos tables." : "La carte n'est plus en ligne." });
+    });
+  };
+  const markSoldOut = (itemId: string, on: boolean) => startBusy(async () => {
+    const r = await setMenuCardSoldOutAction(p.id, itemId, on);
+    if (!r.ok) { setMsg({ tone: "danger", text: r.message }); return; }
+    setSoldOut(r.ids);
+  });
   const setShape = (id: string, patch: Partial<CardShape>) => { remember(); setLayout((l) => ({ ...l, shapes: (l.shapes ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) })); };
   const setStyle = (it: CardItem, patch: { size?: number; color?: string; bold?: boolean; italic?: boolean }) => {
     remember();
@@ -375,6 +432,12 @@ export function CardEditor(p: CardEditorProps) {
                   style={{ left: pct(box.x, pg.w), top: pct(box.y, pg.h), width: pct(box.w, pg.w), height: pct(box.h, pg.h), touchAction: on ? "none" : undefined }} />
               );
             })}
+            {soldBoxes.filter((b) => b.page === pg.n).map((b) => (
+              <span key={`so${b.id}`} aria-hidden className="pointer-events-none absolute" data-card-sold-out-mark style={{ left: pct(b.x, pg.w), top: pct(b.y, pg.h), width: pct(b.w, pg.w), height: pct(b.h, pg.h) }}>
+                <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-danger" />
+                <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap rounded-full bg-danger px-1.5 text-[10px] font-bold uppercase leading-4 text-white">Épuisé</span>
+              </span>
+            ))}
             {pg.rotate % 360 !== 0 && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-xs text-muted">Page tournée : ses textes ne sont pas modifiables.</p>}
           </div>
         ))}
@@ -383,6 +446,19 @@ export function CardEditor(p: CardEditorProps) {
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+        <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
+          <div><Label htmlFor="carte-titre">Nom de la carte</Label>
+            <Input id="carte-titre" value={title} maxLength={120} disabled={!p.canManage} onChange={(e) => setTitle(e.target.value)} /></div>
+          <div><Label htmlFor="carte-saison">Saison</Label>
+            <Select id="carte-saison" value={season} disabled={!p.canManage} onChange={(e) => setSeason(e.target.value)}>
+              <option value="">Toute l&apos;année</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select></div>
+          <div className="flex flex-wrap gap-2">
+            {p.canManage && <button type="button" className={primary} onClick={save} disabled={saving || !dirty}><Save className="size-4" aria-hidden />{saving ? "Enregistrement…" : dirty ? "Enregistrer" : "Enregistrée"}</button>}
+            <button type="button" className={small} onClick={download} disabled={saving}><FileDown className="size-4" aria-hidden />PDF à imprimer</button>
+          </div>
+          {msg && <Alert tone={msg.tone} title={msg.text} />}
+        </div>
         {p.canManage && (selItem || selShape) && (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-accent/40 bg-surface p-4 shadow-xs" data-card-selected={sel?.kind}>
             <div className="flex items-center justify-between gap-2">
@@ -398,6 +474,9 @@ export function CardEditor(p: CardEditorProps) {
               return <>
                 <p className="truncate text-sm" data-card-selected-text>« {current(selItem, edits, layout).text} »</p>
                 <button type="button" className={small} onClick={() => open(selItem)}><Type className="size-4" aria-hidden />Changer le texte</button>
+                {online && canSellOut(current(selItem, edits, layout).text) && (soldOut.includes(selItem.id)
+                  ? <button type="button" className={`${small} border-danger/50 bg-danger/5 text-danger`} onClick={() => markSoldOut(selItem.id, false)} disabled={busy} data-card-sold-out="on"><Ban className="size-4" aria-hidden />Épuisé : remettre</button>
+                  : <button type="button" className={small} onClick={() => markSoldOut(selItem.id, true)} disabled={busy} data-card-sold-out="off" title="Barré sur la carte en ligne jusqu'à ce soir minuit"><Ban className="size-4" aria-hidden />Épuisé aujourd&apos;hui</button>)}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-muted">Taille</span>
                   <button type="button" className={small} aria-label="Plus petit" onClick={() => setStyle(selItem, { size: Math.max(4, r2(size - 1)) })}><Minus className="size-4" aria-hidden /></button>
@@ -425,7 +504,17 @@ export function CardEditor(p: CardEditorProps) {
             </div>
           </div>
         )}
-        {p.canManage && (
+        <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-[12px] border border-border bg-surface-2 p-1" role="tablist" aria-label="Outils de la carte" data-card-tabs>
+          {TABS.filter((t) => p.canManage || t.k === "mentions" || t.k === "historique").map((t) => (
+            <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} data-card-tab={t.k}
+              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 py-1.5 text-[11px] font-semibold ${tab === t.k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>
+              <t.icon className="size-4" aria-hidden /><span className="max-w-full truncate">{t.label}</span>
+              {t.k === "mentions" && mentionCount.missing > 0 && <span className="absolute right-1 top-1 rounded-full bg-danger px-1.5 text-[10px] leading-4 text-white" data-card-mentions-missing>{mentionCount.missing}</span>}
+              {t.k === "en-ligne" && online && <span className="absolute right-2 top-1.5 size-2 rounded-full bg-success" aria-label="en ligne" />}
+            </button>
+          ))}
+        </div>
+        {tab === "message" && p.canManage && (
           <div className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface shadow-xs" data-card-chat>
             <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-3">
               <p className="flex items-center gap-1.5 text-sm font-semibold"><MessageSquare className="size-4" aria-hidden />Modifier par message</p>
@@ -453,21 +542,75 @@ export function CardEditor(p: CardEditorProps) {
             </div>
           </div>
         )}
-        <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-          <div><Label htmlFor="carte-titre">Nom de la carte</Label>
-            <Input id="carte-titre" value={title} maxLength={120} disabled={!p.canManage} onChange={(e) => setTitle(e.target.value)} /></div>
-          <div><Label htmlFor="carte-saison">Saison</Label>
-            <Select id="carte-saison" value={season} disabled={!p.canManage} onChange={(e) => setSeason(e.target.value)}>
-              <option value="">Toute l&apos;année</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select></div>
-          <div className="flex flex-wrap gap-2">
-            {p.canManage && <button type="button" className={primary} onClick={save} disabled={saving || !dirty}><Save className="size-4" aria-hidden />{saving ? "Enregistrement…" : dirty ? "Enregistrer" : "Enregistrée"}</button>}
-            <button type="button" className={small} onClick={download} disabled={saving}><FileDown className="size-4" aria-hidden />PDF à imprimer</button>
+        {tab === "mentions" && (
+          <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-mentions>
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="size-4" aria-hidden />Mentions obligatoires</p>
+              <p className="mt-1 text-xs text-muted">ALTAIR relit la carte telle qu&apos;elle sera imprimée. C&apos;est une aide : vous restez responsable de vos mentions (règles DGCCRF).</p>
+            </div>
+            <ul className="space-y-2">
+              {mentions.map((m) => (
+                <li key={m.code} className="rounded-[10px] border border-border p-3" data-card-mention={m.code} data-status={m.status}>
+                  <p className="flex items-center gap-2 text-sm font-semibold">
+                    {m.status === "ok" ? <CircleCheck className="size-4 text-success" aria-hidden /> : m.status === "manque" ? <CircleAlert className="size-4 text-danger" aria-hidden /> : <CircleHelp className="size-4 text-warning" aria-hidden />}
+                    <span className="min-w-0 flex-1">{m.label}</span>
+                    <span className={`text-[11px] font-semibold ${m.status === "ok" ? "text-success" : m.status === "manque" ? "text-danger" : "text-warning"}`}>{m.status === "ok" ? "Présente" : m.status === "manque" ? "Manquante" : "À vérifier"}</span>
+                  </p>
+                  {m.status !== "ok" && <p className="mt-1 text-xs text-muted">{m.hint}</p>}
+                  {m.examples && m.status !== "ok" && <p className="mt-1 truncate text-[11px] text-muted">Ex. : {m.examples.join(" · ")}</p>}
+                  {m.add && m.status !== "ok" && p.canManage && (
+                    <button type="button" className="mt-2 inline-flex w-full items-start gap-1.5 rounded-[10px] border border-accent/40 bg-accent-soft px-3 py-2 text-left text-xs font-semibold text-accent hover:border-accent" onClick={() => addMention(m.add!)} data-card-mention-add={m.code}><Plus className="mt-px size-3.5 shrink-0" aria-hidden /><span>Ajouter « {m.add} »</span></button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-muted">Une mention ajoutée se place en bas de la dernière page : déplacez-la si besoin, puis enregistrez.</p>
           </div>
-          {msg && <Alert tone={msg.tone} title={msg.text} />}
-        </div>
-
-        {p.canManage && (
+        )}
+        {tab === "en-ligne" && p.canManage && (
+          <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-online={online ? "on" : "off"}>
+            <p className="flex items-center gap-1.5 text-sm font-semibold"><QrCode className="size-4" aria-hidden />Carte en ligne et QR code</p>
+            {!online ? (
+              <>
+                <p className="text-xs text-muted">Vos clients scannent le QR code posé sur la table et lisent la carte sur leur téléphone, toujours à jour (dernière version enregistrée). Gratuit, sans application à installer.</p>
+                <button type="button" className={primary} onClick={() => goOnline(true)} disabled={busy} data-card-go-online><Globe className="size-4" aria-hidden />Mettre la carte en ligne</button>
+              </>
+            ) : (
+              <>
+                {qr && (
+                  <svg viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} className="mx-auto block size-40 rounded-md border border-border bg-white" role="img" aria-label="QR code de la carte en ligne" data-card-qr>
+                    <path d={qr.d} fill="#000" />
+                  </svg>
+                )}
+                <div className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-2 px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-xs" data-card-public-url>{online}</span>
+                  <button type="button" className="shrink-0 text-xs font-semibold text-accent" onClick={() => { void navigator.clipboard?.writeText(online); setMsg({ tone: "success", text: "Adresse copiée." }); }}>Copier</button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <a className={small} href={online} target="_blank" rel="noreferrer"><ExternalLink className="size-4" aria-hidden />Voir</a>
+                  <a className={small} href={`/ma-carte/${p.id}/qr`} data-card-qr-pdf><Printer className="size-4" aria-hidden />QR à imprimer</a>
+                  <button type="button" className={`${small} text-danger`} onClick={() => goOnline(false)} disabled={busy}>Retirer</button>
+                </div>
+                <p className="text-[11px] text-muted">Le QR code ne remplace pas la carte imprimée : gardez-en au moins une à disposition (règle DGCCRF). Retirer puis remettre en ligne change le QR code.</p>
+                <div className="border-t border-border pt-3" data-card-sold-out-list>
+                  <p className="text-sm font-semibold">Épuisé aujourd&apos;hui</p>
+                  {soldOut.length === 0
+                    ? <p className="mt-1 text-xs text-muted">Aucun plat. Choisissez le nom d&apos;un plat sur la carte, puis « Épuisé aujourd&apos;hui » : il est barré sur la carte en ligne jusqu&apos;à ce soir minuit.</p>
+                    : <ul className="mt-2 space-y-1.5">{soldOut.map((sid) => {
+                        const it = every.find((x) => x.id === sid);
+                        return (
+                          <li key={sid} className="flex items-center gap-2 text-sm">
+                            <span className="min-w-0 flex-1 truncate">{it ? current(it, edits, layout).text : sid}</span>
+                            <button type="button" className="shrink-0 text-xs font-semibold text-accent" onClick={() => markSoldOut(sid, false)} disabled={busy}>Remettre</button>
+                          </li>
+                        );
+                      })}</ul>}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {tab === "prix" && p.canManage && (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-prices>
             <p className="flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="size-4" aria-hidden />Changer tous les prix</p>
             <p className="text-xs text-muted">{priceCount} prix reconnu{priceCount > 1 ? "s" : ""} sur la carte. Le nouveau prix est arrondi au-dessus.</p>
@@ -487,23 +630,24 @@ export function CardEditor(p: CardEditorProps) {
             <button type="button" className={small} onClick={bump} disabled={!priceCount}>Appliquer aux prix</button>
           </div>
         )}
-
-        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-          <p className="mb-2 text-sm font-semibold">Textes modifiés ({changed.length + layout.added.length})</p>
-          {layout.added.length > 0 && (
-            <ul className="mb-2 space-y-1 text-xs" data-card-added>{layout.added.map((a) => <li key={a.id} className="text-success"><span className="font-semibold">Ajouté :</span> {a.text}</li>)}</ul>
-          )}
-          {changed.length === 0 ? (layout.added.length ? null : <p className="text-xs text-muted">La carte est telle que déposée.</p>) : (
-            <ul className="max-h-80 space-y-2 overflow-auto text-xs">
-              {changed.map((it) => (
-                <li key={it.id} className="flex items-start gap-2">
-                  <span className="min-w-0 flex-1"><span className="block text-muted line-through">{it.text}</span><span className={`block font-medium ${itemText(it, edits) ? "" : "text-danger"}`}>{itemText(it, edits) || "(retiré)"}</span></span>
-                  {p.canManage && itemText(it, edits) !== "" && <button type="button" className="shrink-0 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => reset(it.id)} title="Remettre le texte d'origine" aria-label={`Remettre « ${it.text} »`}><RotateCcw className="size-3.5" /></button>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {tab === "historique" && (
+          <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
+            <p className="mb-2 text-sm font-semibold">Textes modifiés ({changed.length + layout.added.length})</p>
+            {layout.added.length > 0 && (
+              <ul className="mb-2 space-y-1 text-xs" data-card-added>{layout.added.map((a) => <li key={a.id} className="text-success"><span className="font-semibold">Ajouté :</span> {a.text}</li>)}</ul>
+            )}
+            {changed.length === 0 ? (layout.added.length ? null : <p className="text-xs text-muted">La carte est telle que déposée.</p>) : (
+              <ul className="max-h-80 space-y-2 overflow-auto text-xs">
+                {changed.map((it) => (
+                  <li key={it.id} className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1"><span className="block text-muted line-through">{it.text}</span><span className={`block font-medium ${itemText(it, edits) ? "" : "text-danger"}`}>{itemText(it, edits) || "(retiré)"}</span></span>
+                    {p.canManage && itemText(it, edits) !== "" && <button type="button" className="shrink-0 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => reset(it.id)} title="Remettre le texte d'origine" aria-label={`Remettre « ${it.text} »`}><RotateCcw className="size-3.5" /></button>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </aside>
     </div>
   );
