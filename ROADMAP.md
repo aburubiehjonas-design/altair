@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.379)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.378)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.
 
 **12/12/2026 (v0.377)** : site public, pages « alternative gratuite » à Combo, Skello, Traqfood, Yokitup et BackResto (comparaison sourcée et datée), BackResto dans le comparateur.
