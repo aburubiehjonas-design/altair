@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.357.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
+## [0.358.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
 
 ### Modifié (Jonas, 12/12/2026 : « dans fournisseur > fiche fournisseur avoir les familles predefini et la possibilite d'en crée une aussi », « changer de familles des fournisseurs en cochant ceux que je veux », « reduits les cases et met plus d'infos par fournisseur et meme fait les familles pour avoir moins sur la page »)
 - Fiche fournisseur : champ « Famille » en liste (`FamilyPicker`) : 19 familles prédéfinies (`SUPPLIER_FAMILY_PRESETS`, `src/lib/purchasing/supplier-families.ts`) + familles déjà utilisées par les fournisseurs et les produits du compte (`listSupplierFamilies`, filtrage `organization_id`), et « + Nouvelle famille… ». Une saisie qui ressemble à une famille existante (casse, accents, pluriel, une lettre) est ramenée à celle-ci, à l'écran et côté serveur (`resolveSupplierFamily`, création et modification).
@@ -8,6 +8,14 @@
 - Liste rangée par famille : pastilles de filtre (`?famille=`, avec le nombre), sections repliables, « Sans famille » en dernier. Cartes plus petites (jusqu'à 4 par ligne) avec téléphone, contact, ville, délai et heure limite, franco, jours de livraison (aucun jour coché = tous), nombre de références ; la note fournisseur n'y figure que si elle existe (détail sur la fiche).
 - Tests : `tests/unit/supplier-families.test.ts`, `tests/integration/supplier-families.test.ts` (isolation entre deux comptes, droits, journal). Pas de migration.
 
+## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
+
+### Modifié (Jonas, 12/12/2026 : « dans Mercuriales > Produits ou Référence fournisseur, quand je clique sur un produit ajouter tout le produit en détails pour avoir la fiche produit et tout modifier dessus »)
+- `/achats/mercuriales` : onglet Produits, le nom mène à `/stocks/produits/[id]` (avant : historique des prix) ; onglet Références fournisseurs, le libellé mène à `/stocks/produits/[id]?offre=<id>#offre-<id>` (offre dépliée et encadrée).
+- Fiche produit réorganisée : photo + « Fiche produit » (formulaire complet, archiver) en haut, puis « Offres fournisseurs » (`product-offers.tsx`), puis stock, mouvements, perte.
+- Offres fournisseurs : prix ramené au kg/L/pièce, meilleur prix, masqué ; « Modifier cette offre » (fournisseur, référence, libellé, conditionnement, prix HT, contenu, unité, date), « Masquer/Afficher dans Commandes », « Supprimer l'offre », « Ajouter une offre ». Droit `purchases.manage`, services existants (`saveOffer`, `setOfferHidden`, `archiveOffer`, filtrage `organization_id`, audit).
+- `offerSchema.packLabel` (optionnel ; absent = inchangé, vide = effacé) ; `saveOfferAction` ne l'envoie que si le champ est présent. Revalidation de `/stocks/produits` après écriture d'offre.
+- Tests : `tests/integration/supplier-offers.test.ts` (conditionnement). Pas de migration.
 ## [0.356.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
 
 ### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)

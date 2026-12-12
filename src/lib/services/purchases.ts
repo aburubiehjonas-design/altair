@@ -103,7 +103,7 @@ export function orderMailboxes(s: { orderEmail?: string | null; email?: string |
 }
 
 /**
- * Familles proposées sur la fiche fournisseur et pour « Changer de famille » (v0.357) : familles prédéfinies, plus celles
+ * Familles proposées sur la fiche fournisseur et pour « Changer de famille » (v0.358) : familles prédéfinies, plus celles
  * déjà utilisées par les fournisseurs et les produits de ce compte (filtrage organization_id), sans doublon.
  */
 export async function listSupplierFamilies(ctx: AccessContext, dbx: DB = defaultDb): Promise<string[]> {
@@ -166,7 +166,7 @@ export async function updateSupplier(ctx: AccessContext, id: string, input: z.in
 }
 
 /**
- * « Changer de famille » sur les fournisseurs cochés (v0.357) : une famille de la liste, une nouvelle famille, ou aucune
+ * « Changer de famille » sur les fournisseurs cochés (v0.358) : une famille de la liste, une nouvelle famille, ou aucune
  * (null). Seuls les fournisseurs du compte, non supprimés, sont changés ; une ligne de journal par fournisseur.
  */
 export async function setSuppliersFamily(ctx: AccessContext, ids: string[], family: string | null, dbx: DB = defaultDb): Promise<{ updated: number; family: string | null }> {

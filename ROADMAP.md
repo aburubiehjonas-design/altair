@@ -1,6 +1,7 @@
 # Feuille de route
 
-**12/12/2026 (v0.357)** : Fournisseurs, familles prédéfinies (ou nouvelle famille), changement de famille en lot, liste compacte rangée par famille.
+**12/12/2026 (v0.358)** : Fournisseurs, familles prédéfinies (ou nouvelle famille), changement de famille en lot, liste compacte rangée par famille.
+**12/12/2026 (v0.357)** : Mercuriales, un clic sur un produit ou une référence ouvre la fiche produit complète ; offres de chaque fournisseur modifiables sur place.
 **12/12/2026 (v0.356)** : Achats, catégories de produits personnalisées par restaurant (ordre gauche/droite, nom, icône ou image importée réduite à la taille d'une icône), appliquées dans Commander et Mercuriales.
 **12/12/2026 (v0.355)** : Fournisseurs, fiche remplie au SIRET ou au nom et adresse à suggestions, comme la fiche salarié ; ce qui est déjà saisi est proposé, jamais écrasé.
 **12/12/2026 (v0.354)** : Fournisseurs, suppression d'un ou plusieurs fournisseurs cochés avec leurs prix, numéros client, planning et logo ; commandes, réceptions et factures passées gardées sous leur nom.
