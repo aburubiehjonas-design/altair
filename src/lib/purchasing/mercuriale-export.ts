@@ -1,0 +1,188 @@
+/**
+ * Export des mercuriales (v0.351, demande du porteur : « exporter une mercuriale d'un fournisseur ou les produits par catégorie,
+ * minimaliste »). Un seul bouton « Exporter » sur la page Mercuriales : Quoi (tout, un fournisseur, une catégorie) ×
+ * Détail (toutes les références, ou le meilleur prix par produit) × Format (Excel, CSV, PDF).
+ *
+ * Fonctions pures : la route lit les offres du compte (`listAllOffers`, filtrées par organisation) puis appelle
+ * `buildMercurialeExport`. Montants : chaînes décimales venues de la base, jamais de flottant ; prix comparé absent →
+ * « Donnée manquante » (jamais 0).
+ */
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { D } from "@/lib/finance";
+
+export type ExportScope = "tout" | "fournisseur" | "famille";
+export type ExportDetail = "references" | "produits";
+export type ExportFormat = "xlsx" | "csv" | "pdf";
+
+/** Une ligne de mercuriale telle que la renvoie `listAllOffers` (champs utiles seulement). */
+export interface ExportOfferRow {
+  offer: { id: string; itemId: string; supplierId: string; supplierRef: string | null; label: string | null; priceHt: string; contentQuantity: string; contentUnit: string; priceDate: string | null; hiddenAt: Date | null };
+  supplierName: string; itemName: string; family: string | null;
+  base: { unit: string; label: string };
+  normalized: D | null;
+}
+
+export interface ExportRequest { scope: ExportScope; supplierId?: string | null; family?: string | null; detail: ExportDetail; q?: string | null }
+
+export interface ExportTable {
+  title: string; subtitle: string; fileBase: string;
+  head: string[]; rows: (string | null)[][];
+  /** Colonnes en euros (Excel) et alignées à droite (PDF). */
+  money: string[];
+  /** Largeurs relatives des colonnes pour le PDF. */
+  widths: number[];
+}
+
+const MISSING = "Donnée manquante";
+const OTHER = "Autres";
+export const familyOf = (f: string | null) => f?.trim() || OTHER;
+
+/** Décimal « 12.500000 » → « 12,5 » (Excel le lit comme un nombre, CSV à la française). Aucun flottant. */
+export function frDecimal(v: string, dp: number): string {
+  const s = new D(v).toDecimalPlaces(dp).toString();
+  return s.replace(".", ",");
+}
+const isoToFr = (d: string | null) => (d ? d.split("-").reverse().join("/") : null);
+
+export function parseExportRequest(sp: URLSearchParams): (ExportRequest & { format: ExportFormat }) | null {
+  const scope = sp.get("quoi") ?? "tout";
+  const detail = sp.get("detail") ?? "references";
+  const format = sp.get("format") ?? "xlsx";
+  if (!["tout", "fournisseur", "famille"].includes(scope) || !["references", "produits"].includes(detail) || !["xlsx", "csv", "pdf"].includes(format)) return null;
+  const supplierId = sp.get("fournisseur")?.trim() || null;
+  const family = sp.get("famille")?.trim() || null;
+  if (scope === "fournisseur" && !(supplierId && /^[0-9a-f-]{36}$/i.test(supplierId))) return null;
+  if (scope === "famille" && !family) return null;
+  return { scope: scope as ExportScope, detail: detail as ExportDetail, format: format as ExportFormat, supplierId, family: family?.slice(0, 120) ?? null, q: sp.get("q")?.trim().slice(0, 120) || null };
+}
+
+const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "export";
+
+/** Filtre les offres et construit le tableau à exporter. `null` si le fournisseur demandé n'appartient pas au compte. */
+export function buildMercurialeExport(all: readonly ExportOfferRow[], req: ExportRequest, ctx: { today: string; establishment: string }): ExportTable | null {
+  const q = req.q?.toLowerCase() ?? "";
+  let rows = all.filter((r) => !q || `${r.itemName} ${r.supplierName} ${r.offer.supplierRef ?? ""} ${r.offer.label ?? ""} ${r.family ?? ""}`.toLowerCase().includes(q));
+  let what = "Toutes les mercuriales", target = "tout";
+  if (req.scope === "fournisseur") {
+    const name = all.find((r) => r.offer.supplierId === req.supplierId)?.supplierName;
+    if (!name) return null;
+    rows = rows.filter((r) => r.offer.supplierId === req.supplierId);
+    what = `Mercuriale ${name}`; target = name;
+  } else if (req.scope === "famille") {
+    rows = rows.filter((r) => familyOf(r.family) === req.family);
+    what = `Catégorie ${req.family}`; target = req.family ?? "";
+  }
+  const perLabel = (r: ExportOfferRow) => r.base.label.replace(/^par /, "");
+  const subtitle = `${ctx.establishment} · ${isoToFr(ctx.today)}${q ? ` · recherche « ${req.q} »` : ""}`;
+  if (req.detail === "references") {
+    const t = referencesTable();
+    // Mercuriale d'un seul fournisseur : son nom est dans le titre, la colonne Fournisseur est retirée.
+    if (req.scope === "fournisseur") return { ...t, head: t.head.slice(1), widths: t.widths.slice(1), rows: t.rows.map((r) => r.slice(1)) };
+    return t;
+  }
+  function referencesTable(): ExportTable {
+    const sorted = [...rows].sort((a, b) => a.supplierName.localeCompare(b.supplierName, "fr") || familyOf(a.family).localeCompare(familyOf(b.family), "fr") || a.itemName.localeCompare(b.itemName, "fr"));
+    return {
+      title: what, subtitle, fileBase: `mercuriale-${slug(target)}-${ctx.today}`,
+      head: ["Fournisseur", "Référence", "Désignation", "Produit", "Catégorie", "Prix HT", "Contenu", "Unité", "Prix comparé HT", "Par", "Date", "Commandes"],
+      money: ["Prix HT", "Prix comparé HT"],
+      widths: [1.3, 0.9, 2.2, 1.6, 1.1, 0.8, 0.8, 0.5, 0.9, 0.4, 0.8, 0.7],
+      rows: sorted.map((r) => [
+        r.supplierName, r.offer.supplierRef, r.offer.label ?? r.itemName, r.itemName, familyOf(r.family),
+        frDecimal(r.offer.priceHt, 4), frDecimal(r.offer.contentQuantity, 4), r.offer.contentUnit,
+        r.normalized ? frDecimal(r.normalized.toFixed(6), 4) : MISSING, perLabel(r), isoToFr(r.offer.priceDate), r.offer.hiddenAt ? "masqué" : "oui",
+      ]),
+    };
+  }
+  // Meilleur prix par produit (comme l'onglet Produits) : offres visibles d'abord, puis prix comparé le plus bas.
+  const byItem = new Map<string, ExportOfferRow[]>();
+  for (const r of rows) { const l = byItem.get(r.offer.itemId); if (l) l.push(r); else byItem.set(r.offer.itemId, [r]); }
+  const products = [...byItem.values()].map((list) => {
+    const best = [...list].sort((a, b) => Number(!!a.offer.hiddenAt) - Number(!!b.offer.hiddenAt)
+      || (a.normalized && b.normalized ? a.normalized.comparedTo(b.normalized) : a.normalized ? -1 : b.normalized ? 1 : 0))[0]!;
+    return { best, count: list.length };
+  }).sort((a, b) => familyOf(a.best.family).localeCompare(familyOf(b.best.family), "fr") || a.best.itemName.localeCompare(b.best.itemName, "fr"));
+  return {
+    title: `${what} · meilleur prix par produit`, subtitle, fileBase: `meilleurs-prix-${slug(target)}-${ctx.today}`,
+    head: ["Produit", "Catégorie", "Meilleur prix HT", "Par", "Fournisseur", "Référence", "Prix HT", "Contenu", "Unité", "Date", "Offres"],
+    money: ["Meilleur prix HT", "Prix HT"],
+    widths: [2.2, 1.1, 1, 0.4, 1.4, 0.9, 0.8, 0.8, 0.5, 0.8, 0.5],
+    rows: products.map(({ best: r, count }) => [
+      r.itemName, familyOf(r.family), r.normalized ? frDecimal(r.normalized.toFixed(6), 4) : MISSING, perLabel(r), r.supplierName, r.offer.supplierRef,
+      frDecimal(r.offer.priceHt, 4), frDecimal(r.offer.contentQuantity, 4), r.offer.contentUnit, isoToFr(r.offer.priceDate), String(count),
+    ]),
+  };
+}
+
+/** « 1,1 » → « 1,10 € » (au moins 2 décimales), sans flottant. */
+export function pdfEuros(v: string): string {
+  const [i = "0", f = ""] = v.split(",");
+  return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${f.padEnd(2, "0")} €`;
+}
+
+// --- PDF : A4 paysage, bandeau marine et filet rouge du logo ALTAIR, une ligne par entrée, pagination. ---
+const A4L = { w: 841.89, h: 595.28 };
+const MX = 28;
+const NAVY = rgb(0x0c / 255, 0x39 / 255, 0x74 / 255), RED = rgb(0xc4 / 255, 0x2f / 255, 0x33 / 255);
+const INK = rgb(0x13 / 255, 0x21 / 255, 0x3f / 255), MUTED = rgb(0x56 / 255, 0x60 / 255, 0x79 / 255);
+const RULE = rgb(0.88, 0.87, 0.84), SOFT = rgb(0xf4 / 255, 0xf0 / 255, 0xe6 / 255), WHITE = rgb(1, 1, 1);
+
+export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(t.title); doc.setCreator("ALTAIR"); doc.setProducer("ALTAIR");
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const charset = new Set(reg.getCharacterSet());
+  const clean = (s: string) => [...s.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[«»]/g, '"')].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+  const fit = (s: string, font: PDFFont, size: number, w: number) => {
+    let x = clean(s);
+    if (font.widthOfTextAtSize(x, size) <= w) return x;
+    while (x.length > 1 && font.widthOfTextAtSize(`${x}...`, size) > w) x = x.slice(0, -1);
+    return `${x}...`;
+  };
+  const W = A4L.w - 2 * MX;
+  const sum = t.widths.reduce((a, b) => a + b, 0);
+  const cols = t.widths.map((w) => (w / sum) * W);
+  const xs = cols.map((_, i) => MX + cols.slice(0, i).reduce((a, b) => a + b, 0));
+  const right = new Set(t.head.flatMap((h, i) => (t.money.includes(h) || ["Contenu", "Offres"].includes(h) ? [i] : [])));
+  const money = new Set(t.head.flatMap((h, i) => (t.money.includes(h) ? [i] : [])));
+  const pages: PDFPage[] = [];
+  let page!: PDFPage; let y = 0;
+  const cell = (s: string, i: number, yy: number, size: number, font: PDFFont, color = INK) => {
+    const v = fit(s, font, size, cols[i]! - 8);
+    const x = right.has(i) ? xs[i]! + cols[i]! - 4 - font.widthOfTextAtSize(v, size) : xs[i]! + 4;
+    page.drawText(v, { x, y: yy, size, font, color });
+  };
+  const header = () => {
+    page.drawRectangle({ x: MX, y: y - 6, width: W, height: 18, color: NAVY });
+    t.head.forEach((h, i) => cell(h.toUpperCase(), i, y, 6.5, bold, WHITE));
+    y -= 20;
+  };
+  const newPage = (first: boolean) => {
+    page = doc.addPage([A4L.w, A4L.h]); pages.push(page);
+    const h = first ? 54 : 30;
+    page.drawRectangle({ x: 0, y: A4L.h - h, width: A4L.w, height: h, color: NAVY });
+    page.drawRectangle({ x: 0, y: A4L.h - h - 3, width: A4L.w, height: 3, color: RED });
+    if (first) {
+      page.drawText(fit(t.title, bold, 15, W - 80), { x: MX, y: A4L.h - 28, size: 15, font: bold, color: WHITE });
+      page.drawText(fit(t.subtitle, reg, 9, W - 80), { x: MX, y: A4L.h - 44, size: 9, font: reg, color: WHITE });
+    } else page.drawText(fit(t.title, bold, 10, W - 80), { x: MX, y: A4L.h - 20, size: 10, font: bold, color: WHITE });
+    page.drawText("ALTAIR", { x: A4L.w - MX - bold.widthOfTextAtSize("ALTAIR", 11), y: A4L.h - (first ? 28 : 20), size: 11, font: bold, color: WHITE });
+    y = A4L.h - h - 3 - 22;
+    header();
+  };
+  newPage(true);
+  if (!t.rows.length) page.drawText(clean("Aucune ligne ne correspond à ce choix."), { x: MX + 4, y, size: 9, font: reg, color: MUTED });
+  t.rows.forEach((r, n) => {
+    if (y < 48) newPage(false);
+    if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5, width: W, height: 15, color: SOFT });
+    r.forEach((v, i) => cell(v && money.has(i) && /^\d+(,\d+)?$/.test(v) ? pdfEuros(v) : v ?? "-", i, y, 7.5, i === 0 ? bold : reg, v === MISSING ? MUTED : INK));
+    y -= 15;
+  });
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
+    const n = `${i + 1} / ${pages.length}`;
+    p.drawText(n, { x: A4L.w - MX - reg.widthOfTextAtSize(n, 8), y: 18, size: 8, font: reg, color: INK });
+    p.drawText(clean(`${t.rows.length} ligne${t.rows.length > 1 ? "s" : ""} · prix HT · exporté via ALTAIR`), { x: MX, y: 18, size: 7.5, font: reg, color: MUTED });
+  });
+  return doc.save();
+}

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.351.0] — 12/12/2026 — Achats : export des mercuriales (Excel, CSV, PDF)
+
+### Ajouté (Jonas, 12/12/2026 : « exporter une mercuriale d'un fournisseur ou exporter produits par catégorie etc, minimaliste »)
+- Mercuriales : bouton « Exporter » (`src/components/purchasing/mercuriale-export.tsx`), panneau Quoi (tout / un fournisseur / une catégorie) × Détail (toutes les références / meilleur prix par produit) × Format (Excel / CSV / PDF), prérempli avec les filtres de la page (fournisseur, catégorie, onglet, recherche).
+- Route `GET /achats/mercuriales/export` (`purchases.view`) : offres du compte seulement (`listAllOffers`, filtre organisation), fournisseur d'un autre compte → 404, téléchargement inscrit au journal des fichiers générés (`data_export`).
+- `src/lib/purchasing/mercuriale-export.ts` : tableau pur (décimaux en chaînes, jamais de flottant ; prix comparé absent → « Donnée manquante »), mercuriale d'un fournisseur sans colonne Fournisseur (nom dans le titre), meilleur prix = offre visible la moins chère comme l'onglet Produits ; PDF A4 paysage aux couleurs du logo, paginé. Excel via `xlsxDoc` (prix en euros, filtres), CSV via `csvTable` (anti-injection de formules).
+- Version provisoire (0.350 = PR #370 réception HACCP), sans migration. Tests : `tests/unit/mercuriale-export.test.ts`.
+
 ## [0.349.0] — 12/12/2026 — Site public : en-tête et titre d'accueil à la bonne taille
 
 ### Corrigé (Jonas, 12/12/2026 : « sur le navigateur le site s'affiche en trop gros regarde tout à droite »)

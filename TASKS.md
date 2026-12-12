@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : bouton « Exporter » des mercuriales (fournisseur, catégorie ou tout ; références ou meilleur prix ; Excel, CSV, PDF) (v0.351).
 - [x] Inscription par SIRET : fiche société / restaurant / employeur remplie depuis l'annuaire public, modules choisis à la première connexion (v0.348).
 - [x] Applications POINTEUSE, COMMANDE et HACCP : « Appairer avec un QR code ou un code » sur l'écran de connexion, lecteur de QR code dans l'application, code d'un autre module refusé ; PLANNING et MARKETING restent sur le compte (v0.347).
 - [x] E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page HTML aux couleurs du logo, liens altair.paris (v0.346). Signature et nom d'expéditeur dans Gmail réglés à la main par le porteur (guide dans le fil).

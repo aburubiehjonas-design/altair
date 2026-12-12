@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.351.0",
+    date: "2026-12-12",
+    title: "Achats : exporter une mercuriale ou vos produits",
+    highlights: [
+      { text: "Mercuriales : un bouton « Exporter » ouvre un petit choix. Quoi : tout, un fournisseur ou une catégorie. Détail : toutes les références, ou le meilleur prix par produit. Format : Excel, CSV ou PDF.", href: "/achats/mercuriales" },
+      { text: "Le choix reprend le fournisseur, la catégorie et la recherche déjà affichés sur la page. Seules les données de votre compte sont exportées." },
+    ],
+  },
+  {
     version: "0.349.0",
     date: "2026-12-12",
     title: "Site public : tout tient à l'écran",
