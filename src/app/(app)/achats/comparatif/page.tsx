@@ -4,7 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { offersOverview } from "@/lib/services/supplier-offers";
 import { formatUnitPrice } from "@/lib/finance";
 import { FigureInline } from "@/components/finance/figure";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Comparatif fournisseurs" };
 
@@ -14,7 +15,9 @@ export default async function OffersComparisonPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Comparatif fournisseurs"
-        description="Produits proposés par au moins deux offres actives, comparées au kg, au litre ou à l'unité de stock. L'économie potentielle est une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable." />
+        description="Produits proposés par au moins deux offres actives, comparées au kg, au litre ou à l'unité de stock. L'économie potentielle est une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable."
+        actions={hasPermission(s.ctx, "stock.manage") || hasPermission(s.ctx, "purchases.manage")
+          ? <Link href="/achats/mercuriales/photos" className={buttonClass("secondary", "sm") + " h-10"} data-photo-lot-link>Photos en lot</Link> : undefined} />
       <Card>
         <CardTitle hint={`${rows.length} produit(s)`}>Meilleure offre par produit</CardTitle>
         {!rows.length ? <EmptyState title="Aucun produit avec plusieurs offres">Ajoutez des offres sur la fiche prix d&apos;un produit ou importez la mercuriale de chaque fournisseur.</EmptyState> : (

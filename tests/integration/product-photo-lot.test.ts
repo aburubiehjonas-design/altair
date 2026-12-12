@@ -55,4 +55,26 @@ describe("photos de produits en lot (v0.353)", () => {
     expect(r.placed).toHaveLength(3);
     expect((await photoOf(ids["Basilic"]!))!.tags).toContain("photo en lot");
   });
+  it("choix à la main (Changer, Ne pas poser) ; jamais deux images pour un produit ni la même image reposée (v0.358)", async () => {
+    const [extra] = await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name: "Radis rose", unit: "botte", category: "food" }).returning();
+    const one = { file: "LOT/x/radis.webp", bytes: testPng(90, 40) };
+    const two = { file: "LOT/x/radis-2.webp", bytes: testPng(91, 40) };
+    const files = [one.file, two.file];
+    // Deux images choisies pour le même produit : seule la première est posée.
+    let r = await applyPhotoLot(A.ctx, { allFiles: files, images: [one, two], replaceOwn: false, overrides: { [one.file]: extra!.id, [two.file]: extra!.id } });
+    expect(r.placed.map((p) => p.file)).toEqual([one.file]);
+    // La même image reposée : rien ne change.
+    r = await applyPhotoLot(A.ctx, { allFiles: [one.file], images: [one], replaceOwn: false, overrides: { [one.file]: extra!.id } });
+    expect([r.placed.length, r.skipped]).toEqual([0, [one.file]]);
+    // Cette image ne quitte pas le radis pour un autre produit.
+    r = await applyPhotoLot(A.ctx, { allFiles: [one.file], images: [one], replaceOwn: false, overrides: { [one.file]: ids["Aneth"]! } });
+    expect(r.failed[0]!.reason).toMatch(/déjà la photo de « Radis rose »/);
+    // « Ne pas poser » : rien.
+    r = await applyPhotoLot(A.ctx, { allFiles: [two.file], images: [two], replaceOwn: false, overrides: { [two.file]: "skip" } });
+    expect(r.placed).toHaveLength(0);
+    // Produit d'une autre organisation : refusé.
+    const [foreign] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.organizationId, B.org.id));
+    r = await applyPhotoLot(A.ctx, { allFiles: [two.file], images: [two], replaceOwn: false, overrides: { [two.file]: foreign!.id } });
+    expect(r.failed[0]!.reason).toBe("Produit introuvable.");
+  });
 });
