@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.357.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
+## [0.358.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
 
 ### Modifié (Jonas, 12/12/2026 : « quand je clique sur le bouton Heures, coûts et productivité · semaine 50 pas en pop-up, quelque chose qui s'ouvre vers le bas pour voir en même temps que le planning et si j'enlève des heures etc changement en temps réel avec des couleurs etc et la possibilité de mettre des objectifs par exemple MAX : 25 % masse salariale à la semaine »)
 - `/planning` : l'icône statistiques (`StatsDockToggle`) ouvre un panneau collé en bas de l'écran (`PlanningStatsDock`, `src/components/planning/stats-dock.tsx`, `position: sticky`) au lieu de la fenêtre par-dessus la grille (`StatsDrawer` et `CostStrip` retirés). Colonnes alignées sur les jours de la grille, défilement horizontal synchronisé ; état ouvert / réduit / fermé gardé d'une page à l'autre (stockage local du navigateur). Réduit : une ligne de totaux de la semaine.
@@ -10,6 +10,14 @@
 - Objectifs (`savePlanningObjectives`, droit `team.manage`, audit `planning.objectives`) : masse salariale max (% des ventes, `labor_alert_pct`), productivité minimale (`min_productivity_ht`), heures max de la semaine (nouvelle colonne `payroll_parameters.max_weekly_hours`, migration `0196_objectifs_planning`). Version des paramètres datée du lundi de la semaine affichée : les semaines passées gardent leurs objectifs ; un champ vide garde l'objectif en vigueur. Heures max de la semaine = le plus petit entre ventes ÷ productivité minimale et l'objectif (`maxWeekMinutes` de `computeShiftCostStrip`).
 - Tests : `tests/unit/shift-cost.test.ts`, `tests/integration/planning-strip.test.ts` (vue Réel, objectifs, droits, isolation, audit), étape e2e du bandeau mise à jour.
 
+## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
+
+### Modifié (Jonas, 12/12/2026 : « dans Mercuriales > Produits ou Référence fournisseur, quand je clique sur un produit ajouter tout le produit en détails pour avoir la fiche produit et tout modifier dessus »)
+- `/achats/mercuriales` : onglet Produits, le nom mène à `/stocks/produits/[id]` (avant : historique des prix) ; onglet Références fournisseurs, le libellé mène à `/stocks/produits/[id]?offre=<id>#offre-<id>` (offre dépliée et encadrée).
+- Fiche produit réorganisée : photo + « Fiche produit » (formulaire complet, archiver) en haut, puis « Offres fournisseurs » (`product-offers.tsx`), puis stock, mouvements, perte.
+- Offres fournisseurs : prix ramené au kg/L/pièce, meilleur prix, masqué ; « Modifier cette offre » (fournisseur, référence, libellé, conditionnement, prix HT, contenu, unité, date), « Masquer/Afficher dans Commandes », « Supprimer l'offre », « Ajouter une offre ». Droit `purchases.manage`, services existants (`saveOffer`, `setOfferHidden`, `archiveOffer`, filtrage `organization_id`, audit).
+- `offerSchema.packLabel` (optionnel ; absent = inchangé, vide = effacé) ; `saveOfferAction` ne l'envoie que si le champ est présent. Revalidation de `/stocks/produits` après écriture d'offre.
+- Tests : `tests/integration/supplier-offers.test.ts` (conditionnement). Pas de migration.
 ## [0.356.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
 
 ### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)

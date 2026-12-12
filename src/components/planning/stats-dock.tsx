@@ -1,6 +1,6 @@
 "use client";
 /**
- * Panneau « Heures, coûts et productivité » sous la grille du planning (v0.357, demande du porteur du 12/12) :
+ * Panneau « Heures, coûts et productivité » sous la grille du planning (v0.358, demande du porteur du 12/12) :
  * il s'ouvre en bas de l'écran, à côté du planning (plus de fenêtre par-dessus), colonnes alignées sur les jours
  * de la grille. Chaque modification d'un shift rafraîchit la page : les chiffres changent aussitôt, la case modifiée
  * clignote et prend la couleur de l'objectif (vert = tenu, rouge = dépassé). Deux vues : Budget (prévu) et Réel.

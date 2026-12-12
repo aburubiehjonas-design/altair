@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.357.0",
+    version: "0.358.0",
     date: "2026-12-12",
     title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Ajoutez, déplacez ou supprimez un shift : heures, coût, productivité et % des ventes changent aussitôt, la case modifiée clignote. Vert = objectif tenu, rouge = dépassé." },
       { text: "Bouton « Objectifs » : masse salariale maximum (par exemple 25 % des ventes), productivité minimale et heures maximum de la semaine, à partir de la semaine affichée." },
       { text: "Budget ou Réel : le prévu, ou les ventes de la caisse avec les heures validées ou pointées. Les ventes budgétées se tapent directement dans la case du jour." },
+    ],
+  },
+  {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Mercuriales : la fiche produit complète en un clic",
+    highlights: [
+      { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
+      { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
+      { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
     ],
   },
   {

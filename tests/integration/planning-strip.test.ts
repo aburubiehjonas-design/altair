@@ -70,7 +70,7 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(saveDayBudgets(A.ctx, est, monday, { "2026-12-01": "abc" })).rejects.toThrow(/Montant invalide/);
   });
 
-  it("vue Réel (v0.357) : heures validées, sinon pointées ; jours à venir sans réel", async () => {
+  it("vue Réel (v0.358) : heures validées, sinon pointées ; jours à venir sans réel", async () => {
     const [mon] = await db.select().from(schema.shifts).where(and(eq(schema.shifts.employeeId, eva), eq(schema.shifts.date, monday)));
     await validateShift(A.ctx, mon!.id, { actualStart: "09:00", actualEnd: "17:00", actualBreakMinutes: 0 });
     const r = await planningRealStrip(A.ctx, est, monday, { today: "2026-12-01", clocked: new Map([[`${eva}|2026-12-01`, { minutes: 300 }], [`${eva}|2026-12-03`, { minutes: 999 }]]) });
@@ -83,7 +83,7 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     expect(avenir.days.every((d) => d.future)).toBe(true);
   });
 
-  it("objectifs du planning (v0.357) : à partir de la semaine affichée, heures max de la semaine, droits et audit", async () => {
+  it("objectifs du planning (v0.358) : à partir de la semaine affichée, heures max de la semaine, droits et audit", async () => {
     await savePlanningObjectives(A.ctx, est, "2026-12-02", { maxCostPct: "30", minProductivityHt: "", maxWeeklyHours: "40" });
     const r = await planningCostStrip(A.ctx, est, monday);
     expect(r).toMatchObject({ maxCostPct: "30.00", minProductivity: "60.00", maxWeeklyHours: "40.00" });

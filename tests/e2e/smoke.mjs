@@ -3320,7 +3320,7 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/planning");
   await g.page.waitForLoadState("networkidle");
-  // v0.357 : le panneau heures, coûts et productivité s'ouvre EN BAS du planning (à côté de la grille, plus de fenêtre).
+  // v0.358 : le panneau heures, coûts et productivité s'ouvre EN BAS du planning (à côté de la grille, plus de fenêtre).
   await g.page.locator("[data-stats-toggle]").click();
   const strip = g.page.locator("[data-stats-dock]");
   await strip.waitFor();
