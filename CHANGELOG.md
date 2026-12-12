@@ -6,6 +6,21 @@
 - `PlanningStatsDock` : plus de hauteur maximale avec défilement vertical ; lignes resserrées (`RowHead` compact : libellé court et case d'objectif sur la même ligne, valeur dessous ; « / max » sur la même ligne que la valeur), cases plus basses. Libellés : « Ventes HT », « Heures », « Productivité », « Coût des shifts », « % des ventes ».
 - Étape e2e du panneau mise à jour. Pas de migration.
 
+## [0.381.0] — 12/12/2026 — Application Commande sans cloche
+
+### Modifié (Jonas, 12/12/2026 : « dans application commande enlever notification en haut à droite », capture de l'app COMMANDE)
+- Bandeau des pages (`src/app/(app)/layout.tsx`) : dans l'application des stores COMMANDE (`AltairApp/commande`), la cloche « Notifications » et sa pastille ne s'affichent plus en haut à droite ; restent la pastille du profil et la déconnexion. Navigateur, ordinateur et autres applications inchangés.
+- Pas de migration.
+
+## [0.380.0] — 12/12/2026 — Code à 6 chiffres obligatoire pour le compte administrateur ALTAIR
+
+### Ajouté (Jonas, 12/12/2026 : « double authentification obligatoire … code à 6 chiffres à chaque connexion … c'est le compte ADMIN » ; il a choisi l'application d'authentification gratuite plutôt que le SMS payant ou l'e-mail)
+- `mfaAvailableFor(platformAdmin)` (`src/lib/auth/permissions.ts`) : la double authentification TOTP existante est proposée et imposée au compte administrateur de la plateforme même avec `ALTAIR_MFA` coupé ; tous les autres comptes restent sans code (DEC-2FA-OFF inchangée pour eux).
+- Connexion (`services/auth.ts`), activation et vérification du code (`services/account.ts`), page `/login/verification` et carte « Double authentification » de Mon profil suivent cette règle. Tant que le code n'est pas activé, toute page renvoie à `/profil?2fa=obligatoire`.
+- Secours : 10 codes à usage unique ; « Changer de téléphone » (désactiver puis rescanner, le code redevient aussitôt obligatoire).
+- Migration `0200_double_auth_admin` : remet à zéro un éventuel ancien secret des seuls administrateurs de la plateforme (activé avant v0.191), pour éviter un blocage au premier déploiement.
+- Tests : `tests/integration/admin-mfa.test.ts`, `require-mfa.test.ts` ajusté.
+
 ## [0.379.0] — 12/12/2026 — Ma carte : carte en ligne (QR code), plats épuisés du jour, mentions obligatoires, nouveau visuel
 
 ### Ajouté (Jonas, 12/12/2026 : « améliore le visuel de Ma carte et ajoute d'autres choses que les restaurants ont vraiment besoin, sans superflu »)

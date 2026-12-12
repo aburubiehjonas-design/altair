@@ -26,6 +26,23 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.381.0",
+    date: "2026-12-12",
+    title: "Application Commande sans cloche",
+    highlights: [
+      { text: "Dans l'application ALTAIR - COMMANDE, la cloche des notifications n'est plus en haut à droite : il reste votre profil et le bouton de déconnexion." },
+    ],
+  },
+  {
+    version: "0.380.0",
+    date: "2026-12-12",
+    title: "Compte administrateur ALTAIR protégé par un code à 6 chiffres",
+    highlights: [
+      { text: "Le compte administrateur ALTAIR demande, à chaque connexion, le mot de passe puis un code à 6 chiffres affiché par une application gratuite sur votre téléphone (Google Authenticator, Microsoft Authenticator…).", href: "/profil" },
+      { text: "Première connexion après la mise à jour : ALTAIR ouvre « Mon profil » pour scanner le QR code et vous donne 10 codes de secours à garder hors du téléphone. Les comptes des restaurants restent sans code." },
+    ],
+  },
+  {
     version: "0.379.0",
     date: "2026-12-12",
     title: "Ma carte : carte en ligne avec QR code, plats épuisés et mentions obligatoires",
