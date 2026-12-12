@@ -10,7 +10,8 @@ import { APPS, COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: { absolute: "ALTAIR — Tout votre restaurant. Un seul système. 0 €, à vie." },
+  title: { absolute: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats" },
+  description: "ALTAIR est un logiciel de gestion de restaurant gratuit, à vie : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et affichage, sur ordinateur, tablette et téléphone.",
   alternates: { canonical: "/" },
 };
 

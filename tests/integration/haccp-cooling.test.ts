@@ -19,6 +19,8 @@ const all = { from: "2020-01-01", to: "2030-12-31" };
 const t0 = new Date();
 const at = (min: number) => new Date(t0.getTime() + min * 60_000);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+// La veille (Paris) : un refroidissement reculé de 3 h tombe sur la veille entre minuit et 3 h (heure de Paris).
+const yesterday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - 86_400_000));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -103,7 +105,7 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(blanquette.detail).toBe("Cellule cuisine · 12,5 kg · bac GN 1/1, 5 cm");
     expect(blanquette.value).toMatch(/→ .* 41,0 °C \(passage en cellule\) → .* sous 3 °C en 1 h 15/);
     expect((await haccpHistory(A.ctx, [est], "produit", { from: today(), to: today() })).length).toBe(0);
-    const sum = await haccpPeriodSummary(A.org.id, est, { from: today(), to: today() });
+    const sum = await haccpPeriodSummary(A.org.id, est, { from: yesterday(), to: today() });
     expect(sum.counts.find((c) => c.label === "Refroidissements rapides")).toEqual({ label: "Refroidissements rapides", total: 4, nonConform: 1 });
     expect(sum.cooling).toEqual({ done: 3, measured: 3, maxMinutes: 140, medianMinutes: 75, late: 1 });
   });
