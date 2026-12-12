@@ -18,7 +18,7 @@ export function CustomerRefsCard({ organizationId, establishments, suppliers, re
         <ActionForm action={setCustomerRefsAction} hidden={{ organizationId }} submit="Enregistrer" pending="Enregistrement…">
           <div className="max-h-[32rem] overflow-auto rounded-xl border border-border">
             <table className="w-full min-w-[560px] text-sm">
-              <thead className="sticky top-0 z-10"><tr className="bg-side-bg text-left text-[11px] uppercase tracking-wider text-white">
+              <thead className="sticky top-0 z-10"><tr className="bg-side text-left text-[11px] uppercase tracking-wider text-white">
                 <th className="px-3 py-2.5">Fournisseur</th>
                 {establishments.map((e) => <th key={e.id} className="px-2 py-2.5">{e.name}{e.city ? ` · ${e.city}` : ""}</th>)}
               </tr></thead>

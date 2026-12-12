@@ -11,6 +11,7 @@ import { COGS_CATEGORIES, D, EXPENSE_CATEGORY_CODES, Money, assertFeeTiers, comp
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { assertStockPeriodOpen } from "./period-guard";
+import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
 
 export class PurchaseError extends Error {}
 
@@ -139,6 +140,29 @@ export async function setSupplierArchived(ctx: AccessContext, id: string, archiv
     await tx.update(schema.suppliers).set({ archivedAt: archived ? new Date() : null })
       .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: archived ? "supplier.archive" : "supplier.restore", entityType: "supplier", entityId: id });
+  });
+}
+
+/**
+ * Planning fournisseurs à cocher (v0.351) : coche ou décoche un jour de livraison, enregistré tout de suite. Le jour est
+ * recalculé depuis la ligne verrouillée (deux clics rapides ne s'écrasent pas). Sert ensuite partout : dates livrables de
+ * Commander, fiche fournisseur, « qui commander aujourd'hui », commandes récurrentes.
+ */
+export async function setSupplierDeliveryDay(ctx: AccessContext, id: string, day: number, on: boolean, dbx: DB = defaultDb): Promise<number[]> {
+  assertPermission(ctx, "purchases.manage");
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select({ deliveryDays: schema.suppliers.deliveryDays, archivedAt: schema.suppliers.archivedAt }).from(schema.suppliers)
+      .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId))).for("update");
+    if (!cur) throw new PurchaseError("Fournisseur introuvable.");
+    if (cur.archivedAt) throw new PurchaseError("Fournisseur archivé : restaurez-le pour changer son planning.");
+    let next: number[];
+    try { next = toggleDeliveryDay(cur.deliveryDays, day, on); }
+    catch (e) { if (e instanceof DeliveryDaysError) throw new PurchaseError(e.message); throw e; }
+    if (next.join() === [...cur.deliveryDays].sort((a, b) => a - b).join()) return next;
+    await tx.update(schema.suppliers).set({ deliveryDays: next })
+      .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.delivery_days", entityType: "supplier", entityId: id, before: { deliveryDays: cur.deliveryDays }, after: { deliveryDays: next } });
+    return next;
   });
 }
 

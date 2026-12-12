@@ -7,6 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue, type CataloguePreview, type CatalogueImportResult } from "@/lib/services/supplier-import";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
+import { PurchaseError, setSupplierDeliveryDay } from "@/lib/services/purchases";
 import { DirectoryError, SupplierLogoError, saveSupplierLogo, suggestSuppliers, type SupplierSuggestion } from "@/lib/services/supplier-directory";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
@@ -102,5 +103,23 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
     if (e instanceof CustomerRefError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[numeros-client]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+}
+
+export type DeliveryDayState = { ok: true; days: number[] } | { ok: false; error: string };
+
+/** Planning à cocher (v0.351) : un jour de livraison coché ou décoché, enregistré tout de suite. */
+export async function toggleDeliveryDayAction(supplierId: string, day: number, on: boolean): Promise<DeliveryDayState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    const days = await setSupplierDeliveryDay(s.ctx, String(supplierId), Number(day), on === true);
+    revalidatePath("/fournisseurs");
+    revalidatePath(`/fournisseurs/${supplierId}`);
+    revalidatePath("/achats", "layout");
+    return { ok: true, days };
+  } catch (e) {
+    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    console.error("[fournisseurs] planning", e);
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
   }
 }

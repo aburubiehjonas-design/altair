@@ -64,3 +64,27 @@ describe("quantité à commander", () => {
     expect(forecastConsumption(new D(16), new D(0), days, byW, new Set())).toBeNull();
   });
 });
+
+describe("planning fournisseurs à cocher (v0.351)", () => {
+  it("décocher un jour quand rien n'est renseigné part des 7 jours", async () => {
+    const { toggleDeliveryDay } = await import("@/lib/purchasing/order-day");
+    expect(toggleDeliveryDay([], 7, false)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(toggleDeliveryDay([], 3, true)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+  it("cocher et décocher un jour", async () => {
+    const { toggleDeliveryDay } = await import("@/lib/purchasing/order-day");
+    expect(toggleDeliveryDay([2, 5], 4, true)).toEqual([2, 4, 5]);
+    expect(toggleDeliveryDay([2, 4, 5], 4, false)).toEqual([2, 5]);
+    expect(toggleDeliveryDay([2, 5], 2, true)).toEqual([2, 5]);
+  });
+  it("refuse de décocher le dernier jour et un jour inconnu", async () => {
+    const { toggleDeliveryDay, DeliveryDaysError } = await import("@/lib/purchasing/order-day");
+    expect(() => toggleDeliveryDay([3], 3, false)).toThrow(DeliveryDaysError);
+    expect(() => toggleDeliveryDay([3], 8, true)).toThrow(DeliveryDaysError);
+  });
+  it("jours de commande déduits du délai", async () => {
+    const { orderWeekdays } = await import("@/lib/purchasing/order-day");
+    expect(orderWeekdays({ deliveryDays: [2, 5], cutoff: null, leadTimeDays: 2 })).toEqual([3, 7]);
+    expect(orderWeekdays({ deliveryDays: [1], cutoff: null, leadTimeDays: null })).toEqual([7]);
+  });
+});

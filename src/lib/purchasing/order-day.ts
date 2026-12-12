@@ -190,3 +190,26 @@ export function orderForDeliveryLabel(r: SupplierRhythm): string | null {
   if (!days.length) return `livre tous les jours, ${lead === 0 ? "le jour même" : lead === 1 ? "le lendemain" : `${lead} jours après`}`;
   return orderForDeliveryPairs(r).map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`).join(" · ");
 }
+
+/* ───────── Planning à cocher (v0.351, demande du porteur du 12/12/2026) ───────── */
+
+export class DeliveryDaysError extends Error {}
+
+/**
+ * Coche ou décoche un jour de livraison. Liste vide = livre tous les jours : décocher un jour part donc des 7 jours.
+ * Décocher le dernier jour coché est refusé (la liste redeviendrait « tous les jours », l'inverse de ce qui est demandé).
+ * Les 7 jours cochés sont gardés tels quels (même sens que la liste vide).
+ */
+export function toggleDeliveryDay(current: readonly (number | string)[] | null | undefined, day: number, on: boolean): number[] {
+  if (!Number.isInteger(day) || day < 1 || day > 7) throw new DeliveryDaysError("Jour inconnu.");
+  const base = normalizeDays(current);
+  const days = base.length ? base : [1, 2, 3, 4, 5, 6, 7];
+  const next = on ? normalizeDays([...days, day]) : days.filter((d) => d !== day);
+  if (!next.length) throw new DeliveryDaysError("Gardez au moins un jour de livraison : sans aucun jour coché, ALTAIR considère que le fournisseur livre tous les jours.");
+  return next;
+}
+
+/** Jours de la semaine (ISO) où il faut commander, déduits des jours de livraison et du délai. */
+export function orderWeekdays(r: SupplierRhythm): number[] {
+  return normalizeDays(orderForDeliveryPairs(r).map((p) => p.order));
+}
