@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/primitives";
-import { lookupAddressAction } from "./actions";
+import { lookupAddressAction, type AddressLookupState } from "./actions";
 import type { AddressKind, AddressSuggestion } from "@/lib/structure/address-directory";
 
 /**
@@ -11,7 +11,7 @@ import type { AddressKind, AddressSuggestion } from "@/lib/structure/address-dir
  * - kind « municipality » : on tape la commune de naissance, ALTAIR remplit la commune et le département (et « France »).
  * La saisie à la main reste possible : sans réseau ou sans résultat, le champ reste un champ texte ordinaire.
  */
-export function AddressField({ id, name, defaultValue, kind, fill, invalid, placeholder }: {
+export function AddressField({ id, name, defaultValue, kind, fill, invalid, placeholder, lookup = lookupAddressAction }: {
   id: string;
   name: string;
   defaultValue: string;
@@ -20,6 +20,8 @@ export function AddressField({ id, name, defaultValue, kind, fill, invalid, plac
   fill: { postalCode?: string; city?: string; department?: string; country?: string };
   invalid?: boolean;
   placeholder?: string;
+  /** Recherche à utiliser (par défaut celle de la fiche salarié ; la fiche fournisseur a la sienne, droit Achats). */
+  lookup?: (q: string, kind: AddressKind) => Promise<AddressLookupState>;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [typed, setTyped] = useState(false);
@@ -31,18 +33,29 @@ export function AddressField({ id, name, defaultValue, kind, fill, invalid, plac
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
   const listId = useId();
+  const latestDefault = useRef(defaultValue);
+  useEffect(() => { latestDefault.current = defaultValue; }, [defaultValue]);
+  // Champ piloté par React : le « reset » du formulaire (après un enregistrement réussi) ne le vide pas tout seul.
+  useEffect(() => {
+    const form = (document.getElementById(id) as HTMLInputElement | null)?.form;
+    if (!form) return;
+    const onReset = () => setTimeout(() => { seq.current++; setValue(latestDefault.current); setTyped(false); setResults([]); setOpen(false); }, 0);
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, [id]);
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (!typed || value.replace(/[^\p{L}\p{N}]/gu, "").length < 3) { setResults([]); setError(null); return; }
     const n = ++seq.current;
     timer.current = setTimeout(() => start(async () => {
-      const r = await lookupAddressAction(value, kind);
+      const r = await lookup(value, kind);
       if (n !== seq.current) return;
       if (r.ok) { setResults(r.results); setActive(-1); setOpen(true); setError(null); }
       else { setResults([]); setError(r.error); }
     }), 300);
     return () => { if (timer.current) clearTimeout(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, typed, kind]);
 
   const pick = (r: AddressSuggestion) => {
@@ -76,7 +89,7 @@ export function AddressField({ id, name, defaultValue, kind, fill, invalid, plac
       <Input id={id} name={name} value={value} autoComplete="off" aria-invalid={invalid} placeholder={placeholder}
         role="combobox" aria-autocomplete="list" aria-expanded={shown} aria-controls={listId}
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        onChange={(e) => { setValue(e.target.value); setTyped(true); }}
+        onChange={(e) => { setValue(e.target.value); setTyped(e.nativeEvent.isTrusted); }}
         onKeyDown={onKey}
         onFocus={() => { if (results.length) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 150)} />

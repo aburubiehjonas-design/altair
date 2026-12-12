@@ -5,7 +5,9 @@ import { createSupplierAction, updateSupplierAction, type ActionState } from "..
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { SupplierLookup } from "./supplier-lookup";
+import { SiretLookup, SupplierLookup } from "./supplier-lookup";
+import { AddressField } from "../equipe/address-field";
+import { lookupSupplierAddressAction } from "./actions";
 
 type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "family" | "orderNote" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
@@ -88,7 +90,7 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid items-end gap-4 sm:grid-cols-2">
-        <SupplierLookup onlyEmpty={!!supplier} />
+        <SupplierLookup />
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
         <div>
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
@@ -102,9 +104,17 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
         {/* Numéro client : saisi par établissement dans Admin ALTAIR depuis la v0.296 ; l'ancien numéro du compte est gardé tel quel. */}
         <input type="hidden" name="customerRef" value={v("customerRef")} />
         {field("paymentTermsDays", "Délai de paiement (jours)", { inputMode: "numeric", placeholder: "Ex. 30" })}
-        {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" })}
-        {field("vatNumber", "N° de TVA intracommunautaire")}
-        <div className="sm:col-span-2">{field("addressLine", "Adresse")}</div>
+        <div className="sm:col-span-2 grid items-end gap-4 sm:grid-cols-2">
+          {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres : la fiche se remplit" })}
+          {field("vatNumber", "N° de TVA intracommunautaire")}
+          <SiretLookup />
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="s-addressLine">Adresse</Label>
+          <AddressField id="s-addressLine" name="addressLine" defaultValue={v("addressLine")} kind="address" invalid={!!fe.addressLine}
+            fill={{ postalCode: "s-postalCode", city: "s-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" lookup={lookupSupplierAddressAction} />
+          {fe.addressLine && <p className="mt-1 text-xs text-danger">{fe.addressLine}</p>}
+        </div>
         {field("postalCode", "Code postal")}
         {field("city", "Ville")}
         <OrderConditions supplier={supplier} />

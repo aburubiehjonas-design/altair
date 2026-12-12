@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.355.0] — 12/12/2026 — Fournisseurs : fiche remplie par le SIRET, le nom ou l'adresse
+
+### Modifié (Jonas, 12/12/2026 : « dans Fournisseur quand je modifie un fournisseur ou ajoute pareille trouver aussi par rapport au siret . adresse qui recherche pour moi etc comme les salarié »)
+- Fiche fournisseur (création `/fournisseurs?nouveau=1` et modification `/fournisseurs/[id]`) : taper ou coller un SIRET valide dans le champ SIRET cherche l'entreprise dans l'annuaire public (`SiretLookup`, même recherche `lookupSupplierAction` que « Trouver la fiche du fournisseur ») et remplit nom, TVA, adresse, code postal et ville. Le SIRET déjà enregistré n'est pas relu à l'ouverture.
+- Champ Adresse : suggestions de la Base Adresse Nationale (IGN) comme la fiche salarié (`AddressField`, nouvelle action `lookupSupplierAddressAction`, droit `purchases.manage`) ; le choix remplit code postal et ville.
+- Règle de remplissage (`src/lib/purchasing/supplier-fill.ts`, `planSupplierFill`) : un champ vide est rempli ; un champ déjà saisi et différent n'est jamais écrasé, il est proposé (« Remplacer », « Tout remplacer », « Garder ma saisie »). Avant, en modification, les champs déjà remplis étaient ignorés sans rien dire.
+- `AddressField` : prop `lookup` (recherche à utiliser), remis à zéro avec le formulaire, une valeur posée par le programme ne relance pas les suggestions.
+- Tests : `tests/unit/supplier-fill.test.ts`. Pas de migration.
+
 ## [0.354.0] — 12/12/2026 — Fournisseurs : suppression d'un ou plusieurs fournisseurs avec leurs données
 
 ### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs la possibilité de supprimer un ou plusieurs fournisseurs avec les données en cochant »)
