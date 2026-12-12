@@ -10,6 +10,9 @@ describe("photos de produits en lot : lecture des noms (v0.353)", () => {
     expect(nameWords("Pâte d'amande")).toEqual(["pate", "amande"]);
     expect(nameWords("Poireaux")).toEqual(["poireau"]);
     expect(nameWords("Noix de cajou")).toEqual(["noix", "cajou"]);
+    // v0.363 : une dimension distingue deux formats (« sac-sous-vide-200x300 » et « 300x400 » ne sont pas des doublons).
+    expect(nameWords("Sac sous vide 200x300")).toEqual(["sac", "sous", "vide", "200x300"]);
+    expect(nameWords("Boîte 1,35L")).toEqual(["boite"]);
     expect(fileProductName("ALTAIR/fruits-et-legumes/carotte-jaune.webp")).toBe("carotte jaune");
   });
   it("ne prend que les images, hors copies de macOS et fichiers cachés", () => {
@@ -53,5 +56,9 @@ describe("photos de produits en lot : rapprochement (v0.353)", () => {
     const r = matchPhotoLot(["A/aneth.webp", "A/basilic.webp", "A/carotte.webp"], [item("1", "Aneth"), item("2", "Basilic"), { ...item("3", "Carotte", "lot"), photoSha: k }], false,
       { "A/aneth.webp": h, "A/basilic.webp": h, "A/carotte.webp": k });
     expect(r.map((m) => m.status)).toEqual(["place", "doublon", "deja_en_place"]);
+  });
+  it("deux formats du même article ne sont pas des doublons (v0.363)", () => {
+    const r = matchPhotoLot(["A/sac-sous-vide-200x300.webp", "A/sac-sous-vide-300x400.webp"], [item("1", "Sac sous vide 200x300"), item("2", "Sac sous vide 300x400")]);
+    expect(r.map((m) => m.status === "place" && m.itemId)).toEqual(["1", "2"]);
   });
 });
