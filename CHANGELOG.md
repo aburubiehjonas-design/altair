@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.357.0] — 12/12/2026 — Application plus compacte sur ordinateur
+## [0.358.0] — 12/12/2026 — Application plus compacte sur ordinateur
 
 ### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)
 - `globals.css` : zoom CSS de l'application connectée (`:root:has(.app-grid)`) uniquement avec souris (`hover: hover` et `pointer: fine`) et à partir de 1024 px : 85 % jusqu'à 1439 px, 87,5 % jusqu'à 1919 px, 90 % au-delà (`--app-zoom`). Un même facteur pour tout (les nombreuses tailles en px, `text-[13px]`…, rendaient une réduction de la taille de base `rem` inégale). Téléphones, tablettes tactiles, tablettes appairées, site public, connexion et « Mon planning » inchangés.
@@ -9,6 +9,14 @@
 - Contenu : largeur maximale 1440 → 1600 px pour profiter de la place gagnée.
 - Test : `tests/unit/app-zoom.test.ts`. Pas de migration.
 
+## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
+
+### Modifié (Jonas, 12/12/2026 : « dans Mercuriales > Produits ou Référence fournisseur, quand je clique sur un produit ajouter tout le produit en détails pour avoir la fiche produit et tout modifier dessus »)
+- `/achats/mercuriales` : onglet Produits, le nom mène à `/stocks/produits/[id]` (avant : historique des prix) ; onglet Références fournisseurs, le libellé mène à `/stocks/produits/[id]?offre=<id>#offre-<id>` (offre dépliée et encadrée).
+- Fiche produit réorganisée : photo + « Fiche produit » (formulaire complet, archiver) en haut, puis « Offres fournisseurs » (`product-offers.tsx`), puis stock, mouvements, perte.
+- Offres fournisseurs : prix ramené au kg/L/pièce, meilleur prix, masqué ; « Modifier cette offre » (fournisseur, référence, libellé, conditionnement, prix HT, contenu, unité, date), « Masquer/Afficher dans Commandes », « Supprimer l'offre », « Ajouter une offre ». Droit `purchases.manage`, services existants (`saveOffer`, `setOfferHidden`, `archiveOffer`, filtrage `organization_id`, audit).
+- `offerSchema.packLabel` (optionnel ; absent = inchangé, vide = effacé) ; `saveOfferAction` ne l'envoie que si le champ est présent. Revalidation de `/stocks/produits` après écriture d'offre.
+- Tests : `tests/integration/supplier-offers.test.ts` (conditionnement). Pas de migration.
 ## [0.356.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
 
 ### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)

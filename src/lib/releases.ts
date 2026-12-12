@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.357.0",
+    version: "0.358.0",
     date: "2026-12-12",
     title: "Sur ordinateur, l'application est plus compacte",
     highlights: [
       { text: "Sur PC, à 100 % dans Chrome, textes, menus et cartes sont un peu plus petits : on voit plus de chaque module sans faire défiler." },
       { text: "La taille s'adapte à l'écran : 85 % sur un portable, 87,5 % sur un écran moyen, 90 % sur un grand écran." },
       { text: "Téléphones, tablettes et site public ne changent pas." },
+    ],
+  },
+  {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Mercuriales : la fiche produit complète en un clic",
+    highlights: [
+      { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
+      { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
+      { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
     ],
   },
   {
