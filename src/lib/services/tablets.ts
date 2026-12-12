@@ -182,20 +182,33 @@ export async function listTablets(ctx: AccessContext, now: Date = new Date(), db
 
 /** Appairage : le code tapé sur la tablette donne un jeton longue durée (cookie). Le code ne sert qu'une fois. */
 export const PAIRING_MAX_FAILURES = 10;
-export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: DB = defaultDb, ip: string | null = null) {
+
+/** Application des stores à ouvrir pour un code d'appairage de ce type. */
+const MODE_APP_NAME: Record<TabletMode, string> = { pointeuse: "ALTAIR - POINTEUSE", haccp: "ALTAIR - HACCP", achats: "ALTAIR - COMMANDE" };
+/** Message quand un code d'un module est tapé dans l'application d'un autre module. Règle pure. */
+export function pairingModeMismatch(codeMode: TabletMode): string {
+  return `Ce code est pour un appareil ${codeMode === "achats" ? "Achats" : codeMode === "haccp" ? "HACCP" : "de pointage"} : ouvrez l'application ${MODE_APP_NAME[codeMode]} pour l'utiliser.`;
+}
+export async function pairTablet(rawCode: string, now: Date = new Date(), dbx: DB = defaultDb, ip: string | null = null, expectedMode: TabletMode | null = null) {
   // Essais limités par connexion : un code ne se devine pas en boucle.
   if ((await countRecent(ip, "tablet_pair", PAIRING_MINUTES, dbx)) >= PAIRING_MAX_FAILURES) {
     throw new TabletError(`Trop d'essais depuis cette connexion. Réessayez dans ${PAIRING_MINUTES} minutes.`);
   }
   const code = normalizePairingCode(rawCode);
   if (code.length !== 8) throw new TabletError("Le code fait 8 caractères, par exemple K7PM-4QXT.");
+  const valid = and(eq(schema.tabletDevices.pairingCodeHash, sha(code)), gt(schema.tabletDevices.pairingExpiresAt, now), isNull(schema.tabletDevices.revokedAt));
+  // Application d'un module (v0.343) : un code d'un autre module n'est pas consommé, et l'erreur dit quelle application ouvrir.
+  if (expectedMode) {
+    const [other] = await dbx.select({ mode: schema.tabletDevices.mode }).from(schema.tabletDevices).where(valid);
+    if (other && other.mode !== expectedMode) throw new TabletError(pairingModeMismatch(other.mode as TabletMode));
+  }
   const token = randomBytes(32).toString("base64url");
   const [d] = await dbx.update(schema.tabletDevices).set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
-    .where(and(eq(schema.tabletDevices.pairingCodeHash, sha(code)), gt(schema.tabletDevices.pairingExpiresAt, now), isNull(schema.tabletDevices.revokedAt)))
+    .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
     .returning();
   if (!d) {
     await recordFailure(ip, "tablet_pair", dbx);
-    throw new TabletError("Code inconnu ou expiré : créez un nouveau code dans ALTAIR, menu Tablettes.");
+    throw new TabletError("Code inconnu ou expiré : créez un nouveau code dans ALTAIR, Tablettes et téléphones du module.");
   }
   await writeAudit(dbx, { organizationId: d.organizationId, userId: d.createdBy, action: "tablet.paired", entityType: "tablet_device", entityId: d.id });
   return { token, mode: d.mode as TabletMode, name: d.name };

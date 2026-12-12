@@ -64,3 +64,17 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
   if (storeAppAllows(app, path)) return null;
   return p === "/" ? app.startUrl : "/hors-application";
 }
+
+/**
+ * Appairage de l'application (v0.343, demande du porteur du 12/12/2026) : POINTEUSE, COMMANDE et HACCP proposent, en plus
+ * de la connexion par compte, d'appairer l'appareil partagé du restaurant avec un QR code ou un code (sans compte personnel).
+ * PLANNING et MARKETING restent sur le compte du salarié. Renvoie le type d'appareil accepté par l'application, sinon null.
+ */
+export function storeAppPairingMode(app: Pick<StoreAppDef, "code"> | null | undefined): "pointeuse" | "haccp" | "achats" | null {
+  switch (app?.code) {
+    case "pointeuse": return "pointeuse";
+    case "haccp": return "haccp";
+    case "commande": return "achats";
+    default: return null;
+  }
+}
