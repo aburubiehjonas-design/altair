@@ -28,6 +28,14 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.372.0",
+    date: "2026-12-12",
+    title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
+    highlights: [
+      { text: "Sur ordinateur, le bouton du bas de la colonne de gauche est retiré : la déconnexion reste en haut à droite. Sur téléphone et tablette, il reste en bas du menu de chaque application." },
+    ],
+  },
+  {
     version: "0.371.0",
     date: "2026-12-12",
     title: "Familles : Poissons reste Poissons",

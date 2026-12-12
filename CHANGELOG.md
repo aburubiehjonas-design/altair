@@ -12,6 +12,11 @@
 - `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
 - Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
 - Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+## [0.372.0] — 12/12/2026 — « Se déconnecter » du menu sur téléphone seulement
+
+### Modifié (Jonas, 12/12/2026 : « bouton en bas à gauche déconnexion c'est pas bien fait sur pc, je l'ai déjà en haut à droite, c'est pour mobile qu'il faut le mettre sur toutes les app »)
+- `(app)/layout.tsx` : bas du menu (nom, rôle, « Se déconnecter ») en `lg:hidden` ; à l'ordinateur, seule l'icône en haut à droite. Pas de migration.
+
 ## [0.371.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
 
 ### Corrigé
@@ -41,6 +46,7 @@
 - Mêmes colonnes `suppliers.min_order_ht`, `lead_time_days`, `order_cutoff` : la fiche fournisseur, Commander (dates livrables, minimum) et « qui commander aujourd'hui » reprennent les nouvelles valeurs. Les « Cde » du planning suivent le nouveau délai sans recharger.
 - `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
 - Tests : `tests/integration/purchases.test.ts`. Pas de migration.
+
 ## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
 
 ### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
