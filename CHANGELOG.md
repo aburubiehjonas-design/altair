@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.370.0] — 12/12/2026 — Mes modules plus clair
+## [0.373.0] — 12/12/2026 — Mes modules plus clair
 
 ### Modifié (Jonas, 12/12/2026 : « Mes modules ameliorer le visuel », capture de l'accueil)
 - `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
