@@ -22,6 +22,8 @@ import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction }
 import { MercurialeFiltersForm } from "./filters-form";
 import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform-catalog";
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
+import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
+import { familyOf } from "@/lib/purchasing/mercuriale-export";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 /** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
@@ -84,8 +86,13 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
-        actions={canImport ? (
+        actions={(canImport || offers.length > 0) ? (
           <div className="flex flex-wrap items-center gap-2">
+            {/* v0.351 : un seul bouton « Exporter » (fournisseur, catégorie ou tout ; Excel, CSV ou PDF). */}
+            {offers.length > 0 && <MercurialeExport view={view} q={sp.q?.trim() || null} supplierId={chosen?.id ?? null} family={famille}
+              suppliers={suppliers.filter((x) => offers.some((o) => o.offer.supplierId === x.id)).map((x) => ({ id: x.id, name: x.name }))}
+              families={[...new Set(offers.map((o) => familyOf(o.family)))].sort((a, b) => (a === "Autres" ? 1 : 0) - (b === "Autres" ? 1 : 0) || a.localeCompare(b, "fr"))} />}
+            {canImport && <>
             {/* v0.336 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
             <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
             {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
@@ -96,6 +103,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                 <button className={buttonClass("primary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Déposer une mercuriale</button>
               </form>
             ) : <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}>Créer un fournisseur</Link>}
+            </>}
           </div>
         ) : undefined} />
       <StatusTabs label="Vue" active={view} items={[

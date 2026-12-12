@@ -8,6 +8,14 @@
 - `src/lib/services/product-photo-lot.ts` : aperçu (`planPhotoLot`) et pose (`applyPhotoLot`, rapprochement refait côté serveur, jamais d'identifiant de produit venu du navigateur), mot-clé `photo en lot` sur la photo, journal `product.photo_lot`. Une photo mise par le restaurant n'est remplacée que sur demande ; celle d'un lot précédent l'est.
 - Tests : `tests/unit/product-photo-lot.test.ts`, `tests/integration/product-photo-lot.test.ts` (noms fictifs). Aucune image ni donnée réelle dans le dépôt.
 
+## [0.352.0] — 12/12/2026 — Achats : export des mercuriales (Excel, CSV, PDF)
+
+### Ajouté (Jonas, 12/12/2026 : « exporter une mercuriale d'un fournisseur ou exporter produits par catégorie etc, minimaliste »)
+- Mercuriales : bouton « Exporter » (`src/components/purchasing/mercuriale-export.tsx`), panneau Quoi (tout / un fournisseur / une catégorie) × Détail (toutes les références / meilleur prix par produit) × Format (Excel / CSV / PDF), prérempli avec les filtres de la page (fournisseur, catégorie, onglet, recherche).
+- Route `GET /achats/mercuriales/export` (`purchases.view`) : offres du compte seulement (`listAllOffers`, filtre organisation), fournisseur d'un autre compte → 404, téléchargement inscrit au journal des fichiers générés (`data_export`).
+- `src/lib/purchasing/mercuriale-export.ts` : tableau pur (décimaux en chaînes, jamais de flottant ; prix comparé absent → « Donnée manquante »), mercuriale d'un fournisseur sans colonne Fournisseur (nom dans le titre), meilleur prix = offre visible la moins chère comme l'onglet Produits ; PDF A4 paysage aux couleurs du logo, paginé. Excel via `xlsxDoc` (prix en euros, filtres), CSV via `csvTable` (anti-injection de formules).
+- Sans migration. Tests : `tests/unit/mercuriale-export.test.ts`.
+
 ## [0.351.0] — 12/12/2026 — Fournisseurs › Le planning : jours de livraison à cocher
 
 ### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs planning, la possibilité d'avoir les jours de la semaine et aussi cocher ou décocher directement pour avoir le planning inscrit et enregistré pour après les commandes ou la fiche fournisseur »)
@@ -18,6 +26,7 @@
 ### Corrigé
 - En-tête sombre des tableaux du planning et des numéros client invisible (classe `bg-side-bg` inexistante → `bg-side`).
 - Tests : `tests/unit/order-day.test.ts`, `tests/integration/purchases.test.ts`. Pas de migration. Version 0.351.0.
+
 ## [0.350.0] — 12/12/2026 — HACCP : réception de marchandises simplifiée en 2 étapes
 
 ### Modifié (Jonas, 12/12/2026 : cahier « Refonte et simplification de la réception de marchandises », captures de l'appli HACCP actuelle et de son outil de référence)
