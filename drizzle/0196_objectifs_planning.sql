@@ -1,0 +1,2 @@
+ALTER TABLE "payroll_parameters" ADD COLUMN "max_weekly_hours" numeric(7, 2);--> statement-breakpoint
+ALTER TABLE "payroll_parameters" ADD CONSTRAINT "payroll_parameters_max_hours_ck" CHECK ("payroll_parameters"."max_weekly_hours" IS NULL OR "payroll_parameters"."max_weekly_hours" > 0);

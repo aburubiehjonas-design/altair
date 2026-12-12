@@ -3320,17 +3320,29 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/planning");
   await g.page.waitForLoadState("networkidle");
-  // Le tableau heures, coûts et productivité s'ouvre par l'icône « statistiques » (v0.208), par-dessus la grille.
+  // v0.357 : le panneau heures, coûts et productivité s'ouvre EN BAS du planning (à côté de la grille, plus de fenêtre).
   await g.page.locator("[data-stats-toggle]").click();
-  const strip = g.page.locator("[data-section=planning-strip]");
+  const strip = g.page.locator("[data-stats-dock]");
   await strip.waitFor();
+  await g.page.locator("[data-planning-grid]").waitFor();
   await strip.getByText("Coût estimé des shifts").waitFor();
-  await strip.getByText("Ventes budgétées par jour (facultatif)").click();
-  const first = strip.locator("input[name^=d_]").first();
+  const first = strip.locator("input[data-budget-input]").first();
   await first.fill("1234");
+  await first.press("Enter");
+  await g.page.waitForFunction(() => { const i = document.querySelector("input[data-budget-input]"); return i && !i.disabled && i.value === "1234"; });
+  await g.page.reload();
+  await g.page.waitForLoadState("networkidle");
+  await strip.waitFor(); // le panneau reste ouvert d'une page à l'autre
+  await g.page.waitForFunction(() => document.querySelector("input[data-budget-input]")?.value === "1234");
+  // Objectifs modifiables sur place.
+  await strip.locator("[data-goals-toggle]").click();
+  await strip.locator("[data-goal=maxCostPct]").fill("25");
+  await strip.locator("[data-goal=minProductivityHt]").fill("60");
   await strip.getByRole("button", { name: "Enregistrer" }).click();
-  await strip.getByText("Ventes budgétées enregistrées.").waitFor();
-  await strip.getByText(/1\D?234,00/).first().waitFor();
+  await strip.getByText("/ 25 % max").waitFor();
+  // Vue Réel.
+  await strip.locator("[data-dock-mode=reel]").click();
+  await strip.getByText("Heures travaillées").waitFor();
   await shot(g.page, "planning-bandeau");
   await g.ctx.close();
 });

@@ -3,16 +3,16 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
-import { createShift, setWeekBudget } from "@/lib/services/planning";
+import { createShift, setWeekBudget, validateShift } from "@/lib/services/planning";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { planningCostStrip, saveDayBudgets } from "@/lib/services/planning-strip";
+import { planningCostStrip, planningRealStrip, saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
 import { saveBudget } from "@/lib/services/budget";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, other: string;
+let est: string, other: string, eva: string;
 const monday = "2026-11-30";
 const as = (role: AccessContext["role"], establishmentIds: string[] | null = null): AccessContext => ({ ...A.ctx, role, establishmentIds });
 
@@ -23,7 +23,7 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, { legalName: "Bandeau SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Bandeau" })).id;
   other = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Bandeau" })).id;
-  const eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
+  eva = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eva", birthName: "Exemple", contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12" } })).id;
   // Eva : 9 h du lundi au vendredi (45 h, dont 10 h au-delà du contrat).
   for (const d of ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]) await createShift(A.ctx, { establishmentId: est, employeeId: eva, date: d, startTime: "09:00", endTime: "18:00" });
   await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", employerChargePct: "40", laborAlertPct: "25", minProductivityHt: "60", sourceNote: "Taux fictif" });
@@ -68,5 +68,33 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(planningCostStrip(B.ctx, est, monday)).rejects.toThrow(PermissionDeniedError);
     await expect(planningCostStrip(as("viewer"), est, monday)).rejects.toThrow(PermissionDeniedError);
     await expect(saveDayBudgets(A.ctx, est, monday, { "2026-12-01": "abc" })).rejects.toThrow(/Montant invalide/);
+  });
+
+  it("vue Réel (v0.357) : heures validées, sinon pointées ; jours à venir sans réel", async () => {
+    const [mon] = await db.select().from(schema.shifts).where(and(eq(schema.shifts.employeeId, eva), eq(schema.shifts.date, monday)));
+    await validateShift(A.ctx, mon!.id, { actualStart: "09:00", actualEnd: "17:00", actualBreakMinutes: 0 });
+    const r = await planningRealStrip(A.ctx, est, monday, { today: "2026-12-01", clocked: new Map([[`${eva}|2026-12-01`, { minutes: 300 }], [`${eva}|2026-12-03`, { minutes: 999 }]]) });
+    expect(r.days.map((d) => d.plannedMinutes)).toEqual([480, 300, 0, 0, 0, 0, 0]);
+    expect(r.days.map((d) => d.future)).toEqual([false, false, true, true, true, true, true]);
+    expect(r.week.plannedMinutes).toBe(780);
+    expect(r.days[0]!.budget).toBeNull(); // aucune vente de caisse importée : « Donnée manquante »
+    const avenir = await planningRealStrip(A.ctx, est, "2026-12-07", { today: "2026-12-01", clocked: null });
+    expect(avenir.week.plannedMinutes).toBe(0);
+    expect(avenir.days.every((d) => d.future)).toBe(true);
+  });
+
+  it("objectifs du planning (v0.357) : à partir de la semaine affichée, heures max de la semaine, droits et audit", async () => {
+    await savePlanningObjectives(A.ctx, est, "2026-12-02", { maxCostPct: "30", minProductivityHt: "", maxWeeklyHours: "40" });
+    const r = await planningCostStrip(A.ctx, est, monday);
+    expect(r).toMatchObject({ maxCostPct: "30.00", minProductivity: "60.00", maxWeeklyHours: "40.00" });
+    expect(r.week).toMatchObject({ maxMinutes: 2400, overHours: true }); // 45 h planifiées > 40 h max
+    const before = await planningCostStrip(A.ctx, est, "2026-11-23");
+    expect(before).toMatchObject({ maxCostPct: "25.00", maxWeeklyHours: null }); // semaine passée inchangée
+    const logs = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "planning.objectives")));
+    expect(logs).toHaveLength(1);
+    await expect(savePlanningObjectives(as("viewer"), est, monday, { maxCostPct: "20" })).rejects.toThrow(PermissionDeniedError);
+    await expect(savePlanningObjectives(B.ctx, est, monday, { maxCostPct: "20" })).rejects.toThrow(PermissionDeniedError);
+    await expect(savePlanningObjectives(A.ctx, est, monday, { maxCostPct: "120" })).rejects.toThrow(/100 %/);
+    await expect(savePlanningObjectives(A.ctx, est, monday, { maxWeeklyHours: "abc" })).rejects.toThrow(/Heures max/);
   });
 });

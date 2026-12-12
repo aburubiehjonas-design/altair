@@ -97,3 +97,16 @@ describe("FIN-PAYROLL-012 : salaire mensuel ⇄ taux horaire", () => {
     expect(r.week.extraCost).toBeNull();
   });
 });
+
+describe("v0.357 : objectif « heures max de la semaine »", () => {
+  it("le max de la semaine est le plus petit entre ventes ÷ productivité minimale et l'objectif ; les jours ne changent pas", () => {
+    const shifts = days.slice(0, 5).map((d, i) => sh(i, "eva", d, 540));
+    const sans = run(shifts);
+    expect(sans.week.maxMinutes).toBe(7000); // 7 000 € ÷ 60 €/h = 116h40
+    const r = run(shifts, { maxWeekMinutes: 40 * 60 });
+    expect(r.week).toMatchObject({ maxMinutes: 2400, overHours: true });
+    expect(r.days[0]!.maxMinutes).toBe(1000);
+    const seul = run(shifts, { maxWeekMinutes: 50 * 60, minProductivity: null });
+    expect(seul.week).toMatchObject({ maxMinutes: 3000, overHours: false });
+  });
+});
