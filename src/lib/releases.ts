@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.346.0",
+    version: "0.347.0",
     date: "2026-12-12",
     title: "Inscription : votre SIRET suffit",
     highlights: [

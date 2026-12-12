@@ -87,7 +87,7 @@ export const establishmentSchema = z.object({
   /** IDCC à 4 chiffres choisi par le restaurateur (à confirmer avec l'expert-comptable). */
   idcc: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
     .refine((v) => v === null || isValidIdcc(v), "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)."),
-  /** Coordonnées de l'établissement (v0.346) : e-mail et téléphone, saisis à l'inscription ou ici. */
+  /** Coordonnées de l'établissement (v0.347) : e-mail et téléphone, saisis à l'inscription ou ici. */
   contactEmail: z.string().optional().nullable().transform((v) => (v ?? "").trim().toLowerCase() || null)
     .refine((v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)), "E-mail de l'établissement invalide."),
   contactPhone: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)

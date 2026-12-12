@@ -45,7 +45,7 @@ export const organizations = pgTable("organizations", {
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
   /**
-   * Modules choisis par la direction (v0.346) : vide = compte créé par l'inscription publique dont les modules n'ont pas encore
+   * Modules choisis par la direction (v0.347) : vide = compte créé par l'inscription publique dont les modules n'ont pas encore
    * été choisis ; l'accueil montre alors l'écran « Quels modules voulez-vous utiliser ? ». Comptes existants : renseigné.
    */
   modulesChosenAt: timestamp("modules_chosen_at", { withTimezone: true }).defaultNow(),
@@ -246,7 +246,7 @@ export const establishments = pgTable("establishments", {
   postalCode: text("postal_code"),
   city: text("city"),
   siret: text("siret"),
-  /** Coordonnées de l'établissement (v0.346, saisies à l'inscription) : l'annuaire public ne les publie pas. */
+  /** Coordonnées de l'établissement (v0.347, saisies à l'inscription) : l'annuaire public ne les publie pas. */
   contactEmail: text("contact_email"),
   contactPhone: text("contact_phone"),
   /** Code APE au format NN.NNL (ex. 56.10A). */

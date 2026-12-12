@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Inscription par SIRET : fiche société / restaurant / employeur remplie depuis l'annuaire public, modules choisis à la première connexion (v0.346).
+- [x] Inscription par SIRET : fiche société / restaurant / employeur remplie depuis l'annuaire public, modules choisis à la première connexion (v0.347).
 - [x] Admin ALTAIR : groupes d'établissements (plusieurs comptes clients), gérants du groupe avec un seul identifiant, transfert d'un salarié dans le groupe (v0.343). Reste possible : tableau de bord consolidé de tout le groupe en une page (aujourd'hui, restaurant par restaurant).
 - [ ] Nouvelle adresse altair.paris (v0.342) : DNS OVH (porteur), `deploy/add-domain.sh` sur le serveur, mise en ligne, adresses de retour Google/Canva, Search Console (porteur), applications des stores sur altair.paris à leur prochaine mise à jour.
 - [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).

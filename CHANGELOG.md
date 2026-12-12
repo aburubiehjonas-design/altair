@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.346.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
+## [0.347.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
 
 ### Modifié (Jonas, 12/12/2026 : « module à enlever, quand il se connecte ils auront le choix ; demande de SIRET et automatiquement les infos complètes de la société »)
 - `/inscription` : le SIRET d'abord ; `SiretAutofill` (option `lookup`) remplit raison sociale, forme juridique, TVA, siège, dirigeant et qualité, URSSAF déduite, enseigne, adresse, code postal, ville, code APE, IDCC, et le prénom/nom du compte quand le dirigeant est une personne physique. Cases remplies marquées « auto », toutes modifiables ; saisie à la main possible sans SIRET.

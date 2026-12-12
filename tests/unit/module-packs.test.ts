@@ -87,7 +87,7 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     }
   });
 
-  it("inscription (v0.346) : plus de choix de modules ; fiche SIRET facultative et vérifiée", () => {
+  it("inscription (v0.347) : plus de choix de modules ; fiche SIRET facultative et vérifiée", () => {
     const base = { companyName: "SAS Test", establishmentName: "Test", city: "Paris", firstName: "A", lastName: "B", email: "a@b.fr", password: "x", acceptTerms: true };
     const v = signupSchema.parse(base);
     expect(v).not.toHaveProperty("modulePacks");

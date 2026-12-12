@@ -1136,7 +1136,7 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.goto(BASE + "/login");
     await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
     await p.waitForURL(BASE + "/inscription");
-    // v0.346 : plus de choix de modules à l'inscription (écran de choix à la première connexion), SIRET en premier.
+    // v0.347 : plus de choix de modules à l'inscription (écran de choix à la première connexion), SIRET en premier.
     assert.equal(await p.locator('input[name="packs"]').count(), 0);
     await p.locator("#siret").waitFor();
     await p.fill("#companyName", "SAS Essai E2E");
