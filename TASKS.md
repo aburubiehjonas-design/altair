@@ -132,6 +132,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (12/12/2026, v0.356 « Catégories de produits par restaurant »)
+- [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.
+
 ## Terminé (11/12/2026, v0.341 « Référencement du site public »)
 - 6 pages Solutions, titres par requête, données structurées, llms.txt, canonical corrigé.
 - À faire par Jonas : propriété Search Console « altair.paris » (domaine, TXT DNS), envoi du sitemap, « Changement d'adresse » depuis altair.klencio.fr.
