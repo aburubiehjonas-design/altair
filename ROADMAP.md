@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.377)** : site public, pages « alternative gratuite » à Combo, Skello, Traqfood, Yokitup et BackResto (comparaison sourcée et datée), BackResto dans le comparateur.
 **12/12/2026 (v0.376)** : plus jamais bloqué sur « Accès refusé » dans les applications (déconnexion, son propre planning) ; mot de passe oublié par e-mail pour les salariés.
 **12/12/2026 (v0.375)** : Planning, objectifs de la semaine tapés directement dans le panneau du bas (ventes, heures max, productivité min, coût max en €, masse salariale max en %).
 **12/12/2026 (v0.374)** : actualités Google automatiques, textes plus riches (lieu, émojis, mots-dièse locaux), jamais de nom de fichier photo.

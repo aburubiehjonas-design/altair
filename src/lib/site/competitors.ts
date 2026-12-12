@@ -78,6 +78,7 @@ export const CATEGORIES: Category[] = [
     refs: [
       { id: "traqfood-starter", vendor: "Traqfood", offer: "Starter", cents: 1999, unit: "site", tax: "HT", conditions: "Facturation annuelle, 2 utilisateurs, un seul point de vente (24,99 € au mois).", source: "https://traqfood.com/" },
       { id: "traqfood-manager", vendor: "Traqfood", offer: "Manager", cents: 3999, unit: "site", tax: "HT", conditions: "Facturation annuelle, utilisateurs illimités (44,99 € au mois).", source: "https://traqfood.com/" },
+      { id: "backresto", vendor: "BackResto", offer: "Abonnement", cents: 1490, unit: "site", tax: "HT", conditions: "Avec engagement d'un an (19,90 € HT sans engagement), utilisateurs illimités ; sondes et imprimante en option. Relevé le 12 décembre 2026.", source: "https://www.digital-restaurateur.fr/solutions/backresto", secondary: true },
       { id: "octopus", vendor: "Octopus HACCP", offer: "Abonnement", cents: 5500, unit: "site", tax: "non précisé", conditions: "Prix « à partir de », 5 modules minimum ; tablette, capteurs et imprimante en plus.", source: HACCP_CMP, secondary: true },
       { id: "epackpro", vendor: "ePackPro", offer: "Toutes offres", cents: null, unit: "site", tax: "non précisé", conditions: "Aucun prix publié par l'éditeur.", source: HACCP_CMP, secondary: true },
     ],

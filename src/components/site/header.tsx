@@ -93,7 +93,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
               </div>
             )}
             {open === "solutions" && <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />}
-            {open === "comparer" && <MenuCards items={[PAGES.comparateur, PAGES.calculateur, PAGES.demonstration]} />}
+            {open === "comparer" && <MenuCards items={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />}
           </div>
         </div>
       )}
@@ -104,7 +104,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
           <nav aria-label="Menu" className="st-wrap flex flex-col gap-7 py-7">
             <DrawerGroup title="Écosystème" links={[...MODULES.map((m) => ({ href: `/decouvrir/modules/${m.slug}`, label: m.name })), PAGES.ecosysteme]} />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup title="Comparer" links={[PAGES.comparateur, PAGES.calculateur, PAGES.demonstration]} />
+            <DrawerGroup title="Comparer" links={[PAGES.comparateur, PAGES.alternatives, PAGES.calculateur, PAGES.demonstration]} />
             <DrawerGroup title="En savoir plus" links={[PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">{cta.label}</Link>
