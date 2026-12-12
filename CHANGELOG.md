@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)
+- Mercuriales › Catégories : champ « Nouvelle catégorie » + « Ajouter » (`createFamily`) : la catégorie existe par sa seule ligne `purchase_families`, placée après les catégories rangées (avant « Autres ») ; doublon (même clé, casse, accents, pluriel) ou nom « Autres » refusés.
+- Corbeille par catégorie (`deleteFamily`) : on choisit la catégorie qui reçoit ses produits (une autre, ou « Autres » = sans catégorie) ; tous ses produits, archivés compris, y passent dans une transaction, puis son réglage (ordre, icône, image) est effacé. Catégorie vide : suppression directe. Journal `purchase_family.create` / `purchase_family.delete`.
+- Une catégorie vide apparaît dans l'écran Catégories (0 produit) et dans le choix de famille des fiches produit (`productVocabulary`, `orgFamily`) ; elle s'affiche dans Commander et Mercuriales dès qu'un produit y est rangé. Renommer, icône, image et ordre fonctionnent aussi sur une catégorie vide.
+- Test : `tests/integration/purchase-families.test.ts`. Pas de migration.
+
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 
 ### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)
