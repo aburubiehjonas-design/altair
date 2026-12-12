@@ -611,7 +611,7 @@
 - Écarté : réglage par établissement (les produits et leurs familles sont communs à tout le compte) ; image dans la médiathèque (droits de lecture liés au marketing et aux fiches).
 
 
-## ADR-2FA-ADMIN — Code à 6 chiffres obligatoire pour le seul compte administrateur de la plateforme (v0.381, 12/12/2026)
+## ADR-2FA-ADMIN — Code à 6 chiffres obligatoire pour le seul compte administrateur de la plateforme (v0.380, 12/12/2026)
 - Contexte : DEC-2FA-OFF (04/12/2026) a retiré la double authentification partout. Le 12/12/2026, Jonas demande un code à 6 chiffres à chaque connexion du compte ADMIN ALTAIR, qui voit et contrôle tous les clients.
 - Options présentées : SMS (OVH, 100 SMS = 7,20 € TTC, service à créer), application d'authentification (gratuite), code par e-mail (gratuit, moins sûr). Choix de Jonas : application.
 - Décision : réutiliser le TOTP local existant (`src/lib/auth/totp.ts`, RFC 6238, secret chiffré AES-256-GCM, anti-rejeu, 10 codes de secours) pour les comptes `platform_admin`, indépendamment de `ALTAIR_MFA`. Aucun numéro de téléphone stocké, aucun prestataire externe.

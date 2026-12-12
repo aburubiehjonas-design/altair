@@ -1,4 +1,4 @@
--- v0.381 : code à 6 chiffres obligatoire à chaque connexion du compte administrateur de la plateforme (ADR-2FA-ADMIN).
+-- v0.380 : code à 6 chiffres obligatoire à chaque connexion du compte administrateur de la plateforme (ADR-2FA-ADMIN).
 -- Un ancien secret d'authentification (activé avant le retrait de la double authentification, v0.191) pourrait ne plus
 -- exister sur le téléphone : on le remet à zéro pour les administrateurs de la plateforme, afin qu'ils se connectent avec
 -- leur mot de passe puis scannent un QR code neuf (avec de nouveaux codes de secours) au lieu d'être bloqués dehors.

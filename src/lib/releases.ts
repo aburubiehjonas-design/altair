@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.381.0",
+    version: "0.380.0",
     date: "2026-12-12",
     title: "Compte administrateur ALTAIR protégé par un code à 6 chiffres",
     highlights: [

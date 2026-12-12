@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.381.0] — 12/12/2026 — Code à 6 chiffres obligatoire pour le compte administrateur ALTAIR
+## [0.380.0] — 12/12/2026 — Code à 6 chiffres obligatoire pour le compte administrateur ALTAIR
 
 ### Ajouté (Jonas, 12/12/2026 : « double authentification obligatoire … code à 6 chiffres à chaque connexion … c'est le compte ADMIN » ; il a choisi l'application d'authentification gratuite plutôt que le SMS payant ou l'e-mail)
 - `mfaAvailableFor(platformAdmin)` (`src/lib/auth/permissions.ts`) : la double authentification TOTP existante est proposée et imposée au compte administrateur de la plateforme même avec `ALTAIR_MFA` coupé ; tous les autres comptes restent sans code (DEC-2FA-OFF inchangée pour eux).
