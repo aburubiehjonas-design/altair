@@ -14,7 +14,7 @@ import { CategoriesEditor } from "./categories-editor";
 export const metadata: Metadata = { title: "Catégories des produits" };
 
 /**
- * Catégories des produits (v0.354, demande du porteur du 12/12/2026) : chaque restaurant range ses pastilles (gauche, droite),
+ * Catégories des produits (v0.355, demande du porteur du 12/12/2026) : chaque restaurant range ses pastilles (gauche, droite),
  * les renomme, change leur icône ou importe une image ramenée à la taille d'une icône. Appliqué dans Commander et Mercuriales.
  */
 export default async function CategoriesPage() {

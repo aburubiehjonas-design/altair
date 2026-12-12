@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("catégories des produits par restaurant (v0.354)", () => {
+describe("catégories des produits par restaurant (v0.355)", () => {
   it("range les catégories, sans toucher l'autre restaurant", async () => {
     await saveFamilyOrder(A.ctx, ["Crèmerie", "Boissons", "Inconnue", "Boulangerie"]);
     const s = await listFamilySettings(A.ctx);

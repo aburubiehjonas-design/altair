@@ -9,6 +9,7 @@ import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierForm } from "./supplier-form";
 import { PlanningDayCells } from "./planning-days";
+import { SupplierSelectList } from "./supplier-select";
 import { supplierRatings } from "@/lib/services/supplier-rating";
 import { listEstablishments } from "@/lib/services/structure";
 import { suppliersWithLogo, supplierReferenceCounts } from "@/lib/services/supplier-directory";
@@ -89,11 +90,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       )}
       {!suppliers.length ? <EmptyState title="Aucun fournisseur" action={canManage ? <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("secondary", "sm")}>Créer un fournisseur</Link> : undefined}>Tapez son nom : ALTAIR retrouve son SIRET et son adresse dans l&apos;annuaire des entreprises.</EmptyState>
         : view === "panel" ? (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-supplier-panel>
-            {suppliers.map((x) => {
+          <SupplierSelectList canManage={canManage} items={suppliers.map((x) => {
               const r = refs.get(x.id);
-              return (
-                <li key={x.id} className="relative">
+              return {
+                id: x.id, name: x.name, card: (
+                <>
                   <Link href={`/fournisseurs/${x.id}`} className={cn("flex h-full items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation", perRestaurant && x.platformSupplierId && "pb-9")} data-supplier-card={x.name}>
                     <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="lg" />
                     <div className="min-w-0 flex-1">
@@ -109,10 +110,9 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                       <OfferHiddenRestaurants kind="supplier" offerId={x.platformSupplierId} clients={perRestaurant.clients} hidden={perRestaurant.hiddenBySupplier.get(x.platformSupplierId) ?? []} label={x.name} />
                     </div>
                   )}
-                </li>
-              );
-            })}
-          </ul>
+                </>
+              ) };
+            })} />
         ) : (
           <div className="space-y-6" data-supplier-planning>
             <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Cochez ou décochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>

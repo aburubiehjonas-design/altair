@@ -30,7 +30,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const [cat, logos, withRef, familyIcons, familySettings] = await Promise.all([orderingCatalog(s.ctx, est), suppliersWithLogo(s.ctx), suppliersWithCustomerRef(s.ctx, est), listFamilyIcons(), listFamilySettings(s.ctx)]);
-  // Catégories du restaurant (v0.354) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
+  // Catégories du restaurant (v0.355) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
   const families = orderFamilies(cat.families, familySettings);
   const familyImages = Object.fromEntries(families.map((f) => [f, familyVisual(f, familySettings, familyIcons)]));
   const canManage = hasPermission(s.ctx, "purchases.manage");

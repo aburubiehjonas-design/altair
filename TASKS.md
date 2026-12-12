@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Fournisseurs : supprimer un ou plusieurs fournisseurs d'un coup avec leurs données (prix, numéros client, planning, logo) ; historique passé gardé sous leur nom (v0.354).
 - [x] Achats : photos des produits en lot (ZIP déposé dans Mercuriales, rapprochement par le nom, photos du restaurant protégées) (v0.353).
 - [x] Achats : bouton « Exporter » des mercuriales (fournisseur, catégorie ou tout ; références ou meilleur prix ; Excel, CSV, PDF) (v0.352).
 - [x] HACCP : réception de marchandises en 2 étapes (catégories + une température par catégorie, photo du BL, sans produit obligatoire), correction historisée (v0.350). Reste possible : réglage par établissement pour exiger des contrôles complémentaires (propreté du camion, DLC) quand le plan de maîtrise sanitaire le demande.
@@ -130,7 +131,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (12/12/2026, v0.354 « Catégories de produits par restaurant »)
+## Terminé (12/12/2026, v0.355 « Catégories de produits par restaurant »)
 - [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.
 
 ## Terminé (11/12/2026, v0.341 « Référencement du site public »)

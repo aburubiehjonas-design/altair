@@ -1,14 +1,23 @@
 # Journal des modifications
 
-## [0.354.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
+## [0.355.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
 
 ### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)
 - `/achats/mercuriales/categories` (crayon au bout des pastilles des Mercuriales, droits `stock.manage` ou `purchases.manage`) : une carte par catégorie, flèches gauche/droite, renommer, choix d'icône (`IconPicker`), import d'image, retour à l'icône automatique.
 - Image : recadrée en carré et réduite à 128 × 128 px dans le navigateur (canvas, WebP sinon PNG) ; le serveur refuse tout fichier qui n'est pas PNG/JPEG/WebP, de plus de 200 Ko ou de plus de 256 px de côté (dimensions lues dans l'en-tête). Servie par `/achats/mercuriales/categories/image/[id]` (organisation de la session seulement).
-- `purchase_families` (migration `0194_categories_restaurant`, RLS) : ordre, icône, image par organisation et clé de famille (`familyKey`). Service `src/lib/services/purchase-families.ts` (permission, filtrage `organization_id`, audit `purchase_family.order|rename|icon|image`) ; règles pures `src/lib/purchasing/family-settings.ts`.
+- `purchase_families` (migration `0195_categories_restaurant`, RLS) : ordre, icône, image par organisation et clé de famille (`familyKey`). Service `src/lib/services/purchase-families.ts` (permission, filtrage `organization_id`, audit `purchase_family.order|rename|icon|image`) ; règles pures `src/lib/purchasing/family-settings.ts`.
 - Renommer : la famille de tous les produits du restaurant (toutes écritures de la même clé) change ; un nom déjà pris regroupe les produits et garde les réglages de la catégorie d'arrivée. « Autres » (produits sans famille) reste à la fin et ne se renomme pas.
 - Appliqué dans Commander (pastilles et sections dans l'ordre du restaurant) et Mercuriales. Priorité de la vignette : image du restaurant › icône du restaurant › icône commune (`platform_family_icons`) › icône déduite du nom.
 - Tests : `tests/unit/family-settings.test.ts`, `tests/integration/purchase-families.test.ts` (noms fictifs, isolation entre deux restaurants).
+
+## [0.354.0] — 12/12/2026 — Fournisseurs : suppression d'un ou plusieurs fournisseurs avec leurs données
+
+### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs la possibilité de supprimer un ou plusieurs fournisseurs avec les données en cochant »)
+- `/fournisseurs` (vue « Les fournisseurs », droit `purchases.manage`) : « Sélectionner » → cartes à cocher, « Tout cocher », barre du bas « Supprimer » (`supplier-select.tsx`). Fenêtre de confirmation avec les totaux (prix de mercuriale et leur historique, numéros client, commandes types, logos) et la liste par fournisseur ; bouton « Supprimer définitivement ».
+- `src/lib/services/supplier-deletion.ts` : `previewSupplierDeletion` (rien n'est changé) et `deleteSuppliers` (transaction, lignes verrouillées `FOR UPDATE`, filtrage `organization_id`, `requireEstablishment` sur chaque établissement : un fournisseur sert à toute la société, donc un responsable limité à certains établissements est refusé ; nombre de prix annoncé revérifié). Effacés : `supplier_offers` (+ `supplier_offer_prices`), `catalog_price_changes`, `supplier_customer_refs`, `order_templates`, `supplier_logos`, fournisseur par défaut des produits. Audit `supplier.delete` par fournisseur (compteurs avant, mode après).
+- Historique gardé (ADR-265) : un fournisseur qui a des factures, commandes, réceptions, avoirs, demandes de prix, commandes groupées, écritures de registre, immobilisations ou documents mail reste comme nom seul « Nom (supprimé le JJ/MM/AAAA) », archivé, `deleted_at` renseigné, coordonnées et planning vidés (SIRET et adresse gardés pour les pièces). Sans historique : ligne effacée. Le nom est libéré pour un nouveau fournisseur.
+- Migration `0194_suppression_fournisseurs` (`suppliers.deleted_at`). `listSuppliers` exclut les supprimés (option `includeDeleted` pour les filtres des avoirs) ; un fournisseur supprimé ne peut être ni modifié ni réactivé ; sa fiche l'indique.
+- Tests : `tests/integration/supplier-deletion.test.ts` (aperçu, isolation société et établissement, droits, confirmation, historique gardé, audit, nom libéré).
 
 ## [0.353.0] — 12/12/2026 — Achats : photos des produits en lot (ZIP)
 

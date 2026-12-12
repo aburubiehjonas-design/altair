@@ -1,5 +1,5 @@
 /**
- * Catégories de produits propres à chaque restaurant (v0.354, demande du porteur du 12/12/2026 : « dans mercuriales, catégories :
+ * Catégories de produits propres à chaque restaurant (v0.355, demande du porteur du 12/12/2026 : « dans mercuriales, catégories :
  * la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer une icône par une image qui
  * sera de la même taille que l'icône »). Fonctions pures, utilisables côté serveur comme dans le navigateur.
  */

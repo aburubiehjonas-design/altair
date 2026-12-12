@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.354.0",
+    version: "0.355.0",
     date: "2026-12-12",
     title: "Achats : vos catégories de produits, à votre façon",
     highlights: [
@@ -25,6 +25,17 @@ export const RELEASES = [
       { text: "Renommez une catégorie : tous ses produits changent de famille. Un nom déjà pris regroupe les deux catégories." },
       { text: "Changez l'icône, ou importez votre propre image : elle est recadrée en carré et réduite automatiquement à la taille d'une icône." },
       { text: "Chaque restaurant a ses propres réglages ; la flèche ronde remet l'icône automatique." },
+    ],
+  },
+  {
+    version: "0.354.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : en supprimer un ou plusieurs d'un coup",
+    highlights: [
+      { text: "Fournisseurs › « Sélectionner » : cochez un ou plusieurs fournisseurs (ou « Tout cocher »), puis « Supprimer ».", href: "/fournisseurs" },
+      { text: "Avant de supprimer, une fenêtre montre ce qui sera effacé : nombre de prix de la mercuriale, numéros client, commandes types, logos, planning de livraison." },
+      { text: "Les commandes, réceptions, factures et avoirs déjà passés restent (comptabilité et HACCP), avec le nom du fournisseur. Un fournisseur sans historique est effacé entièrement." },
+      { text: "Les produits restent dans vos fiches techniques et inventaires ; seul leur prix chez ce fournisseur disparaît. La suppression est définitive et notée dans le journal." },
     ],
   },
   {

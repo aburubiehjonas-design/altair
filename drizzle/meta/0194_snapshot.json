@@ -1,5 +1,5 @@
 {
-  "id": "33da4bc4-37b2-4b50-a159-972d7c3cfbb2",
+  "id": "b6cee9c4-157b-4317-94a5-3269236e0bd4",
   "prevId": "bcb17a2c-6d9e-48d4-8455-09aed3591bfc",
   "version": "7",
   "dialect": "postgresql",
@@ -33731,139 +33731,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.purchase_families": {
-      "name": "purchase_families",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "family_key": {
-          "name": "family_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "family": {
-          "name": "family",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "icon": {
-          "name": "icon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image": {
-          "name": "image",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_mime": {
-          "name": "image_mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "purchase_families_org_key_uq": {
-          "name": "purchase_families_org_key_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "family_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "purchase_families_organization_id_organizations_id_fk": {
-          "name": "purchase_families_organization_id_organizations_id_fk",
-          "tableFrom": "purchase_families",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "purchase_families_updated_by_users_id_fk": {
-          "name": "purchase_families_updated_by_users_id_fk",
-          "tableFrom": "purchase_families",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "purchase_families_position_ck": {
-          "name": "purchase_families_position_ck",
-          "value": "\"purchase_families\".\"position\" IS NULL OR \"purchase_families\".\"position\" >= 0"
-        },
-        "purchase_families_image_ck": {
-          "name": "purchase_families_image_ck",
-          "value": "(\"purchase_families\".\"image\" IS NULL AND \"purchase_families\".\"image_mime\" IS NULL) OR (\"purchase_families\".\"image_mime\" IN ('image/png', 'image/jpeg', 'image/webp') AND octet_length(\"purchase_families\".\"image\") <= 204800)"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.purchase_invoice_lines": {
       "name": "purchase_invoice_lines",
       "schema": "",
@@ -47584,6 +47451,12 @@
         },
         "archived_at": {
           "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

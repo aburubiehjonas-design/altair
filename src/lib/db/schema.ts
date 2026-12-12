@@ -632,6 +632,11 @@ export const suppliers = pgTable("suppliers", {
   deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
   deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /**
+   * Supprimé par le restaurant (v0.354) : ses prix, numéros client, planning et logo sont effacés ; la ligne ne reste que
+   * pour nommer les commandes, réceptions et factures passées (historique comptable et HACCP). Toujours archivé aussi.
+   */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -905,7 +910,7 @@ export const purchaseItems = pgTable("purchase_items", {
 ]);
 
 /**
- * Catégories (familles) de produits propres à chaque restaurant (v0.354, demande du porteur du 12/12/2026) : ordre des
+ * Catégories (familles) de produits propres à chaque restaurant (v0.355, demande du porteur du 12/12/2026) : ordre des
  * pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). Appliquées partout
  * où les familles s'affichent (Commander, Mercuriales). Le nom affiché reste celui porté par les produits.
  */
