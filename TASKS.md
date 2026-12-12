@@ -139,6 +139,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (12/12/2026, v0.371 « Actualités Google : textes plus riches »)
+- [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
+
 ## Terminé (12/12/2026, v0.366 « Ajouter et supprimer des catégories »)
 - [x] Mercuriales › Catégories : ajouter une catégorie (vide), supprimer une catégorie en choisissant où vont ses produits (aucun perdu).
 

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.371.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
+
+### Corrigé (Jonas, 12/12/2026 : actualité publiée avec « Unnamed (1) : à découvrir chez LE SOLEIL D'OR (Paris) » ; « plus de mots clés et texte, sans erreur, avec des émoticônes en rapport avec le texte »)
+- `photoSubject` écarte aussi les noms de fichiers génériques (« Unnamed (1) », « Untitled », « Sans titre », « téléchargement (2) », « image (4) », « Copie de IMG_… », suffixes « (n) » et « copie »).
+- Une photo sans vrai titre n'est plus sautée : elle part avec un texte général (« 📸 Un petit aperçu de ce qui vous attend chez … »), jamais le nom du fichier. Page « Mes photos » : badge « Texte général » au lieu de « Image seulement ».
+- Brouillons par modèle (`templateDraft`) réécrits : nom en capitales remis en forme (`displayName` : « LE SOLEIL D'OR » → « Le Soleil d'Or »), lieu avec arrondissement d'après le code postal (`placeName` : Paris, Lyon, Marseille), genre d'établissement d'après le style choisi dans Affichage (« votre brasserie à Paris 11e »), émoji par plat (`foodEmoji`), par source et par moment de l'année, un plat par ligne, 2 ou 3 formulations stables par source, mots-dièse locaux (genre + lieu + jusqu'à 3 recherches Google qui ont fait apparaître la fiche, `cleanKeywords`, lues dans `publicConfig.insights.keywords`).
+- Accords corrigés (« Les fêtes de fin d'année approchent », « L'été est là ») ; extrait d'avis : espace gardée avant « ! ? ; : ».
+- Tests : `tests/unit/google-photo-subject.test.ts`, `tests/unit/google-posts-rules.test.ts`, `tests/integration/google-photos.test.ts`. Pas de migration.
+
 ## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
 
 ### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)

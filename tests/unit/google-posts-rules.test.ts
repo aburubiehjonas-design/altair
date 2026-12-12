@@ -71,7 +71,7 @@ describe("Actualités Google : brouillons par modèle", () => {
       expect(a.summary.length).toBeLessThanOrEqual(1500);
       expect(postProblems({ topicType: a.topicType, summary: a.summary })).toEqual([]);
     }
-    expect(templateDraft(facts[0]!, est).summary).toMatch(/aujourd'hui.*Blanquette et Tarte fine/);
+    expect(templateDraft(facts[0]!, est).summary).toMatch(/aujourd'hui[\s\S]*Blanquette\n🍰 Tarte fine/);
     expect(templateDraft(facts[2]!, est).summary).toMatch(/fermé le jeudi 24 décembre/);
     const long = templateDraft({ ...facts[3]!, items: Array.from({ length: 400 }, (_, i) => `Plat ${i}`) } as PostFacts, est);
     expect(long.summary.length).toBeLessThanOrEqual(1500);

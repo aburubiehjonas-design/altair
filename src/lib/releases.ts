@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.371.0",
+    date: "2026-12-12",
+    title: "Actualités Google : textes plus riches, sans nom de fichier",
+    highlights: [
+      { text: "Les actualités Google automatiques n'affichent plus jamais le nom d'un fichier photo (« Unnamed (1) », « IMG_… ») : une photo sans titre part avec un texte général.", href: "/reputation/photos" },
+      { text: "Textes plus complets : nom de l'établissement bien écrit, quartier (ex. « votre brasserie à Paris 11e »), émojis adaptés aux plats et mots-dièse tirés de vos recherches Google." },
+      { text: "Donnez un titre à une photo (ex. « Spaghetti à la tomate ») dans Mes photos pour un texte sur mesure avec le bon émoji." },
+    ],
+  },
+  {
     version: "0.366.0",
     date: "2026-12-12",
     title: "Ajouter et supprimer des catégories",
