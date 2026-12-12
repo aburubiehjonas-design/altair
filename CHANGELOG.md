@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.353.0] — 12/12/2026 — Achats : photos des produits en lot (ZIP)
+
+### Ajouté (Jonas, 12/12/2026 : « chatgpt me fait les LOT d'image pour les produits tu pourra les mettre sur chaque produit tout seul ? »)
+- `/achats/mercuriales/photos` (bouton « Photos en lot » des Mercuriales, droits `stock.manage` ou `purchases.manage`) : le ZIP est ouvert dans le navigateur (fflate), seuls les noms des images partent pour l'aperçu ; les images sont envoyées par parties de 3,5 Mo au plus (limite de 5 Mo des actions serveur).
+- `src/lib/services/product-photo-lot-rules.ts` (règles pures) : mots du nom sans accents, casse, mots vides, quantités, au singulier ; une image va sur le produit dont le nom contient tous ses mots, le moins de mots en plus d'abord ; une image et un produit ne servent qu'une fois (empreinte unique de la médiathèque) ; égalité = « Plusieurs produits possibles », rien n'est posé.
+- `src/lib/services/product-photo-lot.ts` : aperçu (`planPhotoLot`) et pose (`applyPhotoLot`, rapprochement refait côté serveur, jamais d'identifiant de produit venu du navigateur), mot-clé `photo en lot` sur la photo, journal `product.photo_lot`. Une photo mise par le restaurant n'est remplacée que sur demande ; celle d'un lot précédent l'est.
+- Tests : `tests/unit/product-photo-lot.test.ts`, `tests/integration/product-photo-lot.test.ts` (noms fictifs). Aucune image ni donnée réelle dans le dépôt.
+
 ## [0.352.0] — 12/12/2026 — Achats : export des mercuriales (Excel, CSV, PDF)
 
 ### Ajouté (Jonas, 12/12/2026 : « exporter une mercuriale d'un fournisseur ou exporter produits par catégorie etc, minimaliste »)

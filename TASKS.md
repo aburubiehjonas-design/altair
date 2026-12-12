@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : photos des produits en lot (ZIP déposé dans Mercuriales, rapprochement par le nom, photos du restaurant protégées) (v0.353).
 - [x] Achats : bouton « Exporter » des mercuriales (fournisseur, catégorie ou tout ; références ou meilleur prix ; Excel, CSV, PDF) (v0.352).
 - [x] HACCP : réception de marchandises en 2 étapes (catégories + une température par catégorie, photo du BL, sans produit obligatoire), correction historisée (v0.350). Reste possible : réglage par établissement pour exiger des contrôles complémentaires (propreté du camion, DLC) quand le plan de maîtrise sanitaire le demande.
 - [x] Inscription par SIRET : fiche société / restaurant / employeur remplie depuis l'annuaire public, modules choisis à la première connexion (v0.348).
