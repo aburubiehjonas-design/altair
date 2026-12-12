@@ -1,0 +1,318 @@
+"use client";
+/**
+ * Panneau « Heures, coûts et productivité » sous la grille du planning (v0.361, demande du porteur du 12/12) :
+ * il s'ouvre en bas de l'écran, à côté du planning (plus de fenêtre par-dessus), colonnes alignées sur les jours
+ * de la grille. Chaque modification d'un shift rafraîchit la page : les chiffres changent aussitôt, la case modifiée
+ * clignote et prend la couleur de l'objectif (vert = tenu, rouge = dépassé). Deux vues : Budget (prévu) et Réel.
+ * Objectifs modifiables sur place : masse salariale max (% des ventes), productivité minimale, heures max de la semaine.
+ */
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BarChart3, ChevronDown, ChevronUp, Info, Target, X } from "lucide-react";
+import { cn } from "@/components/ui/cn";
+import { Money, formatEUR, type StripCell } from "@/lib/finance";
+import { fmtHours } from "@/lib/team/planning";
+import { saveDayBudgetValuesAction, savePlanningObjectivesAction } from "@/app/(app)/planning/strip-actions";
+
+/* ───────────── État ouvert / réduit / fermé, partagé entre le bouton de la barre et le panneau ───────────── */
+
+type DockState = "ferme" | "ouvert" | "reduit";
+const KEY = "altair.planning.panneau";
+const listeners = new Set<() => void>();
+const read = (): DockState => {
+  try { const v = localStorage.getItem(KEY); return v === "ouvert" || v === "reduit" ? v : "ferme"; } catch { return "ferme"; }
+};
+const write = (v: DockState) => { try { localStorage.setItem(KEY, v); } catch { /* navigation privée */ } listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  const storage = (e: StorageEvent) => { if (e.key === KEY) l(); };
+  window.addEventListener("storage", storage);
+  return () => { listeners.delete(l); window.removeEventListener("storage", storage); };
+};
+const useDock = () => useSyncExternalStore(subscribe, read, () => "ferme" as DockState);
+
+/** Bouton de la barre du planning : ouvre ou ferme le panneau du bas. */
+export function StatsDockToggle({ title }: { title: string }) {
+  const state = useDock();
+  const open = state !== "ferme";
+  return (
+    <button type="button" onClick={() => write(open ? "ferme" : "ouvert")} aria-expanded={open} aria-controls="planning-stats-dock" aria-label={title} title={title} data-stats-toggle
+      className={cn("grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
+      <BarChart3 className="h-4 w-4" />
+    </button>
+  );
+}
+
+/* ───────────── Panneau ───────────── */
+
+type Cell = StripCell & { future?: boolean };
+export interface DockStrip { days: (Cell & { date: string })[]; week: Cell; warnings: string[] }
+export interface DockProps {
+  title: string;
+  weekNumber: number;
+  establishmentId: string;
+  monday: string;
+  today: string;
+  canManage: boolean;
+  budget: DockStrip;
+  real: DockStrip;
+  dayInputs: Record<string, string>;
+  objectives: { maxCostPct: string | null; minProductivity: string | null; maxWeeklyHours: string | null };
+  detailHref: string;
+  realNote: string | null;
+}
+
+const DAY3 = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const eur = (v: string) => formatEUR(Money.of(v));
+const num = (v: string) => v.replace(/\.00$/, "").replace(".", ",");
+const SOURCE: Record<string, string> = { jour: "saisi", semaine: "CA prévu de la semaine réparti", prevision: "prévision ALTAIR", mois: "budget du mois ÷ jours", "n-1": "ventes N-1 (même jour de semaine)", reel: "ventes de la caisse" };
+
+export function PlanningStatsDock(p: DockProps) {
+  const state = useDock();
+  const [mode, setMode] = useState<"budget" | "reel">("budget");
+  const [editGoals, setEditGoals] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+
+  // Défilement horizontal synchronisé avec la grille (petits écrans) : les colonnes restent sous les bons jours.
+  useEffect(() => {
+    const grid = document.querySelector("[data-planning-grid]")?.parentElement;
+    const mine = body.current;
+    if (!grid || !mine) return;
+    let lock = false;
+    const sync = (from: HTMLElement, to: HTMLElement) => () => { if (lock) return; lock = true; to.scrollLeft = from.scrollLeft; requestAnimationFrame(() => { lock = false; }); };
+    const a = sync(grid, mine), b = sync(mine, grid);
+    mine.scrollLeft = grid.scrollLeft;
+    grid.addEventListener("scroll", a, { passive: true });
+    mine.addEventListener("scroll", b, { passive: true });
+    return () => { grid.removeEventListener("scroll", a); mine.removeEventListener("scroll", b); };
+  }, [state]);
+
+  if (state === "ferme") return null;
+  const s = mode === "budget" ? p.budget : p.real;
+  const w = s.week;
+  const seg = (on: boolean) => cn("rounded-full px-3 py-1 text-[12px] font-semibold", on ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg");
+  const tone = (ok: boolean | null) => (ok === null ? "text-fg" : ok ? "text-success" : "text-danger");
+  const hoursOk = (c: Cell) => (c.maxMinutes === null || !c.plannedMinutes ? null : !c.overHours);
+  const prodOk = (c: Cell) => (!p.objectives.minProductivity || !c.productivity ? null : !c.underProductivity);
+  const pctOk = (c: Cell) => (!p.objectives.maxCostPct || !c.costPct ? null : !c.overCostPct);
+  const reel = mode === "reel";
+
+  return (
+    <section id="planning-stats-dock" aria-label={p.title} data-stats-dock={mode}
+      className="sticky bottom-0 z-20 mt-3 rounded-t-[14px] border border-border bg-surface shadow-[0_-8px_24px_-12px_rgb(15_23_42/0.25)] print:hidden">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+        <div className="flex rounded-full bg-surface-3 p-0.5" role="tablist" aria-label="Prévu ou réel">
+          <button type="button" role="tab" aria-selected={!reel} onClick={() => setMode("budget")} className={seg(!reel)} data-dock-mode="budget">Budget</button>
+          <button type="button" role="tab" aria-selected={reel} onClick={() => setMode("reel")} className={seg(reel)} data-dock-mode="reel">Réel</button>
+        </div>
+        <h2 className="text-[13px] font-semibold text-fg">{p.title}</h2>
+        {state === "reduit" && <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />}
+        <div className="ml-auto flex items-center gap-1">
+          {p.canManage && (
+            <button type="button" onClick={() => { setEditGoals((v) => !v); if (state === "reduit") write("ouvert"); }} aria-expanded={editGoals} data-goals-toggle
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-border px-2.5 text-[12px] font-semibold hover:bg-surface-2", editGoals && "border-accent bg-accent-soft text-accent")}>
+              <Target className="h-3.5 w-3.5" /> Objectifs
+            </button>
+          )}
+          <button type="button" onClick={() => write(state === "reduit" ? "ouvert" : "reduit")} aria-label={state === "reduit" ? "Agrandir le panneau" : "Réduire le panneau"} title={state === "reduit" ? "Agrandir" : "Réduire"}
+            className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" data-dock-collapse>
+            {state === "reduit" ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          <button type="button" onClick={() => write("ferme")} aria-label="Fermer le panneau" title="Fermer" className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
+        </div>
+      </div>
+
+      {state === "ouvert" && editGoals && p.canManage && <GoalsForm {...p} onDone={() => setEditGoals(false)} />}
+
+      {state === "ouvert" && (
+        <>
+          <div ref={body} className="max-h-[42vh] overflow-auto">
+            <table className="w-full min-w-[1080px] table-fixed border-collapse text-[12px]" data-stats-table>
+              <thead>
+                <tr className="border-b border-border/60 text-[11px] text-muted">
+                  <th className="w-40 px-3 py-1 text-left font-medium sm:w-56">Semaine {p.weekNumber}</th>
+                  {s.days.map((d, i) => (
+                    <th key={d.date} className="border-l border-border/60 px-2 py-1 text-center font-medium">
+                      <span className={cn("rounded-full px-2 py-px", d.date === p.today && "bg-fg font-semibold text-bg")}>{DAY3[i]} {Number(d.date.slice(8, 10))}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="[&_td]:border-l [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-center [&_tr]:border-b [&_tr]:border-border/60">
+                <tr data-row="ventes">
+                  <RowHead label={reel ? "Ventes réelles (HT)" : "Ventes budgétées (HT)"}>
+                    <Flash v={w.budget?.value ?? ""}>{w.budget ? eur(w.budget.value) : <Missing />}</Flash>
+                  </RowHead>
+                  {s.days.map((d) => (
+                    <td key={d.date} className={cn(d.future && "text-muted/70")}>
+                      {!reel && p.canManage ? <BudgetInput {...p} date={d.date} cell={d} /> : d.future ? "—" : d.budget ? <span title={`Source : ${SOURCE[d.budget.source]}`}><Flash v={d.budget.value}>{eur(d.budget.value)}</Flash></span> : <Missing />}
+                    </td>
+                  ))}
+                </tr>
+                <tr data-row="heures">
+                  <RowHead label={reel ? "Heures travaillées" : "Heures planifiées"}>
+                    <Flash v={String(w.plannedMinutes)} className={tone(hoursOk(w))}>{fmtHours(w.plannedMinutes)}</Flash>
+                    {w.maxMinutes !== null && <Sub title={p.objectives.maxWeeklyHours ? `Objectif : ${num(p.objectives.maxWeeklyHours)} h max sur la semaine (ou ventes ÷ productivité minimale, le plus petit)` : "Ventes ÷ productivité minimale"}>/ {fmtHours(w.maxMinutes)} max</Sub>}
+                    {w.extraMinutes > 0 && <Pill>{fmtHours(w.extraMinutes)} supp.</Pill>}
+                  </RowHead>
+                  {s.days.map((d) => (
+                    <td key={d.date} className={cn(d.future && "text-muted/70")}>
+                      {d.future ? "—" : <>
+                        <Flash v={String(d.plannedMinutes)} className={cn("block font-medium", tone(hoursOk(d)))}>{d.plannedMinutes ? fmtHours(d.plannedMinutes) : "—"}</Flash>
+                        {d.maxMinutes !== null && <Sub>{fmtHours(d.maxMinutes)} max</Sub>}
+                      </>}
+                    </td>
+                  ))}
+                </tr>
+                <tr data-row="productivite">
+                  <RowHead label={reel ? "Productivité réelle" : "Productivité"}>
+                    <Flash v={w.productivity ?? ""} className={tone(prodOk(w))}>{w.productivity ? `${num(w.productivity)} €/h` : "—"}</Flash>
+                    {p.objectives.minProductivity && <Sub>/ {num(p.objectives.minProductivity)} €/h min.</Sub>}
+                  </RowHead>
+                  {s.days.map((d) => (
+                    <td key={d.date}><Flash v={d.productivity ?? ""} className={cn("font-medium", tone(prodOk(d)))}>{!d.future && d.productivity ? `${num(d.productivity)} €/h` : "—"}</Flash></td>
+                  ))}
+                </tr>
+                <tr data-row="cout">
+                  <RowHead label="Coût estimé des shifts">
+                    <Flash v={w.cost ?? ""}>{w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}</Flash>
+                    {w.extraCost && <Pill>{eur(w.extraCost)} supp.</Pill>}
+                  </RowHead>
+                  {s.days.map((d) => (
+                    <td key={d.date} className={cn(d.future && "text-muted/70")}>
+                      {d.future || !d.plannedMinutes ? "—" : d.cost ? (
+                        <span className="inline-flex items-center gap-1" title={`${d.loaded ? "Charges patronales comprises" : "Brut (coefficient de charges non renseigné)"}${d.extraCost ? ` · dont ${eur(d.extraCost)} d'heures au-delà du contrat` : ""}. Estimation, pas la paie.`}>
+                          <Flash v={d.cost}>{eur(d.cost)}</Flash><Info className="h-3 w-3 text-muted" aria-hidden />
+                        </span>
+                      ) : <Missing />}
+                    </td>
+                  ))}
+                </tr>
+                <tr data-row="pourcentage">
+                  <RowHead label="Coût des shifts en % des ventes">
+                    <Flash v={w.costPct ?? ""} className={tone(pctOk(w))}>{w.costPct ? `${num(w.costPct)} %` : "—"}</Flash>
+                    {p.objectives.maxCostPct && <Sub>/ {num(p.objectives.maxCostPct)} % max</Sub>}
+                  </RowHead>
+                  {s.days.map((d) => (
+                    <td key={d.date}><Flash v={d.costPct ?? ""} className={cn("font-medium", tone(pctOk(d)))}>{!d.future && d.costPct ? `${num(d.costPct)} %` : "—"}</Flash></td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-[11px] text-muted">
+            <span title={["Contrat de chaque salarié, heures au-delà du contrat majorées (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %), charges patronales du coefficient saisi : estimation à valider par l'expert-comptable, ce n'est pas la paie.", ...s.warnings].join("\n")}
+              className="cursor-help underline decoration-dotted underline-offset-2" data-strip-help>Estimation, pas la paie{s.warnings.length ? ` · ${s.warnings.length} donnée(s) à compléter` : ""}</span>
+            <span><span className="text-success">●</span> objectif tenu · <span className="text-danger">●</span> objectif dépassé</span>
+            {reel && p.realNote && <span>{p.realNote}</span>}
+            <Link href={p.detailHref} className="ml-auto font-medium text-accent hover:underline">Heures et budget par salarié</Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function RowHead({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
+      <span className="block text-[11px] text-muted">{label}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[14px] font-bold">{children}</span>
+    </th>
+  );
+}
+const Sub = ({ children, title }: { children: ReactNode; title?: string }) => <span title={title} className="block text-[11px] font-normal text-muted underline decoration-dotted underline-offset-2">{children}</span>;
+const Pill = ({ children }: { children: ReactNode }) => <span className="rounded-full bg-danger/10 px-2 py-px text-[11px] font-semibold text-danger">{children}</span>;
+const Missing = () => <span className="text-[11px] font-normal text-muted">Donnée manquante</span>;
+
+/** Valeur qui clignote quand elle change (modification d'un shift, d'un budget ou d'un objectif). */
+function Flash({ v, children, className }: { v: string; children: ReactNode; className?: string }) {
+  const prev = useRef(v);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (prev.current === v) return;
+    prev.current = v;
+    setOn(true);
+    const t = setTimeout(() => setOn(false), 1400);
+    return () => clearTimeout(t);
+  }, [v]);
+  return <span className={cn("num rounded px-0.5 transition-colors duration-700", on && "bg-[#FFE9A8]", className)} data-flash={on ? "1" : undefined}>{children}</span>;
+}
+
+function Summary({ c, reel, tone, hoursOk, prodOk, pctOk }: { c: Cell; reel: boolean; tone: (ok: boolean | null) => string; hoursOk: (c: Cell) => boolean | null; prodOk: (c: Cell) => boolean | null; pctOk: (c: Cell) => boolean | null }) {
+  return (
+    <span className="num flex flex-wrap items-center gap-x-3 text-[12px]" data-dock-summary>
+      <span>{reel ? "Travaillé" : "Planifié"} <Flash v={String(c.plannedMinutes)} className={cn("font-semibold", tone(hoursOk(c)))}>{fmtHours(c.plannedMinutes)}</Flash>{c.maxMinutes !== null && <span className="text-muted"> / {fmtHours(c.maxMinutes)}</span>}</span>
+      <span>Productivité <Flash v={c.productivity ?? ""} className={cn("font-semibold", tone(prodOk(c)))}>{c.productivity ? `${num(c.productivity)} €/h` : "—"}</Flash></span>
+      <span>Coût <Flash v={c.cost ?? ""} className="font-semibold">{c.cost ? eur(c.cost) : "—"}</Flash></span>
+      <span>% ventes <Flash v={c.costPct ?? ""} className={cn("font-semibold", tone(pctOk(c)))}>{c.costPct ? `${num(c.costPct)} %` : "—"}</Flash></span>
+    </span>
+  );
+}
+
+/** Ventes budgétées du jour, saisies directement dans la case (vide = calcul automatique : semaine, prévision, mois, N-1). */
+function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockProps & { date: string; cell: Cell }) {
+  const router = useRouter();
+  const saved = dayInputs[date] ? num(dayInputs[date]!) : "";
+  const [v, setV] = useState(saved);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => { setV(saved); }, [saved]);
+  const save = () => {
+    if (v.trim() === saved) return;
+    const values: Record<string, string> = {};
+    for (const [k, x] of Object.entries(dayInputs)) values[k] = x;
+    values[date] = v.trim();
+    start(async () => {
+      const r = await saveDayBudgetValuesAction(establishmentId, monday, values);
+      if (!r.ok) { setErr(r.message); setV(saved); } else { setErr(null); router.refresh(); }
+    });
+  };
+  const auto = !saved && cell.budget ? num(cell.budget.value) : "";
+  return (
+    <label className="relative mx-auto block max-w-[140px]" title={cell.budget && !saved ? `Calcul automatique (${SOURCE[cell.budget.source]}) : saisissez un montant pour le remplacer` : "Ventes budgétées du jour (vide = calcul automatique)"}>
+      <span className="sr-only">Ventes budgétées du {date}</span>
+      <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
+        inputMode="decimal" placeholder={auto || "Donnée manquante"} disabled={pending} data-budget-input={date}
+        className={cn("num h-8 w-full rounded-[10px] border border-border bg-surface pl-2 pr-6 text-center text-[12px] text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+      <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted">€</span>
+      {err && <span className="mt-0.5 block text-[10px] text-danger" role="alert">{err}</span>}
+    </label>
+  );
+}
+
+/** Objectifs de la semaine affichée et des suivantes. */
+function GoalsForm({ establishmentId, monday, weekNumber, objectives, onDone }: DockProps & { onDone: () => void }) {
+  const router = useRouter();
+  const [f, setF] = useState({ maxCostPct: objectives.maxCostPct ? num(objectives.maxCostPct) : "", minProductivityHt: objectives.minProductivity ? num(objectives.minProductivity) : "", maxWeeklyHours: objectives.maxWeeklyHours ? num(objectives.maxWeeklyHours) : "" });
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const field = (k: keyof typeof f, label: string, suffix: string, ex: string) => (
+    <label className="flex flex-col gap-1 text-[11px] text-muted">
+      {label}
+      <span className="relative">
+        <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} inputMode="decimal" placeholder={ex} data-goal={k}
+          className="num h-8 w-36 rounded-[10px] border border-border bg-surface pl-2 pr-16 text-[13px] text-fg focus:border-accent focus:outline-none" />
+        <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px]">{suffix}</span>
+      </span>
+    </label>
+  );
+  return (
+    <form className="flex flex-wrap items-end gap-3 border-b border-border bg-surface-2/60 px-3 py-2" data-goals-form
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await savePlanningObjectivesAction(establishmentId, monday, { maxCostPct: f.maxCostPct, minProductivityHt: f.minProductivityHt, maxWeeklyHours: f.maxWeeklyHours });
+          if (!r.ok) setErr(r.message); else { setErr(null); onDone(); router.refresh(); }
+        });
+      }}>
+      {field("maxCostPct", "Masse salariale max", "% ventes", "25")}
+      {field("minProductivityHt", "Productivité minimale", "€/h", "60")}
+      {field("maxWeeklyHours", "Heures max de la semaine", "h", "600")}
+      <button type="submit" disabled={pending} className="h-8 rounded-[10px] bg-accent px-3 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{pending ? "…" : "Enregistrer"}</button>
+      <p className="basis-full text-[11px] text-muted">S&apos;applique à partir de la semaine {weekNumber} (les semaines passées gardent leurs objectifs). Un champ vide garde l&apos;objectif actuel.</p>
+      {err && <p className="basis-full text-[12px] text-danger" role="alert">{err}</p>}
+    </form>
+  );
+}

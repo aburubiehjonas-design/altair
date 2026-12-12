@@ -23,7 +23,8 @@ export interface CostEmployee {
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
 }
-export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1";
+/** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). */
+export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel";
 export interface DayBudget { value: string; source: BudgetSource }
 
 export interface StripInput {
@@ -37,6 +38,8 @@ export interface StripInput {
   minProductivity: string | null;
   /** Coût maximal en % des ventes, chaîne décimale ; null = pas de max. */
   maxCostPct: string | null;
+  /** Objectif « heures max de la semaine » en minutes (v0.361) : le max de la semaine est le plus petit des deux. */
+  maxWeekMinutes?: number | null;
 }
 
 export interface StripCell {
@@ -125,13 +128,14 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
 
   const minProd = input.minProductivity ? new D(input.minProductivity) : null;
   const maxPct = input.maxCostPct ? new D(input.maxCostPct) : null;
-  const cell = (a: Acc, budget: DayBudget | null): StripCell => {
+  const cell = (a: Acc, budget: DayBudget | null, cap: number | null = null): StripCell => {
     const b = budget ? new D(budget.value) : null;
     const valued = a.minutes - a.missing;
     const loadedOk = valued > 0 && a.noCoef === 0;
     const costD = valued > 0 ? (loadedOk ? a.loaded : a.gross) : null;
     const extraD = valued > 0 ? (loadedOk ? a.extraLoaded : a.extraGross) : null;
-    const maxMinutes = b && minProd ? b.div(minProd).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null;
+    const fromProd = b && minProd ? b.div(minProd).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null;
+    const maxMinutes = fromProd !== null && cap !== null ? Math.min(fromProd, cap) : fromProd ?? cap;
     const productivity = b && a.minutes > 0 ? b.div(a.minutes).times(60).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : null;
     const costPct = ratio(costD ? costD.times(100) : null, b);
     return {
@@ -154,5 +158,5 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   if (missingCoef) warnings.push("Coefficient de charges patronales non renseigné : coût affiché en brut (Finance › Masse salariale).");
   if (!input.minProductivity) warnings.push("Productivité minimale non renseignée : pas d'heures max (Finance › Masse salariale).");
   if (budgets.some((b) => !b)) warnings.push("Ventes budgétées manquantes sur certains jours : productivité et % des ventes « Donnée manquante » ces jours-là.");
-  return { days: dayCells, week: cell(week, weekBudget), warnings };
+  return { days: dayCells, week: cell(week, weekBudget, input.maxWeekMinutes ?? null), warnings };
 }

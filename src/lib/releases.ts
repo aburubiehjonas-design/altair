@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.361.0",
+    date: "2026-12-12",
+    title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
+    highlights: [
+      { text: "Le bouton statistiques du planning ouvre maintenant un panneau en bas de l'écran : vous voyez le planning et les chiffres en même temps, jour par jour sous chaque colonne.", href: "/planning" },
+      { text: "Ajoutez, déplacez ou supprimez un shift : heures, coût, productivité et % des ventes changent aussitôt, la case modifiée clignote. Vert = objectif tenu, rouge = dépassé." },
+      { text: "Bouton « Objectifs » : masse salariale maximum (par exemple 25 % des ventes), productivité minimale et heures maximum de la semaine, à partir de la semaine affichée." },
+      { text: "Budget ou Réel : le prévu, ou les ventes de la caisse avec les heures validées ou pointées. Les ventes budgétées se tapent directement dans la case du jour." },
+    ],
+  },
+  {
     version: "0.359.0",
     date: "2026-12-12",
     title: "Sur ordinateur, l'application est plus compacte",
