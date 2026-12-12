@@ -7,7 +7,7 @@ import { getSecurityStatus, pendingTotp } from "@/lib/services/account";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { InstallCard } from "@/components/shell/install-hint";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
-import { mfaAvailable, hasPermission } from "@/lib/auth/permissions";
+import { mfaAvailableFor, hasPermission } from "@/lib/auth/permissions";
 import { myPinStatus } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
 import { ownPinAction } from "../pointeuse/actions";
@@ -23,6 +23,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const forced = sp["2fa"] === "obligatoire";
   const st = await getSecurityStatus(s.user.id);
   const canEncrypt = encryptionAvailable();
+  // Compte administrateur de la plateforme : code obligatoire à chaque connexion (ADR-2FA-ADMIN), même si ALTAIR_MFA est coupé.
+  const adminMfa = s.user.platformAdmin;
+  const mfaOn = mfaAvailableFor(adminMfa);
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
   const pins = hasPermission(s.ctx, "self.view") || hasPermission(s.ctx, "haccp.record") ? await myPinStatus(s.ctx) : [];
   // QR code vers Mon profil, pour ouvrir ALTAIR sur le téléphone depuis un ordinateur (adresse publique du site seulement).
@@ -32,9 +35,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader eyebrow="Compte" title="Mon profil" description={mfaAvailable() ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."} />
-      {mfaAvailable() && forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">Votre organisation l&apos;impose aux comptes de direction. Activez-la ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
-      {mfaAvailable() && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
+      <PageHeader eyebrow="Compte" title="Mon profil" description={mfaOn ? "Identité, mot de passe, double authentification et sessions ouvertes." : "Identité et mot de passe."} />
+      {mfaOn && forced && !st.totpEnabledAt && <div className="mb-6" data-mfa-required><Alert tone="warning" title="Double authentification obligatoire">{adminMfa ? <>Le compte administrateur ALTAIR est protégé par un code à 6 chiffres à chaque connexion. Activez-la</> : <>Votre organisation l&apos;impose aux comptes de direction. Activez-la</>} ci-dessous (2 minutes avec une application comme Google Authenticator ou Authy) pour accéder au reste d&apos;ALTAIR.</Alert></div>}
+      {mfaOn && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="xl:col-span-2" data-install-card>
           <CardTitle hint="Gratuit, sans App Store">ALTAIR sur mon téléphone</CardTitle>
@@ -80,9 +83,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <PasswordForm />
         </Card>
 
-        {mfaAvailable() && (
-        <Card>
-          <CardTitle hint={st.totpEnabledAt ? undefined : "Recommandé avant de saisir de vraies données"} action={st.totpEnabledAt ? <Badge tone="success">Active</Badge> : <Badge tone="warning">Inactive</Badge>}>Double authentification</CardTitle>
+        {mfaOn && (
+        <Card data-mfa-card>
+          <CardTitle hint={st.totpEnabledAt ? undefined : adminMfa ? "Obligatoire pour le compte administrateur" : "Recommandé avant de saisir de vraies données"} action={st.totpEnabledAt ? <Badge tone="success">Active</Badge> : <Badge tone="warning">Inactive</Badge>}>Double authentification</CardTitle>
           {!canEncrypt ? (
             <Alert tone="danger" title="Indisponible sur ce serveur">La clé de chiffrement ALTAIR_ENCRYPTION_KEY n&apos;est pas configurée. Elle est créée automatiquement au prochain déploiement.</Alert>
           ) : st.totpEnabledAt ? (
@@ -93,7 +96,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                 <RegenerateCodes />
               </div>
               <div className="border-t border-border pt-4">
-                <p className="mb-2 text-[13px] font-medium text-fg">Désactiver la double authentification</p>
+                <p className="mb-2 text-[13px] font-medium text-fg">{adminMfa ? "Changer de téléphone" : "Désactiver la double authentification"}</p>
+                {adminMfa && <p className="mb-2 text-xs text-muted">Le code reste obligatoire : après la désactivation, ALTAIR vous demande aussitôt de scanner un nouveau QR code avec le nouveau téléphone.</p>}
                 <DisableMfa />
               </div>
             </div>
