@@ -1338,6 +1338,20 @@
       "when": 1797011325033,
       "tag": "0190_reponses_anciens_avis",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797029386026,
+      "tag": "0191_groupes_etablissements",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797036750939,
+      "tag": "0192_inscription_siret",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.344.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
+## [0.346.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
 
 ### Modifié (Jonas, 12/12/2026 : « module à enlever, quand il se connecte ils auront le choix ; demande de SIRET et automatiquement les infos complètes de la société »)
 - `/inscription` : le SIRET d'abord ; `SiretAutofill` (option `lookup`) remplit raison sociale, forme juridique, TVA, siège, dirigeant et qualité, URSSAF déduite, enseigne, adresse, code postal, ville, code APE, IDCC, et le prénom/nom du compte quand le dirigeant est une personne physique. Cases remplies marquées « auto », toutes modifiables ; saisie à la main possible sans SIRET.
@@ -8,8 +8,24 @@
 - `signupSchema` : champs de la fiche facultatifs et vérifiés (SIRET clé de Luhn, APE, IDCC, code postal, TVA, e-mail et téléphone de la société) ; `modulePacks` retiré. SIREN tiré du SIRET, représentant, siège et URSSAF dans `companies.hr_settings`.
 - E-mail et téléphone de la société : non publiés par l'annuaire ; l'e-mail reprend l'e-mail de connexion tant qu'il n'est pas changé. Nouvelles colonnes `establishments.contact_email` / `contact_phone`, modifiables dans Administration › établissement.
 - Modules : `organizations.modules_chosen_at` (nul = pas encore choisis ; comptes existants renseignés par la migration). L'accueil d'un compte de direction sans choix montre « Quels modules voulez-vous utiliser ? » (`module-chooser.tsx`, rien de coché d'avance) ; `setModulePacks` enregistre la date.
-- Migration `0191_inscription_siret` (numéro provisoire, à renuméroter à la fusion). Tests : `tests/integration/signup.test.ts`, `tests/unit/module-packs.test.ts`.
+- Migration `0192_inscription_siret` (numéro provisoire, à renuméroter à la fusion). Tests : `tests/integration/signup.test.ts`, `tests/unit/module-packs.test.ts`.
 
+## [0.344.0] — 12/12/2026 — Planning : déplacer à gauche, dupliquer à droite
+
+### Modifié (Jonas, 12/12/2026 : « soit à gauche c'est déplacer, soit à droite dupliquer sans avoir le pop-up » ; « couper en deux la case avec les deux options quand je glisse »)
+- `src/app/(app)/planning/grid.tsx` : pendant le glisser d'un shift ou d'une absence, la case visée affiche deux moitiés (« Déplacer » à gauche, « Dupliquer » à droite), la moitié sous le doigt ou la souris est colorée ; au dépôt l'action suit la moitié. Le choix « Déplacer / Dupliquer » au dépôt (`DropChoice`, v0.220) est retiré. Alt / Ctrl / Cmd duplique toujours, quelle que soit la moitié. Sur sa propre case, rien ne s'affiche. Horaires types et absences favorites gardent le simple contour (ils créent toujours).
+- Test e2e : les dépôts visent la moitié gauche.
+- Pas de migration.
+
+## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
+
+### Ajouté (Jonas, 11/12/2026 : « la possibilité à l'admin de lier des établissements sous un même groupe d'établissements », « et surtout aussi de donner des accès au gérant de ce groupe même », « aussi le transfert d'un salarié vers un autre établissement possible du même groupe »)
+- Admin ALTAIR › Clients › Groupes d'établissements (super-administrateur) : créer, renommer, supprimer un groupe ; cocher ses établissements parmi tous les comptes clients ; ajouter ou retirer ses gérants (nom + e-mail).
+- `src/lib/services/establishment-groups.ts` : un gérant reçoit un seul compte (créé et invité si l'adresse est inconnue, lien affiché et envoyé si une boîte est prête) et, dans chaque compte client du groupe, un accès « Directeur » limité aux établissements de ses groupes (`memberships.via_group`). Accès recalculés à chaque changement (`syncManager`), sessions fermées dans les comptes modifiés, journal de la plateforme et du client. Un accès donné par le restaurant lui-même n'est jamais touché.
+- Sélecteur sous le logo : le nom du groupe au-dessus des restaurants du gérant.
+- `src/lib/services/employee-transfer.ts` + fiche salarié › Effectifs « Transférer » : vers un établissement d'un groupe commun, avec « team.manage » des deux côtés. Même compte : établissement changé (shifts déjà posés signalés). Autre compte : fiche + contrat recopiés à la date choisie (DPAE à faire, rien n'est envoyé), contrat d'origine terminé la veille, motif « Mutation dans le groupe » ; NIR/IBAN/titre de séjour recopiés seulement avec « team.sensitive » des deux côtés.
+- Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-416 à K-418.
+- Test : `tests/integration/establishment-groups.test.ts`.
 ## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)

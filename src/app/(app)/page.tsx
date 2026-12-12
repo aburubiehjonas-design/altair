@@ -61,7 +61,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
-  // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.344) : écran de choix à la première connexion.
+  // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.346) : écran de choix à la première connexion.
   if (!s0.org.modulesChosenAt && !s0.org.assistanceRestricted && hasPermission(s0.ctx, "structure.manage")) {
     return <ModuleChooser firstName={s0.user.displayName.split(" ")[0] ?? ""} summary={await chooserSummary(s0.ctx)} />;
   }

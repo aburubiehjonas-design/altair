@@ -17,13 +17,30 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.344.0",
+    version: "0.346.0",
     date: "2026-12-12",
     title: "Inscription : votre SIRET suffit",
     highlights: [
       { text: "Pour créer le compte d'un restaurant, tapez d'abord le SIRET : raison sociale, forme juridique, TVA, siège, dirigeant, nom du restaurant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Tout reste modifiable.", href: "/inscription" },
       { text: "L'annuaire public ne donne ni l'e-mail ni le téléphone de la société : l'e-mail reprend celui de connexion, le téléphone est à taper. Les deux se modifient ensuite dans Administration, sur la fiche de l'établissement." },
       { text: "Les modules ne se choisissent plus à l'inscription : à la première connexion, un écran vous demande lesquels utiliser (HACCP, RH & Planning, Achats, Marketing)." },
+    ],
+  },
+  {
+    version: "0.344.0",
+    date: "2026-12-12",
+    title: "Planning : déplacer à gauche, dupliquer à droite",
+    highlights: [
+      { text: "Quand vous glissez un shift ou une absence sur le planning, la case visée se coupe en deux : lâchez sur la moitié gauche pour le déplacer, sur la moitié droite pour le dupliquer. Plus de petite fenêtre à choisir.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.343.0",
+    date: "2026-12-12",
+    title: "Groupes d'établissements et transfert de salarié",
+    highlights: [
+      { text: "L'administrateur ALTAIR réunit des établissements, même de comptes différents, dans un groupe et lui donne un ou plusieurs gérants : un seul identifiant ouvre tous les restaurants du groupe, en Directeur." },
+      { text: "Fiche salarié › Effectifs : « Transférer » vers un autre établissement du même groupe. Même société : il change d'établissement. Autre société : sa fiche et son contrat sont recopiés chez le nouvel employeur et le contrat d'ici se termine la veille.", href: "/equipe" },
     ],
   },
   {

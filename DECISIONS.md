@@ -585,7 +585,12 @@
 - Décision : pages rouvertes aux comptes ; plus de copie à l'inscription ; Base Achats masquée par un interrupteur unique `BASE_ACHATS_ACTIVE` (pages, menus, actions) plutôt que supprimée, données gardées ; numéros client saisis par le restaurant.
 - Conséquences : aucune migration ; réactivation possible en un changement ; services de la base conservés et testés mais injoignables depuis l'interface.
 
-## ADR-263 — Inscription par SIRET, modules choisis à la première connexion (v0.344, 12/12/2026)
+## ADR-263 — Groupes d'établissements au niveau de la plateforme (v0.343, 12/12/2026)
+- Contexte : le porteur veut, depuis Admin ALTAIR, réunir des établissements (y compris de comptes clients différents) et donner à leur gérant un seul identifiant, puis transférer un salarié dans le groupe.
+- Décision : groupes stockés au niveau plateforme (sans organization_id, gérés sans isolation par le seul super-administrateur) ; l'accès du gérant reste une appartenance ordinaire par compte client (rôle Directeur, établissements limités) marquée `via_group`, recalculée à chaque changement. Rien ne change dans le contrôle d'accès existant (assertPermission, requireEstablishment, RLS). Transfert vers une autre société = nouvel employeur : copie de la fiche et du contrat + fin du contrat d'origine (motif « mutation_groupe »), jamais de déplacement de données entre organisations.
+- Conséquences : un compte peut appartenir à plusieurs organisations par décision de l'administrateur (journalisé des deux côtés) ; les liens « mot de passe oublié » donnés par un restaurant restent refusés pour ce compte partagé.
+
+## ADR-264 — Inscription par SIRET, modules choisis à la première connexion (v0.346, 12/12/2026)
 - Contexte : Jonas veut retirer le choix des modules de l'inscription (« quand il se connecte ils auront le choix ») et que le SIRET remplisse le maximum d'informations de la société.
 - Décision : `organizations.modules_chosen_at` (nul seulement pour une inscription publique non encore passée par le choix ; la migration renseigne les comptes existants) plutôt qu'une liste de packs vide, car une liste vide vaut « tous les packs » partout (`normalizePacks`). L'inscription garde les quatre packs (menu inchangé) et l'accueil de la direction affiche l'écran de choix tant que la date est nulle. Fiche remplie côté navigateur depuis l'annuaire public (même `SiretAutofill` que l'Administration), recherche publique limitée par adresse IP ; e-mail et téléphone de l'établissement dans deux colonnes `establishments.contact_*`.
 - Écarté : relire l'annuaire côté serveur à la validation (annuaire parfois injoignable, la personne doit pouvoir corriger) ; inventer un e-mail ou un téléphone (non publiés par l'annuaire).

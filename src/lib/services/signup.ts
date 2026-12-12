@@ -76,7 +76,7 @@ export const signupSchema = z.object({
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
   /*
-   * Fiche remplie depuis le SIRET (v0.344) : tout est facultatif (l'annuaire public peut être injoignable, ou la personne
+   * Fiche remplie depuis le SIRET (v0.346) : tout est facultatif (l'annuaire public peut être injoignable, ou la personne
    * remplit à la main) et modifiable. Les modules ne se choisissent plus ici mais à la première connexion.
    */
   siret: siretField,
@@ -398,7 +398,7 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
 }
 
 /**
- * Recherche d'un SIRET depuis la page publique d'inscription (v0.344) : lecture seule de l'annuaire public des entreprises,
+ * Recherche d'un SIRET depuis la page publique d'inscription (v0.346) : lecture seule de l'annuaire public des entreprises,
  * rien n'est enregistré. Limitée par adresse IP (la page est publique) et fermée quand l'inscription l'est.
  */
 export async function lookupSiretForSignup(raw: string, meta: Meta, dbx: DB = defaultDb, fetcher?: DirectoryFetcher): Promise<CompanyFacts> {

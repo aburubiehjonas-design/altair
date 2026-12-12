@@ -45,7 +45,7 @@ export const organizations = pgTable("organizations", {
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
   /**
-   * Modules choisis par la direction (v0.344) : vide = compte créé par l'inscription publique dont les modules n'ont pas encore
+   * Modules choisis par la direction (v0.346) : vide = compte créé par l'inscription publique dont les modules n'ont pas encore
    * été choisis ; l'accueil montre alors l'écran « Quels modules voulez-vous utiliser ? ». Comptes existants : renseigné.
    */
   modulesChosenAt: timestamp("modules_chosen_at", { withTimezone: true }).defaultNow(),
@@ -165,8 +165,36 @@ export const memberships = pgTable("memberships", {
   /** Accès ajoutés ou retirés à cette personne par le propriétaire, en plus des droits de son rôle (codes de permission). */
   permissionsAdded: text("permissions_added").array().notNull().default(sql`'{}'::text[]`),
   permissionsRemoved: text("permissions_removed").array().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Accès ouvert par un groupe d'établissements d'Admin ALTAIR (v0.343) : géré par la plateforme (établissements recalculés,
+   * retiré avec le dernier groupe). Faux : accès donné par le restaurant lui-même, jamais modifié par un groupe.
+   */
+  viaGroup: boolean("via_group").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("memberships_user_org_uq").on(t.userId, t.organizationId)]);
+
+/**
+ * Groupe d'établissements (v0.343, Admin ALTAIR) : l'administrateur réunit des établissements, même de comptes clients
+ * différents, et donne à leurs gérants un seul identifiant qui les ouvre tous (rôle Directeur, limité à ces établissements).
+ * Niveau plateforme : pas d'organization_id, lu et écrit sans isolation (ADR-180) par le seul super-administrateur.
+ */
+export const establishmentGroups = pgTable("establishment_groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
+
+export const establishmentGroupEstablishments = pgTable("establishment_group_establishments", {
+  groupId: uuid("group_id").notNull().references(() => establishmentGroups.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references((): AnyPgColumn => establishments.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.groupId, t.establishmentId] }), index("establishment_group_establishments_est_idx").on(t.establishmentId)]);
+
+export const establishmentGroupManagers = pgTable("establishment_group_managers", {
+  groupId: uuid("group_id").notNull().references(() => establishmentGroups.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("establishment_group_managers_user_idx").on(t.userId)]);
 
 export const companies = pgTable("companies", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -218,7 +246,7 @@ export const establishments = pgTable("establishments", {
   postalCode: text("postal_code"),
   city: text("city"),
   siret: text("siret"),
-  /** Coordonnées de l'établissement (v0.344, saisies à l'inscription) : l'annuaire public ne les publie pas. */
+  /** Coordonnées de l'établissement (v0.346, saisies à l'inscription) : l'annuaire public ne les publie pas. */
   contactEmail: text("contact_email"),
   contactPhone: text("contact_phone"),
   /** Code APE au format NN.NNL (ex. 56.10A). */

@@ -25,7 +25,7 @@ const setIfEmpty = (id: string, v: string | null | undefined) => {
 const Auto = () => <span className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-[10px] font-semibold text-success" data-auto-tag>auto</span>;
 
 /**
- * Inscription d'un restaurant (v0.344, demande du porteur du 12/12/2026) : le SIRET d'abord, puis la fiche se remplit toute seule
+ * Inscription d'un restaurant (v0.346, demande du porteur du 12/12/2026) : le SIRET d'abord, puis la fiche se remplit toute seule
  * depuis l'annuaire public (société, dirigeant, restaurant, adresse, APE, convention collective). Tout reste modifiable.
  * L'annuaire ne publie ni e-mail ni téléphone : l'e-mail de la société reprend l'e-mail de connexion, le téléphone est à taper.
  * Les modules ne se choisissent plus ici : écran de choix à la première connexion.
