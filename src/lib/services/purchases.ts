@@ -77,10 +77,12 @@ function uniqueViolation(e: unknown): boolean {
 
 /* ───────────── Fournisseurs ───────────── */
 
-export async function listSuppliers(ctx: AccessContext, opts: { includeArchived?: boolean } = {}, dbx: DB = defaultDb) {
+/** `includeDeleted` : aussi les fournisseurs supprimés gardés pour nommer l'historique (v0.354), pour les filtres d'historique. */
+export async function listSuppliers(ctx: AccessContext, opts: { includeArchived?: boolean; includeDeleted?: boolean } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   return dbx.select().from(schema.suppliers)
-    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), opts.includeArchived ? undefined : isNull(schema.suppliers.archivedAt)))
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), opts.includeArchived ? undefined : isNull(schema.suppliers.archivedAt),
+      opts.includeArchived && opts.includeDeleted ? undefined : isNull(schema.suppliers.deletedAt)))
     .orderBy(asc(sql`lower(${schema.suppliers.name})`));
 }
 
@@ -127,6 +129,7 @@ export async function updateSupplier(ctx: AccessContext, id: string, input: z.in
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
   const data = supplierSchema.parse(input);
   try {
     return await dbx.transaction(async (tx) => {
@@ -145,6 +148,7 @@ export async function setSupplierArchived(ctx: AccessContext, id: string, archiv
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.");
+  if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : il ne reste que pour l'historique et ne peut pas être restauré.");
   await dbx.transaction(async (tx) => {
     await tx.update(schema.suppliers).set({ archivedAt: archived ? new Date() : null })
       .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)));

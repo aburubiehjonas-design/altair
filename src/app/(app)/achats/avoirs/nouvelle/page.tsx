@@ -41,7 +41,7 @@ export default async function NewCreditRequestPage({ searchParams }: { searchPar
   const offers = supplierId ? await offerPricesFor(s.ctx, supplierId, items.map((i) => ({ id: i.id, unit: i.unit, supplierRef: null }))) : new Map();
   const mercuriale = Object.fromEntries([...offers].filter(([, o]) => o.price).map(([k, o]) => [k, o.price!]));
   // Un fournisseur archivé lié à la commande reste sélectionnable.
-  const supplierOptions = suppliers.some((x) => x.id === supplierId) ? suppliers : [...suppliers, ...(await listSuppliers(s.ctx, { includeArchived: true })).filter((x) => x.id === supplierId)];
+  const supplierOptions = suppliers.some((x) => x.id === supplierId) ? suppliers : [...suppliers, ...(await listSuppliers(s.ctx, { includeArchived: true, includeDeleted: true })).filter((x) => x.id === supplierId)];
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Nouvelle demande d'avoir"

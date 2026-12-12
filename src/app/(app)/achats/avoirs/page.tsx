@@ -22,7 +22,7 @@ export default async function CreditRequestsPage({ searchParams }: { searchParam
   const [rows, all, suppliers] = await Promise.all([
     listCreditRequests(s.ctx, scope.establishmentIds, { status: status || undefined, supplierId: supplierId || undefined }),
     listCreditRequests(s.ctx, scope.establishmentIds, { status: "ouvertes" }),
-    listSuppliers(s.ctx, { includeArchived: true }),
+    listSuppliers(s.ctx, { includeArchived: true, includeDeleted: true }),
   ]);
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const pending = pendingTotal(all);

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.354.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : en supprimer un ou plusieurs d'un coup",
+    highlights: [
+      { text: "Fournisseurs › « Sélectionner » : cochez un ou plusieurs fournisseurs (ou « Tout cocher »), puis « Supprimer ».", href: "/fournisseurs" },
+      { text: "Avant de supprimer, une fenêtre montre ce qui sera effacé : nombre de prix de la mercuriale, numéros client, commandes types, logos, planning de livraison." },
+      { text: "Les commandes, réceptions, factures et avoirs déjà passés restent (comptabilité et HACCP), avec le nom du fournisseur. Un fournisseur sans historique est effacé entièrement." },
+      { text: "Les produits restent dans vos fiches techniques et inventaires ; seul leur prix chez ce fournisseur disparaît. La suppression est définitive et notée dans le journal." },
+    ],
+  },
+  {
     version: "0.353.0",
     date: "2026-12-12",
     title: "Achats : les photos de tous vos produits en une fois",

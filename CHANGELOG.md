@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.354.0] — 12/12/2026 — Fournisseurs : suppression d'un ou plusieurs fournisseurs avec leurs données
+
+### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs la possibilité de supprimer un ou plusieurs fournisseurs avec les données en cochant »)
+- `/fournisseurs` (vue « Les fournisseurs », droit `purchases.manage`) : « Sélectionner » → cartes à cocher, « Tout cocher », barre du bas « Supprimer » (`supplier-select.tsx`). Fenêtre de confirmation avec les totaux (prix de mercuriale et leur historique, numéros client, commandes types, logos) et la liste par fournisseur ; bouton « Supprimer définitivement ».
+- `src/lib/services/supplier-deletion.ts` : `previewSupplierDeletion` (rien n'est changé) et `deleteSuppliers` (transaction, lignes verrouillées `FOR UPDATE`, filtrage `organization_id`, `requireEstablishment` sur chaque établissement : un fournisseur sert à toute la société, donc un responsable limité à certains établissements est refusé ; nombre de prix annoncé revérifié). Effacés : `supplier_offers` (+ `supplier_offer_prices`), `catalog_price_changes`, `supplier_customer_refs`, `order_templates`, `supplier_logos`, fournisseur par défaut des produits. Audit `supplier.delete` par fournisseur (compteurs avant, mode après).
+- Historique gardé (ADR-265) : un fournisseur qui a des factures, commandes, réceptions, avoirs, demandes de prix, commandes groupées, écritures de registre, immobilisations ou documents mail reste comme nom seul « Nom (supprimé le JJ/MM/AAAA) », archivé, `deleted_at` renseigné, coordonnées et planning vidés (SIRET et adresse gardés pour les pièces). Sans historique : ligne effacée. Le nom est libéré pour un nouveau fournisseur.
+- Migration `0194_suppression_fournisseurs` (`suppliers.deleted_at`). `listSuppliers` exclut les supprimés (option `includeDeleted` pour les filtres des avoirs) ; un fournisseur supprimé ne peut être ni modifié ni réactivé ; sa fiche l'indique.
+- Tests : `tests/integration/supplier-deletion.test.ts` (aperçu, isolation société et établissement, droits, confirmation, historique gardé, audit, nom libéré).
+
 ## [0.353.0] — 12/12/2026 — Achats : photos des produits en lot (ZIP)
 
 ### Ajouté (Jonas, 12/12/2026 : « chatgpt me fait les LOT d'image pour les produits tu pourra les mettre sur chaque produit tout seul ? »)
