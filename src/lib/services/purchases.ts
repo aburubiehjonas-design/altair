@@ -144,7 +144,7 @@ export async function setSupplierArchived(ctx: AccessContext, id: string, archiv
 }
 
 /**
- * Planning fournisseurs à cocher (v0.351) : coche ou décoche un jour de livraison, enregistré tout de suite. Le jour est
+ * Planning fournisseurs à cocher (v0.352) : coche ou décoche un jour de livraison, enregistré tout de suite. Le jour est
  * recalculé depuis la ligne verrouillée (deux clics rapides ne s'écrasent pas). Sert ensuite partout : dates livrables de
  * Commander, fiche fournisseur, « qui commander aujourd'hui », commandes récurrentes.
  */

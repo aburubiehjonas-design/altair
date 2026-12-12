@@ -191,7 +191,7 @@ export function orderForDeliveryLabel(r: SupplierRhythm): string | null {
   return orderForDeliveryPairs(r).map((p) => `${WEEKDAYS[p.order - 1]!.short.toLowerCase()}. pour ${WEEKDAYS[p.delivery - 1]!.short.toLowerCase()}.`).join(" · ");
 }
 
-/* ───────── Planning à cocher (v0.351, demande du porteur du 12/12/2026) ───────── */
+/* ───────── Planning à cocher (v0.352, demande du porteur du 12/12/2026) ───────── */
 
 export class DeliveryDaysError extends Error {}
 

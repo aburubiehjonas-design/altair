@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.351.0",
+    version: "0.352.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : cochez les jours de livraison",
     highlights: [
