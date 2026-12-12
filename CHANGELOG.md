@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.380.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
+## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
 - `PlanningStatsDock` : plus de hauteur maximale avec défilement vertical ; lignes resserrées (`RowHead` compact : libellé court et case d'objectif sur la même ligne, valeur dessous ; « / max » sur la même ligne que la valeur), cases plus basses. Libellés : « Ventes HT », « Heures », « Productivité », « Coût des shifts », « % des ventes ».
