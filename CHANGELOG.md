@@ -6,6 +6,7 @@
 - `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
 - « Modules de votre compte » : tuiles à cocher (icône, Affiché/Masqué, rond coché à la couleur du module, case native gardée pour le clavier et les lecteurs d'écran), bouton principal « Enregistrer les modules », mention Finance et pilotage avec cadenas.
 - Aucun changement de droits ni de données. Pas de migration.
+
 ## [0.367.0] — 12/12/2026 — Images des catégories
 
 ### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
