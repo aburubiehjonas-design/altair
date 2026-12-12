@@ -9,7 +9,7 @@ const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: Calend
 export type ChooserSummary = { companyName: string; establishmentName: string | null; address: string | null; filled: string[] };
 
 /**
- * Première connexion d'un restaurant inscrit (v0.347, demande du porteur du 12/12/2026) : les modules ne se choisissent plus à
+ * Première connexion d'un restaurant inscrit (v0.348, demande du porteur du 12/12/2026) : les modules ne se choisissent plus à
  * l'inscription mais ici. Rien n'est coché d'avance ; un, plusieurs ou tous. Modifiable ensuite depuis l'accueil.
  */
 export function ModuleChooser({ firstName, summary }: { firstName: string; summary: ChooserSummary }) {

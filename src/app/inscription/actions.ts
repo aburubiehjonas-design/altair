@@ -14,7 +14,7 @@ const FIELDS = ["companyName", "establishmentName", "city", "firstName", "lastNa
 
 /**
  * Inscription (v0.201) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
- * Aucun e-mail de confirmation. v0.347 : fiche remplie depuis le SIRET ; les modules se choisissent à la première connexion.
+ * Aucun e-mail de confirmation. v0.348 : fiche remplie depuis le SIRET ; les modules se choisissent à la première connexion.
  */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
   const input: Record<string, unknown> = Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "").slice(0, 1000)]));

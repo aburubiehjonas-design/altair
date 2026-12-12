@@ -27,7 +27,7 @@ export async function setModulePacks(ctx: AccessContext, packs: readonly string[
 }
 
 /**
- * Résumé montré sur l'écran de choix des modules (v0.347) : la société et le premier établissement enregistrés à l'inscription,
+ * Résumé montré sur l'écran de choix des modules (v0.348) : la société et le premier établissement enregistrés à l'inscription,
  * et ce qui a été rempli (depuis le SIRET ou à la main). Lecture seule, organisation courante uniquement.
  */
 export async function chooserSummary(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ companyName: string; establishmentName: string | null; address: string | null; filled: string[] }> {
