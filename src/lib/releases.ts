@@ -25,6 +25,8 @@ export const RELEASES = [
       { text: "Ces jours servent ensuite partout : dates de livraison proposées dans Commander, fiche du fournisseur et rappel « qui commander aujourd'hui ». La mention « Cde » indique le jour où passer commande." },
     ],
     fixes: ["L'en-tête du tableau du planning (Fournisseur, Commande, Franco, jours de la semaine) s'affiche de nouveau."],
+  },
+  {
     version: "0.350.0",
     date: "2026-12-12",
     title: "HACCP : la réception de marchandises en 2 étapes, en 30 secondes",
