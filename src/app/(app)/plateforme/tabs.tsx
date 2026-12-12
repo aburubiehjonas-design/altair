@@ -2,12 +2,12 @@ import Link from "next/link";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 
 type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe"
-  | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis";
+  | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis" | "groupes";
 type Group = "clients" | "haccp" | "rh" | "achats" | "marketing" | "site" | "equipe";
 
 /** Pages de chaque groupe : [onglet, lien, libellé, réservé au super-administrateur]. */
 const GROUPS: { key: Group; label: string; pages: [Tab, string, string, boolean?][] }[] = [
-  { key: "clients", label: "Clients", pages: [["clients", "/plateforme", "Clients"]] },
+  { key: "clients", label: "Clients", pages: [["clients", "/plateforme", "Clients"], ["groupes", "/plateforme/groupes", "Groupes d'établissements", true]] },
   { key: "haccp", label: "HACCP", pages: [["haccp", "/plateforme/haccp", "Vue d'ensemble"], ["releves", "/plateforme/haccp/releves", "Relevés"], ["actions", "/plateforme/haccp/actions", "Actions correctives"]] },
   { key: "rh", label: "RH & Planning", pages: [["plannings", "/plateforme/plannings", "Plannings"], ["salaries", "/plateforme/salaries", "Salariés"], ["pointages", "/plateforme/pointages", "Pointages"], ["contrats", "/plateforme/contrats", "Contrats"]] },
   { key: "achats", label: "Achats", pages: [["commandes", "/plateforme/commandes", "Commandes"], ["avoirs", "/plateforme/avoirs", "Avoirs"], ["fiches", "/plateforme/fiches", "Fiches techniques"], ["inventaires", "/plateforme/inventaires", "Inventaires"], ...(BASE_ACHATS_ACTIVE ? [["achats", "/plateforme/achats", "Base Achats"] as [Tab, string, string]] : [])] },

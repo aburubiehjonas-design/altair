@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.343.0",
+    date: "2026-12-12",
+    title: "Groupes d'établissements et transfert de salarié",
+    highlights: [
+      { text: "L'administrateur ALTAIR réunit des établissements, même de comptes différents, dans un groupe et lui donne un ou plusieurs gérants : un seul identifiant ouvre tous les restaurants du groupe, en Directeur." },
+      { text: "Fiche salarié › Effectifs : « Transférer » vers un autre établissement du même groupe. Même société : il change d'établissement. Autre société : sa fiche et son contrat sont recopiés chez le nouvel employeur et le contrat d'ici se termine la veille.", href: "/equipe" },
+    ],
+  },
+  {
     version: "0.342.0",
     date: "2026-12-12",
     title: "ALTAIR passe sur altair.paris",

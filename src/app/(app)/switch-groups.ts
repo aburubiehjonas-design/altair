@@ -3,6 +3,7 @@ import type { SwitchGroup } from "@/components/shell/org-switcher";
 import { withoutTenant } from "@/lib/db/tenant";
 import { listUserOrganizations } from "@/lib/services/access";
 import { listSwitchTargets } from "@/lib/services/platform-admin";
+import { managedGroupNames } from "@/lib/services/establishment-groups";
 
 type Org = { id: string; name: string; isDemo?: boolean };
 const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.name}${o.isDemo ? " (démo)" : ""}` }));
@@ -13,7 +14,11 @@ const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.n
  */
 export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformTeam: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {
   const teamId = s.assistance?.adminId ?? (s.user.platformTeam ? s.user.id : null);
-  if (!teamId) return [{ label: null, options: own(s.orgs) }];
+  if (!teamId) {
+    // Gérant d'un groupe d'établissements (v0.343) : le nom du groupe au-dessus de ses restaurants.
+    const names = s.orgs.length > 1 ? await managedGroupNames(s.user.id).catch(() => []) : [];
+    return [{ label: names.length ? names.join(" · ") : null, options: own(s.orgs) }];
+  }
   // Sans isolation (ADR-180) : liste des clients de la plateforme et sociétés de l'administrateur pendant l'assistance.
   const [targets, mine] = await Promise.all([
     listSwitchTargets(teamId).catch(() => []),
