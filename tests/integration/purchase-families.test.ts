@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FamilySettingsError, listFamilySettings, readFamilyImage, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
+import { FamilySettingsError, createFamily, deleteFamily, listFamilySettings, listProductFamilies, readFamilyImage, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
 import { orderFamilies } from "@/lib/purchasing/family-settings";
+import { familyKey } from "@/lib/purchasing/product-images";
+import { productVocabulary, setProductFamily } from "@/lib/services/products";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -67,5 +69,43 @@ describe("catégories des produits par restaurant (v0.356)", () => {
     await expect(readFamilyImage(B.ctx, s.id)).rejects.toBeInstanceOf(FamilySettingsError);
     await setFamilyIcon(A.ctx, { family: "Boissons", icon: "" });
     expect((await listFamilySettings(A.ctx))["boissons"]).toMatchObject({ icon: null, imageVersion: null });
+  });
+
+  it("ajoute une catégorie vide, puis y range un produit (v0.366)", async () => {
+    const r = await createFamily(A.ctx, { name: "  épicerie fine " });
+    expect(r.family).toBe("Épicerie fine");
+    expect((await listProductFamilies(A.ctx)).find((f) => f.family === "Épicerie fine")).toEqual({ family: "Épicerie fine", count: 0 });
+    expect((await listProductFamilies(B.ctx)).some((f) => f.family === "Épicerie fine")).toBe(false);
+    await expect(createFamily(A.ctx, { name: "epicerie fine" })).rejects.toThrow(/existe déjà/);
+    await expect(createFamily(A.ctx, { name: "Boissons" })).rejects.toThrow(/existe déjà/);
+    await expect(createFamily(A.ctx, { name: "Autres" })).rejects.toBeInstanceOf(FamilySettingsError);
+    await expect(createFamily({ ...A.ctx, role: "viewer" }, { name: "Truc" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect((await productVocabulary(A.ctx)).families).toContain("Épicerie fine");
+    await setFamilyIcon(A.ctx, { family: "Épicerie fine", icon: "ice" });
+    const [beurre] = await db.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, A.org.id), eq(schema.purchaseItems.name, "Beurre")));
+    expect(await setProductFamily(A.ctx, beurre!.id, "Epicerie fine")).toBe("Épicerie fine");
+  });
+
+  it("supprimer une catégorie déplace ses produits dans celle choisie, sans en perdre (v0.366)", async () => {
+    await expect(deleteFamily(A.ctx, { family: "Salaisons", to: "" })).rejects.toThrow(/Choisissez/);
+    await expect(deleteFamily(A.ctx, { family: "Salaisons", to: "salaisons" })).rejects.toThrow(/autre catégorie/);
+    await expect(deleteFamily(A.ctx, { family: "Salaisons", to: "Inconnue" })).rejects.toBeInstanceOf(FamilySettingsError);
+    await expect(deleteFamily(B.ctx, { family: "Salaisons", to: "Boissons" })).rejects.toBeInstanceOf(FamilySettingsError);
+    const r = await deleteFamily(A.ctx, { family: "Salaisons", to: "Épicerie fine" });
+    expect(r).toEqual({ family: "Salaisons", to: "Épicerie fine", products: 2 });
+    const f = await familiesOf(A.org.id);
+    expect([f["Jambon"], f["Saucisson"], f["Beurre"]]).toEqual(["Épicerie fine", "Épicerie fine", "Épicerie fine"]);
+    expect((await listProductFamilies(A.ctx)).some((x) => x.family === "Salaisons")).toBe(false);
+    // Vers « Autres » : les produits n'ont plus de catégorie, ils restent là.
+    const r2 = await deleteFamily(A.ctx, { family: "Épicerie fine", to: "Autres" });
+    expect(r2.products).toBe(3);
+    expect((await familiesOf(A.org.id))["Jambon"]).toBeNull();
+    expect(Object.keys(await familiesOf(A.org.id))).toHaveLength(6);
+    expect((await listFamilySettings(A.ctx))[familyKey("Épicerie fine")]).toBeUndefined();
+    // Une catégorie vide se supprime sans rien déplacer.
+    await createFamily(A.ctx, { name: "Vide" });
+    expect((await deleteFamily(A.ctx, { family: "Vide", to: "Autres" })).products).toBe(0);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "purchase_family.delete")));
+    expect(audit).toHaveLength(3);
   });
 });
