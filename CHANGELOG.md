@@ -6,7 +6,18 @@
 - Mercuriales : bouton « Exporter » (`src/components/purchasing/mercuriale-export.tsx`), panneau Quoi (tout / un fournisseur / une catégorie) × Détail (toutes les références / meilleur prix par produit) × Format (Excel / CSV / PDF), prérempli avec les filtres de la page (fournisseur, catégorie, onglet, recherche).
 - Route `GET /achats/mercuriales/export` (`purchases.view`) : offres du compte seulement (`listAllOffers`, filtre organisation), fournisseur d'un autre compte → 404, téléchargement inscrit au journal des fichiers générés (`data_export`).
 - `src/lib/purchasing/mercuriale-export.ts` : tableau pur (décimaux en chaînes, jamais de flottant ; prix comparé absent → « Donnée manquante »), mercuriale d'un fournisseur sans colonne Fournisseur (nom dans le titre), meilleur prix = offre visible la moins chère comme l'onglet Produits ; PDF A4 paysage aux couleurs du logo, paginé. Excel via `xlsxDoc` (prix en euros, filtres), CSV via `csvTable` (anti-injection de formules).
-- Version provisoire (0.350 = PR #370 réception HACCP), sans migration. Tests : `tests/unit/mercuriale-export.test.ts`.
+- Sans migration. Tests : `tests/unit/mercuriale-export.test.ts`.
+
+## [0.350.0] — 12/12/2026 — HACCP : réception de marchandises simplifiée en 2 étapes
+
+### Modifié (Jonas, 12/12/2026 : cahier « Refonte et simplification de la réception de marchandises », captures de l'appli HACCP actuelle et de son outil de référence)
+- `/haccp/receptions/nouvelle` (`reception-form.tsx` réécrit) : étape 1 = n° de BL + bouton photo (`capture="environment"`, aperçu), fournisseur (« Ajouter » / « Modifier »), tuiles Frais / Surgelé / Sec / Autres (choix multiple), Conforme / Non conforme, commentaire ; problème + action corrective + décision affichés seulement si non conforme. Étape 2 = une température par catégorie (boutons − / + par 0,5 °C, signe ±, décimales), contrôles complémentaires facultatifs (Frais, Surgelé, Poisson, Viande hachée), case « Ma réception est terminée » obligatoire, Valider.
+- Retirés du parcours : produit obligatoire (« Produit obligatoire »), saisie produit par produit, DLC/DDM, n° de lot, liste réglementaire de 10 catégories, propreté du camion, cases emballage/étiquetage, action corrective systématique. Les contrôles d'avant v0.350 restent lisibles tels quels.
+- `receptionSchema` : `goods`, `declaredConform`, `problem`, `temperatures` (frais, surgele, autres), `replacesId` + `correctionReason` ; `lines` facultatif (label facultatif, nommé d'après la catégorie). Frais/surgelé cochés = température obligatoire ; non conforme déclaré = problème obligatoire ; non-conformité = action corrective + décision ≠ acceptée (inchangé). Nouvelles catégories `frais_global` (4 °C, référence) et `autres` (sans seuil) dans `rules.ts`, `RECEPTION_GOODS`.
+- Correction historisée : « Corriger cette réception » (droit `haccp.record`, motif obligatoire) crée la nouvelle version (`replaces_id`, même heure de réception, photo copiée si aucune nouvelle) et annule l'originale « Corrigé : motif » dans la même transaction, journal `reception_control.correct`.
+- Fournisseur ajouté depuis la réception : avec `purchases.manage`, fiche créée ou retrouvée par son nom (`findOrCreateSupplierByName`) ; sinon nom gardé sur le contrôle et proposé aux réceptions suivantes (`receptionChoices().otherSuppliers`).
+- Historique, fiche, export CSV et dossier PDF du contrôleur : catégories livrées, état déclaré, problème, photo du BL, lien vers la version d'origine / corrigée ; une réception sans température garde sa ligne dans l'export.
+- Migration `0193_reception_simplifiee` (colonnes `goods`, `declared_conform`, `problem`, `replaces_id` sur `reception_controls`). Tests : `tests/integration/reception-simplifiee.test.ts` (frais, surgelé, sec, autres, mixte, conforme, non conforme, correction, isolation).
 
 ## [0.349.0] — 12/12/2026 — Site public : en-tête et titre d'accueil à la bonne taille
 

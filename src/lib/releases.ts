@@ -26,6 +26,19 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.350.0",
+    date: "2026-12-12",
+    title: "HACCP : la réception de marchandises en 2 étapes, en 30 secondes",
+    highlights: [
+      { text: "Étape 1 : numéro du bon de livraison, photo du bon (l'appareil photo s'ouvre directement), fournisseur, catégories livrées (Frais, Surgelé, Sec, Autres) et état de la livraison (Conforme ou Non conforme).", href: "/haccp/receptions/nouvelle" },
+      { text: "Étape 2 : une seule température par catégorie cochée (frais 4 °C maximum, surgelés −18 °C), avec de gros boutons + et −. Rien à saisir pour le sec. Puis « Ma réception est terminée » et Valider." },
+      { text: "Plus besoin de saisir chaque produit, ni DLC, ni numéro de lot, ni la propreté du camion : la traçabilité produit par produit reste dans Traçabilité. Le message « Produit obligatoire » a disparu." },
+      { text: "Un contrôle de température supplémentaire reste possible (frais, surgelé, poisson, viande hachée) quand votre plan de maîtrise sanitaire le demande." },
+      { text: "Non conforme : le problème, l'action corrective et la décision (accepter avec réserves ou refuser) ne sont demandés que dans ce cas." },
+      { text: "« Ajouter » un fournisseur directement depuis la réception. « Corriger cette réception » garde la version d'origine dans l'historique, avec le motif : aucune modification silencieuse." },
+    ],
+  },
+  {
     version: "0.349.0",
     date: "2026-12-12",
     title: "Site public : tout tient à l'écran",
