@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PRODUCT_ICONS, isPhotoWord, photoQuery, productIcon, productImage, productPhotoWord } from "@/lib/purchasing/product-images";
+import { CATEGORY_IMAGE_ICONS, PRODUCT_ICONS, familyIcon, familyIconName, familyKey, iconSrc, isPhotoWord, photoQuery, productIcon, productImage, productPhotoWord } from "@/lib/purchasing/product-images";
 
 describe("image automatique des produits", () => {
   it.each([
@@ -136,5 +136,25 @@ describe("fiche devinée pour un produit de mercuriale", async () => {
     expect(unitFromText("Lt")).toBe("L");
     expect(unitFromText("KG")).toBe("kg");
     expect(unitFromText("???")).toBeNull();
+  });
+});
+
+describe("images de catégorie fournies par le porteur (v0.367)", () => {
+  it("chaque image existe et est proposée au choix", async () => {
+    const { FAMILY_ICON_CHOICES } = await import("@/lib/purchasing/family-icons");
+    expect(CATEGORY_IMAGE_ICONS).toHaveLength(11);
+    for (const icon of CATEGORY_IMAGE_ICONS) {
+      expect(existsSync(join(process.cwd(), "public", iconSrc(icon))), icon).toBe(true);
+      expect(FAMILY_ICON_CHOICES).toContain(icon);
+    }
+  });
+  it("s'applique d'office aux catégories du même nom (accents, casse, noms proches), avant le choix commun", () => {
+    expect(familyIcon("Boissons")).toBe("/produits/categories/boissons.webp");
+    expect(familyIcon("CREMERIE")).toBe("/produits/categories/cremerie.webp");
+    expect(familyIcon("Produits laitiers")).toBe("/produits/categories/cremerie.webp");
+    expect(familyIcon("Desserts")).toBe("/produits/categories/desserts.webp");
+    expect(familyIconName("Fruits et légumes", { [familyKey("Fruits et légumes")]: "tomato" })).toBe("categorie-fruits-et-legumes");
+    expect(familyIcon("Épicerie fine")).toMatch(/\.svg$/);
+    expect(iconSrc("tomato")).toBe("/produits/tomato.svg");
   });
 });

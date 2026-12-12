@@ -8,6 +8,22 @@
 - Les fournisseurs déjà enregistrés en « Boissons » à la place de « Poissons » ne sont pas changés automatiquement (impossible de distinguer une vraie famille Boissons) : « Changer de famille » permet de les corriger.
 - Tests : `tests/unit/families.test.ts`, `tests/unit/supplier-families.test.ts`. Pas de migration.
 
+## [0.367.0] — 12/12/2026 — Images des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
+- `public/produits/categories/*.webp` : les 11 images du porteur réduites à 256 × 256 (8 à 20 Ko chacune). Originaux dans le dossier du projet (`achats/images-categories-jonas/`).
+- `categoryImageIcon` / `CATEGORY_IMAGE_ICONS` / `iconSrc` (`src/lib/purchasing/product-images.ts`) : nom d'icône `categorie-<fichier>` ; une famille de ce nom ou d'un nom proche (liste d'alias : Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…) reçoit l'image d'office, avant l'icône commune choisie par l'administration (v0.308) ; le choix propre au restaurant (v0.356) passe toujours avant.
+- Choix d'icône (`IconPicker`, `FAMILY_ICON_CHOICES`) : les 11 images en tête ; `ProductThumb` les affiche en photo (plein cadre).
+- Tests : `tests/unit/product-images.test.ts`, `tests/unit/family-settings.test.ts`, `tests/integration/platform-family-icons.test.ts`. Pas de migration.
+
+## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)
+- Mercuriales › Catégories : champ « Nouvelle catégorie » + « Ajouter » (`createFamily`) : la catégorie existe par sa seule ligne `purchase_families`, placée après les catégories rangées (avant « Autres ») ; doublon (même clé, casse, accents, pluriel) ou nom « Autres » refusés.
+- Corbeille par catégorie (`deleteFamily`) : on choisit la catégorie qui reçoit ses produits (une autre, ou « Autres » = sans catégorie) ; tous ses produits, archivés compris, y passent dans une transaction, puis son réglage (ordre, icône, image) est effacé. Catégorie vide : suppression directe. Journal `purchase_family.create` / `purchase_family.delete`.
+- Une catégorie vide apparaît dans l'écran Catégories (0 produit) et dans le choix de famille des fiches produit (`productVocabulary`, `orgFamily`) ; elle s'affiche dans Commander et Mercuriales dès qu'un produit y est rangé. Renommer, icône, image et ordre fonctionnent aussi sur une catégorie vide.
+- Test : `tests/integration/purchase-families.test.ts`. Pas de migration.
+
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 
 ### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)
