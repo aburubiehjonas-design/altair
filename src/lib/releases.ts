@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.366.0",
+    date: "2026-12-12",
+    title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
+    highlights: [
+      { text: "Sur ordinateur, le bouton du bas de la colonne de gauche est retiré : la déconnexion reste en haut à droite. Sur téléphone et tablette, il reste en bas du menu de chaque application." },
+    ],
+  },
+  {
     version: "0.365.0",
     date: "2026-12-12",
     title: "Applications plus simples sur téléphone",
