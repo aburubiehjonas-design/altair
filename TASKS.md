@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.375).
 - [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
