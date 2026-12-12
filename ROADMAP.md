@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.369)** : Planning, objectifs de la semaine tapés directement dans le panneau du bas (ventes, heures max, productivité min, coût max en €, masse salariale max en %).
 **12/12/2026 (v0.367)** : Achats, 11 images de catégorie ALTAIR appliquées automatiquement aux catégories du même nom et proposées au choix.
 **12/12/2026 (v0.366)** : Achats, ajouter une catégorie de produits ou en supprimer une en déplaçant ses produits vers la catégorie choisie.
 **12/12/2026 (v0.365)** : applications sur téléphone plus simples (barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes).
