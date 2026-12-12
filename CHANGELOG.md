@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
+
+### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
+- `PlanningStatsDock` : plus de hauteur maximale avec défilement vertical ; lignes resserrées (`RowHead` compact : libellé court et case d'objectif sur la même ligne, valeur dessous ; « / max » sur la même ligne que la valeur), cases plus basses. Libellés : « Ventes HT », « Heures », « Productivité », « Coût des shifts », « % des ventes ».
+- Étape e2e du panneau mise à jour. Pas de migration.
+
 ## [0.381.0] — 12/12/2026 — Application Commande sans cloche
 
 ### Modifié (Jonas, 12/12/2026 : « dans application commande enlever notification en haut à droite », capture de l'app COMMANDE)
@@ -27,6 +33,7 @@
 - `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
 - Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
 - Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+
 ## [0.378.0] — 12/12/2026 — Affichage : galerie par usage, affiches de tous les jours, QR code et logo
 
 ### Ajouté (Jonas, 12/12/2026 : « améliore le visuel … et ajoute d'autres choses que les restaurants ont vraiment besoin sans superflu », « pareil dans Affichage »)

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.382.0",
+    date: "2026-12-12",
+    title: "Planning : heures et coûts d'un seul coup d'œil",
+    highlights: [
+      { text: "Le panneau du bas du planning est plus compact : ventes, heures, productivité, coût et % tiennent ensemble à l'écran, sans faire défiler avec la souris.", href: "/planning" },
+      { text: "Les cases d'objectifs sont à côté du nom de chaque ligne." },
+    ],
+  },
+  {
     version: "0.381.0",
     date: "2026-12-12",
     title: "Application Commande sans cloche",

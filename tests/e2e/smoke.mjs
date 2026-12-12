@@ -3332,7 +3332,7 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   const strip = g.page.locator("[data-stats-dock]");
   await strip.waitFor();
   await g.page.locator("[data-planning-grid]").waitFor();
-  await strip.getByText("Coût estimé des shifts").waitFor();
+  await strip.getByText("Coût des shifts").waitFor();
   const first = strip.locator("input[data-budget-input]").first();
   await first.fill("1234");
   await first.press("Enter");

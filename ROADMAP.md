@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
 **12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.
 **12/12/2026 (v0.378)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.

@@ -130,7 +130,7 @@ export function PlanningStatsDock(p: DockProps) {
 
       {state === "ouvert" && (
         <>
-          <div ref={body} className="max-h-[42vh] overflow-auto">
+          <div ref={body} className="overflow-x-auto">
             <table className="w-full min-w-[1080px] table-fixed border-collapse text-[12px]" data-stats-table>
               <thead>
                 <tr className="border-b border-border/60 text-[11px] text-muted">
@@ -142,11 +142,10 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
               </thead>
-              <tbody className="[&_td]:border-l [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-center [&_tr]:border-b [&_tr]:border-border/60">
+              <tbody className="[&_td]:border-l [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-1 [&_td]:text-center [&_tr]:border-b [&_tr]:border-border/60">
                 <tr data-row="ventes">
-                  <RowHead label={`${reel ? "Ventes réelles (HT)" : "Ventes budgétées (HT)"}${per}`}>
+                  <RowHead label={`${reel ? "Ventes réelles HT" : "Ventes HT"}${per}`} goal={!monthly && goal("weekSalesHt", "obj.", "€", p.objectives.weekSales, "35000")}>
                     <Flash v={w.budget?.value ?? ""}>{w.budget ? eur(w.budget.value) : <Missing />}</Flash>
-                    {!monthly && goal("weekSalesHt", "Objectif", "€", p.objectives.weekSales, "35000")}
                   </RowHead>
                   {s.days.map((d) => (
                     <td key={d.date} className={cn(d.future && "text-muted/70")}>
@@ -155,10 +154,9 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="heures">
-                  <RowHead label={`${reel ? "Heures travaillées" : "Heures planifiées"}${per}`}>
+                  <RowHead label={`${reel ? "Heures travaillées" : "Heures"}`} goal={goal(monthly ? "maxMonthlyHours" : "maxWeeklyHours", "max", "h", maxH, monthly ? "480" : "120")}>
                     <Flash v={String(w.plannedMinutes)} className={tone(hoursOk(w))}>{fmtHours(w.plannedMinutes)}</Flash>
-                    {goal(monthly ? "maxMonthlyHours" : "maxWeeklyHours", "Max", "h", maxH, monthly ? "480" : "120")}
-                    {w.maxMinutes !== null && <Sub title={maxH ? `Objectif : ${num(maxH)} h max sur ${monthly ? "le mois" : "la semaine"} (ou ventes ÷ productivité minimale, le plus petit)` : "Ventes ÷ productivité minimale"}>/ {fmtHours(w.maxMinutes)} max</Sub>}
+                    {w.maxMinutes !== null && <Sub inline title={maxH ? `Objectif : ${num(maxH)} h max sur ${monthly ? "le mois" : "la semaine"} (ou ventes ÷ productivité minimale, le plus petit)` : "Ventes ÷ productivité minimale"}>/ {fmtHours(w.maxMinutes)} max</Sub>}
                     {w.extraMinutes > 0 && <Pill>{fmtHours(w.extraMinutes)} supp.</Pill>}
                   </RowHead>
                   {s.days.map((d) => (
@@ -171,18 +169,18 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="productivite">
-                  <RowHead label={`${reel ? "Productivité réelle" : "Productivité"}${per}`}>
+                  <RowHead label={`${reel ? "Productivité réelle" : "Productivité"}`} goal={goal("minProductivityHt", "min", "€/h", p.objectives.minProductivity, "60")}>
                     <Flash v={w.productivity ?? ""} className={tone(prodOk(w))}>{w.productivity ? `${num(w.productivity)} €/h` : "—"}</Flash>
-                    {edit ? goal("minProductivityHt", "Min", "€/h", p.objectives.minProductivity, "60") : p.objectives.minProductivity && <Sub>/ {num(p.objectives.minProductivity)} €/h min.</Sub>}
+                    {!edit && p.objectives.minProductivity && <Sub inline>/ {num(p.objectives.minProductivity)} €/h min.</Sub>}
                   </RowHead>
                   {s.days.map((d) => (
                     <td key={d.date}><Flash v={d.productivity ?? ""} className={cn("font-medium", tone(prodOk(d)))}>{!d.future && d.productivity ? `${num(d.productivity)} €/h` : "—"}</Flash></td>
                   ))}
                 </tr>
                 <tr data-row="cout">
-                  <RowHead label={`Coût estimé des shifts${per}`}>
+                  <RowHead label={"Coût des shifts"} goal={goal(monthly ? "maxMonthlyCost" : "maxWeeklyCost", "max", "€", maxC, monthly ? "36000" : "9000")}>
                     <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>{w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}</Flash>
-                    {edit ? goal(monthly ? "maxMonthlyCost" : "maxWeeklyCost", "Max", "€", maxC, monthly ? "36000" : "9000") : maxC && <Sub>/ {eur(maxC)} max</Sub>}
+                    {!edit && maxC && <Sub inline>/ {eur(maxC)} max</Sub>}
                     {w.extraCost && <Pill>{eur(w.extraCost)} supp.</Pill>}
                   </RowHead>
                   {s.days.map((d) => (
@@ -196,9 +194,9 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="pourcentage">
-                  <RowHead label={`Coût en % des ventes${per}`}>
+                  <RowHead label={"% des ventes"} goal={goal("maxCostPct", "max", "%", p.objectives.maxCostPct, "25")}>
                     <Flash v={w.costPct ?? ""} className={tone(pctOk(w))}>{w.costPct ? `${num(w.costPct)} %` : "—"}</Flash>
-                    {edit ? goal("maxCostPct", "Max", "%", p.objectives.maxCostPct, "25") : p.objectives.maxCostPct && <Sub>/ {num(p.objectives.maxCostPct)} % max</Sub>}
+                    {!edit && p.objectives.maxCostPct && <Sub inline>/ {num(p.objectives.maxCostPct)} % max</Sub>}
                   </RowHead>
                   {s.days.map((d) => (
                     <td key={d.date}><Flash v={d.costPct ?? ""} className={cn("font-medium", tone(pctOk(d)))}>{!d.future && d.costPct ? `${num(d.costPct)} %` : "—"}</Flash></td>
@@ -220,15 +218,16 @@ export function PlanningStatsDock(p: DockProps) {
   );
 }
 
-function RowHead({ label, children }: { label: string; children: ReactNode }) {
+/** En-tête de ligne compact (v0.379) : libellé et case d'objectif sur la même ligne, valeur dessous, tout le panneau sans défilement. */
+function RowHead({ label, goal, children }: { label: string; goal?: ReactNode; children: ReactNode }) {
   return (
-    <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
-      <span className="block text-[11px] text-muted">{label}</span>
-      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[14px] font-bold">{children}</span>
+    <th scope="row" className="px-3 py-1 text-left align-middle font-normal">
+      <span className="flex items-center justify-between gap-1.5"><span className="truncate text-[11px] text-muted" title={label}>{label}</span>{goal}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5 text-[14px] font-bold leading-tight">{children}</span>
     </th>
   );
 }
-const Sub = ({ children, title }: { children: ReactNode; title?: string }) => <span title={title} className="block text-[11px] font-normal text-muted underline decoration-dotted underline-offset-2">{children}</span>;
+const Sub = ({ children, title, inline }: { children: ReactNode; title?: string; inline?: boolean }) => <span title={title} className={cn(inline ? "inline" : "block", "text-[11px] font-normal text-muted underline decoration-dotted underline-offset-2")}>{children}</span>;
 const Pill = ({ children }: { children: ReactNode }) => <span className="rounded-full bg-danger/10 px-2 py-px text-[11px] font-semibold text-danger">{children}</span>;
 const Missing = () => <span className="text-[11px] font-normal text-muted">Donnée manquante</span>;
 
@@ -281,7 +280,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
       <span className="sr-only">Ventes budgétées du {date}</span>
       <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
         inputMode="decimal" placeholder={auto || "Donnée manquante"} disabled={pending} data-budget-input={date}
-        className={cn("num h-8 w-full rounded-[10px] border border-border bg-surface pl-2 pr-6 text-center text-[12px] text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+        className={cn("num h-7 w-full rounded-[8px] border border-border bg-surface pl-2 pr-6 text-center text-[12px] text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
       <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted">€</span>
       {err && <span className="mt-0.5 block text-[10px] text-danger" role="alert">{err}</span>}
     </label>
@@ -324,14 +323,14 @@ function GoalInput({ establishmentId, monday, weekNumber, field, label, suffix, 
   };
   const title = field === "weekSalesHt" ? `Ventes prévues de la semaine ${weekNumber}, réparties sur les jours sans montant saisi` : `Objectif en vigueur à partir de la semaine ${weekNumber} (les semaines passées gardent le leur)`;
   return (
-    <span className="basis-full text-[11px] font-normal text-muted" title={title}>
-      <label className="flex items-center gap-1.5">
-        <span className="w-12 shrink-0">{label}</span>
+    <span className="shrink-0 text-[10px] font-normal text-muted" title={title}>
+      <label className="flex items-center gap-1">
+        <span>{label}</span>
         <span className="relative">
           <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
             inputMode="decimal" placeholder={example} disabled={pending} data-goal={field} aria-label={`${label} (${suffix})`}
-            className={cn("num h-7 w-28 rounded-[8px] border border-border bg-surface pl-2 pr-9 text-[12px] font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
-          <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px]">{suffix}</span>
+            className={cn("num h-6 w-[84px] rounded-[6px] border border-border bg-surface pl-1.5 pr-7 text-[11px] font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px]">{suffix}</span>
         </span>
       </label>
       {err && <span className="mt-0.5 block text-[10px] text-danger" role="alert">{err}</span>}
