@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.354.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : la fiche se remplit toute seule",
+    highlights: [
+      { text: "En ajoutant ou en modifiant un fournisseur, tapez son SIRET : nom, TVA et adresse se remplissent depuis l'annuaire des entreprises.", href: "/fournisseurs?nouveau=1#nouveau" },
+      { text: "Le champ Adresse propose les adresses au fil de la frappe, comme sur la fiche salarié ; le code postal et la ville suivent." },
+      { text: "Ce que vous avez déjà saisi n'est jamais écrasé : ALTAIR vous montre l'ancienne et la nouvelle valeur, vous choisissez « Remplacer » ou « Garder ma saisie »." },
+    ],
+  },
+  {
     version: "0.353.0",
     date: "2026-12-12",
     title: "Achats : les photos de tous vos produits en une fois",
