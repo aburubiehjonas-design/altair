@@ -8,6 +8,67 @@
 - Secours : 10 codes à usage unique ; « Changer de téléphone » (désactiver puis rescanner, le code redevient aussitôt obligatoire).
 - Migration `0200_double_auth_admin` : remet à zéro un éventuel ancien secret des seuls administrateurs de la plateforme (activé avant v0.191), pour éviter un blocage au premier déploiement.
 - Tests : `tests/integration/admin-mfa.test.ts`, `require-mfa.test.ts` ajusté.
+## [0.379.0] — 12/12/2026 — Ma carte : carte en ligne (QR code), plats épuisés du jour, mentions obligatoires, nouveau visuel
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel de Ma carte et ajoute d'autres choses que les restaurants ont vraiment besoin, sans superflu »)
+- Carte en ligne : colonnes `menu_cards.public_token` (index unique) et `menu_cards.sold_out` (migration `0199_carte_en_ligne`, numéro provisoire). `setMenuCardOnline` (jeton aléatoire de 24 caractères ; retirer puis remettre en ligne = nouveau jeton), audit `menu_card.online` / `menu_card.offline`. Page publique `/carte/[jeton]` (noindex) : pages du PDF final (textes modifiés compris) rendues en JPEG par `renderPdfPages` (`pdf-read.ts`), gardées en mémoire tant que la carte ne change pas (`publicMenuCardPage`), bouton « Allergènes » si la page publique des allergènes de l'établissement est ouverte. Carte retirée ou archivée : plus rien n'est servi.
+- Planche A4 de 4 chevalets A6 à découper (`src/lib/carte/qr-sheet.ts`, route `/ma-carte/[id]/qr`) : nom, « Notre carte », QR code vectoriel, rappel allergènes et « carte imprimée disponible sur demande » (le QR code ne peut pas être le seul accès, DGCCRF).
+- Plats épuisés du jour (`src/lib/carte/sold-out.ts`, `setMenuCardSoldOut`) : `{ day, ids }` au jour de Paris, oubliés le lendemain sans tâche planifiée ; un prix seul ne peut pas être marqué ; barrés avec « Épuisé » sur la carte en ligne et dans l'éditeur. Audit `menu_card.sold_out` / `menu_card.back_in_stock`. Le PDF imprimé n'est jamais touché.
+- Mentions obligatoires (`src/lib/carte/mentions.ts`, règles sans IA) : prix service compris, prix TTC (pas de « HT »), origine des viandes (décret 2002-1465), boisson comprise ou non sur les menus, allergènes (décret 2015-447), mention « maison ». Sources : fiche DGCCRF « Restaurants » du 10/02/2025. Bouton « Ajouter la mention » : texte centré en italique en bas de la dernière page, dans la couleur la plus courante de la carte.
+
+### Modifié
+- `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
+- Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
+- Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+## [0.378.0] — 12/12/2026 — Affichage : galerie par usage, affiches de tous les jours, QR code et logo
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel … et ajoute d'autres choses que les restaurants ont vraiment besoin sans superflu », « pareil dans Affichage »)
+- 6 modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes (Infos pratiques) et Vente à emporter (Menus et formules). Textes entre crochets, aucun fait inventé. La phrase les reconnaît (« nous recrutons », « wifi », « allergènes », « à emporter », « horaires d'ouverture », « avis Google »).
+- QR code sur l'affiche (`style.qr` : avis Google, page allergènes publique, Instagram, site, Wi-Fi lu dans le détail « Réseau | … » / « Mot de passe | … », ou lien libre https), vectoriel (`qrModules`), sur fond blanc avec légende, en bas à droite. Lien validé (`https?://`, 500 caractères). Adresses proposées par `posterLinks` (marketing.view, organisation, établissement).
+- Logo du restaurant (`style.logo`) en bas à gauche : logo de la carte d'avis, sinon de la charte ; posé d'office à la création s'il existe. Route `/affichage/logo?e=` (`posterLogo`). PDF (WebP converti en PNG), aperçu, PNG et vignettes.
+- Le QR code et le logo se déplacent sur l'aperçu comme les textes (`MOVABLE` + `qr`, `logo`). Le pied se loge entre le logo et le QR code.
+
+### Modifié
+- `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
+- Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
+- Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+## [0.377.0] — 12/12/2026 — Pages « alternative gratuite à … »
+
+### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face à Combo, Traqfood, Yokitup, Skello, BlackResto)
+- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (combo, skello, traqfood, yokitup, backresto), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
+- « BlackResto » lu comme BackResto (application HACCP) : aucun logiciel « BlackResto » trouvé.
+- Comparateur : BackResto (14,90 € HT/mois avec engagement d'un an, source Digital Restaurateur) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
+- `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
+- Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
+
+## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+
+### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
+- `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).
+- `requirePage("team.view")` sur `/planning` pour un salarié qui a `self.view` sans `team.view` (accès salarié avec Mon planning et un autre module) : redirection vers `/mon-planning` au lieu du refus. C'est la page de départ de l'application PLANNING.
+- Applications des stores, `mobile/www/offline.html` : Capacitor affiche cette page à CHAQUE chargement interrompu (annulé, site en cours de mise à jour), pas seulement sans internet. La page vérifie d'abord `/api/health` et revient toute seule (3 fois par minute au plus) ; « Pas de connexion internet » seulement hors ligne, sinon « ALTAIR ne répond pas pour le moment » avec nouvel essai automatique. Effet à la prochaine version publiée sur les stores (page intégrée à l'application).
+
+### Modifié (Jonas : « pour les salariés, dans connexion, la possibilité de modifier leur mot de passe avec un lien reçu par e-mail »)
+- Mot de passe oublié (`platformResetMailbox`) : un restaurant sans boîte Gmail à lui fait partir le lien par la boîte de la plateforme pour tout compte qui lui appartient (créé par lui, aucune autre organisation) et déjà utilisé (une connexion, ou adresse confirmée à l'inscription), plus seulement pour le compte d'inscription ; tout restaurant (plus seulement `created_via = 'inscription'`), ni démonstration ni suspendu. Nouvelle limite : 10 liens par heure et par restaurant (`PLATFORM_RESET_MAX_PER_ORG_HOUR`), en plus des 30 par heure en tout et 3 par compte. E-mail sans aucun texte du restaurant (« Bonjour, »). ADR-268, K-090 mis à jour.
+- Tests : `tests/integration/password-reset.test.ts` (salarié couvert, limite par restaurant, restaurant suspendu refusé), `tests/e2e/smoke.mjs` (boutons de l'écran Accès refusé). Pas de migration.
+
+## [0.375.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
+
+### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)
+- Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
+- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0198_objectifs_semaine_mois`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
+- `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
+- Objectifs à la semaine ou au mois (Jonas, 12/12 : « objectif aussi du mois, choisir entre semaine ou mois ») : `payroll_parameters.objective_period` (`semaine` | `mois`), `max_monthly_hours`, `max_monthly_cost` (migration `0198_objectifs_semaine_mois`, qui porte aussi `max_weekly_cost`). Panneau : bouton « Semaine N / Mois » en tête de la colonne de gauche ; au mois, totaux du mois civil (jeudi de la semaine affichée) prévus et réels (`planningMonthTotals`, majorations calculées semaine par semaine), cases heures max et coût max du mois.
+- RH › Objectifs du planning (`/rh/objectifs`, nouvel onglet de `RhShell`) : objectifs en vigueur, formulaire « à partir de la semaine du » (`saveObjectivesFormAction`, droit `team.manage`), historique des changements (`planningObjectives`). Un objectif reste valable les semaines suivantes tant qu'il n'est pas changé ; les ventes de la semaine restent propres à chaque semaine.
+- Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
+## [0.374.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
+
+### Corrigé (Jonas, 12/12/2026 : actualité publiée avec « Unnamed (1) : à découvrir chez LE SOLEIL D'OR (Paris) » ; « plus de mots clés et texte, sans erreur, avec des émoticônes en rapport avec le texte »)
+- `photoSubject` écarte aussi les noms de fichiers génériques (« Unnamed (1) », « Untitled », « Sans titre », « téléchargement (2) », « image (4) », « Copie de IMG_… », suffixes « (n) » et « copie »).
+- Une photo sans vrai titre n'est plus sautée : elle part avec un texte général (« 📸 Un petit aperçu de ce qui vous attend chez … »), jamais le nom du fichier. Page « Mes photos » : badge « Texte général » au lieu de « Image seulement ».
+- Brouillons par modèle (`templateDraft`) réécrits : nom en capitales remis en forme (`displayName` : « LE SOLEIL D'OR » → « Le Soleil d'Or »), lieu avec arrondissement d'après le code postal (`placeName` : Paris, Lyon, Marseille), genre d'établissement d'après le style choisi dans Affichage (« votre brasserie à Paris 11e »), émoji par plat (`foodEmoji`), par source et par moment de l'année, un plat par ligne, 2 ou 3 formulations stables par source, mots-dièse locaux (genre + lieu + jusqu'à 3 recherches Google qui ont fait apparaître la fiche, `cleanKeywords`, lues dans `publicConfig.insights.keywords`).
+- Accords corrigés (« Les fêtes de fin d'année approchent », « L'été est là ») ; extrait d'avis : espace gardée avant « ! ? ; : ».
+- Tests : `tests/unit/google-photo-subject.test.ts`, `tests/unit/google-posts-rules.test.ts`, `tests/integration/google-photos.test.ts`. Pas de migration.
 
 ## [0.373.0] — 12/12/2026 — Mes modules plus clair
 

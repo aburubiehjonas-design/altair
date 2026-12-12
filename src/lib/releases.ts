@@ -26,6 +26,70 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.379.0",
+    date: "2026-12-12",
+    title: "Ma carte : carte en ligne avec QR code, plats épuisés et mentions obligatoires",
+    highlights: [
+      { text: "Mes cartes s'affichent en vignettes, avec un badge « En ligne » et le nombre de plats épuisés du jour.", href: "/ma-carte" },
+      { text: "Onglet « En ligne » d'une carte : mettez-la en ligne en un clic, puis imprimez la planche de QR codes (4 chevalets A6) pour vos tables. Vos clients lisent la carte sur leur téléphone, toujours à jour." },
+      { text: "En plein service, choisissez un plat puis « Épuisé aujourd'hui » : il est barré sur la carte en ligne jusqu'à minuit, puis revient tout seul." },
+      { text: "Onglet « Mentions » : ALTAIR relit la carte et signale ce qui manque (prix service compris, origine des viandes, boisson comprise dans les menus, allergènes, prix hors taxe). Un bouton ajoute la phrase en bas de la carte." },
+    ],
+  },
+  {
+    version: "0.378.0",
+    date: "2026-12-12",
+    title: "Affichage : plus clair, avec QR code et logo",
+    highlights: [
+      { text: "Marketing › Affichage : vos affiches en vignettes, et les modèles rangés en Événements, Menus et formules, Infos pratiques.", href: "/affichage" },
+      { text: "Nouveaux modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes, Vente à emporter.", href: "/affichage" },
+      { text: "QR code sur l'affiche : avis Google, page allergènes, Instagram, site, Wi-Fi (le téléphone se connecte en scannant) ou le lien de votre choix." },
+      { text: "Votre logo se pose tout seul en bas de l'affiche (celui de la carte d'avis ou de la charte), avec une case pour le retirer." },
+      { text: "Éditeur plus aéré : grand aperçu et réglages en onglets (Textes, Style, QR et logo, Imprimer)." },
+    ],
+  },
+  {
+    version: "0.377.0",
+    date: "2026-12-12",
+    title: "Pages « alternative gratuite » sur le site",
+    highlights: [
+      { text: "Le site public a cinq nouvelles pages pour être trouvé sur Google par les restaurateurs qui cherchent une alternative gratuite à Combo, Skello, Traqfood, Yokitup ou BackResto.", href: "/decouvrir/alternatives" },
+      { text: "Chaque page compare, besoin par besoin, ALTAIR et le logiciel payant, avec ses prix publics sourcés et datés, et dit franchement ce que l'autre logiciel fait et qu'ALTAIR ne fait pas." },
+      { text: "Le comparateur ajoute BackResto aux logiciels HACCP ; le menu « Comparer » et le pied de page mènent aux nouvelles pages." },
+    ],
+  },
+  {
+    version: "0.376.0",
+    date: "2026-12-12",
+    title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",
+    highlights: [
+      { text: "« Accès refusé » montre avec quel compte vous êtes connecté et un bouton « Se déconnecter et changer de compte » : dans les applications, on n'est plus bloqué sur cet écran." },
+      { text: "Application PLANNING : un salarié sans accès au planning de l'équipe arrive directement sur son propre planning au lieu d'un refus." },
+      { text: "« Mot de passe oublié ? » sur l'écran de connexion : le salarié reçoit un lien par e-mail pour choisir un nouveau mot de passe, même si le restaurant n'a pas relié sa propre boîte Gmail (envoi par la boîte ALTAIR).", href: "/mot-de-passe-oublie" },
+    ],
+  },
+  {
+    version: "0.375.0",
+    date: "2026-12-12",
+    title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
+    highlights: [
+      { text: "Dans le panneau du bas du planning, chaque ligne a sa case : ventes de la semaine, heures max, productivité minimale, coût max en euros et masse salariale max en %. Tapez votre montant, il compte tout de suite.", href: "/planning" },
+      { text: "Nouveau : un coût maximum en euros pour la semaine, en rouge s'il est dépassé." },
+      { text: "Objectifs à la semaine ou au mois : choisissez dans le panneau (Semaine / Mois) ou dans RH. Au mois, la colonne de gauche montre les totaux du mois entier, avec heures max et coût max du mois." },
+      { text: "RH › Objectifs du planning : fixez vos objectifs une fois, ils restent valables pour les semaines suivantes tant que vous ne les changez pas, avec l'historique.", href: "/rh/objectifs" },
+    ],
+  },
+  {
+    version: "0.374.0",
+    date: "2026-12-12",
+    title: "Actualités Google : textes plus riches, sans nom de fichier",
+    highlights: [
+      { text: "Les actualités Google automatiques n'affichent plus jamais le nom d'un fichier photo (« Unnamed (1) », « IMG_… ») : une photo sans titre part avec un texte général.", href: "/reputation/photos" },
+      { text: "Textes plus complets : nom de l'établissement bien écrit, quartier (ex. « votre brasserie à Paris 11e »), émojis adaptés aux plats et mots-dièse tirés de vos recherches Google." },
+      { text: "Donnez un titre à une photo (ex. « Spaghetti à la tomate ») dans Mes photos pour un texte sur mesure avec le bon émoji." },
+    ],
+  },
+  {
     version: "0.373.0",
     date: "2026-12-12",
     title: "Mes modules plus clair",

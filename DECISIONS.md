@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-270 | 12/12/2026 | Carte en ligne = images du PDF final rendues côté serveur (JPEG gardé en mémoire jusqu'à la prochaine modification), jeton public sur `menu_cards`, épuisés `{ day, ids }` au jour de Paris oubliés le lendemain sans tâche planifiée | Même rendu que la carte imprimée, aucune ressaisie des plats ; pas de cron ni de remise à zéro manuelle | Oui |
 | ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
 | ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
@@ -600,6 +601,12 @@
 - Décision : effacer tout ce qui appartient au fournisseur (prix et leur historique, numéros client, commandes types, logo, planning, coordonnées) ; garder la ligne `suppliers` comme nom seul, marquée `deleted_at` et archivée, seulement s'il a un historique ; sinon l'effacer. Le nom gardé est suffixé « (supprimé le JJ/MM/AAAA) » pour libérer le nom (index unique `suppliers_org_name_uq` inchangé). Les produits restent.
 - Écarté : effacer l'historique (perte de pièces comptables et HACCP) ; refuser la suppression dès qu'un historique existe (Jonas n'aurait jamais pu supprimer un fournisseur déjà utilisé) ; réutiliser seulement « archivé » (le fournisseur reviendrait avec « Afficher les archivés » et pourrait être réactivé sans ses données).
 
+## ADR-268 — Mot de passe oublié des salariés par la boîte de la plateforme (v0.376, 12/12/2026)
+- Contexte : Jonas veut que les salariés changent leur mot de passe avec un lien reçu par e-mail. Le lien ne partait que par la boîte Gmail du restaurant (rarement reliée), ou par la boîte de la plateforme pour le seul compte d'inscription ayant confirmé son adresse ; depuis l'inscription sans validation d'e-mail (05/12), presque personne n'y avait droit.
+- Décision : la boîte de la plateforme (organisation de test de l'exploitant) envoie aussi le lien pour les comptes créés par le restaurant, s'ils lui appartiennent seuls et ont déjà servi (une connexion). Texte fixe sans nom ; 3 liens par heure et par compte, 10 par restaurant, 30 en tout.
+- Risque accepté : un restaurant qui saisit l'adresse d'un tiers peut lui faire recevoir au plus 3 liens ALTAIR par heure (texte fixe, pas de contenu du restaurant) ; l'exploitant peut lire les liens dans « Envoyés » (il administre déjà la plateforme et peut ouvrir un compte client).
+- Écarté : laisser la demande sans effet en silence (le salarié croit avoir reçu un lien) ; obliger chaque restaurant à relier Gmail.
+
 ## ADR-267 — Photothèque ALTAIR des produits partagée, montrée à l'affichage (v0.368, 12/12/2026)
 - Contexte : Jonas fait générer des photos de produits par lots et veut qu'elles soient posées automatiquement sur les produits de même nom de tous les comptes, sans déposer le ZIP compte par compte.
 - Décision : table de plateforme `product_photo_library` ; la photo est choisie à l'affichage (`itemDisplayPhotos`, rapprochement par mots) au lieu d'être copiée dans la médiathèque de chaque organisation. Un produit créé plus tard en profite, retirer une photo la retire partout, la photo du restaurant reste prioritaire.
@@ -617,3 +624,7 @@
 - Décision : réutiliser le TOTP local existant (`src/lib/auth/totp.ts`, RFC 6238, secret chiffré AES-256-GCM, anti-rejeu, 10 codes de secours) pour les comptes `platform_admin`, indépendamment de `ALTAIR_MFA`. Aucun numéro de téléphone stocké, aucun prestataire externe.
 - Conséquences : pertes de téléphone couvertes par les codes de secours ; un ancien secret est remis à zéro par la migration 0200. Les membres des pôles (HACCP, RH, Achats, Marketing) et les clients ne sont pas concernés.
 
+## ADR-269 — QR code et logo des affiches : réglages de l'affiche, adresse figée (v0.378, 12/12/2026)
+- Contexte : Jonas veut des affiches utiles au quotidien, sans superflu ; un restaurant affiche surtout son avis Google, son Wi-Fi, ses allergènes et son logo.
+- Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
+- Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).

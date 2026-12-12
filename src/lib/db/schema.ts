@@ -4881,6 +4881,13 @@ export const menuCards = pgTable("menu_cards", {
   edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
   /** Mise en page modifiée par le chat (v0.294) : textes déplacés (points) et plats ajoutés (`src/lib/carte/layout.ts`). */
   layout: jsonb("layout").$type<{ moves: Record<string, number>; added: unknown[] }>().notNull().default(sql`'{"moves":{},"added":[]}'::jsonb`),
+  /**
+   * Carte en ligne (v0.379) : jeton de la page publique /carte/[jeton] (QR code sur les tables), null = pas en ligne.
+   * Un jeton retiré puis remis en ligne change : les anciens QR codes cessent de marcher.
+   */
+  publicToken: text("public_token"),
+  /** Plats épuisés (v0.379) : `{ day: "2026-12-12", ids: ["p1-4"] }`, montrés sur la carte en ligne ce jour-là seulement. */
+  soldOut: jsonb("sold_out").$type<{ day?: string; ids?: string[] }>().notNull().default(sql`'{}'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -4892,6 +4899,7 @@ export const menuCards = pgTable("menu_cards", {
   index("menu_cards_source_idx").on(t.sourceId),
   index("menu_cards_created_by_idx").on(t.createdBy),
   index("menu_cards_updated_by_idx").on(t.updatedBy),
+  uniqueIndex("menu_cards_public_token_uq").on(t.publicToken),
   check("menu_cards_season_ck", sql`${t.season} IS NULL OR ${t.season} IN ('hiver', 'printemps', 'ete', 'automne')`),
 ]);
 
@@ -4954,6 +4962,13 @@ export const payrollParameters = pgTable("payroll_parameters", {
   mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
+  /** Objectif du planning (v0.375) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
+  maxWeeklyCost: numeric("max_weekly_cost", { precision: 12, scale: 2 }),
+  /** Objectifs du mois (v0.375) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
+  maxMonthlyHours: numeric("max_monthly_hours", { precision: 8, scale: 2 }),
+  maxMonthlyCost: numeric("max_monthly_cost", { precision: 12, scale: 2 }),
+  /** Période suivie dans le panneau du planning (v0.375) : « semaine » ou « mois ». Null = semaine. */
+  objectivePeriod: text("objective_period"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -4963,6 +4978,9 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
   check("payroll_parameters_meal_ck", sql`${t.mealValue} IS NULL OR ${t.mealValue} >= 0`),
   check("payroll_parameters_max_hours_ck", sql`${t.maxWeeklyHours} IS NULL OR ${t.maxWeeklyHours} > 0`),
+  check("payroll_parameters_max_cost_ck", sql`${t.maxWeeklyCost} IS NULL OR ${t.maxWeeklyCost} > 0`),
+  check("payroll_parameters_month_ck", sql`(${t.maxMonthlyHours} IS NULL OR ${t.maxMonthlyHours} > 0) AND (${t.maxMonthlyCost} IS NULL OR ${t.maxMonthlyCost} > 0)`),
+  check("payroll_parameters_period_ck", sql`${t.objectivePeriod} IS NULL OR ${t.objectivePeriod} IN ('semaine', 'mois')`),
 ]);
 
 /**

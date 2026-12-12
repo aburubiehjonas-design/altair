@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SEASONS } from "@/lib/carte/rules";
-import { MenuCardError, getMenuCard, menuCardFontStacks, siblingCards } from "@/lib/services/menu-cards";
+import { MenuCardError, getMenuCard, menuCardFontStacks, menuCardPublicUrl, siblingCards } from "@/lib/services/menu-cards";
+import { qrPath } from "@/lib/reputation/review-card";
 import { ActionForm } from "@/components/ui/action-form";
 import { PageHeader, Select } from "@/components/ui/primitives";
 import { CardEditor } from "../editor";
@@ -22,6 +23,7 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
   const c = await getMenuCard(s.ctx, id).catch((e) => { if (e instanceof MenuCardError) notFound(); throw e; });
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [versions, fontStacks] = await Promise.all([siblingCards(s.ctx, c.sourceId), menuCardFontStacks(s.ctx, c).catch(() => ({}))]);
+  const publicUrl = c.publicToken ? menuCardPublicUrl(c.publicToken) : null;
   const [canva, linked] = manage ? await Promise.all([canvaStatus(s.ctx, c.establishmentId), canvaDesignFor(s.ctx, { menuCardId: c.id })]) : [null, null];
   return (
     <>
@@ -55,7 +57,8 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
           ))}
         </nav>
       )}
-      <CardEditor id={c.id} title={c.title} season={c.season ?? ""} edits={c.edits} layout={c.layout} items={c.items} pages={c.pages.map(({ n, w, h, rotate }) => ({ n, w, h, rotate }))} canManage={manage} fontStacks={fontStacks} />
+      <CardEditor id={c.id} title={c.title} season={c.season ?? ""} edits={c.edits} layout={c.layout} items={c.items} pages={c.pages.map(({ n, w, h, rotate }) => ({ n, w, h, rotate }))} canManage={manage} fontStacks={fontStacks}
+        publicUrl={publicUrl} qr={publicUrl ? qrPath(publicUrl) : null} soldOut={c.soldOut} />
     </>
   );
 }

@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { CardUploadError, putCardChunk, startCardUpload, takeCardUpload } from "@/lib/carte/upload-staging";
-import { MenuCardError, archiveMenuCard, duplicateMenuCard, saveMenuCard, uploadMenuCard } from "@/lib/services/menu-cards";
+import {
+  MenuCardError, archiveMenuCard, duplicateMenuCard, menuCardPublicUrl, saveMenuCard, setMenuCardOnline, setMenuCardSoldOut, uploadMenuCard,
+} from "@/lib/services/menu-cards";
+import { qrPath } from "@/lib/reputation/review-card";
 import type { CardEdits } from "@/lib/carte/rules";
 import type { CardLayout } from "@/lib/carte/layout";
 import type { FormState } from "@/components/ui/action-form";
@@ -77,4 +80,26 @@ export async function archiveMenuCardAction(_p: FormState, f: FormData): Promise
   try { await archiveMenuCard(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/ma-carte");
   redirect("/ma-carte");
+}
+
+/** Carte en ligne (v0.379) : met en ligne ou retire ; rend l'adresse et le dessin du QR code. */
+export async function setMenuCardOnlineAction(id: string, on: boolean): Promise<UploadResult<{ url: string | null; qr: { d: string; size: number } | null }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const token = await setMenuCardOnline(s.ctx, id, on);
+    revalidatePath("/ma-carte");
+    revalidatePath(`/ma-carte/${id}`);
+    const url = token ? menuCardPublicUrl(token) : null;
+    return { ok: true, url, qr: url ? qrPath(url) : null };
+  } catch (e) { return uploadFail(e); }
+}
+
+/** Plat épuisé aujourd'hui (v0.379), enregistré tout de suite. */
+export async function setMenuCardSoldOutAction(id: string, itemId: string, on: boolean): Promise<UploadResult<{ ids: string[] }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const ids = await setMenuCardSoldOut(s.ctx, id, itemId, on);
+    revalidatePath("/ma-carte");
+    return { ok: true, ids };
+  } catch (e) { return uploadFail(e); }
 }
