@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Building2, Loader2 } from "lucide-react";
-import { lookupSiretAction } from "@/app/(app)/administration/siret-actions";
+import { lookupSiretAction, type SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
 
 /** Champs de la fiche que l'annuaire peut remplir. */
@@ -29,13 +29,18 @@ const fmtDate = (iso: string | null) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) 
  * `onlyIfEmpty` ne sont remplis que s'ils sont vides (ex. le nom choisi pour l'établissement). Tout reste modifiable ; rien
  * n'est enregistré avant le bouton du formulaire.
  */
-export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = false, onFacts }: {
+export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = false, onFacts, lookup = lookupSiretAction, hint, footnote }: {
   inputId: string;
   fill: Partial<Record<FillKey, string>>;
   onlyIfEmpty?: FillKey[];
   allowSiren?: boolean;
   /** Remplissage complémentaire (ex. convention collective) ; renvoie les libellés des champs remplis. */
   onFacts?: (f: CompanyFacts) => string[] | void;
+  /** Recherche à utiliser (par défaut : celle des pages connectées ; la page d'inscription a la sienne, limitée par adresse IP). */
+  lookup?: (raw: string) => Promise<SiretLookupResult>;
+  /** Phrase d'aide avant la saisie, et note sous la fiche trouvée (textes par défaut si absents). */
+  hint?: string;
+  footnote?: string;
 }) {
   const [facts, setFacts] = useState<CompanyFacts | null>(null);
   const [filled, setFilled] = useState<string[]>([]);
@@ -43,8 +48,8 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
   const [pending, start] = useTransition();
   const last = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cfg = useRef({ fill, onlyIfEmpty, onFacts });
-  useEffect(() => { cfg.current = { fill, onlyIfEmpty, onFacts }; });
+  const cfg = useRef({ fill, onlyIfEmpty, onFacts, lookup });
+  useEffect(() => { cfg.current = { fill, onlyIfEmpty, onFacts, lookup }; });
 
   useEffect(() => {
     const input = document.getElementById(inputId) as HTMLInputElement | null;
@@ -56,7 +61,7 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
       if (!(n.length === 14 || (allowSiren && n.length === 9)) || n === last.current) return;
       last.current = n;
       start(async () => {
-        const r = await lookupSiretAction(n);
+        const r = await cfg.current.lookup(n);
         if (!r.ok) { last.current = null; setFacts(null); setFilled([]); setError(r.error); return; }
         const done: string[] = [];
         for (const [k, id] of Object.entries(cfg.current.fill) as [FillKey, string][]) {
@@ -78,7 +83,7 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
   }, [inputId, allowSiren]);
 
   if (!pending && !facts && !error) {
-    return <p className="mt-1 text-[11px] text-muted" data-siret-hint>Tapez le SIRET : la fiche se remplit toute seule depuis l&apos;annuaire public des entreprises.</p>;
+    return <p className="mt-1 text-[11px] text-muted" data-siret-hint>{hint ?? "Tapez le SIRET : la fiche se remplit toute seule depuis l'annuaire public des entreprises."}</p>;
   }
   return (
     <div className="mt-2 rounded-xl border border-accent/25 bg-accent-soft/40 p-3 text-xs" aria-live="polite" data-siret-autofill>
@@ -99,7 +104,7 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
             <div className="sm:col-span-2">Siège <span className="text-fg">{facts.registeredAddress ?? "Donnée manquante"}</span></div>
             {facts.urssaf && <div className="sm:col-span-2">URSSAF <span className="text-fg">{facts.urssaf}</span> (déduite du département, à vérifier sur un bordereau)</div>}
           </dl>
-          <p className="text-muted">{filled.length ? `Rempli : ${filled.join(", ")}.` : "Aucun champ à remplir."} Relisez puis enregistrez. Capital social et ville du RCS ne sont pas publiés par l&apos;annuaire.</p>
+          <p className="text-muted">{filled.length ? `Rempli : ${filled.join(", ")}.` : "Aucun champ à remplir."} {footnote ?? "Relisez puis enregistrez. Capital social et ville du RCS ne sont pas publiés par l'annuaire."}</p>
         </div>
       )}
     </div>

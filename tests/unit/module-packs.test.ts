@@ -87,11 +87,13 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     }
   });
 
-  it("inscription : au moins un pack ; absent = les trois ; ordre normalisé", () => {
+  it("inscription (v0.348) : plus de choix de modules ; fiche SIRET facultative et vérifiée", () => {
     const base = { companyName: "SAS Test", establishmentName: "Test", city: "Paris", firstName: "A", lastName: "B", email: "a@b.fr", password: "x", acceptTerms: true };
-    expect(signupSchema.parse(base).modulePacks).toEqual([...PACK_CODES]);
-    expect(signupSchema.parse({ ...base, modulePacks: ["achats", "haccp"] }).modulePacks).toEqual(["haccp", "achats"]);
-    expect(signupSchema.safeParse({ ...base, modulePacks: [] }).success).toBe(false);
-    expect(signupSchema.safeParse({ ...base, modulePacks: ["finance"] }).success).toBe(false);
+    const v = signupSchema.parse(base);
+    expect(v).not.toHaveProperty("modulePacks");
+    expect(v).toMatchObject({ siret: null, apeCode: null, idcc: null, contactEmail: null, contactPhone: null });
+    expect(signupSchema.parse({ ...base, apeCode: "5610a", idcc: "1979" })).toMatchObject({ apeCode: "56.10A", idcc: "1979" });
+    expect(signupSchema.safeParse({ ...base, idcc: "19" }).success).toBe(false);
+    expect(signupSchema.safeParse({ ...base, contactPhone: "abc" }).success).toBe(false);
   });
 });

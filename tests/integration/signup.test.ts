@@ -4,7 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { hashPassword, isThrottled, login, recordFailure } from "@/lib/services/auth";
 import { loadAccessContext } from "@/lib/services/access";
 import { requestPasswordReset } from "@/lib/services/password-reset";
-import { EXISTING_MESSAGE, SIGNUP_LIMITS, checkStamp, formStamp, registerRestaurant, signupAvailability } from "@/lib/services/signup";
+import { EXISTING_MESSAGE, SIGNUP_LIMITS, checkStamp, formStamp, lookupSiretForSignup, registerRestaurant, signupAvailability } from "@/lib/services/signup";
+import { chooserSummary, setModulePacks } from "@/lib/services/module-packs";
 import { dismissGettingStarted, gettingStarted } from "@/lib/services/getting-started";
 import { listEstablishments } from "@/lib/services/structure";
 import { createSupplier } from "@/lib/services/purchases";
@@ -58,7 +59,7 @@ describe("inscription : création et activation immédiate", () => {
     expect(r).toMatchObject({ ok: true, outcome: "created", email: "camille@test.local" });
     orgId = (r as { organizationId: string }).organizationId;
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
-    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription", modulePacks: ["haccp", "rh", "achats", "marketing"], requireMfa: false });
+    expect(org).toMatchObject({ name: "SAS Le Petit Zinc", isDemo: false, createdVia: "inscription", modulePacks: ["haccp", "rh", "achats", "marketing"], modulesChosenAt: null, requireMfa: false });
     expect(org!.slug).toMatch(/^sas-le-petit-zinc-[0-9a-f]{6}$/);
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
     expect(u).toMatchObject({ displayName: "Camille Durand", emailVerificationPending: false, createdByOrganizationId: orgId });
@@ -80,12 +81,63 @@ describe("inscription : création et activation immédiate", () => {
     expect((await login("camille@test.local", "MauvaisMotDePasse-1", META)).ok).toBe(false);
   });
 
-  it("les modules choisis à l'inscription sont enregistrés sur l'organisation", async () => {
-    const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh", "haccp"] }), META, guard());
+  it("modules à choisir à la première connexion : le choix les enregistre et ferme l'écran", async () => {
+    const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh"] }), META, guard());
     expect(r).toMatchObject({ ok: true, outcome: "created" });
-    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, (r as { organizationId: string }).organizationId));
+    const orgId2 = (r as { organizationId: string }).organizationId;
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "packs@test.local"));
+    const ctx = (await loadAccessContext(u!.id, orgId2))!;
+    expect(await setModulePacks(ctx, ["rh", "haccp"])).toEqual(["haccp", "rh"]);
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId2));
     expect(org!.modulePacks).toEqual(["haccp", "rh"]);
-    expect(await registerRestaurant(input("aucun@test.local", { modulePacks: [] }), META, guard())).toMatchObject({ ok: false });
+    expect(org!.modulesChosenAt).toBeInstanceOf(Date);
+    expect(await chooserSummary(ctx)).toMatchObject({ companyName: "SAS Le Petit Zinc", establishmentName: "Le Petit Zinc", filled: [] });
+  });
+
+  it("fiche remplie depuis le SIRET : société, mentions employeur, établissement et coordonnées enregistrés", async () => {
+    const r = await registerRestaurant(input("siret@test.local", {
+      siret: "732 829 320 00074", legalForm: "SAS", vatNumber: "fr 44 732829320", registeredAddress: "1 Rue du Siège, 69001 Lyon",
+      representativeName: "Camille DURAND", representativeTitle: "Président de SAS", urssaf: "URSSAF Rhône-Alpes",
+      addressLine: "12 Rue de la Paix", postalCode: "69002", apeCode: "5610a", idcc: "1979", contactEmail: " Contact@PetitZinc.fr ", contactPhone: "04 78 00 00 00",
+    }), META, guard());
+    expect(r).toMatchObject({ ok: true, outcome: "created" });
+    const orgId3 = (r as { organizationId: string }).organizationId;
+    const [c] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, orgId3));
+    expect(c).toMatchObject({ legalName: "SAS Le Petit Zinc", legalForm: "SAS", siren: "732829320", vatNumber: "FR44732829320",
+      hrSettings: { representativeName: "Camille DURAND", representativeTitle: "Président de SAS", registeredAddress: "1 Rue du Siège, 69001 Lyon", urssaf: "URSSAF Rhône-Alpes" } });
+    const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, orgId3));
+    expect(e).toMatchObject({ name: "Le Petit Zinc", siret: "73282932000074", addressLine: "12 Rue de la Paix", postalCode: "69002", city: "Lyon",
+      apeCode: "56.10A", idcc: "1979", contactEmail: "contact@petitzinc.fr", contactPhone: "04 78 00 00 00" });
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "siret@test.local"));
+    const ctx = (await loadAccessContext(u!.id, orgId3))!;
+    expect((await chooserSummary(ctx)).filled).toEqual(["SIRET", "TVA intracommunautaire", "code APE", "convention collective", "mentions employeur"]);
+  });
+
+  it("fiche invalide : SIRET, code postal ou e-mail de la société refusés avec un message clair", async () => {
+    expect(await registerRestaurant(input("bad1@test.local", { siret: "12345678901234" }), META, guard())).toMatchObject({ ok: false });
+    expect(await registerRestaurant(input("bad2@test.local", { postalCode: "7500" }), META, guard())).toMatchObject({ ok: false, error: "Code postal : 5 chiffres." });
+    expect(await registerRestaurant(input("bad3@test.local", { contactEmail: "pas-un-mail" }), META, guard())).toMatchObject({ ok: false, error: "E-mail de la société invalide." });
+  });
+});
+
+describe("inscription : recherche du SIRET", () => {
+  const fetcher = async () => ({ ok: true, status: 200, json: async () => ({ results: [{ siren: "732829320", nom_raison_sociale: "LE PETIT ZINC", nature_juridique: "5710",
+    siege: { siret: "73282932000074", code_postal: "69002", libelle_commune: "LYON", numero_voie: "12", type_voie: "RUE", libelle_voie: "DE LA PAIX", activite_principale: "56.10A" },
+    dirigeants: [{ type_dirigeant: "personne physique", nom: "DURAND", prenoms: "Camille Marie", qualite: "Président de SAS" }] }] }) });
+
+  it("renvoie la fiche de l'annuaire, sans rien enregistrer", async () => {
+    const orgsBefore = (await db.select({ n: sql<number>`count(*)::int` }).from(schema.organizations))[0]!.n;
+    const f = await lookupSiretForSignup("732 829 320 00074", META, db, fetcher);
+    expect(f).toMatchObject({ siret: "73282932000074", legalForm: "SAS", city: "Lyon", apeCode: "56.10A", representative: { name: "Camille DURAND", isCompany: false } });
+    expect((await db.select({ n: sql<number>`count(*)::int` }).from(schema.organizations))[0]!.n).toBe(orgsBefore);
+  });
+
+  it("limitée par adresse IP, et fermée quand l'inscription l'est", async () => {
+    for (let i = 0; i < SIGNUP_LIMITS.siretLookupsPerIpHour; i++) await recordFailure(META.ip, "signup_siret");
+    await expect(lookupSiretForSignup("73282932000074", META, db, fetcher)).rejects.toThrow(/Trop de recherches/);
+    await db.update(schema.platformSettings).set({ signupOpen: false }).where(eq(schema.platformSettings.id, 1));
+    await expect(lookupSiretForSignup("73282932000074", { ip: "203.0.113.9", userAgent: "vitest" }, db, fetcher)).rejects.toThrow(/fermées/);
+    await db.update(schema.platformSettings).set({ signupOpen: true }).where(eq(schema.platformSettings.id, 1));
   });
 });
 
@@ -111,10 +163,10 @@ describe("inscription : adresse déjà utilisée", () => {
     const [u] = await db.insert(schema.users).values({ email: "ancien@test.local", displayName: "Ancien", passwordHash: await hashPassword("Ancien-2026"), emailVerificationPending: true, createdByOrganizationId: org!.id }).returning();
     await db.insert(schema.memberships).values({ userId: u!.id, organizationId: org!.id, role: "owner", allEstablishments: true });
     await db.insert(schema.companies).values({ organizationId: org!.id, legalName: "Ancienne" });
-    const r = await registerRestaurant(input("ancien@test.local", { companyName: "Nouvelle", modulePacks: ["achats"] }), META, guard());
+    const r = await registerRestaurant(input("ancien@test.local", { companyName: "Nouvelle" }), META, guard());
     expect(r).toMatchObject({ ok: true, outcome: "created", organizationId: org!.id });
     const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, org!.id));
-    expect(o).toMatchObject({ name: "Nouvelle", modulePacks: ["achats"], requireMfa: false });
+    expect(o).toMatchObject({ name: "Nouvelle", modulePacks: ["haccp", "rh", "achats", "marketing"], modulesChosenAt: null, requireMfa: false });
     expect((await login("ancien@test.local", PW, META)).ok).toBe(true);
     expect((await login("ancien@test.local", "Ancien-2026", META)).ok).toBe(false);
   });

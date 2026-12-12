@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.348.0",
+    date: "2026-12-12",
+    title: "Inscription : votre SIRET suffit",
+    highlights: [
+      { text: "Pour créer le compte d'un restaurant, tapez d'abord le SIRET : raison sociale, forme juridique, TVA, siège, dirigeant, nom du restaurant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Tout reste modifiable.", href: "/inscription" },
+      { text: "L'annuaire public ne donne ni l'e-mail ni le téléphone de la société : l'e-mail reprend celui de connexion, le téléphone est à taper. Les deux se modifient ensuite dans Administration, sur la fiche de l'établissement." },
+      { text: "Les modules ne se choisissent plus à l'inscription : à la première connexion, un écran vous demande lesquels utiliser (HACCP, RH & Planning, Achats, Marketing)." },
+    ],
+  },
+  {
     version: "0.347.0",
     date: "2026-12-12",
     title: "Applications POINTEUSE, COMMANDE et HACCP : appairer avec un QR code",

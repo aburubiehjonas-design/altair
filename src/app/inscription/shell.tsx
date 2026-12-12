@@ -4,7 +4,7 @@ import { BadgeCheck } from "lucide-react";
 import { AltairMark, AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 
-const POINTS = ["HACCP, RH & Planning, Achats : vous choisissez vos modules", "Chaque module a son logiciel et son tableau de bord", "Chaque chiffre affiche sa source et sa fiabilité"];
+const POINTS = ["Votre SIRET suffit : la fiche de la société se remplit seule", "HACCP, RH & Planning, Achats, Marketing : vous choisissez vos modules", "Chaque chiffre affiche sa source et sa fiabilité"];
 
 /**
  * Cadre commun des pages publiques de compte (connexion, inscription, mot de passe) :
