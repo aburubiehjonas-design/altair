@@ -59,3 +59,41 @@ describe("site public : référencement", () => {
     expect(readFileSync("src/app/decouvrir/layout.tsx", "utf8")).not.toMatch(/alternates:\s*\{\s*canonical/);
   });
 });
+
+// Pages « Alternative gratuite à … » (v0.371) : publicité comparative factuelle, sourcée et datée.
+describe("site public : pages alternatives", () => {
+  it("le menu léger correspond exactement aux pages, chacune avec titre, description, source et FAQ", async () => {
+    const { ALTERNATIVES, ALT_CHECKED, alternativePath } = await import("@/lib/site/alternatives");
+    const { ALT_LINKS } = await import("@/lib/site/nav");
+    expect(ALT_LINKS.map((l) => l.href)).toEqual(ALTERNATIVES.map((a) => alternativePath(a.slug)));
+    expect(ALT_LINKS.map((l) => l.label)).toEqual(ALTERNATIVES.map((a) => a.label));
+    expect(ALT_CHECKED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const titles = [...ALTERNATIVES.map((a) => a.metaTitle), ...GUIDES.map((g) => g.metaTitle), ...MODULES.map((m) => m.seoTitle)];
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const a of ALTERNATIVES) {
+      expect(a.metaTitle.length, a.slug).toBeLessThanOrEqual(85);
+      expect(a.metaTitle).toContain(a.vendor);
+      expect(a.metaDescription.length, a.slug).toBeGreaterThan(80);
+      expect(a.metaDescription.length, a.slug).toBeLessThanOrEqual(230);
+      expect(a.slug).toMatch(/^[a-z0-9-]+$/);
+      expect(MODULES.some((m) => m.slug === a.module)).toBe(true);
+      expect(a.sources.length).toBeGreaterThan(0);
+      for (const s of a.sources) expect(s.url).toMatch(/^https:\/\//);
+      expect(a.rows.length).toBeGreaterThanOrEqual(3);
+      // Honnêteté : chaque page dit ce que le concurrent fait et qu'ALTAIR ne fait pas.
+      expect(a.theyDo.length).toBeGreaterThanOrEqual(2);
+      expect(a.faq.length).toBeGreaterThanOrEqual(2);
+      expect(urlsOf().some((u) => u.endsWith(alternativePath(a.slug)))).toBe(true);
+    }
+  });
+
+  it("aucun dénigrement, aucun avis, aucun restaurant réel, aucun chiffre d'utilisateurs", () => {
+    const text = readFileSync("src/lib/site/alternatives.ts", "utf8") + readFileSync("src/app/decouvrir/alternatives/[slug]/page.tsx", "utf8");
+    // « 2 utilisateurs » décrit la limite d'une offre concurrente, pas un nombre de membres d'ALTAIR.
+    expect(text).not.toMatch(/Soleil d'Or|\d+\s*(restaurants|membres|clients)\b/i);
+    expect(text).not.toMatch(/arnaque|nul\b|médiocre|mauvais|pire|trop cher|escroquerie|avis clients?\s*:/i);
+    expect(text).not.toMatch(/aggregateRating|ratingValue/);
+  });
+});
+
+const urlsOf = () => sitemap().map((e) => e.url);

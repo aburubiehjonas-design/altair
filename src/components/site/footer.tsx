@@ -2,14 +2,14 @@ import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
+import { ALT_LINKS, GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine), version en ligne. */
 export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
     { title: "Solutions", links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
-    { title: "Comparer", links: [PAGES.comparateur, PAGES.calculateur, PAGES.pourquoi] },
+    { title: "Comparer", links: [PAGES.comparateur, PAGES.alternatives, ...ALT_LINKS, PAGES.calculateur, PAGES.pourquoi] },
     { title: "ALTAIR", links: [PAGES.securite, PAGES.faq, { href: "/login", label: "Connexion" }, ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []), { href: "/cgu", label: "Conditions d'utilisation" }, { href: "/confidentialite", label: "Confidentialité" }] },
   ];
   return (
