@@ -12,6 +12,15 @@
 - `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
 - Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
 - Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+## [0.377.0] — 12/12/2026 — Pages « alternative gratuite à … »
+
+### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face à Combo, Traqfood, Yokitup, Skello, BlackResto)
+- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (combo, skello, traqfood, yokitup, backresto), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
+- « BlackResto » lu comme BackResto (application HACCP) : aucun logiciel « BlackResto » trouvé.
+- Comparateur : BackResto (14,90 € HT/mois avec engagement d'un an, source Digital Restaurateur) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
+- `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
+- Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
+
 ## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
 
 ### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
