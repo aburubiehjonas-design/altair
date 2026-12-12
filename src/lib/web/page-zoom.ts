@@ -1,5 +1,5 @@
 /**
- * Zoom CSS de l'application sur ordinateur (v0.358, « Rendre l'application plus compacte sur PC ») : la page est réduite
+ * Zoom CSS de l'application sur ordinateur (v0.359, « Rendre l'application plus compacte sur PC ») : la page est réduite
  * à 85-90 % selon la largeur de l'écran (globals.css). Les coordonnées de la souris (clientX/Y) et getBoundingClientRect
  * sont à l'échelle de l'écran, alors que les tailles CSS (style.left, translate, canvas.clientWidth) sont avant zoom :
  * on divise par ce facteur pour passer de l'un à l'autre. 1 partout ailleurs (téléphone, tablette, navigateur ancien).

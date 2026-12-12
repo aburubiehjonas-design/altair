@@ -283,7 +283,7 @@ html { touch-action: manipulation; }
 :root:has([data-cart]) [data-module-header] { display: none; }
 
 /*
- * Application plus compacte sur ordinateur (v0.358, demande du porteur : « trop grand à 100 % dans Chrome »).
+ * Application plus compacte sur ordinateur (v0.359, demande du porteur : « trop grand à 100 % dans Chrome »).
  * Seulement avec une souris (hover + pointeur fin) sur un écran d'au moins 1024 px, et seulement dans l'application
  * connectée (.app-grid) : téléphones, tablettes, tablettes appairées, site public et connexion ne changent pas.
  * Le zoom réduit tout d'un même facteur (textes, marges, menu, icônes), comme le zoom de Chrome, selon la largeur :

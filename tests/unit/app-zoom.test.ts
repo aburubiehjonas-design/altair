@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-/** Application plus compacte sur ordinateur (v0.358) : zoom limité au PC avec souris, dans l'application connectée. */
+/** Application plus compacte sur ordinateur (v0.359) : zoom limité au PC avec souris, dans l'application connectée. */
 describe("zoom de l'application sur ordinateur", () => {
   const css = readFileSync("src/app/globals.css", "utf8");
 

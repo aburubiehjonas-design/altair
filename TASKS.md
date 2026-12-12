@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Photos en lot : « Changer », « Déposer quand même », « Ne pas poser », aucun doublon (v0.358).
 - [x] Mercuriales : clic sur un produit ou une référence → fiche produit complète, offres fournisseurs modifiables (prix, référence, conditionnement, masquer, supprimer, ajouter) (v0.357).
 - [x] Fournisseurs : fiche remplie par le SIRET ou le nom (annuaire des entreprises) et adresse à suggestions (BAN), saisie existante proposée jamais écrasée, en création et en modification (v0.355).
 - [x] Fournisseurs : supprimer un ou plusieurs fournisseurs d'un coup avec leurs données (prix, numéros client, planning, logo) ; historique passé gardé sous leur nom (v0.354).
