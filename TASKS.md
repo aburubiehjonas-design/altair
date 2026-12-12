@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Accès refusé sans impasse (compte affiché, « Se déconnecter et changer de compte »), salarié dans l'application PLANNING envoyé sur son planning, mot de passe oublié par e-mail pour les salariés, page hors ligne des applications qui revient seule (v0.376). Reste : publier une nouvelle version des applications sur les stores pour la page hors ligne.
 - [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.375).
 - [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
