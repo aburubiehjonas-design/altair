@@ -1,5 +1,6 @@
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { resolveFamily } from "@/lib/purchasing/families";
+import { familyKey } from "@/lib/purchasing/product-images";
 /**
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
@@ -83,7 +84,9 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" 
 async function orgFamily(ctx: AccessContext, family: string | null | undefined, dbx: DB): Promise<string | null> {
   if (!family?.trim()) return null;
   const rows = await dbx.selectDistinct({ f: schema.purchaseItems.family }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)));
-  return resolveFamily(family, rows.map((r) => r.f));
+  // Catégories ajoutées sans produit (v0.366, Mercuriales › Catégories) : un produit peut y être rangé.
+  const own = await dbx.select({ f: schema.purchaseFamilies.family }).from(schema.purchaseFamilies).where(eq(schema.purchaseFamilies.organizationId, ctx.organizationId));
+  return resolveFamily(family, [...rows.map((r) => r.f), ...own.map((r) => r.f)]);
 }
 
 export async function createProduct(ctx: AccessContext, input: ProductInput, dbx: DB = defaultDb) {
@@ -227,8 +230,11 @@ export async function productVocabulary(ctx: AccessContext, dbx: DB = defaultDb)
   assertPermission(ctx, "stock.view");
   const rows = await dbx.selectDistinct({ family: schema.purchaseItems.family, zone: schema.purchaseItems.storageZone }).from(schema.purchaseItems)
     .where(eq(schema.purchaseItems.organizationId, ctx.organizationId));
+  const own = await dbx.select({ f: schema.purchaseFamilies.family }).from(schema.purchaseFamilies).where(eq(schema.purchaseFamilies.organizationId, ctx.organizationId));
   const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "fr"));
-  return { families: uniq(rows.map((r) => r.family)), zones: uniq(rows.map((r) => r.zone)) };
+  // Les catégories ajoutées sans produit (v0.366) sont proposées aussi ; même clé = une seule entrée.
+  const seen = new Set(rows.map((r) => r.family).filter((x): x is string => !!x).map(familyKey));
+  return { families: uniq([...rows.map((r) => r.family), ...own.map((r) => r.f).filter((f) => !seen.has(familyKey(f)))]), zones: uniq(rows.map((r) => r.zone)) };
 }
 
 /* ───────────── Seuils de stock ───────────── */

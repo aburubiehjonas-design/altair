@@ -3,10 +3,12 @@
  * nom, icône choisie ou image importée. Depuis la v0.336 chaque restaurant gère lui-même ses achats : ces réglages appartiennent
  * à son compte (organisation), comme ses produits, et s'appliquent partout où les familles s'affichent (Commander, Mercuriales).
  * Renommer une catégorie renomme la famille de tous ses produits.
+ * v0.366 (demande du porteur du 12/12/2026) : ajouter une catégorie (vide, elle existe par sa seule ligne de réglage) et en supprimer
+ * une en déplaçant ses produits vers la catégorie choisie (aucun produit perdu).
  * Droits : voir = `purchases.view` ou `stock.view` ; modifier = `stock.manage` ou `purchases.manage` (comme la photo d'un produit).
  * Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { familyKey } from "@/lib/purchasing/product-images";
@@ -46,6 +48,10 @@ export async function listProductFamilies(ctx: AccessContext, dbx: DB = defaultD
     .where(and(eq(I().organizationId, ctx.organizationId), isNull(I().archivedAt), isNotNull(I().family)));
   const count = new Map<string, number>();
   for (const r of rows) if (r.family) count.set(r.family, (count.get(r.family) ?? 0) + 1);
+  // Catégories ajoutées sans produit (v0.366) : elles existent par leur seule ligne de réglage.
+  const keys = new Set([...count.keys()].map(familyKey));
+  const own = await dbx.select({ family: F().family, key: F().familyKey }).from(F()).where(eq(F().organizationId, ctx.organizationId));
+  for (const r of own) if (!keys.has(r.key)) { keys.add(r.key); count.set(r.family, 0); }
   return [...count].map(([family, n]) => ({ family, count: n }));
 }
 
@@ -64,11 +70,21 @@ async function familiesWithKey(tx: Tx | DB, ctx: AccessContext, key: string): Pr
   return rows.map((r) => r.family!).filter((f) => familyKey(f) === key);
 }
 
+/** Catégorie ajoutée sans produit (v0.366) : son nom, sinon null. */
+async function emptyFamily(tx: Tx | DB, ctx: AccessContext, key: string): Promise<string | null> {
+  const [r] = await tx.select({ family: F().family }).from(F()).where(and(eq(F().organizationId, ctx.organizationId), eq(F().familyKey, key)));
+  return r?.family ?? null;
+}
+
 async function requireFamily(tx: Tx | DB, ctx: AccessContext, family: string): Promise<{ key: string; names: string[] }> {
   const key = familyKey(family ?? "");
   if (!key || family === NO_FAMILY) throw new FamilySettingsError("Catégorie inconnue.");
   const names = await familiesWithKey(tx, ctx, key);
-  if (!names.length) throw new FamilySettingsError("Catégorie inconnue.");
+  if (!names.length) {
+    const own = await emptyFamily(tx, ctx, key);
+    if (!own) throw new FamilySettingsError("Catégorie inconnue.");
+    return { key, names: [own] };
+  }
   return { key, names };
 }
 
@@ -87,7 +103,8 @@ export async function saveFamilyOrder(ctx: AccessContext, order: readonly string
   const list = order.filter((f) => typeof f === "string" && f !== NO_FAMILY).slice(0, 200);
   return dbx.transaction(async (tx) => {
     const rows = await tx.selectDistinct({ family: I().family }).from(I()).where(and(eq(I().organizationId, ctx.organizationId), isNotNull(I().family)));
-    const known = new Set(rows.map((r) => familyKey(r.family!)));
+    const own = await tx.select({ key: F().familyKey }).from(F()).where(eq(F().organizationId, ctx.organizationId));
+    const known = new Set([...rows.map((r) => familyKey(r.family!)), ...own.map((r) => r.key)]);
     const seen = new Set<string>();
     const kept: string[] = [];
     for (const f of list) {
@@ -114,7 +131,7 @@ export async function renameFamily(ctx: AccessContext, input: { from: string; to
   return dbx.transaction(async (tx) => {
     const { key, names } = await requireFamily(tx, ctx, input.from);
     const toKey = familyKey(to);
-    const merged = toKey !== key && (await familiesWithKey(tx, ctx, toKey)).length > 0;
+    const merged = toKey !== key && ((await familiesWithKey(tx, ctx, toKey)).length > 0 || !!(await emptyFamily(tx, ctx, toKey)));
     const updated = await tx.update(I()).set({ family: to, updatedAt: new Date() })
       .where(and(eq(I().organizationId, ctx.organizationId), inArray(I().family, names))).returning({ id: I().id });
     // Les autres produits qui portaient déjà le nouveau nom sous une autre écriture (« boissons ») prennent la même.
@@ -127,6 +144,49 @@ export async function renameFamily(ctx: AccessContext, input: { from: string; to
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_family.rename", entityType: "purchase_family", entityId: own?.id ?? null,
       before: { family: names }, after: { family: to, products: updated.length, merged } });
     return { family: to, products: updated.length, merged };
+  });
+}
+
+/** Ajoute une catégorie vide (v0.366), rangée après les autres (avant « Autres »). Refusée si elle existe déjà. */
+export async function createFamily(ctx: AccessContext, input: { name: string }, dbx: DB = defaultDb) {
+  assertManage(ctx);
+  const family = cleanFamilyName(input.name);
+  if (!family) throw new FamilySettingsError("Nom obligatoire.");
+  const key = familyKey(family);
+  if (!key || key === familyKey(NO_FAMILY)) throw new FamilySettingsError("Ce nom est réservé : choisissez-en un autre.");
+  return dbx.transaction(async (tx) => {
+    const existing = (await familiesWithKey(tx, ctx, key))[0] ?? (await emptyFamily(tx, ctx, key));
+    if (existing) throw new FamilySettingsError(`La catégorie « ${existing} » existe déjà.`);
+    const [last] = await tx.select({ n: max(F().position) }).from(F()).where(eq(F().organizationId, ctx.organizationId));
+    const position = last?.n === null || last?.n === undefined ? null : last.n + 1;
+    const [row] = await tx.insert(F()).values({ organizationId: ctx.organizationId, familyKey: key, family, position, updatedBy: ctx.userId, updatedAt: new Date() }).returning({ id: F().id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_family.create", entityType: "purchase_family", entityId: row!.id, after: { family, position } });
+    return { id: row!.id, family };
+  });
+}
+
+/**
+ * Supprime une catégorie (v0.366) : tous ses produits (archivés compris) passent dans la catégorie choisie `to`
+ * (une autre catégorie du restaurant, ou « Autres » = sans catégorie). Aucun produit n'est supprimé.
+ */
+export async function deleteFamily(ctx: AccessContext, input: { family: string; to: string }, dbx: DB = defaultDb) {
+  assertManage(ctx);
+  return dbx.transaction(async (tx) => {
+    const { key, names } = await requireFamily(tx, ctx, input.family);
+    const toRaw = (input.to ?? "").trim();
+    if (!toRaw) throw new FamilySettingsError("Choisissez la catégorie qui recevra ses produits.");
+    let to: string | null = null;
+    if (toRaw !== NO_FAMILY) {
+      const toKey = familyKey(toRaw);
+      if (toKey === key) throw new FamilySettingsError("Choisissez une autre catégorie que celle supprimée.");
+      to = (await requireFamily(tx, ctx, toRaw)).names[0]!;
+    }
+    const moved = await tx.update(I()).set({ family: to, updatedAt: new Date() })
+      .where(and(eq(I().organizationId, ctx.organizationId), inArray(I().family, names))).returning({ id: I().id });
+    const [own] = await tx.delete(F()).where(and(eq(F().organizationId, ctx.organizationId), eq(F().familyKey, key))).returning({ id: F().id });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_family.delete", entityType: "purchase_family", entityId: own?.id ?? null,
+      before: { family: names }, after: { movedTo: to, products: moved.length } });
+    return { family: names[0]!, to: to ?? NO_FAMILY, products: moved.length };
   });
 }
 

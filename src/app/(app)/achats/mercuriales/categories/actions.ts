@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FamilySettingsError, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
+import { FamilySettingsError, createFamily, deleteFamily, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
 
 export type FamilyActionResult = { ok: true; message?: string } | { ok: false; message: string };
 
@@ -48,4 +48,17 @@ export async function setFamilyImageAction(f: FormData): Promise<FamilyActionRes
   if (!(file instanceof File)) return { ok: false, message: "Choisissez une image." };
   const bytes = new Uint8Array(await file.arrayBuffer());
   return run("image", async () => { await setFamilyImage(s.ctx, { family: text(f.get("family")), bytes }); });
+}
+
+export async function createFamilyAction(name: string): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  return run("ajouter", async () => { const r = await createFamily(s.ctx, { name: text(name) }); return `Catégorie « ${r.family} » ajoutée.`; });
+}
+
+export async function deleteFamilyAction(family: string, to: string): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  return run("supprimer", async () => {
+    const r = await deleteFamily(s.ctx, { family: text(family), to: text(to) });
+    return r.products ? `Catégorie « ${r.family} » supprimée : ${r.products} produit${r.products > 1 ? "s" : ""} déplacé${r.products > 1 ? "s" : ""} dans « ${r.to} ».` : `Catégorie « ${r.family} » supprimée.`;
+  });
 }

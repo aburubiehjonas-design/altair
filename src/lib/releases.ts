@@ -25,6 +25,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.366.0",
+    date: "2026-12-12",
+    title: "Ajouter et supprimer des catégories",
+    highlights: [
+      { text: "Mercuriales › Catégories : un champ « Nouvelle catégorie » et le bouton « Ajouter » créent une catégorie, à remplir ensuite depuis la fiche d'un produit.", href: "/achats/mercuriales/categories" },
+      { text: "La corbeille d'une catégorie la supprime : vous choisissez d'abord la catégorie qui reçoit ses produits (ou « Autres ») ; aucun produit n'est perdu." },
+      { text: "Le changement se voit tout de suite dans Commander et Mercuriales." },
+    ],
+  },
+  {
     version: "0.365.0",
     date: "2026-12-12",
     title: "Applications plus simples sur téléphone",
