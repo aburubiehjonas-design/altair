@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-270 | 12/12/2026 | Carte en ligne = images du PDF final rendues côté serveur (JPEG gardé en mémoire jusqu'à la prochaine modification), jeton public sur `menu_cards`, épuisés `{ day, ids }` au jour de Paris oubliés le lendemain sans tâche planifiée | Même rendu que la carte imprimée, aucune ressaisie des plats ; pas de cron ni de remise à zéro manuelle | Oui |
 | ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
 | ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
