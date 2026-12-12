@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.353.0",
+    date: "2026-12-12",
+    title: "Achats : les photos de tous vos produits en une fois",
+    highlights: [
+      { text: "Mercuriales › « Photos en lot » : déposez un ZIP d'images (une par produit, nommée comme le produit) et ALTAIR pose chaque photo sur le bon produit.", href: "/achats/mercuriales/photos" },
+      { text: "Accents, majuscules et pluriels sont ignorés : « carotte-jaune.webp » va sur « Carottes jaunes », jamais sur « Carotte violette »." },
+      { text: "Aperçu avant de poser : les images sans produit à ce nom, ou avec plusieurs produits possibles, sont listées pour que vous choisissiez." },
+      { text: "Une photo que vous avez mise vous-même n'est jamais remplacée, sauf si vous cochez « Remplacer aussi les photos que j'ai mises moi-même ». Un nouveau lot remplace la photo du lot précédent." },
+    ],
+  },
+  {
     version: "0.351.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : cochez les jours de livraison",

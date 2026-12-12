@@ -88,6 +88,8 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
           <div className="flex flex-wrap items-center gap-2">
             {/* v0.336 : chaque restaurant crée lui-même ses produits et ses fournisseurs. */}
             <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
+            {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
+            <Link href="/achats/mercuriales/photos" className={buttonClass("secondary", "sm") + " h-10"} data-photo-lot-link>Photos en lot</Link>
             {suppliers.length ? (
               <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">
                 <Select name="fournisseur" aria-label="Fournisseur de la mercuriale" className="h-10 max-w-52 text-[13px]" required defaultValue="">{[<option key="" value="" disabled>Fournisseur…</option>, ...suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</Select>

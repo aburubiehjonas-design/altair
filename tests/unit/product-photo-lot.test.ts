@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { fileProductName, isLotImage, matchPhotoLot, nameWords, type LotItem } from "@/lib/services/product-photo-lot-rules";
+
+// Noms de produits fictifs (aucune donnée réelle de restaurant).
+const item = (id: string, name: string, photo: LotItem["photo"] = "aucune"): LotItem => ({ id, name, photo });
+
+describe("photos de produits en lot : lecture des noms (v0.353)", () => {
+  it("ignore accents, casse, pluriels, mots vides et quantités", () => {
+    expect(nameWords("Carottes jaunes BIO 5kg")).toEqual(["carotte", "jaune", "bio"]);
+    expect(nameWords("Pâte d'amande")).toEqual(["pate", "amande"]);
+    expect(nameWords("Poireaux")).toEqual(["poireau"]);
+    expect(nameWords("Noix de cajou")).toEqual(["noix", "cajou"]);
+    expect(fileProductName("ALTAIR/fruits-et-legumes/carotte-jaune.webp")).toBe("carotte jaune");
+  });
+  it("ne prend que les images, hors copies de macOS et fichiers cachés", () => {
+    expect(isLotImage("ALTAIR/charcuterie/coppa-tranche.webp")).toBe(true);
+    expect(isLotImage("A/b.JPG")).toBe(true);
+    expect(isLotImage("__MACOSX/A/._b.webp")).toBe(false);
+    expect(isLotImage("A/.cache.png")).toBe(false);
+    expect(isLotImage("A/notes.txt")).toBe(false);
+  });
+});
+
+describe("photos de produits en lot : rapprochement (v0.353)", () => {
+  const files = ["ALTAIR/legumes/carotte.webp", "ALTAIR/legumes/carotte-jaune.webp", "ALTAIR/legumes/carotte-violette.webp", "ALTAIR/legumes/basilic.webp", "ALTAIR/charcuterie/jambon-sec.webp", "ALTAIR/legumes/aneth.webp"];
+  it("chaque image va sur le produit le plus proche, jamais sur un voisin", () => {
+    const r = matchPhotoLot(files, [item("1", "Carottes"), item("2", "Carotte jaune bio 5 kg"), item("3", "Carottes violettes"), item("4", "Basilic botte"), item("5", "Jambon blanc")]);
+    const by = Object.fromEntries(r.map((m) => [fileProductName(m.file), m]));
+    expect(by["carotte"]).toMatchObject({ status: "place", itemId: "1" });
+    expect(by["carotte jaune"]).toMatchObject({ status: "place", itemId: "2" });
+    expect(by["carotte violette"]).toMatchObject({ status: "place", itemId: "3" });
+    expect(by["basilic"]).toMatchObject({ status: "place", itemId: "4" });
+    expect(by["jambon sec"]!.status).toBe("aucun_produit");
+    expect(by["aneth"]!.status).toBe("aucun_produit");
+  });
+  it("garde la photo mise par le restaurant, sauf demande ; remplace celle d'un lot précédent", () => {
+    const items = [item("1", "Basilic", "restaurant"), item("2", "Aneth", "lot")];
+    const r = matchPhotoLot(files, items);
+    expect(r.find((m) => m.file.endsWith("basilic.webp"))).toMatchObject({ status: "photo_restaurant", itemId: "1" });
+    expect(r.find((m) => m.file.endsWith("aneth.webp"))).toMatchObject({ status: "place", itemId: "2", replaces: "lot" });
+    expect(matchPhotoLot(files, items, true).find((m) => m.file.endsWith("basilic.webp"))).toMatchObject({ status: "place", replaces: "restaurant" });
+  });
+  it("plusieurs produits aussi proches : rien n'est posé, les choix sont rendus", () => {
+    const r = matchPhotoLot(["A/avocat.webp"], [item("1", "Avocat Hass"), item("2", "Avocat Ettinger")]);
+    expect(r[0]).toMatchObject({ status: "plusieurs", candidates: ["Avocat Ettinger", "Avocat Hass"] });
+  });
+  it("une image en double (même nom dans deux dossiers) n'est posée qu'une fois", () => {
+    const r = matchPhotoLot(["A/x/aneth.webp", "A/y/aneth.webp"], [item("1", "Aneth")]);
+    expect(r.map((m) => m.status)).toEqual(["place", "doublon"]);
+  });
+});

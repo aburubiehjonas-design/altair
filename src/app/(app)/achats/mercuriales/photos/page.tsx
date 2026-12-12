@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Alert, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { PhotoLotForm } from "./photo-lot-form";
+
+export const metadata: Metadata = { title: "Photos des produits en lot" };
+
+/** Photos des produits en lot (v0.353) : un ZIP d'images, chacune posée sur le produit qui porte son nom. */
+export default async function PhotoLotPage() {
+  const s = await requirePage("purchases.view");
+  const canManage = hasPermission(s.ctx, "stock.manage") || hasPermission(s.ctx, "purchases.manage");
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Photos des produits en lot"
+        description="Déposez un ZIP d'images (une par produit, nommée comme le produit). ALTAIR pose chaque image sur le bon produit, partout : Commander, panier, mercuriales, stock."
+        actions={<Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10"}><ArrowLeft className="h-4 w-4" /> Mercuriales</Link>} />
+      {canManage ? <PhotoLotForm /> : <Alert tone="warning" title="Vous n'avez pas le droit de modifier les produits." />}
+    </>
+  );
+}
