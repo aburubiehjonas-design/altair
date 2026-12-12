@@ -81,4 +81,15 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
     expect((await listOffers(viewer, { supplierId: s1 })).length).toBeGreaterThan(0);
     await expect(saveOffer(viewer, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(PermissionDeniedError);
   });
+
+  it("fiche produit (v0.357) : conditionnement modifié sur place, gardé quand le champ n'est pas envoyé, vidé quand il est vide", async () => {
+    const id = (await saveOffer(A.ctx, { itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,80", contentQuantity: "6", contentUnit: "pièce", packLabel: "Boîte de 6" })).id;
+    const pack = async () => (await listOffers(A.ctx, { itemId: oeufs })).find((o) => o.offer.id === id)!.offer.packLabel;
+    expect(await pack()).toBe("Boîte de 6");
+    await saveOffer(A.ctx, { id, itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,90", contentQuantity: "6", contentUnit: "pièce" });
+    expect(await pack()).toBe("Boîte de 6");
+    await saveOffer(A.ctx, { id, itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,90", contentQuantity: "6", contentUnit: "pièce", packLabel: "" });
+    expect(await pack()).toBeNull();
+    await expect(saveOffer(B.ctx, { id, itemId: oeufs, supplierId: s3, priceHt: "1", contentQuantity: "6", contentUnit: "pièce", packLabel: "X" })).rejects.toThrow(/introuvable/);
+  });
 });

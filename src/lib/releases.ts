@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Mercuriales : la fiche produit complète en un clic",
+    highlights: [
+      { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
+      { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
+      { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
+    ],
+  },
+  {
     version: "0.356.0",
     date: "2026-12-12",
     title: "Achats : vos catégories de produits, à votre façon",

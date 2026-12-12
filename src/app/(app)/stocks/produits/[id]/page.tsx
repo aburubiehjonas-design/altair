@@ -16,6 +16,9 @@ import { archiveProductAction } from "../../product-actions";
 import { itemPhotos } from "@/lib/services/media";
 import { productImage } from "@/lib/purchasing/product-images";
 import { ProductPhoto } from "./product-photo";
+import { ProductOffers } from "./product-offers";
+import { offerComparison } from "@/lib/services/supplier-offers";
+import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 
 export const metadata: Metadata = { title: "Produit" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -31,12 +34,17 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0];
   const canManage = hasPermission(s.ctx, "stock.manage");
-  const [levels, moves, vocab, suppliers, own] = await Promise.all([
+  const canPurchases = hasPermission(s.ctx, "purchases.view");
+  const canOffers = hasPermission(s.ctx, "purchases.manage");
+  const openOffer = typeof sp.offre === "string" ? sp.offre : null;
+  const [levels, moves, vocab, suppliers, own, cmp, logos] = await Promise.all([
     est ? stockLevels(s.ctx, est, { includeArchived: true }) : [],
     productMovements(s.ctx, id, scope.establishments.map((e) => e.id)),
     canManage ? productVocabulary(s.ctx) : { families: [], zones: [] },
-    canManage && hasPermission(s.ctx, "purchases.view") ? listSuppliers(s.ctx) : [],
+    (canManage || canOffers) && canPurchases ? listSuppliers(s.ctx) : [],
     itemPhotos(s.ctx, [id]),
+    canPurchases ? offerComparison(s.ctx, id) : null,
+    canPurchases ? suppliersWithLogo(s.ctx) : new Map<string, number | null>(),
   ]);
   const ownPhoto = own.get(id) ?? null;
   const r = levels.find((x) => x.item.id === id);
@@ -50,12 +58,29 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <Link href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
+      {/* v0.357 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <Card>
           <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>
           <ProductPhoto itemId={id} name={item.name} src={productImage(item.name, item.family, item.category, ownPhoto)} own={!!ownPhoto} canManage={canManage || hasPermission(s.ctx, "purchases.manage")} />
           {canManage && <div className="mt-4 max-w-xs"><FamilyPicker itemId={id} family={item.family} families={vocab.families} /></div>}
         </Card>
+        {canManage && <Card>
+          <CardTitle action={
+            <form action={archiveProductAction}>
+              <input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
+              <Button type="submit" variant="secondary" size="sm">{item.archivedAt ? "Restaurer" : "Archiver"}</Button>
+            </form>
+          }>Fiche produit</CardTitle>
+          <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={productCategories(item.category)}
+            suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}
+            initial={{ id, name: item.name, unit: item.unit, category: item.category, family: item.family ?? "", storageZone: item.storageZone ?? "", packLabel: item.packLabel ?? "",
+              packSize: dec(item.packSize), netQuantity: dec(item.netQuantity), netUnit: item.netUnit ?? "", defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", vatRate: item.vatRate, barcode: item.barcode ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "",
+              allergens: item.allergens, allergenTraces: item.allergenTraces, allergensVerified: !!item.allergensVerifiedAt }} />
+        </Card>}
+      </div>
+      {canPurchases && <div className="mt-6"><ProductOffers itemId={id} unit={item.unit} cmp={cmp} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} logos={logos} canManage={canOffers} open={openOffer} /></div>}
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
         <Card>
           <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
           {!r || r.quantity === null ? <p className="text-sm text-muted">Donnée manquante : aucun inventaire validé pour cet établissement.</p> : (
@@ -97,28 +122,11 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           )}
         </Card>
       </div>
-      {canManage && (
-        <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <Card>
-            <CardTitle action={
-              <form action={archiveProductAction}>
-                <input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
-                <Button type="submit" variant="secondary" size="sm">{item.archivedAt ? "Restaurer" : "Archiver"}</Button>
-              </form>
-            }>Modifier le produit</CardTitle>
-            <ProductForm unitLocked={p.used} units={PURCHASE_UNITS} categories={productCategories(item.category)}
-              suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} families={vocab.families} zones={vocab.zones}
-              initial={{ id, name: item.name, unit: item.unit, category: item.category, family: item.family ?? "", storageZone: item.storageZone ?? "", packLabel: item.packLabel ?? "",
-                packSize: dec(item.packSize), netQuantity: dec(item.netQuantity), netUnit: item.netUnit ?? "", defaultSupplierId: item.defaultSupplierId ?? "", supplierRef: item.supplierRef ?? "", vatRate: item.vatRate, barcode: item.barcode ?? "", catalogPriceHt: item.catalogPriceHt ? formatUnitPrice(item.catalogPriceHt).replace(/\s?€$/, "").replace(/\s/g, "") : "",
-                allergens: item.allergens, allergenTraces: item.allergenTraces, allergensVerified: !!item.allergensVerifiedAt }} />
-          </Card>
-          {est && (
-            <Card>
-              <CardTitle>Déclarer une perte</CardTitle>
-              <LossForm establishments={scope.establishments} items={[{ id, name: item.name, unit: item.unit }]} reasons={LOSS_REASONS} defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }} />
-            </Card>
-          )}
-        </div>
+      {canManage && est && (
+        <Card className="mt-6 max-w-2xl">
+          <CardTitle>Déclarer une perte</CardTitle>
+          <LossForm establishments={scope.establishments} items={[{ id, name: item.name, unit: item.unit }]} reasons={LOSS_REASONS} defaults={{ establishmentId: est, lossDate: todayParis(), itemId: id }} />
+        </Card>
       )}
     </>
   );
