@@ -47,3 +47,11 @@ Nginx (avec `nginx -t`), arrête Docker pour `altair`, supprime l'utilisateur et
 - `klencio-maj.sh` ne réécrit pas `/etc/nginx/sites-enabled/` (sinon le site ALTAIR disparaîtrait à la mise à jour de Klencio).
 - Le port SSH accepte les connexions depuis GitHub Actions, et `sshd` n'a pas de `AllowUsers` excluant `altair`
   (le script le signale sans rien modifier).
+
+## Deuxième adresse : altair.paris (12/12/2026)
+- DNS (zone OVH d'altair.paris) : `A` pour `@` et `www` vers `57.131.146.132`, sans `AAAA`.
+- `sudo bash deploy/add-domain.sh` : **ajoute** `/etc/nginx/sites-available/altair-altair.paris` (marqué `ALTAIR-SITE`, sans `default_server`),
+  certificat pour `altair.paris` et `www.altair.paris` seuls (`certbot certonly --nginx`, aucun fichier Nginx modifié par certbot),
+  `nginx -t` avant chaque rechargement, empreintes Nginx hors ALTAIR et réponses de klencio.com / app.klencio.com comparées avant/après.
+  Écrit `APP_URL=https://altair.paris` dans `/opt/altair/.env`. Retour arrière : `sudo bash deploy/add-domain.sh --retirer`.
+- Le site `altair` (altair.klencio.fr) reste tel quel : l'application renvoie les visiteurs de navigateur vers altair.paris (v0.342).

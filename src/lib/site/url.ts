@@ -1,4 +1,12 @@
-const FALLBACK = "https://altair.klencio.fr";
+/** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.342). */
+const FALLBACK = "https://altair.paris";
+
+/**
+ * Anciennes adresses d'ALTAIR, encore servies par le serveur : un visiteur de navigateur sans session y est renvoyé
+ * (301) vers l'adresse officielle. Les applications des stores (qui ont altair.klencio.fr inscrit dans leur code), les
+ * comptes déjà connectés et les tablettes déjà appairées y restent, pour ne rien casser (voir `legacyRedirect`).
+ */
+export const LEGACY_HOSTS: readonly string[] = ["altair.klencio.fr"];
 
 /**
  * Adresse publique du site (APP_URL en production), pour les liens canoniques, le plan du site et les aperçus de partage.
@@ -15,3 +23,25 @@ export const siteUrl = (): string => {
     return FALLBACK;
   }
 };
+
+/**
+ * Redirection d'une ancienne adresse vers l'adresse officielle (v0.342), ou null.
+ * Seulement : une lecture (GET/HEAD), sur une ancienne adresse, d'un navigateur qui n'est pas une application des stores
+ * et n'a ni session ni tablette appairée (témoins liés à l'adresse : les perdre déconnecterait le compte ou désappairerait
+ * la tablette). Rien ne se passe tant que l'adresse officielle (APP_URL) est encore l'ancienne.
+ */
+export function legacyRedirect(req: { method: string; host: string | null; pathAndQuery: string; isStoreApp: boolean; hasSession: boolean }, target: string = siteUrl()): string | null {
+  if (req.method !== "GET" && req.method !== "HEAD") return null;
+  if (req.isStoreApp || req.hasSession) return null;
+  const host = (req.host ?? "").replace(/:\d+$/, "").toLowerCase();
+  if (!LEGACY_HOSTS.includes(host)) return null;
+  let official: URL;
+  try {
+    official = new URL(target);
+  } catch {
+    return null;
+  }
+  if (LEGACY_HOSTS.includes(official.hostname) || official.hostname === host) return null;
+  const path = req.pathAndQuery.startsWith("/") ? req.pathAndQuery : `/${req.pathAndQuery}`;
+  return `${official.origin}${path}`;
+}

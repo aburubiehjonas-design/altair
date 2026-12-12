@@ -112,7 +112,7 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
   1. Healthchecks.io : créer 3 contrôles (« ALTAIR planificateur » période 15 min, grâce 30 min ; « ALTAIR sauvegarde » période 1 jour,
      grâce 2 h ; « ALTAIR restauration » période 7 jours, grâce 1 jour), puis mettre leurs adresses dans `/opt/altair/.env` :
      `ALTAIR_HEARTBEAT_URL=…`, `BACKUP_HEARTBEAT_URL=…`, `RESTORE_HEARTBEAT_URL=…` (le premier exige un redémarrage de l'app).
-  2. UptimeRobot : un moniteur HTTP(S) sur `https://altair.klencio.fr/api/health` toutes les 5 minutes.
+  2. UptimeRobot : un moniteur HTTP(S) sur `https://altair.paris/api/health` toutes les 5 minutes.
 
 ## Sauvegardes et reprise après sinistre (ADR-184)
 - Quotidienne 3 h (`backup.sh daily`), 14 jours sur le serveur ; test de restauration le dimanche 4 h 30 (`restore-test.sh`, résultat dans

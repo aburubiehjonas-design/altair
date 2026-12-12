@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
+
+### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)
+- `src/lib/site/url.ts` : adresse par défaut `https://altair.paris` ; `LEGACY_HOSTS` (altair.klencio.fr) et `legacyRedirect`.
+- `src/proxy.ts` : sur altair.klencio.fr, une lecture (GET/HEAD) d'un navigateur sans session ni tablette appairée reçoit une redirection 301 vers la même page sur altair.paris. Restent sur l'ancienne adresse : les applications des stores (agent `AltairApp/`, adresse inscrite dans leur code), les comptes connectés et les tablettes appairées (témoins `__Host-` liés à l'adresse), les envois de formulaire et `/api` (hors du proxy). Sans effet tant qu'APP_URL désigne encore l'ancienne adresse.
+- `deploy/add-domain.sh` : ajoute le site Nginx `altair-altair.paris` (sans default_server, `nginx -t` avant rechargement), certificat Let's Encrypt pour altair.paris et www.altair.paris seuls (`certbot certonly`, aucun fichier Nginx touché par certbot), www et http renvoyés vers https://altair.paris, `APP_URL=https://altair.paris` dans `/opt/altair/.env`, contrôles avant/après de Klencio. `--retirer` pour revenir en arrière. Le site `altair` (altair.klencio.fr) n'est pas modifié.
+- Textes : aide « Applications », résumé de groupe, RUNBOOK (surveillance), DEPLOYMENT (adresses Canva), KLENCIO-COHABITATION.
+- À faire par le porteur : zone DNS OVH, adresses de retour Google et Canva pour altair.paris, propriété Search Console. Les applications des stores gardent altair.klencio.fr jusqu'à leur prochaine mise à jour.
+- Pas de migration.
+
 ## [0.341.0] — 11/12/2026 — Référencement du site public (altair.paris)
 
 ### Ajouté (Jonas, 11/12/2026 : « tu fais tout et le référencement à fond du site ! altair.paris »)

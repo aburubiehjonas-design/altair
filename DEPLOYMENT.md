@@ -59,7 +59,7 @@ docker compose -f docker-compose.prod.yml --env-file .env --profile tools run --
 ### Avis Google (v0.132, seulement après l'accord de Google)
 Aucune variable propre : la lecture des avis et la publication des réponses utilisent l'**unique application Google d'ALTAIR** (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, retour `https://<ALTAIR_DOMAIN>/connect/oauth/google/retour`, ADR-142) et le compte Google relié par chaque restaurant avec « Se connecter avec Google » ; `ALTAIR_ENCRYPTION_KEY` est requise (jetons chiffrés). Étapes côté Google (porteur), dans le **même** projet Google Cloud : formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné ; quota 0 jusqu'à l'accord, 300 requêtes par minute ensuite), activation des API My Business Account Management, Business Information et Google My Business, scope `https://www.googleapis.com/auth/business.manage` sur l'écran de consentement. Voir INTEGRATION_REGISTRY.md (K-221).
 
-## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — https://altair.klencio.fr (en service depuis le 28/11/2026)
+## Variante : VPS partagé avec Klencio (`ALTAIR_MODE=shared`) — https://altair.paris depuis le 12/12/2026 (https://altair.klencio.fr en service depuis le 28/11/2026, renvoie vers altair.paris)
 Serveur : OVH VPS-4 (8 vCores, 24 Go, 200 Go), Ubuntu 26.04 LTS, Klencio sans Docker (Nginx → PHP-FPM → MariaDB).
 Détail complet et règles de Klencio : [`deploy/KLENCIO-COHABITATION.md`](deploy/KLENCIO-COHABITATION.md).
 
@@ -79,8 +79,8 @@ Une seule application Canva sert à tous les restaurants ; chaque établissement
 2. Aller sur le portail développeur Canva (canva.com/developers) › **Your integrations** › **Create an integration** › **Public** (ouverte à tous les comptes Canva) ; nom : ALTAIR.
 3. Page **Configuration** : copier le **Client ID**, cliquer **Generate secret** et copier le secret (il n'est montré qu'une fois).
 4. **Scopes** : cocher `design:meta:read` (lecture), `design:content` (lecture **et** écriture) et `profile:read` (lecture). Rien d'autre.
-5. **Authentication** › Authorized redirects : `https://altair.klencio.fr/connect/oauth/canva/retour`.
-6. **Return navigation** : activer, adresse de retour `https://altair.klencio.fr/canva/retour`.
+5. **Authentication** › Authorized redirects : `https://altair.paris/connect/oauth/canva/retour` (et l’ancienne `https://altair.klencio.fr/…` tant qu’elle sert).
+6. **Return navigation** : activer, adresse de retour `https://altair.paris/canva/retour`.
 7. Dans GitHub : dépôt › Settings › Secrets and variables › Actions › New repository secret, deux secrets `CANVA_CLIENT_ID` et `CANVA_CLIENT_SECRET`. Au déploiement suivant, `deploy.sh` les reçoit par l'entrée standard, contrôle leur forme et les écrit dans `/opt/altair/.env` (comme pour Google) ; les boutons Canva apparaissent alors dans Ma carte et Affichage.
 8. Tester avec le compte Canva du porteur, puis **Submit for review** (page App status du portail) : avant la validation par Canva, l'application ne sert qu'au compte qui l'a créée (à confirmer sur la page App status). La revue demande un nom public, au moins une adresse de redirection non locale, un compte de test pour le relecteur, une courte documentation et le respect des règles de marque Canva.
 Sans ces secrets, Ma carte et Affichage affichent « La liaison avec Canva arrive bientôt » : rien n'est cassé.

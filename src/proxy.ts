@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { legacyRedirect } from "@/lib/site/url";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -29,7 +30,19 @@ export function buildCsp(nonce: string, dev: boolean): string {
 /** Témoins de session (compte) et de tablette appairée, en production et en développement (cf. src/lib/auth/session.ts). */
 const SESSION_COOKIES = ["__Host-altair_session", "altair_session", "__Host-altair_tablet", "altair_tablet"];
 
+const hasSessionCookie = (request: NextRequest): boolean =>
+  request.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name.startsWith(`${n}_`)));
+
 export function proxy(request: NextRequest) {
+  // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.342).
+  const moved = legacyRedirect({
+    method: request.method,
+    host: request.headers.get("x-forwarded-host") ?? request.headers.get("host"),
+    pathAndQuery: request.nextUrl.pathname + request.nextUrl.search,
+    isStoreApp: /\bAltairApp\//.test(request.headers.get("user-agent") ?? ""),
+    hasSession: hasSessionCookie(request),
+  });
+  if (moved) return NextResponse.redirect(moved, 301);
   // Application des stores (v0.333) : elle reste dans son module ; une autre page renvoie au module ou l'explique.
   const storeApp = storeAppFromUserAgent(request.headers.get("user-agent"));
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
@@ -46,7 +59,7 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
   // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
-  const anonymousHome = request.nextUrl.pathname === "/" && !request.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name.startsWith(`${n}_`)));
+  const anonymousHome = request.nextUrl.pathname === "/" && !hasSessionCookie(request);
   const response = anonymousHome
     ? NextResponse.rewrite(new URL("/decouvrir", request.url), { request: { headers: requestHeaders } })
     : NextResponse.next({ request: { headers: requestHeaders } });
