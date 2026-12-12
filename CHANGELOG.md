@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.371.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
+## [0.374.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
 
 ### Corrigé (Jonas, 12/12/2026 : actualité publiée avec « Unnamed (1) : à découvrir chez LE SOLEIL D'OR (Paris) » ; « plus de mots clés et texte, sans erreur, avec des émoticônes en rapport avec le texte »)
 - `photoSubject` écarte aussi les noms de fichiers génériques (« Unnamed (1) », « Untitled », « Sans titre », « téléchargement (2) », « image (4) », « Copie de IMG_… », suffixes « (n) » et « copie »).
@@ -8,6 +8,22 @@
 - Brouillons par modèle (`templateDraft`) réécrits : nom en capitales remis en forme (`displayName` : « LE SOLEIL D'OR » → « Le Soleil d'Or »), lieu avec arrondissement d'après le code postal (`placeName` : Paris, Lyon, Marseille), genre d'établissement d'après le style choisi dans Affichage (« votre brasserie à Paris 11e »), émoji par plat (`foodEmoji`), par source et par moment de l'année, un plat par ligne, 2 ou 3 formulations stables par source, mots-dièse locaux (genre + lieu + jusqu'à 3 recherches Google qui ont fait apparaître la fiche, `cleanKeywords`, lues dans `publicConfig.insights.keywords`).
 - Accords corrigés (« Les fêtes de fin d'année approchent », « L'été est là ») ; extrait d'avis : espace gardée avant « ! ? ; : ».
 - Tests : `tests/unit/google-photo-subject.test.ts`, `tests/unit/google-posts-rules.test.ts`, `tests/integration/google-photos.test.ts`. Pas de migration.
+
+## [0.369.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
+
+### Ajouté (Jonas, 12/12/2026 : « Fournisseurs > Le planning > possibilité de changer franco direct et mise à jour sur la fiche fournisseur + commande J+1 aussi »)
+- Colonne Commande : délai en liste (Jour même, J+1 … J+7) et heure limite en liste (sans, ou de 5 h à 23 h 30 toutes les 30 minutes). Colonne Franco : montant HT saisi en français (« 150,50 »), enregistré en quittant la case ou avec Entrée ; vide = sans franco.
+- `setSupplierPlanningTerms` (`purchases.ts`) : champ absent = inchangé, mêmes règles que la fiche, ligne verrouillée, `organization_id`, fournisseur archivé refusé, audit `supplier.planning_terms` (avant/après). Action `savePlanningTermsAction`.
+- Mêmes colonnes `suppliers.min_order_ht`, `lead_time_days`, `order_cutoff` : la fiche fournisseur, Commander (dates livrables, minimum) et « qui commander aujourd'hui » reprennent les nouvelles valeurs. Les « Cde » du planning suivent le nouveau délai sans recharger.
+- `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
+- Tests : `tests/integration/purchases.test.ts`. Pas de migration.
+## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
+
+### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
+- Table de plateforme `product_photo_library` (sans organization_id, migration `0197_phototheque_produits`) : nom, clé de mots (`nameWords` triés), dossier de catégorie, image en base. Index uniques sur la clé et l'empreinte SHA-256 : aucun doublon.
+- `/plateforme/phototheque` (super-administrateur, onglet Achats › Photothèque produits) : dépôt d'un ZIP ouvert dans le navigateur, envoi par parties de 3,5 Mo, rapport ajoutées / doublons / refusées, vignettes par dossier, retrait d'une photo (journal `platform.product_photo_add` / `_delete`).
+- `itemDisplayPhotos` (`product-photo-library.ts`) remplace `itemPhotos` pour l'affichage (Mercuriales, Stock, Pertes, Commander, fiche produit) : photo du restaurant, sinon `lib:<id>` de la photothèque (mots de la photo tous dans le nom du produit, la plus précise ; égalité = aucune), sinon photo Wikipédia, sinon illustration. `productImage` sert `lib:` par `/produits/phototheque/<id>` (utilisateur connecté, cache 7 jours). Index des mots gardé 5 minutes en mémoire, relu à chaque ajout ou retrait.
+- Rien n'est copié dans les comptes : un produit créé plus tard prend aussi la photo. Tests `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts` (images fictives).
 
 ## [0.367.0] — 12/12/2026 — Images des catégories
 

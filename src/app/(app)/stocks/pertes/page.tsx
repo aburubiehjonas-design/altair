@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LOSS_REASONS, listLosses } from "@/lib/services/products";
 import { listItems } from "@/lib/services/stock";
-import { itemPhotos } from "@/lib/services/media";
+import { itemDisplayPhotos } from "@/lib/services/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { Money, formatEUR, formatQuantity } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
@@ -33,7 +33,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
   const scope = await loadScope(s.ctx, sp);
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
   const canManage = hasPermission(s.ctx, "stock.manage");
-  const [losses, items, own] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : [], itemPhotos(s.ctx)]);
+  const [losses, items, own] = await Promise.all([listLosses(s.ctx, scope.establishmentIds, scope.period), canManage ? listItems(s.ctx) : [], itemDisplayPhotos(s.ctx)]);
   const motif = typeof sp.motif === "string" && LOSS_REASONS.some((r) => r.code === sp.motif) ? sp.motif : "";
   const live = losses.rows.filter((r) => !r.loss.cancelledAt);
   const count = (c: string) => live.filter((r) => r.loss.reason === c).length;

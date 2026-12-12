@@ -59,7 +59,7 @@ afterAll(async () => { vi.unstubAllGlobals(); await pool.end(); });
 const byDay = async () => (await db.select().from(G).where(eq(G.establishmentId, est)).orderBy(asc(G.scheduledFor)));
 
 describe("photos des actualités Google", () => {
-  it("rotation sans doublon : sujet « photo » d'abord, photo sans titre en texte général (v0.371), images jointes, WebP converti, trop petite et produit écartés", async () => {
+  it("rotation sans doublon : sujet « photo » d'abord, photo sans titre en texte général (v0.374), images jointes, WebP converti, trop petite et produit écartés", async () => {
     await saveGooglePostSettings(A.ctx, est, SETTINGS, T);
     for (const day of ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]) expect(await generateGooglePostDrafts(runOn(day))).toBe(1);
     const p = await byDay();

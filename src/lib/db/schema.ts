@@ -4751,6 +4751,30 @@ export const studioVisuals = pgTable("studio_visuals", {
  * Destinataires : tous les restaurants, certains types de restaurant, ou certains établissements. Table de la plateforme
  * (sans organization_id) : lue par les restaurants seulement à travers `poster-backgrounds.ts`, qui applique les destinataires.
  */
+/**
+ * Photothèque ALTAIR des produits (v0.366, demande du porteur) : photos déposées une fois par l'administration ALTAIR
+ * (ZIP, une image par produit nommée par produit, rangée par catégorie) et montrées automatiquement sur les produits de
+ * même nom de TOUS les comptes, sans rien copier chez eux. La photo mise par un restaurant passe toujours avant.
+ * Table de la plateforme : pas d'organization_id. Jamais d'image dans le dépôt.
+ */
+export const productPhotoLibrary = pgTable("product_photo_library", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Nom lisible tiré du fichier (« carotte jaune ») et clé de rapprochement (mots triés, sans accents ni pluriels). */
+  name: text("name").notNull(),
+  nameKey: text("name_key").notNull(),
+  /** Dossier de catégorie du ZIP (« fruits-et-legumes »), vide si aucun. */
+  folder: text("folder").notNull().default(""),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("product_photo_library_key_uq").on(t.nameKey),
+  uniqueIndex("product_photo_library_sha_uq").on(t.sha256),
+]);
+
 export const posterBackgrounds = pgTable("poster_backgrounds", {
   id: uuid("id").primaryKey().defaultRandom(),
   theme: text("theme").notNull(),

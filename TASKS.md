@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
 - [x] Applications, lot 2 : barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes (v0.365). Reste possible : autres tableaux larges en cartes, page par page (Semaine de la pointeuse, Émargement, Équipe).
 - [x] Photos en lot : deux formats du même article (dimensions dans le nom) ne sont plus pris pour des doublons (v0.363).
@@ -139,7 +140,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (12/12/2026, v0.371 « Actualités Google : textes plus riches »)
+## Terminé (12/12/2026, v0.374 « Actualités Google : textes plus riches »)
 - [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
 ## Terminé (12/12/2026, v0.367 « Images des catégories »)

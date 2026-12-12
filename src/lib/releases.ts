@@ -17,13 +17,32 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.371.0",
+    version: "0.374.0",
     date: "2026-12-12",
     title: "Actualités Google : textes plus riches, sans nom de fichier",
     highlights: [
       { text: "Les actualités Google automatiques n'affichent plus jamais le nom d'un fichier photo (« Unnamed (1) », « IMG_… ») : une photo sans titre part avec un texte général.", href: "/reputation/photos" },
       { text: "Textes plus complets : nom de l'établissement bien écrit, quartier (ex. « votre brasserie à Paris 11e »), émojis adaptés aux plats et mots-dièse tirés de vos recherches Google." },
       { text: "Donnez un titre à une photo (ex. « Spaghetti à la tomate ») dans Mes photos pour un texte sur mesure avec le bon émoji." },
+    ],
+  },
+  {
+    version: "0.369.0",
+    date: "2026-12-12",
+    title: "Planning fournisseurs : franco et délai modifiables directement",
+    highlights: [
+      { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
+      { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
+    version: "0.368.0",
+    date: "2026-12-12",
+    title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",
+    highlights: [
+      { text: "Admin ALTAIR › Achats › Photothèque produits : un ZIP de photos (une par produit, nommée comme le produit) est déposé une seule fois.", href: "/plateforme/phototheque" },
+      { text: "Chaque produit de chaque restaurant dont le nom contient ces mots affiche aussitôt la photo : Commander, panier, mercuriales, stock, pertes, fiche produit. Rien à faire côté restaurant." },
+      { text: "La photo que le restaurant a mise lui-même passe toujours avant. Aucun doublon : une même image ou un même nom n'est jamais ajouté deux fois." },
     ],
   },
   {

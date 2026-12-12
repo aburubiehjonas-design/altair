@@ -17,7 +17,7 @@ describe("titre de photo utilisable comme sujet (v0.280)", () => {
   });
 });
 
-describe("texte des actualités Google (v0.371) : jamais de nom de fichier, nom bien écrit, lieu, mots-clés, émojis", () => {
+describe("texte des actualités Google (v0.374) : jamais de nom de fichier, nom bien écrit, lieu, mots-clés, émojis", () => {
   const e = { name: "LE SOLEIL D'OR", city: "PARIS", postalCode: "75011", style: "brasserie", today: "2026-12-12",
     keywords: ["restaurant paris 11", "le soleil d'or", "Restaurant Paris 11", "brasserie oberkampf", "pâtes fraîches paris", "ab"] };
   it("nom en capitales remis en forme, arrondissement, mots-dièse", () => {

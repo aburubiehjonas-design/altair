@@ -131,7 +131,7 @@ export type PostFacts =
 
 export interface EstablishmentInfo {
   name: string; city: string | null; today: string;
-  /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.371). */
+  /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.374). */
   postalCode?: string | null; style?: string | null; keywords?: string[];
 }
 export interface GeneratedDraft { topicType: LocalPostTopic; summary: string; rationale: string }
@@ -153,7 +153,7 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
   }
 }
 
-/* ──────────────── Texte : nom, lieu, mots-clés, émojis (v0.371) ──────────────── */
+/* ──────────────── Texte : nom, lieu, mots-clés, émojis (v0.374) ──────────────── */
 
 const LOWER_WORDS = new Set(["le", "la", "les", "de", "du", "des", "et", "à", "au", "aux", "en", "sur", "sous", "chez", "par", "pour", "un", "une"]);
 /**

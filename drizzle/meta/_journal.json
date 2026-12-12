@@ -1380,6 +1380,13 @@
       "when": 1797093325615,
       "tag": "0196_objectifs_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797100684897,
+      "tag": "0197_phototheque_produits",
+      "breakpoints": true
     }
   ]
 }
