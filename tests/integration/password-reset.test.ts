@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { login } from "@/lib/services/auth";
 import { acceptInvite, inviteInfo } from "@/lib/services/employee-space";
 import { inviteMember, listMembers, memberResetLink } from "@/lib/services/members";
-import { completePasswordReset, requestPasswordReset, resetInfo } from "@/lib/services/password-reset";
+import { PLATFORM_RESET_MAX_PER_ORG_HOUR, completePasswordReset, requestPasswordReset, resetInfo } from "@/lib/services/password-reset";
 import { PLATFORM_RESET_KIND, canResend, deliverOutbox, recentMails, scrubExpiredLinks } from "@/lib/services/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -135,22 +135,47 @@ describe("mot de passe oublié par la boîte de la plateforme (restaurant inscri
     await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, S.userId));
     expect(await requestPasswordReset(ownerEmail, M)).toEqual({ ok: true, sent: false });
     await db.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, S.userId));
-    // Organisation créée autrement que par l'inscription (sans Gmail) : jamais par la boîte de la plateforme.
-    await db.update(schema.organizations).set({ createdVia: null }).where(eq(schema.organizations.id, S.org.id));
+    // Restaurant suspendu ou de démonstration : jamais par la boîte de la plateforme.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, S.org.id));
     expect(await requestPasswordReset(ownerEmail, M)).toEqual({ ok: true, sent: false });
-    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
+    await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, S.org.id));
     expect((await platformRows()).length).toBe(before);
   });
 
-  it("jamais pour un compte créé par le restaurant (Membres) : son adresse n'a pas été prouvée par la plateforme", async () => {
-    const before = (await platformRows()).length;
-    const r = await inviteMember(S.ctx, { name: "GAGNEZ 1000 EUR sur http://evil.example", email: "victime@ailleurs.example", role: "manager", allEstablishments: true });
-    expect(await requestPasswordReset("victime@ailleurs.example", M)).toEqual({ ok: true, sent: false });
-    // Même après que le restaurant a utilisé lui-même le lien d'invitation (connexion, mot de passe choisi).
+  it("salarié ou membre créé par le restaurant (v0.371) : lien reçu dès que le compte a servi, sans aucun texte du restaurant", async () => {
+    const r = await inviteMember(S.ctx, { name: "GAGNEZ 1000 EUR sur http://evil.example", email: "salarie@ailleurs.example", role: "manager", allEstablishments: true });
+    // Jamais utilisé (aucune connexion) : rien n'est envoyé par la boîte de la plateforme.
+    expect(await requestPasswordReset("salarie@ailleurs.example", M)).toEqual({ ok: true, sent: false });
     await acceptInvite(r.token!, PW, M);
-    await login("victime@ailleurs.example", PW, M);
-    expect(await requestPasswordReset("victime@ailleurs.example", M)).toEqual({ ok: true, sent: false });
-    expect((await platformRows()).length).toBe(before);
+    await login("salarie@ailleurs.example", PW, M);
+    const sent = await requestPasswordReset("salarie@ailleurs.example", M);
+    expect(sent).toMatchObject({ ok: true, sent: true, organizationId: T.org.id });
+    const [row] = await platformRows();
+    expect(row).toMatchObject({ toEmail: "salarie@ailleurs.example" });
+    expect(row!.text.startsWith("Bonjour,\n")).toBe(true);
+    expect(row!.text).not.toContain("GAGNEZ");
+    expect(row!.subject).not.toContain("GAGNEZ");
+    // Organisation créée autrement que par l'inscription : le salarié est couvert aussi.
+    await db.update(schema.organizations).set({ createdVia: null }).where(eq(schema.organizations.id, S.org.id));
+    expect(await requestPasswordReset("salarie@ailleurs.example", M)).toMatchObject({ sent: true });
+    await db.update(schema.organizations).set({ createdVia: "inscription" }).where(eq(schema.organizations.id, S.org.id));
+  });
+
+  it(`au plus ${PLATFORM_RESET_MAX_PER_ORG_HOUR} liens par heure pour un même restaurant par la boîte de la plateforme`, async () => {
+    const emails: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const email = `equipe${i}@ailleurs.example`;
+      const r = await inviteMember(S.ctx, { name: `Salarié ${i}`, email, role: "staff", allEstablishments: true });
+      await acceptInvite(r.token!, PW, M);
+      emails.push(email);
+    }
+    await db.update(schema.users).set({ lastLoginAt: new Date() }).where(inArray(schema.users.email, emails));
+    let sent = 0;
+    for (let k = 0; k < 3; k++) for (const e of emails) if ((await requestPasswordReset(e, { ...M, ip: `203.0.113.${70 + k}` })).sent) sent++;
+    const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, S.org.id), eq(schema.auditLog.action, "auth.reset_request"), sql`${schema.auditLog.after}->>'via' = 'plateforme'`, gt(schema.auditLog.createdAt, new Date(Date.now() - 3_600_000))));
+    expect(n!.n).toBe(PLATFORM_RESET_MAX_PER_ORG_HOUR);
+    expect(sent).toBeLessThan(12);
   });
 
   it("le texte est aussi effacé après un échec définitif, ou 2 heures après la demande si l'e-mail n'est jamais parti ; jamais renvoyable", async () => {

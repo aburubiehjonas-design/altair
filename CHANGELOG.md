@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.372.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+
+### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
+- `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).
+- `requirePage("team.view")` sur `/planning` pour un salarié qui a `self.view` sans `team.view` (accès salarié avec Mon planning et un autre module) : redirection vers `/mon-planning` au lieu du refus. C'est la page de départ de l'application PLANNING.
+- Applications des stores, `mobile/www/offline.html` : Capacitor affiche cette page à CHAQUE chargement interrompu (annulé, site en cours de mise à jour), pas seulement sans internet. La page vérifie d'abord `/api/health` et revient toute seule (3 fois par minute au plus) ; « Pas de connexion internet » seulement hors ligne, sinon « ALTAIR ne répond pas pour le moment » avec nouvel essai automatique. Effet à la prochaine version publiée sur les stores (page intégrée à l'application).
+
+### Modifié (Jonas : « pour les salariés, dans connexion, la possibilité de modifier leur mot de passe avec un lien reçu par e-mail »)
+- Mot de passe oublié (`platformResetMailbox`) : un restaurant sans boîte Gmail à lui fait partir le lien par la boîte de la plateforme pour tout compte qui lui appartient (créé par lui, aucune autre organisation) et déjà utilisé (une connexion, ou adresse confirmée à l'inscription), plus seulement pour le compte d'inscription ; tout restaurant (plus seulement `created_via = 'inscription'`), ni démonstration ni suspendu. Nouvelle limite : 10 liens par heure et par restaurant (`PLATFORM_RESET_MAX_PER_ORG_HOUR`), en plus des 30 par heure en tout et 3 par compte. E-mail sans aucun texte du restaurant (« Bonjour, »). ADR-268, K-090 mis à jour.
+- Tests : `tests/integration/password-reset.test.ts` (salarié couvert, limite par restaurant, restaurant suspendu refusé), `tests/e2e/smoke.mjs` (boutons de l'écran Accès refusé). Pas de migration.
+
 ## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
 
 ### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)

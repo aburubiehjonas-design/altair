@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.372.0",
+    date: "2026-12-12",
+    title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",
+    highlights: [
+      { text: "« Accès refusé » montre avec quel compte vous êtes connecté et un bouton « Se déconnecter et changer de compte » : dans les applications, on n'est plus bloqué sur cet écran." },
+      { text: "Application PLANNING : un salarié sans accès au planning de l'équipe arrive directement sur son propre planning au lieu d'un refus." },
+      { text: "« Mot de passe oublié ? » sur l'écran de connexion : le salarié reçoit un lien par e-mail pour choisir un nouveau mot de passe, même si le restaurant n'a pas relié sa propre boîte Gmail (envoi par la boîte ALTAIR).", href: "/mot-de-passe-oublie" },
+    ],
+  },
+  {
     version: "0.368.0",
     date: "2026-12-12",
     title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",

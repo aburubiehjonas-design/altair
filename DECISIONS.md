@@ -600,6 +600,12 @@
 - Décision : effacer tout ce qui appartient au fournisseur (prix et leur historique, numéros client, commandes types, logo, planning, coordonnées) ; garder la ligne `suppliers` comme nom seul, marquée `deleted_at` et archivée, seulement s'il a un historique ; sinon l'effacer. Le nom gardé est suffixé « (supprimé le JJ/MM/AAAA) » pour libérer le nom (index unique `suppliers_org_name_uq` inchangé). Les produits restent.
 - Écarté : effacer l'historique (perte de pièces comptables et HACCP) ; refuser la suppression dès qu'un historique existe (Jonas n'aurait jamais pu supprimer un fournisseur déjà utilisé) ; réutiliser seulement « archivé » (le fournisseur reviendrait avec « Afficher les archivés » et pourrait être réactivé sans ses données).
 
+## ADR-268 — Mot de passe oublié des salariés par la boîte de la plateforme (v0.372, 12/12/2026)
+- Contexte : Jonas veut que les salariés changent leur mot de passe avec un lien reçu par e-mail. Le lien ne partait que par la boîte Gmail du restaurant (rarement reliée), ou par la boîte de la plateforme pour le seul compte d'inscription ayant confirmé son adresse ; depuis l'inscription sans validation d'e-mail (05/12), presque personne n'y avait droit.
+- Décision : la boîte de la plateforme (organisation de test de l'exploitant) envoie aussi le lien pour les comptes créés par le restaurant, s'ils lui appartiennent seuls et ont déjà servi (une connexion). Texte fixe sans nom ; 3 liens par heure et par compte, 10 par restaurant, 30 en tout.
+- Risque accepté : un restaurant qui saisit l'adresse d'un tiers peut lui faire recevoir au plus 3 liens ALTAIR par heure (texte fixe, pas de contenu du restaurant) ; l'exploitant peut lire les liens dans « Envoyés » (il administre déjà la plateforme et peut ouvrir un compte client).
+- Écarté : laisser la demande sans effet en silence (le salarié croit avoir reçu un lien) ; obliger chaque restaurant à relier Gmail.
+
 ## ADR-267 — Photothèque ALTAIR des produits partagée, montrée à l'affichage (v0.368, 12/12/2026)
 - Contexte : Jonas fait générer des photos de produits par lots et veut qu'elles soient posées automatiquement sur les produits de même nom de tous les comptes, sans déposer le ZIP compte par compte.
 - Décision : table de plateforme `product_photo_library` ; la photo est choisie à l'affichage (`itemDisplayPhotos`, rapprochement par mots) au lieu d'être copiée dans la médiathèque de chaque organisation. Un produit créé plus tard en profite, retirer une photo la retire partout, la photo du restaurant reste prioritaire.
