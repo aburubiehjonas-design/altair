@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { STORE_APPS, STORE_COMMON_PATHS, storeAppAllows, storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { STORE_APPS, STORE_COMMON_PATHS, storeAppAllows, storeAppFromUserAgent, storeAppPairingMode, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { codeFromQr } from "@/app/tablette/qr-code";
+import { pairingModeMismatch } from "@/lib/services/tablets";
 import { rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
@@ -57,5 +59,35 @@ describe("Applications des stores (v0.333)", () => {
     expect(rememberedEstablishment("all", ["a", "b"])).toBe("all");
     expect(rememberedEstablishment("all", ["a"])).toBeNull();
     expect(rememberedEstablishment(undefined, ["a"])).toBeNull();
+  });
+
+  it("photos des produits et des plats servies dans toutes les applications (v0.343)", () => {
+    for (const a of STORE_APPS) {
+      expect(storeAppRedirect(a, "/produits/photo/tomate"), a.code).toBeNull();
+      expect(storeAppRedirect(a, "/media/7d3c2a10-0000-4000-8000-000000000000"), a.code).toBeNull();
+    }
+  });
+
+  it("appairage par QR code ou code : POINTEUSE, COMMANDE et HACCP seulement (v0.343)", () => {
+    expect(storeAppPairingMode(app("pointeuse"))).toBe("pointeuse");
+    expect(storeAppPairingMode(app("haccp"))).toBe("haccp");
+    expect(storeAppPairingMode(app("commande"))).toBe("achats");
+    // PLANNING et MARKETING : compte du salarié seulement.
+    expect(storeAppPairingMode(app("planning"))).toBeNull();
+    expect(storeAppPairingMode(app("marketing"))).toBeNull();
+    expect(storeAppPairingMode(null)).toBeNull();
+    expect(pairingModeMismatch("achats")).toContain("ALTAIR - COMMANDE");
+    expect(pairingModeMismatch("haccp")).toContain("ALTAIR - HACCP");
+    expect(pairingModeMismatch("pointeuse")).toContain("ALTAIR - POINTEUSE");
+  });
+
+  it("lit le code d'appairage dans le QR code (lien ou code seul)", () => {
+    expect(codeFromQr("https://altair.paris/tablette?code=K7PM-4QXT")).toBe("K7PM-4QXT");
+    expect(codeFromQr("https://altair.klencio.fr/tablette?code=k7pm4qxt")).toBe("K7PM-4QXT");
+    expect(codeFromQr("K7PM-4QXT")).toBe("K7PM-4QXT");
+    expect(codeFromQr("https://exemple.fr/autre?code=K7PM-4QXT")).toBeNull();
+    expect(codeFromQr("https://altair.paris/tablette")).toBeNull();
+    expect(codeFromQr("K0PM-4QXT")).toBeNull();
+    expect(codeFromQr("bonjour")).toBeNull();
   });
 });

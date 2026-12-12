@@ -7,7 +7,8 @@ import { signupAvailability } from "@/lib/services/signup";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";
-import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
+import { QrCode } from "lucide-react";
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -33,6 +34,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {nouveau && <p role="status" className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success">Mot de passe enregistré. Connectez-vous avec le nouveau.</p>}
       <LoginForm suite={suite} />
       <p className="mt-4 text-center text-sm"><Link href="/mot-de-passe-oublie" className="font-medium text-accent hover:underline">Mot de passe oublié ?</Link></p>
+      {/* POINTEUSE, COMMANDE et HACCP (v0.343) : appareil partagé du restaurant, appairé sans compte personnel. La connexion
+          par compte reste la première proposée. PLANNING et MARKETING : compte seulement. */}
+      {storeAppPairingMode(storeApp) && (
+        <div className="mt-6 border-t border-border pt-5" data-store-pairing>
+          <Link href="/tablette" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[15px] font-semibold text-fg shadow-xs hover:border-border-strong">
+            <QrCode className="h-5 w-5 shrink-0" aria-hidden />Appairer avec un QR code ou un code
+          </Link>
+          <p className="mt-2 text-center text-xs text-muted">Appareil partagé du restaurant, sans compte personnel.</p>
+        </div>
+      )}
     </AuthShell>
   );
 }
