@@ -18,14 +18,54 @@
 <main>
   <div>
     <div class="tile" style="background:__COLOR__">ALTAIR</div>
-    <h1>Pas de connexion internet</h1>
-    <p>__NAME__ a besoin d'internet pour enregistrer vos données en toute sécurité. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.</p>
-    <button type="button" style="background:__COLOR__" onclick="location.replace('__URL__')">Réessayer</button>
+    <h1 id="titre">Connexion…</h1>
+    <p id="texte">__NAME__ se reconnecte à ALTAIR.</p>
+    <button type="button" id="reessayer" style="background:__COLOR__;visibility:hidden" onclick="retour()">Réessayer</button>
   </div>
 </main>
 <script>
-  // Retour automatique dès que la connexion revient.
-  window.addEventListener("online", function () { location.replace("__URL__"); });
+  // v0.371 : l'application affiche cette page à chaque chargement interrompu, pas seulement sans internet (une page
+  // annulée, une mise à jour du site de quelques secondes). On essaie donc d'abord de revenir tout seul : le message
+  // « Pas de connexion internet » n'apparaît que si le téléphone est vraiment hors ligne, et « ALTAIR ne répond pas »
+  // si internet marche mais que le site ne répond pas ; nouvel essai automatique toutes les quelques secondes.
+  var URL_APP = "__URL__", essais = 0, enCours = false;
+  function retour() { location.replace(URL_APP); }
+  // Retour automatique au plus 3 fois par minute : jamais de boucle si la page échoue encore pour une autre raison.
+  function retourAuto() {
+    var maintenant = Date.now(), liste = [];
+    try { liste = JSON.parse(sessionStorage.getItem("altairRetours") || "[]").filter(function (x) { return maintenant - x < 60000; }); } catch (e) {}
+    if (liste.length >= 3) {
+      afficher("La page ne s'est pas ouverte", "Internet et ALTAIR répondent, mais la page n'a pas pu s'ouvrir. Touchez « Réessayer ».");
+      return;
+    }
+    liste.push(maintenant);
+    try { sessionStorage.setItem("altairRetours", JSON.stringify(liste)); } catch (e) {}
+    retour();
+  }
+  function afficher(titre, texte) {
+    document.getElementById("titre").textContent = titre;
+    document.getElementById("texte").textContent = texte;
+    document.getElementById("reessayer").style.visibility = "visible";
+  }
+  function essayer() {
+    if (enCours) return;
+    if (!navigator.onLine) {
+      afficher("Pas de connexion internet", "__NAME__ a besoin d'internet pour enregistrer vos données en toute sécurité. Vérifiez le Wi-Fi ou les données mobiles : l'application revient toute seule dès que la connexion revient.");
+      return;
+    }
+    enCours = true; essais++;
+    var fini = false, delai = setTimeout(function () { if (!fini) { fini = true; echec(); } }, 8000);
+    fetch(new URL("/api/health", URL_APP).href, { mode: "no-cors", cache: "no-store" })
+      .then(function () { if (!fini) { fini = true; clearTimeout(delai); enCours = false; retourAuto(); } })
+      .catch(function () { if (!fini) { fini = true; clearTimeout(delai); echec(); } });
+  }
+  function echec() {
+    enCours = false;
+    afficher("ALTAIR ne répond pas pour le moment", "Votre connexion internet fonctionne, mais le site ALTAIR ne répond pas (mise à jour en cours, en général moins d'une minute). Nouvel essai automatique…");
+    setTimeout(essayer, Math.min(30000, 3000 * essais));
+  }
+  window.addEventListener("online", function () { retour(); });
+  essayer();
 </script>
 </body>
 </html>

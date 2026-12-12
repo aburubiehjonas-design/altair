@@ -4,11 +4,11 @@
  *   et 3 demandes par heure et par compte ; lien valable 1 heure, envoyé par la boîte Gmail de son organisation : la seule dont elle est
  *   membre, ou celle dont elle est propriétaire. Jamais par la boîte d'une autre organisation de restaurant (qui lirait le lien dans
  *   ses « Envoyés »).
- * - Seule exception : un restaurant inscrit en ligne (`created_via = 'inscription'`) qui n'a pas encore sa propre boîte Gmail reçoit
- *   le lien par la boîte de la plateforme, UNIQUEMENT si cette boîte appartient à une organisation de test (`is_test`, la société
- *   qui exploite ALTAIR : ses administrateurs sont déjà les administrateurs de la plateforme). Seulement pour le compte qui a fait
- *   l'inscription et confirmé son adresse par le lien reçu (jamais un compte créé par le restaurant), sans nom dans l'e-mail,
- *   au plus PLATFORM_RESET_MAX_PER_HOUR envois par heure dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
+ * - Seule exception : un restaurant qui n'a pas sa propre boîte Gmail fait envoyer le lien par la boîte de la plateforme,
+ *   UNIQUEMENT si cette boîte appartient à une organisation de test (`is_test`, la société qui exploite ALTAIR : ses
+ *   administrateurs sont déjà les administrateurs de la plateforme). Pour un compte du restaurant déjà utilisé (salariés
+ *   compris depuis v0.371), sans nom dans l'e-mail, au plus PLATFORM_RESET_MAX_PER_ORG_HOUR envois par heure et par
+ *   restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
  *   le texte de l'e-mail est effacé de la file dès l'envoi ou l'échec définitif (au plus tard 2 heures après), et Équipe › E-mails
  *   ne montre que le destinataire et l'objet ; Gmail en garde toutefois une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
  * - Lien donné par l'administrateur depuis Administration › Membres (valable 24 heures), quand l'e-mail n'est pas configuré.
@@ -138,26 +138,38 @@ export async function requestPasswordReset(email: string, meta: Meta, dbx: DB = 
   return { ok: true, sent: false };
 }
 
+/** Liens de nouveau mot de passe envoyés par la boîte de la plateforme pour un même restaurant, par heure (v0.371). */
+export const PLATFORM_RESET_MAX_PER_ORG_HOUR = 10;
+
 /**
- * Boîte de la plateforme pour le lien de nouveau mot de passe d'un restaurant inscrit en ligne sans Gmail à lui, ou null.
- * Conditions : organisation créée par l'inscription publique (ni démonstration, ni suspendue), compte qui a lui-même fait cette
- * inscription et confirmé son adresse avec le lien reçu par e-mail (journal `auth.email_verified`), boîte de la plateforme
- * connectée ET appartenant à une organisation de test (l'exploitant), limite horaire non atteinte. Un compte créé par le restaurant
- * (Administration › Membres, accès salarié) n'est jamais couvert : son adresse et son nom sont choisis par le restaurant, qui
- * pourrait sinon faire écrire la boîte d'ALTAIR à n'importe qui. L'e-mail ne contient pas le nom du compte (« Bonjour, »).
+ * Boîte de la plateforme pour le lien de nouveau mot de passe d'un compte dont le restaurant n'a pas de Gmail à lui, ou null.
+ * v0.371 (demande du porteur, 12/12/2026 : « les salariés modifient leur mot de passe avec un lien reçu par e-mail ») : ouvert
+ * aux comptes créés par le restaurant (Membres, accès salarié) et plus seulement au compte qui a fait l'inscription.
+ * Conditions : compte appartenant à ce restaurant (créé par lui, aucune autre organisation : vérifié par l'appelant) et déjà
+ * utilisé (une connexion au moins, ou adresse confirmée par le lien d'inscription) ; restaurant ni démonstration ni suspendu ;
+ * boîte de la plateforme connectée ET appartenant à une organisation de test (l'exploitant) ; au plus
+ * PLATFORM_RESET_MAX_PER_ORG_HOUR liens par heure pour un même restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout.
+ * L'e-mail a un texte fixe sans aucun texte choisi par le restaurant (ni nom, « Bonjour, ») : un restaurant qui saisirait
+ * l'adresse d'un tiers ne peut lui faire envoyer qu'un lien ALTAIR, au plus 3 fois par heure (limite par compte).
  */
-async function platformResetMailbox(dbx: DB, organizationId: string, user: { id: string; emailVerificationPending: boolean; createdByOrganizationId: string | null }) {
+async function platformResetMailbox(dbx: DB, organizationId: string, user: { id: string; emailVerificationPending: boolean; createdByOrganizationId: string | null; lastLoginAt: Date | null }) {
   if (user.emailVerificationPending || user.createdByOrganizationId !== organizationId) return null;
-  const [proof] = await dbx.select({ id: schema.auditLog.id }).from(schema.auditLog)
-    .where(and(eq(schema.auditLog.action, "auth.email_verified"), eq(schema.auditLog.entityId, user.id), eq(schema.auditLog.organizationId, organizationId))).limit(1);
-  if (!proof) return null;
-  const [org] = await dbx.select({ createdVia: schema.organizations.createdVia, isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+  if (!user.lastLoginAt) {
+    const [proof] = await dbx.select({ id: schema.auditLog.id }).from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "auth.email_verified"), eq(schema.auditLog.entityId, user.id), eq(schema.auditLog.organizationId, organizationId))).limit(1);
+    if (!proof) return null;
+  }
+  const [org] = await dbx.select({ isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
     .from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
-  if (!org || org.createdVia !== "inscription" || org.isDemo || org.suspendedAt) return null;
+  if (!org || org.isDemo || org.suspendedAt) return null;
   const mail = await platformMail(dbx);
   if (!mail || !mail.isTest || mail.organizationId === organizationId) return null;
+  const hourAgo = new Date(Date.now() - 3_600_000);
+  const [perOrg] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.auditLog)
+    .where(and(eq(schema.auditLog.organizationId, organizationId), eq(schema.auditLog.action, "auth.reset_request"), gt(schema.auditLog.createdAt, hourAgo), sql`${schema.auditLog.after}->>'via' = 'plateforme'`));
+  if ((perOrg?.n ?? 0) >= PLATFORM_RESET_MAX_PER_ORG_HOUR) return null;
   const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(schema.emailOutbox)
-    .where(and(eq(schema.emailOutbox.organizationId, mail.organizationId), eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND), gt(schema.emailOutbox.createdAt, new Date(Date.now() - 3_600_000))));
+    .where(and(eq(schema.emailOutbox.organizationId, mail.organizationId), eq(schema.emailOutbox.kind, PLATFORM_RESET_KIND), gt(schema.emailOutbox.createdAt, hourAgo)));
   if ((r?.n ?? 0) >= PLATFORM_RESET_MAX_PER_HOUR) return null;
   return { organizationId: mail.organizationId, cfg: mail.cfg, kind: PLATFORM_RESET_KIND, via: "plateforme" as const };
 }
