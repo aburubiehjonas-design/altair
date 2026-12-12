@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.379.0] — 12/12/2026 — Affichage : galerie par usage, affiches de tous les jours, QR code et logo
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel … et ajoute d'autres choses que les restaurants ont vraiment besoin sans superflu », « pareil dans Affichage »)
+- 6 modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes (Infos pratiques) et Vente à emporter (Menus et formules). Textes entre crochets, aucun fait inventé. La phrase les reconnaît (« nous recrutons », « wifi », « allergènes », « à emporter », « horaires d'ouverture », « avis Google »).
+- QR code sur l'affiche (`style.qr` : avis Google, page allergènes publique, Instagram, site, Wi-Fi lu dans le détail « Réseau | … » / « Mot de passe | … », ou lien libre https), vectoriel (`qrModules`), sur fond blanc avec légende, en bas à droite. Lien validé (`https?://`, 500 caractères). Adresses proposées par `posterLinks` (marketing.view, organisation, établissement).
+- Logo du restaurant (`style.logo`) en bas à gauche : logo de la carte d'avis, sinon de la charte ; posé d'office à la création s'il existe. Route `/affichage/logo?e=` (`posterLogo`). PDF (WebP converti en PNG), aperçu, PNG et vignettes.
+- Le QR code et le logo se déplacent sur l'aperçu comme les textes (`MOVABLE` + `qr`, `logo`). Le pied se loge entre le logo et le QR code.
+
+### Modifié
+- `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
+- Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
+- Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+
 ## [0.370.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
 
 ### Corrigé (audit du 12/12/2026, Jonas : « améliorer la page pour avoir un meilleur visuel et surtout des bonnes infos et détails », maquette validée « parfait »)

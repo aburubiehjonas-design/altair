@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.379.0",
+    date: "2026-12-12",
+    title: "Affichage : plus clair, avec QR code et logo",
+    highlights: [
+      { text: "Marketing › Affichage : vos affiches en vignettes, et les modèles rangés en Événements, Menus et formules, Infos pratiques.", href: "/affichage" },
+      { text: "Nouveaux modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes, Vente à emporter.", href: "/affichage" },
+      { text: "QR code sur l'affiche : avis Google, page allergènes, Instagram, site, Wi-Fi (le téléphone se connecte en scannant) ou le lien de votre choix." },
+      { text: "Votre logo se pose tout seul en bas de l'affiche (celui de la carte d'avis ou de la charte), avec une case pour le retirer." },
+      { text: "Éditeur plus aéré : grand aperçu et réglages en onglets (Textes, Style, QR et logo, Imprimer)." },
+    ],
+  },
+  {
     version: "0.370.0",
     date: "2026-12-12",
     title: "Comparatif fournisseurs plus clair et plus juste",

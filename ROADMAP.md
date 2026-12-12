@@ -1,5 +1,7 @@
 # Feuille de route
 
+**12/12/2026 (v0.379)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.
+
 **12/12/2026 (v0.370)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.
 **12/12/2026 (v0.367)** : Achats, 11 images de catégorie ALTAIR appliquées automatiquement aux catégories du même nom et proposées au choix.
 **12/12/2026 (v0.366)** : Achats, ajouter une catégorie de produits ou en supprimer une en déplaçant ses produits vers la catégorie choisie.
