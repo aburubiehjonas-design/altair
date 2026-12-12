@@ -1,6 +1,6 @@
 # Feuille de route
 
-**12/12/2026 (v0.380)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.
+**12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.
 **12/12/2026 (v0.375)** : Planning, objectifs de la semaine tapés directement dans le panneau du bas (ventes, heures max, productivité min, coût max en €, masse salariale max en %).
 **12/12/2026 (v0.374)** : actualités Google automatiques, textes plus riches (lieu, émojis, mots-dièse locaux), jamais de nom de fichier photo.
 **12/12/2026 (v0.371)** : familles, « Poissons » n'est plus confondu avec « Boissons » (correction d'une faute seulement si la première lettre est la même).
