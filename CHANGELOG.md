@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.344.0] — 12/12/2026 — E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page aux couleurs du logo, liens altair.paris
+## [0.346.0] — 12/12/2026 — E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page aux couleurs du logo, liens altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « mettre mon email aburubiehaltair@gmail.com au propre pour mon site avec signature etc, car il sera l'adresse du site et surtout celui qui envoie toutes les notifs »)
 - `src/lib/mail/layout.ts` : chaque e-mail part en texte brut (inchangé) ET en HTML : en-tête (logo ALTAIR pour la boîte de la plateforme, nom du restaurant sinon), carte blanche sur fond ivoire, liens cliquables, lien seul sur sa ligne rendu en bouton « Ouvrir le lien » avec l'adresse visible dessous, pied de page « Envoyé avec ALTAIR · Le logiciel gratuit pour les restaurants · altair.paris · © 2021 ALTAIR ». Mode clair forcé (`color-scheme: light only`). Texte échappé (aucune injection HTML possible).
@@ -10,6 +10,13 @@
 
 ### Corrigé
 - `CHANGELOG.md` et `TASKS.md` : marqueurs de conflit de fusion restés dans main (fusion v0.342/v0.343) retirés, les deux côtés gardés.
+
+## [0.344.0] — 12/12/2026 — Planning : déplacer à gauche, dupliquer à droite
+
+### Modifié (Jonas, 12/12/2026 : « soit à gauche c'est déplacer, soit à droite dupliquer sans avoir le pop-up » ; « couper en deux la case avec les deux options quand je glisse »)
+- `src/app/(app)/planning/grid.tsx` : pendant le glisser d'un shift ou d'une absence, la case visée affiche deux moitiés (« Déplacer » à gauche, « Dupliquer » à droite), la moitié sous le doigt ou la souris est colorée ; au dépôt l'action suit la moitié. Le choix « Déplacer / Dupliquer » au dépôt (`DropChoice`, v0.220) est retiré. Alt / Ctrl / Cmd duplique toujours, quelle que soit la moitié. Sur sa propre case, rien ne s'affiche. Horaires types et absences favorites gardent le simple contour (ils créent toujours).
+- Test e2e : les dépôts visent la moitié gauche.
+- Pas de migration.
 
 ## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
 

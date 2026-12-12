@@ -54,7 +54,7 @@ export const mailSettingsSchema = z.object({
 });
 
 /**
- * Adresse des liens dans les e-mails (v0.344) : l'adresse enregistrée avec la boîte, sauf si c'est une ancienne adresse
+ * Adresse des liens dans les e-mails (v0.346) : l'adresse enregistrée avec la boîte, sauf si c'est une ancienne adresse
  * d'ALTAIR (altair.klencio.fr) : les liens pointent alors vers l'adresse officielle (altair.paris).
  */
 export function mailAppUrl(stored: string | undefined | null, official: string = siteUrl()): string {
@@ -288,7 +288,7 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
     if (!own && !platOk) return { sent, failed };
     const route = own && platOk ? undefined : own ? isNull(schema.emailOutbox.via) : eq(schema.emailOutbox.via, "plateforme");
     const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
-    // Boîte d'envoi d'ALTAIR elle-même : ses e-mails partent au nom « ALTAIR » (v0.344), quel que soit le nom saisi dans les réglages.
+    // Boîte d'envoi d'ALTAIR elle-même : ses e-mails partent au nom « ALTAIR » (v0.346), quel que soit le nom saisi dans les réglages.
     const isPlatformOrg = (await platformOrgId()) === organizationId;
     // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
     // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.

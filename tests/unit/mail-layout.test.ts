@@ -3,7 +3,7 @@ import { brandedHtml, textToHtml, LOGO_PATH } from "@/lib/mail/layout";
 import { mailAppUrl } from "@/lib/services/mail";
 import { existsSync } from "node:fs";
 
-describe("mise en page des e-mails (v0.344)", () => {
+describe("mise en page des e-mails (v0.346)", () => {
   it("échappe le texte saisi et rend les liens cliquables", () => {
     const h = textToHtml("Bonjour <b>Léa</b> & co,\n\nVoir https://altair.paris/moi?date=2026-12-14).");
     expect(h).toContain("&lt;b&gt;Léa&lt;/b&gt; &amp; co");

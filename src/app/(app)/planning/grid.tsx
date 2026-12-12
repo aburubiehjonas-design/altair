@@ -12,7 +12,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Plus, Trash2, X } from "lucide-react";
+import { BarChart3, Copy, MoveRight, Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
@@ -181,46 +181,54 @@ export type CellInfo = { employeeId: string | null; employeeName: string | null;
  */
 export function GridCell({ cell, disabled, className, children }: { cell: CellInfo; disabled?: boolean; className?: string; children: ReactNode }) {
   const g = useGrid();
-  const [over, setOver] = useState(false);
+  // Survol pendant un glisser : « drop » = simple dépôt (horaire type, absence favorite) ;
+  // « move » / « copy » = case coupée en deux (gauche Déplacer, droite Dupliquer) pour un shift ou une absence.
+  const [over, setOver] = useState<null | "drop" | "move" | "copy">(null);
   const { pending, run } = useRun();
-  const [choice, setChoice] = useState<{ x: number; y: number; what: string; act: (copy: boolean) => void } | null>(null);
+  const key = `${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`;
   const accepts = (t: DataTransfer) => t.types.includes(SHIFT_MIME) || t.types.includes(TEMPLATE_MIME) || (cell.employeeId !== null && (t.types.includes(ABSENCE_MIME) || t.types.includes(FAVORITE_ABSENCE_MIME)));
   const canEdit = g.canManage && !disabled && !g.selecting;
   return (
-    <td className={cn("relative align-top", className, over && "outline-2 -outline-offset-2 outline-dashed outline-accent", pending && "opacity-60")}
-      data-drop={`${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`}
+    <td className={cn("relative align-top", className, over === "drop" && "outline-2 -outline-offset-2 outline-dashed outline-accent", (over === "move" || over === "copy") && "isolate", pending && "opacity-60")}
+      data-drop={key}
       onClick={(e) => { if (canEdit && (e.target === e.currentTarget || (e.target as HTMLElement).dataset.cellBg !== undefined)) g.openCreate(cell); }}
       onDragOver={(e) => {
         if (!canEdit || !accepts(e.dataTransfer)) return;
+        const t = e.dataTransfer.types;
+        if (t.includes(TEMPLATE_MIME) || t.includes(FAVORITE_ABSENCE_MIME)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          if (over !== "drop") setOver("drop");
+          return;
+        }
+        // Sa propre case : rien à faire (le dépôt y est ignoré).
+        if (dragOrigin === key) { if (over) setOver(null); return; }
         e.preventDefault();
-        e.dataTransfer.dropEffect = e.dataTransfer.types.includes(TEMPLATE_MIME) || e.dataTransfer.types.includes(FAVORITE_ABSENCE_MIME) || e.altKey || e.ctrlKey || e.metaKey ? "copy" : "move";
-        setOver(true);
+        const half = dropHalf(e);
+        e.dataTransfer.dropEffect = half === "copy" ? "copy" : "move";
+        if (over !== half) setOver(half);
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}
       onDrop={(e) => {
-        setOver(false);
+        setOver(null);
         if (!canEdit) return;
         const shiftId = e.dataTransfer.getData(SHIFT_MIME), templateId = e.dataTransfer.getData(TEMPLATE_MIME), abs = e.dataTransfer.getData(ABSENCE_MIME);
-        const modifier = e.altKey || e.ctrlKey || e.metaKey;
-        const key = `${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`;
         if (templateId) { e.preventDefault(); run(dropTemplateDnd({ templateId, employeeId: cell.employeeId, team: cell.team, date: cell.date })); return; }
         const favorite = e.dataTransfer.getData(FAVORITE_ABSENCE_MIME);
         if (favorite && cell.employeeId) { e.preventDefault(); run(quickSetAbsence({ employeeId: cell.employeeId, date: cell.date, kind: favorite })); return; }
         if (!shiftId && !(abs && cell.employeeId)) return;
         e.preventDefault();
         if (e.dataTransfer.getData(ORIGIN_MIME) === key) return;
-        let act: (copy: boolean) => void;
-        if (shiftId) act = (copy) => run(moveShiftDnd({ id: shiftId, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy }));
+        // Moitié gauche : déplacer ; moitié droite : dupliquer (Alt ou Ctrl enfoncé : dupliquer partout). Plus de pop-up.
+        const copy = dropHalf(e) === "copy";
+        if (shiftId) run(moveShiftDnd({ id: shiftId, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy }));
         else {
           const a = JSON.parse(abs) as { ids: string[]; date: string };
           const dayOffset = Math.round((Date.parse(cell.date) - Date.parse(a.date)) / 86_400_000);
-          act = (copy) => run(moveAbsenceDnd({ ids: a.ids, employeeId: cell.employeeId!, dayOffset, copy }));
+          run(moveAbsenceDnd({ ids: a.ids, employeeId: cell.employeeId!, dayOffset, copy }));
         }
-        // Alt ou Ctrl enfoncé : duplication directe ; sinon on demande « Déplacer » ou « Dupliquer ».
-        if (modifier) act(true);
-        else setChoice({ x: e.clientX, y: e.clientY, what: shiftId ? "le shift" : "l'absence", act });
       }}>
-      {choice && <DropChoice {...choice} onClose={() => setChoice(null)} />}
+      {(over === "move" || over === "copy") && <DropHalves active={over} />}
       <div data-cell-bg className="flex min-h-[64px] flex-col gap-1">
         {children}
         {canEdit && (
@@ -235,25 +243,36 @@ export function GridCell({ cell, disabled, className, children }: { cell: CellIn
   );
 }
 
-/** Petit choix au dépôt : déplacer ou dupliquer ce qui a été glissé. */
-function DropChoice({ x, y, what, act, onClose }: { x: number; y: number; what: string; act: (copy: boolean) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("mousedown", down);
-    document.addEventListener("keydown", key);
-    ref.current?.querySelector("button")?.focus({ preventScroll: true });
-    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
-  }, [onClose]);
-  const left = Math.min(x, (typeof window !== "undefined" ? window.innerWidth : 1200) - 190), top = Math.min(y + 8, (typeof window !== "undefined" ? window.innerHeight : 800) - 110);
-  return createPortal(
-    <div ref={ref} role="menu" aria-label={`Déplacer ou dupliquer ${what}`} data-drop-choice style={{ left, top }}
-      className="fixed z-50 w-44 rounded-[12px] border border-border bg-surface p-1 text-[13px] shadow-pop">
-      <button type="button" role="menuitem" onClick={() => { onClose(); act(false); }} className="block w-full rounded-lg px-3 py-2 text-left font-medium hover:bg-surface-2">Déplacer</button>
-      <button type="button" role="menuitem" onClick={() => { onClose(); act(true); }} className="block w-full rounded-lg px-3 py-2 text-left font-medium hover:bg-surface-2">Dupliquer</button>
-    </div>,
-    document.body,
+/** Case d'origine du glisser en cours (même page) : on n'y affiche pas les deux moitiés. */
+let dragOrigin: string | null = null;
+function setDragOrigin(k: string | null) { dragOrigin = k; }
+if (typeof window !== "undefined") for (const t of ["dragend", "drop"]) window.addEventListener(t, () => setDragOrigin(null), true);
+
+/** Moitié de la case visée : gauche = déplacer, droite = dupliquer ; Alt / Ctrl / Cmd = dupliquer partout. */
+function dropHalf(e: { clientX: number; altKey: boolean; ctrlKey: boolean; metaKey: boolean; currentTarget: Element }): "move" | "copy" {
+  if (e.altKey || e.ctrlKey || e.metaKey) return "copy";
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientX >= r.left + r.width / 2 ? "copy" : "move";
+}
+
+/** Case coupée en deux pendant le glisser : la moitié visée est colorée et porte son action. */
+function DropHalves({ active }: { active: "move" | "copy" }) {
+  const half = (kind: "move" | "copy") => {
+    const on = active === kind;
+    const Icon = kind === "move" ? MoveRight : Copy;
+    return (
+      <div data-drop-half={kind} data-active={on || undefined}
+        className={cn("flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border-2 px-0.5 text-center text-[10px] font-semibold leading-tight shadow-xs transition-colors",
+          on ? "border-accent bg-accent text-white" : "border-dashed border-border bg-surface text-muted")}>
+        <Icon className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="max-w-full break-words">{kind === "move" ? "Déplacer" : "Dupliquer"}</span>
+      </div>
+    );
+  };
+  return (
+    <div data-drop-halves aria-hidden className="pointer-events-none absolute inset-0 z-30 grid grid-cols-2 gap-1 bg-surface/95 p-1">
+      {half("move")}{half("copy")}
+    </div>
   );
 }
 
@@ -518,7 +537,7 @@ export function ShiftCard({ shift, className, children }: { shift: ShiftView; cl
       <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={draggable && !edge.active} data-shift-id={shift.id} title={shift.title}
         onClick={(e) => { if (edge.consumeClick()) return; if (g.canManage) setOpen(e.currentTarget); }}
         onKeyDown={(e) => { if (g.canManage && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(e.currentTarget); } }}
-        onDragStart={(e) => { if (edge.active) { e.preventDefault(); return; } e.dataTransfer.setData(SHIFT_MIME, shift.id); e.dataTransfer.setData(ORIGIN_MIME, `${shift.employeeId ?? `equipe:${shift.team}`}|${shift.date}`); e.dataTransfer.setData("text/plain", shift.id); e.dataTransfer.effectAllowed = "copyMove"; }}
+        onDragStart={(e) => { if (edge.active) { e.preventDefault(); return; } e.dataTransfer.setData(SHIFT_MIME, shift.id); e.dataTransfer.setData(ORIGIN_MIME, `${shift.employeeId ?? `equipe:${shift.team}`}|${shift.date}`); setDragOrigin(`${shift.employeeId ?? `equipe:${shift.team}`}|${shift.date}`); e.dataTransfer.setData("text/plain", shift.id); e.dataTransfer.effectAllowed = "copyMove"; }}
         className={cn(className, "group/shift relative", draggable && "cursor-grab active:cursor-grabbing", g.canManage && "hover:ring-1 hover:ring-accent/60", edge.preview && "ring-2 ring-accent", edge.pending && "opacity-60")}>
         {children}
         {draggable && <>
@@ -708,7 +727,7 @@ export function AbsenceBar({ a, className, children }: { a: AbsenceView; classNa
       <div role={g.canManage ? "button" : undefined} tabIndex={g.canManage ? 0 : undefined} draggable={g.canManage} data-absence={a.kind} title={a.label}
         onClick={(e) => { if (g.canManage) setOpen(e.currentTarget); }}
         onKeyDown={(e) => { if (g.canManage && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(e.currentTarget); } }}
-        onDragStart={(e) => { e.dataTransfer.setData(ABSENCE_MIME, JSON.stringify({ ids: a.ids, date: a.date })); e.dataTransfer.setData(ORIGIN_MIME, `${a.employeeId}|${a.date}`); e.dataTransfer.effectAllowed = "copyMove"; }}
+        onDragStart={(e) => { e.dataTransfer.setData(ABSENCE_MIME, JSON.stringify({ ids: a.ids, date: a.date })); e.dataTransfer.setData(ORIGIN_MIME, `${a.employeeId}|${a.date}`); setDragOrigin(`${a.employeeId}|${a.date}`); e.dataTransfer.effectAllowed = "copyMove"; }}
         className={cn(className, g.canManage && "cursor-grab active:cursor-grabbing", pending && "opacity-60")}>
         {children}
       </div>

@@ -1,5 +1,5 @@
 /**
- * Mise en page commune des e-mails envoyés par ALTAIR (v0.344).
+ * Mise en page commune des e-mails envoyés par ALTAIR (v0.346).
  * Chaque e-mail part en deux versions : le texte brut (inchangé) et une version HTML construite à partir de ce texte,
  * aux couleurs du logo (bleu marine, fond ivoire), toujours en mode clair, avec un pied de page qui renvoie vers altair.paris.
  * Le texte est échappé : aucun contenu saisi (nom, commentaire) ne peut injecter de HTML.

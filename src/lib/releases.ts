@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.344.0",
+    version: "0.346.0",
     date: "2026-12-12",
     title: "Des e-mails ALTAIR plus soignés",
     highlights: [
       { text: "Les e-mails envoyés par ALTAIR (inscription, mot de passe, invitations, notifications) arrivent au nom « ALTAIR », avec le logo, une mise en page claire et un bouton pour ouvrir chaque lien." },
       { text: "Tous les liens des e-mails mènent à altair.paris, la nouvelle adresse d'ALTAIR." },
+    ],
+  },
+  {
+    version: "0.344.0",
+    date: "2026-12-12",
+    title: "Planning : déplacer à gauche, dupliquer à droite",
+    highlights: [
+      { text: "Quand vous glissez un shift ou une absence sur le planning, la case visée se coupe en deux : lâchez sur la moitié gauche pour le déplacer, sur la moitié droite pour le dupliquer. Plus de petite fenêtre à choisir.", href: "/planning" },
     ],
   },
   {
