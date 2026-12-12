@@ -6,6 +6,13 @@
 - `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
 - « Modules de votre compte » : tuiles à cocher (icône, Affiché/Masqué, rond coché à la couleur du module, case native gardée pour le clavier et les lecteurs d'écran), bouton principal « Enregistrer les modules », mention Finance et pilotage avec cadenas.
 - Aucun changement de droits ni de données. Pas de migration.
+## [0.367.0] — 12/12/2026 — Images des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
+- `public/produits/categories/*.webp` : les 11 images du porteur réduites à 256 × 256 (8 à 20 Ko chacune). Originaux dans le dossier du projet (`achats/images-categories-jonas/`).
+- `categoryImageIcon` / `CATEGORY_IMAGE_ICONS` / `iconSrc` (`src/lib/purchasing/product-images.ts`) : nom d'icône `categorie-<fichier>` ; une famille de ce nom ou d'un nom proche (liste d'alias : Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…) reçoit l'image d'office, avant l'icône commune choisie par l'administration (v0.308) ; le choix propre au restaurant (v0.356) passe toujours avant.
+- Choix d'icône (`IconPicker`, `FAMILY_ICON_CHOICES`) : les 11 images en tête ; `ProductThumb` les affiche en photo (plein cadre).
+- Tests : `tests/unit/product-images.test.ts`, `tests/unit/family-settings.test.ts`, `tests/integration/platform-family-icons.test.ts`. Pas de migration.
 
 ## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
 
