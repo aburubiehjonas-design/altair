@@ -1,4 +1,4 @@
-/** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.340). */
+/** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.342). */
 const FALLBACK = "https://altair.paris";
 
 /**
@@ -25,7 +25,7 @@ export const siteUrl = (): string => {
 };
 
 /**
- * Redirection d'une ancienne adresse vers l'adresse officielle (v0.340), ou null.
+ * Redirection d'une ancienne adresse vers l'adresse officielle (v0.342), ou null.
  * Seulement : une lecture (GET/HEAD), sur une ancienne adresse, d'un navigateur qui n'est pas une application des stores
  * et n'a ni session ni tablette appairée (témoins liés à l'adresse : les perdre déconnecterait le compte ou désappairerait
  * la tablette). Rien ne se passe tant que l'adresse officielle (APP_URL) est encore l'ancienne.

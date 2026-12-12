@@ -54,4 +54,4 @@ Nginx (avec `nginx -t`), arrête Docker pour `altair`, supprime l'utilisateur et
   certificat pour `altair.paris` et `www.altair.paris` seuls (`certbot certonly --nginx`, aucun fichier Nginx modifié par certbot),
   `nginx -t` avant chaque rechargement, empreintes Nginx hors ALTAIR et réponses de klencio.com / app.klencio.com comparées avant/après.
   Écrit `APP_URL=https://altair.paris` dans `/opt/altair/.env`. Retour arrière : `sudo bash deploy/add-domain.sh --retirer`.
-- Le site `altair` (altair.klencio.fr) reste tel quel : l'application renvoie les visiteurs de navigateur vers altair.paris (v0.340).
+- Le site `altair` (altair.klencio.fr) reste tel quel : l'application renvoie les visiteurs de navigateur vers altair.paris (v0.342).

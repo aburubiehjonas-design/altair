@@ -8,13 +8,17 @@ import { MODULES, moduleBySlug } from "@/lib/site/catalog";
 import { PRICES_CHECKED_LABEL, UNIT_LABEL, categoryById } from "@/lib/site/competitors";
 import { formatEuros } from "@/lib/site/savings";
 import { siteSignupOpen } from "@/lib/site/signup";
+import { JsonLd } from "@/components/site/json-ld";
+import { GUIDES, guidePath } from "@/lib/site/guides";
+import { APP_ID, breadcrumb } from "@/lib/site/schema";
+import { siteUrl } from "@/lib/site/url";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = moduleBySlug((await params).slug);
   if (!m) return {};
-  return { title: `${m.name} — ${m.tagline}`, description: m.intro, alternates: { canonical: `/decouvrir/modules/${m.slug}` }, openGraph: { title: `${m.name} · ALTAIR`, description: m.intro, images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }] } };
+  return { title: m.seoTitle, description: m.intro, alternates: { canonical: `/decouvrir/modules/${m.slug}` }, openGraph: { title: `${m.name} · ALTAIR`, description: m.intro, images: [{ url: m.shots.desktop.src, width: 1600, height: 1000, alt: m.shots.desktop.alt }] } };
 }
 
 /** Page produit d'un module en service : présentation, captures réelles, fonctions, cas concrets, logiciels comparables. */
@@ -24,8 +28,12 @@ export default async function ModulePage({ params }: Props) {
   const signupOpen = await siteSignupOpen();
   const cats = m.replaces.map((id) => categoryById(id)!).filter(Boolean);
   const others = MODULES.filter((x) => x.slug !== m.slug);
+  const guides = GUIDES.filter((g) => g.module === m.slug);
+  const path = `/decouvrir/modules/${m.slug}`;
+  const feature = { "@context": "https://schema.org", "@type": "WebPage", name: m.seoTitle, description: m.intro, url: `${siteUrl()}${path}`, inLanguage: "fr-FR", about: { "@id": APP_ID() }, primaryImageOfPage: `${siteUrl()}${m.shots.desktop.src}` };
   return (
     <>
+      <JsonLd data={[breadcrumb([{ name: m.name, path }]), feature]} />
       <section className="ink st-night pb-10 pt-36 sm:pt-44">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
         <div className="st-wrap text-center">
@@ -150,6 +158,15 @@ export default async function ModulePage({ params }: Props) {
             <Link href="/decouvrir/calculateur" className="st-link">Calculer mes économies<ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
         </section>
+      )}
+
+      {guides.length > 0 && (
+        <nav aria-label="Pour aller plus loin" className="st-wrap py-16">
+          <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">Pour aller plus loin</p>
+          <ul className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-3">
+            {guides.map((g) => <li key={g.slug}><Link href={guidePath(g.slug)} className="st-link rounded-full border border-border bg-surface px-5 py-3 font-semibold shadow-xs">{g.label}<ArrowRight className="h-4 w-4" aria-hidden /></Link></li>)}
+          </ul>
+        </nav>
       )}
 
       <section className="border-t border-border bg-bg py-20">

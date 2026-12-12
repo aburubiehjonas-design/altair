@@ -34,7 +34,7 @@ const hasSessionCookie = (request: NextRequest): boolean =>
   request.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name.startsWith(`${n}_`)));
 
 export function proxy(request: NextRequest) {
-  // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.340).
+  // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.342).
   const moved = legacyRedirect({
     method: request.method,
     host: request.headers.get("x-forwarded-host") ?? request.headers.get("host"),

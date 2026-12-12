@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [ ] Nouvelle adresse altair.paris (v0.340) : DNS OVH (porteur), `deploy/add-domain.sh` sur le serveur, mise en ligne, adresses de retour Google/Canva, Search Console (porteur), applications des stores sur altair.paris à leur prochaine mise à jour.
+- [ ] Nouvelle adresse altair.paris (v0.342) : DNS OVH (porteur), `deploy/add-domain.sh` sur le serveur, mise en ligne, adresses de retour Google/Canva, Search Console (porteur), applications des stores sur altair.paris à leur prochaine mise à jour.
 - [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).
 - [x] Ma carte : éditeur libre (zoom, déplacer, style, ajouter texte / trait / rectangle) (v0.335). Reste possible : ajouter une image, redimensionner à la poignée.
 - [x] Applications des stores : 5 applis natives générées (Capacitor), limitées à leur module, bouton « Restaurant », compilation CI (v0.334).
@@ -122,6 +122,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (11/12/2026, v0.341 « Référencement du site public »)
+- 6 pages Solutions, titres par requête, données structurées, llms.txt, canonical corrigé.
+- À faire par Jonas : propriété Search Console « altair.paris » (domaine, TXT DNS), envoi du sitemap, « Changement d'adresse » depuis altair.klencio.fr.
 
 ## Terminé (11/12/2026, v0.336 « Achats : chaque restaurant autonome »)
 - [x] Fournisseurs, mercuriales, meilleur prix, fiches produit et réglages ouverts à chaque compte ; départ vide ; Base Achats masquée ; numéros client saisis par le restaurant.

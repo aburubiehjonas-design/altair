@@ -66,7 +66,7 @@ describe("site public : contenu", () => {
     for (const m of MODULES) for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) { expect(existsSync(join("public", s.src)), s.src).toBe(true); expect(s.alt.length).toBeGreaterThan(10); }
     for (const a of APPS) expect(existsSync(join("public", a.icon)), a.icon).toBe(true);
     for (const p of ALL_SITE_PATHS) {
-      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : join("src/app", p);
+      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : p.includes("/solutions/") ? "src/app/decouvrir/solutions/[slug]" : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });
@@ -153,7 +153,7 @@ describe("Chargement du site public (v0.324)", () => {
   });
 });
 
-describe("Passage sur altair.paris (v0.340)", () => {
+describe("Passage sur altair.paris (v0.342)", () => {
   const base = { method: "GET", host: "altair.klencio.fr", pathAndQuery: "/decouvrir/tarifs?x=1", isStoreApp: false, hasSession: false };
 
   it("renvoie un visiteur de navigateur sans session de l'ancienne adresse vers altair.paris, chemin compris", async () => {

@@ -13,7 +13,7 @@
 #  5. écrit APP_URL=https://<adresse> dans /opt/altair/.env (pris en compte au prochain déploiement) ;
 #  6. contrôle que rien n'a changé pour Klencio (empreintes Nginx hors ALTAIR, réponses de klencio.com et app.klencio.com).
 # L'ancien site (/etc/nginx/sites-available/altair, altair.klencio.fr) n'est PAS modifié : c'est l'application qui renvoie
-# les visiteurs de navigateur vers la nouvelle adresse (v0.340), les applications des stores y restent.
+# les visiteurs de navigateur vers la nouvelle adresse (v0.342), les applications des stores y restent.
 # Relançable sans risque. Retour arrière : sudo bash add-domain.sh --retirer (retire le site ajouté ; certificat gardé).
 set -Eeuo pipefail
 trap 'rc=$?; printf "\nARRÊT ligne %s (code %s) : %s\n" "$LINENO" "$rc" "$BASH_COMMAND" >&2' ERR
