@@ -226,7 +226,7 @@ export async function setSupplierDeliveryDay(ctx: AccessContext, id: string, day
   });
 }
 
-/** Conditions modifiables directement dans le planning (v0.368) : franco, délai J+n, heure limite. Champ absent = inchangé. */
+/** Conditions modifiables directement dans le planning (v0.369) : franco, délai J+n, heure limite. Champ absent = inchangé. */
 const planningTermsSchema = z.object({
   minOrderHt: z.string().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Franco invalide (ex. 200 ou 150,50)").optional(),
@@ -238,7 +238,7 @@ const planningTermsSchema = z.object({
 });
 
 /**
- * Planning fournisseurs (v0.368) : franco, délai (J+1…) ou heure limite modifiés dans le tableau, enregistrés tout de suite
+ * Planning fournisseurs (v0.369) : franco, délai (J+1…) ou heure limite modifiés dans le tableau, enregistrés tout de suite
  * sur la fiche du fournisseur (mêmes colonnes que la fiche, Commander et « qui commander aujourd'hui »).
  */
 export async function setSupplierPlanningTerms(ctx: AccessContext, id: string, input: z.input<typeof planningTermsSchema>, dbx: DB = defaultDb) {
