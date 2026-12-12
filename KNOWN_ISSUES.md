@@ -456,6 +456,9 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Achats autonomes par restaurant (v0.336)
 - K-410 : les données de la Base Achats (produits, fournisseurs, prix, prix par compte, masquages) restent en base, inutilisées ; les restaurants inscrits avant gardent leurs copies, encore reliées à la base (colonnes `platform_*_id`) sans plus jamais être mises à jour. Effacement seulement sur accord du porteur. Les icônes de familles restent celles choisies avant (plus modifiables tant que la base est masquée).
 
+## Catégories de produits par restaurant (v0.354)
+- K-425 : les réglages (ordre, icône, image) appartiennent au compte du restaurant (organisation), comme ses produits et ses familles : deux établissements d'un même compte partagent le même ordre et les mêmes images. Une catégorie sans produit non archivé n'apparaît plus dans l'écran Catégories (ses réglages restent et reviennent avec elle). Un GIF ou un SVG importé est converti par le navigateur en WebP/PNG 128 px ; un navigateur sans `createImageBitmap` (très ancien) ne peut pas importer d'image.
+
 ## E-mails HTML d'ALTAIR (v0.346)
 - K-419 : le logo de l'en-tête est une image distante (altair.paris/brand/altair-logo-email.png) : certaines messageries la masquent jusqu'au clic « Afficher les images » ; le nom « ALTAIR » reste écrit à côté. La boîte Gmail gratuite reste limitée à environ 500 envois par jour (garde-fou existant : 450 par jour pour les envois de secours) ; au-delà, passer à une adresse sur le domaine altair.paris (Google Workspace ou service d'envoi), à décider par le porteur.
 - K-420 : la signature de la version texte reprend le « nom d'expéditeur » saisi dans Connexions › E-mails au moment de la mise en file ; pour la boîte ALTAIR, saisir « ALTAIR » (le champ « De » est forcé à « ALTAIR » quoi qu'il arrive).

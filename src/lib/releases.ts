@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.354.0",
+    date: "2026-12-12",
+    title: "Achats : vos catégories de produits, à votre façon",
+    highlights: [
+      { text: "Mercuriales › crayon au bout des catégories : rangez-les avec les flèches gauche et droite, l'ordre est le même dans Commander.", href: "/achats/mercuriales/categories" },
+      { text: "Renommez une catégorie : tous ses produits changent de famille. Un nom déjà pris regroupe les deux catégories." },
+      { text: "Changez l'icône, ou importez votre propre image : elle est recadrée en carré et réduite automatiquement à la taille d'une icône." },
+      { text: "Chaque restaurant a ses propres réglages ; la flèche ronde remet l'icône automatique." },
+    ],
+  },
+  {
     version: "0.353.0",
     date: "2026-12-12",
     title: "Achats : les photos de tous vos produits en une fois",

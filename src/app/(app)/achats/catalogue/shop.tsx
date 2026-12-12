@@ -4,7 +4,7 @@ import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState 
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
-import { familyIcon, type FamilyIconMap } from "@/lib/purchasing/product-images";
+import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
@@ -46,8 +46,8 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
 const PAGE = 50;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
-export function CatalogShop({ establishmentId, canManage, today, time, families, familyIcons, items, suppliers }: {
-  establishmentId: string; canManage: boolean; today: string; time: string; families: string[]; familyIcons?: FamilyIconMap; items: CatalogItem[]; suppliers: Supplier[];
+export function CatalogShop({ establishmentId, canManage, today, time, families, familyImages, items, suppliers }: {
+  establishmentId: string; canManage: boolean; today: string; time: string; families: string[]; familyImages?: Readonly<Record<string, string>>; items: CatalogItem[]; suppliers: Supplier[];
 }) {
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
@@ -124,9 +124,9 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
       { key: "tout", label: "Tous", count: base.length },
       ...(items.some((i) => i.suggested) ? [{ key: "proposes", label: "Proposés", count: base.filter((i) => i.suggested).length }] : []),
       ...(items.some((i) => i.dishes.length) ? [{ key: "carte", label: "Sur la carte", count: base.filter((i) => i.dishes.length).length }] : []),
-      ...families.map((f) => ({ key: f, label: f, image: familyIcon(f, familyIcons), count: perFamily.get(f) ?? 0 })),
+      ...families.map((f) => ({ key: f, label: f, image: familyImages?.[f] ?? familyIcon(f), count: perFamily.get(f) ?? 0 })),
     ];
-  }, [base, items, families, familyIcons]);
+  }, [base, items, families, familyImages]);
   // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
   const [page, setPage] = useState(1);
   // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
@@ -137,9 +137,11 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
   const top = useRef<HTMLParagraphElement>(null);
   const goPage = (n: number) => { setPage(n); requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" })); };
   const sections = useMemo(() => {
+    // Sections dans l'ordre des catégories du restaurant (v0.354).
+    const rank = (f: string) => { const i = families.indexOf(f); return i < 0 ? families.length : i; };
     const m = new Map<string, CatalogItem[]>();
     for (const it of shown) { const k = it.family ?? "Autres produits"; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); }
-    const all = [...m].map(([family, list]) => ({ family, items: list, total: list.length })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || a.family.localeCompare(b.family, "fr"));
+    const all = [...m].map(([family, list]) => ({ family, items: list, total: list.length })).sort((a, b) => (a.family === "Autres produits" ? 1 : 0) - (b.family === "Autres produits" ? 1 : 0) || rank(a.family) - rank(b.family) || a.family.localeCompare(b.family, "fr"));
     if (showAll) return all;
     let skip = (current - 1) * PAGE, left = PAGE;
     const out: typeof all = [];
@@ -151,7 +153,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current, showAll]);
+  }, [shown, current, showAll, families]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();

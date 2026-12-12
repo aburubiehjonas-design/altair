@@ -1,0 +1,51 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FamilySettingsError, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
+
+export type FamilyActionResult = { ok: true; message?: string } | { ok: false; message: string };
+
+async function run(label: string, task: () => Promise<string | void>): Promise<FamilyActionResult> {
+  try {
+    const message = await task();
+    revalidatePath("/achats/mercuriales", "layout");
+    revalidatePath("/achats/catalogue");
+    return { ok: true, ...(message ? { message } : {}) };
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return { ok: false, message: "Vous n'avez pas le droit de modifier les catégories." };
+    if (e instanceof FamilySettingsError) return { ok: false, message: e.message };
+    if (e instanceof ZodError) return { ok: false, message: "Saisie invalide." };
+    console.error(`[categories] ${label}`, e);
+    return { ok: false, message: "Erreur technique : rien n'a été enregistré." };
+  }
+}
+
+const text = (v: unknown, max = 120) => (typeof v === "string" ? v.slice(0, max) : "");
+
+export async function saveFamilyOrderAction(order: string[]): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  return run("ordre", async () => { await saveFamilyOrder(s.ctx, (Array.isArray(order) ? order : []).map((f) => text(f))); });
+}
+
+export async function renameFamilyAction(from: string, to: string): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  return run("renommer", async () => {
+    const r = await renameFamily(s.ctx, { from: text(from), to: text(to) });
+    return `${r.products} produit${r.products > 1 ? "s" : ""} ${r.merged ? "regroupé" : "renommé"}${r.products > 1 ? "s" : ""} dans « ${r.family} ».`;
+  });
+}
+
+export async function setFamilyIconAction(family: string, icon: string): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  return run("icône", async () => { await setFamilyIcon(s.ctx, { family: text(family), icon: text(icon, 60) }); });
+}
+
+export async function setFamilyImageAction(f: FormData): Promise<FamilyActionResult> {
+  const s = await requirePage();
+  const file = f.get("image");
+  if (!(file instanceof File)) return { ok: false, message: "Choisissez une image." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return run("image", async () => { await setFamilyImage(s.ctx, { family: text(f.get("family")), bytes }); });
+}
