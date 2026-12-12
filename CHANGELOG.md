@@ -12,6 +12,26 @@
 - `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
 - Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
 - Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+## [0.371.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
+
+### Corrigé
+- `similarFamily` (`src/lib/purchasing/families.ts`, familles de fournisseurs v0.362 et de produits v0.259) : une faute de frappe n'est corrigée que si la première lettre est la même. Avant, « Poissons » (une lettre de différence) était ramené à la famille prédéfinie « Boissons ».
+- Famille prédéfinie « Poissons » ajoutée (à côté de « Marée »).
+- Les fournisseurs déjà enregistrés en « Boissons » à la place de « Poissons » ne sont pas changés automatiquement (impossible de distinguer une vraie famille Boissons) : « Changer de famille » permet de les corriger.
+- Tests : `tests/unit/families.test.ts`, `tests/unit/supplier-families.test.ts`. Pas de migration.
+
+## [0.370.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
+
+### Corrigé (audit du 12/12/2026, Jonas : « améliorer la page pour avoir un meilleur visuel et surtout des bonnes infos et détails », maquette validée « parfait »)
+- `offersOverview` : un produit n'entre au comparatif qu'avec au moins deux fournisseurs actifs distincts (offres non masquées) ; avant, deux références d'un même fournisseur suffisaient.
+- `compareItems` : les offres masquées et celles d'un fournisseur archivé restent listées sur la fiche prix (badge) mais ne sont jamais la meilleure offre ; écart négatif affiché avec son signe.
+- `comparisonBaseForItem` / `quantityInBase` (`src/lib/finance/supplier-offers.ts`) : produit au compte (bouteille, pièce…) dont la contenance est connue (`net_quantity` ou nom) comparé au L ou au kg ; une offre exprimée dans l'unité du produit est convertie par la contenance (avant : offre en L et offre à la bouteille « non comparables »).
+- Prix payés et quantités sur 12 mois limités à l'établissement choisi (`loadScope`, `establishmentIds` contrôlés), au lieu de tous les établissements accessibles.
+
+### Modifié
+- `/achats/comparatif` refait d'après la maquette : chiffres clés, onglets « Par fournisseur » / « Par produit » (pagination 50, recherche, famille), sélecteur d'établissement.
+- `supplierComparison` (service) et `supplierPriceStats` (calcul pur) : par fournisseur, références actives, produits en concurrence, produits au meilleur prix, écart moyen (moyenne simple en %), frais de livraison, franco (`min_order_ht`), jours de livraison, heure limite, date du dernier prix (orange au-delà de `MERCURIALE_STALE_DAYS` = 30), économies des produits achetés chez lui en dernier. Total des économies en `Figure` estimée. Achat lu dans Pennylane (sans fournisseur relié) : compté dans le total, pas dans une ligne fournisseur.
+- Tests : `tests/unit/supplier-offers.test.ts`, `tests/integration/supplier-offers.test.ts`. Pas de migration.
 
 ## [0.369.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
 

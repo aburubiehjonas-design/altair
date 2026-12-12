@@ -28,6 +28,31 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.371.0",
+    date: "2026-12-12",
+    title: "Familles : Poissons reste Poissons",
+    highlights: [
+      { text: "Une famille « Poissons » n'est plus changée toute seule en « Boissons ». « Poissons » est aussi dans la liste des familles proposées.", href: "/fournisseurs" },
+      { text: "Si un fournisseur a été rangé par erreur dans « Boissons », cochez-le dans Fournisseurs puis « Changer de famille »." },
+    ],
+  },
+  {
+    version: "0.370.0",
+    date: "2026-12-12",
+    title: "Comparatif fournisseurs plus clair et plus juste",
+    highlights: [
+      { text: "Achats › Comparatif fournisseurs : 4 chiffres clés en haut (produits comparables, part achetée au meilleur prix, économies possibles sur 12 mois, mercuriales à mettre à jour).", href: "/achats/comparatif" },
+      { text: "Vue « Par fournisseur » : références, nombre de produits où il est le moins cher, écart moyen, frais de livraison, franco, jours de livraison, heure limite, date de la mercuriale (orange après 30 jours) et économies possibles.", href: "/achats/comparatif" },
+      { text: "Vue « Par produit » : meilleur prix, 2e offre, ce que vous payez, écart et économie, avec recherche et famille.", href: "/achats/comparatif?vue=produits" },
+      { text: "Avec plusieurs établissements, choisissez celui à comparer : prix payés et quantités sont ceux de cet établissement." },
+    ],
+    fixes: [
+      "Un produit n'est plus comparé quand ses deux références viennent du même fournisseur.",
+      "Une offre masquée ou un fournisseur archivé ne sont plus présentés comme « meilleure offre ».",
+      "Une bouteille ou une pièce dont la contenance est connue est comparée au litre ou au kg : une offre en litres et une offre à la bouteille deviennent comparables.",
+    ],
+  },
+  {
     version: "0.369.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : franco et délai modifiables directement",
