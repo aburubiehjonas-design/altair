@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
 - [x] Applications, lot 2 : barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes (v0.365). Reste possible : autres tableaux larges en cartes, page par page (Semaine de la pointeuse, Émargement, Équipe).
