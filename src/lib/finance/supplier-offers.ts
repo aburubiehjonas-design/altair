@@ -1,7 +1,7 @@
 import { D, toDecimal, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period } from "./data-status";
-import { compatibleUnits, convertQuantity } from "./stock";
+import { compatibleUnits, convertQuantity, isMeasureUnit, resolveItemContent, type ItemContent } from "./stock";
 import { addDays } from "./recurrence";
 import { ANNUAL_IMPACT_DISCLAIMER } from "./price-rise";
 
@@ -9,7 +9,14 @@ import { ANNUAL_IMPACT_DISCLAIMER } from "./price-rise";
  * Offres fournisseurs et prix normalisé (FIN-PURCH-006). Une offre = prix HT par unité d'offre et son contenu
  * (ex. colis de 5 kg, bouteille de 75 cl). Comparaison au kg, au litre, sinon à l'unité de stock elle-même.
  */
-export interface ComparisonBase { unit: string; label: string }
+export interface ComparisonBase {
+  unit: string; label: string;
+  /**
+   * Produit acheté au compte (bouteille, pièce…) dont la contenance est connue (v0.366) : la comparaison se fait au litre ou
+   * au kg, et une offre exprimée dans l'unité du produit est convertie avec cette contenance (1 bouteille = 75 cl).
+   */
+  itemUnit?: string; content?: ItemContent;
+}
 
 /** Base de comparaison d'un produit : famille de son unité de stock (kg/g → kg, L/cl → L, sinon l'unité elle-même). */
 export function comparisonBase(itemUnit: string): ComparisonBase {
@@ -19,6 +26,29 @@ export function comparisonBase(itemUnit: string): ComparisonBase {
   return { unit: itemUnit, label: `par ${itemUnit}` };
 }
 
+/**
+ * Base de comparaison d'un produit avec sa contenance (v0.366, page Comparatif) : au kg ou au litre si l'unité de stock est une
+ * mesure ou si la contenance d'une unité est connue (saisie ou lue dans le nom), sinon l'unité elle-même. Une offre en litres
+ * et une offre à la bouteille deviennent comparables.
+ */
+export function comparisonBaseForItem(item: { name: string; unit: string; netQuantity?: string | null; netUnit?: string | null }): ComparisonBase {
+  if (isMeasureUnit(item.unit)) return comparisonBase(item.unit);
+  const content = resolveItemContent(item);
+  if (!content) return comparisonBase(item.unit);
+  const b = comparisonBase(content.unit);
+  return { ...b, itemUnit: item.unit, content };
+}
+
+/** Quantité exprimée dans l'unité de stock ramenée dans la base (12 bouteilles de 75 cl = 9 L). null si impossible. */
+export function quantityInBase(quantity: DecimalInput, itemUnit: string, base: ComparisonBase): D | null {
+  try {
+    if (base.content && base.itemUnit === itemUnit) return convertQuantity(base.content.quantity, base.content.unit, base.unit).times(toDecimal(quantity, "quantité"));
+    return convertQuantity(quantity, itemUnit, base.unit);
+  } catch {
+    return null;
+  }
+}
+
 export interface OfferInput { priceHt: DecimalInput; contentQuantity: DecimalInput; contentUnit: string }
 
 /** Prix ÷ contenu converti dans la base. Unité incompatible : null et motif (« Donnée manquante », jamais 0). */
@@ -26,7 +56,10 @@ export function normalizedOfferPrice(offer: OfferInput, base: ComparisonBase | s
   const unit = typeof base === "string" ? base : base.unit;
   let content: D;
   try {
-    content = convertQuantity(offer.contentQuantity, offer.contentUnit, unit);
+    const withContent = typeof base !== "string" && base.content && base.itemUnit === offer.contentUnit;
+    content = withContent
+      ? toDecimal(offer.contentQuantity, "contenu").times(convertQuantity(base.content!.quantity, base.content!.unit, unit))
+      : convertQuantity(offer.contentQuantity, offer.contentUnit, unit);
   } catch {
     return { value: null, reason: `unité incompatible : ${offer.contentUnit} ↔ ${unit}` };
   }
@@ -100,4 +133,44 @@ export function potentialSaving(input: {
       "À volume constant.", ANNUAL_IMPACT_DISCLAIMER,
     ],
   };
+}
+
+/**
+ * Statistiques de prix par fournisseur sur les produits comparables (v0.366, page Comparatif). Entrée : pour chaque produit, le
+ * meilleur prix normalisé de chaque fournisseur (au moins deux fournisseurs), le fournisseur du dernier prix payé et l'économie
+ * possible du produit (positive ou null). Sortie par fournisseur :
+ * - compared : produits où il est en concurrence ; cheapest : ceux où il a le meilleur prix (ex æquo compris) ;
+ * - avgGapPct : moyenne simple de son écart au meilleur prix, en % arrondi à 0,1 (0 = toujours le moins cher) ;
+ * - saving : somme des économies des produits dont le dernier achat s'est fait chez lui.
+ */
+export interface SupplierPriceStats { compared: number; cheapest: number; avgGapPct: D | null; saving: Money; savingProducts: number }
+export function supplierPriceStats(products: readonly {
+  prices: readonly { supplierId: string; normalized: DecimalInput }[];
+  lastPaidSupplierId: string | null; saving: DecimalInput | null;
+}[]): Map<string, SupplierPriceStats> {
+  const acc = new Map<string, { compared: number; cheapest: number; gapSum: D; gaps: number; saving: Money; savingProducts: number }>();
+  const get = (id: string) => {
+    let a = acc.get(id);
+    if (!a) acc.set(id, a = { compared: 0, cheapest: 0, gapSum: new D(0), gaps: 0, saving: Money.zero(), savingProducts: 0 });
+    return a;
+  };
+  for (const p of products) {
+    const prices = p.prices.map((x) => ({ id: x.supplierId, v: toDecimal(x.normalized, "prix normalisé") }));
+    if (new Set(prices.map((x) => x.id)).size < 2) continue;
+    const best = prices.map((x) => x.v).reduce((a, b) => (b.lt(a) ? b : a));
+    for (const x of prices) {
+      const a = get(x.id);
+      a.compared += 1;
+      if (x.v.eq(best)) a.cheapest += 1;
+      if (best.gt(0)) { a.gapSum = a.gapSum.plus(x.v.minus(best).div(best).times(100)); a.gaps += 1; }
+    }
+    if (p.lastPaidSupplierId && p.saving !== null) {
+      const s = toDecimal(p.saving, "économie");
+      if (s.gt(0)) { const a = get(p.lastPaidSupplierId); a.saving = a.saving.add(Money.of(s)); a.savingProducts += 1; }
+    }
+  }
+  return new Map([...acc].map(([id, a]) => [id, {
+    compared: a.compared, cheapest: a.cheapest, saving: a.saving, savingProducts: a.savingProducts,
+    avgGapPct: a.gaps ? a.gapSum.div(a.gaps).toDecimalPlaces(1, D.ROUND_HALF_UP) : null,
+  }]));
 }

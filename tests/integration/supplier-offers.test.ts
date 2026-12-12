@@ -4,7 +4,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchases";
 import { createProduct } from "@/lib/services/products";
-import { archiveOffer, listOffers, offerComparison, offersOverview, saveOffer } from "@/lib/services/supplier-offers";
+import { archiveOffer, listOffers, offerComparison, offersOverview, saveOffer, setOfferHidden, supplierComparison } from "@/lib/services/supplier-offers";
+import { setSupplierArchived } from "@/lib/services/purchases";
+import { addDays } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -91,5 +94,62 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
     await saveOffer(A.ctx, { id, itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,90", contentQuantity: "6", contentUnit: "pièce", packLabel: "" });
     expect(await pack()).toBeNull();
     await expect(saveOffer(B.ctx, { id, itemId: oeufs, supplierId: s3, priceHt: "1", contentQuantity: "6", contentUnit: "pièce", packLabel: "X" })).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("Comparatif fournisseurs (v0.366) : offres commandables, contenance, établissement, vue par fournisseur", () => {
+  it("exclut offres masquées, fournisseurs archivés et produits d'un seul fournisseur ; prix payés par établissement", async () => {
+    const C = await makeTenant("Comparatif");
+    const co = await createCompany(C.ctx, { legalName: "Comparatif SAS" });
+    const e1 = (await createEstablishment(C.ctx, { companyId: co.id, name: "Bastille" })).id;
+    const e2 = (await createEstablishment(C.ctx, { companyId: co.id, name: "Nation" })).id;
+    const X = (await createSupplier(C.ctx, { name: "Grossiste X", minOrderHt: "150", orderCutoff: "14:00", deliveryDays: [2, 4] })).id;
+    const Y = (await createSupplier(C.ctx, { name: "Épicerie Y" })).id;
+    const Z = (await createSupplier(C.ctx, { name: "Ancien Z" })).id;
+    const W = (await createSupplier(C.ctx, { name: "Huilerie W" })).id;
+    const huile = (await createProduct(C.ctx, { name: "Huile tournesol", unit: "L", category: "food" })).id;
+    const vin = (await createProduct(C.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", netQuantity: "75", netUnit: "cl" })).id;
+    const beurre = (await createProduct(C.ctx, { name: "Beurre", unit: "kg", category: "food" })).id;
+    await saveOffer(C.ctx, { itemId: huile, supplierId: X, priceHt: "22", contentQuantity: "10", contentUnit: "L" });
+    await saveOffer(C.ctx, { itemId: huile, supplierId: W, priceHt: "20", contentQuantity: "10", contentUnit: "L" });
+    const hidden = (await saveOffer(C.ctx, { itemId: huile, supplierId: Y, priceHt: "19", contentQuantity: "10", contentUnit: "L" })).id;
+    await setOfferHidden(C.ctx, hidden, true);
+    await saveOffer(C.ctx, { itemId: huile, supplierId: Z, priceHt: "15", contentQuantity: "10", contentUnit: "L" });
+    await setSupplierArchived(C.ctx, Z, true);
+    // Vin : 6 bouteilles de 75 cl à 27 € (6 €/L) contre un carton de 4,5 L à 28,80 € (6,40 €/L).
+    await saveOffer(C.ctx, { itemId: vin, supplierId: X, priceHt: "27", contentQuantity: "6", contentUnit: "bouteille" });
+    await saveOffer(C.ctx, { itemId: vin, supplierId: Y, priceHt: "28,80", contentQuantity: "4.5", contentUnit: "L" });
+    // Beurre : deux références du même fournisseur, rien à comparer.
+    await saveOffer(C.ctx, { itemId: beurre, supplierId: X, supplierRef: "B1", priceHt: "8", contentQuantity: "1", contentUnit: "kg" });
+    await saveOffer(C.ctx, { itemId: beurre, supplierId: X, supplierRef: "B2", priceHt: "9", contentQuantity: "1", contentUnit: "kg" });
+    const t = todayParis();
+    await createInvoice(C.ctx, { establishmentId: e1, supplierId: X, invoiceNumber: "C1", invoiceDate: addDays(t, -20),
+      lines: [{ label: "Huile tournesol", category: "food", quantity: "10", unit: "L", unitPriceHt: "2.50", vatRate: "5,5", trackPrice: true }] });
+    await createInvoice(C.ctx, { establishmentId: e2, supplierId: X, invoiceNumber: "C2", invoiceDate: addDays(t, -10),
+      lines: [{ label: "Huile tournesol", category: "food", quantity: "20", unit: "L", unitPriceHt: "2.10", vatRate: "5,5", trackPrice: true }] });
+
+    // Fiche produit : la meilleure offre est W (2,00 €/L), jamais l'offre masquée ni le fournisseur archivé.
+    const h = (await offerComparison(C.ctx, huile))!;
+    expect(h.best!.toFixed(2)).toBe("2.00");
+    expect(h.rows.filter((r) => r.offer.excluded).map((r) => r.offer.excluded).sort()).toEqual(["fournisseur archivé", "masquée"]);
+    expect((await offersOverview(C.ctx)).map((x) => x.item.name)).toEqual(["Huile tournesol", "Vin rouge"]);
+
+    const a = await supplierComparison(C.ctx, [e1]);
+    const p = (n: string) => a.products.find((x) => x.item.name === n)!;
+    expect(p("Huile tournesol").best!.supplierName).toBe("Huilerie W");
+    expect([p("Huile tournesol").second!.supplierName, p("Huile tournesol").second!.gapPct!.toString()]).toEqual(["Grossiste X", "10"]);
+    // Bastille a payé 2,50 €/L sur 10 L : (2,50 − 2,00) × 10 = 5,00 €.
+    expect([p("Huile tournesol").lastPaid!.normalized!.toFixed(2), p("Huile tournesol").paidGapPct!.toString(), p("Huile tournesol").saving.value]).toEqual(["2.50", "25", "5.00"]);
+    expect([p("Vin rouge").base.label, p("Vin rouge").best!.supplierName, p("Vin rouge").best!.normalized.toString(), p("Vin rouge").second!.normalized.toString()]).toEqual(["par L", "Grossiste X", "6", "6.4"]);
+    const x = a.suppliers.find((r) => r.supplier.name === "Grossiste X")!;
+    expect([x.references, x.compared, x.cheapest, x.avgGapPct!.toString(), x.saving.toFixed(), x.supplier.minOrderHt, x.supplier.orderCutoff, x.supplier.deliveryDays]).toEqual([4, 2, 1, "5", "5.00", "150.0000", "14:00", [2, 4]]);
+    expect(a.suppliers.map((r) => r.supplier.name)).not.toContain("Ancien Z");
+    expect([a.kpis.comparable, a.kpis.withPaid, a.kpis.atBest, a.kpis.totalSaving.value, a.kpis.totalSaving.status, a.kpis.stale]).toEqual([2, 1, 0, "5.00", "estimated", 0]);
+
+    // Nation : son propre prix payé (2,10 €/L sur 20 L) → 2,00 € ; rien de Bastille.
+    const b = await supplierComparison(C.ctx, [e2]);
+    expect([b.products.find((x) => x.item.name === "Huile tournesol")!.lastPaid!.normalized!.toFixed(2), b.kpis.totalSaving.value]).toEqual(["2.10", "2.00"]);
+    // Autre organisation : rien.
+    expect((await supplierComparison(B.ctx, [])).products).toEqual([]);
   });
 });
