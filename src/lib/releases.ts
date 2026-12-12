@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.365.0",
+    date: "2026-12-12",
+    title: "Applications plus simples sur téléphone",
+    highlights: [
+      { text: "Chaque application a sa propre barre en bas : Pointeuse (Aujourd'hui, Semaine, Émargement, Pointer), HACCP (Accueil, Relevés, Historique, Tâches), Planning (Planning, Équipe), Marketing (Ma carte, Affiches, Avis)." },
+      { text: "Les sections d'un module sont des pastilles qui défilent au doigt ; titres plus courts, on arrive plus vite au contenu." },
+      { text: "Pointeuse sur téléphone : les trois chiffres côte à côte et une carte par salarié au lieu d'un tableau trop large.", href: "/pointeuse" },
+      { text: "Dans les applications, le choix « Établissement + Afficher » en haut des pages disparaît : le bouton « Restaurant » du bandeau suffit." },
+    ],
+  },
+  {
     version: "0.364.0",
     date: "2026-12-12",
     title: "On peut se déconnecter de chaque application",

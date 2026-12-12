@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
+import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -70,7 +71,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const categories = storeApp
     ? allCategories.map((c) => { const entries = c.entries.filter((e) => storeAppAllows(storeApp, e.href)); return { ...c, entries, href: entries[0]?.href ?? c.href }; }).filter((c) => c.entries.length)
     : allCategories;
-  const tabs = storeApp ? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
+  // Barre du bas d'une application des stores (v0.365) : les écrans de son module seulement, selon les droits ; avant, la
+  // barre de l'ordinateur filtrée ne laissait souvent que « Menu ».
+  const tabs = storeApp ? storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ?? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
   const restaurants = storeApp ? await restaurantChoices(s) : null;
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
@@ -114,7 +117,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
   );
   return (
-    <div className="app-grid min-h-dvh bg-bg lg:grid">
+    <div className="app-grid min-h-dvh bg-bg lg:grid" data-store-app={storeApp?.code}>
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
@@ -183,3 +186,4 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   const current = remembered ? `e:${remembered}` : ests.length > 1 ? "e:all" : ests[0] ? `e:${ests[0].id}` : `o:${s.org.id}`;
   return { current, groups: groups.filter((g) => g.options.length) };
 }
+

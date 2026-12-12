@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
+
+### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)
+- `SubNav` (onglets de chaque module) : pastilles arrondies défilant au doigt sur téléphone, l'active en couleur ; onglets soulignés inchangés à partir de 640 px.
+- `PageHeader` sur téléphone : sans surtitre, titre 22 px, description limitée à 2 lignes ; `Card` : marge intérieure 16 px sur téléphone.
+- Barre du bas des applications des stores (`src/lib/pwa/store-tabs.ts`) : écrans du module selon les droits (Pointeuse, HACCP, Planning, Marketing) ; COMMANDE garde sa barre Achats. Avant, la barre filtrée ne laissait souvent que « Menu ».
+- `/pointeuse` : trois chiffres côte à côte, une carte par salarié sur téléphone (prévu, pointé, écart, pointages, points d'attention), tableau inchangé à l'ordinateur.
+- Applications des stores sur téléphone : le sélecteur « Établissement + Afficher » (`EstablishmentPicker`) est masqué, le bouton « Restaurant » du bandeau choisit déjà (même témoin `altair_etablissement`). Bouton « Restaurant » sans débordement.
+- Test : `tests/unit/store-tabs.test.ts`. Pas de migration.
+
 ## [0.364.0] — 12/12/2026 — Déconnexion dans chaque application
 
 ### Ajouté (Jonas, 12/12/2026 : « surtout avoir la possibilité de se déconnecter de chaque application car là impossible », capture de l'app Pointeuse sur iPhone)
