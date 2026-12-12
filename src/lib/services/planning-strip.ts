@@ -14,7 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, allocate, computeShiftCostStrip, type DayBudget } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf, weekDates, workedMinutes } from "@/lib/team/planning";
+import { addDays, hourlyRateWithMethod, mondayOf, realWorkedMinutes, weekDates, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "./payroll-cost";
 import { revenueForecast } from "./forecast";
 import { writeAudit } from "./audit";
@@ -23,6 +23,66 @@ import { requireEstablishment } from "./scope";
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 
 export async function planningCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
+  const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
+  // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
+  const forecast = new Map<string, string>();
+  if (hasPermission(ctx.role, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
+    const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
+  }
+  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
+  const shifts = b.shifts.map((x) => ({ id: x.id, employeeId: x.employeeId!, date: x.date, startTime: x.startTime, minutes: workedMinutes(x) }));
+  return { ...(await finish(b, shifts, budgets, dbx)), dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])) };
+}
+
+/**
+ * Vue « Réel » du panneau du planning (v0.361) : ventes réelles HT importées de la caisse (jamais modifiées ici), heures
+ * réellement travaillées (shift validé, sinon pointage du jour pour les rôles qui voient la pointeuse) et coût estimé
+ * de ces heures (même moteur que le prévu). Les jours à venir (après `today`) n'ont pas de réel : `future` = true.
+ */
+export async function planningRealStrip(ctx: AccessContext, establishmentId: string, anyDate: string,
+  opts: { today: string; clocked: ReadonlyMap<string, { minutes: number | null }> | null }, dbx: DB = defaultDb) {
+  const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
+  const { days, org, canSales, monday, sunday } = b;
+  const se = schema.salesEntries;
+  const sales = canSales
+    ? await dbx.select({ date: se.businessDate, ht: sql<string>`sum(${se.amountHt})` }).from(se).where(and(eq(se.organizationId, org), eq(se.establishmentId, establishmentId),
+      gte(se.businessDate, monday), lte(se.businessDate, sunday))).groupBy(se.businessDate)
+    : [];
+  const budgets = new Map<string, DayBudget>();
+  for (const r of sales) if (r.date <= opts.today) budgets.set(r.date, { value: new D(r.ht).toFixed(2), source: "reel" });
+  const shifts: { id: string; employeeId: string; date: string; startTime: string; minutes: number }[] = [];
+  const keys = new Set<string>();
+  for (const x of b.shifts) {
+    if (x.date > opts.today) continue;
+    const k = `${x.employeeId}|${x.date}`;
+    const sameDay = b.shifts.filter((y) => y.employeeId === x.employeeId && y.date === x.date);
+    if (sameDay.some((y) => y.validatedAt)) {
+      // Jour validé : heures validées de chaque shift (absent = 0).
+      if (x.validatedAt) shifts.push({ id: x.id, employeeId: x.employeeId!, date: x.date, startTime: x.startTime, minutes: realWorkedMinutes(x) ?? 0 });
+      keys.add(k);
+    }
+  }
+  // Jours non validés : heures pointées (une entrée par salarié et par jour), y compris un salarié pointé sans shift prévu.
+  for (const [k, v] of opts.clocked ?? []) {
+    const [employeeId, date] = k.split("|") as [string, string];
+    if (keys.has(k) || date > opts.today || !days.includes(date) || v.minutes === null) continue;
+    const first = b.shifts.filter((y) => y.employeeId === employeeId && y.date === date).map((y) => y.startTime).sort()[0] ?? "00:00";
+    shifts.push({ id: `pointage-${k}`, employeeId, date, startTime: first, minutes: v.minutes });
+  }
+  // Totaux de la semaine sur les jours passés et aujourd'hui seulement (ventes et heures des mêmes jours).
+  const past = days.filter((d) => d <= opts.today);
+  const empty = { budget: null, plannedMinutes: 0, maxMinutes: null, extraMinutes: 0, productivity: null, cost: null, loaded: false, extraCost: null, costPct: null, missingRateMinutes: 0, overHours: false, underProductivity: false, overCostPct: false };
+  if (!past.length) {
+    const base = await finish(b, [], new Map(), dbx); // semaine à venir : aucun réel, seulement les objectifs
+    return { ...base, week: { ...empty }, days: days.map((d) => ({ ...empty, date: d, future: true })) };
+  }
+  const r = await finish({ ...b, days: past }, shifts, budgets, dbx);
+  return { ...r, days: days.map((d) => ({ ...(r.days.find((x) => x.date === d) ?? { ...empty, date: d }), future: d > opts.today })) };
+}
+
+async function loadStripBase(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)), sunday = addDays(monday, 6), days = weekDates(monday);
@@ -43,34 +103,31 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
         gte(se.businessDate, addDays(monday, -364)), lte(se.businessDate, addDays(sunday, -364)))).groupBy(se.businessDate)
       : Promise.resolve([] as { date: string; ht: string }[]),
   ]);
-  const ids = [...new Set(shifts.map((x) => x.employeeId!))];
+  return { establishmentId, monday, sunday, days, org, canSales, shifts, params, dayRows, week, months, lastYear, ctx };
+}
+
+async function finish(b: Awaited<ReturnType<typeof loadStripBase>>, shifts: { id: string; employeeId: string; date: string; startTime: string; minutes: number }[], budgets: Map<string, DayBudget>, dbx: DB) {
+  const { ctx, establishmentId, org, sunday, params, days, monday } = b;
+  const ids = [...new Set(shifts.map((x) => x.employeeId))];
   const contracts = ids.length ? await dbx.select().from(schema.employeeContracts)
     .where(and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, ids), lte(schema.employeeContracts.startDate, sunday))) : [];
-
   // Contrat retenu pour la semaine : celui en vigueur le dernier jour où le salarié est planifié (avenant le plus récent).
   const employees = ids.map((id) => {
     const last = shifts.filter((x) => x.employeeId === id).map((x) => x.date).sort().at(-1)!;
-    const k = contracts.filter((c) => c.employeeId === id && isActiveOn(c, last)).sort((a, b) => (a.startDate < b.startDate ? -1 : 1)).at(-1) ?? null;
+    const k = contracts.filter((c) => c.employeeId === id && isActiveOn(c, last)).sort((a, c) => (a.startDate < c.startDate ? -1 : 1)).at(-1) ?? null;
     const r = hourlyRateWithMethod(k);
     return { id, rate: r ? r.rate.toFixed() : null, weeklyMinutes: k && k.kind !== "extra" && k.weeklyHours ? new D(k.weeklyHours).times(60).toDecimalPlaces(0).toNumber() : null };
   });
-
-  // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
-  const forecast = new Map<string, string>();
-  if (hasPermission(ctx.role, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
-    const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
-    for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
-  }
-  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
   const minProd = params.find((v) => v.minProductivityHt !== null)?.minProductivityHt ?? null;
+  const maxHours = params.find((v) => v.maxWeeklyHours !== null)?.maxWeeklyHours ?? null;
   const maxPct = (await laborAlertThresholds(ctx, [establishmentId], sunday, dbx)).get(establishmentId)?.pct ?? null;
   const strip = computeShiftCostStrip({
     days, establishmentId, budgets, minProductivity: minProd, maxCostPct: maxPct,
-    shifts: shifts.map((x) => ({ id: x.id, employeeId: x.employeeId!, date: x.date, startTime: x.startTime, minutes: workedMinutes(x) })),
-    employees,
+    maxWeekMinutes: maxHours ? new D(maxHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null,
+    shifts, employees,
     versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
   });
-  return { ...strip, monday, minProductivity: minProd, maxCostPct: maxPct, dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])) };
+  return { ...strip, monday, minProductivity: minProd, maxCostPct: maxPct, maxWeeklyHours: maxHours };
 }
 
 function resolveBudgets(days: string[], dayRows: { date: string; salesHt: string }[], weekForecast: D | string | null,
@@ -122,5 +179,41 @@ export async function saveDayBudgets(ctx: AccessContext, establishmentId: string
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.day_budgets", entityType: "establishment", entityId: establishmentId,
       before: Object.fromEntries(before.map((b) => [b.date, b.salesHt])), after: Object.fromEntries(parsed.map((x) => [x.date, x.value])) });
+  });
+}
+
+const objectiveNum = (label: string, re: RegExp, example: string) => z.string().trim().optional().nullable()
+  .transform((v) => (v ? v.replace(/[\s€%h/]/g, "").replace(",", ".") : null))
+  .refine((v) => v === null || (re.test(v) && new D(v).gt(0)), `${label} : nombre positif (ex. ${example})`);
+const objectivesSchema = z.object({
+  maxCostPct: objectiveNum("Masse salariale max", /^\d{1,3}(\.\d{1,2})?$/, "25").refine((v) => v === null || new D(v).lte(100), "Masse salariale max : 100 % au plus"),
+  minProductivityHt: objectiveNum("Productivité minimale", /^\d{1,8}(\.\d{1,2})?$/, "60"),
+  maxWeeklyHours: objectiveNum("Heures max de la semaine", /^\d{1,5}(\.\d{1,2})?$/, "600"),
+});
+
+/**
+ * Objectifs du planning (v0.361), modifiables depuis le panneau sous la grille : masse salariale max en % des ventes,
+ * productivité minimale (€ HT par heure) et heures max de la semaine. Écrits dans les paramètres de masse salariale
+ * de l'établissement, en vigueur à partir du lundi de la semaine affichée (les semaines passées gardent leurs objectifs).
+ * Un champ vide garde l'objectif en vigueur. Droit « team.manage » (ceux qui font le planning), audit `planning.objectives`.
+ */
+export async function savePlanningObjectives(ctx: AccessContext, establishmentId: string, anyDate: string, input: z.input<typeof objectivesSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const from = mondayOf(isoDate.parse(anyDate));
+  const data = objectivesSchema.parse(input);
+  const p = schema.payrollParameters;
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId), eq(p.effectiveFrom, from)));
+    const values = {
+      laborAlertPct: data.maxCostPct ?? before?.laborAlertPct ?? null,
+      minProductivityHt: data.minProductivityHt ?? before?.minProductivityHt ?? null,
+      maxWeeklyHours: data.maxWeeklyHours ?? before?.maxWeeklyHours ?? null,
+    };
+    const [after] = before
+      ? await tx.update(p).set({ ...values, createdBy: ctx.userId }).where(eq(p.id, before.id)).returning()
+      : await tx.insert(p).values({ ...values, organizationId: ctx.organizationId, establishmentId, effectiveFrom: from, createdBy: ctx.userId, sourceNote: "Objectifs fixés depuis le planning" }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.objectives", entityType: "payroll_parameters", entityId: after!.id, before: before ?? null, after });
+    return after!;
   });
 }

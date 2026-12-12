@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.360.0",
+    version: "0.362.0",
     date: "2026-12-12",
     title: "Fournisseurs : rangés par famille",
     highlights: [
@@ -25,6 +25,17 @@ export const RELEASES = [
       { text: "« Sélectionner », cochez des fournisseurs puis « Changer de famille » : tous sont rangés d'un coup." },
       { text: "La liste est rangée par famille, avec des pastilles pour n'en afficher qu'une. Les cartes sont plus petites et montrent téléphone, délai, franco, jours de livraison et nombre de références." },
       { text: "Une famille mal tapée (« boucheries », « cremerie ») est ramenée à la bonne : pas de doublon." },
+    ],
+  },
+  {
+    version: "0.361.0",
+    date: "2026-12-12",
+    title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
+    highlights: [
+      { text: "Le bouton statistiques du planning ouvre maintenant un panneau en bas de l'écran : vous voyez le planning et les chiffres en même temps, jour par jour sous chaque colonne.", href: "/planning" },
+      { text: "Ajoutez, déplacez ou supprimez un shift : heures, coût, productivité et % des ventes changent aussitôt, la case modifiée clignote. Vert = objectif tenu, rouge = dépassé." },
+      { text: "Bouton « Objectifs » : masse salariale maximum (par exemple 25 % des ventes), productivité minimale et heures maximum de la semaine, à partir de la semaine affichée." },
+      { text: "Budget ou Réel : le prévu, ou les ventes de la caisse avec les heures validées ou pointées. Les ventes budgétées se tapent directement dans la case du jour." },
     ],
   },
   {

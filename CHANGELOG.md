@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.360.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
+## [0.362.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
 
 ### Modifié (Jonas, 12/12/2026 : « dans fournisseur > fiche fournisseur avoir les familles predefini et la possibilite d'en crée une aussi », « changer de familles des fournisseurs en cochant ceux que je veux », « reduits les cases et met plus d'infos par fournisseur et meme fait les familles pour avoir moins sur la page »)
 - Fiche fournisseur : champ « Famille » en liste (`FamilyPicker`) : 19 familles prédéfinies (`SUPPLIER_FAMILY_PRESETS`, `src/lib/purchasing/supplier-families.ts`) + familles déjà utilisées par les fournisseurs et les produits du compte (`listSupplierFamilies`, filtrage `organization_id`), et « + Nouvelle famille… ». Une saisie qui ressemble à une famille existante (casse, accents, pluriel, une lettre) est ramenée à celle-ci, à l'écran et côté serveur (`resolveSupplierFamily`, création et modification).
@@ -8,6 +8,15 @@
 - Liste rangée par famille : pastilles de filtre (`?famille=`, avec le nombre), sections repliables, « Sans famille » en dernier. Cartes plus petites (jusqu'à 4 par ligne) avec téléphone, contact, ville, délai et heure limite, franco, jours de livraison (aucun jour coché = tous), nombre de références ; la note fournisseur n'y figure que si elle existe (détail sur la fiche).
 - Tests : `tests/unit/supplier-families.test.ts`, `tests/integration/supplier-families.test.ts` (isolation entre deux comptes, droits, journal). Pas de migration.
 
+## [0.361.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
+
+### Modifié (Jonas, 12/12/2026 : « quand je clique sur le bouton Heures, coûts et productivité · semaine 50 pas en pop-up, quelque chose qui s'ouvre vers le bas pour voir en même temps que le planning et si j'enlève des heures etc changement en temps réel avec des couleurs etc et la possibilité de mettre des objectifs par exemple MAX : 25 % masse salariale à la semaine »)
+- `/planning` : l'icône statistiques (`StatsDockToggle`) ouvre un panneau collé en bas de l'écran (`PlanningStatsDock`, `src/components/planning/stats-dock.tsx`, `position: sticky`) au lieu de la fenêtre par-dessus la grille (`StatsDrawer` et `CostStrip` retirés). Colonnes alignées sur les jours de la grille, défilement horizontal synchronisé ; état ouvert / réduit / fermé gardé d'une page à l'autre (stockage local du navigateur). Réduit : une ligne de totaux de la semaine.
+- Temps réel : toute modification de shift rafraîchit la page (déjà le cas), la valeur changée clignote ; couleurs vert (objectif tenu) / rouge (dépassé) sur heures, productivité et % des ventes, pastille rouge « supp. » pour les heures et le coût au-delà des contrats.
+- Ventes budgétées saisies directement dans la case du jour (Entrée ou sortie du champ), vide = calcul automatique affiché en gris (semaine, prévision, mois, N-1). Action `saveDayBudgetValuesAction` (l'ancien formulaire `saveDayBudgetsAction` est retiré).
+- Vue « Réel » (`planningRealStrip`) : ventes HT de la caisse importée (jamais modifiées), heures des shifts validés, sinon pointées (rôles qui voient la pointeuse), même moteur de coût ; jours à venir grisés.
+- Objectifs (`savePlanningObjectives`, droit `team.manage`, audit `planning.objectives`) : masse salariale max (% des ventes, `labor_alert_pct`), productivité minimale (`min_productivity_ht`), heures max de la semaine (nouvelle colonne `payroll_parameters.max_weekly_hours`, migration `0196_objectifs_planning`). Version des paramètres datée du lundi de la semaine affichée : les semaines passées gardent leurs objectifs ; un champ vide garde l'objectif en vigueur. Heures max de la semaine = le plus petit entre ventes ÷ productivité minimale et l'objectif (`maxWeekMinutes` de `computeShiftCostStrip`).
+- Tests : `tests/unit/shift-cost.test.ts`, `tests/integration/planning-strip.test.ts` (vue Réel, objectifs, droits, isolation, audit), étape e2e du bandeau mise à jour.
 ## [0.359.0] — 12/12/2026 — Application plus compacte sur ordinateur
 
 ### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)

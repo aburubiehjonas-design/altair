@@ -18,7 +18,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Familles de fournisseurs (v0.360)", () => {
+describe("Familles de fournisseurs (v0.362)", () => {
   it("ramène la famille saisie à une famille prédéfinie, ou crée la nouvelle", async () => {
     expect((await getSupplier(A.ctx, metro))!.family).toBe("Épicerie");
     await updateSupplier(A.ctx, primeur, { name: "Primeur fictif", family: "Champignons" });
