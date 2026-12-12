@@ -1,0 +1,86 @@
+/**
+ * Règles pures des photos de produits en lot (v0.353), partagées par le serveur et le navigateur (aucun accès à la base).
+ */
+/** Mot-clé des photos posées par un lot : elles seules peuvent être remplacées par un nouveau lot sans le demander. */
+export const PHOTO_LOT_TAG = "photo en lot";
+/** Images envoyées par appel (sous la limite de 5 Mo d'une action serveur). */
+export const PHOTO_LOT_BATCH_BYTES = 3_500_000;
+export const PHOTO_LOT_MAX_FILES = 2000;
+const IMAGE_EXT = /\.(webp|jpe?g|png)$/i;
+
+const STOP = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "a", "au", "aux", "en", "et", "un", "une", "pour", "avec", "sans"]);
+
+/** Mot ramené au singulier (« carottes » → « carotte », « poireaux » → « poireau », « noix » reste « noix »). */
+function singular(w: string) {
+  if (w.length <= 3) return w;
+  if (/(au|eu|ou)x$/.test(w)) return w.slice(0, -1);
+  if (w.endsWith("s") && !/(ss|is|us|os)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+/** Mots d'un nom de produit ou de fichier : sans accents ni casse, au singulier, sans mots vides ni quantités (5kg, 500g, 1). */
+export function nameWords(raw: string): string[] {
+  const s = raw.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ");
+  return [...new Set(s.split(" ").filter((w) => w && !STOP.has(w) && !/^\d/.test(w)).map(singular))];
+}
+
+/** Nom du produit lu dans le chemin d'une image : « ALTAIR/fruits-et-legumes/carotte-jaune.webp » → « carotte jaune ». */
+export function fileProductName(path: string): string {
+  const base = path.split(/[\\/]/).pop() ?? "";
+  return base.replace(IMAGE_EXT, "").replace(/[-_.]+/g, " ").trim();
+}
+
+/** Image à prendre dans l'archive : une image, hors dossiers cachés et copies de macOS. */
+export function isLotImage(path: string): boolean {
+  return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
+}
+
+export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant" };
+export type LotMatch =
+  | { file: string; status: "place"; itemId: string; itemName: string; replaces: "aucune" | "lot" | "restaurant" }
+  | { file: string; status: "photo_restaurant"; itemId: string; itemName: string }
+  | { file: string; status: "aucun_produit" }
+  | { file: string; status: "plusieurs"; candidates: string[] }
+  | { file: string; status: "doublon"; itemName: string };
+
+/**
+ * Rapproche chaque image d'un produit. Une image va sur le produit dont le nom contient tous ses mots, en préférant celui
+ * qui a le moins de mots en plus (« carotte » → « Carotte » avant « Carotte jaune »). Une image et un produit ne servent
+ * qu'une fois (une photo = un produit dans la médiathèque). Plusieurs produits aussi proches : rien n'est posé, la liste
+ * est rendue pour que le restaurant choisisse lui-même.
+ */
+export function matchPhotoLot(files: readonly string[], items: readonly LotItem[], replaceOwn = false): LotMatch[] {
+  const prods = items.map((it) => ({ ...it, words: new Set(nameWords(it.name)) })).filter((p) => p.words.size);
+  type Cand = { fi: number; pi: number; extra: number; size: number };
+  const cands: Cand[] = [];
+  const fileWords = files.map((f) => nameWords(fileProductName(f)));
+  fileWords.forEach((ws, fi) => {
+    if (!ws.length) return;
+    prods.forEach((p, pi) => { if (ws.every((w) => p.words.has(w))) cands.push({ fi, pi, extra: p.words.size - ws.length, size: ws.length }); });
+  });
+  // Les rapprochements les plus sûrs d'abord : nom identique, puis le moins de mots en plus, puis l'image la plus précise.
+  cands.sort((a, b) => a.extra - b.extra || b.size - a.size);
+  const out = new Map<number, LotMatch>();
+  const takenItem = new Set<number>();
+  const seenName = new Map<string, string>();
+  files.forEach((f, fi) => {
+    const key = fileWords[fi]!.slice().sort().join(" ");
+    const first = seenName.get(key);
+    if (key && first !== undefined) out.set(fi, { file: f, status: "doublon", itemName: first });
+    else if (key) seenName.set(key, f);
+  });
+  for (const c of cands) {
+    if (out.has(c.fi) || takenItem.has(c.pi)) continue;
+    const peers = cands.filter((o) => o.fi === c.fi && o.extra === c.extra && !takenItem.has(o.pi));
+    if (peers.length > 1) {
+      out.set(c.fi, { file: files[c.fi]!, status: "plusieurs", candidates: peers.map((o) => prods[o.pi]!.name).sort((a, b) => a.localeCompare(b, "fr")).slice(0, 5) });
+      continue;
+    }
+    const p = prods[c.pi]!;
+    takenItem.add(c.pi);
+    out.set(c.fi, p.photo === "restaurant" && !replaceOwn
+      ? { file: files[c.fi]!, status: "photo_restaurant", itemId: p.id, itemName: p.name }
+      : { file: files[c.fi]!, status: "place", itemId: p.id, itemName: p.name, replaces: p.photo });
+  }
+  return files.map((f, fi) => out.get(fi) ?? { file: f, status: "aucun_produit" as const });
+}
