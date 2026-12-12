@@ -12,7 +12,7 @@ const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px
 export function ProductPhoto({ itemId, name, src, own, canManage }: { itemId: string; name: string; src: string; own: boolean; canManage: boolean }) {
   const [s, action, pending] = useActionState(setItemPhotoAction, IDLE);
   const [busy, setBusy] = useState(false);
-  const photo = src.startsWith("/media/") || src.startsWith("/produits/photo/");
+  const photo = src.startsWith("/media/") || src.startsWith("/produits/photo/") || src.startsWith("/produits/phototheque/");
   const send = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
@@ -30,7 +30,7 @@ export function ProductPhoto({ itemId, name, src, own, canManage }: { itemId: st
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={`Photo : ${name}`} className={photo ? "h-full w-full object-cover" : "h-1/2 w-1/2 object-contain"} />
       </div>
-      <p className="mt-2 text-xs text-muted">{own ? "Photo déposée par le restaurant." : "Photo trouvée automatiquement d'après le nom."}</p>
+      <p className="mt-2 text-xs text-muted">{own ? "Photo déposée par le restaurant." : src.startsWith("/produits/phototheque/") ? "Photo de la photothèque ALTAIR, choisie d'après le nom." : "Photo trouvée automatiquement d'après le nom."}</p>
       {canManage && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <label className={small}><ImagePlus size={16} aria-hidden /> {busy ? "Réduction…" : pending ? "Envoi…" : own ? "Changer la photo" : "Mettre ma photo"}
