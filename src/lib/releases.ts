@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.367.0",
+    version: "0.368.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : franco et délai modifiables directement",
     highlights: [
       { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
       { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
+    version: "0.367.0",
+    date: "2026-12-12",
+    title: "Images des catégories",
+    highlights: [
+      { text: "Onze images de catégorie ALTAIR (Boissons, Boulangerie, Charcuterie, Crèmerie, Desserts, Épicerie, Fruits et légumes, Hygiène et entretien, Poissons et fruits de mer, Surgelés et glaces, Viandes et volailles) s'affichent toutes seules sur les catégories de ce nom, dans Commander et Mercuriales." },
+      { text: "Les noms proches sont reconnus aussi (Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…)." },
+      { text: "Dans Mercuriales › Catégories, ces images sont en tête du choix d'icône : vous pouvez les mettre sur n'importe quelle catégorie.", href: "/achats/mercuriales/categories" },
     ],
   },
   {
