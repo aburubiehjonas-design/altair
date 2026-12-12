@@ -256,7 +256,7 @@ export async function loadTabletSession(token: string | null, operatorToken: str
 }
 
 /**
- * Déconnexion de l'appareil par lui-même (v0.362, demande du porteur : « pouvoir se déconnecter de chaque application ») :
+ * Déconnexion de l'appareil par lui-même (v0.364, demande du porteur : « pouvoir se déconnecter de chaque application ») :
  * le jeton présenté par l'appareil est effacé en base (la tablette apparaît « non appairée » dans Tablettes et téléphones
  * et se réappaire avec un nouveau code ou QR code d'un responsable). Le droit vient de la possession du jeton, comme pour
  * ouvrir le module ; aucune autre tablette n'est touchée. Jeton inconnu : rien à faire. Journalisé.

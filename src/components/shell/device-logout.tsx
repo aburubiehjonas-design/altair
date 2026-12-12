@@ -4,7 +4,7 @@ import { LogOut, X } from "lucide-react";
 import { unpairDeviceAction } from "@/app/tablette/actions";
 
 /**
- * Bouton « Déconnexion » d'une tablette ou d'un téléphone appairé (HACCP, Achats, borne de pointage), v0.362.
+ * Bouton « Déconnexion » d'une tablette ou d'un téléphone appairé (HACCP, Achats, borne de pointage), v0.364.
  * Une confirmation explique qu'il faudra un nouveau code ou QR code d'un responsable pour revenir : un appui
  * accidentel en cuisine ne coupe rien.
  */

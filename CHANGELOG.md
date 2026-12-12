@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.362.0] — 12/12/2026 — Déconnexion dans chaque application
+## [0.364.0] — 12/12/2026 — Déconnexion dans chaque application
 
 ### Ajouté (Jonas, 12/12/2026 : « surtout avoir la possibilité de se déconnecter de chaque application car là impossible », capture de l'app Pointeuse sur iPhone)
 - Cause : dans les applications des stores sur iPhone (`viewport-fit=cover`, `contentInset: never`), le bandeau du haut passait sous la barre d'état : profil et bouton de déconnexion cachés. Le tiroir du menu n'avait aucun bas de compte (`account` jamais transmis à `Sidebar`).

@@ -87,7 +87,7 @@ describe("Tablettes de l'établissement", () => {
     expect((await pairTablet(code, at(1), undefined, "10.9.1.1", "haccp")).mode).toBe("haccp");
   });
 
-  it("déconnexion par l'appareil lui-même : son jeton seul est effacé, journalisé (v0.362)", async () => {
+  it("déconnexion par l'appareil lui-même : son jeton seul est effacé, journalisé (v0.364)", async () => {
     const a = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Téléphone plonge" }, T0);
     const b = await createTablet(A.ctx, { establishmentId: est, mode: "achats", name: "Téléphone réserve" }, T0);
     const pa = await pairTablet(a.code, at(1));

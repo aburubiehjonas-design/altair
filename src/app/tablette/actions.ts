@@ -30,7 +30,7 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 /**
- * « Déconnecter cet appareil » (v0.362) : la tablette ou le téléphone appairé (HACCP, Achats, borne de pointage) quitte son
+ * « Déconnecter cet appareil » (v0.364) : la tablette ou le téléphone appairé (HACCP, Achats, borne de pointage) quitte son
  * module. Seul l'appairage de ce module est retiré ; les autres modules appairés sur le même téléphone restent ouverts.
  * Retour à l'écran d'appairage, d'où « Se connecter avec un compte » reste possible.
  */

@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) return (
     <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
-      {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.362). */}
+      {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
       <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
         <AltairMark className="h-8 w-8 shrink-0" title="ALTAIR" />
         <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">{s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}</span>
@@ -145,7 +145,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
-            déconnexion et le profil étaient cachés derrière la barre d'état (v0.362). */}
+            déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
         <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[72px] lg:px-6">
           <Link href="/" className="shrink-0 lg:hidden" aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
           {storeApp ? (

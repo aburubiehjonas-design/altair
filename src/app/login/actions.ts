@@ -122,7 +122,7 @@ export async function logoutAction(form?: FormData) {
   await clearAdminReturnCookie();
   await clearSessionCookie();
   // Application de module installée (icône HACCP, Mon planning…) : la connexion suivante y ramène.
-  // Application des stores (« ALTAIR - HACCP »…, v0.362) : toujours sa propre connexion, jamais le site public.
+  // Application des stores (« ALTAIR - HACCP »…, v0.364) : toujours sa propre connexion, jamais le site public.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   if (storeApp) redirect(loginUrlFor(storeApp.startUrl));
   const app = moduleAppForPath(await requestPath());
