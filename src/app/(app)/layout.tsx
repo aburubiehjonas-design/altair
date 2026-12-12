@@ -2,7 +2,7 @@ import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
-import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
+import { ROLE_LABEL, hasPermission, type Permission } from "@/lib/auth/permissions";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -70,7 +70,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const categories = storeApp
     ? allCategories.map((c) => { const entries = c.entries.filter((e) => storeAppAllows(storeApp, e.href)); return { ...c, entries, href: entries[0]?.href ?? c.href }; }).filter((c) => c.entries.length)
     : allCategories;
-  const tabs = storeApp ? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
+  // Barre du bas d'une application des stores (v0.365) : les écrans de son module seulement, selon les droits ; avant, la
+  // barre de l'ordinateur filtrée ne laissait souvent que « Menu ».
+  const tabs = storeApp ? storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ?? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
   const restaurants = storeApp ? await restaurantChoices(s) : null;
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
@@ -182,4 +184,21 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   if (others.length) groups.push({ label: "Autres sociétés", options: others.map((o) => ({ value: `o:${o.id}`, label: o.name })) });
   const current = remembered ? `e:${remembered}` : ests.length > 1 ? "e:all" : ests[0] ? `e:${ests[0].id}` : `o:${s.org.id}`;
   return { current, groups: groups.filter((g) => g.options.length) };
+}
+
+/**
+ * Onglets du bas par application des stores (v0.365), dans l'ordre, au plus 4 (plus « Menu »). Chaque onglet n'apparaît
+ * qu'avec le droit de sa page. COMMANDE garde sa barre Achats. null : rien de propre à l'application.
+ */
+const STORE_TABS: Record<string, { href: string; permission: Permission; employee?: boolean }[]> = {
+  pointeuse: [{ href: "/pointeuse", permission: "clock.view" }, { href: "/pointeuse/semaine", permission: "clock.view" }, { href: "/pointeuse/emargement", permission: "clock.manage" }, { href: "/moi/pointer", permission: "self.view", employee: true }, { href: "/pointeuse/borne", permission: "clock.kiosk" }],
+  haccp: [{ href: "/haccp", permission: "haccp.view" }, { href: "/haccp/releves", permission: "haccp.view" }, { href: "/haccp/historique", permission: "haccp.view" }, { href: "/haccp/suivi", permission: "haccp.view" }],
+  planning: [{ href: "/planning", permission: "team.view" }, { href: "/equipe", permission: "team.view" }, { href: "/moi", permission: "self.view", employee: true }],
+  marketing: [{ href: "/ma-carte", permission: "marketing.view" }, { href: "/affichage", permission: "marketing.view" }, { href: "/reputation", permission: "reviews.view" }],
+};
+function storeAppTabs(code: string, can: (p: Permission) => boolean, hasEmployee: boolean): string[] | null {
+  const defs = STORE_TABS[code];
+  if (!defs) return null;
+  const tabs = defs.filter((t) => can(t.permission) && (!t.employee || hasEmployee)).map((t) => t.href).slice(0, 4);
+  return tabs.length ? tabs : null;
 }

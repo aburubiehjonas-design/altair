@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { Bell, Boxes, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Bell, Boxes, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -35,6 +35,13 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/achats/catalogue": { label: "Commandes", icon: ShoppingCart },
   "/achats/receptions": { label: "Réceptions", icon: Truck },
   "/menus": { label: "Recettes", icon: UtensilsCrossed },
+  // Barres du bas des applications des stores (v0.365).
+  "/pointeuse/semaine": { label: "Semaine", icon: CalendarRange },
+  "/pointeuse/emargement": { label: "Émargement", icon: ClipboardCheck },
+  "/haccp/historique": { label: "Historique", icon: History },
+  "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
+  "/ma-carte": { label: "Ma carte", icon: UtensilsCrossed },
+  "/affichage": { label: "Affiches", icon: Image },
 };
 
 /**
@@ -59,6 +66,8 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   const base = TAB_DEFS[href]?.label ?? href;
   if (href === "/moi" && hrefs.includes("/planning")) return { label: "Mon planning" };
   if (href === "/pointeuse/borne" && hrefs.includes("/moi/pointer")) return { label: "Borne" };
+  if (href === "/pointeuse" && hrefs.includes("/pointeuse/semaine")) return { label: "Aujourd'hui" };
+  if (href === "/haccp" && hrefs.includes("/haccp/historique")) return { label: "Accueil" };
   return { label: base };
 }
 

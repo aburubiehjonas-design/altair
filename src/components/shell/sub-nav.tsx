@@ -16,11 +16,12 @@ export function SubNav({ items, label }: { items: { href: string; label: string;
     if (el && current && el.scrollWidth > el.clientWidth) el.scrollLeft = current.offsetLeft - (el.clientWidth - current.offsetWidth) / 2;
   }, [path]);
   return (
-    <div className="print:hidden relative mb-7 border-b border-border">
-      <nav ref={nav} aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] after:w-8 after:shrink-0 after:content-['']">
+    // Téléphone (v0.365) : pastilles arrondies qui défilent au doigt, l'active en couleur ; ordinateur : onglets soulignés.
+    <div className="print:hidden relative -mx-4 mb-5 px-4 sm:mx-0 sm:mb-7 sm:border-b sm:border-border sm:px-0">
+      <nav ref={nav} aria-label={label} className="flex gap-1.5 overflow-x-auto py-0.5 [mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] after:w-8 after:shrink-0 after:content-[''] sm:-mb-px sm:gap-1 sm:py-0">
         {items.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined}
-            className={`whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2.5 text-sm ${active(i) ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:bg-surface-2/60 hover:text-fg"}`}>
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] touch-manipulation sm:rounded-none sm:rounded-t-lg sm:border-b-2 sm:px-3 sm:py-2.5 sm:text-sm ${active(i) ? "bg-accent font-semibold text-white sm:border-accent sm:bg-transparent sm:text-fg" : "bg-surface font-medium text-fg/75 ring-1 ring-border sm:border-transparent sm:bg-transparent sm:text-muted sm:ring-0 sm:hover:bg-surface-2/60 sm:hover:text-fg"}`}>
             {i.label}
           </Link>
         ))}
