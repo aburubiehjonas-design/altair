@@ -12,6 +12,47 @@
 - `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
 - Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
 - Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+
+### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
+- `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).
+- `requirePage("team.view")` sur `/planning` pour un salarié qui a `self.view` sans `team.view` (accès salarié avec Mon planning et un autre module) : redirection vers `/mon-planning` au lieu du refus. C'est la page de départ de l'application PLANNING.
+- Applications des stores, `mobile/www/offline.html` : Capacitor affiche cette page à CHAQUE chargement interrompu (annulé, site en cours de mise à jour), pas seulement sans internet. La page vérifie d'abord `/api/health` et revient toute seule (3 fois par minute au plus) ; « Pas de connexion internet » seulement hors ligne, sinon « ALTAIR ne répond pas pour le moment » avec nouvel essai automatique. Effet à la prochaine version publiée sur les stores (page intégrée à l'application).
+
+### Modifié (Jonas : « pour les salariés, dans connexion, la possibilité de modifier leur mot de passe avec un lien reçu par e-mail »)
+- Mot de passe oublié (`platformResetMailbox`) : un restaurant sans boîte Gmail à lui fait partir le lien par la boîte de la plateforme pour tout compte qui lui appartient (créé par lui, aucune autre organisation) et déjà utilisé (une connexion, ou adresse confirmée à l'inscription), plus seulement pour le compte d'inscription ; tout restaurant (plus seulement `created_via = 'inscription'`), ni démonstration ni suspendu. Nouvelle limite : 10 liens par heure et par restaurant (`PLATFORM_RESET_MAX_PER_ORG_HOUR`), en plus des 30 par heure en tout et 3 par compte. E-mail sans aucun texte du restaurant (« Bonjour, »). ADR-268, K-090 mis à jour.
+- Tests : `tests/integration/password-reset.test.ts` (salarié couvert, limite par restaurant, restaurant suspendu refusé), `tests/e2e/smoke.mjs` (boutons de l'écran Accès refusé). Pas de migration.
+
+## [0.375.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
+
+### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)
+- Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
+- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0198_objectifs_semaine_mois`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
+- `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
+- Objectifs à la semaine ou au mois (Jonas, 12/12 : « objectif aussi du mois, choisir entre semaine ou mois ») : `payroll_parameters.objective_period` (`semaine` | `mois`), `max_monthly_hours`, `max_monthly_cost` (migration `0198_objectifs_semaine_mois`, qui porte aussi `max_weekly_cost`). Panneau : bouton « Semaine N / Mois » en tête de la colonne de gauche ; au mois, totaux du mois civil (jeudi de la semaine affichée) prévus et réels (`planningMonthTotals`, majorations calculées semaine par semaine), cases heures max et coût max du mois.
+- RH › Objectifs du planning (`/rh/objectifs`, nouvel onglet de `RhShell`) : objectifs en vigueur, formulaire « à partir de la semaine du » (`saveObjectivesFormAction`, droit `team.manage`), historique des changements (`planningObjectives`). Un objectif reste valable les semaines suivantes tant qu'il n'est pas changé ; les ventes de la semaine restent propres à chaque semaine.
+- Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
+## [0.374.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
+
+### Corrigé (Jonas, 12/12/2026 : actualité publiée avec « Unnamed (1) : à découvrir chez LE SOLEIL D'OR (Paris) » ; « plus de mots clés et texte, sans erreur, avec des émoticônes en rapport avec le texte »)
+- `photoSubject` écarte aussi les noms de fichiers génériques (« Unnamed (1) », « Untitled », « Sans titre », « téléchargement (2) », « image (4) », « Copie de IMG_… », suffixes « (n) » et « copie »).
+- Une photo sans vrai titre n'est plus sautée : elle part avec un texte général (« 📸 Un petit aperçu de ce qui vous attend chez … »), jamais le nom du fichier. Page « Mes photos » : badge « Texte général » au lieu de « Image seulement ».
+- Brouillons par modèle (`templateDraft`) réécrits : nom en capitales remis en forme (`displayName` : « LE SOLEIL D'OR » → « Le Soleil d'Or »), lieu avec arrondissement d'après le code postal (`placeName` : Paris, Lyon, Marseille), genre d'établissement d'après le style choisi dans Affichage (« votre brasserie à Paris 11e »), émoji par plat (`foodEmoji`), par source et par moment de l'année, un plat par ligne, 2 ou 3 formulations stables par source, mots-dièse locaux (genre + lieu + jusqu'à 3 recherches Google qui ont fait apparaître la fiche, `cleanKeywords`, lues dans `publicConfig.insights.keywords`).
+- Accords corrigés (« Les fêtes de fin d'année approchent », « L'été est là ») ; extrait d'avis : espace gardée avant « ! ? ; : ».
+- Tests : `tests/unit/google-photo-subject.test.ts`, `tests/unit/google-posts-rules.test.ts`, `tests/integration/google-photos.test.ts`. Pas de migration.
+
+## [0.373.0] — 12/12/2026 — Mes modules plus clair
+
+### Modifié (Jonas, 12/12/2026 : « Mes modules ameliorer le visuel », capture de l'accueil)
+- `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
+- « Modules de votre compte » : tuiles à cocher (icône, Affiché/Masqué, rond coché à la couleur du module, case native gardée pour le clavier et les lecteurs d'écran), bouton principal « Enregistrer les modules », mention Finance et pilotage avec cadenas.
+- Aucun changement de droits ni de données. Pas de migration.
+
+## [0.372.0] — 12/12/2026 — « Se déconnecter » du menu sur téléphone seulement
+
+### Modifié (Jonas, 12/12/2026 : « bouton en bas à gauche déconnexion c'est pas bien fait sur pc, je l'ai déjà en haut à droite, c'est pour mobile qu'il faut le mettre sur toutes les app »)
+- `(app)/layout.tsx` : bas du menu (nom, rôle, « Se déconnecter ») en `lg:hidden` ; à l'ordinateur, seule l'icône en haut à droite. Pas de migration.
+
 ## [0.371.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
 
 ### Corrigé
@@ -41,6 +82,7 @@
 - Mêmes colonnes `suppliers.min_order_ht`, `lead_time_days`, `order_cutoff` : la fiche fournisseur, Commander (dates livrables, minimum) et « qui commander aujourd'hui » reprennent les nouvelles valeurs. Les « Cde » du planning suivent le nouveau délai sans recharger.
 - `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
 - Tests : `tests/integration/purchases.test.ts`. Pas de migration.
+
 ## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
 
 ### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
