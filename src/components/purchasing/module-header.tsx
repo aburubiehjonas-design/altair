@@ -22,7 +22,7 @@ export function ModuleHeader({ title, back = "/achats/accueil", searchHref, addH
 
 /** Image d'un produit (vraie photo, sinon illustration) dans un cadre arrondi, comme une vignette photo. */
 export function ProductThumb({ src, size = "md" }: { src: string; size?: "sm" | "md" | "lg" | "xl" }) {
-  const photo = src.startsWith("/produits/photo/") || src.startsWith("/media/") || src.startsWith("/achats/mercuriales/categories/image/");
+  const photo = src.startsWith("/produits/photo/") || src.startsWith("/produits/phototheque/") || src.startsWith("/media/") || src.startsWith("/achats/mercuriales/categories/image/");
   // Photo de la base (v0.239) : détourée (fond transparent), posée entière sur fond blanc au lieu d'être rognée.
   const cutout = src.startsWith("/produits/photo/");
   const box = size === "sm" ? "h-9 w-9 rounded-full" : size === "lg" ? "h-full w-full rounded-none" : size === "xl" ? "h-20 w-20 rounded-2xl sm:h-24 sm:w-24" : "h-16 w-16 rounded-2xl sm:h-[72px] sm:w-[72px]";

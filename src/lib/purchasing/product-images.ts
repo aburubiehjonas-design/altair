@@ -154,6 +154,8 @@ export function productIllustration(name: string, family?: string | null, catego
  */
 export function productImage(name: string, family?: string | null, category?: string | null, ownPhotoId?: string | null): string {
   // Photo déposée par le restaurant (v0.208) : elle passe avant tout.
+  // Photothèque ALTAIR (v0.366, « lib:<id> ») : photo partagée par l'administration ALTAIR, au nom du produit.
+  if (ownPhotoId?.startsWith("lib:")) return `/produits/phototheque/${encodeURIComponent(ownPhotoId.slice(4))}`;
   if (ownPhotoId) return `/media/${ownPhotoId}`;
   const word = productPhotoWord(name, family);
   // « ?v=2 » (v0.239) : les photos détourées remplacent celles déjà gardées par les navigateurs.

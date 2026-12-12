@@ -13,7 +13,7 @@ import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker, LossForm, ProductForm, SettingsForm } from "../../product-forms";
 import { archiveProductAction } from "../../product-actions";
-import { itemPhotos } from "@/lib/services/media";
+import { itemDisplayPhotos } from "@/lib/services/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { ProductPhoto } from "./product-photo";
 import { ProductOffers } from "./product-offers";
@@ -42,11 +42,13 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     productMovements(s.ctx, id, scope.establishments.map((e) => e.id)),
     canManage ? productVocabulary(s.ctx) : { families: [], zones: [] },
     (canManage || canOffers) && canPurchases ? listSuppliers(s.ctx) : [],
-    itemPhotos(s.ctx, [id]),
+    itemDisplayPhotos(s.ctx, [id]),
     canPurchases ? offerComparison(s.ctx, id) : null,
     canPurchases ? suppliersWithLogo(s.ctx) : new Map<string, number | null>(),
   ]);
+  // v0.366 : `lib:<id>` = photo de la photothèque ALTAIR (pas une photo du restaurant).
   const ownPhoto = own.get(id) ?? null;
+  const restaurantPhoto = !!ownPhoto && !ownPhoto.startsWith("lib:");
   const r = levels.find((x) => x.item.id === id);
   const estName = scope.establishments.find((e) => e.id === est)?.name ?? "";
   return (
@@ -62,7 +64,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <Card>
           <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>
-          <ProductPhoto itemId={id} name={item.name} src={productImage(item.name, item.family, item.category, ownPhoto)} own={!!ownPhoto} canManage={canManage || hasPermission(s.ctx, "purchases.manage")} />
+          <ProductPhoto itemId={id} name={item.name} src={productImage(item.name, item.family, item.category, ownPhoto)} own={restaurantPhoto} canManage={canManage || hasPermission(s.ctx, "purchases.manage")} />
           {canManage && <div className="mt-4 max-w-xs"><FamilyPicker itemId={id} family={item.family} families={vocab.families} /></div>}
         </Card>
         {canManage && <Card>
