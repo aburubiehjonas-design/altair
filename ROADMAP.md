@@ -1,6 +1,7 @@
 # Feuille de route
 
-**12/12/2026 (v0.355)** : Achats, catégories de produits personnalisées par restaurant (ordre gauche/droite, nom, icône ou image importée réduite à la taille d'une icône), appliquées dans Commander et Mercuriales.
+**12/12/2026 (v0.356)** : Achats, catégories de produits personnalisées par restaurant (ordre gauche/droite, nom, icône ou image importée réduite à la taille d'une icône), appliquées dans Commander et Mercuriales.
+**12/12/2026 (v0.355)** : Fournisseurs, fiche remplie au SIRET ou au nom et adresse à suggestions, comme la fiche salarié ; ce qui est déjà saisi est proposé, jamais écrasé.
 **12/12/2026 (v0.354)** : Fournisseurs, suppression d'un ou plusieurs fournisseurs cochés avec leurs prix, numéros client, planning et logo ; commandes, réceptions et factures passées gardées sous leur nom.
 **12/12/2026 (v0.352)** : Achats, export d'une mercuriale (un fournisseur, une catégorie ou tout ; références ou meilleur prix par produit) en Excel, CSV ou PDF.
 **12/12/2026 (v0.350)** : HACCP, réception de marchandises en 2 étapes (catégories livrées et une température par catégorie, photo du BL), sans saisie produit par produit ; correction historisée.

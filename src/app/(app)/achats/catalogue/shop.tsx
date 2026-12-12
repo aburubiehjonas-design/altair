@@ -137,7 +137,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
   const top = useRef<HTMLParagraphElement>(null);
   const goPage = (n: number) => { setPage(n); requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" })); };
   const sections = useMemo(() => {
-    // Sections dans l'ordre des catégories du restaurant (v0.355).
+    // Sections dans l'ordre des catégories du restaurant (v0.356).
     const rank = (f: string) => { const i = families.indexOf(f); return i < 0 ? families.length : i; };
     const m = new Map<string, CatalogItem[]>();
     for (const it of shown) { const k = it.family ?? "Autres produits"; const l = m.get(k); if (l) l.push(it); else m.set(k, [it]); }

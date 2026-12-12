@@ -6,7 +6,7 @@ import { testPng } from "../fixtures/png";
 const set = (o: Record<string, Partial<FamilySettings[string]>>): FamilySettings =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { id: "00000000-0000-4000-8000-000000000001", family: k, position: null, icon: null, imageVersion: null, ...v }]));
 
-describe("catégories du restaurant (v0.355)", () => {
+describe("catégories du restaurant (v0.356)", () => {
   it("ordre : rangées d'abord, puis alphabétique, « Autres » à la fin", () => {
     const s = set({ boissons: { position: 1 }, cremerie: { position: 0 } });
     expect(orderFamilies(["Autres", "Boulangerie", "Boissons", "Charcuterie", "Crèmerie"], s)).toEqual(["Crèmerie", "Boissons", "Boulangerie", "Charcuterie", "Autres"]);

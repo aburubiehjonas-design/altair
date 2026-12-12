@@ -910,7 +910,7 @@ export const purchaseItems = pgTable("purchase_items", {
 ]);
 
 /**
- * Catégories (familles) de produits propres à chaque restaurant (v0.355, demande du porteur du 12/12/2026) : ordre des
+ * Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des
  * pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). Appliquées partout
  * où les familles s'affichent (Commander, Mercuriales). Le nom affiché reste celui porté par les produits.
  */

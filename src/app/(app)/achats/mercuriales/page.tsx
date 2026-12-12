@@ -52,7 +52,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const famOf = (f: string | null) => f ?? "Autres";
   const famCount = new Map<string, Set<string>>();
   for (const r of matching) { const k = famOf(r.family); const set = famCount.get(k) ?? new Set<string>(); set.add(view === "produits" ? r.offer.itemId : r.offer.id); famCount.set(k, set); }
-  // Ordre choisi par le restaurant (v0.355), puis alphabétique ; « Autres » toujours à la fin.
+  // Ordre choisi par le restaurant (v0.356), puis alphabétique ; « Autres » toujours à la fin.
   const families = orderFamilies([...famCount.keys()], familySettings);
   const famille = sp.famille && famCount.has(sp.famille) ? sp.famille : null;
   const rows = famille ? matching.filter((r) => famOf(r.family) === famille) : matching;
@@ -134,7 +134,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       )}
       {families.length > 1 && (
         <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
-          {/* v0.355 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
+          {/* v0.356 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
           {canImport && (
             <Link href="/achats/mercuriales/categories" title="Modifier les catégories" aria-label="Modifier les catégories" data-edit-categories
               className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted hover:border-accent hover:text-fg"><Pencil className="h-4 w-4" /></Link>

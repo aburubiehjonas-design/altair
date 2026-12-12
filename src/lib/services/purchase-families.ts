@@ -1,5 +1,5 @@
 /**
- * Catégories (familles) de produits propres à chaque restaurant (v0.355, demande du porteur du 12/12/2026) : ordre des pastilles,
+ * Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des pastilles,
  * nom, icône choisie ou image importée. Depuis la v0.336 chaque restaurant gère lui-même ses achats : ces réglages appartiennent
  * à son compte (organisation), comme ses produits, et s'appliquent partout où les familles s'affichent (Commander, Mercuriales).
  * Renommer une catégorie renomme la famille de tous ses produits.

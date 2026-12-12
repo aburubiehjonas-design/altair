@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.355.0",
+    version: "0.356.0",
     date: "2026-12-12",
     title: "Achats : vos catégories de produits, à votre façon",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Renommez une catégorie : tous ses produits changent de famille. Un nom déjà pris regroupe les deux catégories." },
       { text: "Changez l'icône, ou importez votre propre image : elle est recadrée en carré et réduite automatiquement à la taille d'une icône." },
       { text: "Chaque restaurant a ses propres réglages ; la flèche ronde remet l'icône automatique." },
+    ],
+  },
+  {
+    version: "0.355.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : la fiche se remplit toute seule",
+    highlights: [
+      { text: "En ajoutant ou en modifiant un fournisseur, tapez son SIRET : nom, TVA et adresse se remplissent depuis l'annuaire des entreprises.", href: "/fournisseurs?nouveau=1#nouveau" },
+      { text: "Le champ Adresse propose les adresses au fil de la frappe, comme sur la fiche salarié ; le code postal et la ville suivent." },
+      { text: "Ce que vous avez déjà saisi n'est jamais écrasé : ALTAIR vous montre l'ancienne et la nouvelle valeur, vous choisissez « Remplacer » ou « Garder ma saisie »." },
     ],
   },
   {

@@ -8,6 +8,8 @@ import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalo
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
 import { PurchaseError, setSupplierDeliveryDay } from "@/lib/services/purchases";
+import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
+import type { AddressLookupState } from "../equipe/actions";
 import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
 import { ZodError } from "zod";
 import { DirectoryError, SupplierLogoError, saveSupplierLogo, suggestSuppliers, type SupplierSuggestion } from "@/lib/services/supplier-directory";
@@ -22,6 +24,17 @@ export async function lookupSupplierAction(q: string): Promise<LookupState> {
     if (e instanceof DirectoryError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] annuaire", e);
     return { ok: false, error: "Recherche impossible pour le moment : remplissez la fiche à la main." };
+  }
+}
+
+/** Suggestions d'adresses (IGN / Base Adresse Nationale) pendant la saisie de la fiche fournisseur. Seul le texte tapé est envoyé. */
+export async function lookupSupplierAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
+  await requirePage("purchases.manage");
+  try { return { ok: true, results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address") }; }
+  catch (e) {
+    if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
+    console.error("[fournisseurs] adresses", e);
+    return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
   }
 }
 
