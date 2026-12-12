@@ -63,7 +63,7 @@ for name in "$DOMAIN" "$WWW"; do
   v4=$(getent ahostsv4 "$name" 2>/dev/null | awk '{print $1}' | sort -u || true)
   [ -n "$v4" ] || die "DNS : $name n'a pas encore d'adresse IPv4. Réessayer quand la zone OVH est à jour."
   for ip in $v4; do grep -qx "$ip" <<< "$MYIPS" || die "DNS : $name pointe sur $ip, pas sur ce serveur. Réessayer plus tard."; done
-  v6=$(getent ahostsv6 "$name" 2>/dev/null | awk '{print $1}' | grep ':' | sort -u || true)
+  v6=$(getent ahostsv6 "$name" 2>/dev/null | awk '{print $1}' | grep ':' | grep -vi '^::ffff:' | sort -u || true)  # ::ffff:a.b.c.d = IPv4 écrite en IPv6
   for ip in $v6; do grep -qix "$ip" <<< "$MYIPS" || die "DNS : $name a une adresse IPv6 ($ip) qui n'est pas ce serveur. Supprimer la ligne AAAA chez OVH."; done
   echo "DNS OK : $name → $(tr '\n' ' ' <<< "$v4$v6")"
 done
