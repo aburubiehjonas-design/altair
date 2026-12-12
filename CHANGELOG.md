@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.362.0] — 12/12/2026 — Photos en lot : dimensions gardées dans les noms
+## [0.363.0] — 12/12/2026 — Photos en lot : dimensions gardées dans les noms
 
 ### Corrigé (ZIP des lots 01 à 12 envoyé par Jonas le 12/12/2026 : 327 images)
 - `nameWords` (`product-photo-lot-rules.ts`) n'ignore plus que les quantités (`5kg`, `500g`, `75cl`, nombres seuls) ; une dimension (`200x300`, `20x20`) reste un mot. Avant, « sac-sous-vide-200x300 » et « sac-sous-vide-300x400 » (de même « serviette-20x20 » / « 38x38 ») étaient vus comme le même nom et le second n'était pas posé.

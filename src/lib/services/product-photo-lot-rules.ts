@@ -20,7 +20,7 @@ function singular(w: string) {
 
 /**
  * Quantité à ignorer (5kg, 500g, 75cl, 1, 2,5) ; une dimension (200x300, 20x20) reste un mot : elle distingue deux formats
- * du même article (v0.362).
+ * du même article (v0.363).
  */
 const QUANTITY = /^\d+(?:kg|g|mg|l|cl|ml|pc|pcs|u)?$/;
 
