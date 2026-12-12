@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Plus, Search, Truck, Upload } from "lucide-react";
+import { ArrowUpRight, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
@@ -8,6 +8,7 @@ import { D, Money, formatEUR } from "@/lib/finance";
 import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierForm } from "./supplier-form";
+import { PlanningDayCells } from "./planning-days";
 import { supplierRatings } from "@/lib/services/supplier-rating";
 import { listEstablishments } from "@/lib/services/structure";
 import { suppliersWithLogo, supplierReferenceCounts } from "@/lib/services/supplier-directory";
@@ -114,7 +115,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           </ul>
         ) : (
           <div className="space-y-6" data-supplier-planning>
-            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).</p>
+            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Cochez ou décochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
             {planningSections(suppliers.filter((x) => !x.archivedAt)).map((sec) => (
               <section key={sec.key} data-planning-section={sec.key}>
                 <div className="mb-2 flex items-end justify-between gap-3">
@@ -123,7 +124,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                 </div>
                 <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
                   <table className="w-full min-w-[900px] text-sm">
-                    <thead><tr className="bg-side-bg text-left text-[11px] uppercase tracking-wider text-white">
+                    <thead><tr className="bg-side text-left text-[11px] uppercase tracking-wider text-white">
                       <th className="px-4 py-3">Fournisseur</th><th className="px-3 py-3">Commande</th><th className="px-3 py-3">Franco</th><th className="px-3 py-3">Cas particulier</th>
                       {WEEKDAYS.map((d) => <th key={d.n} className={cn("w-16 px-1 py-3 text-center", d.n === todayW && "underline decoration-2 underline-offset-4")}>{d.short}</th>)}
                     </tr></thead>
@@ -140,12 +141,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                               <td className="num whitespace-nowrap px-3 py-2.5 font-medium">{rhythm(x.leadTimeDays, x.orderCutoff)}</td>
                               <td className="num whitespace-nowrap px-3 py-2.5">{x.minOrderHt && new D(x.minOrderHt).gt(0) ? `${formatEUR(Money.of(x.minOrderHt))} HT` : <span className="text-muted">Sans franco</span>}</td>
                               <td className="max-w-64 px-3 py-2.5 text-xs font-medium text-danger">{x.orderNote ?? ""}</td>
-                              {WEEKDAYS.map((d) => {
-                                const on = !days.length || days.includes(d.n);
-                                return <td key={d.n} className={cn("px-1 py-2.5 text-center", on ? "bg-success/5" : "bg-surface-2/60", d.n === todayW && "bg-accent-soft/40")}>
-                                  {on ? <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success" title={days.length ? "Jour de livraison" : "Jours non renseignés : tous les jours"}><Truck className="h-3 w-3" aria-hidden />LIV</span> : null}
-                                </td>;
-                              })}
+                              <PlanningDayCells supplierId={x.id} supplierName={x.name} initialDays={days} leadTimeDays={x.leadTimeDays} cutoff={x.orderCutoff} todayW={todayW} canEdit={canManage} />
                             </tr>
                           );
                         })}

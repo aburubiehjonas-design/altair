@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
-  cancelInvoice, createInvoice, createSupplier, getInvoice, getSupplier, listInvoices, listSuppliers, listTrackedItems, priceHistory, purchasesSummary, setSupplierArchived, updateSupplier,
+  cancelInvoice, createInvoice, createSupplier, getInvoice, getSupplier, listInvoices, listSuppliers, listTrackedItems, priceHistory, purchasesSummary, setSupplierArchived, setSupplierDeliveryDay, updateSupplier,
 } from "@/lib/services/purchases";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -48,6 +48,20 @@ describe("Fournisseurs", () => {
     expect((await listSuppliers(A.ctx, { includeArchived: true })).some((s) => s.id === id)).toBe(true);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["supplier.create", "supplier.archive"]));
+  });
+
+  it("planning à cocher : un jour à la fois, enregistré, tracé, isolé (v0.351)", async () => {
+    const id = (await createSupplier(A.ctx, { name: "Marée Planning" })).id;
+    expect(await setSupplierDeliveryDay(A.ctx, id, 7, false)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await setSupplierDeliveryDay(A.ctx, id, 1, false)).toEqual([2, 3, 4, 5, 6]);
+    expect((await getSupplier(A.ctx, id))?.deliveryDays).toEqual([2, 3, 4, 5, 6]);
+    await Promise.all([setSupplierDeliveryDay(A.ctx, id, 3, false), setSupplierDeliveryDay(A.ctx, id, 4, false)]);
+    expect((await getSupplier(A.ctx, id))?.deliveryDays).toEqual([2, 5, 6]);
+    await expect(setSupplierDeliveryDay(B.ctx, id, 2, false)).rejects.toThrow(/introuvable/);
+    await setSupplierDeliveryDay(A.ctx, id, 2, false); await setSupplierDeliveryDay(A.ctx, id, 6, false);
+    await expect(setSupplierDeliveryDay(A.ctx, id, 5, false)).rejects.toThrow(/au moins un jour/);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    expect(audit.filter((a) => a.action === "supplier.delivery_days").length).toBe(6);
   });
 });
 

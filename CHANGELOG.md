@@ -8,6 +8,16 @@
 - `src/lib/services/product-photo-lot.ts` : aperçu (`planPhotoLot`) et pose (`applyPhotoLot`, rapprochement refait côté serveur, jamais d'identifiant de produit venu du navigateur), mot-clé `photo en lot` sur la photo, journal `product.photo_lot`. Une photo mise par le restaurant n'est remplacée que sur demande ; celle d'un lot précédent l'est.
 - Tests : `tests/unit/product-photo-lot.test.ts`, `tests/integration/product-photo-lot.test.ts` (noms fictifs). Aucune image ni donnée réelle dans le dépôt.
 
+## [0.351.0] — 12/12/2026 — Fournisseurs › Le planning : jours de livraison à cocher
+
+### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs planning, la possibilité d'avoir les jours de la semaine et aussi cocher ou décocher directement pour avoir le planning inscrit et enregistré pour après les commandes ou la fiche fournisseur »)
+- `/fournisseurs?vue=planning` : chaque jour (lun. → dim.) est une case à cocher par fournisseur (`planning-days.tsx`), enregistrée au clic (`toggleDeliveryDayAction` → `setSupplierDeliveryDay`, ligne verrouillée `FOR UPDATE`, audit `supplier.delivery_days`, filtrage `organization_id`). Lecture seule sans `purchases.manage`.
+- Aucune nouvelle donnée : c'est `suppliers.delivery_days` (déjà lu par Commander/dates livrables, la fiche fournisseur, « qui commander aujourd'hui » et les commandes récurrentes). Liste vide = tous les jours : décocher part des 7 jours ; le dernier jour coché ne peut pas être décoché.
+- « Cde » sous la case : jour où commander, déduit du délai (`orderWeekdays`).
+
+### Corrigé
+- En-tête sombre des tableaux du planning et des numéros client invisible (classe `bg-side-bg` inexistante → `bg-side`).
+- Tests : `tests/unit/order-day.test.ts`, `tests/integration/purchases.test.ts`. Pas de migration. Version 0.351.0.
 ## [0.350.0] — 12/12/2026 — HACCP : réception de marchandises simplifiée en 2 étapes
 
 ### Modifié (Jonas, 12/12/2026 : cahier « Refonte et simplification de la réception de marchandises », captures de l'appli HACCP actuelle et de son outil de référence)
