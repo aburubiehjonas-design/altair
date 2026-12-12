@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.356.0",
+    version: "0.357.0",
     date: "2026-12-12",
     title: "Mercuriales : la fiche produit complète en un clic",
     highlights: [
       { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
       { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
       { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
+    ],
+  },
+  {
+    version: "0.356.0",
+    date: "2026-12-12",
+    title: "Achats : vos catégories de produits, à votre façon",
+    highlights: [
+      { text: "Mercuriales › crayon au bout des catégories : rangez-les avec les flèches gauche et droite, l'ordre est le même dans Commander.", href: "/achats/mercuriales/categories" },
+      { text: "Renommez une catégorie : tous ses produits changent de famille. Un nom déjà pris regroupe les deux catégories." },
+      { text: "Changez l'icône, ou importez votre propre image : elle est recadrée en carré et réduite automatiquement à la taille d'une icône." },
+      { text: "Chaque restaurant a ses propres réglages ; la flèche ronde remet l'icône automatique." },
     ],
   },
   {

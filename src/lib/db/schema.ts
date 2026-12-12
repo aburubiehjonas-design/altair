@@ -909,6 +909,30 @@ export const purchaseItems = pgTable("purchase_items", {
   uniqueIndex("purchase_items_org_barcode_uq").on(t.organizationId, t.barcode).where(sql`${t.barcode} IS NOT NULL`),
 ]);
 
+/**
+ * Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des
+ * pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). Appliquées partout
+ * où les familles s'affichent (Commander, Mercuriales). Le nom affiché reste celui porté par les produits.
+ */
+export const purchaseFamilies = pgTable("purchase_families", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Nom normalisé (casse, accents, pluriel ignorés), clé unique par organisation. */
+  familyKey: text("family_key").notNull(),
+  family: text("family").notNull(),
+  /** Place de la pastille (0 = première) ; null = après les catégories rangées, par ordre alphabétique. */
+  position: integer("position"),
+  icon: text("icon"),
+  image: bytea("image"),
+  imageMime: text("image_mime"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("purchase_families_org_key_uq").on(t.organizationId, t.familyKey),
+  check("purchase_families_position_ck", sql`${t.position} IS NULL OR ${t.position} >= 0`),
+  check("purchase_families_image_ck", sql`(${t.image} IS NULL AND ${t.imageMime} IS NULL) OR (${t.imageMime} IN ('image/png', 'image/jpeg', 'image/webp') AND octet_length(${t.image}) <= 204800)`),
+]);
+
 export const purchaseInvoices = pgTable("purchase_invoices", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

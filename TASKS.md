@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Mercuriales : clic sur un produit ou une référence → fiche produit complète, offres fournisseurs modifiables (prix, référence, conditionnement, masquer, supprimer, ajouter) (v0.356).
+- [x] Mercuriales : clic sur un produit ou une référence → fiche produit complète, offres fournisseurs modifiables (prix, référence, conditionnement, masquer, supprimer, ajouter) (v0.357).
 - [x] Fournisseurs : fiche remplie par le SIRET ou le nom (annuaire des entreprises) et adresse à suggestions (BAN), saisie existante proposée jamais écrasée, en création et en modification (v0.355).
 - [x] Fournisseurs : supprimer un ou plusieurs fournisseurs d'un coup avec leurs données (prix, numéros client, planning, logo) ; historique passé gardé sous leur nom (v0.354).
 - [x] Achats : photos des produits en lot (ZIP déposé dans Mercuriales, rapprochement par le nom, photos du restaurant protégées) (v0.353).
@@ -132,6 +132,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (12/12/2026, v0.356 « Catégories de produits par restaurant »)
+- [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.
 
 ## Terminé (11/12/2026, v0.341 « Référencement du site public »)
 - 6 pages Solutions, titres par requête, données structurées, llms.txt, canonical corrigé.

@@ -82,7 +82,7 @@ describe("Offres fournisseurs et comparatif (FIN-PURCH-006)", () => {
     await expect(saveOffer(viewer, { itemId: farine, supplierId: s2, priceHt: "1", contentQuantity: "1", contentUnit: "kg" })).rejects.toThrow(PermissionDeniedError);
   });
 
-  it("fiche produit (v0.356) : conditionnement modifié sur place, gardé quand le champ n'est pas envoyé, vidé quand il est vide", async () => {
+  it("fiche produit (v0.357) : conditionnement modifié sur place, gardé quand le champ n'est pas envoyé, vidé quand il est vide", async () => {
     const id = (await saveOffer(A.ctx, { itemId: oeufs, supplierId: s3, supplierRef: "OEU6", priceHt: "1,80", contentQuantity: "6", contentUnit: "pièce", packLabel: "Boîte de 6" })).id;
     const pack = async () => (await listOffers(A.ctx, { itemId: oeufs })).find((o) => o.offer.id === id)!.offer.packLabel;
     expect(await pack()).toBe("Boîte de 6");

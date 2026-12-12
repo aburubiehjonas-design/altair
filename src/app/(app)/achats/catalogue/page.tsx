@@ -9,6 +9,8 @@ import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../scope-data";
 import { listFamilyIcons } from "@/lib/services/platform-family-icons";
+import { listFamilySettings } from "@/lib/services/purchase-families";
+import { familyVisual, orderFamilies } from "@/lib/purchasing/family-settings";
 import { CatalogShop, type ShopItem } from "./shop";
 import type { CatalogItem } from "@/lib/services/order-catalog";
 
@@ -27,7 +29,10 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [cat, logos, withRef, familyIcons] = await Promise.all([orderingCatalog(s.ctx, est), suppliersWithLogo(s.ctx), suppliersWithCustomerRef(s.ctx, est), listFamilyIcons()]);
+  const [cat, logos, withRef, familyIcons, familySettings] = await Promise.all([orderingCatalog(s.ctx, est), suppliersWithLogo(s.ctx), suppliersWithCustomerRef(s.ctx, est), listFamilyIcons(), listFamilySettings(s.ctx)]);
+  // Catégories du restaurant (v0.356) : son ordre et ses vignettes (image importée, icône choisie ou automatique).
+  const families = orderFamilies(cat.families, familySettings);
+  const familyImages = Object.fromEntries(families.map((f) => [f, familyVisual(f, familySettings, familyIcons)]));
   const canManage = hasPermission(s.ctx, "purchases.manage");
   return (
     <>
@@ -43,7 +48,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           Un produit apparaît ici dès qu&apos;un fournisseur a un prix pour lui : mercuriale importée, offre saisie ou dernier prix payé chez son fournisseur habituel.
         </EmptyState>
       ) : (
-        <CatalogShop establishmentId={est} canManage={canManage} today={cat.today} time={cat.time} families={cat.families} familyIcons={familyIcons} items={cat.items.map(toShopItem)}
+        <CatalogShop establishmentId={est} canManage={canManage} today={cat.today} time={cat.time} families={families} familyImages={familyImages} items={cat.items.map(toShopItem)}
           suppliers={cat.suppliers.map((x) => ({ ...x, logo: logos.get(x.id) ?? null, noCustomerRef: !withRef.has(x.id) }))} />
       )}
     </>

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
-import { ArrowLeft, ArrowRight, Search, Upload } from "lucide-react";
-import { familyIcon } from "@/lib/purchasing/product-images";
+import { ArrowLeft, ArrowRight, Pencil, Search, Upload } from "lucide-react";
 import { listFamilyIcons } from "@/lib/services/platform-family-icons";
+import { listFamilySettings } from "@/lib/services/purchase-families";
+import { familyVisual, orderFamilies } from "@/lib/purchasing/family-settings";
 import { ShowAllLink } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
@@ -33,14 +34,14 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
 /**
  * Mercuriales (v0.196) : les prix de chaque fournisseur. Onglet Produits = le meilleur prix de chaque produit ramené au kg, au litre
  * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
- * v0.356 : un clic sur un produit ou une référence ouvre la fiche produit complète (/stocks/produits/[id]), où tout se modifie.
+ * v0.357 : un clic sur un produit ou une référence ouvre la fiche produit complète (/stocks/produits/[id]), où tout se modifie.
  */
 export default async function MercurialesPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }> }) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [offers, suppliers, logos, own, familyIcons] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx), listFamilyIcons()]);
+  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx), listFamilyIcons(), listFamilySettings(s.ctx)]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
@@ -52,7 +53,8 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const famOf = (f: string | null) => f ?? "Autres";
   const famCount = new Map<string, Set<string>>();
   for (const r of matching) { const k = famOf(r.family); const set = famCount.get(k) ?? new Set<string>(); set.add(view === "produits" ? r.offer.itemId : r.offer.id); famCount.set(k, set); }
-  const families = [...famCount.keys()].sort((a, b) => (a === "Autres" ? 1 : 0) - (b === "Autres" ? 1 : 0) || a.localeCompare(b, "fr"));
+  // Ordre choisi par le restaurant (v0.356), puis alphabétique ; « Autres » toujours à la fin.
+  const families = orderFamilies([...famCount.keys()], familySettings);
   const famille = sp.famille && famCount.has(sp.famille) ? sp.famille : null;
   const rows = famille ? matching.filter((r) => famOf(r.family) === famille) : matching;
   const byItem = new Map<string, typeof rows>();
@@ -133,11 +135,16 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       )}
       {families.length > 1 && (
         <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
+          {/* v0.356 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
+          {canImport && (
+            <Link href="/achats/mercuriales/categories" title="Modifier les catégories" aria-label="Modifier les catégories" data-edit-categories
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted hover:border-accent hover:text-fg"><Pencil className="h-4 w-4" /></Link>
+          )}
           {[{ key: null as string | null, label: "Toutes", count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length },
             ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
             <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
               className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-[14px] font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
-              {c.key && c.key !== "Autres" && <ProductThumb src={familyIcon(c.key, familyIcons)} size="sm" />}{c.label}
+              {c.key && c.key !== "Autres" && <ProductThumb src={familyVisual(c.key, familySettings, familyIcons)} size="sm" />}{c.label}
               <span className={cn("num rounded-full px-2 py-0.5 text-[12px]", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
             </Link>
           ))}

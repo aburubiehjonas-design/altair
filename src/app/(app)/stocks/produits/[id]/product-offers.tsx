@@ -14,7 +14,7 @@ const priceInput = (v: string) => formatUnitPrice(v).replace(/\s?€$/, "").repl
 const link = "text-xs font-medium hover:underline";
 
 /**
- * Offres fournisseurs sur la fiche produit (v0.356, demande du porteur) : chaque ligne de mercuriale du produit, modifiable sur place
+ * Offres fournisseurs sur la fiche produit (v0.357, demande du porteur) : chaque ligne de mercuriale du produit, modifiable sur place
  * (fournisseur, référence, libellé, conditionnement, prix, contenu, date), à masquer dans Commandes ou à supprimer ; plus l'ajout d'une offre.
  * L'offre ouverte depuis Mercuriales › Références fournisseurs arrive dépliée.
  */

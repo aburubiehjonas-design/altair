@@ -58,7 +58,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <Link href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
-      {/* v0.356 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
+      {/* v0.357 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <Card>
           <CardTitle hint="Commander, panier, mercuriales et stock">Photo du produit</CardTitle>

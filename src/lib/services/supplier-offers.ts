@@ -30,7 +30,7 @@ export const offerSchema = z.object({
   contentQuantity: dec("Contenu", 4).refine((v) => !/^\d{1,13}(\.\d{1,4})?$/.test(v) || new D(v).gt(0), "Le contenu doit être supérieur à 0"),
   contentUnit: z.enum(PURCHASE_UNITS, { message: "Unité du contenu obligatoire" }),
   priceDate: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
-  /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.356) ; absent = inchangé. */
+  /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z.string().trim().max(60).optional().nullable().transform((v) => (v === undefined ? undefined : v || null)),
 });
 export type OfferInput = z.input<typeof offerSchema>;
