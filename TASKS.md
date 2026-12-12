@@ -146,6 +146,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
+- [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
+
 ## Terminé (12/12/2026, v0.374 « Actualités Google : textes plus riches »)
 - [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
