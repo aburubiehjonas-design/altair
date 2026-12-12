@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.373.0",
+    date: "2026-12-12",
+    title: "Mes modules plus clair",
+    highlights: [
+      { text: "Accueil « Mes modules » : les quatre modules côte à côte sur ordinateur, chacun avec un filet et une pastille à sa couleur, ses écrans en liste et un bouton « Ouvrir » en bas.", href: "/" },
+      { text: "Modules de votre compte : une tuile par module, cochée « Affiché » ou « Masqué », avec le bouton « Enregistrer les modules » à droite." },
+    ],
+  },
+  {
     version: "0.372.0",
     date: "2026-12-12",
     title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
