@@ -6,7 +6,7 @@
 - `mfaAvailableFor(platformAdmin)` (`src/lib/auth/permissions.ts`) : la double authentification TOTP existante est proposée et imposée au compte administrateur de la plateforme même avec `ALTAIR_MFA` coupé ; tous les autres comptes restent sans code (DEC-2FA-OFF inchangée pour eux).
 - Connexion (`services/auth.ts`), activation et vérification du code (`services/account.ts`), page `/login/verification` et carte « Double authentification » de Mon profil suivent cette règle. Tant que le code n'est pas activé, toute page renvoie à `/profil?2fa=obligatoire`.
 - Secours : 10 codes à usage unique ; « Changer de téléphone » (désactiver puis rescanner, le code redevient aussitôt obligatoire).
-- Migration `0199_double_auth_admin` : remet à zéro un éventuel ancien secret des seuls administrateurs de la plateforme (activé avant v0.191), pour éviter un blocage au premier déploiement.
+- Migration `0200_double_auth_admin` : remet à zéro un éventuel ancien secret des seuls administrateurs de la plateforme (activé avant v0.191), pour éviter un blocage au premier déploiement.
 - Tests : `tests/integration/admin-mfa.test.ts`, `require-mfa.test.ts` ajusté.
 
 ## [0.373.0] — 12/12/2026 — Mes modules plus clair

@@ -73,7 +73,7 @@ describe("Compte administrateur ALTAIR : code obligatoire à chaque connexion", 
   });
 
   it("migration : remet à zéro un ancien secret des seuls administrateurs (pas de blocage au premier déploiement)", async () => {
-    const sql = readFileSync(path.resolve(import.meta.dirname, "../../drizzle/0199_double_auth_admin.sql"), "utf8");
+    const sql = readFileSync(path.resolve(import.meta.dirname, "../../drizzle/0200_double_auth_admin.sql"), "utf8");
     expect(sql).toMatch(/WHERE "platform_admin" = true/);
     expect(sql).not.toMatch(/UPDATE "users"[^;]*WHERE (?!"platform_admin")/);
   });

@@ -615,5 +615,5 @@
 - Contexte : DEC-2FA-OFF (04/12/2026) a retiré la double authentification partout. Le 12/12/2026, Jonas demande un code à 6 chiffres à chaque connexion du compte ADMIN ALTAIR, qui voit et contrôle tous les clients.
 - Options présentées : SMS (OVH, 100 SMS = 7,20 € TTC, service à créer), application d'authentification (gratuite), code par e-mail (gratuit, moins sûr). Choix de Jonas : application.
 - Décision : réutiliser le TOTP local existant (`src/lib/auth/totp.ts`, RFC 6238, secret chiffré AES-256-GCM, anti-rejeu, 10 codes de secours) pour les comptes `platform_admin`, indépendamment de `ALTAIR_MFA`. Aucun numéro de téléphone stocké, aucun prestataire externe.
-- Conséquences : pertes de téléphone couvertes par les codes de secours ; un ancien secret est remis à zéro par la migration 0199. Les membres des pôles (HACCP, RH, Achats, Marketing) et les clients ne sont pas concernés.
+- Conséquences : pertes de téléphone couvertes par les codes de secours ; un ancien secret est remis à zéro par la migration 0200. Les membres des pôles (HACCP, RH, Achats, Marketing) et les clients ne sont pas concernés.
 
