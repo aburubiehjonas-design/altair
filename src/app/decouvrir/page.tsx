@@ -26,7 +26,7 @@ export default async function SiteHome() {
       <div className="st-intro" aria-hidden><span className="st-intro-ring" /><img src="/brand/altair-mark.svg" alt="" width={120} height={111} className="h-28 w-28" /></div>
 
       {/* 1. Accroche */}
-      <section className="ink st-night pb-10 pt-32 sm:pt-40">
+      <section className="ink st-night pb-10 pt-28 sm:pt-32">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
         <div className="st-wrap text-center">
           <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium text-white/85" data-reveal><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#ff8f8a]" />Le système d&apos;exploitation de la restauration</p>
