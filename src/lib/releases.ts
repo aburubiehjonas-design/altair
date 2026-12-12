@@ -25,6 +25,48 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.380.0",
+    date: "2026-12-12",
+    title: "Compte administrateur ALTAIR protégé par un code à 6 chiffres",
+    highlights: [
+      { text: "Le compte administrateur ALTAIR demande, à chaque connexion, le mot de passe puis un code à 6 chiffres affiché par une application gratuite sur votre téléphone (Google Authenticator, Microsoft Authenticator…).", href: "/profil" },
+      { text: "Première connexion après la mise à jour : ALTAIR ouvre « Mon profil » pour scanner le QR code et vous donne 10 codes de secours à garder hors du téléphone. Les comptes des restaurants restent sans code." },
+    ],
+  },
+  {
+    version: "0.379.0",
+    date: "2026-12-12",
+    title: "Ma carte : carte en ligne avec QR code, plats épuisés et mentions obligatoires",
+    highlights: [
+      { text: "Mes cartes s'affichent en vignettes, avec un badge « En ligne » et le nombre de plats épuisés du jour.", href: "/ma-carte" },
+      { text: "Onglet « En ligne » d'une carte : mettez-la en ligne en un clic, puis imprimez la planche de QR codes (4 chevalets A6) pour vos tables. Vos clients lisent la carte sur leur téléphone, toujours à jour." },
+      { text: "En plein service, choisissez un plat puis « Épuisé aujourd'hui » : il est barré sur la carte en ligne jusqu'à minuit, puis revient tout seul." },
+      { text: "Onglet « Mentions » : ALTAIR relit la carte et signale ce qui manque (prix service compris, origine des viandes, boisson comprise dans les menus, allergènes, prix hors taxe). Un bouton ajoute la phrase en bas de la carte." },
+    ],
+  },
+  {
+    version: "0.378.0",
+    date: "2026-12-12",
+    title: "Affichage : plus clair, avec QR code et logo",
+    highlights: [
+      { text: "Marketing › Affichage : vos affiches en vignettes, et les modèles rangés en Événements, Menus et formules, Infos pratiques.", href: "/affichage" },
+      { text: "Nouveaux modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes, Vente à emporter.", href: "/affichage" },
+      { text: "QR code sur l'affiche : avis Google, page allergènes, Instagram, site, Wi-Fi (le téléphone se connecte en scannant) ou le lien de votre choix." },
+      { text: "Votre logo se pose tout seul en bas de l'affiche (celui de la carte d'avis ou de la charte), avec une case pour le retirer." },
+      { text: "Éditeur plus aéré : grand aperçu et réglages en onglets (Textes, Style, QR et logo, Imprimer)." },
+    ],
+  },
+  {
+    version: "0.377.0",
+    date: "2026-12-12",
+    title: "Pages « alternative gratuite » sur le site",
+    highlights: [
+      { text: "Le site public a cinq nouvelles pages pour être trouvé sur Google par les restaurateurs qui cherchent une alternative gratuite à Combo, Skello, Traqfood, Yokitup ou BackResto.", href: "/decouvrir/alternatives" },
+      { text: "Chaque page compare, besoin par besoin, ALTAIR et le logiciel payant, avec ses prix publics sourcés et datés, et dit franchement ce que l'autre logiciel fait et qu'ALTAIR ne fait pas." },
+      { text: "Le comparateur ajoute BackResto aux logiciels HACCP ; le menu « Comparer » et le pied de page mènent aux nouvelles pages." },
+    ],
+  },
+  {
     version: "0.376.0",
     date: "2026-12-12",
     title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",

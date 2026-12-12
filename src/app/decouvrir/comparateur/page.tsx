@@ -7,7 +7,7 @@ import { CATEGORIES, NOT_REPLACED, PRICES_CHECKED_LABEL, UNIT_LABEL } from "@/li
 import { formatEuros } from "@/lib/site/savings";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = { title: "Comparateur : ALTAIR face aux logiciels de restauration", description: "Prix publics de Combo, Skello, Traqfood, Octopus HACCP, Melba, Yokitup, Koust, Guest Suite et Canva, vérifiés et sourcés, comparés à ALTAIR : 0 €.", alternates: { canonical: "/decouvrir/comparateur" } };
+export const metadata: Metadata = { title: "Comparateur : ALTAIR face aux logiciels de restauration", description: "Prix publics de Combo, Skello, Traqfood, BackResto, Octopus HACCP, Melba, Yokitup, Koust, Guest Suite et Canva, vérifiés et sourcés, comparés à ALTAIR : 0 €.", alternates: { canonical: "/decouvrir/comparateur" } };
 
 export default async function ComparePage() {
   const signupOpen = await siteSignupOpen();

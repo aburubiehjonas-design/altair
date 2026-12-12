@@ -1,6 +1,10 @@
 # Feuille de route
 
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
+**12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.
+**12/12/2026 (v0.378)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.
+
+**12/12/2026 (v0.377)** : site public, pages « alternative gratuite » à Combo, Skello, Traqfood, Yokitup et BackResto (comparaison sourcée et datée), BackResto dans le comparateur.
 **12/12/2026 (v0.376)** : plus jamais bloqué sur « Accès refusé » dans les applications (déconnexion, son propre planning) ; mot de passe oublié par e-mail pour les salariés.
 **12/12/2026 (v0.375)** : Planning, objectifs de la semaine tapés directement dans le panneau du bas (ventes, heures max, productivité min, coût max en €, masse salariale max en %).
 **12/12/2026 (v0.374)** : actualités Google automatiques, textes plus riches (lieu, émojis, mots-dièse locaux), jamais de nom de fichier photo.

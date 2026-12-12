@@ -6,6 +6,48 @@
 - Bandeau des pages (`src/app/(app)/layout.tsx`) : dans l'application des stores COMMANDE (`AltairApp/commande`), la cloche « Notifications » et sa pastille ne s'affichent plus en haut à droite ; restent la pastille du profil et la déconnexion. Navigateur, ordinateur et autres applications inchangés.
 - Pas de migration.
 
+## [0.380.0] — 12/12/2026 — Code à 6 chiffres obligatoire pour le compte administrateur ALTAIR
+
+### Ajouté (Jonas, 12/12/2026 : « double authentification obligatoire … code à 6 chiffres à chaque connexion … c'est le compte ADMIN » ; il a choisi l'application d'authentification gratuite plutôt que le SMS payant ou l'e-mail)
+- `mfaAvailableFor(platformAdmin)` (`src/lib/auth/permissions.ts`) : la double authentification TOTP existante est proposée et imposée au compte administrateur de la plateforme même avec `ALTAIR_MFA` coupé ; tous les autres comptes restent sans code (DEC-2FA-OFF inchangée pour eux).
+- Connexion (`services/auth.ts`), activation et vérification du code (`services/account.ts`), page `/login/verification` et carte « Double authentification » de Mon profil suivent cette règle. Tant que le code n'est pas activé, toute page renvoie à `/profil?2fa=obligatoire`.
+- Secours : 10 codes à usage unique ; « Changer de téléphone » (désactiver puis rescanner, le code redevient aussitôt obligatoire).
+- Migration `0200_double_auth_admin` : remet à zéro un éventuel ancien secret des seuls administrateurs de la plateforme (activé avant v0.191), pour éviter un blocage au premier déploiement.
+- Tests : `tests/integration/admin-mfa.test.ts`, `require-mfa.test.ts` ajusté.
+
+## [0.379.0] — 12/12/2026 — Ma carte : carte en ligne (QR code), plats épuisés du jour, mentions obligatoires, nouveau visuel
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel de Ma carte et ajoute d'autres choses que les restaurants ont vraiment besoin, sans superflu »)
+- Carte en ligne : colonnes `menu_cards.public_token` (index unique) et `menu_cards.sold_out` (migration `0199_carte_en_ligne`, numéro provisoire). `setMenuCardOnline` (jeton aléatoire de 24 caractères ; retirer puis remettre en ligne = nouveau jeton), audit `menu_card.online` / `menu_card.offline`. Page publique `/carte/[jeton]` (noindex) : pages du PDF final (textes modifiés compris) rendues en JPEG par `renderPdfPages` (`pdf-read.ts`), gardées en mémoire tant que la carte ne change pas (`publicMenuCardPage`), bouton « Allergènes » si la page publique des allergènes de l'établissement est ouverte. Carte retirée ou archivée : plus rien n'est servi.
+- Planche A4 de 4 chevalets A6 à découper (`src/lib/carte/qr-sheet.ts`, route `/ma-carte/[id]/qr`) : nom, « Notre carte », QR code vectoriel, rappel allergènes et « carte imprimée disponible sur demande » (le QR code ne peut pas être le seul accès, DGCCRF).
+- Plats épuisés du jour (`src/lib/carte/sold-out.ts`, `setMenuCardSoldOut`) : `{ day, ids }` au jour de Paris, oubliés le lendemain sans tâche planifiée ; un prix seul ne peut pas être marqué ; barrés avec « Épuisé » sur la carte en ligne et dans l'éditeur. Audit `menu_card.sold_out` / `menu_card.back_in_stock`. Le PDF imprimé n'est jamais touché.
+- Mentions obligatoires (`src/lib/carte/mentions.ts`, règles sans IA) : prix service compris, prix TTC (pas de « HT »), origine des viandes (décret 2002-1465), boisson comprise ou non sur les menus, allergènes (décret 2015-447), mention « maison ». Sources : fiche DGCCRF « Restaurants » du 10/02/2025. Bouton « Ajouter la mention » : texte centré en italique en bas de la dernière page, dans la couleur la plus courante de la carte.
+
+### Modifié
+- `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
+- Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
+- Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+## [0.378.0] — 12/12/2026 — Affichage : galerie par usage, affiches de tous les jours, QR code et logo
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel … et ajoute d'autres choses que les restaurants ont vraiment besoin sans superflu », « pareil dans Affichage »)
+- 6 modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes (Infos pratiques) et Vente à emporter (Menus et formules). Textes entre crochets, aucun fait inventé. La phrase les reconnaît (« nous recrutons », « wifi », « allergènes », « à emporter », « horaires d'ouverture », « avis Google »).
+- QR code sur l'affiche (`style.qr` : avis Google, page allergènes publique, Instagram, site, Wi-Fi lu dans le détail « Réseau | … » / « Mot de passe | … », ou lien libre https), vectoriel (`qrModules`), sur fond blanc avec légende, en bas à droite. Lien validé (`https?://`, 500 caractères). Adresses proposées par `posterLinks` (marketing.view, organisation, établissement).
+- Logo du restaurant (`style.logo`) en bas à gauche : logo de la carte d'avis, sinon de la charte ; posé d'office à la création s'il existe. Route `/affichage/logo?e=` (`posterLogo`). PDF (WebP converti en PNG), aperçu, PNG et vignettes.
+- Le QR code et le logo se déplacent sur l'aperçu comme les textes (`MOVABLE` + `qr`, `logo`). Le pied se loge entre le logo et le QR code.
+
+### Modifié
+- `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
+- Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
+- Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+## [0.377.0] — 12/12/2026 — Pages « alternative gratuite à … »
+
+### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face à Combo, Traqfood, Yokitup, Skello, BlackResto)
+- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (combo, skello, traqfood, yokitup, backresto), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
+- « BlackResto » lu comme BackResto (application HACCP) : aucun logiciel « BlackResto » trouvé.
+- Comparateur : BackResto (14,90 € HT/mois avec engagement d'un an, source Digital Restaurateur) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
+- `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
+- Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
+
 ## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
 
 ### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)

@@ -16,13 +16,14 @@ beforeAll(async () => {
 afterAll(async () => { await pool.end(); });
 
 describe("double authentification retirée partout (DEC-2FA-OFF, décision du porteur du 4 décembre 2026)", () => {
-  it("règle : jamais imposée, ni à la direction, ni au super-administrateur", () => {
+  it("règle : jamais imposée à la direction ; seule exception, le compte administrateur de la plateforme (ADR-2FA-ADMIN)", () => {
     delete process.env.ALTAIR_MFA;
     expect(mfaAvailable()).toBe(false);
     const org = { requireMfa: true, isDemo: false };
     for (const role of ["owner", "director", "accountant", "manager", "staff"] as const) expect(mfaSetupRequired(org, role, false)).toBe(false);
-    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(false);
-    expect(mfaSetupRequired(null, "owner", false, true)).toBe(false);
+    expect(mfaSetupRequired({ requireMfa: false, isDemo: false }, "staff", false, true)).toBe(true);
+    expect(mfaSetupRequired(null, "owner", false, true)).toBe(true);
+    expect(mfaSetupRequired(null, "owner", true, true)).toBe(false);
   });
 
   it("mot de passe : 6 caractères minimum, sans autre règle (décision du porteur du 05/12/2026)", () => {

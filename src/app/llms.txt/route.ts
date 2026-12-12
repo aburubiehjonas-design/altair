@@ -1,5 +1,6 @@
 import { FAQ, MODULES } from "@/lib/site/catalog";
 import { GUIDES, guidePath } from "@/lib/site/guides";
+import { ALTERNATIVES, alternativePath } from "@/lib/site/alternatives";
 import { PAGES } from "@/lib/site/nav";
 import { siteUrl } from "@/lib/site/url";
 
@@ -24,6 +25,9 @@ export function GET() {
     "",
     "## Solutions",
     ...GUIDES.map((g) => `- [${g.label}](${base}${guidePath(g.slug)}): ${g.metaDescription}`),
+    "",
+    "## Alternatives gratuites",
+    ...ALTERNATIVES.map((a) => `- [${a.label}](${base}${alternativePath(a.slug)}): ${a.metaDescription}`),
     "",
     "## Pages",
     ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),

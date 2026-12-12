@@ -66,7 +66,7 @@ describe("site public : contenu", () => {
     for (const m of MODULES) for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) { expect(existsSync(join("public", s.src)), s.src).toBe(true); expect(s.alt.length).toBeGreaterThan(10); }
     for (const a of APPS) expect(existsSync(join("public", a.icon)), a.icon).toBe(true);
     for (const p of ALL_SITE_PATHS) {
-      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : p.includes("/solutions/") ? "src/app/decouvrir/solutions/[slug]" : join("src/app", p);
+      const dir = p.includes("/modules/") ? "src/app/decouvrir/modules/[slug]" : p.includes("/solutions/") ? "src/app/decouvrir/solutions/[slug]" : p.includes("/alternatives/") ? "src/app/decouvrir/alternatives/[slug]" : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });

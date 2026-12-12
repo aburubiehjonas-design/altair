@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-270 | 12/12/2026 | Carte en ligne = images du PDF final rendues côté serveur (JPEG gardé en mémoire jusqu'à la prochaine modification), jeton public sur `menu_cards`, épuisés `{ day, ids }` au jour de Paris oubliés le lendemain sans tâche planifiée | Même rendu que la carte imprimée, aucune ressaisie des plats ; pas de cron ni de remise à zéro manuelle | Oui |
 | ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
 | ADR-224 | 06/12/2026 | Mercuriale : retirer une ligne retire aussi le fournisseur habituel du produit (plus proposé dans Commandes) ; `supplier_offers.hidden_at` pour masquer une ligne dans Commandes | Demande de Jonas : « supprimé partout », masquer le plus cher | Oui |
@@ -615,3 +616,15 @@
 - Contexte : Jonas veut, dans les Mercuriales, ranger (gauche/droite), renommer, changer l'icône des catégories et importer une image à la taille d'une icône. Depuis v0.336 chaque restaurant gère seul ses achats ; les icônes communes (`platform_family_icons`) ne sont plus modifiables.
 - Décision : table `purchase_families` par organisation et clé de famille (`familyKey`), car les familles vivent sur `purchase_items` (niveau organisation) ; pas de table de catégories obligatoire : le nom reste celui porté par les produits, le réglage ne fait que l'habiller. Renommer met à jour `purchase_items.family` dans une transaction. Image réduite dans le navigateur (pas de `sharp` sur le serveur) puis contrôlée côté serveur (type, poids, dimensions lues dans l'en-tête), stockée en `bytea` dans la ligne (≤ 200 Ko).
 - Écarté : réglage par établissement (les produits et leurs familles sont communs à tout le compte) ; image dans la médiathèque (droits de lecture liés au marketing et aux fiches).
+
+
+## ADR-2FA-ADMIN — Code à 6 chiffres obligatoire pour le seul compte administrateur de la plateforme (v0.380, 12/12/2026)
+- Contexte : DEC-2FA-OFF (04/12/2026) a retiré la double authentification partout. Le 12/12/2026, Jonas demande un code à 6 chiffres à chaque connexion du compte ADMIN ALTAIR, qui voit et contrôle tous les clients.
+- Options présentées : SMS (OVH, 100 SMS = 7,20 € TTC, service à créer), application d'authentification (gratuite), code par e-mail (gratuit, moins sûr). Choix de Jonas : application.
+- Décision : réutiliser le TOTP local existant (`src/lib/auth/totp.ts`, RFC 6238, secret chiffré AES-256-GCM, anti-rejeu, 10 codes de secours) pour les comptes `platform_admin`, indépendamment de `ALTAIR_MFA`. Aucun numéro de téléphone stocké, aucun prestataire externe.
+- Conséquences : pertes de téléphone couvertes par les codes de secours ; un ancien secret est remis à zéro par la migration 0200. Les membres des pôles (HACCP, RH, Achats, Marketing) et les clients ne sont pas concernés.
+
+## ADR-269 — QR code et logo des affiches : réglages de l'affiche, adresse figée (v0.378, 12/12/2026)
+- Contexte : Jonas veut des affiches utiles au quotidien, sans superflu ; un restaurant affiche surtout son avis Google, son Wi-Fi, ses allergènes et son logo.
+- Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
+- Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).
