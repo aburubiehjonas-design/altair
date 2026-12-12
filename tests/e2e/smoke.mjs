@@ -743,8 +743,11 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.click("button:has-text('Enregistrer le budget')");
   await p.getByText("Budget de la semaine enregistré.").waitFor();
   await p.getByText("Prévu : 12 000,00 €").waitFor();
-  await p.getByText("Par salarié").waitFor();
+  await p.getByRole("heading", { name: "Par salarié" }).waitFor();
   await shot(p, "25-heures-budget");
+  // Le panneau du bas (v0.358) reste ouvert d'une page à l'autre : le refermer pour que les cases de la grille restent visibles.
+  await p.locator("[data-stats-toggle]").click();
+  await p.locator("[data-stats-dock]").waitFor({ state: "detached" });
 });
 
 await step("planning rapide : shift prédéfini, glisser-déposer, suppression en masse, impression, dépublier", async () => {
