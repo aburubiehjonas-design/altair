@@ -17,11 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.367.0",
+    version: "0.368.0",
     date: "2026-12-12",
     title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
     highlights: [
       { text: "Sur ordinateur, le bouton du bas de la colonne de gauche est retiré : la déconnexion reste en haut à droite. Sur téléphone et tablette, il reste en bas du menu de chaque application." },
+    ],
+  },
+  {
+    version: "0.367.0",
+    date: "2026-12-12",
+    title: "Images des catégories",
+    highlights: [
+      { text: "Onze images de catégorie ALTAIR (Boissons, Boulangerie, Charcuterie, Crèmerie, Desserts, Épicerie, Fruits et légumes, Hygiène et entretien, Poissons et fruits de mer, Surgelés et glaces, Viandes et volailles) s'affichent toutes seules sur les catégories de ce nom, dans Commander et Mercuriales." },
+      { text: "Les noms proches sont reconnus aussi (Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…)." },
+      { text: "Dans Mercuriales › Catégories, ces images sont en tête du choix d'icône : vous pouvez les mettre sur n'importe quelle catégorie.", href: "/achats/mercuriales/categories" },
     ],
   },
   {
