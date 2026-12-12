@@ -11,6 +11,7 @@ import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { QrScanner } from "./qr-scanner";
+import { DeviceLogout } from "@/components/shell/device-logout";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
 
@@ -20,9 +21,9 @@ export const metadata: Metadata = { title: "Tablette de l'établissement" };
  * Écran des tablettes de l'établissement (v0.154), sans compte connecté :
  * appairage par code, borne de pointage plein écran, ou identification par code PIN pour l'HACCP.
  */
-export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string; deconnecte?: string }> }) {
   const t = await currentTablet();
-  const { code } = await searchParams;
+  const { code, deconnecte } = await searchParams;
   // Applications des stores (v0.343) : POINTEUSE, COMMANDE et HACCP s'appairent ; PLANNING et MARKETING se connectent
   // seulement avec le compte du salarié.
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
@@ -31,7 +32,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
   // module, pour ajouter ce module à côté (v0.253) ; avant, le téléphone repartait sur son premier module.
   if (!t || code) {
     return (
-      <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <main className="grid min-h-dvh place-items-center px-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]">
         <div className="w-full max-w-md">
           <div className="mb-6 flex flex-col items-center text-center">
             <AltairMark className="h-16 w-16" />
@@ -40,6 +41,7 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
               ? <>Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans ALTAIR : <span className="text-fg">{PAIRING_PLACE[storeApp.code]}</span>. Scannez le QR code ou tapez le code (valable 15 minutes).</>
               : <>Dans ALTAIR, sur votre ordinateur ou votre téléphone : <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez ici le code affiché (valable 15 minutes).</>}</p>
           </div>
+          {deconnecte === "1" && <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.</p>}
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
             <ActionForm action={pairAction} submit="Appairer l'appareil" pending="Vérification…" buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50">
               <QrScanner />
@@ -61,8 +63,9 @@ export default async function TabletPage({ searchParams }: { searchParams: Promi
   const board = await kioskBoard(t.ctx, t.device.establishmentId);
   const qr = await getQrEnabled(t.ctx, t.device.establishmentId);
   return (
-    <main className="mx-auto min-h-dvh max-w-[1600px] px-3 py-3" data-tablet="pointeuse">
-      <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName} />
+    <main className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]" data-tablet="pointeuse">
+      <TabletHeader title={TABLET_MODE_LABEL.pointeuse} name={t.device.name} establishment={t.device.establishmentName}
+        action={<DeviceLogout mode="pointeuse" deviceName={t.device.name} establishment={t.device.establishmentName} moduleLabel="la pointeuse" />} />
       <ShiftKiosk establishmentId={t.device.establishmentId} establishmentName={board.establishment.name} initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt }} />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
     </main>
@@ -76,14 +79,15 @@ const PAIRING_PLACE: Record<string, string> = {
   commande: "Achats › Tablettes et téléphones",
 };
 
-function TabletHeader({ title, name, establishment }: { title: string; name: string; establishment: string }) {
+function TabletHeader({ title, name, establishment, action }: { title: string; name: string; establishment: string; action?: React.ReactNode }) {
   return (
     <header className="mb-3 flex items-center gap-3">
-      <AltairMark className="h-9 w-9" />
-      <div className="min-w-0">
+      <AltairMark className="h-9 w-9 shrink-0" />
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{title}</p>
         <p className="truncate text-xs text-muted">{establishment} · {name}</p>
       </div>
+      {action}
     </header>
   );
 }

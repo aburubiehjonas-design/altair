@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.357.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
+## [0.366.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
 
 ### Ajouté (Jonas, 12/12/2026 : « Fournisseurs > Le planning > possibilité de changer franco direct et mise à jour sur la fiche fournisseur + commande J+1 aussi »)
 - Colonne Commande : délai en liste (Jour même, J+1 … J+7) et heure limite en liste (sans, ou de 5 h à 23 h 30 toutes les 30 minutes). Colonne Franco : montant HT saisi en français (« 150,50 »), enregistré en quittant la case ou avec Entrée ; vide = sans franco.
@@ -9,6 +9,72 @@
 - `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
 - Tests : `tests/integration/purchases.test.ts`. Pas de migration.
 
+## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
+
+### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)
+- `SubNav` (onglets de chaque module) : pastilles arrondies défilant au doigt sur téléphone, l'active en couleur ; onglets soulignés inchangés à partir de 640 px.
+- `PageHeader` sur téléphone : sans surtitre, titre 22 px, description limitée à 2 lignes ; `Card` : marge intérieure 16 px sur téléphone.
+- Barre du bas des applications des stores (`src/lib/pwa/store-tabs.ts`) : écrans du module selon les droits (Pointeuse, HACCP, Planning, Marketing) ; COMMANDE garde sa barre Achats. Avant, la barre filtrée ne laissait souvent que « Menu ».
+- `/pointeuse` : trois chiffres côte à côte, une carte par salarié sur téléphone (prévu, pointé, écart, pointages, points d'attention), tableau inchangé à l'ordinateur.
+- Applications des stores sur téléphone : le sélecteur « Établissement + Afficher » (`EstablishmentPicker`) est masqué, le bouton « Restaurant » du bandeau choisit déjà (même témoin `altair_etablissement`). Bouton « Restaurant » sans débordement.
+- Test : `tests/unit/store-tabs.test.ts`. Pas de migration.
+
+## [0.364.0] — 12/12/2026 — Déconnexion dans chaque application
+
+### Ajouté (Jonas, 12/12/2026 : « surtout avoir la possibilité de se déconnecter de chaque application car là impossible », capture de l'app Pointeuse sur iPhone)
+- Cause : dans les applications des stores sur iPhone (`viewport-fit=cover`, `contentInset: never`), le bandeau du haut passait sous la barre d'état : profil et bouton de déconnexion cachés. Le tiroir du menu n'avait aucun bas de compte (`account` jamais transmis à `Sidebar`).
+- `(app)/layout.tsx` : bandeau à `h-[calc(4rem+env(safe-area-inset-top))]` + `pt-[env(safe-area-inset-top)]` ; bas du menu (tiroir téléphone et colonne ordinateur) avec nom, rôle et « Se déconnecter ». `Sidebar` : marges encoche haut et bas. Même correction de hauteur pour « Mon espace » (le bandeau `h-14` + encoche écrasait son contenu) et l'écran d'appairage.
+- Appareils appairés (HACCP, Achats, borne de pointage) : bouton « Déconnexion » en haut (`DeviceLogout`, confirmation) → `unpairDeviceAction` : seul l'appairage de ce module est retiré (témoin du module, ou ancien témoin unique s'il ouvrait ce module), les autres modules appairés sur le même téléphone restent ; `unpairOwnDevice` efface le jeton en base (tablette « non appairée », réappairable avec un nouveau code), journal `tablet.unpaired_on_device`. Retour sur `/tablette?deconnecte=1`.
+- `logoutAction` : dans une application des stores (`AltairApp/<code>`), retour à la connexion de l'application (avant : site public si l'application n'était pas détectée comme installée). « Mon espace » transmet aussi le champ « installé ».
+- Test : `tests/integration/tablets.test.ts` (déconnexion par l'appareil). Pas de migration.
+
+## [0.363.0] — 12/12/2026 — Photos en lot : dimensions gardées dans les noms
+
+### Corrigé (ZIP des lots 01 à 12 envoyé par Jonas le 12/12/2026 : 327 images)
+- `nameWords` (`product-photo-lot-rules.ts`) n'ignore plus que les quantités (`5kg`, `500g`, `75cl`, nombres seuls) ; une dimension (`200x300`, `20x20`) reste un mot. Avant, « sac-sous-vide-200x300 » et « sac-sous-vide-300x400 » (de même « serviette-20x20 » / « 38x38 ») étaient vus comme le même nom et le second n'était pas posé.
+
+## [0.362.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
+
+### Modifié (Jonas, 12/12/2026 : « dans fournisseur > fiche fournisseur avoir les familles predefini et la possibilite d'en crée une aussi », « changer de familles des fournisseurs en cochant ceux que je veux », « reduits les cases et met plus d'infos par fournisseur et meme fait les familles pour avoir moins sur la page »)
+- Fiche fournisseur : champ « Famille » en liste (`FamilyPicker`) : 19 familles prédéfinies (`SUPPLIER_FAMILY_PRESETS`, `src/lib/purchasing/supplier-families.ts`) + familles déjà utilisées par les fournisseurs et les produits du compte (`listSupplierFamilies`, filtrage `organization_id`), et « + Nouvelle famille… ». Une saisie qui ressemble à une famille existante (casse, accents, pluriel, une lettre) est ramenée à celle-ci, à l'écran et côté serveur (`resolveSupplierFamily`, création et modification).
+- Liste « Les fournisseurs » : mode « Sélectionner » → « Changer de famille » (`setSuppliersFamily` : permission `purchases.manage`, ligne verrouillée, fournisseurs du compte non supprimés seulement, journal `supplier.family` par fournisseur) ; famille vide = retirer. « Cocher la famille » par section. Cases cochées en bleu (plus en rouge) puisqu'il y a deux actions.
+- Liste rangée par famille : pastilles de filtre (`?famille=`, avec le nombre), sections repliables, « Sans famille » en dernier. Cartes plus petites (jusqu'à 4 par ligne) avec téléphone, contact, ville, délai et heure limite, franco, jours de livraison (aucun jour coché = tous), nombre de références ; la note fournisseur n'y figure que si elle existe (détail sur la fiche).
+- Tests : `tests/unit/supplier-families.test.ts`, `tests/integration/supplier-families.test.ts` (isolation entre deux comptes, droits, journal). Pas de migration.
+
+## [0.361.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
+
+### Modifié (Jonas, 12/12/2026 : « quand je clique sur le bouton Heures, coûts et productivité · semaine 50 pas en pop-up, quelque chose qui s'ouvre vers le bas pour voir en même temps que le planning et si j'enlève des heures etc changement en temps réel avec des couleurs etc et la possibilité de mettre des objectifs par exemple MAX : 25 % masse salariale à la semaine »)
+- `/planning` : l'icône statistiques (`StatsDockToggle`) ouvre un panneau collé en bas de l'écran (`PlanningStatsDock`, `src/components/planning/stats-dock.tsx`, `position: sticky`) au lieu de la fenêtre par-dessus la grille (`StatsDrawer` et `CostStrip` retirés). Colonnes alignées sur les jours de la grille, défilement horizontal synchronisé ; état ouvert / réduit / fermé gardé d'une page à l'autre (stockage local du navigateur). Réduit : une ligne de totaux de la semaine.
+- Temps réel : toute modification de shift rafraîchit la page (déjà le cas), la valeur changée clignote ; couleurs vert (objectif tenu) / rouge (dépassé) sur heures, productivité et % des ventes, pastille rouge « supp. » pour les heures et le coût au-delà des contrats.
+- Ventes budgétées saisies directement dans la case du jour (Entrée ou sortie du champ), vide = calcul automatique affiché en gris (semaine, prévision, mois, N-1). Action `saveDayBudgetValuesAction` (l'ancien formulaire `saveDayBudgetsAction` est retiré).
+- Vue « Réel » (`planningRealStrip`) : ventes HT de la caisse importée (jamais modifiées), heures des shifts validés, sinon pointées (rôles qui voient la pointeuse), même moteur de coût ; jours à venir grisés.
+- Objectifs (`savePlanningObjectives`, droit `team.manage`, audit `planning.objectives`) : masse salariale max (% des ventes, `labor_alert_pct`), productivité minimale (`min_productivity_ht`), heures max de la semaine (nouvelle colonne `payroll_parameters.max_weekly_hours`, migration `0196_objectifs_planning`). Version des paramètres datée du lundi de la semaine affichée : les semaines passées gardent leurs objectifs ; un champ vide garde l'objectif en vigueur. Heures max de la semaine = le plus petit entre ventes ÷ productivité minimale et l'objectif (`maxWeekMinutes` de `computeShiftCostStrip`).
+- Tests : `tests/unit/shift-cost.test.ts`, `tests/integration/planning-strip.test.ts` (vue Réel, objectifs, droits, isolation, audit), étape e2e du bandeau mise à jour.
+## [0.359.0] — 12/12/2026 — Application plus compacte sur ordinateur
+
+### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)
+- `globals.css` : zoom CSS de l'application connectée (`:root:has(.app-grid)`) uniquement avec souris (`hover: hover` et `pointer: fine`) et à partir de 1024 px : 85 % jusqu'à 1439 px, 87,5 % jusqu'à 1919 px, 90 % au-delà (`--app-zoom`). Un même facteur pour tout (les nombreuses tailles en px, `text-[13px]`…, rendaient une réduction de la taille de base `rem` inégale). Téléphones, tablettes tactiles, tablettes appairées, site public, connexion et « Mon planning » inchangés.
+- Hauteurs plein écran compensées (`min-h-dvh`, `h-dvh`, `lg:h-dvh`, borne pointeuse) : le menu de gauche occupe toute la hauteur et son bouton « replier » redevient visible sans défiler.
+- `src/lib/web/page-zoom.ts` (`pageZoom()`) : conversion écran ↔ pixels CSS pour les gestes à la souris (pavé de signature, emplacement signature/tampon des contrats, fenêtre flottante et étirement des shifts du planning).
+- Contenu : largeur maximale 1440 → 1600 px pour profiter de la place gagnée.
+- Test : `tests/unit/app-zoom.test.ts`. Pas de migration.
+
+## [0.358.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
+
+### Ajouté (Jonas, 12/12/2026 : « avoir option deposer comme meme ou changer et la possibilite d'importer », « et surtout si doublon ne pas le mettre »)
+- Aperçu de `/achats/mercuriales/photos` : par image « Changer » (produit tapé, liste des produits du restaurant), « Déposer quand même » (photo du restaurant), « Ne pas poser », « Annuler ». Un produit déjà visé par une autre image est refusé avec un message.
+- `applyPhotoLot` : `overrides` (fichier → produit ou `skip`) vérifiés côté serveur (organisation, produit actif) ; choix manuels d'abord, puis rapprochement ; un produit ne reçoit qu'une image du lot.
+- Doublons : empreinte SHA-256 calculée dans le navigateur pour l'aperçu et recalculée sur le serveur ; statuts « En double : pas posée » (même nom ou même image) et « Déjà en place : pas reposée » ; une image déjà photo d'un autre produit n'est jamais déplacée.
+- Bouton « Photos en lot » sur `/achats/comparatif`. Tests unitaires et d'intégration complétés.
+
+## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
+
+### Modifié (Jonas, 12/12/2026 : « dans Mercuriales > Produits ou Référence fournisseur, quand je clique sur un produit ajouter tout le produit en détails pour avoir la fiche produit et tout modifier dessus »)
+- `/achats/mercuriales` : onglet Produits, le nom mène à `/stocks/produits/[id]` (avant : historique des prix) ; onglet Références fournisseurs, le libellé mène à `/stocks/produits/[id]?offre=<id>#offre-<id>` (offre dépliée et encadrée).
+- Fiche produit réorganisée : photo + « Fiche produit » (formulaire complet, archiver) en haut, puis « Offres fournisseurs » (`product-offers.tsx`), puis stock, mouvements, perte.
+- Offres fournisseurs : prix ramené au kg/L/pièce, meilleur prix, masqué ; « Modifier cette offre » (fournisseur, référence, libellé, conditionnement, prix HT, contenu, unité, date), « Masquer/Afficher dans Commandes », « Supprimer l'offre », « Ajouter une offre ». Droit `purchases.manage`, services existants (`saveOffer`, `setOfferHidden`, `archiveOffer`, filtrage `organization_id`, audit).
+- `offerSchema.packLabel` (optionnel ; absent = inchangé, vide = effacé) ; `saveOfferAction` ne l'envoie que si le champ est présent. Revalidation de `/stocks/produits` après écriture d'offre.
+- Tests : `tests/integration/supplier-offers.test.ts` (conditionnement). Pas de migration.
 ## [0.356.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
 
 ### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)

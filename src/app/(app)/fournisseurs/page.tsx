@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Plus, Search, Upload } from "lucide-react";
+import { Phone, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listSuppliers } from "@/lib/services/purchases";
-import { D } from "@/lib/finance";
+import { listSupplierFamilies, listSuppliers } from "@/lib/services/purchases";
+import { NO_FAMILY, groupByFamily } from "@/lib/purchasing/supplier-families";
+import { D, Money, formatEUR } from "@/lib/finance";
 import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierForm } from "./supplier-form";
@@ -23,6 +24,12 @@ import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-res
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
+/** « J/J+1 · 14 h » : délai entre la commande et la livraison, et heure limite. */
+const rhythm = (lead: number | null, cutoff: string | null) => {
+  const l = Math.max(0, lead ?? 1);
+  return `${l === 0 ? "Jour même" : `J+${l}`}${cutoff ? ` · avant ${cutoff.replace(":", " h ")}`.replace(/ h 00$/, " h") : ""}`;
+};
+
 type SupplierRow = Awaited<ReturnType<typeof listSuppliers>>[number];
 const SECTIONS = [{ key: "cuisine", label: "Cuisine" }, { key: "boisson", label: "Boisson" }, { key: "divers", label: "Divers" }] as const;
 /** Pôle du planning d'après la catégorie du fournisseur : alimentaire → Cuisine, boissons → Boisson, le reste → Divers. */
@@ -37,18 +44,31 @@ function planningSections(list: SupplierRow[]) {
   }).filter((s) => s.count > 0);
 }
 
-export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archives?: string; vue?: string; q?: string; nouveau?: string }> }) {
+export default async function SuppliersPage({ searchParams }: { searchParams: Promise<{ archives?: string; vue?: string; q?: string; nouveau?: string; famille?: string }> }) {
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const showArchived = sp.archives === "1";
   const view = sp.vue === "planning" ? "planning" : "panel";
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [all, logos, refs, ratings] = await Promise.all([
+  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const [all, logos, refs, ratings, families] = await Promise.all([
     listSuppliers(s.ctx, { includeArchived: showArchived }), suppliersWithLogo(s.ctx), supplierReferenceCounts(s.ctx),
     listEstablishments(s.ctx).then((e) => supplierRatings(s.ctx, e.map((r) => r.e.id), todayParis())),
+    canManage ? listSupplierFamilies(s.ctx) : Promise.resolve([] as string[]),
   ]);
-  const suppliers = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""}`.toLowerCase().includes(q)) : all;
-  const canManage = hasPermission(s.ctx, "purchases.manage");
+  const searched = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""} ${x.family ?? ""} ${x.contactName ?? ""}`.toLowerCase().includes(q)) : all;
+  // Familles (v0.362) : pastilles pour n'afficher qu'une famille, puis sections repliables.
+  const byFamily = groupByFamily(searched);
+  const famille = view === "panel" && sp.famille && byFamily.some((g) => g.family === sp.famille) ? sp.famille : null;
+  const suppliers = famille ? searched.filter((x) => (x.family?.trim() || NO_FAMILY) === famille) : searched;
+  const famHref = (f: string | null) => {
+    const u = new URLSearchParams();
+    if (sp.q) u.set("q", sp.q);
+    if (showArchived) u.set("archives", "1");
+    if (f) u.set("famille", f);
+    const qs = u.toString();
+    return qs ? `/fournisseurs?${qs}` : "/fournisseurs";
+  };
   // Masquer par restaurant (v0.288) : pour un fournisseur venu de la Base Achats, l'administration choisit les restaurants concernés.
   const baseIds = view === "panel" && canManage ? suppliers.map((x) => x.platformSupplierId).filter((x): x is string => !!x) : [];
   const perRestaurant = baseIds.length && (await platformPurchasingRole(s.user.id)) ? await supplierHiddenRestaurants(s.user.id, baseIds) : null;
@@ -69,7 +89,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       {canManage && sp.nouveau === "1" && (
         <Card className="mb-6" id="nouveau">
           <CardTitle action={<Link href="/fournisseurs" className="text-xs text-muted hover:text-fg">Fermer</Link>}>Nouveau fournisseur</CardTitle>
-          <SupplierForm />
+          <SupplierForm families={families} />
         </Card>
       )}
       {view === "panel" && (
@@ -79,25 +99,55 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             <span className="sr-only">Rechercher un fournisseur</span>
             <input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher un fournisseur" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
           </label>
+          {famille && <input type="hidden" name="famille" value={famille} />}
           <Link href={showArchived ? "/fournisseurs" : "/fournisseurs?archives=1"} className="text-xs text-muted hover:text-fg">{showArchived ? "Masquer les archivés" : "Afficher les archivés"}</Link>
         </form>
       )}
+      {view === "panel" && byFamily.length > 1 && (
+        <nav aria-label="Familles" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-family-chips>
+          {[{ family: null as string | null, n: searched.length }, ...byFamily.map((g) => ({ family: g.family as string | null, n: g.rows.length }))].map((c) => {
+            const on = c.family === famille;
+            return (
+              <Link key={c.family ?? "*"} href={famHref(c.family)} aria-current={on ? "page" : undefined}
+                className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation", on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong")}>
+                {c.family ?? "Toutes"}<span className={cn("text-xs", on ? "text-white/80" : "text-muted")}>{c.n}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       {!suppliers.length ? <EmptyState title="Aucun fournisseur" action={canManage ? <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("secondary", "sm")}>Créer un fournisseur</Link> : undefined}>Tapez son nom : ALTAIR retrouve son SIRET et son adresse dans l&apos;annuaire des entreprises.</EmptyState>
         : view === "panel" ? (
-          <SupplierSelectList canManage={canManage} items={suppliers.map((x) => {
+          <SupplierSelectList canManage={canManage} families={families} groups={groupByFamily(suppliers).map((g) => ({
+            family: g.family,
+            items: g.rows.map((x) => {
               const r = refs.get(x.id);
+              // Aucun jour coché = livre tous les jours (même règle que Commander et le planning).
+              const days = normalizeDays(x.deliveryDays).length ? normalizeDays(x.deliveryDays) : [1, 2, 3, 4, 5, 6, 7];
+              const franco = x.minOrderHt && new D(x.minOrderHt).gt(0) ? `Franco ${formatEUR(Money.of(x.minOrderHt))}` : "Sans franco";
               return {
                 id: x.id, name: x.name, card: (
                 <>
-                  <Link href={`/fournisseurs/${x.id}`} className={cn("flex h-full items-start gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation", perRestaurant && x.platformSupplierId && "pb-9")} data-supplier-card={x.name}>
-                    <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="lg" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold leading-snug">{x.name}{x.archivedAt && <Badge className="ml-2">Archivé</Badge>}</p>
-                      <p className="mt-0.5 truncate text-xs text-muted">{[x.city, x.email].filter(Boolean).join(" · ") || "Coordonnées à compléter"}</p>
-                      <p className="mt-2 text-xs">{r ? <span className="text-accent">{r.refs} référence{r.refs > 1 ? "s" : ""} disponible{r.refs > 1 ? "s" : ""}</span> : <span className="text-muted">Pas encore de mercuriale</span>}</p>
-                      <div className="mt-2"><SupplierScoreBadge rating={ratings.get(x.id)} /></div>
+                  <Link href={`/fournisseurs/${x.id}`} className={cn("flex h-full gap-2.5 rounded-xl border border-border bg-surface p-3 shadow-xs hover:border-border-strong touch-manipulation", perRestaurant && x.platformSupplierId && "pb-9")} data-supplier-card={x.name}>
+                    <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="md" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="truncate pr-6 text-sm font-semibold leading-snug">{x.name}{x.archivedAt && <Badge className="ml-2">Archivé</Badge>}</p>
+                      <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-muted">
+                        {x.phone && <Phone className="h-3 w-3 shrink-0" aria-hidden />}
+                        <span className="truncate">{[x.phone, x.contactName, x.city].filter(Boolean).join(" · ") || "Coordonnées à compléter"}</span>
+                      </p>
+                      <p className="num text-[11px] text-fg/80" data-supplier-terms>{rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex gap-0.5" aria-label={`Livre : ${days.length === 7 ? "tous les jours" : WEEKDAYS.filter((d) => days.includes(d.n)).map((d) => d.short).join(", ")}`} data-supplier-days>
+                          {WEEKDAYS.map((d) => (
+                            <span key={d.n} aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded text-[10px] font-semibold", days.includes(d.n) ? "bg-accent-soft text-accent" : "text-muted/60")}>{d.short.charAt(0)}</span>
+                          ))}
+                        </span>
+                        <span className="shrink-0 text-[11px]">{r ? <span className="text-accent">{r.refs} réf.</span> : <span className="text-muted">Sans mercuriale</span>}</span>
+                      </div>
+                      {/* Note fournisseur seulement quand elle existe : la carte reste courte (détail et « Donnée manquante » sur la fiche). */}
+                      {ratings.get(x.id)?.score && <div className="pt-0.5"><SupplierScoreBadge rating={ratings.get(x.id)} /></div>}
                     </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                   </Link>
                   {perRestaurant && x.platformSupplierId && (
                     <div className="absolute bottom-3 right-4">
@@ -106,7 +156,8 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                   )}
                 </>
               ) };
-            })} />
+            }),
+          }))} />
         ) : (
           <div className="space-y-6" data-supplier-planning>
             <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Changez le délai, l'heure limite, le franco ou cochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>

@@ -28,6 +28,19 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
   const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${day}T12:00:00Z`));
   const q = (d: string) => `/pointeuse?e=${est?.id ?? ""}&d=${d}`;
+  type Row = NonNullable<typeof b>["rows"][number];
+  // Liste des pointages d'un salarié : la même dans le tableau (ordinateur) et dans les cartes (téléphone).
+  const events = (r: Row) => b && (<ul className="space-y-1">{r.events.map((e) => (
+                      <li key={e.id} className={`flex flex-wrap items-center gap-1.5 text-xs ${e.status === "annule" ? "text-muted line-through" : ""}`}>
+                        <span className="num font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
+                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
+                        {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
+                        {canManage && b.photos.includes(e.id) && <a href={`/pointeuse/photo/${e.id}`} target="_blank" rel="noopener" className="text-accent underline-offset-2 hover:underline">Photo</a>}
+                        {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
+                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
+                        {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
+                      </li>
+                    ))}{!r.events.length && <li className="text-xs text-muted">Aucun</li>}</ul>);
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Pointeuse" description={`${label.charAt(0).toUpperCase()}${label.slice(1)} : qui est là, les heures pointées et les écarts avec le planning. Un pointage entre minuit et 5 h compte pour la veille.`}
@@ -38,12 +51,13 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
             <Link href={q(shiftDay(day, -1))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Veille</Link>
             {day !== today && <Link href={q(today)} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Aujourd&apos;hui</Link>}
             {day < today && <Link href={q(shiftDay(day, 1))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Lendemain →</Link>}
-            <Link href={`/pointeuse/borne?e=${est.id}`} className="ml-auto inline-flex h-9 items-center rounded-[10px] bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong">Ouvrir la borne</Link>
+            <Link href={`/pointeuse/borne?e=${est.id}`} className="ml-auto inline-flex h-9 shrink-0 items-center rounded-[10px] bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong">Ouvrir la borne</Link>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card><p className="text-[13px] font-medium text-muted">Présents</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{b.present}</p></Card>
-            <Card><p className="text-[13px] font-medium text-muted">En pause</p><p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{b.onBreak}</p></Card>
-            <Card><p className="text-[13px] font-medium text-muted">Points d&apos;attention</p><p className={`num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] ${b.withIssues ? "text-warning" : "text-fg"}`}>{b.withIssues}</p></Card>
+          {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            {[["Présents", b.present, false], ["En pause", b.onBreak, false], ["À regarder", b.withIssues, b.withIssues > 0]].map(([l, v, warn]) => (
+              <Card key={String(l)} className="p-3 sm:p-6"><p className="truncate text-[12px] font-medium text-muted sm:text-[13px]">{l}</p><p className={`num mt-1 text-[22px] font-bold leading-none tracking-[-0.035em] sm:mt-2 sm:text-[28px] ${warn ? "text-warning" : "text-fg"}`}>{v}</p></Card>
+            ))}
           </div>
           {!b.rows.length ? (
             <EmptyState title="Personne n'est prévu ni n'a pointé ce jour-là"
@@ -51,7 +65,8 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
               Chaque salarié pointe sur la borne avec son code PIN personnel. Les shifts du planning apparaissent ici même sans pointage.
             </EmptyState>
           ) : (
-            <Card className="min-w-0 overflow-x-auto p-0">
+            <>
+            <Card className="hidden min-w-0 overflow-x-auto p-0 sm:block">
               <table className={tableClass}>
                 <thead><tr><th>Salarié</th><th>Prévu</th><th>Pointages</th><th>Pointé</th><th>Écart</th><th>À regarder</th></tr></thead>
                 <tbody>{b.rows.map((r) => (
@@ -61,17 +76,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                     <td className="whitespace-nowrap text-xs">{r.shifts.length ? r.shifts.map((x) => (
                       <p key={x.id}>{x.startTime} → {x.endTime}{x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""}{x.validated && <span className="text-success"> · validé</span>}</p>
                     )) : <span className="text-muted">Pas de shift</span>}</td>
-                    <td><ul className="space-y-1">{r.events.map((e) => (
-                      <li key={e.id} className={`flex flex-wrap items-center gap-1.5 text-xs ${e.status === "annule" ? "text-muted line-through" : ""}`}>
-                        <span className="num font-mono">{parisHHMM(e.at)}</span> {CLOCK_KIND_LABEL[e.kind as ClockKind]}
-                        {e.source !== "borne" && <Badge tone={e.source === "hors_ligne" ? "warning" : "neutral"} title={e.reason ?? undefined}>{CLOCK_SOURCE_LABEL[e.source]}{e.geoDistanceM !== null ? ` · à ${e.geoDistanceM} m` : ""}</Badge>}
-                        {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
-                        {canManage && b.photos.includes(e.id) && <a href={`/pointeuse/photo/${e.id}`} target="_blank" rel="noopener" className="text-accent underline-offset-2 hover:underline">Photo</a>}
-                        {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
-                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
-                        {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
-                      </li>
-                    ))}{!r.events.length && <li className="text-xs text-muted">Aucun</li>}</ul></td>
+                    <td>{events(r)}</td>
                     <td className="whitespace-nowrap">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</td>
                     <td className="whitespace-nowrap">{r.worked !== null && r.sessions.length && r.planned ? <span className={Math.abs(r.worked - r.planned) > 15 ? "font-medium text-warning" : ""}>{r.worked - r.planned >= 0 ? "+" : ""}{fmtMinutes(r.worked - r.planned)}</span> : "—"}</td>
                     <td className="text-xs">{r.issues.length ? <ul className="space-y-0.5 text-warning">{r.issues.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="text-success">RAS</span>}</td>
@@ -79,6 +84,23 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                 ))}</tbody>
               </table>
             </Card>
+            {/* Téléphone (v0.365) : une carte par salarié, sans tableau qui déborde. */}
+            <ul className="space-y-2 sm:hidden">{b.rows.map((r) => (
+              <li key={r.employee.id}><Card className="p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="truncate font-semibold">{r.employee.name}</p><p className="truncate text-xs text-muted">{r.employee.team}</p></div>
+                  <Badge tone={STATE_TONE[r.state]}>{CLOCK_STATE_LABEL[r.state]}</Badge>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                  <div className="min-w-0"><p className="text-muted">Prévu</p>{r.shifts.length ? r.shifts.map((x) => <p key={x.id} className="num">{x.startTime}–{x.endTime}</p>) : <p className="text-muted">—</p>}</div>
+                  <div><p className="text-muted">Pointé</p><p className="num font-semibold">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</p></div>
+                  <div><p className="text-muted">Écart</p><p className="num">{r.worked !== null && r.sessions.length && r.planned ? <span className={Math.abs(r.worked - r.planned) > 15 ? "font-semibold text-warning" : ""}>{r.worked - r.planned >= 0 ? "+" : ""}{fmtMinutes(r.worked - r.planned)}</span> : "—"}</p></div>
+                </div>
+                {r.events.length > 0 && <div className="mt-2 border-t border-border pt-2">{events(r)}</div>}
+                {r.issues.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-warning">{r.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
+              </Card></li>
+            ))}</ul>
+            </>
           )}
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">

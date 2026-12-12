@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { pageZoom } from "@/lib/web/page-zoom";
 
 /**
  * Cadre de signature au doigt, au stylet ou à la souris (v0.101). Le tracé est recadré, réduit et envoyé en PNG
@@ -23,8 +24,8 @@ export function SignaturePad({ name, label = "Tracez votre signature", initial =
   }, []);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const r = e.currentTarget.getBoundingClientRect(), z = pageZoom(e.currentTarget);
+    return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
   };
   const grow = (x: number, y: number) => {
     const b = bounds.current;

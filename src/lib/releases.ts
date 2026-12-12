@@ -17,12 +17,94 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.357.0",
+    version: "0.366.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : franco et délai modifiables directement",
     highlights: [
       { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
       { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
+    version: "0.365.0",
+    date: "2026-12-12",
+    title: "Applications plus simples sur téléphone",
+    highlights: [
+      { text: "Chaque application a sa propre barre en bas : Pointeuse (Aujourd'hui, Semaine, Émargement, Pointer), HACCP (Accueil, Relevés, Historique, Tâches), Planning (Planning, Équipe), Marketing (Ma carte, Affiches, Avis)." },
+      { text: "Les sections d'un module sont des pastilles qui défilent au doigt ; titres plus courts, on arrive plus vite au contenu." },
+      { text: "Pointeuse sur téléphone : les trois chiffres côte à côte et une carte par salarié au lieu d'un tableau trop large.", href: "/pointeuse" },
+      { text: "Dans les applications, le choix « Établissement + Afficher » en haut des pages disparaît : le bouton « Restaurant » du bandeau suffit." },
+    ],
+  },
+  {
+    version: "0.364.0",
+    date: "2026-12-12",
+    title: "On peut se déconnecter de chaque application",
+    highlights: [
+      { text: "Dans chaque application (HACCP, Commande, Planning, Pointeuse, Marketing), le bas du menu montre qui est connecté et un bouton « Se déconnecter » en toutes lettres." },
+      { text: "Sur iPhone, le haut de l'application ne passe plus sous l'heure et la batterie : le profil et la déconnexion restent visibles." },
+      { text: "Tablette ou téléphone appairé (HACCP, Commande, borne de pointage) : bouton « Déconnexion » en haut, avec confirmation. Pour revenir, un responsable crée un nouveau code ou QR code, ou vous vous connectez avec votre compte." },
+      { text: "Dans une application installée, la déconnexion ramène à l'écran de connexion de cette application, jamais au site public." },
+    ],
+  },
+  {
+    version: "0.363.0",
+    date: "2026-12-12",
+    title: "Photos en lot : les formats ne sont plus confondus",
+    highlights: [
+      { text: "Une dimension dans le nom de l'image (« sac-sous-vide-200x300 », « serviette-20x20 ») compte : chaque format reçoit sa propre photo au lieu d'être pris pour un doublon.", href: "/achats/mercuriales/photos" },
+    ],
+  },
+  {
+    version: "0.362.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : rangés par famille",
+    highlights: [
+      { text: "Sur la fiche fournisseur, la famille se choisit dans une liste (Boucherie, Marée, Crèmerie, Fruits et légumes, Boissons…) ; « + Nouvelle famille… » pour en créer une.", href: "/fournisseurs" },
+      { text: "« Sélectionner », cochez des fournisseurs puis « Changer de famille » : tous sont rangés d'un coup." },
+      { text: "La liste est rangée par famille, avec des pastilles pour n'en afficher qu'une. Les cartes sont plus petites et montrent téléphone, délai, franco, jours de livraison et nombre de références." },
+      { text: "Une famille mal tapée (« boucheries », « cremerie ») est ramenée à la bonne : pas de doublon." },
+    ],
+  },
+  {
+    version: "0.361.0",
+    date: "2026-12-12",
+    title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
+    highlights: [
+      { text: "Le bouton statistiques du planning ouvre maintenant un panneau en bas de l'écran : vous voyez le planning et les chiffres en même temps, jour par jour sous chaque colonne.", href: "/planning" },
+      { text: "Ajoutez, déplacez ou supprimez un shift : heures, coût, productivité et % des ventes changent aussitôt, la case modifiée clignote. Vert = objectif tenu, rouge = dépassé." },
+      { text: "Bouton « Objectifs » : masse salariale maximum (par exemple 25 % des ventes), productivité minimale et heures maximum de la semaine, à partir de la semaine affichée." },
+      { text: "Budget ou Réel : le prévu, ou les ventes de la caisse avec les heures validées ou pointées. Les ventes budgétées se tapent directement dans la case du jour." },
+    ],
+  },
+  {
+    version: "0.359.0",
+    date: "2026-12-12",
+    title: "Sur ordinateur, l'application est plus compacte",
+    highlights: [
+      { text: "Sur PC, à 100 % dans Chrome, textes, menus et cartes sont un peu plus petits : on voit plus de chaque module sans faire défiler." },
+      { text: "La taille s'adapte à l'écran : 85 % sur un portable, 87,5 % sur un écran moyen, 90 % sur un grand écran." },
+      { text: "Téléphones, tablettes et site public ne changent pas." },
+    ],
+  },
+  {
+    version: "0.358.0",
+    date: "2026-12-12",
+    title: "Photos en lot : vous choisissez, et jamais de doublon",
+    highlights: [
+      { text: "Dans l'aperçu, chaque image a ses boutons : « Changer » (tapez le nom du produit), « Déposer quand même » sur un produit qui a déjà votre photo, « Ne pas poser » et « Annuler ».", href: "/achats/mercuriales/photos" },
+      { text: "Aucun doublon : une même image en double dans le lot, ou déjà sur le produit, n'est pas posée ; un produit ne reçoit jamais deux images." },
+      { text: "Le bouton « Photos en lot » est aussi sur la page Comparatif fournisseurs.", href: "/achats/comparatif" },
+    ],
+  },
+  {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Mercuriales : la fiche produit complète en un clic",
+    highlights: [
+      { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
+      { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
+      { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
     ],
   },
   {

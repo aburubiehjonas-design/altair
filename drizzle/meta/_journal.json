@@ -1373,6 +1373,13 @@
       "when": 1797091739140,
       "tag": "0195_categories_restaurant",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797093325615,
+      "tag": "0196_objectifs_planning",
+      "breakpoints": true
     }
   ]
 }

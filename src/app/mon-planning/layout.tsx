@@ -9,6 +9,7 @@ import { otherToolsHref } from "@/lib/team/my-space";
 import { mySignatures } from "@/lib/services/signatures";
 import { logoutAction } from "../login/actions";
 import { MyAppTabs } from "./tabs";
+import { InstalledAppField } from "@/components/shell/installed-app-field";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -25,6 +26,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const other = ctx ? otherToolsHref(ctx) : null;
   const logout = (
     <form action={logoutAction}>
+      <InstalledAppField />
       <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
         <LogOut className="h-4 w-4" aria-hidden /><span>Déconnexion</span>
       </button>
@@ -41,7 +43,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       </aside>
       <div className="min-w-0 flex-1">
         {/* Téléphone : bandeau en haut, onglets en bas. */}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <AltairMark className="h-7 w-7" title="ALTAIR" />
           <span className="font-display text-[15px] font-bold tracking-[-0.01em] text-fg">Mon espace</span>
           <div className="ml-auto">{logout}</div>

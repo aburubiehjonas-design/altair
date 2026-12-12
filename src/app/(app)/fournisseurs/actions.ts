@@ -7,7 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue, type CataloguePreview, type CatalogueImportResult } from "@/lib/services/supplier-import";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
-import { PurchaseError, setSupplierDeliveryDay, setSupplierPlanningTerms } from "@/lib/services/purchases";
+import { PurchaseError, setSupplierDeliveryDay, setSupplierPlanningTerms, setSuppliersFamily } from "@/lib/services/purchases";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
 import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
@@ -168,9 +168,25 @@ export async function deleteSuppliersAction(ids: string[], expectedPrices: numbe
   } catch (e) { return { ok: false, error: deletionError(e, "suppression") }; }
 }
 
+export type FamilyChangeState = { ok: true; updated: number; family: string | null } | { ok: false; error: string };
+
+/** « Changer de famille » sur les fournisseurs cochés (v0.362). Famille vide = retirer la famille. */
+export async function setSuppliersFamilyAction(ids: string[], family: string): Promise<FamilyChangeState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    const r = await setSuppliersFamily(s.ctx, (ids ?? []).map(String), String(family ?? ""));
+    revalidatePath("/fournisseurs", "layout");
+    return { ok: true, ...r };
+  } catch (e) {
+    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    console.error("[fournisseurs] famille", e);
+    return { ok: false, error: "Changement de famille impossible pour le moment." };
+  }
+}
+
 export type PlanningTermsState = { ok: true; minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null } | { ok: false; error: string };
 
-/** Planning (v0.357) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
+/** Planning (v0.366) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
 export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff", value: string): Promise<PlanningTermsState> {
   const s = await requirePage("purchases.manage");
   if (!["minOrderHt", "leadTimeDays", "orderCutoff"].includes(field)) return { ok: false, error: "Champ inconnu." };

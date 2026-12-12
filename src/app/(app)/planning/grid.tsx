@@ -12,8 +12,9 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Copy, MoveRight, Plus, Trash2, X } from "lucide-react";
+import { Copy, MoveRight, Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
   dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, type DndResult,
@@ -118,10 +119,12 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
     const place = () => {
       const r = anchor.getBoundingClientRect(), el = ref.current;
       const w = el?.offsetWidth ?? 300, h = el?.offsetHeight ?? 260;
+      // Calcul à l'échelle de l'écran, puis retour en pixels CSS (zoom de l'application sur ordinateur).
+      const z = pageZoom(el), vw = w * z, vh = h * z;
       let left = r.left, top = r.bottom + 6;
-      if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
-      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-      setPos({ top, left });
+      if (left + vw > window.innerWidth - 8) left = Math.max(8, r.right - vw);
+      if (top + vh > window.innerHeight - 8) top = Math.max(8, r.top - vh - 6);
+      setPos({ top: top / z, left: left / z });
     };
     place();
     window.addEventListener("resize", place);
@@ -576,7 +579,7 @@ function useEdgeResize(shift: ShiftView) {
   const [active, setActive] = useState(false);
   const swallow = useRef(false);
   const compute = (d: NonNullable<typeof drag.current>, clientX: number) => {
-    const steps = Math.round((clientX - d.x) / PX_PER_STEP), delta = steps * 15;
+    const steps = Math.round((clientX - d.x) / pageZoom() / PX_PER_STEP), delta = steps * 15;
     let s = d.s, e = d.e;
     if (d.side === "start") s = Math.max(Math.min(d.s + delta, d.e - 15), d.e - 1440 + 15, 0);
     else e = Math.min(Math.max(d.e + delta, d.s + 15), d.s + 1440 - 15);
@@ -771,38 +774,6 @@ export function EstablishmentSelect({ options, value, hrefFor }: { options: { id
       className="h-9 max-w-[220px] rounded-[10px] border border-border bg-surface px-2 text-[13px] font-medium text-fg focus:border-accent focus:outline-none">
       {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
-  );
-}
-
-/** Icône « statistiques » : ouvre le volet heures, coûts et productivité par-dessus la grille, sans quitter la page. */
-export function StatsDrawer({ children, title }: { children: ReactNode; title: string }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [open]);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Heures, coûts et productivité" title="Heures, coûts et productivité" data-stats-toggle
-        className={cn("grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
-        <BarChart3 className="h-4 w-4" />
-      </button>
-      {open && createPortal(
-        <div className="fixed inset-0 z-40" data-stats-drawer>
-          <button type="button" aria-label="Fermer" className="absolute inset-0 bg-fg/10" onClick={() => setOpen(false)} />
-          <aside role="dialog" aria-label={title} onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]")) setOpen(false); }} className="absolute inset-x-0 top-0 max-h-[85vh] overflow-y-auto border-b border-border bg-canvas p-4 shadow-pop sm:inset-x-6 sm:top-4 sm:rounded-[16px] sm:border">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Fermer" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
-            </div>
-            {children}
-          </aside>
-        </div>,
-        document.body,
-      )}
-    </>
   );
 }
 

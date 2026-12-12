@@ -7,8 +7,8 @@ import { weekSignatures } from "@/lib/services/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/hour-bank";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, planningFavoriteAbsences, prefillWeeklyRest, weekPerformance } from "@/lib/services/planning";
 import { leaveBalancesFor } from "@/lib/services/leave";
-import { planningCostStrip } from "@/lib/services/planning-strip";
-import { CostStrip } from "@/components/planning/cost-strip";
+import { planningCostStrip, planningRealStrip } from "@/lib/services/planning-strip";
+import { PlanningStatsDock, StatsDockToggle } from "@/components/planning/stats-dock";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, templateHours, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -18,7 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButton, ValidateDayButton, ValidationForm, WeekActions, DuplicateWeekButton, DayNoteForm } from "./editors";
 import { DraggableAbsence, DraggableTemplate, TimelineBar } from "./dnd";
-import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard, StatsDrawer } from "./grid";
+import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard } from "./grid";
 import { ValidatedMark } from "./validated-mark";
 
 export const metadata: Metadata = { title: "Planning" };
@@ -65,7 +65,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
   const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday), planningFavoriteAbsences(s.ctx, est.id)]);
-  const [hourBank, sigs] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday)]);
+  const [hourBank, sigs, realStrip] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday), planningRealStrip(s.ctx, est.id, monday, { today, clocked })]);
   // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
   const unsigned = [...sigs.entries()].filter(([, v]) => v.status === "envoye" || v.status === "a_resigner").map(([id]) => id);
   const w = perf.week;
@@ -196,16 +196,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {vue === "semaine" && <SelectionBar />}
-          <StatsDrawer title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`}>
-            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
-              {statusBadge}
-              <span><span className="text-muted">Heures planifiées </span><span className="num font-medium">{fmtHours(w.plannedMinutes)}</span></span>
-              <span title="Heures planifiées × taux horaire brut du contrat, hors charges, primes et majorations"><span className="text-muted">Coût brut estimé </span>
-                <span className="num font-medium">{w.cost ? formatEUR(Money.of(w.cost.toFixed(2))) : w.costPartial ? `${formatEUR(Money.of(w.costPartial.toFixed(2)))} (incomplet)` : "Donnée manquante"}</span></span>
-              <Link href={`${base}&semaine=${monday}&vue=heures`} className="ml-auto text-accent hover:underline">Heures et budget par salarié</Link>
-            </div>
-            <CostStrip strip={strip} establishmentId={est.id} canManage={canManage} />
-          </StatsDrawer>
+          <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />
           <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print
             className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" /></a>
           <MoreMenu>
@@ -324,6 +315,11 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       ) : (
         <HoursView />
       )}
+
+      <PlanningStatsDock title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} weekNumber={isoWeekNumber(monday)} establishmentId={est.id} monday={monday} today={today} canManage={canManage}
+        budget={strip} real={realStrip} dayInputs={strip.dayInputs} detailHref={`${base}&semaine=${monday}&vue=heures`}
+        objectives={{ maxCostPct: strip.maxCostPct, minProductivity: strip.minProductivity, maxWeeklyHours: strip.maxWeeklyHours }}
+        realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`} />
 
       {w.alerts.length > 0 && (
         <section id="alertes" className="mt-5 rounded-[14px] border border-border bg-surface p-4">
