@@ -76,12 +76,12 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
               <tbody>
                 {cmp.rows.map((r) => (
                   <tr key={r.offer.offer.id}>
-                    <td>{r.offer.supplierName}{r.offer.offer.label && <p className="text-xs text-muted">{r.offer.offer.label}</p>}</td>
+                    <td>{r.offer.supplierName}{r.offer.excluded && <Badge tone="neutral" className="ml-1" title="Non commandable : ne compte pas comme meilleure offre">{r.offer.excluded}</Badge>}{r.offer.offer.label && <p className="text-xs text-muted">{r.offer.offer.label}</p>}</td>
                     <td className="text-xs">{r.offer.offer.supplierRef ?? "—"}</td>
                     <td className="num text-right">{formatUnitPrice(r.offer.offer.priceHt)}</td>
                     <td className="num text-right">{formatQuantity(r.offer.offer.contentQuantity)} {r.offer.offer.contentUnit}</td>
                     <td className="num text-right">{r.normalized ? <>{formatUnitPrice(r.normalized)} {r.best && <Badge tone="success">meilleure offre</Badge>}</> : <span className="text-xs text-warning" title={r.reason ?? undefined}>Donnée manquante ({r.reason})</span>}</td>
-                    <td className="num text-right">{r.gapPct === null ? "—" : r.gapPct.isZero() ? "0 %" : `+${r.gapPct.toString().replace(".", ",")} %`}</td>
+                    <td className="num text-right">{r.gapPct === null ? "—" : r.gapPct.isZero() ? "0 %" : `${r.gapPct.gt(0) ? "+" : ""}${r.gapPct.toString().replace(".", ",")} %`}</td>
                     <td className="num text-xs">{r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}
                       {(history.get(r.offer.offer.id)?.length ?? 0) > 1 && (
                         <details className="mt-1" data-offer-history>

@@ -17,6 +17,8 @@ describe("familles de fournisseurs (v0.362)", () => {
     expect(resolveSupplierFamily("cremerie", o)).toBe("Crèmerie");
     expect(resolveSupplierFamily("Boucheries", o)).toBe("Boucherie");
     expect(resolveSupplierFamily("truffes", o)).toBe("Truffes");
+    expect(resolveSupplierFamily("poissons", o)).toBe("Poissons");
+    expect(resolveSupplierFamily("Poissons", o.filter((f) => f !== "Poissons"))).toBe("Poissons");
     expect(resolveSupplierFamily("  ", o)).toBeNull();
   });
 

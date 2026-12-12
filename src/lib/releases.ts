@@ -28,6 +28,67 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.374.0",
+    date: "2026-12-12",
+    title: "Actualités Google : textes plus riches, sans nom de fichier",
+    highlights: [
+      { text: "Les actualités Google automatiques n'affichent plus jamais le nom d'un fichier photo (« Unnamed (1) », « IMG_… ») : une photo sans titre part avec un texte général.", href: "/reputation/photos" },
+      { text: "Textes plus complets : nom de l'établissement bien écrit, quartier (ex. « votre brasserie à Paris 11e »), émojis adaptés aux plats et mots-dièse tirés de vos recherches Google." },
+      { text: "Donnez un titre à une photo (ex. « Spaghetti à la tomate ») dans Mes photos pour un texte sur mesure avec le bon émoji." },
+    ],
+  },
+  {
+    version: "0.373.0",
+    date: "2026-12-12",
+    title: "Mes modules plus clair",
+    highlights: [
+      { text: "Accueil « Mes modules » : les quatre modules côte à côte sur ordinateur, chacun avec un filet et une pastille à sa couleur, ses écrans en liste et un bouton « Ouvrir » en bas.", href: "/" },
+      { text: "Modules de votre compte : une tuile par module, cochée « Affiché » ou « Masqué », avec le bouton « Enregistrer les modules » à droite." },
+    ],
+  },
+  {
+    version: "0.372.0",
+    date: "2026-12-12",
+    title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
+    highlights: [
+      { text: "Sur ordinateur, le bouton du bas de la colonne de gauche est retiré : la déconnexion reste en haut à droite. Sur téléphone et tablette, il reste en bas du menu de chaque application." },
+    ],
+  },
+  {
+    version: "0.371.0",
+    date: "2026-12-12",
+    title: "Familles : Poissons reste Poissons",
+    highlights: [
+      { text: "Une famille « Poissons » n'est plus changée toute seule en « Boissons ». « Poissons » est aussi dans la liste des familles proposées.", href: "/fournisseurs" },
+      { text: "Si un fournisseur a été rangé par erreur dans « Boissons », cochez-le dans Fournisseurs puis « Changer de famille »." },
+    ],
+  },
+  {
+    version: "0.370.0",
+    date: "2026-12-12",
+    title: "Comparatif fournisseurs plus clair et plus juste",
+    highlights: [
+      { text: "Achats › Comparatif fournisseurs : 4 chiffres clés en haut (produits comparables, part achetée au meilleur prix, économies possibles sur 12 mois, mercuriales à mettre à jour).", href: "/achats/comparatif" },
+      { text: "Vue « Par fournisseur » : références, nombre de produits où il est le moins cher, écart moyen, frais de livraison, franco, jours de livraison, heure limite, date de la mercuriale (orange après 30 jours) et économies possibles.", href: "/achats/comparatif" },
+      { text: "Vue « Par produit » : meilleur prix, 2e offre, ce que vous payez, écart et économie, avec recherche et famille.", href: "/achats/comparatif?vue=produits" },
+      { text: "Avec plusieurs établissements, choisissez celui à comparer : prix payés et quantités sont ceux de cet établissement." },
+    ],
+    fixes: [
+      "Un produit n'est plus comparé quand ses deux références viennent du même fournisseur.",
+      "Une offre masquée ou un fournisseur archivé ne sont plus présentés comme « meilleure offre ».",
+      "Une bouteille ou une pièce dont la contenance est connue est comparée au litre ou au kg : une offre en litres et une offre à la bouteille deviennent comparables.",
+    ],
+  },
+  {
+    version: "0.369.0",
+    date: "2026-12-12",
+    title: "Planning fournisseurs : franco et délai modifiables directement",
+    highlights: [
+      { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
+      { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
     version: "0.368.0",
     date: "2026-12-12",
     title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",

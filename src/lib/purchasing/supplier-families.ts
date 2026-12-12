@@ -7,7 +7,7 @@
 import { resolveFamily, similarFamily } from "./families";
 
 export const SUPPLIER_FAMILY_PRESETS = [
-  "Boucherie", "Volaille", "Charcuterie", "Marée", "Fruits et légumes", "Crèmerie", "Fromagerie", "Boulangerie",
+  "Boucherie", "Volaille", "Charcuterie", "Poissons", "Marée", "Fruits et légumes", "Crèmerie", "Fromagerie", "Boulangerie",
   "Épicerie", "Surgelés", "Boissons", "Vins et champagnes", "Spiritueux", "Bières", "Café et thé",
   "Hygiène et entretien", "Emballages", "Matériel", "Divers",
 ] as const;
