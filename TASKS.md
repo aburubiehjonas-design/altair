@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Applications POINTEUSE, COMMANDE et HACCP : « Appairer avec un QR code ou un code » sur l'écran de connexion, lecteur de QR code dans l'application, code d'un autre module refusé ; PLANNING et MARKETING restent sur le compte (v0.344).
+- [x] Applications POINTEUSE, COMMANDE et HACCP : « Appairer avec un QR code ou un code » sur l'écran de connexion, lecteur de QR code dans l'application, code d'un autre module refusé ; PLANNING et MARKETING restent sur le compte (v0.345).
 - [x] Admin ALTAIR : groupes d'établissements (plusieurs comptes clients), gérants du groupe avec un seul identifiant, transfert d'un salarié dans le groupe (v0.343). Reste possible : tableau de bord consolidé de tout le groupe en une page (aujourd'hui, restaurant par restaurant).
 - [ ] Nouvelle adresse altair.paris (v0.342) : DNS OVH (porteur), `deploy/add-domain.sh` sur le serveur, mise en ligne, adresses de retour Google/Canva, Search Console (porteur), applications des stores sur altair.paris à leur prochaine mise à jour.
 - [x] Accès salarié : modules exacts à cocher (HACCP, Mon planning, Pointeuse, Commande, Marketing, RH et planning), applis et e-mails qui suivent (v0.337).

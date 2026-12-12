@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.344.0",
+    version: "0.345.0",
     date: "2026-12-12",
     title: "Applications POINTEUSE, COMMANDE et HACCP : appairer avec un QR code",
     highlights: [
@@ -27,6 +27,14 @@ export const RELEASES = [
       { text: "ALTAIR - PLANNING et ALTAIR - MARKETING restent sur le compte de chaque salarié (son espace complet et son planning, et le Marketing seulement si ce module est coché sur sa fiche)." },
     ],
     fixes: ["Les photos des produits et des plats s'affichent dans les applications des stores."],
+  },
+  {
+    version: "0.344.0",
+    date: "2026-12-12",
+    title: "Planning : déplacer à gauche, dupliquer à droite",
+    highlights: [
+      { text: "Quand vous glissez un shift ou une absence sur le planning, la case visée se coupe en deux : lâchez sur la moitié gauche pour le déplacer, sur la moitié droite pour le dupliquer. Plus de petite fenêtre à choisir.", href: "/planning" },
+    ],
   },
   {
     version: "0.343.0",

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.344.0] — 12/12/2026 — Applications des stores : appairer par QR code ou code (POINTEUSE, COMMANDE, HACCP)
+## [0.345.0] — 12/12/2026 — Applications des stores : appairer par QR code ou code (POINTEUSE, COMMANDE, HACCP)
 
 ### Ajouté (Jonas, 12/12/2026 : « avoir l'option de lier avec le QR code ou code appairage aussi non ? pour pointeuse, commande, haccp ? sauf planning […] et marketing avec le compte »)
 - `storeAppPairingMode` (`src/lib/pwa/store-apps.ts`) : pointeuse → `pointeuse`, haccp → `haccp`, commande → `achats` ; planning et marketing → null (compte seulement).
@@ -12,6 +12,12 @@
 ### Corrigé
 - Les photos `/produits/photo/…` et `/media/…` étaient renvoyées vers `/hors-application` dans les applications des stores (images cassées dans COMMANDE) : ajoutées aux pages communes.
 - Tests : `tests/unit/store-apps.test.ts`, `tests/integration/tablets.test.ts`. Pas de migration. Dépendance ajoutée : `jsqr` 1.4.0 (Apache-2.0).
+## [0.344.0] — 12/12/2026 — Planning : déplacer à gauche, dupliquer à droite
+
+### Modifié (Jonas, 12/12/2026 : « soit à gauche c'est déplacer, soit à droite dupliquer sans avoir le pop-up » ; « couper en deux la case avec les deux options quand je glisse »)
+- `src/app/(app)/planning/grid.tsx` : pendant le glisser d'un shift ou d'une absence, la case visée affiche deux moitiés (« Déplacer » à gauche, « Dupliquer » à droite), la moitié sous le doigt ou la souris est colorée ; au dépôt l'action suit la moitié. Le choix « Déplacer / Dupliquer » au dépôt (`DropChoice`, v0.220) est retiré. Alt / Ctrl / Cmd duplique toujours, quelle que soit la moitié. Sur sa propre case, rien ne s'affiche. Horaires types et absences favorites gardent le simple contour (ils créent toujours).
+- Test e2e : les dépôts visent la moitié gauche.
+- Pas de migration.
 
 ## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
 
