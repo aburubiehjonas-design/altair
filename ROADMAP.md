@@ -1,6 +1,7 @@
 # Feuille de route
 
-**12/12/2026 (v0.369)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.
+**12/12/2026 (v0.367)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.
+**12/12/2026 (v0.366)** : Achats, ajouter une catégorie de produits ou en supprimer une en déplaçant ses produits vers la catégorie choisie.
 **12/12/2026 (v0.365)** : applications sur téléphone plus simples (barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes).
 **12/12/2026 (v0.364)** : applications de chaque module, « Se déconnecter » visible partout (bandeau sous l'encoche de l'iPhone, bas du menu) et « Déconnexion » des tablettes et téléphones appairés, avec confirmation.
 **12/12/2026 (v0.362)** : Fournisseurs, familles prédéfinies (ou nouvelle famille), changement de famille en lot, liste compacte rangée par famille.

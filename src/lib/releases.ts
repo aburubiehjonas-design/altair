@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.369.0",
+    version: "0.367.0",
     date: "2026-12-12",
     title: "Comparatif fournisseurs plus clair et plus juste",
     highlights: [
@@ -30,6 +30,16 @@ export const RELEASES = [
       "Un produit n'est plus comparé quand ses deux références viennent du même fournisseur.",
       "Une offre masquée ou un fournisseur archivé ne sont plus présentés comme « meilleure offre ».",
       "Une bouteille ou une pièce dont la contenance est connue est comparée au litre ou au kg : une offre en litres et une offre à la bouteille deviennent comparables.",
+    ],
+  },
+  {
+    version: "0.366.0",
+    date: "2026-12-12",
+    title: "Ajouter et supprimer des catégories",
+    highlights: [
+      { text: "Mercuriales › Catégories : un champ « Nouvelle catégorie » et le bouton « Ajouter » créent une catégorie, à remplir ensuite depuis la fiche d'un produit.", href: "/achats/mercuriales/categories" },
+      { text: "La corbeille d'une catégorie la supprime : vous choisissez d'abord la catégorie qui reçoit ses produits (ou « Autres ») ; aucun produit n'est perdu." },
+      { text: "Le changement se voit tout de suite dans Commander et Mercuriales." },
     ],
   },
   {

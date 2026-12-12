@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.369).
+- [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.367).
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
 - [x] Applications, lot 2 : barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes (v0.365). Reste possible : autres tableaux larges en cartes, page par page (Semaine de la pointeuse, Émargement, Équipe).
 - [x] Photos en lot : deux formats du même article (dimensions dans le nom) ne sont plus pris pour des doublons (v0.363).
@@ -139,6 +139,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (12/12/2026, v0.366 « Ajouter et supprimer des catégories »)
+- [x] Mercuriales › Catégories : ajouter une catégorie (vide), supprimer une catégorie en choisissant où vont ses produits (aucun perdu).
 
 ## Terminé (12/12/2026, v0.356 « Catégories de produits par restaurant »)
 - [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.

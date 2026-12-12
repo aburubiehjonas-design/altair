@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.369.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
+## [0.367.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
 
 ### Corrigé (audit du 12/12/2026, Jonas : « améliorer la page pour avoir un meilleur visuel et surtout des bonnes infos et détails », maquette validée « parfait »)
 - `offersOverview` : un produit n'entre au comparatif qu'avec au moins deux fournisseurs actifs distincts (offres non masquées) ; avant, deux références d'un même fournisseur suffisaient.
@@ -12,6 +12,14 @@
 - `/achats/comparatif` refait d'après la maquette : chiffres clés, onglets « Par fournisseur » / « Par produit » (pagination 50, recherche, famille), sélecteur d'établissement.
 - `supplierComparison` (service) et `supplierPriceStats` (calcul pur) : par fournisseur, références actives, produits en concurrence, produits au meilleur prix, écart moyen (moyenne simple en %), frais de livraison, franco (`min_order_ht`), jours de livraison, heure limite, date du dernier prix (orange au-delà de `MERCURIALE_STALE_DAYS` = 30), économies des produits achetés chez lui en dernier. Total des économies en `Figure` estimée. Achat lu dans Pennylane (sans fournisseur relié) : compté dans le total, pas dans une ligne fournisseur.
 - Tests : `tests/unit/supplier-offers.test.ts`, `tests/integration/supplier-offers.test.ts`. Pas de migration.
+
+## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)
+- Mercuriales › Catégories : champ « Nouvelle catégorie » + « Ajouter » (`createFamily`) : la catégorie existe par sa seule ligne `purchase_families`, placée après les catégories rangées (avant « Autres ») ; doublon (même clé, casse, accents, pluriel) ou nom « Autres » refusés.
+- Corbeille par catégorie (`deleteFamily`) : on choisit la catégorie qui reçoit ses produits (une autre, ou « Autres » = sans catégorie) ; tous ses produits, archivés compris, y passent dans une transaction, puis son réglage (ordre, icône, image) est effacé. Catégorie vide : suppression directe. Journal `purchase_family.create` / `purchase_family.delete`.
+- Une catégorie vide apparaît dans l'écran Catégories (0 produit) et dans le choix de famille des fiches produit (`productVocabulary`, `orgFamily`) ; elle s'affiche dans Commander et Mercuriales dès qu'un produit y est rangé. Renommer, icône, image et ordre fonctionnent aussi sur une catégorie vide.
+- Test : `tests/integration/purchase-families.test.ts`. Pas de migration.
 
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 
