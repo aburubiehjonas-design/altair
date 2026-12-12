@@ -492,9 +492,14 @@ export async function pendingGooglePostCount(ctx: AccessContext, establishmentId
 type Settings = typeof S.$inferSelect;
 
 async function estInfo(organizationId: string, establishmentId: string, now: Date, dbx: DB): Promise<EstablishmentInfo> {
-  const [e] = await dbx.select({ name: schema.establishments.name, city: schema.establishments.city }).from(schema.establishments)
-    .where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId)));
-  return { name: e?.name ?? "notre établissement", city: e?.city ?? null, today: parisDay(now) };
+  const E = schema.establishments;
+  const [e] = await dbx.select({ name: E.name, city: E.city, postalCode: E.postalCode, style: E.restaurantStyle }).from(E)
+    .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId)));
+  // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
+  const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(() => null);
+  const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
+  const keywords = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
+  return { name: e?.name ?? "notre établissement", city: e?.city ?? null, postalCode: e?.postalCode ?? null, style: e?.style ?? null, keywords, today: parisDay(now) };
 }
 
 /** Contexte d'une personne encore active, avec les droits sur les avis de l'établissement. */
@@ -556,11 +561,10 @@ async function gatherFacts(ctx: AccessContext, st: Settings, slotDay: string, no
     }
   }
   if (st.srcPhotos) {
-    // Une photo jamais encore publiée sur Google et qui porte un vrai titre devient le sujet de l'actualité.
+    // Une photo jamais encore publiée sur Google : son vrai titre devient le sujet ; sans vrai titre (nom de fichier), texte général.
     for (const ph of await photoQueue(org, est, dbx, { unusedOnly: true, limit: 40 })) {
-      const title = photoSubject(ph.title);
-      // Photo illisible ou trop petite pour Google : ni sujet ni image.
-      if (title && await photoImage(org, ph.id, dbx)) { out.push({ source: "photo", key: ph.id, title, mediaId: ph.id }); break; }
+      // Photo illisible ou trop petite pour Google : ignorée.
+      if (await photoImage(org, ph.id, dbx)) { out.push({ source: "photo", key: ph.id, title: photoSubject(ph.title), mediaId: ph.id }); break; }
     }
   }
   return out;

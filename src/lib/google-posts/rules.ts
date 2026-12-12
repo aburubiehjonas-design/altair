@@ -127,9 +127,13 @@ export type PostFacts =
   | { source: "meilleures_ventes"; key: string; items: string[] }
   | { source: "saison"; key: string; moment: SeasonalMoment }
   | { source: "avis"; key: string; rating: number; excerpt: string }
-  | { source: "photo"; key: string; title: string; mediaId: string };
+  | { source: "photo"; key: string; title: string | null; mediaId: string };
 
-export interface EstablishmentInfo { name: string; city: string | null; today: string }
+export interface EstablishmentInfo {
+  name: string; city: string | null; today: string;
+  /** Code postal (arrondissement), style choisi dans Affichage, recherches Google qui ont fait apparaître la fiche (v0.374). */
+  postalCode?: string | null; style?: string | null; keywords?: string[];
+}
 export interface GeneratedDraft { topicType: LocalPostTopic; summary: string; rationale: string }
 
 const list = (a: string[]) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}`);
@@ -145,48 +149,164 @@ export function factLines(f: PostFacts, e: EstablishmentInfo): string[] {
     case "meilleures_ventes": return [`Plats les plus vendus ces 4 dernières semaines : ${list(f.items)}`];
     case "saison": return [`Moment de l'année : ${f.moment.label} (${frLongDay(f.moment.day, e.today)})`, f.moment.hint];
     case "avis": return [`Avis client ${f.rating} étoiles (extrait anonyme) : « ${f.excerpt} »`];
-    case "photo": return [`Photo de l'établissement (jamais publiée sur Google) : ${f.title}`];
+    case "photo": return [f.title ? `Photo de l'établissement (jamais publiée sur Google) : ${f.title}` : "Photo de l'établissement (jamais publiée sur Google), sans titre"];
   }
 }
 
-/** Brouillon par modèle (sans IA) : déterministe, 1 500 caractères au plus, jamais de nom de client. */
+/* ──────────────── Texte : nom, lieu, mots-clés, émojis (v0.374) ──────────────── */
+
+const LOWER_WORDS = new Set(["le", "la", "les", "de", "du", "des", "et", "à", "au", "aux", "en", "sur", "sous", "chez", "par", "pour", "un", "une"]);
+/**
+ * Nom affiché : une raison sociale en capitales (« LE SOLEIL D'OR ») devient « Le Soleil d'Or » ; un nom déjà écrit avec des
+ * minuscules est gardé tel quel.
+ */
+export function displayName(name: string): string {
+  const n = name.replace(/\s+/g, " ").trim();
+  if (!n || /\p{Ll}/u.test(n) || !/\p{Lu}.*\p{Lu}/u.test(n)) return n;
+  let first = true;
+  return n.toLowerCase().replace(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu, (w) => {
+    const isFirst = first; first = false;
+    const ap = w.match(/^([dlj])(['’])(.+)$/u);
+    if (ap) return `${isFirst ? ap[1]!.toUpperCase() : ap[1]}${ap[2]}${ap[3]!.replace(/^./u, (c) => c.toUpperCase())}`;
+    if (!isFirst && LOWER_WORDS.has(w)) return w;
+    return w.replace(/^./u, (c) => c.toUpperCase());
+  });
+}
+
+/** Ville et arrondissement : « Paris 11e », « Lyon 3e », « Marseille 8e » d'après le code postal ; sinon la ville seule. */
+export function placeName(city: string | null | undefined, postalCode: string | null | undefined): string | null {
+  const c = city ? displayName(city) : null;
+  const pc = (postalCode ?? "").trim();
+  const arr = (n: number) => (n === 1 ? "1er" : `${n}e`);
+  let m = pc.match(/^750(\d{2})$/) ?? pc.match(/^75116$/);
+  if (m && (!c || /^paris\b/i.test(c))) { const n = pc === "75116" ? 16 : Number(m[1]); if (n >= 1 && n <= 20) return `Paris ${arr(n)}`; }
+  m = pc.match(/^6900(\d)$/);
+  if (m && (!c || /^lyon\b/i.test(c)) && Number(m[1]) >= 1) return `Lyon ${arr(Number(m[1]))}`;
+  m = pc.match(/^130(\d{2})$/);
+  if (m && (!c || /^marseille\b/i.test(c)) && Number(m[1]) >= 1 && Number(m[1]) <= 16) return `Marseille ${arr(Number(m[1]))}`;
+  return c;
+}
+
+/** Genre d'établissement en toutes lettres (style choisi dans Affichage) ; « restaurant » par défaut. */
+const STYLE_WORDS: Record<string, { word: string; fem: boolean }> = {
+  gastronomique: { word: "restaurant gastronomique", fem: false }, bistronomique: { word: "restaurant bistronomique", fem: false },
+  brasserie: { word: "brasserie", fem: true }, bistrot: { word: "bistrot", fem: false }, cafe_bar: { word: "café-bar", fem: false },
+  pizzeria: { word: "pizzeria", fem: true }, fast_food: { word: "restaurant rapide", fem: false }, salon_de_the: { word: "salon de thé", fem: false },
+};
+const kindOf = (style: string | null | undefined) => STYLE_WORDS[style ?? ""] ?? { word: "restaurant", fem: false };
+
+/** Mots-clés de recherche Google utilisables (ceux qui ont fait apparaître la fiche) : 3 au plus, sans doublon ni nom de l'établissement. */
+export function cleanKeywords(raw: readonly string[] | null | undefined, name: string): string[] {
+  const out: string[] = [], seen = new Set<string>();
+  const nameKey = name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "");
+  for (const k of raw ?? []) {
+    const t = k.replace(/\s+/g, " ").trim().toLowerCase();
+    const key = t.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "");
+    if (t.length < 4 || t.length > 40 || !/\p{L}{3,}/u.test(t) || seen.has(key) || (nameKey && (key.includes(nameKey) || nameKey.includes(key)))) continue;
+    seen.add(key); out.push(t);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** Émoji qui correspond à un plat ou à un mot (premier trouvé) ; null si rien ne correspond. */
+const FOOD_EMOJIS: [RegExp, string][] = [
+  [/pizza/, "🍕"], [/burger|hamburger/, "🍔"], [/p[aâ]tes|spaghetti|tagliatelle|linguine|penne|lasagne|ravioli|carbonara|bolognaise|pasta/, "🍝"],
+  [/sushi|maki|sashimi/, "🍣"], [/salade/, "🥗"], [/soupe|velout[eé]|potage|bouillon/, "🍲"], [/poulet|volaille/, "🍗"],
+  [/steak|b[oœ]uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"], [/frites/, "🍟"], [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
+  [/crevette|gambas|homard|langouste/, "🦐"], [/hu[iî]tre|moule|fruits de mer/, "🦪"], [/fromage|burrata|camembert|raclette|fondue/, "🧀"],
+  [/cr[eê]pe|galette|pancake/, "🥞"], [/croissant|viennoiserie|brunch|petit[- ]d[eé]j/, "🥐"], [/glace|sorbet/, "🍨"], [/chocolat|fondant|brownie/, "🍫"],
+  [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"], [/caf[eé]|cappuccino|espresso/, "☕"],
+  [/th[eé]\b|tea time/, "🫖"], [/vin|beaujolais|champagne|ap[eé]ro/, "🍷"], [/bi[eè]re|pression/, "🍺"], [/cocktail|mojito|spritz/, "🍸"],
+  [/œuf|oeuf|omelette/, "🍳"], [/l[eé]gume|v[eé]g[eé]/, "🥦"], [/sandwich|croque/, "🥪"],
+];
+export function foodEmoji(text: string): string | null {
+  const t = ` ${text.toLowerCase()} `;
+  for (const [re, e] of FOOD_EMOJIS) if (re.test(t)) return e;
+  return null;
+}
+const MOMENT_EMOJIS: Record<string, string> = {
+  epiphanie: "👑", chandeleur: "🥞", "saint-valentin": "❤️", paques: "🐣", "fete-des-meres": "💐", "fete-des-peres": "👔", "fete-musique": "🎶",
+  ete: "☀️", rentree: "🍂", beaujolais: "🍷", fetes: "🎄", "nouvel-an": "🥂",
+};
+
+/** Variante stable pour une même actualité (même texte à chaque génération), différente d'une actualité à l'autre. */
+function variant<T>(key: string, options: readonly T[]): T {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return options[h % options.length]!;
+}
+
+/** Mots-dièse de fin : genre d'établissement + lieu, puis les recherches Google. Jamais de caractère interdit. */
+function hashtags(e: EstablishmentInfo, kw: string[]): string {
+  const tag = (s: string) => s.normalize("NFC").replace(/['’]/g, " ").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/^./u, (c) => c.toUpperCase())).join("");
+  const place = placeName(e.city, e.postalCode);
+  const kind = kindOf(e.style).word;
+  if (!place && !kw.length) return "";
+  const tags = [place ? `${kind} ${place}` : kind, ...(place ? [place] : []), ...kw.slice(0, 3)].map(tag).filter((t) => t.length >= 3 && t.length <= 40);
+  return [...new Set(tags)].slice(0, 5).map((t) => `#${t}`).join(" ");
+}
+
+/** Brouillon par modèle (sans IA) : déterministe, 1 500 caractères au plus, jamais de nom de client ni de nom de fichier. */
 export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraft {
-  const at = e.city ? `${e.name} (${e.city})` : e.name;
+  const name = displayName(e.name);
+  const place = placeName(e.city, e.postalCode);
+  const k = kindOf(e.style);
+  /** « Le Soleil d'Or, votre brasserie à Paris 11e » */
+  const where = place ? `${name}, votre ${k.word} à ${place}` : `${name}, votre ${k.word}`;
+  const kw = cleanKeywords(e.keywords, name);
+  const tags = hashtags(e, kw);
+  const end = (s: string) => `${s}${tags ? `\n\n${tags}` : ""}`;
   let summary: string, rationale: string;
   switch (f.source) {
-    case "menu_du_jour":
-      summary = `Au menu ${f.day === e.today ? "aujourd'hui" : `du ${frLongDay(f.day, e.today)}`} chez ${at} : ${list(f.dishes)}.${f.offers.length ? ` Formules : ${list(f.offers)}.` : ""} Venez en profiter, nous vous attendons !`;
+    case "menu_du_jour": {
+      const when = f.day === e.today ? "aujourd'hui" : `${frLongDay(f.day, e.today)}`;
+      const lines = f.dishes.map((d) => `${foodEmoji(d) ?? "▪️"} ${cap(d)}`).join("\n");
+      summary = end(`🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`);
       rationale = "Menu du jour enregistré dans le Studio.";
       break;
+    }
     case "evenement":
-      summary = `${f.title}${f.when ? ` : ${f.when}` : ""} chez ${at}.${f.description ? ` ${f.description}` : ""} Réservez votre table !`;
+      summary = end(`🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`);
       rationale = "Nouvel événement créé dans le Studio.";
       break;
     case "horaires":
       summary = f.closed
-        ? `Information : ${e.name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${f.note}` : ""} Merci de votre compréhension, à très vite !`
-        : `Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${f.note}` : ""} Pensez à réserver.`;
+        ? end(`📢 Information : ${name} sera exceptionnellement fermé le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\nMerci de votre compréhension, on se retrouve très vite ! 🙏`)
+        : end(`⏰ Information : nos horaires changent le ${frLongDay(f.day, e.today)}.${f.note ? ` ${cap(f.note)}` : ""}\n\n📞 Pensez à réserver votre table chez ${where}.`);
       rationale = "Fermeture ou service modifié dans le calendrier des réservations.";
       break;
-    case "meilleures_ventes":
-      summary = `Vos coups de cœur du moment chez ${at} : ${list(f.items)}. Venez (re)découvrir les plats préférés de nos clients !`;
+    case "meilleures_ventes": {
+      const lines = f.items.map((d) => `${foodEmoji(d) ?? "⭐"} ${cap(d)}`).join("\n");
+      summary = end(`❤️ Vos coups de cœur du moment chez ${where} :\n${lines}\n\n${variant(f.key, ["Venez (re)découvrir les plats préférés de nos clients ! 😋", "Les plats que vous commandez le plus, à savourer sans attendre ! 😋"])}`);
       rationale = "Plats les plus vendus ces 4 dernières semaines (ventes importées).";
       break;
-    case "saison":
-      summary = `${cap(f.moment.label)} approche : ${e.name} vous accueille pour l'occasion. ${f.moment.hint} Réservez dès maintenant !`;
+    }
+    case "saison": {
+      const emoji = MOMENT_EMOJIS[f.moment.code.replace(/-\d{4}$/, "")] ?? "✨";
+      const arrive = f.moment.code.startsWith("ete-") ? "est là" : /^les\s/i.test(f.moment.label) ? "approchent" : "approche";
+      summary = end(`${emoji} ${cap(f.moment.label)} ${arrive} ! ${name} vous accueille pour l'occasion. ${f.moment.hint}\n\n📅 Réservez dès maintenant votre table chez ${where}.`);
       rationale = `Calendrier fixe des moments de l'année (${f.moment.label}).`;
       break;
+    }
     case "avis":
-      summary = `Merci à nos clients ! « ${f.excerpt} » (avis ${f.rating} étoiles). Toute l'équipe de ${e.name} vous attend.`;
+      summary = end(`${"⭐".repeat(Math.min(5, Math.max(1, Math.round(f.rating))))} Merci à nos clients !\n\n« ${f.excerpt} »\n\nToute l'équipe vous remercie et vous attend pour votre prochaine visite. 🙏\n📍 ${where}`);
       rationale = `Avis récent de ${f.rating} étoiles (extrait anonyme).`;
       break;
-    case "photo":
-      summary = `${cap(f.title)} : à découvrir chez ${at}. Venez en profiter, nous vous attendons !`;
-      rationale = "Photo de votre photothèque, jamais encore publiée sur Google.";
+    case "photo": {
+      const subject = f.title ? photoSubject(f.title) : null;
+      summary = subject
+        ? end(`${foodEmoji(subject) ?? "📸"} ${cap(subject)} : à découvrir dès maintenant chez ${where} !\n\n${variant(f.key, ["Venez y goûter sur place, nous vous attendons ! 😋", "Une bonne raison de passer nous voir ! 😋", "Réservez votre table et laissez-vous tenter ! 😋"])}`)
+        : end(`📸 ${variant(f.key, ["Un petit aperçu de ce qui vous attend", "Une envie de bonne table ? Voici ce qui vous attend", "Petit avant-goût de votre prochaine visite"])} chez ${where} !\n\n🍽️ Venez découvrir notre carte et partager un bon moment à table.\n📅 Réservez votre table dès maintenant, nous vous attendons ! 😊`);
+      rationale = subject ? "Photo de votre photothèque, jamais encore publiée sur Google." : "Photo de votre photothèque, jamais encore publiée sur Google (sans titre : texte général, jamais le nom du fichier).";
       break;
+    }
   }
-  return { topicType: "STANDARD", summary: clip(summary.replace(/\s+/g, " ").trim()), rationale };
+  return { topicType: "STANDARD", summary: clip(tidy(summary)), rationale };
 }
+
+/** Espaces propres : pas d'espace double, pas d'espace avant un retour à la ligne, 2 retours à la ligne au plus. */
+const tidy = (s: string) => s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, 200 caractères au plus. */
 export function anonymizeReviewExcerpt(text: string, author: string | null): string {
@@ -195,7 +315,7 @@ export function anonymizeReviewExcerpt(text: string, author: string | null): str
   for (const w of (author ?? "").split(/[\s.,'-]+/).filter((x) => x.length >= 2)) {
     t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), "");
   }
-  t = t.replace(/\s+([,.!?;:])/g, "$1").replace(/\s+/g, " ").trim();
+  t = t.replace(/\s+([,.])/g, "$1").replace(/(\p{L})([!?;:])/gu, "$1 $2").replace(/\s+/g, " ").trim();
   return clip(t, 200);
 }
 
@@ -215,12 +335,14 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  * (« IMG_1234.jpg », « DSC0042 », « photo 3 »). Renvoie le titre nettoyé, ou null.
  */
 export function photoSubject(title: string | null | undefined): string | null {
-  const t = (title ?? "").replace(/\.(jpe?g|png|webp|heic|gif)$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = (title ?? "").replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "").replace(/[_]+/g, " ").replace(/\s*[(\[]\d+[)\]]\s*$/, "")
+    .replace(/^(copie de|copy of)\s+/i, "").replace(/\s+(-\s*)?(copie|copy)(\s*\d+)?$/i, "").replace(/\s+/g, " ").trim();
   if (t.length < 3 || t.length > 80) return null;
-  if (/^(img|dsc|dscn|dcim|pxl|photo|image|whatsapp image|wa|snapchat|mvimg|p)[\s-]*[\d\s.:-]+$/i.test(t)) return null;
+  if (/^(img|dsc|dscn|dcim|pxl|photo|image|images|img-|whatsapp image|wa|snapchat|mvimg|p|pic|picture|file|fichier|scan|edit|edited)[\s-]*[\d\s.:-]*$/i.test(t)) return null;
+  if (/^(unnamed|untitled|sans[ -]titre|sans[ -]nom|nouveau|new|t[ée]l[ée]chargement|download|image|images|photo|default|blob|tmp|temp)(\s*\d+)?$/i.test(t)) return null;
   if (/^(screenshot|capture d['’]écran|capture)\b/i.test(t)) return null;
   if (!/\p{L}{3,}/u.test(t) || /^[\d\s-]+$/.test(t)) return null;
-  if (/^[0-9a-f-]{16,}$/i.test(t)) return null;
+  if (/^[0-9a-f-]{16,}$/i.test(t) || /\d{6,}/.test(t)) return null;
   return t;
 }
 
