@@ -1,6 +1,16 @@
 # Journal des modifications
 
-<<<<<<< HEAD
+## [0.344.0] — 12/12/2026 — E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page aux couleurs du logo, liens altair.paris
+
+### Modifié (Jonas, 12/12/2026 : « mettre mon email aburubiehaltair@gmail.com au propre pour mon site avec signature etc, car il sera l'adresse du site et surtout celui qui envoie toutes les notifs »)
+- `src/lib/mail/layout.ts` : chaque e-mail part en texte brut (inchangé) ET en HTML : en-tête (logo ALTAIR pour la boîte de la plateforme, nom du restaurant sinon), carte blanche sur fond ivoire, liens cliquables, lien seul sur sa ligne rendu en bouton « Ouvrir le lien » avec l'adresse visible dessous, pied de page « Envoyé avec ALTAIR · Le logiciel gratuit pour les restaurants · altair.paris · © 2021 ALTAIR ». Mode clair forcé (`color-scheme: light only`). Texte échappé (aucune injection HTML possible).
+- `public/brand/altair-logo-email.png` (128 px, 7 Ko) : logo carré servi par altair.paris pour l'en-tête.
+- `src/lib/services/mail.ts` : les e-mails de la boîte d'envoi d'ALTAIR (organisation choisie dans Admin ALTAIR) partent au nom « ALTAIR », quel que soit le nom saisi ; e-mails de secours inchangés (« <Restaurant> via ALTAIR »). `mailAppUrl` : une adresse de liens enregistrée sur l'ancienne adresse (altair.klencio.fr) est remplacée par l'adresse officielle (APP_URL, sinon https://altair.paris) ; les autres sont gardées.
+- Test : `tests/unit/mail-layout.test.ts`. Pas de migration.
+
+### Corrigé
+- `CHANGELOG.md` et `TASKS.md` : marqueurs de conflit de fusion restés dans main (fusion v0.342/v0.343) retirés, les deux côtés gardés.
+
 ## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
 
 ### Ajouté (Jonas, 11/12/2026 : « la possibilité à l'admin de lier des établissements sous un même groupe d'établissements », « et surtout aussi de donner des accès au gérant de ce groupe même », « aussi le transfert d'un salarié vers un autre établissement possible du même groupe »)
@@ -10,7 +20,6 @@
 - `src/lib/services/employee-transfer.ts` + fiche salarié › Effectifs « Transférer » : vers un établissement d'un groupe commun, avec « team.manage » des deux côtés. Même compte : établissement changé (shifts déjà posés signalés). Autre compte : fiche + contrat recopiés à la date choisie (DPAE à faire, rien n'est envoyé), contrat d'origine terminé la veille, motif « Mutation dans le groupe » ; NIR/IBAN/titre de séjour recopiés seulement avec « team.sensitive » des deux côtés.
 - Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-416 à K-418.
 - Test : `tests/integration/establishment-groups.test.ts`.
-=======
 ## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)
@@ -34,7 +43,6 @@
 - CORRECTION : `src/app/decouvrir/layout.tsx` déclarait `alternates.canonical: "/"`, hérité par toute page publique sans canonical propre ; retiré (chaque page déclare la sienne, test).
 - Canonical, sitemap et robots suivent `siteUrl()` (altair.paris via APP_URL, fil « Passer ALTAIR sur altair.paris »).
 - Tests : `tests/unit/site-seo.test.ts`. Pas de migration.
->>>>>>> origin/main
 
 ## [0.339.0] — 11/12/2026 — Accès salarié : ancienne case « Espace salarié » retirée
 

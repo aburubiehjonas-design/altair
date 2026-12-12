@@ -15,7 +15,9 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "./audit";
 import { listHeaders } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
-import { platformMail } from "./platform-settings";
+import { platformMail, platformMailOrganizationId } from "./platform-settings";
+import { BRAND_NAME, brandedHtml } from "@/lib/mail/layout";
+import { LEGACY_HOSTS, siteUrl } from "@/lib/site/url";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export class MailError extends Error {}
@@ -51,6 +53,25 @@ export const mailSettingsSchema = z.object({
   appPassword: z.string().optional().transform((v) => (v ?? "").replace(/\s+/g, "")),
 });
 
+/**
+ * Adresse des liens dans les e-mails (v0.344) : l'adresse enregistrée avec la boîte, sauf si c'est une ancienne adresse
+ * d'ALTAIR (altair.klencio.fr) : les liens pointent alors vers l'adresse officielle (altair.paris).
+ */
+export function mailAppUrl(stored: string | undefined | null, official: string = siteUrl()): string {
+  const v = (stored ?? "").trim();
+  if (!v) return official;
+  try {
+    return LEGACY_HOSTS.includes(new URL(v).hostname.toLowerCase()) ? official : v.replace(/\/+$/, "");
+  } catch {
+    return official;
+  }
+}
+
+/** Organisation dont la boîte est la boîte d'envoi d'ALTAIR : ses e-mails partent au nom « ALTAIR ». */
+async function platformOrgId(): Promise<string | null> {
+  try { return await platformMailOrganizationId(); } catch { return null; }
+}
+
 async function connection(organizationId: string, dbx: DB | Tx) {
   const [c] = await dbx.select().from(schema.integrationConnections)
     .where(and(eq(schema.integrationConnections.organizationId, organizationId), eq(schema.integrationConnections.provider, MAIL_PROVIDER), isNull(schema.integrationConnections.establishmentId)));
@@ -63,7 +84,7 @@ export async function getMailSettings(ctx: AccessContext, dbx: DB = defaultDb) {
   const c = await connection(ctx.organizationId, dbx);
   const cfg = (c?.publicConfig ?? {}) as Partial<MailConfig>;
   return {
-    address: cfg.address ?? "", senderName: cfg.senderName ?? "", appUrl: cfg.appUrl ?? "",
+    address: cfg.address ?? "", senderName: cfg.senderName ?? "", appUrl: cfg.appUrl ? mailAppUrl(cfg.appUrl) : "",
     hasPassword: !!c?.secretEnc, status: c?.status ?? "not_configured", verifiedAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null,
   };
 }
@@ -93,7 +114,7 @@ export async function activeMailConfig(organizationId: string, dbx: DB | Tx = de
   if (!c || c.status !== "connected" || !c.secretEnc) return null;
   if (await isSuspended(organizationId, dbx)) return null;
   const cfg = c.publicConfig as Partial<MailConfig>;
-  return cfg.address && cfg.senderName && cfg.appUrl ? { address: cfg.address, senderName: cfg.senderName, appUrl: cfg.appUrl } : null;
+  return cfg.address && cfg.senderName && cfg.appUrl ? { address: cfg.address, senderName: cfg.senderName, appUrl: mailAppUrl(cfg.appUrl) } : null;
 }
 
 /**
@@ -141,7 +162,7 @@ export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defa
   const p = await platformMail();
   if (!p || !p.isTest || p.organizationId === organizationId) return null;
   if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;
-  return { address: p.cfg.address, senderName: `${org.name} via ALTAIR`.slice(0, 80), appUrl: p.cfg.appUrl, via: "plateforme" };
+  return { address: p.cfg.address, senderName: `${org.name} via ALTAIR`.slice(0, 80), appUrl: mailAppUrl(p.cfg.appUrl), via: "plateforme" };
 }
 
 /** Enregistre la boîte puis la teste (connexion SMTP et e-mail de test à la boîte elle-même). */
@@ -173,8 +194,11 @@ export async function testMail(ctx: AccessContext, dbx: DB = defaultDb): Promise
   try {
     const t = transporter(cfg.address, open(c.secretEnc));
     if (!logTransport()) await t.verify();
-    await t.sendMail({ from: { name: cfg.senderName, address: cfg.address }, to: cfg.address, subject: "ALTAIR : envoi d'e-mails activé",
-      text: `Bonjour,\n\nCet e-mail confirme qu'ALTAIR peut envoyer des messages depuis ${cfg.address} : invitations, plannings, réponses aux demandes d'absence et documents à signer.\n\n${cfg.senderName}` });
+    const isPlatform = (await platformOrgId()) === ctx.organizationId;
+    const name = isPlatform ? BRAND_NAME : cfg.senderName;
+    const subject = "ALTAIR : envoi d'e-mails activé";
+    const text = `Bonjour,\n\nCet e-mail confirme qu'ALTAIR peut envoyer des messages depuis ${cfg.address} : invitations, plannings, réponses aux demandes d'absence et documents à signer.\n\n${name}`;
+    await t.sendMail({ from: { name, address: cfg.address }, to: cfg.address, subject, text, html: brandedHtml(text, { subject, sender: name, platform: isPlatform }) });
     await dbx.update(schema.integrationConnections).set({ status: "connected", lastSyncAt: new Date(), lastError: null }).where(eq(schema.integrationConnections.id, c.id));
     await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "mail.test", entityType: "integration", after: { ok: true } });
     return { ok: true, error: null };
@@ -264,6 +288,8 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
     if (!own && !platOk) return { sent, failed };
     const route = own && platOk ? undefined : own ? isNull(schema.emailOutbox.via) : eq(schema.emailOutbox.via, "plateforme");
     const [org] = await dbx.select({ name: schema.organizations.name }).from(schema.organizations).where(eq(schema.organizations.id, organizationId)).limit(1);
+    // Boîte d'envoi d'ALTAIR elle-même : ses e-mails partent au nom « ALTAIR » (v0.344), quel que soit le nom saisi dans les réglages.
+    const isPlatformOrg = (await platformOrgId()) === organizationId;
     // Les e-mails sont réservés avant l'envoi (verrou de ligne sans attente, puis prochain essai repoussé) :
     // deux envois lancés en même temps (planificateur, action d'un utilisateur) n'envoient jamais le même e-mail deux fois.
     const pending = await dbx.transaction(async (tx) => {
@@ -289,15 +315,17 @@ export async function deliverOutbox(organizationId: string, dbx: DB = defaultDb,
       // Pièce jointe purgée (envoi très tardif ou renvoi) : l'e-mail part sans elle et le dit.
       const attachmentGone = !!m.attachmentId && !att?.content;
       const viaPlat = m.via === "plateforme";
-      const sender = viaPlat ? { address: plat!.cfg.address, senderName: `${org?.name ?? "Votre restaurant"} via ALTAIR`.slice(0, 80) } : own!.cfg;
+      const sender = viaPlat ? { address: plat!.cfg.address, senderName: `${org?.name ?? "Votre restaurant"} via ALTAIR`.slice(0, 80) }
+        : { address: own!.cfg.address, senderName: isPlatformOrg ? BRAND_NAME : own!.cfg.senderName };
       try {
         const t = viaPlat ? (tPlat ??= transporter(plat!.cfg.address, open(plat!.secretEnc))) : (tOwn ??= transporter(own!.cfg.address, open(own!.secretEnc)));
         // Mode « log » (tests, e2e) : une adresse en « @refus-temporaire.invalid » simule un refus temporaire de Gmail.
         if (logTransport() && m.toEmail.endsWith("@refus-temporaire.invalid")) throw Object.assign(new Error("simulé"), { responseCode: 421 });
+        const text = (attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text)
+          + (viaPlat ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${org?.name ?? "votre restaurant"}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.` : "");
         await t.sendMail({
           from: { name: sender.senderName, address: sender.address }, replyTo: viaPlat ? undefined : sender.address, to: m.toEmail, subject: m.subject,
-          text: (attachmentGone ? `${m.text}\n\n(Pièce jointe non disponible : PDF disponible dans ALTAIR.)` : m.text)
-            + (viaPlat ? `\n\n--\n${PLATFORM_FALLBACK_FOOTER} ${org?.name ?? "votre restaurant"}. Merci de ne pas répondre à cet e-mail : pour toute question, adressez-vous directement à votre responsable.` : ""),
+          text, html: brandedHtml(text, { subject: m.subject, sender: viaPlat ? (org?.name ?? BRAND_NAME) : sender.senderName, platform: viaPlat || isPlatformOrg }),
           headers: m.listUnsubscribe ? listHeaders(m.listUnsubscribe, sender.address) : undefined,
           attachments: m.kind === "signature_faite" && doc?.pdf ? [{ filename: doc.fileName.replace(/\.pdf$/, "-signe.pdf"), content: Buffer.from(doc.pdf), contentType: "application/pdf" }]
             : att?.content ? [{ filename: att.fileName, content: Buffer.from(att.content), contentType: att.mime }] : undefined,
