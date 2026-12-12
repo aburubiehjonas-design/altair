@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Fournisseurs : familles prédéfinies ou créées sur la fiche, « Changer de famille » en lot, liste compacte rangée par famille avec pastilles (v0.357).
 - [x] Fournisseurs : fiche remplie par le SIRET ou le nom (annuaire des entreprises) et adresse à suggestions (BAN), saisie existante proposée jamais écrasée, en création et en modification (v0.355).
 - [x] Fournisseurs : supprimer un ou plusieurs fournisseurs d'un coup avec leurs données (prix, numéros client, planning, logo) ; historique passé gardé sous leur nom (v0.354).
 - [x] Achats : photos des produits en lot (ZIP déposé dans Mercuriales, rapprochement par le nom, photos du restaurant protégées) (v0.353).

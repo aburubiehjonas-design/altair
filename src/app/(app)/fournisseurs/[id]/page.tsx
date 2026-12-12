@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getSupplier, listInvoices } from "@/lib/services/purchases";
+import { getSupplier, listInvoices, listSupplierFamilies } from "@/lib/services/purchases";
 import { listEstablishments } from "@/lib/services/structure";
 import { listOffers } from "@/lib/services/supplier-offers";
 import { Money, comparisonBase, formatEUR, formatQuantity, formatUnitPrice, normalizedOfferPrice } from "@/lib/finance";
@@ -40,6 +40,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const ests = (await listEstablishments(s.ctx)).map((r) => r.e.id);
   const invoices = await listInvoices(s.ctx, ests, { from: "2000-01-01", to: "2999-12-31" }, { supplierId: id });
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  const families = canManage ? await listSupplierFamilies(s.ctx) : [];
   const central = isCentralPurchasing(s.user);
   const customerRefs = await supplierCustomerRefs(s.ctx, id);
   const canPrices = hasPermission(s.ctx, "stock.manage");
@@ -115,7 +116,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         </Card>
         <Card>
           <CardTitle>Fiche</CardTitle>
-          {canManage ? <SupplierForm supplier={sup} /> : (
+          {canManage ? <SupplierForm supplier={sup} families={families} /> : (
             <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
               <dt className="text-muted">SIRET</dt><dd>{sup.siret ?? "—"}</dd>
               <dt className="text-muted">Adresse</dt><dd>{[sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ") || "—"}</dd>
