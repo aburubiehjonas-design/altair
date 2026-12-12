@@ -28,6 +28,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.362.0",
+    date: "2026-12-12",
+    title: "Fournisseurs : rangés par famille",
+    highlights: [
+      { text: "Sur la fiche fournisseur, la famille se choisit dans une liste (Boucherie, Marée, Crèmerie, Fruits et légumes, Boissons…) ; « + Nouvelle famille… » pour en créer une.", href: "/fournisseurs" },
+      { text: "« Sélectionner », cochez des fournisseurs puis « Changer de famille » : tous sont rangés d'un coup." },
+      { text: "La liste est rangée par famille, avec des pastilles pour n'en afficher qu'une. Les cartes sont plus petites et montrent téléphone, délai, franco, jours de livraison et nombre de références." },
+      { text: "Une famille mal tapée (« boucheries », « cremerie ») est ramenée à la bonne : pas de doublon." },
+    ],
+  },
+  {
     version: "0.361.0",
     date: "2026-12-12",
     title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",

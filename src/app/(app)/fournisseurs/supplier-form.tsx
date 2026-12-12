@@ -8,6 +8,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretLookup, SupplierLookup } from "./supplier-lookup";
 import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
+import { FamilyPicker } from "./family-picker";
 
 type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "family" | "orderNote" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
@@ -74,7 +75,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
   );
 }
 
-export function SupplierForm({ supplier }: { supplier?: Values & { id: string } }) {
+export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
   const [s, a, p] = useActionState<ActionState, FormData>(supplier ? updateSupplierAction : createSupplierAction, { status: "idle", message: null, fieldErrors: {} });
   const aSubmit = useKeptSubmit(s, a);
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
@@ -96,7 +97,11 @@ export function SupplierForm({ supplier }: { supplier?: Values & { id: string } 
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
           <Select id="s-cat" name="defaultCategory" defaultValue={v("defaultCategory") || "food"}>{EXPENSE_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
         </div>
-        {field("family", "Famille (planning)", { placeholder: "Ex. Poissons", maxLength: 60 })}
+        <div>
+          <Label htmlFor="s-family">Famille</Label>
+          <FamilyPicker id="s-family" name="family" options={families} defaultValue={v("family")} />
+          {fe.family && <p className="mt-1 text-xs text-danger">{fe.family}</p>}
+        </div>
         {field("contactName", "Contact")}
         {field("phone", "Téléphone", { type: "tel" })}
         {field("email", "E-mail", { type: "email" })}
