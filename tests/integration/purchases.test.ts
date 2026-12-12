@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import {
-  cancelInvoice, createInvoice, createSupplier, getInvoice, getSupplier, listInvoices, listSuppliers, listTrackedItems, priceHistory, purchasesSummary, setSupplierArchived, setSupplierDeliveryDay, updateSupplier,
+  cancelInvoice, createInvoice, createSupplier, getInvoice, getSupplier, listInvoices, listSuppliers, listTrackedItems, priceHistory, purchasesSummary, setSupplierArchived, setSupplierDeliveryDay, setSupplierPlanningTerms, updateSupplier,
 } from "@/lib/services/purchases";
 import { getOperatingResult } from "@/lib/services/reporting";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -48,6 +48,22 @@ describe("Fournisseurs", () => {
     expect((await listSuppliers(A.ctx, { includeArchived: true })).some((s) => s.id === id)).toBe(true);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["supplier.create", "supplier.archive"]));
+  });
+
+  it("planning : franco, délai et heure limite modifiés dans le tableau (v0.357)", async () => {
+    const id = (await createSupplier(A.ctx, { name: "Cave Planning", minOrderHt: "150" })).id;
+    expect(await setSupplierPlanningTerms(A.ctx, id, { minOrderHt: "200,50" })).toMatchObject({ minOrderHt: "200.5000", leadTimeDays: null });
+    expect(await setSupplierPlanningTerms(A.ctx, id, { leadTimeDays: "2" })).toMatchObject({ minOrderHt: "200.5000", leadTimeDays: 2 });
+    expect(await setSupplierPlanningTerms(A.ctx, id, { orderCutoff: "14:30" })).toMatchObject({ orderCutoff: "14:30", leadTimeDays: 2 });
+    expect(await setSupplierPlanningTerms(A.ctx, id, { minOrderHt: null, orderCutoff: "" })).toMatchObject({ minOrderHt: null, orderCutoff: null });
+    const sup = await getSupplier(A.ctx, id);
+    expect(sup).toMatchObject({ minOrderHt: null, leadTimeDays: 2, orderCutoff: null, name: "Cave Planning" });
+    await expect(setSupplierPlanningTerms(A.ctx, id, { minOrderHt: "abc" })).rejects.toThrow(/Franco invalide/);
+    await expect(setSupplierPlanningTerms(A.ctx, id, { leadTimeDays: "-1" })).rejects.toThrow(/Délai/);
+    await expect(setSupplierPlanningTerms(A.ctx, id, { orderCutoff: "25:00" })).rejects.toThrow(/HH:MM/);
+    await expect(setSupplierPlanningTerms(B.ctx, id, { leadTimeDays: "1" })).rejects.toThrow(/introuvable/);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    expect(audit.filter((a) => a.action === "supplier.planning_terms").length).toBe(4);
   });
 
   it("planning à cocher : un jour à la fois, enregistré, tracé, isolé (v0.351)", async () => {

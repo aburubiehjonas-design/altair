@@ -179,6 +179,41 @@ export async function setSupplierDeliveryDay(ctx: AccessContext, id: string, day
   });
 }
 
+/** Conditions modifiables directement dans le planning (v0.357) : franco, délai J+n, heure limite. Champ absent = inchangé. */
+const planningTermsSchema = z.object({
+  minOrderHt: z.string().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Franco invalide (ex. 200 ou 150,50)").optional(),
+  leadTimeDays: z.union([z.string(), z.number()]).nullable()
+    .transform((v) => (v === null || v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 60), "Délai : jours entre 0 et 60").optional(),
+  orderCutoff: z.string().nullable().transform((v) => v || null)
+    .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM").optional(),
+});
+
+/**
+ * Planning fournisseurs (v0.357) : franco, délai (J+1…) ou heure limite modifiés dans le tableau, enregistrés tout de suite
+ * sur la fiche du fournisseur (mêmes colonnes que la fiche, Commander et « qui commander aujourd'hui »).
+ */
+export async function setSupplierPlanningTerms(ctx: AccessContext, id: string, input: z.input<typeof planningTermsSchema>, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const parsed = planningTermsSchema.safeParse(input);
+  if (!parsed.success) throw new PurchaseError(parsed.error.issues[0]?.message ?? "Valeur invalide.");
+  const patch = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined)) as Partial<{ minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null }>;
+  if (!Object.keys(patch).length) throw new PurchaseError("Rien à enregistrer.");
+  return dbx.transaction(async (tx) => {
+    const [cur] = await tx.select({ minOrderHt: schema.suppliers.minOrderHt, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff, archivedAt: schema.suppliers.archivedAt })
+      .from(schema.suppliers).where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId))).for("update");
+    if (!cur) throw new PurchaseError("Fournisseur introuvable.");
+    if (cur.archivedAt) throw new PurchaseError("Fournisseur archivé : restaurez-le pour changer son planning.");
+    const [row] = await tx.update(schema.suppliers).set(patch)
+      .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
+      .returning({ minOrderHt: schema.suppliers.minOrderHt, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff });
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, cur[k as keyof typeof patch]]));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.planning_terms", entityType: "supplier", entityId: id, before, after: patch });
+    return row!;
+  });
+}
+
 /* ───────────── Factures d'achat ───────────── */
 
 const lineSchema = z.object({

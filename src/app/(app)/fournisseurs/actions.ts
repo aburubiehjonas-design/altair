@@ -7,7 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SupplierImportError, fetchSupplierLogos, importCatalogue, previewCatalogue, readCatalogue, type CataloguePreview, type CatalogueImportResult } from "@/lib/services/supplier-import";
 import { PriceListError } from "@/lib/imports/price-list";
 import { todayParis } from "@/lib/web/scope";
-import { PurchaseError, setSupplierDeliveryDay } from "@/lib/services/purchases";
+import { PurchaseError, setSupplierDeliveryDay, setSupplierPlanningTerms } from "@/lib/services/purchases";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
 import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
@@ -166,4 +166,23 @@ export async function deleteSuppliersAction(ids: string[], expectedPrices: numbe
     revalidatePath("/stocks", "layout");
     return { ok: true, deleted: r.deleted, keptAsName: r.keptAsName };
   } catch (e) { return { ok: false, error: deletionError(e, "suppression") }; }
+}
+
+export type PlanningTermsState = { ok: true; minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null } | { ok: false; error: string };
+
+/** Planning (v0.357) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
+export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff", value: string): Promise<PlanningTermsState> {
+  const s = await requirePage("purchases.manage");
+  if (!["minOrderHt", "leadTimeDays", "orderCutoff"].includes(field)) return { ok: false, error: "Champ inconnu." };
+  try {
+    const row = await setSupplierPlanningTerms(s.ctx, String(supplierId), { [field]: String(value ?? "").trim() || null });
+    revalidatePath("/fournisseurs");
+    revalidatePath(`/fournisseurs/${supplierId}`);
+    revalidatePath("/achats", "layout");
+    return { ok: true, ...row };
+  } catch (e) {
+    if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
+    console.error("[fournisseurs] planning conditions", e);
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
+  }
 }

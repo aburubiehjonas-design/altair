@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Planning fournisseurs : franco et délai modifiables directement",
+    highlights: [
+      { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
+      { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
     version: "0.356.0",
     date: "2026-12-12",
     title: "Achats : vos catégories de produits, à votre façon",

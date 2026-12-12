@@ -4,11 +4,11 @@ import { ArrowUpRight, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers } from "@/lib/services/purchases";
-import { D, Money, formatEUR } from "@/lib/finance";
+import { D } from "@/lib/finance";
 import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierForm } from "./supplier-form";
-import { PlanningDayCells } from "./planning-days";
+import { PlanningRowCells } from "./planning-days";
 import { SupplierSelectList } from "./supplier-select";
 import { supplierRatings } from "@/lib/services/supplier-rating";
 import { listEstablishments } from "@/lib/services/structure";
@@ -22,12 +22,6 @@ import { platformPurchasingRole, supplierHiddenRestaurants } from "@/lib/service
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
-
-/** « J/J+1 · 14 h » : délai entre la commande et la livraison, et heure limite. */
-const rhythm = (lead: number | null, cutoff: string | null) => {
-  const l = Math.max(0, lead ?? 1);
-  return `${l === 0 ? "Jour même" : `J+${l}`}${cutoff ? ` · avant ${cutoff.replace(":", " h ")}`.replace(/ h 00$/, " h") : ""}`;
-};
 
 type SupplierRow = Awaited<ReturnType<typeof listSuppliers>>[number];
 const SECTIONS = [{ key: "cuisine", label: "Cuisine" }, { key: "boisson", label: "Boisson" }, { key: "divers", label: "Divers" }] as const;
@@ -115,7 +109,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             })} />
         ) : (
           <div className="space-y-6" data-supplier-planning>
-            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Cochez ou décochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
+            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Changez le délai, l'heure limite, le franco ou cochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
             {planningSections(suppliers.filter((x) => !x.archivedAt)).map((sec) => (
               <section key={sec.key} data-planning-section={sec.key}>
                 <div className="mb-2 flex items-end justify-between gap-3">
@@ -138,10 +132,8 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                           return (
                             <tr key={x.id} className="border-t border-border" data-planning-row={x.name}>
                               <td className="px-4 py-2.5"><Link href={`/fournisseurs/${x.id}`} className="flex items-center gap-2 font-medium text-accent hover:underline"><SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="sm" />{x.name}</Link></td>
-                              <td className="num whitespace-nowrap px-3 py-2.5 font-medium">{rhythm(x.leadTimeDays, x.orderCutoff)}</td>
-                              <td className="num whitespace-nowrap px-3 py-2.5">{x.minOrderHt && new D(x.minOrderHt).gt(0) ? `${formatEUR(Money.of(x.minOrderHt))} HT` : <span className="text-muted">Sans franco</span>}</td>
-                              <td className="max-w-64 px-3 py-2.5 text-xs font-medium text-danger">{x.orderNote ?? ""}</td>
-                              <PlanningDayCells supplierId={x.id} supplierName={x.name} initialDays={days} leadTimeDays={x.leadTimeDays} cutoff={x.orderCutoff} todayW={todayW} canEdit={canManage} />
+                              <PlanningRowCells supplierId={x.id} supplierName={x.name} initialDays={days} initialLeadTimeDays={x.leadTimeDays} initialCutoff={x.orderCutoff}
+                                initialMinOrderHt={x.minOrderHt && new D(x.minOrderHt).gt(0) ? x.minOrderHt : null} orderNote={x.orderNote} todayW={todayW} canEdit={canManage} />
                             </tr>
                           );
                         })}
