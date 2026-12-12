@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.362.0] — 12/12/2026 — Déconnexion dans chaque application
+
+### Ajouté (Jonas, 12/12/2026 : « surtout avoir la possibilité de se déconnecter de chaque application car là impossible », capture de l'app Pointeuse sur iPhone)
+- Cause : dans les applications des stores sur iPhone (`viewport-fit=cover`, `contentInset: never`), le bandeau du haut passait sous la barre d'état : profil et bouton de déconnexion cachés. Le tiroir du menu n'avait aucun bas de compte (`account` jamais transmis à `Sidebar`).
+- `(app)/layout.tsx` : bandeau à `h-[calc(4rem+env(safe-area-inset-top))]` + `pt-[env(safe-area-inset-top)]` ; bas du menu (tiroir téléphone et colonne ordinateur) avec nom, rôle et « Se déconnecter ». `Sidebar` : marges encoche haut et bas. Même correction de hauteur pour « Mon espace » (le bandeau `h-14` + encoche écrasait son contenu) et l'écran d'appairage.
+- Appareils appairés (HACCP, Achats, borne de pointage) : bouton « Déconnexion » en haut (`DeviceLogout`, confirmation) → `unpairDeviceAction` : seul l'appairage de ce module est retiré (témoin du module, ou ancien témoin unique s'il ouvrait ce module), les autres modules appairés sur le même téléphone restent ; `unpairOwnDevice` efface le jeton en base (tablette « non appairée », réappairable avec un nouveau code), journal `tablet.unpaired_on_device`. Retour sur `/tablette?deconnecte=1`.
+- `logoutAction` : dans une application des stores (`AltairApp/<code>`), retour à la connexion de l'application (avant : site public si l'application n'était pas détectée comme installée). « Mon espace » transmet aussi le champ « installé ».
+- Test : `tests/integration/tablets.test.ts` (déconnexion par l'appareil). Pas de migration.
+
 ## [0.361.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
 
 ### Modifié (Jonas, 12/12/2026 : « quand je clique sur le bouton Heures, coûts et productivité · semaine 50 pas en pop-up, quelque chose qui s'ouvre vers le bas pour voir en même temps que le planning et si j'enlève des heures etc changement en temps réel avec des couleurs etc et la possibilité de mettre des objectifs par exemple MAX : 25 % masse salariale à la semaine »)

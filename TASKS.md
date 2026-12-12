@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.362).
+- [ ] Applications, lot 2 : écrans plus simples sur téléphone (onglets, chiffres compacts, tableaux en cartes) module par module.
 - [x] Planning : panneau heures, coûts et productivité ouvert en bas de l'écran à côté de la grille, mis à jour en direct avec couleurs, vues Budget / Réel, objectifs (masse salariale max, productivité min, heures max de la semaine) (v0.361). Reste possible : objectif d'heures max par jour, ventes réelles saisies à la main quand la caisse n'est pas reliée.
 - [x] Photos en lot : « Changer », « Déposer quand même », « Ne pas poser », aucun doublon (v0.358).
 - [x] Mercuriales : clic sur un produit ou une référence → fiche produit complète, offres fournisseurs modifiables (prix, référence, conditionnement, masquer, supprimer, ajouter) (v0.357).

@@ -32,7 +32,7 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
   const current = activeEntry(activePath, categories);
   const activeCat = current?.category ?? categories[0]?.code;
   return (
-    <nav aria-label="Navigation principale" className="flex h-full flex-col bg-bg">
+    <nav aria-label="Navigation principale" className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[72px]">
         <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — accueil">
           <AltairWordmark />

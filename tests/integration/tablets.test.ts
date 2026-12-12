@@ -6,7 +6,7 @@ import { createUser } from "@/lib/services/auth";
 import { clockEventPhoto, dayBoard, kioskRoster, punch, punchPhoto, setPin } from "@/lib/services/clock";
 import {
   TabletError, createTablet, listTablets, loadTabletSession, normalizePairingCode, pairTablet, PAIRING_MAX_FAILURES, renewPairingCode, revokeTablet, setTabletPhoto,
-  tabletAllowedPath,
+  tabletAllowedPath, unpairOwnDevice,
 } from "@/lib/services/tablets";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -85,6 +85,27 @@ describe("Tablettes de l'établissement", () => {
     await expect(pairTablet(code, at(1), undefined, "10.9.1.1", "achats")).rejects.toThrow(/ALTAIR - HACCP/);
     // Toujours valable dans la bonne application.
     expect((await pairTablet(code, at(1), undefined, "10.9.1.1", "haccp")).mode).toBe("haccp");
+  });
+
+  it("déconnexion par l'appareil lui-même : son jeton seul est effacé, journalisé (v0.362)", async () => {
+    const a = await createTablet(A.ctx, { establishmentId: est, mode: "haccp", name: "Téléphone plonge" }, T0);
+    const b = await createTablet(A.ctx, { establishmentId: est, mode: "achats", name: "Téléphone réserve" }, T0);
+    const pa = await pairTablet(a.code, at(1));
+    const pb = await pairTablet(b.code, at(1));
+    expect(await unpairOwnDevice("jeton-inconnu")).toBeNull();
+    expect(await unpairOwnDevice(null)).toBeNull();
+    expect(await unpairOwnDevice(pa.token, at(2))).toEqual({ mode: "haccp" });
+    expect(await loadTabletSession(pa.token, null, at(3))).toBeNull();
+    // L'autre module appairé sur le même téléphone reste ouvert.
+    expect(await loadTabletSession(pb.token, null, at(3))).not.toBeNull();
+    const [row] = await db.select().from(schema.tabletDevices).where(eq(schema.tabletDevices.id, a.id));
+    expect(row!.tokenHash).toBeNull();
+    expect(row!.revokedAt).toBeNull();
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, a.id));
+    expect(logs.some((l) => l.action === "tablet.unpaired_on_device")).toBe(true);
+    // Réappairable avec un nouveau code d'un responsable.
+    const renewed = await renewPairingCode(A.ctx, a.id, at(5));
+    expect((await pairTablet(renewed.code, at(6))).mode).toBe("haccp");
   });
 
   it("appairage : essais limités par connexion, sans gêner une autre connexion", async () => {
