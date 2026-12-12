@@ -1,6 +1,10 @@
 # Feuille de route
 
 **12/12/2026 (v0.376)** : plus jamais bloqué sur « Accès refusé » dans les applications (déconnexion, son propre planning) ; mot de passe oublié par e-mail pour les salariés.
+**12/12/2026 (v0.375)** : Planning, objectifs de la semaine tapés directement dans le panneau du bas (ventes, heures max, productivité min, coût max en €, masse salariale max en %).
+**12/12/2026 (v0.374)** : actualités Google automatiques, textes plus riches (lieu, émojis, mots-dièse locaux), jamais de nom de fichier photo.
+**12/12/2026 (v0.371)** : familles, « Poissons » n'est plus confondu avec « Boissons » (correction d'une faute seulement si la première lettre est la même).
+**12/12/2026 (v0.370)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.
 **12/12/2026 (v0.367)** : Achats, 11 images de catégorie ALTAIR appliquées automatiquement aux catégories du même nom et proposées au choix.
 **12/12/2026 (v0.366)** : Achats, ajouter une catégorie de produits ou en supprimer une en déplaçant ses produits vers la catégorie choisie.
 **12/12/2026 (v0.365)** : applications sur téléphone plus simples (barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes).

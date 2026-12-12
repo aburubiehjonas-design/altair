@@ -59,13 +59,15 @@ afterAll(async () => { vi.unstubAllGlobals(); await pool.end(); });
 const byDay = async () => (await db.select().from(G).where(eq(G.establishmentId, est)).orderBy(asc(G.scheduledFor)));
 
 describe("photos des actualités Google", () => {
-  it("rotation sans doublon : sujet « photo » d'abord, puis images jointes, WebP converti, trop petite et produit écartés", async () => {
+  it("rotation sans doublon : sujet « photo » d'abord, photo sans titre en texte général (v0.374), images jointes, WebP converti, trop petite et produit écartés", async () => {
     await saveGooglePostSettings(A.ctx, est, SETTINGS, T);
     for (const day of ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]) expect(await generateGooglePostDrafts(runOn(day))).toBe(1);
     const p = await byDay();
-    expect(p.map((x) => x.source)).toEqual(["photo", "avis", "avis", "avis"]);
+    expect(p.map((x) => x.source)).toEqual(["photo", "avis", "photo", "avis"]);
     expect(p[0]).toMatchObject({ photoMediaId: ids.burger, sourceKey: ids.burger, imageMime: "image/png" });
-    expect(p[0]!.summary).toMatch(/^Burger maison : à découvrir chez Le Patio/);
+    expect(p[0]!.summary).toMatch(/^🍔 Burger maison : à découvrir dès maintenant chez Le Patio/);
+    expect(p[2]!.summary).toMatch(/^📸 /); // photo au nom de fichier : texte général, jamais « IMG_… »
+    expect(p.map((x) => x.summary).join(" ")).not.toMatch(/IMG|unnamed/i);
     expect(p[1]).toMatchObject({ photoMediaId: ids.img1, imageMime: "image/png" });
     expect(p[2]).toMatchObject({ photoMediaId: ids.img2, imageMime: "image/jpeg" }); // WebP → JPEG
     expect(p[2]!.image!.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
