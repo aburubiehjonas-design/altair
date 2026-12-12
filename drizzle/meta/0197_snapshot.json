@@ -1,5 +1,5 @@
 {
-  "id": "34b588d7-2257-45a4-9263-54a9caf8f7d8",
+  "id": "606a8287-64fa-4430-8be8-0b7894d40162",
   "prevId": "a5a107c6-47f6-455d-b7dd-9618bfb77daf",
   "version": "7",
   "dialect": "postgresql",
@@ -27323,6 +27323,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "max_monthly_hours": {
+          "name": "max_monthly_hours",
+          "type": "numeric(8, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_monthly_cost": {
+          "name": "max_monthly_cost",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "objective_period": {
+          "name": "objective_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -27439,6 +27457,14 @@
         "payroll_parameters_max_cost_ck": {
           "name": "payroll_parameters_max_cost_ck",
           "value": "\"payroll_parameters\".\"max_weekly_cost\" IS NULL OR \"payroll_parameters\".\"max_weekly_cost\" > 0"
+        },
+        "payroll_parameters_month_ck": {
+          "name": "payroll_parameters_month_ck",
+          "value": "(\"payroll_parameters\".\"max_monthly_hours\" IS NULL OR \"payroll_parameters\".\"max_monthly_hours\" > 0) AND (\"payroll_parameters\".\"max_monthly_cost\" IS NULL OR \"payroll_parameters\".\"max_monthly_cost\" > 0)"
+        },
+        "payroll_parameters_period_ck": {
+          "name": "payroll_parameters_period_ck",
+          "value": "\"payroll_parameters\".\"objective_period\" IS NULL OR \"payroll_parameters\".\"objective_period\" IN ('semaine', 'mois')"
         }
       },
       "isRLSEnabled": false

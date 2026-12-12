@@ -25,7 +25,7 @@ export async function saveDayBudgetValuesAction(establishmentId: string, week: s
 }
 
 /** Panneau du planning (v0.357) : objectifs masse salariale max, productivité minimale, heures max de la semaine. */
-export async function savePlanningObjectivesAction(establishmentId: string, week: string, input: { maxCostPct?: string; minProductivityHt?: string; maxWeeklyHours?: string; maxWeeklyCost?: string; weekSalesHt?: string }): Promise<Result> {
+export async function savePlanningObjectivesAction(establishmentId: string, week: string, input: { maxCostPct?: string; minProductivityHt?: string; maxWeeklyHours?: string; maxWeeklyCost?: string; weekSalesHt?: string; maxMonthlyHours?: string; maxMonthlyCost?: string; objectivePeriod?: "semaine" | "mois" }): Promise<Result> {
   const s = await requirePage("team.manage");
   try {
     await savePlanningObjectives(s.ctx, establishmentId, week, input);
@@ -39,7 +39,8 @@ export async function saveObjectivesFormAction(_p: FormState, f: FormData): Prom
   const s = await requirePage("team.manage");
   const g = (k: string) => String(f.get(k) ?? "");
   try {
-    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), { maxCostPct: g("maxCostPct"), minProductivityHt: g("minProductivityHt"), maxWeeklyHours: g("maxWeeklyHours"), maxWeeklyCost: g("maxWeeklyCost") });
+    await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), { maxCostPct: g("maxCostPct"), minProductivityHt: g("minProductivityHt"), maxWeeklyHours: g("maxWeeklyHours"), maxWeeklyCost: g("maxWeeklyCost"),
+      maxMonthlyHours: g("maxMonthlyHours"), maxMonthlyCost: g("maxMonthlyCost"), objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null });
     revalidatePath("/planning");
     revalidatePath("/rh/objectifs");
     return { status: "success", message: "Objectifs enregistrés." };

@@ -19,10 +19,11 @@ export const RELEASES = [
   {
     version: "0.366.0",
     date: "2026-12-12",
-    title: "Planning : vos objectifs de la semaine tapés directement dans le panneau",
+    title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
     highlights: [
       { text: "Dans le panneau du bas du planning, chaque ligne a sa case : ventes de la semaine, heures max, productivité minimale, coût max en euros et masse salariale max en %. Tapez votre montant, il compte tout de suite.", href: "/planning" },
       { text: "Nouveau : un coût maximum en euros pour la semaine, en rouge s'il est dépassé." },
+      { text: "Objectifs à la semaine ou au mois : choisissez dans le panneau (Semaine / Mois) ou dans RH. Au mois, la colonne de gauche montre les totaux du mois entier, avec heures max et coût max du mois." },
       { text: "RH › Objectifs du planning : fixez vos objectifs une fois, ils restent valables pour les semaines suivantes tant que vous ne les changez pas, avec l'historique.", href: "/rh/objectifs" },
     ],
   },

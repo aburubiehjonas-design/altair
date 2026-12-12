@@ -43,14 +43,35 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
   return (
     <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="objectifs" title="Objectifs du planning"
       description="Fixés une fois, ils restent valables toutes les semaines suivantes tant que vous ne les changez pas. Le panneau du bas du planning les affiche en vert (tenu) ou en rouge (dépassé).">
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,28rem)_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,28rem)_1fr]">
         <Card>
           <h2 className="mb-3 text-[15px] font-semibold">Objectifs de la semaine</h2>
           <ActionForm action={saveObjectivesFormAction} hidden={{ establishmentId: est.id }} submit="Enregistrer les objectifs">
+            <fieldset className="space-y-1.5" data-period-choice>
+              <legend className="text-sm font-medium">Suivre les objectifs</legend>
+              <div className="flex gap-2">
+                {(["semaine", "mois"] as const).map((v) => (
+                  <label key={v} className="flex flex-1 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                    <input type="radio" name="objectivePeriod" value={v} defaultChecked={current.objectivePeriod === v} disabled={!canManage} />
+                    {v === "semaine" ? "À la semaine" : "Au mois"}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted">C&apos;est la période affichée à gauche du panneau du bas du planning.</p>
+            </fieldset>
+            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Par semaine</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {field("maxWeeklyHours", "Heures max", "h", current.maxWeeklyHours, "120")}
-              {field("minProductivityHt", "Productivité minimale", "€/h", current.minProductivityHt, "60")}
               {field("maxWeeklyCost", "Coût max des shifts", "€", current.maxWeeklyCost, "9000")}
+            </div>
+            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Par mois</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {field("maxMonthlyHours", "Heures max", "h", current.maxMonthlyHours, "480")}
+              {field("maxMonthlyCost", "Coût max des shifts", "€", current.maxMonthlyCost, "36000")}
+            </div>
+            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Semaine et mois</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {field("minProductivityHt", "Productivité minimale", "€/h", current.minProductivityHt, "60")}
               {field("maxCostPct", "Masse salariale max", "% ventes", current.maxCostPct, "25")}
             </div>
             <div className="space-y-1">
@@ -66,14 +87,17 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
           {!history.length ? <p className="text-sm text-muted">Aucun objectif fixé pour {est.name}.</p> : (
             <div className="overflow-x-auto">
               <table className={tableClass} data-objectives-history>
-                <thead><tr><th>À partir du</th><th>Heures max</th><th>Productivité min.</th><th>Coût max</th><th>Masse salariale max</th></tr></thead>
+                <thead><tr><th>À partir du</th><th>Suivi</th><th>Heures max / sem.</th><th>Coût max / sem.</th><th>Heures max / mois</th><th>Coût max / mois</th><th>Productivité min.</th><th>Masse salariale max</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.effectiveFrom}>
                       <td>{frDay(h.effectiveFrom)} <span className="text-xs text-muted">(S. {isoWeekNumber(h.effectiveFrom)})</span></td>
+                      <td>{h.objectivePeriod === "mois" ? "Au mois" : h.objectivePeriod === "semaine" ? "À la semaine" : "—"}</td>
                       <td className="num">{h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : "—"}</td>
-                      <td className="num">{h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : "—"}</td>
                       <td className="num">{h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : "—"}</td>
+                      <td className="num">{h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : "—"}</td>
+                      <td className="num">{h.maxMonthlyCost ? formatEUR(Money.of(h.maxMonthlyCost)) : "—"}</td>
+                      <td className="num">{h.minProductivityHt ? `${num(h.minProductivityHt)} €/h` : "—"}</td>
                       <td className="num">{h.maxCostPct ? `${num(h.maxCostPct)} %` : "—"}</td>
                     </tr>
                   ))}

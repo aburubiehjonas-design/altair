@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift, setWeekBudget, validateShift } from "@/lib/services/planning";
 import { savePayrollParameters } from "@/lib/services/payroll-cost";
-import { planningCostStrip, planningObjectives, planningRealStrip, saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
+import { planningCostStrip, planningMonthTotals, planningObjectives, planningRealStrip, saveDayBudgets, savePlanningObjectives } from "@/lib/services/planning-strip";
 import { saveBudget } from "@/lib/services/budget";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -118,5 +118,18 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     const avant = await planningObjectives(A.ctx, est, "2026-11-23");
     expect(avant.current).toMatchObject({ maxCostPct: "25.00", maxWeeklyCost: null });
     await expect(planningObjectives(B.ctx, est, monday)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("objectifs au mois (v0.366) : période choisie, totaux du mois civil, heures max du mois", async () => {
+    await savePlanningObjectives(A.ctx, est, monday, { objectivePeriod: "mois", maxMonthlyHours: "30", maxMonthlyCost: "100" });
+    const r = await planningCostStrip(A.ctx, est, monday);
+    expect(r).toMatchObject({ objectivePeriod: "mois", maxMonthlyHours: "30.00", maxMonthlyCost: "100.00", maxWeeklyHours: "40.00" });
+    const m = await planningMonthTotals(A.ctx, est, monday, { mode: "budget", today: "2026-12-12" });
+    expect(m.month).toBe("2026-12"); // jeudi 3 décembre
+    expect(m.cell.plannedMinutes).toBe(4 * 540); // du mardi 1er au vendredi 4 décembre (le lundi 30 novembre est hors du mois)
+    expect(m.cell).toMatchObject({ maxMinutes: 1800, overHours: true, overCost: true });
+    const o = await planningObjectives(A.ctx, est, "2026-12-12");
+    expect(o.current.objectivePeriod).toBe("mois");
+    await expect(savePlanningObjectives(A.ctx, est, monday, { objectivePeriod: "annee" as never })).rejects.toThrow();
   });
 });

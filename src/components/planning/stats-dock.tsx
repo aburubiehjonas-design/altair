@@ -58,7 +58,10 @@ export interface DockProps {
   budget: DockStrip;
   real: DockStrip;
   dayInputs: Record<string, string>;
-  objectives: { maxCostPct: string | null; minProductivity: string | null; maxWeeklyHours: string | null; maxWeeklyCost: string | null; weekSales: string | null };
+  objectives: { maxCostPct: string | null; minProductivity: string | null; maxWeeklyHours: string | null; maxWeeklyCost: string | null; weekSales: string | null; maxMonthlyHours: string | null; maxMonthlyCost: string | null };
+  /** Période suivie (v0.366) et totaux du mois (seulement quand la période est « mois »). */
+  period: "semaine" | "mois";
+  month: { label: string; budget: Cell; real: Cell } | null;
   detailHref: string;
   realNote: string | null;
 }
@@ -89,7 +92,12 @@ export function PlanningStatsDock(p: DockProps) {
 
   if (state === "ferme") return null;
   const s = mode === "budget" ? p.budget : p.real;
-  const w = s.week;
+  const monthly = p.period === "mois" && !!p.month;
+  // Colonne de gauche : totaux de la semaine, ou du mois quand les objectifs sont suivis au mois.
+  const w = monthly ? (mode === "reel" ? p.month!.real : p.month!.budget) : s.week;
+  const maxH = monthly ? p.objectives.maxMonthlyHours : p.objectives.maxWeeklyHours;
+  const maxC = monthly ? p.objectives.maxMonthlyCost : p.objectives.maxWeeklyCost;
+  const per = monthly ? ` · ${p.month!.label.toLowerCase()}` : "";
   const seg = (on: boolean) => cn("rounded-full px-3 py-1 text-[12px] font-semibold", on ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg");
   const tone = (ok: boolean | null) => (ok === null ? "text-fg" : ok ? "text-success" : "text-danger");
   const hoursOk = (c: Cell) => (c.maxMinutes === null || !c.plannedMinutes ? null : !c.overHours);
@@ -126,7 +134,7 @@ export function PlanningStatsDock(p: DockProps) {
             <table className="w-full min-w-[1080px] table-fixed border-collapse text-[12px]" data-stats-table>
               <thead>
                 <tr className="border-b border-border/60 text-[11px] text-muted">
-                  <th className="w-40 px-3 py-1 text-left font-medium sm:w-56">Semaine {p.weekNumber}</th>
+                  <th className="w-40 px-3 py-1 text-left font-medium sm:w-56"><PeriodSwitch {...p} /></th>
                   {s.days.map((d, i) => (
                     <th key={d.date} className="border-l border-border/60 px-2 py-1 text-center font-medium">
                       <span className={cn("rounded-full px-2 py-px", d.date === p.today && "bg-fg font-semibold text-bg")}>{DAY3[i]} {Number(d.date.slice(8, 10))}</span>
@@ -136,9 +144,9 @@ export function PlanningStatsDock(p: DockProps) {
               </thead>
               <tbody className="[&_td]:border-l [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-center [&_tr]:border-b [&_tr]:border-border/60">
                 <tr data-row="ventes">
-                  <RowHead label={reel ? "Ventes réelles (HT)" : "Ventes budgétées (HT)"}>
+                  <RowHead label={`${reel ? "Ventes réelles (HT)" : "Ventes budgétées (HT)"}${per}`}>
                     <Flash v={w.budget?.value ?? ""}>{w.budget ? eur(w.budget.value) : <Missing />}</Flash>
-                    {goal("weekSalesHt", "Objectif", "€", p.objectives.weekSales, "35000")}
+                    {!monthly && goal("weekSalesHt", "Objectif", "€", p.objectives.weekSales, "35000")}
                   </RowHead>
                   {s.days.map((d) => (
                     <td key={d.date} className={cn(d.future && "text-muted/70")}>
@@ -147,10 +155,10 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="heures">
-                  <RowHead label={reel ? "Heures travaillées" : "Heures planifiées"}>
+                  <RowHead label={`${reel ? "Heures travaillées" : "Heures planifiées"}${per}`}>
                     <Flash v={String(w.plannedMinutes)} className={tone(hoursOk(w))}>{fmtHours(w.plannedMinutes)}</Flash>
-                    {goal("maxWeeklyHours", "Max", "h", p.objectives.maxWeeklyHours, "120")}
-                    {w.maxMinutes !== null && <Sub title={p.objectives.maxWeeklyHours ? `Objectif : ${num(p.objectives.maxWeeklyHours)} h max sur la semaine (ou ventes ÷ productivité minimale, le plus petit)` : "Ventes ÷ productivité minimale"}>/ {fmtHours(w.maxMinutes)} max</Sub>}
+                    {goal(monthly ? "maxMonthlyHours" : "maxWeeklyHours", "Max", "h", maxH, monthly ? "480" : "120")}
+                    {w.maxMinutes !== null && <Sub title={maxH ? `Objectif : ${num(maxH)} h max sur ${monthly ? "le mois" : "la semaine"} (ou ventes ÷ productivité minimale, le plus petit)` : "Ventes ÷ productivité minimale"}>/ {fmtHours(w.maxMinutes)} max</Sub>}
                     {w.extraMinutes > 0 && <Pill>{fmtHours(w.extraMinutes)} supp.</Pill>}
                   </RowHead>
                   {s.days.map((d) => (
@@ -163,7 +171,7 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="productivite">
-                  <RowHead label={reel ? "Productivité réelle" : "Productivité"}>
+                  <RowHead label={`${reel ? "Productivité réelle" : "Productivité"}${per}`}>
                     <Flash v={w.productivity ?? ""} className={tone(prodOk(w))}>{w.productivity ? `${num(w.productivity)} €/h` : "—"}</Flash>
                     {edit ? goal("minProductivityHt", "Min", "€/h", p.objectives.minProductivity, "60") : p.objectives.minProductivity && <Sub>/ {num(p.objectives.minProductivity)} €/h min.</Sub>}
                   </RowHead>
@@ -172,9 +180,9 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="cout">
-                  <RowHead label="Coût estimé des shifts">
-                    <Flash v={w.cost ?? ""} className={tone(!p.objectives.maxWeeklyCost || !w.cost ? null : !w.overCost)}>{w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}</Flash>
-                    {edit ? goal("maxWeeklyCost", "Max", "€", p.objectives.maxWeeklyCost, "9000") : p.objectives.maxWeeklyCost && <Sub>/ {eur(p.objectives.maxWeeklyCost)} max</Sub>}
+                  <RowHead label={`Coût estimé des shifts${per}`}>
+                    <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>{w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}</Flash>
+                    {edit ? goal(monthly ? "maxMonthlyCost" : "maxWeeklyCost", "Max", "€", maxC, monthly ? "36000" : "9000") : maxC && <Sub>/ {eur(maxC)} max</Sub>}
                     {w.extraCost && <Pill>{eur(w.extraCost)} supp.</Pill>}
                   </RowHead>
                   {s.days.map((d) => (
@@ -188,7 +196,7 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="pourcentage">
-                  <RowHead label="Coût des shifts en % des ventes">
+                  <RowHead label={`Coût en % des ventes${per}`}>
                     <Flash v={w.costPct ?? ""} className={tone(pctOk(w))}>{w.costPct ? `${num(w.costPct)} %` : "—"}</Flash>
                     {edit ? goal("maxCostPct", "Max", "%", p.objectives.maxCostPct, "25") : p.objectives.maxCostPct && <Sub>/ {num(p.objectives.maxCostPct)} % max</Sub>}
                   </RowHead>
@@ -280,7 +288,24 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
   );
 }
 
-type GoalField = "weekSalesHt" | "maxWeeklyHours" | "minProductivityHt" | "maxWeeklyCost" | "maxCostPct";
+type GoalField = "weekSalesHt" | "maxWeeklyHours" | "minProductivityHt" | "maxWeeklyCost" | "maxCostPct" | "maxMonthlyHours" | "maxMonthlyCost";
+
+/** Choix de la période suivie : semaine ou mois (enregistré pour le restaurant par un responsable). */
+function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canManage }: DockProps) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const set = (v: "semaine" | "mois") => {
+    if (v === period || !canManage) return;
+    start(async () => { const r = await savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v }); if (r.ok) router.refresh(); });
+  };
+  const seg = (on: boolean) => cn("rounded-full px-2 py-0.5 text-[11px]", on ? "bg-fg font-semibold text-bg" : "text-muted hover:text-fg", !canManage && !on && "pointer-events-none opacity-50");
+  return (
+    <span className={cn("inline-flex items-center gap-0.5 rounded-full border border-border p-0.5", pending && "opacity-60")} role="group" aria-label="Objectifs suivis à la semaine ou au mois" data-period={period}>
+      <button type="button" onClick={() => set("semaine")} className={seg(period === "semaine")} data-period-set="semaine">Semaine {weekNumber}</button>
+      <button type="button" onClick={() => set("mois")} className={seg(period === "mois")} data-period-set="mois">{period === "mois" && month ? month.label : "Mois"}</button>
+    </span>
+  );
+}
 
 /** Case d'objectif : le montant tapé s'enregistre à la sortie du champ (ou Entrée), en vigueur à partir de la semaine affichée. */
 function GoalInput({ establishmentId, monday, weekNumber, field, label, suffix, value, example }: { establishmentId: string; monday: string; weekNumber: number; field: GoalField; label: string; suffix: string; value: string | null; example: string }) {

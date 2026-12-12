@@ -7,7 +7,7 @@ import { weekSignatures } from "@/lib/services/planning-signatures";
 import { hourBankEnabled } from "@/lib/services/hour-bank";
 import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, planningFavoriteAbsences, prefillWeeklyRest, weekPerformance } from "@/lib/services/planning";
 import { leaveBalancesFor } from "@/lib/services/leave";
-import { planningCostStrip, planningRealStrip } from "@/lib/services/planning-strip";
+import { planningCostStrip, planningMonthTotals, planningRealStrip } from "@/lib/services/planning-strip";
 import { PlanningStatsDock, StatsDockToggle } from "@/components/planning/stats-dock";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, templateHours, workedMinutes } from "@/lib/team/planning";
@@ -66,6 +66,12 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
   const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday), planningFavoriteAbsences(s.ctx, est.id)]);
   const [hourBank, sigs, realStrip] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday), planningRealStrip(s.ctx, est.id, monday, { today, clocked })]);
+  // v0.366 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
+  const monthTotals = strip.objectivePeriod === "mois" ? await Promise.all([
+    planningMonthTotals(s.ctx, est.id, monday, { mode: "budget", today }),
+    planningMonthTotals(s.ctx, est.id, monday, { mode: "reel", today, clockedFor: (m) => clockedTimesForWeek(s.ctx, est.id, m) }),
+  ]) : null;
+  const monthLabel = monthTotals ? new Date(`${monthTotals[0].month}-15T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", timeZone: "UTC" }) : "";
   // v0.272 : envoyés à signer mais pas (ou plus) signés → alerte au responsable avec « Relancer ».
   const unsigned = [...sigs.entries()].filter(([, v]) => v.status === "envoye" || v.status === "a_resigner").map(([id]) => id);
   const w = perf.week;
@@ -318,7 +324,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
       <PlanningStatsDock title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} weekNumber={isoWeekNumber(monday)} establishmentId={est.id} monday={monday} today={today} canManage={canManage}
         budget={strip} real={realStrip} dayInputs={strip.dayInputs} detailHref={`${base}&semaine=${monday}&vue=heures`}
-        objectives={{ maxCostPct: strip.maxCostPct, minProductivity: strip.minProductivity, maxWeeklyHours: strip.maxWeeklyHours, maxWeeklyCost: strip.maxWeeklyCost, weekSales: strip.weekSalesInput }}
+        objectives={{ maxCostPct: strip.maxCostPct, minProductivity: strip.minProductivity, maxWeeklyHours: strip.maxWeeklyHours, maxWeeklyCost: strip.maxWeeklyCost, weekSales: strip.weekSalesInput, maxMonthlyHours: strip.maxMonthlyHours, maxMonthlyCost: strip.maxMonthlyCost }}
+        period={strip.objectivePeriod} month={monthTotals ? { label: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1), budget: monthTotals[0].cell, real: monthTotals[1].cell } : null}
         realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`} />
 
       {w.alerts.length > 0 && (

@@ -3345,6 +3345,12 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   await strip.locator("[data-goal=maxWeeklyCost]").fill("9000");
   await strip.locator("[data-goal=maxWeeklyCost]").press("Enter");
   await g.page.waitForFunction(() => { const i = document.querySelector("[data-goal=maxWeeklyCost]"); return i && !i.disabled && i.value === "9000"; });
+  // Objectifs au mois : totaux du mois entier dans la colonne de gauche, cases du mois.
+  await strip.locator("[data-period-set=mois]").click();
+  await strip.locator("[data-period=mois]").waitFor();
+  await strip.locator("[data-goal=maxMonthlyHours]").waitFor();
+  await strip.locator("[data-period-set=semaine]").click();
+  await strip.locator("[data-period=semaine]").waitFor();
   // Vue Réel.
   await strip.locator("[data-dock-mode=reel]").click();
   await strip.getByText("Heures travaillées").waitFor();
