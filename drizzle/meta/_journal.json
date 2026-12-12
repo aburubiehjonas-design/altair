@@ -1352,6 +1352,13 @@
       "when": 1797036750939,
       "tag": "0192_inscription_siret",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797084805668,
+      "tag": "0193_reception_simplifiee",
+      "breakpoints": true
     }
   ]
 }

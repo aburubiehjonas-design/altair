@@ -2570,6 +2570,14 @@ export const receptionControls = pgTable("reception_controls", {
   decision: text("decision").notNull(),
   correctiveAction: text("corrective_action"),
   comment: text("comment"),
+  /** Réception simplifiée (v0.350) : catégories livrées cochées à l'étape 1 (frais, surgele, sec, autres). Vide pour les contrôles antérieurs. */
+  goods: text("goods").array().notNull().default(sql`'{}'::text[]`),
+  /** État déclaré à l'étape 1 (Conforme / Non conforme) ; null pour les contrôles antérieurs ou issus d'une commande. */
+  declaredConform: boolean("declared_conform"),
+  /** Problème constaté (non-conformité) : distinct de l'action corrective. */
+  problem: text("problem"),
+  /** Correction historisée (v0.350) : ce contrôle remplace celui-ci, annulé avec le motif ; jamais de modification silencieuse. */
+  replacesId: uuid("replaces_id").references((): AnyPgColumn => receptionControls.id, { onDelete: "no action" }),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
