@@ -12,6 +12,38 @@
 - `/ma-carte` : grille de vignettes (page 1), badges En ligne / épuisés ; le dépôt d'une autre carte se replie quand des cartes existent.
 - Éditeur : panneau droit en onglets (Message, Mentions, En ligne, Prix, Changements) ; enregistrement et PDF toujours en haut.
 - Tests : `tests/unit/carte-en-ligne.test.ts`, `tests/integration/ma-carte.test.ts`.
+## [0.378.0] — 12/12/2026 — Affichage : galerie par usage, affiches de tous les jours, QR code et logo
+
+### Ajouté (Jonas, 12/12/2026 : « améliore le visuel … et ajoute d'autres choses que les restaurants ont vraiment besoin sans superflu », « pareil dans Affichage »)
+- 6 modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes (Infos pratiques) et Vente à emporter (Menus et formules). Textes entre crochets, aucun fait inventé. La phrase les reconnaît (« nous recrutons », « wifi », « allergènes », « à emporter », « horaires d'ouverture », « avis Google »).
+- QR code sur l'affiche (`style.qr` : avis Google, page allergènes publique, Instagram, site, Wi-Fi lu dans le détail « Réseau | … » / « Mot de passe | … », ou lien libre https), vectoriel (`qrModules`), sur fond blanc avec légende, en bas à droite. Lien validé (`https?://`, 500 caractères). Adresses proposées par `posterLinks` (marketing.view, organisation, établissement).
+- Logo du restaurant (`style.logo`) en bas à gauche : logo de la carte d'avis, sinon de la charte ; posé d'office à la création s'il existe. Route `/affichage/logo?e=` (`posterLogo`). PDF (WebP converti en PNG), aperçu, PNG et vignettes.
+- Le QR code et le logo se déplacent sur l'aperçu comme les textes (`MOVABLE` + `qr`, `logo`). Le pied se loge entre le logo et le QR code.
+
+### Modifié
+- `/affichage` : « Décrire en une phrase » et « Pour une date précise » côte à côte ; « Mes affiches » en vignettes (événements à venir d'abord) ; galerie « Nouvelle affiche » rangée en Événements, Menus et formules, Infos pratiques (`TEMPLATE_GROUPS`).
+- Éditeur : grand aperçu (jusqu'à 80 % de la hauteur d'écran) et un seul panneau à onglets Textes / Style / QR et logo / Imprimer, avec Enregistrer et Télécharger le PDF toujours visibles.
+- Tests : `tests/unit/affichage-qr.test.ts`, `tests/integration/affichage-qr-logo.test.ts`. Pas de migration (réglages dans `marketing_posters.style`).
+## [0.377.0] — 12/12/2026 — Pages « alternative gratuite à … »
+
+### Ajouté (Jonas, 12/12/2026 : référencer le site pour que les restaurants s'inscrivent face à Combo, Traqfood, Yokitup, Skello, BlackResto)
+- `/decouvrir/alternatives` + `/decouvrir/alternatives/[slug]` (combo, skello, traqfood, yokitup, backresto), contenu dans `src/lib/site/alternatives.ts` : tableau besoin par besoin, « ce que X propose et qu'ALTAIR ne fait pas », ce qu'ALTAIR ajoute, passage sans rupture, FAQ (JSON-LD FAQPage + fil d'Ariane), sources et date de relevé (12/12/2026), mention de marque et de non-affiliation. Publicité comparative factuelle (art. L122-1 C. conso.) : aucun logo, aucun avis, aucun dénigrement.
+- « BlackResto » lu comme BackResto (application HACCP) : aucun logiciel « BlackResto » trouvé.
+- Comparateur : BackResto (14,90 € HT/mois avec engagement d'un an, source Digital Restaurateur) dans la catégorie HACCP ; il devient la référence la plus basse du calculateur (estimation plus prudente).
+- `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
+- Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
+
+## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+
+### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
+- `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).
+- `requirePage("team.view")` sur `/planning` pour un salarié qui a `self.view` sans `team.view` (accès salarié avec Mon planning et un autre module) : redirection vers `/mon-planning` au lieu du refus. C'est la page de départ de l'application PLANNING.
+- Applications des stores, `mobile/www/offline.html` : Capacitor affiche cette page à CHAQUE chargement interrompu (annulé, site en cours de mise à jour), pas seulement sans internet. La page vérifie d'abord `/api/health` et revient toute seule (3 fois par minute au plus) ; « Pas de connexion internet » seulement hors ligne, sinon « ALTAIR ne répond pas pour le moment » avec nouvel essai automatique. Effet à la prochaine version publiée sur les stores (page intégrée à l'application).
+
+### Modifié (Jonas : « pour les salariés, dans connexion, la possibilité de modifier leur mot de passe avec un lien reçu par e-mail »)
+- Mot de passe oublié (`platformResetMailbox`) : un restaurant sans boîte Gmail à lui fait partir le lien par la boîte de la plateforme pour tout compte qui lui appartient (créé par lui, aucune autre organisation) et déjà utilisé (une connexion, ou adresse confirmée à l'inscription), plus seulement pour le compte d'inscription ; tout restaurant (plus seulement `created_via = 'inscription'`), ni démonstration ni suspendu. Nouvelle limite : 10 liens par heure et par restaurant (`PLATFORM_RESET_MAX_PER_ORG_HOUR`), en plus des 30 par heure en tout et 3 par compte. E-mail sans aucun texte du restaurant (« Bonjour, »). ADR-268, K-090 mis à jour.
+- Tests : `tests/integration/password-reset.test.ts` (salarié couvert, limite par restaurant, restaurant suspendu refusé), `tests/e2e/smoke.mjs` (boutons de l'écran Accès refusé). Pas de migration.
+
 ## [0.375.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
 
 ### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)

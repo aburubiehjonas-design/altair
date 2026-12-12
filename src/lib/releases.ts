@@ -28,6 +28,38 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.378.0",
+    date: "2026-12-12",
+    title: "Affichage : plus clair, avec QR code et logo",
+    highlights: [
+      { text: "Marketing › Affichage : vos affiches en vignettes, et les modèles rangés en Événements, Menus et formules, Infos pratiques.", href: "/affichage" },
+      { text: "Nouveaux modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes, Vente à emporter.", href: "/affichage" },
+      { text: "QR code sur l'affiche : avis Google, page allergènes, Instagram, site, Wi-Fi (le téléphone se connecte en scannant) ou le lien de votre choix." },
+      { text: "Votre logo se pose tout seul en bas de l'affiche (celui de la carte d'avis ou de la charte), avec une case pour le retirer." },
+      { text: "Éditeur plus aéré : grand aperçu et réglages en onglets (Textes, Style, QR et logo, Imprimer)." },
+    ],
+  },
+  {
+    version: "0.377.0",
+    date: "2026-12-12",
+    title: "Pages « alternative gratuite » sur le site",
+    highlights: [
+      { text: "Le site public a cinq nouvelles pages pour être trouvé sur Google par les restaurateurs qui cherchent une alternative gratuite à Combo, Skello, Traqfood, Yokitup ou BackResto.", href: "/decouvrir/alternatives" },
+      { text: "Chaque page compare, besoin par besoin, ALTAIR et le logiciel payant, avec ses prix publics sourcés et datés, et dit franchement ce que l'autre logiciel fait et qu'ALTAIR ne fait pas." },
+      { text: "Le comparateur ajoute BackResto aux logiciels HACCP ; le menu « Comparer » et le pied de page mènent aux nouvelles pages." },
+    ],
+  },
+  {
+    version: "0.376.0",
+    date: "2026-12-12",
+    title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",
+    highlights: [
+      { text: "« Accès refusé » montre avec quel compte vous êtes connecté et un bouton « Se déconnecter et changer de compte » : dans les applications, on n'est plus bloqué sur cet écran." },
+      { text: "Application PLANNING : un salarié sans accès au planning de l'équipe arrive directement sur son propre planning au lieu d'un refus." },
+      { text: "« Mot de passe oublié ? » sur l'écran de connexion : le salarié reçoit un lien par e-mail pour choisir un nouveau mot de passe, même si le restaurant n'a pas relié sa propre boîte Gmail (envoi par la boîte ALTAIR).", href: "/mot-de-passe-oublie" },
+    ],
+  },
+  {
     version: "0.375.0",
     date: "2026-12-12",
     title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
