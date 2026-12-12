@@ -224,7 +224,7 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
       maxMonthlyCost: data.maxMonthlyCost ?? before?.maxMonthlyCost ?? null,
       objectivePeriod: data.objectivePeriod ?? before?.objectivePeriod ?? null,
     };
-    // Ventes prévues de la semaine (v0.369) : réparties sur les jours non saisis ; les heures budgétées de la semaine sont gardées.
+    // Ventes prévues de la semaine (v0.375) : réparties sur les jours non saisis ; les heures budgétées de la semaine sont gardées.
     if (data.weekSalesHt) {
       const w = schema.planningWeeks;
       await tx.insert(w).values({ organizationId: ctx.organizationId, establishmentId, weekStart: from, salesForecastHt: data.weekSalesHt })
@@ -244,7 +244,7 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
 }
 
 /**
- * RH › Objectifs (v0.369) : objectifs du planning en vigueur à une date et leur historique (une ligne par changement).
+ * RH › Objectifs (v0.375) : objectifs du planning en vigueur à une date et leur historique (une ligne par changement).
  * Chaque objectif reste valable les semaines suivantes tant qu'il n'est pas changé.
  */
 export async function planningObjectives(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
@@ -262,7 +262,7 @@ export async function planningObjectives(ctx: AccessContext, establishmentId: st
 }
 
 /**
- * Totaux du mois civil (v0.369, objectifs « mois ») : somme des jours du mois des semaines qui le couvrent, avec le
+ * Totaux du mois civil (v0.375, objectifs « mois ») : somme des jours du mois des semaines qui le couvrent, avec le
  * même moteur (majorations calculées semaine par semaine). Mois retenu = celui du jeudi de la semaine affichée.
  * Budget : ventes budgétées ; Réel : ventes de la caisse et heures validées ou pointées, jusqu'à aujourd'hui.
  */

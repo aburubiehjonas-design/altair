@@ -34,7 +34,7 @@ export async function savePlanningObjectivesAction(establishmentId: string, week
   } catch (e) { return fail(e, "[planning-objectives]"); }
 }
 
-/** RH › Objectifs (v0.369) : formulaire des objectifs du planning, en vigueur à partir de la semaine choisie. */
+/** RH › Objectifs (v0.375) : formulaire des objectifs du planning, en vigueur à partir de la semaine choisie. */
 export async function saveObjectivesFormAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const g = (k: string) => String(f.get(k) ?? "");

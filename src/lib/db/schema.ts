@@ -4954,12 +4954,12 @@ export const payrollParameters = pgTable("payroll_parameters", {
   mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
-  /** Objectif du planning (v0.369) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
+  /** Objectif du planning (v0.375) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
   maxWeeklyCost: numeric("max_weekly_cost", { precision: 12, scale: 2 }),
-  /** Objectifs du mois (v0.369) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
+  /** Objectifs du mois (v0.375) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
   maxMonthlyHours: numeric("max_monthly_hours", { precision: 8, scale: 2 }),
   maxMonthlyCost: numeric("max_monthly_cost", { precision: 12, scale: 2 }),
-  /** Période suivie dans le panneau du planning (v0.369) : « semaine » ou « mois ». Null = semaine. */
+  /** Période suivie dans le panneau du planning (v0.375) : « semaine » ou « mois ». Null = semaine. */
   objectivePeriod: text("objective_period"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),

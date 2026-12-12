@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.369.0",
+    version: "0.375.0",
     date: "2026-12-12",
     title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
     highlights: [

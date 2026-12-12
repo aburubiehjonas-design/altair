@@ -59,7 +59,7 @@ export interface DockProps {
   real: DockStrip;
   dayInputs: Record<string, string>;
   objectives: { maxCostPct: string | null; minProductivity: string | null; maxWeeklyHours: string | null; maxWeeklyCost: string | null; weekSales: string | null; maxMonthlyHours: string | null; maxMonthlyCost: string | null };
-  /** Période suivie (v0.369) et totaux du mois (seulement quand la période est « mois »). */
+  /** Période suivie (v0.375) et totaux du mois (seulement quand la période est « mois »). */
   period: "semaine" | "mois";
   month: { label: string; budget: Cell; real: Cell } | null;
   detailHref: string;
@@ -104,7 +104,7 @@ export function PlanningStatsDock(p: DockProps) {
   const prodOk = (c: Cell) => (!p.objectives.minProductivity || !c.productivity ? null : !c.underProductivity);
   const pctOk = (c: Cell) => (!p.objectives.maxCostPct || !c.costPct ? null : !c.overCostPct);
   const reel = mode === "reel";
-  // Cases d'objectifs (v0.369) : le responsable tape ses montants directement dans la colonne de la semaine.
+  // Cases d'objectifs (v0.375) : le responsable tape ses montants directement dans la colonne de la semaine.
   const edit = !reel && p.canManage;
   const goal = (field: GoalField, label: string, suffix: string, value: string | null, example: string) =>
     edit ? <GoalInput establishmentId={p.establishmentId} monday={p.monday} weekNumber={p.weekNumber} field={field} label={label} suffix={suffix} value={value} example={example} /> : null;

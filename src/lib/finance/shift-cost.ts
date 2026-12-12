@@ -40,7 +40,7 @@ export interface StripInput {
   maxCostPct: string | null;
   /** Objectif « heures max de la semaine » en minutes (v0.361) : le max de la semaine est le plus petit des deux. */
   maxWeekMinutes?: number | null;
-  /** Objectif « coût max de la semaine » en euros, chaîne décimale (v0.369). */
+  /** Objectif « coût max de la semaine » en euros, chaîne décimale (v0.375). */
   maxWeekCost?: string | null;
 }
 
@@ -64,7 +64,7 @@ export interface StripCell {
   overHours: boolean;
   underProductivity: boolean;
   overCostPct: boolean;
-  /** Coût au-dessus de l'objectif « coût max de la semaine » (semaine seulement, v0.369). */
+  /** Coût au-dessus de l'objectif « coût max de la semaine » (semaine seulement, v0.375). */
   overCost?: boolean;
 }
 
