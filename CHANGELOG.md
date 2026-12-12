@@ -1,14 +1,37 @@
 # Journal des modifications
 
-## [0.366.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
+## [0.369.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
 
 ### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)
 - Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
-- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0197_objectifs_semaine_mois`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
+- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0198_objectifs_semaine_mois`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
 - `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
-- Objectifs à la semaine ou au mois (Jonas, 12/12 : « objectif aussi du mois, choisir entre semaine ou mois ») : `payroll_parameters.objective_period` (`semaine` | `mois`), `max_monthly_hours`, `max_monthly_cost` (migration `0197_objectifs_semaine_mois`, qui porte aussi `max_weekly_cost`). Panneau : bouton « Semaine N / Mois » en tête de la colonne de gauche ; au mois, totaux du mois civil (jeudi de la semaine affichée) prévus et réels (`planningMonthTotals`, majorations calculées semaine par semaine), cases heures max et coût max du mois.
+- Objectifs à la semaine ou au mois (Jonas, 12/12 : « objectif aussi du mois, choisir entre semaine ou mois ») : `payroll_parameters.objective_period` (`semaine` | `mois`), `max_monthly_hours`, `max_monthly_cost` (migration `0198_objectifs_semaine_mois`, qui porte aussi `max_weekly_cost`). Panneau : bouton « Semaine N / Mois » en tête de la colonne de gauche ; au mois, totaux du mois civil (jeudi de la semaine affichée) prévus et réels (`planningMonthTotals`, majorations calculées semaine par semaine), cases heures max et coût max du mois.
 - RH › Objectifs du planning (`/rh/objectifs`, nouvel onglet de `RhShell`) : objectifs en vigueur, formulaire « à partir de la semaine du » (`saveObjectivesFormAction`, droit `team.manage`), historique des changements (`planningObjectives`). Un objectif reste valable les semaines suivantes tant qu'il n'est pas changé ; les ventes de la semaine restent propres à chaque semaine.
 - Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
+## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
+
+### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
+- Table de plateforme `product_photo_library` (sans organization_id, migration `0197_phototheque_produits`) : nom, clé de mots (`nameWords` triés), dossier de catégorie, image en base. Index uniques sur la clé et l'empreinte SHA-256 : aucun doublon.
+- `/plateforme/phototheque` (super-administrateur, onglet Achats › Photothèque produits) : dépôt d'un ZIP ouvert dans le navigateur, envoi par parties de 3,5 Mo, rapport ajoutées / doublons / refusées, vignettes par dossier, retrait d'une photo (journal `platform.product_photo_add` / `_delete`).
+- `itemDisplayPhotos` (`product-photo-library.ts`) remplace `itemPhotos` pour l'affichage (Mercuriales, Stock, Pertes, Commander, fiche produit) : photo du restaurant, sinon `lib:<id>` de la photothèque (mots de la photo tous dans le nom du produit, la plus précise ; égalité = aucune), sinon photo Wikipédia, sinon illustration. `productImage` sert `lib:` par `/produits/phototheque/<id>` (utilisateur connecté, cache 7 jours). Index des mots gardé 5 minutes en mémoire, relu à chaque ajout ou retrait.
+- Rien n'est copié dans les comptes : un produit créé plus tard prend aussi la photo. Tests `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts` (images fictives).
+
+## [0.367.0] — 12/12/2026 — Images des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
+- `public/produits/categories/*.webp` : les 11 images du porteur réduites à 256 × 256 (8 à 20 Ko chacune). Originaux dans le dossier du projet (`achats/images-categories-jonas/`).
+- `categoryImageIcon` / `CATEGORY_IMAGE_ICONS` / `iconSrc` (`src/lib/purchasing/product-images.ts`) : nom d'icône `categorie-<fichier>` ; une famille de ce nom ou d'un nom proche (liste d'alias : Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…) reçoit l'image d'office, avant l'icône commune choisie par l'administration (v0.308) ; le choix propre au restaurant (v0.356) passe toujours avant.
+- Choix d'icône (`IconPicker`, `FAMILY_ICON_CHOICES`) : les 11 images en tête ; `ProductThumb` les affiche en photo (plein cadre).
+- Tests : `tests/unit/product-images.test.ts`, `tests/unit/family-settings.test.ts`, `tests/integration/platform-family-icons.test.ts`. Pas de migration.
+
+## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)
+- Mercuriales › Catégories : champ « Nouvelle catégorie » + « Ajouter » (`createFamily`) : la catégorie existe par sa seule ligne `purchase_families`, placée après les catégories rangées (avant « Autres ») ; doublon (même clé, casse, accents, pluriel) ou nom « Autres » refusés.
+- Corbeille par catégorie (`deleteFamily`) : on choisit la catégorie qui reçoit ses produits (une autre, ou « Autres » = sans catégorie) ; tous ses produits, archivés compris, y passent dans une transaction, puis son réglage (ordre, icône, image) est effacé. Catégorie vide : suppression directe. Journal `purchase_family.create` / `purchase_family.delete`.
+- Une catégorie vide apparaît dans l'écran Catégories (0 produit) et dans le choix de famille des fiches produit (`productVocabulary`, `orgFamily`) ; elle s'affiche dans Commander et Mercuriales dès qu'un produit y est rangé. Renommer, icône, image et ordre fonctionnent aussi sur une catégorie vide.
+- Test : `tests/integration/purchase-families.test.ts`. Pas de migration.
 
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 

@@ -3338,7 +3338,7 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   await strip.waitFor(); // le panneau reste ouvert d'une page à l'autre
   await g.page.waitForFunction(() => document.querySelector("input[data-budget-input]")?.value === "1234");
   // Objectifs modifiables sur place.
-  // v0.366 : cases d'objectifs dans la colonne de la semaine, enregistrées à la sortie du champ.
+  // v0.369 : cases d'objectifs dans la colonne de la semaine, enregistrées à la sortie du champ.
   await strip.locator("[data-goal=maxCostPct]").fill("25");
   await strip.locator("[data-goal=maxCostPct]").press("Enter");
   await g.page.waitForFunction(() => { const i = document.querySelector("[data-goal=maxCostPct]"); return i && !i.disabled && i.value === "25"; });

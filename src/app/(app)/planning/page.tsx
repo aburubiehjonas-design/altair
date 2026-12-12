@@ -66,7 +66,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
   const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday), planningFavoriteAbsences(s.ctx, est.id)]);
   const [hourBank, sigs, realStrip] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday), planningRealStrip(s.ctx, est.id, monday, { today, clocked })]);
-  // v0.366 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
+  // v0.369 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
   const monthTotals = strip.objectivePeriod === "mois" ? await Promise.all([
     planningMonthTotals(s.ctx, est.id, monday, { mode: "budget", today }),
     planningMonthTotals(s.ctx, est.id, monday, { mode: "reel", today, clockedFor: (m) => clockedTimesForWeek(s.ctx, est.id, m) }),

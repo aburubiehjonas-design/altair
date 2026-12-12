@@ -154,6 +154,8 @@ export function productIllustration(name: string, family?: string | null, catego
  */
 export function productImage(name: string, family?: string | null, category?: string | null, ownPhotoId?: string | null): string {
   // Photo déposée par le restaurant (v0.208) : elle passe avant tout.
+  // Photothèque ALTAIR (v0.368, « lib:<id> ») : photo partagée par l'administration ALTAIR, au nom du produit.
+  if (ownPhotoId?.startsWith("lib:")) return `/produits/phototheque/${encodeURIComponent(ownPhotoId.slice(4))}`;
   if (ownPhotoId) return `/media/${ownPhotoId}`;
   const word = productPhotoWord(name, family);
   // « ?v=2 » (v0.239) : les photos détourées remplacent celles déjà gardées par les navigateurs.
@@ -216,13 +218,44 @@ export const familyKey = (family: string) => normalizeProductName(family);
 /** Icônes de famille choisies par l'administration ALTAIR (clé de famille → nom d'illustration). */
 export type FamilyIconMap = Readonly<Record<string, string>>;
 
-/** Nom de l'illustration d'une famille : celle choisie par l'administration ALTAIR, sinon celle déduite du nom. */
+/**
+ * Images de catégorie fournies par le porteur (v0.367, 12/12/2026 : « les images à stocker pour ceux qui auront des catégories,
+ * utilisées et mises automatiquement ») : `public/produits/categories/<fichier>.webp`, 256 × 256. Nom d'icône : `categorie-<fichier>`.
+ * Chaque catégorie de ce nom (ou d'un nom proche listé ici) la reçoit d'office ; le restaurant peut toujours en choisir une autre.
+ */
+const CATEGORY_IMAGES: [file: string, names: string[]][] = [
+  ["boissons", ["Boissons", "Boisson", "Vins", "Vins et alcools", "Alcools", "Cave", "Bières", "Softs", "Boissons sans alcool"]],
+  ["boulangerie", ["Boulangerie", "Pain", "Pains", "Viennoiseries", "Boulangerie viennoiserie"]],
+  ["charcuterie", ["Charcuterie", "Charcuteries", "Salaisons"]],
+  ["cremerie", ["Crèmerie", "Crèmerie fromages", "Crèmerie et fromages", "Produits laitiers", "Fromages", "BOF", "Œufs et produits laitiers"]],
+  ["desserts", ["Desserts", "Pâtisserie", "Pâtisseries", "Desserts et pâtisseries"]],
+  ["epicerie", ["Épicerie", "Épicerie sèche", "Épicerie salée", "Épicerie sucrée"]],
+  ["fruits-et-legumes", ["Fruits et légumes", "Fruits & légumes", "Légumes", "Fruits", "Primeur", "Primeurs"]],
+  ["hygiene-et-entretien", ["Hygiène et entretien", "Hygiène", "Entretien", "Produits d'entretien", "Droguerie", "Consommables"]],
+  ["poissons-et-fruits-de-mer", ["Poissons et fruits de mer", "Poissons", "Poisson", "Fruits de mer", "Marée", "Poissonnerie"]],
+  ["surgeles-et-glaces", ["Surgelés et glaces", "Surgelés", "Surgelé", "Glaces", "Produits surgelés"]],
+  ["viandes-et-volailles", ["Viandes et volailles", "Viandes", "Viande", "Volailles", "Boucherie", "Boucherie volaille"]],
+];
+const CATEGORY_IMAGE_OF = new Map(CATEGORY_IMAGES.flatMap(([file, names]) => names.map((n) => [normalizeProductName(n), `categorie-${file}`] as const)));
+/** Noms d'icône des images de catégorie (proposés en premier dans le choix d'icône). */
+export const CATEGORY_IMAGE_ICONS: readonly string[] = CATEGORY_IMAGES.map(([file]) => `categorie-${file}`);
+/** Image de catégorie livrée avec ALTAIR pour ce nom de famille, sinon null. */
+export const categoryImageIcon = (family: string): string | null => CATEGORY_IMAGE_OF.get(normalizeProductName(family)) ?? null;
+/** Adresse d'une icône : image de catégorie (`categorie-…`, WebP) ou illustration (SVG). */
+export const iconSrc = (icon: string) => (icon.startsWith("categorie-") ? `/produits/categories/${icon.slice("categorie-".length)}.webp` : `/produits/${icon}.svg`);
+
+/**
+ * Nom de l'icône d'une famille : l'image de catégorie livrée avec ALTAIR pour ce nom (v0.367), sinon celle choisie par
+ * l'administration ALTAIR, sinon l'illustration déduite du nom.
+ */
 export function familyIconName(family: string, chosen?: FamilyIconMap | null): string {
+  const image = categoryImageIcon(family);
+  if (image) return image;
   const picked = chosen?.[familyKey(family)];
   if (picked) return picked;
   const key = Object.keys(FAMILY_ICON).find((k) => familyKey(k) === familyKey(family));
   return key ? FAMILY_ICON[key]! : productIcon(family);
 }
 export function familyIcon(family: string, chosen?: FamilyIconMap | null): string {
-  return `/produits/${familyIconName(family, chosen)}.svg`;
+  return iconSrc(familyIconName(family, chosen));
 }

@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, RotateCcw, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ImagePlus, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { IconPicker } from "@/components/ui/icon-picker";
 import { Alert } from "@/components/ui/primitives";
-import { FAMILY_IMAGE_SIZE, moveFamily } from "@/lib/purchasing/family-settings";
-import { renameFamilyAction, saveFamilyOrderAction, setFamilyIconAction, setFamilyImageAction, type FamilyActionResult } from "./actions";
+import { FAMILY_IMAGE_SIZE, NO_FAMILY, moveFamily } from "@/lib/purchasing/family-settings";
+import { createFamilyAction, deleteFamilyAction, renameFamilyAction, saveFamilyOrderAction, setFamilyIconAction, setFamilyImageAction, type FamilyActionResult } from "./actions";
 
 type Row = { family: string; count: number; visual: string; icon: string; custom: boolean };
 
@@ -38,6 +38,9 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const [adding, setAdding] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [target, setTarget] = useState("");
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => { setOrder(rows); }, [rows]);
@@ -57,6 +60,17 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
     if (!to || to === from) return;
     start(async () => done(await renameFamilyAction(from, to)));
   };
+  const add = () => {
+    const n = adding.trim();
+    if (!n) return;
+    start(async () => { const r = await createFamilyAction(n); if (r.ok) setAdding(""); done(r); });
+  };
+  const askRemove = (r: Row) => { setRemoving(r.family); setTarget(r.count ? "" : NO_FAMILY); };
+  const remove = (family: string) => {
+    if (!target) return;
+    setRemoving(null);
+    start(async () => done(await deleteFamilyAction(family, target)));
+  };
   const pickImage = (family: string) => { fileFor.current = family; fileInput.current?.click(); };
   const onFile = async (file: File | undefined) => {
     const family = fileFor.current;
@@ -73,6 +87,12 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
   return (
     <div aria-busy={pending} data-categories-editor>
       {msg && <div className="mb-4"><Alert tone={msg.tone} title={msg.text} /></div>}
+      <form className="mb-4 flex max-w-md items-center gap-2" onSubmit={(e) => { e.preventDefault(); add(); }} data-add-category>
+        <input value={adding} onChange={(e) => setAdding(e.target.value)} maxLength={60} placeholder="Nouvelle catégorie (ex. Épicerie fine)" aria-label="Nom de la nouvelle catégorie"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm" />
+        <button type="submit" disabled={pending || !adding.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50 touch-manipulation">
+          <Plus className="h-4 w-4" /> Ajouter</button>
+      </form>
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3" aria-label="Catégories, de gauche à droite">
         {order.map((r, i) => (
@@ -108,11 +128,30 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
                 <button type="button" disabled={pending} onClick={() => start(async () => done(await setFamilyIconAction(r.family, "")))} aria-label={`Revenir à l'icône automatique pour ${r.family}`} title="Icône automatique"
                   className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg touch-manipulation"><RotateCcw className="h-4 w-4" /></button>
               )}
+              <button type="button" disabled={pending} onClick={() => askRemove(r)} aria-label={`Supprimer ${r.family}`} title="Supprimer"
+                className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-danger/10 hover:text-danger touch-manipulation" data-delete-category><Trash2 className="h-4 w-4" /></button>
             </div>
+            {removing === r.family && (
+              <form className="w-full space-y-2 rounded-xl border border-danger/30 bg-danger/5 p-2 text-sm" onSubmit={(e) => { e.preventDefault(); remove(r.family); }} data-delete-panel>
+                {r.count > 0 ? <>
+                  <label htmlFor={`move-${i}`} className="block font-medium">Déplacer {r.count === 1 ? "son produit" : `ses ${r.count} produits`} vers :</label>
+                  <select id={`move-${i}`} value={target} onChange={(e) => setTarget(e.target.value)} required
+                    className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm">
+                    <option value="" disabled>Choisir une catégorie</option>
+                    {order.filter((o) => o.family !== r.family).map((o) => <option key={o.family} value={o.family}>{o.family}</option>)}
+                    <option value={NO_FAMILY}>{NO_FAMILY} (sans catégorie)</option>
+                  </select>
+                </> : <p>Catégorie vide : aucun produit à déplacer.</p>}
+                <div className="flex gap-1">
+                  <button type="submit" disabled={!target} className="h-9 flex-1 rounded-lg bg-danger px-2 text-sm font-semibold text-white disabled:opacity-50">Supprimer</button>
+                  <button type="button" onClick={() => setRemoving(null)} className="h-9 rounded-lg px-2 text-sm text-muted hover:bg-surface-2">Annuler</button>
+                </div>
+              </form>
+            )}
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-xs text-muted">Renommer une catégorie renomme aussi la famille de tous ses produits. Une image importée est recadrée en carré et réduite à la taille d&apos;une icône.</p>
+      <p className="mt-4 text-xs text-muted">Renommer une catégorie renomme aussi la famille de tous ses produits. Supprimer une catégorie déplace ses produits dans celle que vous choisissez : aucun produit n&apos;est perdu. Une catégorie vide apparaît dans Commander et Mercuriales dès qu&apos;un produit y est rangé. Une image importée est recadrée en carré et réduite à la taille d&apos;une icône.</p>
     </div>
   );
 }

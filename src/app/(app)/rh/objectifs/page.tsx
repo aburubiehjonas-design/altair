@@ -18,7 +18,7 @@ const num = (v: string | null) => (v ? v.replace(/\.00$/, "").replace(".", ",") 
 const frDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /**
- * RH › Objectifs du planning (v0.366, demande du porteur du 12/12) : les objectifs de la semaine fixés une fois
+ * RH › Objectifs du planning (v0.369, demande du porteur du 12/12) : les objectifs de la semaine fixés une fois
  * (heures max, productivité minimale, coût max, masse salariale max en %) restent valables les semaines suivantes
  * tant qu'ils ne sont pas changés. Les mêmes cases sont dans le panneau du bas du planning.
  */

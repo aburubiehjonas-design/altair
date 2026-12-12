@@ -98,7 +98,7 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(savePlanningObjectives(A.ctx, est, monday, { maxWeeklyHours: "abc" })).rejects.toThrow(/Heures max/);
   });
 
-  it("objectifs v0.366 : coût max de la semaine en €, ventes de la semaine tapées dans le panneau", async () => {
+  it("objectifs v0.369 : coût max de la semaine en €, ventes de la semaine tapées dans le panneau", async () => {
     await savePlanningObjectives(A.ctx, est, monday, { maxWeeklyCost: "500" });
     let r = await planningCostStrip(A.ctx, est, monday);
     expect(r.maxWeeklyCost).toBe("500.00");
@@ -120,7 +120,7 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(planningObjectives(B.ctx, est, monday)).rejects.toThrow(PermissionDeniedError);
   });
 
-  it("objectifs au mois (v0.366) : période choisie, totaux du mois civil, heures max du mois", async () => {
+  it("objectifs au mois (v0.369) : période choisie, totaux du mois civil, heures max du mois", async () => {
     await savePlanningObjectives(A.ctx, est, monday, { objectivePeriod: "mois", maxMonthlyHours: "30", maxMonthlyCost: "100" });
     const r = await planningCostStrip(A.ctx, est, monday);
     expect(r).toMatchObject({ objectivePeriod: "mois", maxMonthlyHours: "30.00", maxMonthlyCost: "100.00", maxWeeklyHours: "40.00" });

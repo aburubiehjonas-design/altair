@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.366.0",
+    version: "0.369.0",
     date: "2026-12-12",
     title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
     highlights: [
@@ -25,6 +25,36 @@ export const RELEASES = [
       { text: "Nouveau : un coût maximum en euros pour la semaine, en rouge s'il est dépassé." },
       { text: "Objectifs à la semaine ou au mois : choisissez dans le panneau (Semaine / Mois) ou dans RH. Au mois, la colonne de gauche montre les totaux du mois entier, avec heures max et coût max du mois." },
       { text: "RH › Objectifs du planning : fixez vos objectifs une fois, ils restent valables pour les semaines suivantes tant que vous ne les changez pas, avec l'historique.", href: "/rh/objectifs" },
+    ],
+  },
+  {
+    version: "0.368.0",
+    date: "2026-12-12",
+    title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",
+    highlights: [
+      { text: "Admin ALTAIR › Achats › Photothèque produits : un ZIP de photos (une par produit, nommée comme le produit) est déposé une seule fois.", href: "/plateforme/phototheque" },
+      { text: "Chaque produit de chaque restaurant dont le nom contient ces mots affiche aussitôt la photo : Commander, panier, mercuriales, stock, pertes, fiche produit. Rien à faire côté restaurant." },
+      { text: "La photo que le restaurant a mise lui-même passe toujours avant. Aucun doublon : une même image ou un même nom n'est jamais ajouté deux fois." },
+    ],
+  },
+  {
+    version: "0.367.0",
+    date: "2026-12-12",
+    title: "Images des catégories",
+    highlights: [
+      { text: "Onze images de catégorie ALTAIR (Boissons, Boulangerie, Charcuterie, Crèmerie, Desserts, Épicerie, Fruits et légumes, Hygiène et entretien, Poissons et fruits de mer, Surgelés et glaces, Viandes et volailles) s'affichent toutes seules sur les catégories de ce nom, dans Commander et Mercuriales." },
+      { text: "Les noms proches sont reconnus aussi (Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…)." },
+      { text: "Dans Mercuriales › Catégories, ces images sont en tête du choix d'icône : vous pouvez les mettre sur n'importe quelle catégorie.", href: "/achats/mercuriales/categories" },
+    ],
+  },
+  {
+    version: "0.366.0",
+    date: "2026-12-12",
+    title: "Ajouter et supprimer des catégories",
+    highlights: [
+      { text: "Mercuriales › Catégories : un champ « Nouvelle catégorie » et le bouton « Ajouter » créent une catégorie, à remplir ensuite depuis la fiche d'un produit.", href: "/achats/mercuriales/categories" },
+      { text: "La corbeille d'une catégorie la supprime : vous choisissez d'abord la catégorie qui reçoit ses produits (ou « Autres ») ; aucun produit n'est perdu." },
+      { text: "Le changement se voit tout de suite dans Commander et Mercuriales." },
     ],
   },
   {

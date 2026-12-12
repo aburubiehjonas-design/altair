@@ -4751,6 +4751,30 @@ export const studioVisuals = pgTable("studio_visuals", {
  * Destinataires : tous les restaurants, certains types de restaurant, ou certains établissements. Table de la plateforme
  * (sans organization_id) : lue par les restaurants seulement à travers `poster-backgrounds.ts`, qui applique les destinataires.
  */
+/**
+ * Photothèque ALTAIR des produits (v0.366, demande du porteur) : photos déposées une fois par l'administration ALTAIR
+ * (ZIP, une image par produit nommée par produit, rangée par catégorie) et montrées automatiquement sur les produits de
+ * même nom de TOUS les comptes, sans rien copier chez eux. La photo mise par un restaurant passe toujours avant.
+ * Table de la plateforme : pas d'organization_id. Jamais d'image dans le dépôt.
+ */
+export const productPhotoLibrary = pgTable("product_photo_library", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Nom lisible tiré du fichier (« carotte jaune ») et clé de rapprochement (mots triés, sans accents ni pluriels). */
+  name: text("name").notNull(),
+  nameKey: text("name_key").notNull(),
+  /** Dossier de catégorie du ZIP (« fruits-et-legumes »), vide si aucun. */
+  folder: text("folder").notNull().default(""),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("product_photo_library_key_uq").on(t.nameKey),
+  uniqueIndex("product_photo_library_sha_uq").on(t.sha256),
+]);
+
 export const posterBackgrounds = pgTable("poster_backgrounds", {
   id: uuid("id").primaryKey().defaultRandom(),
   theme: text("theme").notNull(),
@@ -4930,12 +4954,12 @@ export const payrollParameters = pgTable("payroll_parameters", {
   mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
-  /** Objectif du planning (v0.366) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
+  /** Objectif du planning (v0.369) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
   maxWeeklyCost: numeric("max_weekly_cost", { precision: 12, scale: 2 }),
-  /** Objectifs du mois (v0.366) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
+  /** Objectifs du mois (v0.369) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
   maxMonthlyHours: numeric("max_monthly_hours", { precision: 8, scale: 2 }),
   maxMonthlyCost: numeric("max_monthly_cost", { precision: 12, scale: 2 }),
-  /** Période suivie dans le panneau du planning (v0.366) : « semaine » ou « mois ». Null = semaine. */
+  /** Période suivie dans le panneau du planning (v0.369) : « semaine » ou « mois ». Null = semaine. */
   objectivePeriod: text("objective_period"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
