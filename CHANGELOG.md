@@ -9,6 +9,14 @@
 - `ALT_LINKS` (nav.ts) dans le menu Comparer, le pied de page, le plan du site (priorité 0,8) et `/llms.txt`.
 - Tests : `tests/unit/site-seo.test.ts` (correspondance menu/pages, titres uniques, sources, honnêteté, aucun dénigrement), `tests/unit/site-public.test.ts`. Pas de migration.
 
+## [0.369.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
+
+### Ajouté (Jonas, 12/12/2026 : « Fournisseurs > Le planning > possibilité de changer franco direct et mise à jour sur la fiche fournisseur + commande J+1 aussi »)
+- Colonne Commande : délai en liste (Jour même, J+1 … J+7) et heure limite en liste (sans, ou de 5 h à 23 h 30 toutes les 30 minutes). Colonne Franco : montant HT saisi en français (« 150,50 »), enregistré en quittant la case ou avec Entrée ; vide = sans franco.
+- `setSupplierPlanningTerms` (`purchases.ts`) : champ absent = inchangé, mêmes règles que la fiche, ligne verrouillée, `organization_id`, fournisseur archivé refusé, audit `supplier.planning_terms` (avant/après). Action `savePlanningTermsAction`.
+- Mêmes colonnes `suppliers.min_order_ht`, `lead_time_days`, `order_cutoff` : la fiche fournisseur, Commander (dates livrables, minimum) et « qui commander aujourd'hui » reprennent les nouvelles valeurs. Les « Cde » du planning suivent le nouveau délai sans recharger.
+- `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
+- Tests : `tests/integration/purchases.test.ts`. Pas de migration.
 ## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
 
 ### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
