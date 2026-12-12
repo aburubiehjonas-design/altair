@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.349.0] — 12/12/2026 — Site public : en-tête et titre d'accueil à la bonne taille
+
+### Corrigé (Jonas, 12/12/2026 : « sur le navigateur le site s'affiche en trop gros regarde tout à droite »)
+- En-tête du site (`src/components/site/header.tsx`) : à 1280 px de large (écran 1920 px avec zoom Windows 150 %), le contenu demandait 1282 px dans une zone de 1240 px et le bouton « Inscription gratuite » sortait de l'écran (bord droit à 1302 px). Espacements des liens réduits entre 1280 et 1535 px (`px-2.5`, d'origine dès `2xl`), bloc des boutons `shrink-0`. Bord droit du bouton à 1228 px.
+- Titre d'accueil (`.st-display`, `site.css`) : `clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem)` au lieu de `clamp(2.6rem, 8.2vw, 6.6rem)` ; borné aussi par la hauteur de l'écran (105 px → 65 px à 1280 × 620, le titre tient en 3 lignes). Grand « 0 » (`.st-zero`) borné de même. Marge haute de l'accroche réduite.
+- Vérifié sans défilement horizontal à 360, 390, 768, 1024, 1280 et 1366 px sur l'accueil, les 11 pages `/decouvrir`, `/inscription` et `/login`.
+
 ## [0.348.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
 
 ### Modifié (Jonas, 12/12/2026 : « module à enlever, quand il se connecte ils auront le choix ; demande de SIRET et automatiquement les infos complètes de la société »)

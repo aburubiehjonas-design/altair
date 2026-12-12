@@ -11,7 +11,8 @@
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 
 /* Titres géants */
-.st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.6rem, 8.2vw, 6.6rem); }
+/* v0.349 : bornée par la largeur ET la hauteur de l'écran (un PC en 1280 × 620 à 150 % voyait le titre occuper tout l'écran). */
+.st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem); }
 .st-h2 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; font-size: clamp(2rem, 5.2vw, 4rem); }
 .st-h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
 .st-lead { font-size: clamp(1.02rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text-muted); }
@@ -85,7 +86,7 @@
 .st-soon { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px; background: var(--surface-3); color: var(--text-muted); }
 
 /* Zéro géant */
-.st-zero { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.07em; line-height: 0.82; font-size: clamp(9rem, 38vw, 30rem); background: linear-gradient(180deg, #ffffff 10%, #a9c4f5 55%, rgb(255 255 255 / 0.12) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 30px 80px rgb(86 140 255 / 0.45)); }
+.st-zero { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.07em; line-height: 0.82; font-size: clamp(7rem, min(30vw, 50vh), 22rem); background: linear-gradient(180deg, #ffffff 10%, #a9c4f5 55%, rgb(255 255 255 / 0.12) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 30px 80px rgb(86 140 255 / 0.45)); }
 .st-strike { position: relative; display: inline-block; color: rgb(248 245 236 / 0.55); }
 .st-strike::after { content: ""; position: absolute; left: -4px; right: -4px; top: 54%; height: 3px; border-radius: 3px; background: var(--st-red); transform: scaleX(0); transform-origin: left; }
 .is-in .st-strike::after, .st-strike.is-in::after { transform: scaleX(1); transition: transform 520ms var(--st-ease) var(--d, 0ms); }

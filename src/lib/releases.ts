@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.349.0",
+    date: "2026-12-12",
+    title: "Site public : tout tient à l'écran",
+    highlights: [
+      { text: "Sur un ordinateur portable ou un écran réglé en grand (zoom Windows 125 % ou 150 %), le menu du haut et le bouton « Inscription gratuite » tiennent désormais en entier, sans rien couper à droite." },
+      { text: "Le grand titre d'accueil est plus mesuré : il s'adapte à la largeur et à la hauteur de l'écran et laisse voir le texte et les boutons dès l'arrivée sur le site." },
+    ],
+  },
+  {
     version: "0.348.0",
     date: "2026-12-12",
     title: "Inscription : votre SIRET suffit",
