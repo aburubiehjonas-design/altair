@@ -87,7 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; nom et rôle en infobulle.
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
-      {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.369). */}
+      {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.377). */}
       {storeApp?.code !== "commande" && <Link href="/notifications" className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg" title="Notifications" aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}>
         <Bell className="h-[18px] w-[18px]" aria-hidden />
         {notes > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-aube px-1 text-[9px] font-bold text-white">{notes > 99 ? "99+" : notes}</span>}

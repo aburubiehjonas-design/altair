@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.369.0",
+    version: "0.377.0",
     date: "2026-12-12",
     title: "Application Commande sans cloche",
     highlights: [
