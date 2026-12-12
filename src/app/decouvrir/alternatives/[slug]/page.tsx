@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const H2 = "font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-fg";
 
-/** Page « Alternative gratuite à … » (v0.371) : comparaison factuelle, sourcée et datée, sans dénigrement. */
+/** Page « Alternative gratuite à … » (v0.378) : comparaison factuelle, sourcée et datée, sans dénigrement. */
 export default async function AlternativePage({ params }: Props) {
   const a = alternativeBySlug((await params).slug);
   if (!a) notFound();

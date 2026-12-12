@@ -60,7 +60,7 @@ describe("site public : référencement", () => {
   });
 });
 
-// Pages « Alternative gratuite à … » (v0.371) : publicité comparative factuelle, sourcée et datée.
+// Pages « Alternative gratuite à … » (v0.378) : publicité comparative factuelle, sourcée et datée.
 describe("site public : pages alternatives", () => {
   it("le menu léger correspond exactement aux pages, chacune avec titre, description, source et FAQ", async () => {
     const { ALTERNATIVES, ALT_CHECKED, alternativePath } = await import("@/lib/site/alternatives");

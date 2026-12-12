@@ -1,5 +1,5 @@
 /**
- * Pages « Alternative gratuite à … » du site public (v0.371, référencement face aux logiciels payants).
+ * Pages « Alternative gratuite à … » du site public (v0.378, référencement face aux logiciels payants).
  *
  * RÈGLES (publicité comparative, art. L122-1 du Code de la consommation, et demande du porteur 12/12/2026) :
  * - on compare des besoins identiques, sur des éléments vérifiables : prix publics et fonctions annoncées par une source

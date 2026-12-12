@@ -17,7 +17,7 @@ export const GUIDE_LINKS: NavLink[] = [
   { href: "/decouvrir/solutions/fiches-techniques-restaurant", label: "Fiches techniques et coût matière", hint: "Le vrai coût de chaque assiette" },
 ];
 
-/** Pages « Alternative gratuite à … » (v0.371). Liste légère : un test vérifie la correspondance avec alternatives.ts. */
+/** Pages « Alternative gratuite à … » (v0.378). Liste légère : un test vérifie la correspondance avec alternatives.ts. */
 export const ALT_LINKS: NavLink[] = [
   { href: "/decouvrir/alternatives/combo", label: "Alternative gratuite à Combo", hint: "Planning et pointeuse" },
   { href: "/decouvrir/alternatives/skello", label: "Alternative gratuite à Skello", hint: "Planning et badgeuse" },
