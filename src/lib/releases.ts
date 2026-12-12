@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.351.0",
+    version: "0.352.0",
     date: "2026-12-12",
     title: "Achats : exporter une mercuriale ou vos produits",
     highlights: [
       { text: "Mercuriales : un bouton « Exporter » ouvre un petit choix. Quoi : tout, un fournisseur ou une catégorie. Détail : toutes les références, ou le meilleur prix par produit. Format : Excel, CSV ou PDF.", href: "/achats/mercuriales" },
       { text: "Le choix reprend le fournisseur, la catégorie et la recherche déjà affichés sur la page. Seules les données de votre compte sont exportées." },
     ],
+  },
+  {
+    version: "0.351.0",
+    date: "2026-12-12",
+    title: "Planning fournisseurs : cochez les jours de livraison",
+    highlights: [
+      { text: "Dans Fournisseurs › Le planning, chaque jour de la semaine est une case : cochez ou décochez les jours où le fournisseur livre, c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
+      { text: "Ces jours servent ensuite partout : dates de livraison proposées dans Commander, fiche du fournisseur et rappel « qui commander aujourd'hui ». La mention « Cde » indique le jour où passer commande." },
+    ],
+    fixes: ["L'en-tête du tableau du planning (Fournisseur, Commande, Franco, jours de la semaine) s'affiche de nouveau."],
   },
   {
     version: "0.350.0",
