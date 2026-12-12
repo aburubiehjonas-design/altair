@@ -18,10 +18,16 @@ function singular(w: string) {
   return w;
 }
 
+/**
+ * Quantité à ignorer (5kg, 500g, 75cl, 1, 2,5) ; une dimension (200x300, 20x20) reste un mot : elle distingue deux formats
+ * du même article (v0.362).
+ */
+const QUANTITY = /^\d+(?:kg|g|mg|l|cl|ml|pc|pcs|u)?$/;
+
 /** Mots d'un nom de produit ou de fichier : sans accents ni casse, au singulier, sans mots vides ni quantités (5kg, 500g, 1). */
 export function nameWords(raw: string): string[] {
   const s = raw.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[^a-z0-9]+/g, " ");
-  return [...new Set(s.split(" ").filter((w) => w && !STOP.has(w) && !/^\d/.test(w)).map(singular))];
+  return [...new Set(s.split(" ").filter((w) => w && !STOP.has(w) && !QUANTITY.test(w)).map(singular))];
 }
 
 /** Nom du produit lu dans le chemin d'une image : « ALTAIR/fruits-et-legumes/carotte-jaune.webp » → « carotte jaune ». */

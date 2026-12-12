@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.362.0",
+    date: "2026-12-12",
+    title: "Photos en lot : les formats ne sont plus confondus",
+    highlights: [
+      { text: "Une dimension dans le nom de l'image (« sac-sous-vide-200x300 », « serviette-20x20 ») compte : chaque format reçoit sa propre photo au lieu d'être pris pour un doublon.", href: "/achats/mercuriales/photos" },
+    ],
+  },
+  {
     version: "0.361.0",
     date: "2026-12-12",
     title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
