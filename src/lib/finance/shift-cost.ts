@@ -40,6 +40,8 @@ export interface StripInput {
   maxCostPct: string | null;
   /** Objectif « heures max de la semaine » en minutes (v0.361) : le max de la semaine est le plus petit des deux. */
   maxWeekMinutes?: number | null;
+  /** Objectif « coût max de la semaine » en euros, chaîne décimale (v0.366). */
+  maxWeekCost?: string | null;
 }
 
 export interface StripCell {
@@ -62,6 +64,8 @@ export interface StripCell {
   overHours: boolean;
   underProductivity: boolean;
   overCostPct: boolean;
+  /** Coût au-dessus de l'objectif « coût max de la semaine » (semaine seulement, v0.366). */
+  overCost?: boolean;
 }
 
 export interface StripResult { days: (StripCell & { date: string })[]; week: StripCell; warnings: string[] }
@@ -158,5 +162,7 @@ export function computeShiftCostStrip(input: StripInput): StripResult {
   if (missingCoef) warnings.push("Coefficient de charges patronales non renseigné : coût affiché en brut (Finance › Masse salariale).");
   if (!input.minProductivity) warnings.push("Productivité minimale non renseignée : pas d'heures max (Finance › Masse salariale).");
   if (budgets.some((b) => !b)) warnings.push("Ventes budgétées manquantes sur certains jours : productivité et % des ventes « Donnée manquante » ces jours-là.");
-  return { days: dayCells, week: cell(week, weekBudget, input.maxWeekMinutes ?? null), warnings };
+  const weekCell = cell(week, weekBudget, input.maxWeekMinutes ?? null);
+  weekCell.overCost = !!(input.maxWeekCost && weekCell.cost && new D(weekCell.cost).gt(input.maxWeekCost));
+  return { days: dayCells, week: weekCell, warnings };
 }

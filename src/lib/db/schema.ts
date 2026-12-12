@@ -4930,6 +4930,8 @@ export const payrollParameters = pgTable("payroll_parameters", {
   mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
   /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
+  /** Objectif du planning (v0.366) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
+  maxWeeklyCost: numeric("max_weekly_cost", { precision: 12, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -4939,6 +4941,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_prod_ck", sql`${t.minProductivityHt} IS NULL OR ${t.minProductivityHt} > 0`),
   check("payroll_parameters_meal_ck", sql`${t.mealValue} IS NULL OR ${t.mealValue} >= 0`),
   check("payroll_parameters_max_hours_ck", sql`${t.maxWeeklyHours} IS NULL OR ${t.maxWeeklyHours} > 0`),
+  check("payroll_parameters_max_cost_ck", sql`${t.maxWeeklyCost} IS NULL OR ${t.maxWeeklyCost} > 0`),
 ]);
 
 /**

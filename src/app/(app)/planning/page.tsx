@@ -318,7 +318,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
       <PlanningStatsDock title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} weekNumber={isoWeekNumber(monday)} establishmentId={est.id} monday={monday} today={today} canManage={canManage}
         budget={strip} real={realStrip} dayInputs={strip.dayInputs} detailHref={`${base}&semaine=${monday}&vue=heures`}
-        objectives={{ maxCostPct: strip.maxCostPct, minProductivity: strip.minProductivity, maxWeeklyHours: strip.maxWeeklyHours }}
+        objectives={{ maxCostPct: strip.maxCostPct, minProductivity: strip.minProductivity, maxWeeklyHours: strip.maxWeeklyHours, maxWeeklyCost: strip.maxWeeklyCost, weekSales: strip.weekSalesInput }}
         realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`} />
 
       {w.alerts.length > 0 && (

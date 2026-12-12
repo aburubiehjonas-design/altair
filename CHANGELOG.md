@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.366.0] — 12/12/2026 — Planning : cases d'objectifs dans le panneau de la semaine
+
+### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)
+- Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
+- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0197_objectif_cout_planning`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
+- `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
+- Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
+
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 
 ### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)

@@ -97,4 +97,17 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     await expect(savePlanningObjectives(A.ctx, est, monday, { maxCostPct: "120" })).rejects.toThrow(/100 %/);
     await expect(savePlanningObjectives(A.ctx, est, monday, { maxWeeklyHours: "abc" })).rejects.toThrow(/Heures max/);
   });
+
+  it("objectifs v0.366 : coût max de la semaine en €, ventes de la semaine tapées dans le panneau", async () => {
+    await savePlanningObjectives(A.ctx, est, monday, { maxWeeklyCost: "500" });
+    let r = await planningCostStrip(A.ctx, est, monday);
+    expect(r.maxWeeklyCost).toBe("500.00");
+    expect(r.week.overCost).toBe(true); // 792,96 € > 500 €
+    await savePlanningObjectives(A.ctx, est, monday, { weekSalesHt: "7 000" });
+    r = await planningCostStrip(A.ctx, est, monday);
+    expect(r.weekSalesInput).toBe("7000.00");
+    expect(r.week.budget?.value).toBe("7000.00");
+    expect(r.maxWeeklyCost).toBe("500.00"); // gardé
+    await expect(savePlanningObjectives(A.ctx, est, monday, { maxWeeklyCost: "-3" })).rejects.toThrow(/Coût max/);
+  });
 });

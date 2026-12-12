@@ -24,7 +24,7 @@ export async function saveDayBudgetValuesAction(establishmentId: string, week: s
 }
 
 /** Panneau du planning (v0.357) : objectifs masse salariale max, productivité minimale, heures max de la semaine. */
-export async function savePlanningObjectivesAction(establishmentId: string, week: string, input: { maxCostPct: string; minProductivityHt: string; maxWeeklyHours: string }): Promise<Result> {
+export async function savePlanningObjectivesAction(establishmentId: string, week: string, input: { maxCostPct?: string; minProductivityHt?: string; maxWeeklyHours?: string; maxWeeklyCost?: string; weekSalesHt?: string }): Promise<Result> {
   const s = await requirePage("team.manage");
   try {
     await savePlanningObjectives(s.ctx, establishmentId, week, input);

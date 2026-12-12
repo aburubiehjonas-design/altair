@@ -33,7 +33,7 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
   }
   const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
   const shifts = b.shifts.map((x) => ({ id: x.id, employeeId: x.employeeId!, date: x.date, startTime: x.startTime, minutes: workedMinutes(x) }));
-  return { ...(await finish(b, shifts, budgets, dbx)), dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])) };
+  return { ...(await finish(b, shifts, budgets, dbx)), weekSalesInput: week?.salesForecastHt ? new D(week.salesForecastHt).toFixed(2) : null, dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])) };
 }
 
 /**
@@ -120,14 +120,16 @@ async function finish(b: Awaited<ReturnType<typeof loadStripBase>>, shifts: { id
   });
   const minProd = params.find((v) => v.minProductivityHt !== null)?.minProductivityHt ?? null;
   const maxHours = params.find((v) => v.maxWeeklyHours !== null)?.maxWeeklyHours ?? null;
+  const maxCost = params.find((v) => v.maxWeeklyCost !== null)?.maxWeeklyCost ?? null;
   const maxPct = (await laborAlertThresholds(ctx, [establishmentId], sunday, dbx)).get(establishmentId)?.pct ?? null;
   const strip = computeShiftCostStrip({
     days, establishmentId, budgets, minProductivity: minProd, maxCostPct: maxPct,
+    maxWeekCost: maxCost,
     maxWeekMinutes: maxHours ? new D(maxHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber() : null,
     shifts, employees,
     versions: params.map((v) => ({ establishmentId: v.establishmentId, effectiveFrom: v.effectiveFrom, employerChargePct: v.employerChargePct, sourceNote: v.sourceNote })),
   });
-  return { ...strip, monday, minProductivity: minProd, maxCostPct: maxPct, maxWeeklyHours: maxHours };
+  return { ...strip, monday, minProductivity: minProd, maxCostPct: maxPct, maxWeeklyHours: maxHours, maxWeeklyCost: maxCost };
 }
 
 function resolveBudgets(days: string[], dayRows: { date: string; salesHt: string }[], weekForecast: D | string | null,
@@ -189,6 +191,8 @@ const objectivesSchema = z.object({
   maxCostPct: objectiveNum("Masse salariale max", /^\d{1,3}(\.\d{1,2})?$/, "25").refine((v) => v === null || new D(v).lte(100), "Masse salariale max : 100 % au plus"),
   minProductivityHt: objectiveNum("Productivité minimale", /^\d{1,8}(\.\d{1,2})?$/, "60"),
   maxWeeklyHours: objectiveNum("Heures max de la semaine", /^\d{1,5}(\.\d{1,2})?$/, "600"),
+  maxWeeklyCost: objectiveNum("Coût max de la semaine", /^\d{1,9}(\.\d{1,2})?$/, "9000"),
+  weekSalesHt: objectiveNum("Ventes de la semaine", /^\d{1,9}(\.\d{1,2})?$/, "35000"),
 });
 
 /**
@@ -209,7 +213,19 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
       laborAlertPct: data.maxCostPct ?? before?.laborAlertPct ?? null,
       minProductivityHt: data.minProductivityHt ?? before?.minProductivityHt ?? null,
       maxWeeklyHours: data.maxWeeklyHours ?? before?.maxWeeklyHours ?? null,
+      maxWeeklyCost: data.maxWeeklyCost ?? before?.maxWeeklyCost ?? null,
     };
+    // Ventes prévues de la semaine (v0.366) : réparties sur les jours non saisis ; les heures budgétées de la semaine sont gardées.
+    if (data.weekSalesHt) {
+      const w = schema.planningWeeks;
+      await tx.insert(w).values({ organizationId: ctx.organizationId, establishmentId, weekStart: from, salesForecastHt: data.weekSalesHt })
+        .onConflictDoUpdate({ target: [w.establishmentId, w.weekStart], set: { salesForecastHt: data.weekSalesHt } });
+    }
+    const changed = data.maxCostPct || data.minProductivityHt || data.maxWeeklyHours || data.maxWeeklyCost;
+    if (!changed) {
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.objectives", entityType: "establishment", entityId: establishmentId, after: { weekStart: from, weekSalesHt: data.weekSalesHt } });
+      return before ?? null;
+    }
     const [after] = before
       ? await tx.update(p).set({ ...values, createdBy: ctx.userId }).where(eq(p.id, before.id)).returning()
       : await tx.insert(p).values({ ...values, organizationId: ctx.organizationId, establishmentId, effectiveFrom: from, createdBy: ctx.userId, sourceNote: "Objectifs fixés depuis le planning" }).returning();
