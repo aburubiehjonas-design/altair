@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Photos en lot : deux formats du même article (dimensions dans le nom) ne sont plus pris pour des doublons (v0.363).
 - [x] Fournisseurs : familles prédéfinies ou créées sur la fiche, « Changer de famille » en lot, liste compacte rangée par famille avec pastilles (v0.362).
 - [x] Planning : panneau heures, coûts et productivité ouvert en bas de l'écran à côté de la grille, mis à jour en direct avec couleurs, vues Budget / Réel, objectifs (masse salariale max, productivité min, heures max de la semaine) (v0.361). Reste possible : objectif d'heures max par jour, ventes réelles saisies à la main quand la caisse n'est pas reliée.
 - [x] Photos en lot : « Changer », « Déposer quand même », « Ne pas poser », aucun doublon (v0.358).
