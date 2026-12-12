@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.364.0",
+    date: "2026-12-12",
+    title: "On peut se déconnecter de chaque application",
+    highlights: [
+      { text: "Dans chaque application (HACCP, Commande, Planning, Pointeuse, Marketing), le bas du menu montre qui est connecté et un bouton « Se déconnecter » en toutes lettres." },
+      { text: "Sur iPhone, le haut de l'application ne passe plus sous l'heure et la batterie : le profil et la déconnexion restent visibles." },
+      { text: "Tablette ou téléphone appairé (HACCP, Commande, borne de pointage) : bouton « Déconnexion » en haut, avec confirmation. Pour revenir, un responsable crée un nouveau code ou QR code, ou vous vous connectez avec votre compte." },
+      { text: "Dans une application installée, la déconnexion ramène à l'écran de connexion de cette application, jamais au site public." },
+    ],
+  },
+  {
     version: "0.363.0",
     date: "2026-12-12",
     title: "Photos en lot : les formats ne sont plus confondus",

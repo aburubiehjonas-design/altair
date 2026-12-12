@@ -254,3 +254,22 @@ export async function loadTabletSession(token: string | null, operatorToken: str
     operator: { employeeId: null, name: `Tablette ${d.name}`, until: new Date(now.getTime() + OPERATOR_MINUTES * 60_000) },
   };
 }
+
+/**
+ * Déconnexion de l'appareil par lui-même (v0.364, demande du porteur : « pouvoir se déconnecter de chaque application ») :
+ * le jeton présenté par l'appareil est effacé en base (la tablette apparaît « non appairée » dans Tablettes et téléphones
+ * et se réappaire avec un nouveau code ou QR code d'un responsable). Le droit vient de la possession du jeton, comme pour
+ * ouvrir le module ; aucune autre tablette n'est touchée. Jeton inconnu : rien à faire. Journalisé.
+ */
+export async function unpairOwnDevice(token: string | null, now: Date = new Date(), dbx: DB = defaultDb): Promise<{ mode: TabletMode } | null> {
+  if (!token || token.length > 100) return null;
+  return withoutTenant(async () => {
+    const [d] = await dbx.update(schema.tabletDevices)
+      .set({ tokenHash: null, pairedAt: null, operatorEmployeeId: null, operatorTokenHash: null, operatorUntil: null })
+      .where(eq(schema.tabletDevices.tokenHash, sha(token)))
+      .returning();
+    if (!d) return null;
+    await writeAudit(dbx, { organizationId: d.organizationId, userId: d.serviceUserId ?? d.createdBy, action: "tablet.unpaired_on_device", entityType: "tablet_device", entityId: d.id, after: { name: d.name, at: now.toISOString() } });
+    return { mode: d.mode as TabletMode };
+  });
+}

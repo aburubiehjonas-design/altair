@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.364)** : applications de chaque module, « Se déconnecter » visible partout (bandeau sous l'encoche de l'iPhone, bas du menu) et « Déconnexion » des tablettes et téléphones appairés, avec confirmation.
 **12/12/2026 (v0.362)** : Fournisseurs, familles prédéfinies (ou nouvelle famille), changement de famille en lot, liste compacte rangée par famille.
 **12/12/2026 (v0.361)** : Planning, panneau heures, coûts et productivité en bas de l'écran à côté de la grille, en direct avec couleurs, vues Budget / Réel et objectifs (masse salariale max, productivité min, heures max).
 **12/12/2026 (v0.357)** : Mercuriales, un clic sur un produit ou une référence ouvre la fiche produit complète ; offres de chaque fournisseur modifiables sur place.
