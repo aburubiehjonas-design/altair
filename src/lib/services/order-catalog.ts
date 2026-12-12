@@ -7,7 +7,7 @@
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
 import { orderMailboxes } from "./purchases";
-import { itemPhotos } from "./media";
+import { itemDisplayPhotos } from "./product-photo-library";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -116,7 +116,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     dishesByItem(ctx, dbx),
     dbx.selectDistinct({ id: schema.supplierOffers.supplierId }).from(schema.supplierOffers)
       .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), isNull(schema.supplierOffers.archivedAt))),
-    itemPhotos(ctx, undefined, dbx),
+    itemDisplayPhotos(ctx, undefined, dbx),
   ]);
   const active = levels.filter((r) => !r.item.archivedAt);
   const itemsRef = active.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef }));

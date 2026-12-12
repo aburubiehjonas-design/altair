@@ -13,7 +13,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listAllOffers } from "@/lib/services/supplier-offers";
 import { listSuppliers } from "@/lib/services/purchases";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
-import { itemPhotos } from "@/lib/services/media";
+import { itemDisplayPhotos } from "@/lib/services/product-photo-library";
 import { formatEUR, formatQuantity, formatUnitPrice, Money } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
@@ -41,7 +41,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim().toLowerCase();
-  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemPhotos(s.ctx), listFamilyIcons(), listFamilySettings(s.ctx)]);
+  const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemDisplayPhotos(s.ctx), listFamilyIcons(), listFamilySettings(s.ctx)]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");

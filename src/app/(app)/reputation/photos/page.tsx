@@ -53,7 +53,7 @@ export default async function GooglePhotosPage({ searchParams }: { searchParams:
                   {p.posts ? <Badge tone="neutral">Utilisée {p.posts} fois · dernière le {fmt.format(p.lastPostAt!)}</Badge> : <Badge tone="success">Jamais publiée</Badge>}
                   {p.rank && <Badge tone="info">Prochaine n° {p.rank}</Badge>}
                   {p.unusable ? <Badge tone="danger" title="Google demande au moins 250 × 250 pixels.">Trop petite pour Google</Badge>
-                    : !p.subject && <Badge tone="warning" title="Donnez-lui un vrai titre pour qu'elle puisse devenir le sujet d'une actualité.">Image seulement</Badge>}
+                    : !p.subject && <Badge tone="warning" title="Sans vrai titre (nom de fichier) : l’actualité aura un texte général. Donnez-lui un titre (ex. « Spaghetti à la tomate ») pour un texte sur mesure.">Texte général</Badge>}
                 </div>
                 {manage ? (
                   <>

@@ -1,10 +1,89 @@
 # Journal des modifications
 
-## [0.377.0] — 12/12/2026 — Application Commande sans cloche
+## [0.381.0] — 12/12/2026 — Application Commande sans cloche
 
 ### Modifié (Jonas, 12/12/2026 : « dans application commande enlever notification en haut à droite », capture de l'app COMMANDE)
 - Bandeau des pages (`src/app/(app)/layout.tsx`) : dans l'application des stores COMMANDE (`AltairApp/commande`), la cloche « Notifications » et sa pastille ne s'affichent plus en haut à droite ; restent la pastille du profil et la déconnexion. Navigateur, ordinateur et autres applications inchangés.
 - Pas de migration.
+
+## [0.376.0] — 12/12/2026 — Accès refusé sans impasse, mot de passe oublié pour les salariés
+
+### Corrigé (Jonas, 12/12/2026, iPhone, application PLANNING : « je quitte l'application et reviens, pareil » ; « je suis salarié et je teste l'application Planning »)
+- `/acces-refuse` : le compte connecté est nommé (nom, e-mail) et « Se déconnecter et changer de compte » (`logoutAction`, retour à la connexion de l'application des stores) est proposé ; « Voir mon planning » pour un compte qui a `self.view`. Dans une application des stores, « Retour à l'accueil » est retiré : « / » y rouvre la page de départ du module, donc le même refus (boucle).
+- `requirePage("team.view")` sur `/planning` pour un salarié qui a `self.view` sans `team.view` (accès salarié avec Mon planning et un autre module) : redirection vers `/mon-planning` au lieu du refus. C'est la page de départ de l'application PLANNING.
+- Applications des stores, `mobile/www/offline.html` : Capacitor affiche cette page à CHAQUE chargement interrompu (annulé, site en cours de mise à jour), pas seulement sans internet. La page vérifie d'abord `/api/health` et revient toute seule (3 fois par minute au plus) ; « Pas de connexion internet » seulement hors ligne, sinon « ALTAIR ne répond pas pour le moment » avec nouvel essai automatique. Effet à la prochaine version publiée sur les stores (page intégrée à l'application).
+
+### Modifié (Jonas : « pour les salariés, dans connexion, la possibilité de modifier leur mot de passe avec un lien reçu par e-mail »)
+- Mot de passe oublié (`platformResetMailbox`) : un restaurant sans boîte Gmail à lui fait partir le lien par la boîte de la plateforme pour tout compte qui lui appartient (créé par lui, aucune autre organisation) et déjà utilisé (une connexion, ou adresse confirmée à l'inscription), plus seulement pour le compte d'inscription ; tout restaurant (plus seulement `created_via = 'inscription'`), ni démonstration ni suspendu. Nouvelle limite : 10 liens par heure et par restaurant (`PLATFORM_RESET_MAX_PER_ORG_HOUR`), en plus des 30 par heure en tout et 3 par compte. E-mail sans aucun texte du restaurant (« Bonjour, »). ADR-268, K-090 mis à jour.
+- Tests : `tests/integration/password-reset.test.ts` (salarié couvert, limite par restaurant, restaurant suspendu refusé), `tests/e2e/smoke.mjs` (boutons de l'écran Accès refusé). Pas de migration.
+
+## [0.375.0] — 12/12/2026 — Planning : objectifs de la semaine ou du mois, cases dans le panneau, onglet RH
+
+### Modifié (Jonas, 12/12/2026 : « je souhaite avoir les cases où moi je mets mon montant » pour les objectifs de la semaine)
+- Panneau du planning (`PlanningStatsDock`) : le bouton « Objectifs » et son formulaire sont remplacés par une case par ligne dans la colonne de la semaine (`GoalInput`, enregistrée à la sortie du champ ou Entrée) : ventes de la semaine (€, `planning_weeks.sales_forecast_ht`, réparties sur les jours non saisis, heures budgétées gardées), heures max, productivité minimale, coût max (€), masse salariale max (%).
+- Nouvel objectif « coût max de la semaine » : colonne `payroll_parameters.max_weekly_cost` (migration `0198_objectifs_semaine_mois`), `overCost` sur la cellule de la semaine (coût en rouge au-dessus).
+- `savePlanningObjectives` accepte `maxWeeklyCost` et `weekSalesHt` (droit `team.manage`, audit `planning.objectives`).
+- Objectifs à la semaine ou au mois (Jonas, 12/12 : « objectif aussi du mois, choisir entre semaine ou mois ») : `payroll_parameters.objective_period` (`semaine` | `mois`), `max_monthly_hours`, `max_monthly_cost` (migration `0198_objectifs_semaine_mois`, qui porte aussi `max_weekly_cost`). Panneau : bouton « Semaine N / Mois » en tête de la colonne de gauche ; au mois, totaux du mois civil (jeudi de la semaine affichée) prévus et réels (`planningMonthTotals`, majorations calculées semaine par semaine), cases heures max et coût max du mois.
+- RH › Objectifs du planning (`/rh/objectifs`, nouvel onglet de `RhShell`) : objectifs en vigueur, formulaire « à partir de la semaine du » (`saveObjectivesFormAction`, droit `team.manage`), historique des changements (`planningObjectives`). Un objectif reste valable les semaines suivantes tant qu'il n'est pas changé ; les ventes de la semaine restent propres à chaque semaine.
+- Tests : `tests/integration/planning-strip.test.ts`, étape e2e du panneau.
+## [0.374.0] — 12/12/2026 — Actualités Google : textes plus riches, sans nom de fichier
+
+### Corrigé (Jonas, 12/12/2026 : actualité publiée avec « Unnamed (1) : à découvrir chez LE SOLEIL D'OR (Paris) » ; « plus de mots clés et texte, sans erreur, avec des émoticônes en rapport avec le texte »)
+- `photoSubject` écarte aussi les noms de fichiers génériques (« Unnamed (1) », « Untitled », « Sans titre », « téléchargement (2) », « image (4) », « Copie de IMG_… », suffixes « (n) » et « copie »).
+- Une photo sans vrai titre n'est plus sautée : elle part avec un texte général (« 📸 Un petit aperçu de ce qui vous attend chez … »), jamais le nom du fichier. Page « Mes photos » : badge « Texte général » au lieu de « Image seulement ».
+- Brouillons par modèle (`templateDraft`) réécrits : nom en capitales remis en forme (`displayName` : « LE SOLEIL D'OR » → « Le Soleil d'Or »), lieu avec arrondissement d'après le code postal (`placeName` : Paris, Lyon, Marseille), genre d'établissement d'après le style choisi dans Affichage (« votre brasserie à Paris 11e »), émoji par plat (`foodEmoji`), par source et par moment de l'année, un plat par ligne, 2 ou 3 formulations stables par source, mots-dièse locaux (genre + lieu + jusqu'à 3 recherches Google qui ont fait apparaître la fiche, `cleanKeywords`, lues dans `publicConfig.insights.keywords`).
+- Accords corrigés (« Les fêtes de fin d'année approchent », « L'été est là ») ; extrait d'avis : espace gardée avant « ! ? ; : ».
+- Tests : `tests/unit/google-photo-subject.test.ts`, `tests/unit/google-posts-rules.test.ts`, `tests/integration/google-photos.test.ts`. Pas de migration.
+
+## [0.373.0] — 12/12/2026 — Mes modules plus clair
+
+### Modifié (Jonas, 12/12/2026 : « Mes modules ameliorer le visuel », capture de l'accueil)
+- `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
+- « Modules de votre compte » : tuiles à cocher (icône, Affiché/Masqué, rond coché à la couleur du module, case native gardée pour le clavier et les lecteurs d'écran), bouton principal « Enregistrer les modules », mention Finance et pilotage avec cadenas.
+- Aucun changement de droits ni de données. Pas de migration.
+
+## [0.372.0] — 12/12/2026 — « Se déconnecter » du menu sur téléphone seulement
+
+### Modifié (Jonas, 12/12/2026 : « bouton en bas à gauche déconnexion c'est pas bien fait sur pc, je l'ai déjà en haut à droite, c'est pour mobile qu'il faut le mettre sur toutes les app »)
+- `(app)/layout.tsx` : bas du menu (nom, rôle, « Se déconnecter ») en `lg:hidden` ; à l'ordinateur, seule l'icône en haut à droite. Pas de migration.
+
+## [0.371.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
+
+### Corrigé
+- `similarFamily` (`src/lib/purchasing/families.ts`, familles de fournisseurs v0.362 et de produits v0.259) : une faute de frappe n'est corrigée que si la première lettre est la même. Avant, « Poissons » (une lettre de différence) était ramené à la famille prédéfinie « Boissons ».
+- Famille prédéfinie « Poissons » ajoutée (à côté de « Marée »).
+- Les fournisseurs déjà enregistrés en « Boissons » à la place de « Poissons » ne sont pas changés automatiquement (impossible de distinguer une vraie famille Boissons) : « Changer de famille » permet de les corriger.
+- Tests : `tests/unit/families.test.ts`, `tests/unit/supplier-families.test.ts`. Pas de migration.
+
+## [0.370.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
+
+### Corrigé (audit du 12/12/2026, Jonas : « améliorer la page pour avoir un meilleur visuel et surtout des bonnes infos et détails », maquette validée « parfait »)
+- `offersOverview` : un produit n'entre au comparatif qu'avec au moins deux fournisseurs actifs distincts (offres non masquées) ; avant, deux références d'un même fournisseur suffisaient.
+- `compareItems` : les offres masquées et celles d'un fournisseur archivé restent listées sur la fiche prix (badge) mais ne sont jamais la meilleure offre ; écart négatif affiché avec son signe.
+- `comparisonBaseForItem` / `quantityInBase` (`src/lib/finance/supplier-offers.ts`) : produit au compte (bouteille, pièce…) dont la contenance est connue (`net_quantity` ou nom) comparé au L ou au kg ; une offre exprimée dans l'unité du produit est convertie par la contenance (avant : offre en L et offre à la bouteille « non comparables »).
+- Prix payés et quantités sur 12 mois limités à l'établissement choisi (`loadScope`, `establishmentIds` contrôlés), au lieu de tous les établissements accessibles.
+
+### Modifié
+- `/achats/comparatif` refait d'après la maquette : chiffres clés, onglets « Par fournisseur » / « Par produit » (pagination 50, recherche, famille), sélecteur d'établissement.
+- `supplierComparison` (service) et `supplierPriceStats` (calcul pur) : par fournisseur, références actives, produits en concurrence, produits au meilleur prix, écart moyen (moyenne simple en %), frais de livraison, franco (`min_order_ht`), jours de livraison, heure limite, date du dernier prix (orange au-delà de `MERCURIALE_STALE_DAYS` = 30), économies des produits achetés chez lui en dernier. Total des économies en `Figure` estimée. Achat lu dans Pennylane (sans fournisseur relié) : compté dans le total, pas dans une ligne fournisseur.
+- Tests : `tests/unit/supplier-offers.test.ts`, `tests/integration/supplier-offers.test.ts`. Pas de migration.
+
+## [0.369.0] — 12/12/2026 — Fournisseurs › Le planning : franco, délai et heure limite modifiables dans le tableau
+
+### Ajouté (Jonas, 12/12/2026 : « Fournisseurs > Le planning > possibilité de changer franco direct et mise à jour sur la fiche fournisseur + commande J+1 aussi »)
+- Colonne Commande : délai en liste (Jour même, J+1 … J+7) et heure limite en liste (sans, ou de 5 h à 23 h 30 toutes les 30 minutes). Colonne Franco : montant HT saisi en français (« 150,50 »), enregistré en quittant la case ou avec Entrée ; vide = sans franco.
+- `setSupplierPlanningTerms` (`purchases.ts`) : champ absent = inchangé, mêmes règles que la fiche, ligne verrouillée, `organization_id`, fournisseur archivé refusé, audit `supplier.planning_terms` (avant/après). Action `savePlanningTermsAction`.
+- Mêmes colonnes `suppliers.min_order_ht`, `lead_time_days`, `order_cutoff` : la fiche fournisseur, Commander (dates livrables, minimum) et « qui commander aujourd'hui » reprennent les nouvelles valeurs. Les « Cde » du planning suivent le nouveau délai sans recharger.
+- `PlanningRowCells` (`planning-days.tsx`) remplace `PlanningDayCells`. Lecture seule sans `purchases.manage`.
+- Tests : `tests/integration/purchases.test.ts`. Pas de migration.
+
+## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
+
+### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
+- Table de plateforme `product_photo_library` (sans organization_id, migration `0197_phototheque_produits`) : nom, clé de mots (`nameWords` triés), dossier de catégorie, image en base. Index uniques sur la clé et l'empreinte SHA-256 : aucun doublon.
+- `/plateforme/phototheque` (super-administrateur, onglet Achats › Photothèque produits) : dépôt d'un ZIP ouvert dans le navigateur, envoi par parties de 3,5 Mo, rapport ajoutées / doublons / refusées, vignettes par dossier, retrait d'une photo (journal `platform.product_photo_add` / `_delete`).
+- `itemDisplayPhotos` (`product-photo-library.ts`) remplace `itemPhotos` pour l'affichage (Mercuriales, Stock, Pertes, Commander, fiche produit) : photo du restaurant, sinon `lib:<id>` de la photothèque (mots de la photo tous dans le nom du produit, la plus précise ; égalité = aucune), sinon photo Wikipédia, sinon illustration. `productImage` sert `lib:` par `/produits/phototheque/<id>` (utilisateur connecté, cache 7 jours). Index des mots gardé 5 minutes en mémoire, relu à chaque ajout ou retrait.
+- Rien n'est copié dans les comptes : un produit créé plus tard prend aussi la photo. Tests `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts` (images fictives).
 
 ## [0.367.0] — 12/12/2026 — Images des catégories
 

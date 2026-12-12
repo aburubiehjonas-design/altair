@@ -17,11 +17,103 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.377.0",
+    version: "0.381.0",
     date: "2026-12-12",
     title: "Application Commande sans cloche",
     highlights: [
       { text: "Dans l'application ALTAIR - COMMANDE, la cloche des notifications n'est plus en haut à droite : il reste votre profil et le bouton de déconnexion." },
+    ],
+  },
+  {
+    version: "0.376.0",
+    date: "2026-12-12",
+    title: "Plus jamais bloqué sur « Accès refusé », mot de passe oublié pour les salariés",
+    highlights: [
+      { text: "« Accès refusé » montre avec quel compte vous êtes connecté et un bouton « Se déconnecter et changer de compte » : dans les applications, on n'est plus bloqué sur cet écran." },
+      { text: "Application PLANNING : un salarié sans accès au planning de l'équipe arrive directement sur son propre planning au lieu d'un refus." },
+      { text: "« Mot de passe oublié ? » sur l'écran de connexion : le salarié reçoit un lien par e-mail pour choisir un nouveau mot de passe, même si le restaurant n'a pas relié sa propre boîte Gmail (envoi par la boîte ALTAIR).", href: "/mot-de-passe-oublie" },
+    ],
+  },
+  {
+    version: "0.375.0",
+    date: "2026-12-12",
+    title: "Planning : vos objectifs de la semaine ou du mois, tapés directement",
+    highlights: [
+      { text: "Dans le panneau du bas du planning, chaque ligne a sa case : ventes de la semaine, heures max, productivité minimale, coût max en euros et masse salariale max en %. Tapez votre montant, il compte tout de suite.", href: "/planning" },
+      { text: "Nouveau : un coût maximum en euros pour la semaine, en rouge s'il est dépassé." },
+      { text: "Objectifs à la semaine ou au mois : choisissez dans le panneau (Semaine / Mois) ou dans RH. Au mois, la colonne de gauche montre les totaux du mois entier, avec heures max et coût max du mois." },
+      { text: "RH › Objectifs du planning : fixez vos objectifs une fois, ils restent valables pour les semaines suivantes tant que vous ne les changez pas, avec l'historique.", href: "/rh/objectifs" },
+    ],
+  },
+  {
+    version: "0.374.0",
+    date: "2026-12-12",
+    title: "Actualités Google : textes plus riches, sans nom de fichier",
+    highlights: [
+      { text: "Les actualités Google automatiques n'affichent plus jamais le nom d'un fichier photo (« Unnamed (1) », « IMG_… ») : une photo sans titre part avec un texte général.", href: "/reputation/photos" },
+      { text: "Textes plus complets : nom de l'établissement bien écrit, quartier (ex. « votre brasserie à Paris 11e »), émojis adaptés aux plats et mots-dièse tirés de vos recherches Google." },
+      { text: "Donnez un titre à une photo (ex. « Spaghetti à la tomate ») dans Mes photos pour un texte sur mesure avec le bon émoji." },
+    ],
+  },
+  {
+    version: "0.373.0",
+    date: "2026-12-12",
+    title: "Mes modules plus clair",
+    highlights: [
+      { text: "Accueil « Mes modules » : les quatre modules côte à côte sur ordinateur, chacun avec un filet et une pastille à sa couleur, ses écrans en liste et un bouton « Ouvrir » en bas.", href: "/" },
+      { text: "Modules de votre compte : une tuile par module, cochée « Affiché » ou « Masqué », avec le bouton « Enregistrer les modules » à droite." },
+    ],
+  },
+  {
+    version: "0.372.0",
+    date: "2026-12-12",
+    title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
+    highlights: [
+      { text: "Sur ordinateur, le bouton du bas de la colonne de gauche est retiré : la déconnexion reste en haut à droite. Sur téléphone et tablette, il reste en bas du menu de chaque application." },
+    ],
+  },
+  {
+    version: "0.371.0",
+    date: "2026-12-12",
+    title: "Familles : Poissons reste Poissons",
+    highlights: [
+      { text: "Une famille « Poissons » n'est plus changée toute seule en « Boissons ». « Poissons » est aussi dans la liste des familles proposées.", href: "/fournisseurs" },
+      { text: "Si un fournisseur a été rangé par erreur dans « Boissons », cochez-le dans Fournisseurs puis « Changer de famille »." },
+    ],
+  },
+  {
+    version: "0.370.0",
+    date: "2026-12-12",
+    title: "Comparatif fournisseurs plus clair et plus juste",
+    highlights: [
+      { text: "Achats › Comparatif fournisseurs : 4 chiffres clés en haut (produits comparables, part achetée au meilleur prix, économies possibles sur 12 mois, mercuriales à mettre à jour).", href: "/achats/comparatif" },
+      { text: "Vue « Par fournisseur » : références, nombre de produits où il est le moins cher, écart moyen, frais de livraison, franco, jours de livraison, heure limite, date de la mercuriale (orange après 30 jours) et économies possibles.", href: "/achats/comparatif" },
+      { text: "Vue « Par produit » : meilleur prix, 2e offre, ce que vous payez, écart et économie, avec recherche et famille.", href: "/achats/comparatif?vue=produits" },
+      { text: "Avec plusieurs établissements, choisissez celui à comparer : prix payés et quantités sont ceux de cet établissement." },
+    ],
+    fixes: [
+      "Un produit n'est plus comparé quand ses deux références viennent du même fournisseur.",
+      "Une offre masquée ou un fournisseur archivé ne sont plus présentés comme « meilleure offre ».",
+      "Une bouteille ou une pièce dont la contenance est connue est comparée au litre ou au kg : une offre en litres et une offre à la bouteille deviennent comparables.",
+    ],
+  },
+  {
+    version: "0.369.0",
+    date: "2026-12-12",
+    title: "Planning fournisseurs : franco et délai modifiables directement",
+    highlights: [
+      { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
+      { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
+    version: "0.368.0",
+    date: "2026-12-12",
+    title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",
+    highlights: [
+      { text: "Admin ALTAIR › Achats › Photothèque produits : un ZIP de photos (une par produit, nommée comme le produit) est déposé une seule fois.", href: "/plateforme/phototheque" },
+      { text: "Chaque produit de chaque restaurant dont le nom contient ces mots affiche aussitôt la photo : Commander, panier, mercuriales, stock, pertes, fiche produit. Rien à faire côté restaurant." },
+      { text: "La photo que le restaurant a mise lui-même passe toujours avant. Aucun doublon : une même image ou un même nom n'est jamais ajouté deux fois." },
     ],
   },
   {
