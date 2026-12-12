@@ -1,6 +1,6 @@
 "use client";
 /**
- * Planning fournisseurs à cocher (v0.352, Jonas 12/12/2026) : les 7 cases d'un fournisseur, cochées = jour de livraison.
+ * Planning fournisseurs à cocher (v0.351, Jonas 12/12/2026) : les 7 cases d'un fournisseur, cochées = jour de livraison.
  * Chaque clic est enregistré tout de suite (une seule écriture à la fois par fournisseur) ; en cas de refus, la case revient
  * à l'état enregistré et la raison s'affiche. « Cde » marque le jour où il faut commander (délai du fournisseur).
  */

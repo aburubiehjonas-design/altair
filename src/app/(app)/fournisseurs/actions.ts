@@ -108,7 +108,7 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
 
 export type DeliveryDayState = { ok: true; days: number[] } | { ok: false; error: string };
 
-/** Planning à cocher (v0.352) : un jour de livraison coché ou décoché, enregistré tout de suite. */
+/** Planning à cocher (v0.351) : un jour de livraison coché ou décoché, enregistré tout de suite. */
 export async function toggleDeliveryDayAction(supplierId: string, day: number, on: boolean): Promise<DeliveryDayState> {
   const s = await requirePage("purchases.manage");
   try {

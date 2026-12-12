@@ -114,6 +114,15 @@ export async function createSupplier(ctx: AccessContext, input: z.input<typeof s
   }
 }
 
+/** Fournisseur ajouté depuis la réception HACCP (v0.350) : la fiche existante du même nom (casse ignorée) est reprise, sinon créée. */
+export async function findOrCreateSupplierByName(ctx: AccessContext, name: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const clean = name.trim().replace(/\s+/g, " ");
+  const [found] = await dbx.select().from(schema.suppliers)
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), sql`lower(${schema.suppliers.name}) = lower(${clean})`));
+  return found ?? createSupplier(ctx, { name: clean }, dbx);
+}
+
 export async function updateSupplier(ctx: AccessContext, id: string, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const before = await getSupplier(ctx, id, dbx);
@@ -144,7 +153,7 @@ export async function setSupplierArchived(ctx: AccessContext, id: string, archiv
 }
 
 /**
- * Planning fournisseurs à cocher (v0.352) : coche ou décoche un jour de livraison, enregistré tout de suite. Le jour est
+ * Planning fournisseurs à cocher (v0.351) : coche ou décoche un jour de livraison, enregistré tout de suite. Le jour est
  * recalculé depuis la ligne verrouillée (deux clics rapides ne s'écrasent pas). Sert ensuite partout : dates livrables de
  * Commander, fiche fournisseur, « qui commander aujourd'hui », commandes récurrentes.
  */

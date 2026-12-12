@@ -36,7 +36,7 @@ export const equipmentKindLabel = (c: string) => EQUIPMENT_KINDS.find((k) => k.c
  * « arrêté » = arrêté du 21 décembre 2009 (annexe I) ; « référence » = valeur usuelle des guides de bonnes pratiques,
  * modifiable ; « étiquette » = la température fixée par le fabricant prime (valeur indiquée par défaut).
  */
-export type ReceptionCategory = "viande_hachee" | "poisson" | "viande" | "volaille" | "plat_prepare" | "frais" | "laitier" | "surgele" | "glace" | "ambiant";
+export type ReceptionCategory = "viande_hachee" | "poisson" | "viande" | "volaille" | "plat_prepare" | "frais" | "laitier" | "surgele" | "glace" | "ambiant" | "frais_global" | "autres";
 export type ThresholdBasis = "arrete" | "reference" | "etiquette";
 export const THRESHOLD_BASIS_LABELS: Record<ThresholdBasis, string> = {
   arrete: "arrêté du 21 décembre 2009",
@@ -54,7 +54,26 @@ export const RECEPTION_CATEGORIES: readonly { code: ReceptionCategory; label: st
   { code: "surgele", label: "Surgelés", max: "-18", basis: "arrete" },
   { code: "glace", label: "Glaces, crèmes glacées", max: "-18", basis: "arrete" },
   { code: "ambiant", label: "Épicerie, sec, ambiant (pas de température)", max: null, basis: null },
+  // Réception simplifiée (v0.350) : une température pour l'ensemble des produits frais de la livraison, et « Autres » sans seuil.
+  { code: "frais_global", label: "Produits frais de la livraison", max: "4", basis: "reference" },
+  { code: "autres", label: "Autres produits (température relevée sans seuil)", max: null, basis: null },
 ];
+
+/**
+ * Réception simplifiée (v0.350, demande du porteur 12/12/2026) : catégories livrées cochées à l'étape 1, et la température
+ * demandée à l'étape 2. Frais et surgelé : une température obligatoire pour l'ensemble ; sec : aucune ; autres : facultative.
+ */
+export type ReceptionGoods = "frais" | "surgele" | "sec" | "autres";
+export const RECEPTION_GOODS: readonly { code: ReceptionGoods; label: string; tempLabel: string | null; category: ReceptionCategory | null; required: boolean }[] = [
+  { code: "frais", label: "Frais", tempLabel: "Température produits frais", category: "frais_global", required: true },
+  { code: "surgele", label: "Surgelé", tempLabel: "Température surgelés", category: "surgele", required: true },
+  { code: "sec", label: "Sec", tempLabel: null, category: null, required: false },
+  { code: "autres", label: "Autres", tempLabel: "Température autres produits (facultatif)", category: "autres", required: false },
+];
+export const receptionGoodsLabel = (c: string) => RECEPTION_GOODS.find((g) => g.code === c)?.label ?? c;
+/** Contrôles complémentaires proposés à l'étape 2 (plan de maîtrise sanitaire) : quatre types, pas la liste réglementaire complète. */
+export const EXTRA_CONTROL_CATEGORIES: readonly ReceptionCategory[] = ["frais_global", "surgele", "poisson", "viande_hachee"];
+export const EXTRA_CONTROL_LABELS: Record<string, string> = { frais_global: "Frais", surgele: "Surgelé", poisson: "Poisson", viande_hachee: "Viande hachée" };
 /**
  * Plages conseillées selon le contenu d'une enceinte froide (le réglage par défaut d'un réfrigérateur, 0 à 4 °C, ne convient pas
  * à tout) : à appliquer équipement par équipement.

@@ -50,7 +50,7 @@ describe("Fournisseurs", () => {
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["supplier.create", "supplier.archive"]));
   });
 
-  it("planning à cocher : un jour à la fois, enregistré, tracé, isolé (v0.352)", async () => {
+  it("planning à cocher : un jour à la fois, enregistré, tracé, isolé (v0.351)", async () => {
     const id = (await createSupplier(A.ctx, { name: "Marée Planning" })).id;
     expect(await setSupplierDeliveryDay(A.ctx, id, 7, false)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(await setSupplierDeliveryDay(A.ctx, id, 1, false)).toEqual([2, 3, 4, 5, 6]);

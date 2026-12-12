@@ -65,7 +65,7 @@ describe("quantité à commander", () => {
   });
 });
 
-describe("planning fournisseurs à cocher (v0.352)", () => {
+describe("planning fournisseurs à cocher (v0.351)", () => {
   it("décocher un jour quand rien n'est renseigné part des 7 jours", async () => {
     const { toggleDeliveryDay } = await import("@/lib/purchasing/order-day");
     expect(toggleDeliveryDay([], 7, false)).toEqual([1, 2, 3, 4, 5, 6]);

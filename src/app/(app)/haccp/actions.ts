@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchases";
 import {
   HaccpError, cancelReading, cancelReceptionControl, createReceptionControl, recordTemperatures, saveEquipment, setEquipmentArchived, deleteEquipment, type EquipmentInput, type ReceptionInput,
 } from "@/lib/services/haccp";
@@ -18,7 +19,7 @@ import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError) return { status: "error", message: e.message };
   console.error("[haccp]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }
@@ -107,7 +108,13 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
   let id: string;
   const file = f.get("photo");
   const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
-  try { id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id; } catch (e) { return toError(e); }
+  try {
+    // « Ajouter un fournisseur » depuis la réception (v0.350) : avec le droit Achats, la fiche fournisseur est créée (ou retrouvée
+    // par son nom) ; sans ce droit, le nom saisi est gardé sur le contrôle et proposé aux réceptions suivantes.
+    const name = (payload.supplierName ?? "").trim();
+    if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage")) payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
+    id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id;
+  } catch (e) { return toError(e); }
   revalidatePath("/haccp", "layout");
   redirect(`/haccp/receptions/${id}?ok=1`);
 }

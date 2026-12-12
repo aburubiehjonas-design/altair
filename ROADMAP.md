@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.350)** : HACCP, réception de marchandises en 2 étapes (catégories livrées et une température par catégorie, photo du BL), sans saisie produit par produit ; correction historisée.
 **12/12/2026 (v0.348)** : inscription par SIRET (société, dirigeant, restaurant, adresse, APE, convention collective remplis tout seuls) ; modules choisis à la première connexion.
 **12/12/2026 (v0.347)** : applications POINTEUSE, COMMANDE et HACCP, appairage de l'appareil partagé par QR code ou code depuis l'écran de connexion ; PLANNING et MARKETING sur le compte du salarié.
 **12/12/2026 (v0.343)** : groupes d'établissements dans Admin ALTAIR (établissements de plusieurs comptes, gérants avec un seul identifiant) et transfert d'un salarié vers un autre établissement du groupe.
