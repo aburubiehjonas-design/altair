@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.370.0",
+    version: "0.371.0",
     date: "2026-12-12",
     title: "Familles : Poissons reste Poissons",
     highlights: [

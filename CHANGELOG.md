@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.370.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
+## [0.371.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
 
 ### Corrigé
 - `similarFamily` (`src/lib/purchasing/families.ts`, familles de fournisseurs v0.362 et de produits v0.259) : une faute de frappe n'est corrigée que si la première lettre est la même. Avant, « Poissons » (une lettre de différence) était ramené à la famille prédéfinie « Boissons ».
