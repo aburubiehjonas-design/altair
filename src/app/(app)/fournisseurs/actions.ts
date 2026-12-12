@@ -186,7 +186,7 @@ export async function setSuppliersFamilyAction(ids: string[], family: string): P
 
 export type PlanningTermsState = { ok: true; minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null } | { ok: false; error: string };
 
-/** Planning (v0.366) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
+/** Planning (v0.367) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
 export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff", value: string): Promise<PlanningTermsState> {
   const s = await requirePage("purchases.manage");
   if (!["minOrderHt", "leadTimeDays", "orderCutoff"].includes(field)) return { ok: false, error: "Champ inconnu." };

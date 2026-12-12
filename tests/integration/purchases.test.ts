@@ -50,7 +50,7 @@ describe("Fournisseurs", () => {
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(["supplier.create", "supplier.archive"]));
   });
 
-  it("planning : franco, délai et heure limite modifiés dans le tableau (v0.366)", async () => {
+  it("planning : franco, délai et heure limite modifiés dans le tableau (v0.367)", async () => {
     const id = (await createSupplier(A.ctx, { name: "Cave Planning", minOrderHt: "150" })).id;
     expect(await setSupplierPlanningTerms(A.ctx, id, { minOrderHt: "200,50" })).toMatchObject({ minOrderHt: "200.5000", leadTimeDays: null });
     expect(await setSupplierPlanningTerms(A.ctx, id, { leadTimeDays: "2" })).toMatchObject({ minOrderHt: "200.5000", leadTimeDays: 2 });

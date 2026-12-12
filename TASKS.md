@@ -139,6 +139,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (12/12/2026, v0.366 « Ajouter et supprimer des catégories »)
+- [x] Mercuriales › Catégories : ajouter une catégorie (vide), supprimer une catégorie en choisissant où vont ses produits (aucun perdu).
+
 ## Terminé (12/12/2026, v0.356 « Catégories de produits par restaurant »)
 - [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.
 

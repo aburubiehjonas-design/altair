@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.366.0",
+    version: "0.367.0",
     date: "2026-12-12",
     title: "Planning fournisseurs : franco et délai modifiables directement",
     highlights: [
       { text: "Dans Fournisseurs › Le planning, changez le délai (Jour même, J+1, J+2…), l'heure limite de commande et le franco directement dans le tableau : c'est enregistré tout de suite.", href: "/fournisseurs?vue=planning" },
       { text: "La fiche du fournisseur et Commander reprennent aussitôt ces valeurs, et les jours « Cde » se recalculent avec le nouveau délai." },
+    ],
+  },
+  {
+    version: "0.366.0",
+    date: "2026-12-12",
+    title: "Ajouter et supprimer des catégories",
+    highlights: [
+      { text: "Mercuriales › Catégories : un champ « Nouvelle catégorie » et le bouton « Ajouter » créent une catégorie, à remplir ensuite depuis la fiche d'un produit.", href: "/achats/mercuriales/categories" },
+      { text: "La corbeille d'une catégorie la supprime : vous choisissez d'abord la catégorie qui reçoit ses produits (ou « Autres ») ; aucun produit n'est perdu." },
+      { text: "Le changement se voit tout de suite dans Commander et Mercuriales." },
     ],
   },
   {
