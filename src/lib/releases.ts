@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.367.0",
+    version: "0.368.0",
     date: "2026-12-12",
     title: "Comparatif fournisseurs plus clair et plus juste",
     highlights: [
@@ -30,6 +30,16 @@ export const RELEASES = [
       "Un produit n'est plus comparé quand ses deux références viennent du même fournisseur.",
       "Une offre masquée ou un fournisseur archivé ne sont plus présentés comme « meilleure offre ».",
       "Une bouteille ou une pièce dont la contenance est connue est comparée au litre ou au kg : une offre en litres et une offre à la bouteille deviennent comparables.",
+    ],
+  },
+  {
+    version: "0.367.0",
+    date: "2026-12-12",
+    title: "Images des catégories",
+    highlights: [
+      { text: "Onze images de catégorie ALTAIR (Boissons, Boulangerie, Charcuterie, Crèmerie, Desserts, Épicerie, Fruits et légumes, Hygiène et entretien, Poissons et fruits de mer, Surgelés et glaces, Viandes et volailles) s'affichent toutes seules sur les catégories de ce nom, dans Commander et Mercuriales." },
+      { text: "Les noms proches sont reconnus aussi (Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…)." },
+      { text: "Dans Mercuriales › Catégories, ces images sont en tête du choix d'icône : vous pouvez les mettre sur n'importe quelle catégorie.", href: "/achats/mercuriales/categories" },
     ],
   },
   {

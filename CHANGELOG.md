@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.367.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
+## [0.368.0] — 12/12/2026 — Comparatif fournisseurs plus clair et plus juste
 
 ### Corrigé (audit du 12/12/2026, Jonas : « améliorer la page pour avoir un meilleur visuel et surtout des bonnes infos et détails », maquette validée « parfait »)
 - `offersOverview` : un produit n'entre au comparatif qu'avec au moins deux fournisseurs actifs distincts (offres non masquées) ; avant, deux références d'un même fournisseur suffisaient.
@@ -12,6 +12,14 @@
 - `/achats/comparatif` refait d'après la maquette : chiffres clés, onglets « Par fournisseur » / « Par produit » (pagination 50, recherche, famille), sélecteur d'établissement.
 - `supplierComparison` (service) et `supplierPriceStats` (calcul pur) : par fournisseur, références actives, produits en concurrence, produits au meilleur prix, écart moyen (moyenne simple en %), frais de livraison, franco (`min_order_ht`), jours de livraison, heure limite, date du dernier prix (orange au-delà de `MERCURIALE_STALE_DAYS` = 30), économies des produits achetés chez lui en dernier. Total des économies en `Figure` estimée. Achat lu dans Pennylane (sans fournisseur relié) : compté dans le total, pas dans une ligne fournisseur.
 - Tests : `tests/unit/supplier-offers.test.ts`, `tests/integration/supplier-offers.test.ts`. Pas de migration.
+
+## [0.367.0] — 12/12/2026 — Images des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
+- `public/produits/categories/*.webp` : les 11 images du porteur réduites à 256 × 256 (8 à 20 Ko chacune). Originaux dans le dossier du projet (`achats/images-categories-jonas/`).
+- `categoryImageIcon` / `CATEGORY_IMAGE_ICONS` / `iconSrc` (`src/lib/purchasing/product-images.ts`) : nom d'icône `categorie-<fichier>` ; une famille de ce nom ou d'un nom proche (liste d'alias : Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…) reçoit l'image d'office, avant l'icône commune choisie par l'administration (v0.308) ; le choix propre au restaurant (v0.356) passe toujours avant.
+- Choix d'icône (`IconPicker`, `FAMILY_ICON_CHOICES`) : les 11 images en tête ; `ProductThumb` les affiche en photo (plein cadre).
+- Tests : `tests/unit/product-images.test.ts`, `tests/unit/family-settings.test.ts`, `tests/integration/platform-family-icons.test.ts`. Pas de migration.
 
 ## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
 
