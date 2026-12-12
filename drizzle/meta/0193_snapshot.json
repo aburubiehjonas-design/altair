@@ -1,5 +1,5 @@
 {
-  "id": "1e81de7f-3de6-4a5b-b0dc-e5abeef0f219",
+  "id": "bcb17a2c-6d9e-48d4-8455-09aed3591bfc",
   "prevId": "db9b1715-53ef-43cf-951d-10661f72dd56",
   "version": "7",
   "dialect": "postgresql",
@@ -36374,6 +36374,21 @@
             },
             {
               "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "reception_controls_replaces_idx": {
+          "name": "reception_controls_replaces_idx",
+          "columns": [
+            {
+              "expression": "replaces_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

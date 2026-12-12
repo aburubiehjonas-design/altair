@@ -2585,6 +2585,7 @@ export const receptionControls = pgTable("reception_controls", {
   createdAt: createdAt(),
 }, (t) => [
   index("reception_controls_est_idx").on(t.organizationId, t.establishmentId, t.receivedAt),
+  index("reception_controls_replaces_idx").on(t.replacesId),
   check("reception_controls_decision_ck", sql`${t.decision} IN ('accepte', 'accepte_reserve', 'refuse')`),
   check("reception_controls_action_ck", sql`${t.conform} OR ${t.correctiveAction} IS NOT NULL`),
 ]);
