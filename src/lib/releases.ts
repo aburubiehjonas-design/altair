@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.344.0",
+    date: "2026-12-12",
+    title: "Planning : déplacer à gauche, dupliquer à droite",
+    highlights: [
+      { text: "Quand vous glissez un shift ou une absence sur le planning, la case visée se coupe en deux : lâchez sur la moitié gauche pour le déplacer, sur la moitié droite pour le dupliquer. Plus de petite fenêtre à choisir.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.343.0",
     date: "2026-12-12",
     title: "Groupes d'établissements et transfert de salarié",

@@ -1,6 +1,12 @@
 # Journal des modifications
 
-<<<<<<< HEAD
+## [0.344.0] — 12/12/2026 — Planning : déplacer à gauche, dupliquer à droite
+
+### Modifié (Jonas, 12/12/2026 : « soit à gauche c'est déplacer, soit à droite dupliquer sans avoir le pop-up » ; « couper en deux la case avec les deux options quand je glisse »)
+- `src/app/(app)/planning/grid.tsx` : pendant le glisser d'un shift ou d'une absence, la case visée affiche deux moitiés (« Déplacer » à gauche, « Dupliquer » à droite), la moitié sous le doigt ou la souris est colorée ; au dépôt l'action suit la moitié. Le choix « Déplacer / Dupliquer » au dépôt (`DropChoice`, v0.220) est retiré. Alt / Ctrl / Cmd duplique toujours, quelle que soit la moitié. Sur sa propre case, rien ne s'affiche. Horaires types et absences favorites gardent le simple contour (ils créent toujours).
+- Test e2e : les dépôts visent la moitié gauche.
+- Pas de migration.
+
 ## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
 
 ### Ajouté (Jonas, 11/12/2026 : « la possibilité à l'admin de lier des établissements sous un même groupe d'établissements », « et surtout aussi de donner des accès au gérant de ce groupe même », « aussi le transfert d'un salarié vers un autre établissement possible du même groupe »)
@@ -10,7 +16,6 @@
 - `src/lib/services/employee-transfer.ts` + fiche salarié › Effectifs « Transférer » : vers un établissement d'un groupe commun, avec « team.manage » des deux côtés. Même compte : établissement changé (shifts déjà posés signalés). Autre compte : fiche + contrat recopiés à la date choisie (DPAE à faire, rien n'est envoyé), contrat d'origine terminé la veille, motif « Mutation dans le groupe » ; NIR/IBAN/titre de séjour recopiés seulement avec « team.sensitive » des deux côtés.
 - Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-416 à K-418.
 - Test : `tests/integration/establishment-groups.test.ts`.
-=======
 ## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)
@@ -34,7 +39,6 @@
 - CORRECTION : `src/app/decouvrir/layout.tsx` déclarait `alternates.canonical: "/"`, hérité par toute page publique sans canonical propre ; retiré (chaque page déclare la sienne, test).
 - Canonical, sitemap et robots suivent `siteUrl()` (altair.paris via APP_URL, fil « Passer ALTAIR sur altair.paris »).
 - Tests : `tests/unit/site-seo.test.ts`. Pas de migration.
->>>>>>> origin/main
 
 ## [0.339.0] — 11/12/2026 — Accès salarié : ancienne case « Espace salarié » retirée
 
