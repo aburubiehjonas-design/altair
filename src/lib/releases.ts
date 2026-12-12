@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.371.0",
+    date: "2026-12-12",
+    title: "Familles : Poissons reste Poissons",
+    highlights: [
+      { text: "Une famille « Poissons » n'est plus changée toute seule en « Boissons ». « Poissons » est aussi dans la liste des familles proposées.", href: "/fournisseurs" },
+      { text: "Si un fournisseur a été rangé par erreur dans « Boissons », cochez-le dans Fournisseurs puis « Changer de famille »." },
+    ],
+  },
+  {
     version: "0.370.0",
     date: "2026-12-12",
     title: "Comparatif fournisseurs plus clair et plus juste",
