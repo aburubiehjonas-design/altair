@@ -19,15 +19,16 @@ afterAll(async () => { await pool.end(); });
 
 describe("Icônes des familles de produits (v0.306)", () => {
   it("l'administration choisit l'icône d'une famille, visible partout ; vide = icône automatique", async () => {
-    expect(familyIcon("Boissons", await listFamilyIcons())).toBe("/produits/wine-glass.svg");
-    await setFamilyIcon(ADMIN.userId, { family: "Boissons", icon: "beer-mug" });
+    // v0.367 : une famille qui a une image de catégorie livrée (Boissons, Crèmerie…) la garde ; l'essai se fait sur une autre.
+    const auto = familyIcon("Snacking", await listFamilyIcons());
+    await setFamilyIcon(ADMIN.userId, { family: "Snacking", icon: "beer-mug" });
     const map = await listFamilyIcons();
     // Même famille écrite autrement (casse, accents) : même icône.
-    expect(familyIcon("boissons", map)).toBe("/produits/beer-mug.svg");
-    expect(familyIcon("Crèmerie", map)).toBe("/produits/cheese-wedge.svg");
+    expect(familyIcon("snacking", map)).toBe("/produits/beer-mug.svg");
+    expect(familyIcon("Crèmerie", map)).toBe("/produits/categories/cremerie.webp");
     await setFamilyIcon(ADMIN.userId, { family: "Sans famille", icon: "takeout-box" });
-    await setFamilyIcon(ADMIN.userId, { family: "Boissons", icon: "" });
-    expect(familyIcon("Boissons", await listFamilyIcons())).toBe("/produits/wine-glass.svg");
+    await setFamilyIcon(ADMIN.userId, { family: "Snacking", icon: "" });
+    expect(familyIcon("Snacking", await listFamilyIcons())).toBe(auto);
     const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "platform.family_icon"));
     expect(audit.length).toBe(3);
   });

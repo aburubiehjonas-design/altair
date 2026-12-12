@@ -1,12 +1,20 @@
 # Journal des modifications
 
-## [0.367.0] — 12/12/2026 — Photothèque ALTAIR des produits
+## [0.368.0] — 12/12/2026 — Photothèque ALTAIR des produits
 
 ### Ajouté (Jonas, 12/12/2026 : « fait pareille pour les images des produits aussi » ; ses lots ChatGPT 01 à 12, 327 images)
 - Table de plateforme `product_photo_library` (sans organization_id, migration `0197_phototheque_produits`) : nom, clé de mots (`nameWords` triés), dossier de catégorie, image en base. Index uniques sur la clé et l'empreinte SHA-256 : aucun doublon.
 - `/plateforme/phototheque` (super-administrateur, onglet Achats › Photothèque produits) : dépôt d'un ZIP ouvert dans le navigateur, envoi par parties de 3,5 Mo, rapport ajoutées / doublons / refusées, vignettes par dossier, retrait d'une photo (journal `platform.product_photo_add` / `_delete`).
 - `itemDisplayPhotos` (`product-photo-library.ts`) remplace `itemPhotos` pour l'affichage (Mercuriales, Stock, Pertes, Commander, fiche produit) : photo du restaurant, sinon `lib:<id>` de la photothèque (mots de la photo tous dans le nom du produit, la plus précise ; égalité = aucune), sinon photo Wikipédia, sinon illustration. `productImage` sert `lib:` par `/produits/phototheque/<id>` (utilisateur connecté, cache 7 jours). Index des mots gardé 5 minutes en mémoire, relu à chaque ajout ou retrait.
 - Rien n'est copié dans les comptes : un produit créé plus tard prend aussi la photo. Tests `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts` (images fictives).
+
+## [0.367.0] — 12/12/2026 — Images des catégories
+
+### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)
+- `public/produits/categories/*.webp` : les 11 images du porteur réduites à 256 × 256 (8 à 20 Ko chacune). Originaux dans le dossier du projet (`achats/images-categories-jonas/`).
+- `categoryImageIcon` / `CATEGORY_IMAGE_ICONS` / `iconSrc` (`src/lib/purchasing/product-images.ts`) : nom d'icône `categorie-<fichier>` ; une famille de ce nom ou d'un nom proche (liste d'alias : Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…) reçoit l'image d'office, avant l'icône commune choisie par l'administration (v0.308) ; le choix propre au restaurant (v0.356) passe toujours avant.
+- Choix d'icône (`IconPicker`, `FAMILY_ICON_CHOICES`) : les 11 images en tête ; `ProductThumb` les affiche en photo (plein cadre).
+- Tests : `tests/unit/product-images.test.ts`, `tests/unit/family-settings.test.ts`, `tests/integration/platform-family-icons.test.ts`. Pas de migration.
 
 ## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
 

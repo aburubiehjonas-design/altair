@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.367.0",
+    version: "0.368.0",
     date: "2026-12-12",
     title: "Photothèque ALTAIR : les photos des produits arrivent toutes seules",
     highlights: [
       { text: "Admin ALTAIR › Achats › Photothèque produits : un ZIP de photos (une par produit, nommée comme le produit) est déposé une seule fois.", href: "/plateforme/phototheque" },
       { text: "Chaque produit de chaque restaurant dont le nom contient ces mots affiche aussitôt la photo : Commander, panier, mercuriales, stock, pertes, fiche produit. Rien à faire côté restaurant." },
       { text: "La photo que le restaurant a mise lui-même passe toujours avant. Aucun doublon : une même image ou un même nom n'est jamais ajouté deux fois." },
+    ],
+  },
+  {
+    version: "0.367.0",
+    date: "2026-12-12",
+    title: "Images des catégories",
+    highlights: [
+      { text: "Onze images de catégorie ALTAIR (Boissons, Boulangerie, Charcuterie, Crèmerie, Desserts, Épicerie, Fruits et légumes, Hygiène et entretien, Poissons et fruits de mer, Surgelés et glaces, Viandes et volailles) s'affichent toutes seules sur les catégories de ce nom, dans Commander et Mercuriales." },
+      { text: "Les noms proches sont reconnus aussi (Produits laitiers, Viandes, Légumes, Surgelés, Pâtisserie…)." },
+      { text: "Dans Mercuriales › Catégories, ces images sont en tête du choix d'icône : vous pouvez les mettre sur n'importe quelle catégorie.", href: "/achats/mercuriales/categories" },
     ],
   },
   {

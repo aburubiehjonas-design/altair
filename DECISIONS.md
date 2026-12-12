@@ -600,7 +600,7 @@
 - Décision : effacer tout ce qui appartient au fournisseur (prix et leur historique, numéros client, commandes types, logo, planning, coordonnées) ; garder la ligne `suppliers` comme nom seul, marquée `deleted_at` et archivée, seulement s'il a un historique ; sinon l'effacer. Le nom gardé est suffixé « (supprimé le JJ/MM/AAAA) » pour libérer le nom (index unique `suppliers_org_name_uq` inchangé). Les produits restent.
 - Écarté : effacer l'historique (perte de pièces comptables et HACCP) ; refuser la suppression dès qu'un historique existe (Jonas n'aurait jamais pu supprimer un fournisseur déjà utilisé) ; réutiliser seulement « archivé » (le fournisseur reviendrait avec « Afficher les archivés » et pourrait être réactivé sans ses données).
 
-## ADR-267 — Photothèque ALTAIR des produits partagée, montrée à l'affichage (v0.367, 12/12/2026)
+## ADR-267 — Photothèque ALTAIR des produits partagée, montrée à l'affichage (v0.368, 12/12/2026)
 - Contexte : Jonas fait générer des photos de produits par lots et veut qu'elles soient posées automatiquement sur les produits de même nom de tous les comptes, sans déposer le ZIP compte par compte.
 - Décision : table de plateforme `product_photo_library` ; la photo est choisie à l'affichage (`itemDisplayPhotos`, rapprochement par mots) au lieu d'être copiée dans la médiathèque de chaque organisation. Un produit créé plus tard en profite, retirer une photo la retire partout, la photo du restaurant reste prioritaire.
 - Écarté : copie dans `media_assets` de chaque compte (une image = un produit par organisation, milliers de copies, doublons) ; images dans le dépôt public (interdit).
