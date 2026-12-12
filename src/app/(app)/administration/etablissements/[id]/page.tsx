@@ -35,7 +35,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardTitle>Coordonnées et identité</CardTitle>
-          <EstablishmentEditForm establishment={{ id: e.id, name: e.name, kind: e.kind, addressLine: e.addressLine, postalCode: e.postalCode, city: e.city, siret: e.siret, apeCode: e.apeCode, idcc: e.idcc }} />
+          <EstablishmentEditForm establishment={{ id: e.id, name: e.name, kind: e.kind, addressLine: e.addressLine, postalCode: e.postalCode, city: e.city, siret: e.siret, apeCode: e.apeCode, idcc: e.idcc, contactEmail: e.contactEmail, contactPhone: e.contactPhone }} />
         </Card>
         <Card>
           <CardTitle>État de la fiche</CardTitle>

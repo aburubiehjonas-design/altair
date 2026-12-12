@@ -44,6 +44,11 @@ export const organizations = pgTable("organizations", {
    * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.
    */
   modulePacks: jsonb("module_packs").$type<string[]>().notNull().default(sql`'["haccp","rh","achats"]'::jsonb`),
+  /**
+   * Modules choisis par la direction (v0.344) : vide = compte créé par l'inscription publique dont les modules n'ont pas encore
+   * été choisis ; l'accueil montre alors l'écran « Quels modules voulez-vous utiliser ? ». Comptes existants : renseigné.
+   */
+  modulesChosenAt: timestamp("modules_chosen_at", { withTimezone: true }).defaultNow(),
   /** Base Achats commune (v0.230) : vrai = ce compte ne reçoit que les fournisseurs de la base qui lui sont attribués (platform_supplier_assignments). */
   platformSuppliersRestricted: boolean("platform_suppliers_restricted").notNull().default(false),
   /**
@@ -213,6 +218,9 @@ export const establishments = pgTable("establishments", {
   postalCode: text("postal_code"),
   city: text("city"),
   siret: text("siret"),
+  /** Coordonnées de l'établissement (v0.344, saisies à l'inscription) : l'annuaire public ne les publie pas. */
+  contactEmail: text("contact_email"),
+  contactPhone: text("contact_phone"),
   /** Code APE au format NN.NNL (ex. 56.10A). */
   apeCode: text("ape_code"),
   /** Convention collective choisie par le restaurateur (IDCC à 4 chiffres, ex. 1979 HCR) : à confirmer avec l'expert-comptable. */

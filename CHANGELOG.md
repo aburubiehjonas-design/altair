@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.344.0] — 12/12/2026 — Inscription par SIRET, modules choisis à la première connexion
+
+### Modifié (Jonas, 12/12/2026 : « module à enlever, quand il se connecte ils auront le choix ; demande de SIRET et automatiquement les infos complètes de la société »)
+- `/inscription` : le SIRET d'abord ; `SiretAutofill` (option `lookup`) remplit raison sociale, forme juridique, TVA, siège, dirigeant et qualité, URSSAF déduite, enseigne, adresse, code postal, ville, code APE, IDCC, et le prénom/nom du compte quand le dirigeant est une personne physique. Cases remplies marquées « auto », toutes modifiables ; saisie à la main possible sans SIRET.
+- Recherche publique `lookupSiretForSignup` (lecture seule de recherche-entreprises.api.gouv.fr, 30 recherches par adresse IP et par heure, `auth_throttle` kind `signup_siret`, fermée quand l'inscription l'est).
+- `signupSchema` : champs de la fiche facultatifs et vérifiés (SIRET clé de Luhn, APE, IDCC, code postal, TVA, e-mail et téléphone de la société) ; `modulePacks` retiré. SIREN tiré du SIRET, représentant, siège et URSSAF dans `companies.hr_settings`.
+- E-mail et téléphone de la société : non publiés par l'annuaire ; l'e-mail reprend l'e-mail de connexion tant qu'il n'est pas changé. Nouvelles colonnes `establishments.contact_email` / `contact_phone`, modifiables dans Administration › établissement.
+- Modules : `organizations.modules_chosen_at` (nul = pas encore choisis ; comptes existants renseignés par la migration). L'accueil d'un compte de direction sans choix montre « Quels modules voulez-vous utiliser ? » (`module-chooser.tsx`, rien de coché d'avance) ; `setModulePacks` enregistre la date.
+- Migration `0191_inscription_siret` (numéro provisoire, à renuméroter à la fusion). Tests : `tests/integration/signup.test.ts`, `tests/unit/module-packs.test.ts`.
+
 ## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)

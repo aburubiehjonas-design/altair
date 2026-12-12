@@ -1138,8 +1138,9 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.goto(BASE + "/login");
     await p.getByRole("link", { name: "Créer un compte pour mon restaurant" }).click();
     await p.waitForURL(BASE + "/inscription");
-    // Les quatre modules proposés (HACCP, RH & Planning, Achats, Marketing), cochés par défaut.
-    assert.equal(await p.locator('[data-signup-packs] input[name="packs"]:checked').count(), 4);
+    // v0.344 : plus de choix de modules à l'inscription (écran de choix à la première connexion), SIRET en premier.
+    assert.equal(await p.locator('input[name="packs"]').count(), 0);
+    await p.locator("#siret").waitFor();
     await p.fill("#companyName", "SAS Essai E2E");
     await p.fill("#establishmentName", "Bistrot E2E");
     await p.fill("#city", "Nantes");
@@ -1161,6 +1162,15 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.goto(BASE + "/login/verification");
     assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
     await p.goto(BASE + "/");
+    // Première connexion : écran « Quels modules voulez-vous utiliser ? », rien de coché d'avance.
+    await p.locator("[data-module-chooser]").waitFor();
+    assert.equal(await p.locator('[data-module-chooser] input[name="packs"]:checked').count(), 0);
+    await shot(p, "29d-choix-modules");
+    await p.check('[data-choose-pack="haccp"] input');
+    await p.check('[data-choose-pack="achats"] input');
+    await p.getByRole("button", { name: "Commencer avec ces modules" }).click();
+    await p.locator("[data-packs-home]").waitFor();
+    assert.deepEqual(await p.locator("[data-packs-home] [data-pack]").evaluateAll((n) => n.map((x) => x.dataset.pack)), ["haccp", "achats"]);
     // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
     await p.locator("main h1").first().waitFor();
     assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");

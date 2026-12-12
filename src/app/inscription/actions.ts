@@ -2,22 +2,24 @@
 import { redirect } from "next/navigation";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
 import { login } from "@/lib/services/auth";
-import { confirmSignupEmail, registerRestaurant, resendVerification } from "@/lib/services/signup";
+import { confirmSignupEmail, lookupSiretForSignup, registerRestaurant, resendVerification } from "@/lib/services/signup";
+import { DirectoryError } from "@/lib/structure/company-directory";
+import type { SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type SignupState = { done: boolean; error: string | null };
-const FIELDS = ["companyName", "establishmentName", "city", "firstName", "lastName", "email", "password"] as const;
+const FIELDS = ["companyName", "establishmentName", "city", "firstName", "lastName", "email", "password",
+  "siret", "legalForm", "vatNumber", "registeredAddress", "representativeName", "representativeTitle", "urssaf",
+  "addressLine", "postalCode", "apeCode", "idcc", "contactEmail", "contactPhone"] as const;
 
 /**
  * Inscription (v0.201) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
- * Aucun e-mail de confirmation.
+ * Aucun e-mail de confirmation. v0.344 : fiche remplie depuis le SIRET ; les modules se choisissent à la première connexion.
  */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
   const input: Record<string, unknown> = Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "").slice(0, 1000)]));
   if (String(f.get("confirm") ?? "") !== String(f.get("password") ?? "")) return { done: false, error: "Les deux mots de passe ne correspondent pas." };
   input.acceptTerms = f.get("acceptTerms") === "on";
-  // Packs cochés (HACCP, RH & Planning, Achats) : au moins un, vérifié par le service.
-  input.modulePacks = f.getAll("packs").map(String).slice(0, 10);
   let session: { token: string; expiresAt: Date; userId: string } | null = null;
   try {
     const meta = await requestMeta();
@@ -34,6 +36,17 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
   if (!session) return { done: true, error: null };
   await setSessionCookie(session.token, session.expiresAt);
   redirect("/");
+}
+
+/** SIRET tapé sur la page d'inscription : fiche de l'annuaire public (lecture seule, limitée par adresse IP). */
+export async function signupSiretAction(raw: string): Promise<SiretLookupResult> {
+  try {
+    return { ok: true, facts: await lookupSiretForSignup(String(raw ?? "").slice(0, 30), await requestMeta()) };
+  } catch (e) {
+    if (e instanceof DirectoryError) return { ok: false, error: e.message };
+    console.error("[inscription › siret]", e);
+    return { ok: false, error: "Annuaire des entreprises indisponible pour le moment : remplissez la fiche à la main." };
+  }
 }
 
 export type ResendState = { done: boolean; error: string | null };

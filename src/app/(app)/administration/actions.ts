@@ -45,6 +45,7 @@ function establishmentFields(f: FormData) {
     name: String(f.get("name") ?? ""), kind: String(f.get("kind") ?? "restaurant") as "restaurant",
     addressLine: String(f.get("addressLine") ?? ""), postalCode: String(f.get("postalCode") ?? ""), city: String(f.get("city") ?? ""),
     siret: String(f.get("siret") ?? ""), apeCode: String(f.get("apeCode") ?? ""), idcc: idcc.idcc,
+    contactEmail: String(f.get("contactEmail") ?? ""), contactPhone: String(f.get("contactPhone") ?? ""),
   };
 }
 

@@ -87,6 +87,11 @@ export const establishmentSchema = z.object({
   /** IDCC à 4 chiffres choisi par le restaurateur (à confirmer avec l'expert-comptable). */
   idcc: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
     .refine((v) => v === null || isValidIdcc(v), "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)."),
+  /** Coordonnées de l'établissement (v0.344) : e-mail et téléphone, saisis à l'inscription ou ici. */
+  contactEmail: z.string().optional().nullable().transform((v) => (v ?? "").trim().toLowerCase() || null)
+    .refine((v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)), "E-mail de l'établissement invalide."),
+  contactPhone: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de l'établissement invalide."),
 });
 
 export async function createEstablishment(ctx: AccessContext, input: z.input<typeof establishmentSchema>, dbx: DB = defaultDb) {
@@ -119,7 +124,7 @@ export async function updateEstablishment(ctx: AccessContext, establishmentId: s
     const [e] = await tx.update(schema.establishments).set(data)
       .where(and(eq(schema.establishments.id, before.id), eq(schema.establishments.organizationId, ctx.organizationId))).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "establishment.update", entityType: "establishment", entityId: before.id,
-      before: { name: before.name, kind: before.kind, addressLine: before.addressLine, postalCode: before.postalCode, city: before.city, siret: before.siret, apeCode: before.apeCode, idcc: before.idcc }, after: data });
+      before: { name: before.name, kind: before.kind, addressLine: before.addressLine, postalCode: before.postalCode, city: before.city, siret: before.siret, apeCode: before.apeCode, idcc: before.idcc, contactEmail: before.contactEmail, contactPhone: before.contactPhone }, after: data });
     return e!;
   });
 }

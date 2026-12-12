@@ -167,7 +167,7 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
   );
 }
 
-type EstablishmentValues = Identity & { id: string; name: string; kind: string; addressLine: string | null; postalCode: string | null; city: string | null };
+type EstablishmentValues = Identity & { id: string; name: string; kind: string; addressLine: string | null; postalCode: string | null; city: string | null; contactEmail?: string | null; contactPhone?: string | null };
 
 export function EstablishmentEditForm({ establishment: e }: { establishment: EstablishmentValues }) {
   const [s, a, p] = useActionState(updateEstablishmentAction, init);
@@ -183,6 +183,10 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="ee-cp">Code postal</Label><Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} /></div>
         <div><Label htmlFor="ee-city">Ville</Label><Input id="ee-city" name="city" defaultValue={e.city ?? ""} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label><Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} /></div>
+        <div><Label htmlFor="ee-tel">Téléphone</Label><Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={e.contactPhone ?? ""} /></div>
       </div>
       <IdentityFields prefix="ee" values={e} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>

@@ -24,6 +24,9 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
+import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
+import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
+import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
 import { writeAudit } from "./audit";
 import { countRecent, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword } from "./auth";
 import { enqueueMail, type MailConfig } from "./mail";
@@ -54,11 +57,14 @@ export const SIGNUP_LIMITS = {
   platformMailsPerDay: 150,
   /** Mauvais mots de passe saisis avec un même lien de confirmation : au-delà, le lien cesse de fonctionner. */
   confirmAttempts: 5,
+  /** Recherches de SIRET depuis la page d'inscription (annuaire public), par adresse IP et par heure. */
+  siretLookupsPerIpHour: 30,
 } as const;
 
 export const SIGNUP_MAIL_KIND = "inscription";
 export const SIGNUP_NOTICE_KIND = "inscription_existant";
 
+const opt = (max: number) => z.string().optional().nullable().transform((v) => (v ?? "").trim().slice(0, max) || null);
 const text = (label: string, min: number, max: number) => z.string({ error: `${label} obligatoire` }).trim().min(min, `${label} obligatoire`).max(max, `${label} : ${max} caractères au maximum`);
 export const signupSchema = z.object({
   companyName: text("Nom de la société", 2, 120),
@@ -69,9 +75,28 @@ export const signupSchema = z.object({
   email: z.string({ error: "Adresse e-mail obligatoire" }).trim().toLowerCase().max(200, "Adresse e-mail trop longue").email("Adresse e-mail invalide"),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
-  /** Packs choisis (v0.194) : au moins un ; absent = les trois (anciens formulaires, scripts). */
-  modulePacks: z.array(z.enum(PACK_CODES, { error: "Module inconnu." })).min(1, "Choisissez au moins un module : HACCP, RH & Planning, Achats ou Marketing.").max(PACK_CODES.length)
-    .transform((l) => PACK_CODES.filter((c) => l.includes(c))).default([...PACK_CODES]),
+  /*
+   * Fiche remplie depuis le SIRET (v0.344) : tout est facultatif (l'annuaire public peut être injoignable, ou la personne
+   * remplit à la main) et modifiable. Les modules ne se choisissent plus ici mais à la première connexion.
+   */
+  siret: siretField,
+  legalForm: opt(40),
+  vatNumber: z.string().optional().nullable().transform((v) => (v ?? "").replace(/\s/g, "").toUpperCase() || null)
+    .refine((v) => v === null || /^[A-Z]{2}[0-9A-Z]{2,13}$/.test(v), "Numéro de TVA intracommunautaire invalide (ex. FR12345678901)"),
+  registeredAddress: opt(200),
+  representativeName: opt(120),
+  representativeTitle: opt(80),
+  urssaf: opt(80),
+  addressLine: opt(200),
+  postalCode: z.string().optional().nullable().transform((v) => (v ?? "").replace(/\s/g, "") || null)
+    .refine((v) => v === null || /^\d{5}$/.test(v), "Code postal : 5 chiffres."),
+  apeCode: apeField,
+  idcc: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || isValidIdcc(v), "Convention collective : le numéro IDCC compte 4 chiffres (ex. 1979)."),
+  contactEmail: z.string().optional().nullable().transform((v) => (v ?? "").trim().toLowerCase() || null)
+    .refine((v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)), "E-mail de la société invalide."),
+  contactPhone: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
+    .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de la société invalide."),
 });
 export type SignupInput = z.input<typeof signupSchema>;
 
@@ -179,6 +204,19 @@ async function homeOrganization(dbx: DB | Tx, userId: string) {
 
 type Submission = { v: z.output<typeof signupSchema>; passwordHash: string };
 
+/** Société remplie depuis le SIRET : SIREN tiré du SIRET, représentant, siège et URSSAF dans les mentions employeur. */
+function companyFrom(v: Submission["v"]) {
+  const hr: Record<string, string> = {};
+  if (v.representativeName) hr.representativeName = v.representativeName;
+  if (v.representativeTitle) hr.representativeTitle = v.representativeTitle;
+  if (v.registeredAddress) hr.registeredAddress = v.registeredAddress;
+  if (v.urssaf) hr.urssaf = v.urssaf;
+  return { legalName: v.companyName, legalForm: v.legalForm, siren: v.siret ? v.siret.slice(0, 9) : null, vatNumber: v.vatNumber, hrSettings: Object.keys(hr).length ? hr : null };
+}
+/** Premier établissement : nom, adresse, identité et coordonnées. */
+const establishmentFrom = (v: Submission["v"]) => ({ name: v.establishmentName, addressLine: v.addressLine, postalCode: v.postalCode, city: v.city, siret: v.siret,
+  apeCode: v.apeCode, idcc: v.idcc, contactEmail: v.contactEmail, contactPhone: v.contactPhone });
+
 /**
  * Adresse déjà inscrite. Une inscription d'avant v0.201 jamais confirmée ni utilisée (seul membre de son organisation) est remplacée
  * par la nouvelle et activée ; sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
@@ -195,10 +233,10 @@ async function handleExisting(user: typeof schema.users.$inferSelect, meta: Meta
       .where(eq(schema.users.id, user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
     await tx.update(schema.accountInvites).set({ usedAt: new Date() }).where(and(eq(schema.accountInvites.userId, user.id), isNull(schema.accountInvites.usedAt)));
-    await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...v.modulePacks], requireMfa: false }).where(eq(schema.organizations.id, home.id));
+    await tx.update(schema.organizations).set({ name: v.companyName, modulePacks: [...PACK_CODES], modulesChosenAt: null, requireMfa: false }).where(eq(schema.organizations.id, home.id));
     // v0.336 (porteur, 11/12/2026 : « aucune base, départ vide ») : un restaurant crée lui-même fournisseurs, produits et prix.
-    await tx.update(schema.companies).set({ legalName: v.companyName }).where(eq(schema.companies.organizationId, home.id));
-    await tx.update(schema.establishments).set({ name: v.establishmentName, city: v.city }).where(eq(schema.establishments.organizationId, home.id));
+    await tx.update(schema.companies).set(companyFrom(v)).where(eq(schema.companies.organizationId, home.id));
+    await tx.update(schema.establishments).set(establishmentFrom(v)).where(eq(schema.establishments.organizationId, home.id));
     await writeAudit(tx, { organizationId: home.id, userId: user.id, action: "auth.signup_replaced", entityType: "user", entityId: user.id, ip: meta.ip,
       before: { displayName: user.displayName, companyName: home.name }, after: { displayName: `${v.firstName} ${v.lastName}`, companyName: v.companyName, activated: true } });
     return { ok: true as const, outcome: "created" as const, sent: false, organizationId: home.id, email: user.email };
@@ -238,16 +276,16 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
   try {
     return await dbx.transaction(async (tx) => {
       const slug = `${slugify(v.companyName).slice(0, 60)}-${randomBytes(3).toString("hex")}`;
-      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: false, createdVia: "inscription", modulePacks: [...v.modulePacks] }).returning({ id: schema.organizations.id });
+      const [org] = await tx.insert(schema.organizations).values({ name: v.companyName, slug, isDemo: false, requireMfa: false, createdVia: "inscription", modulePacks: [...PACK_CODES], modulesChosenAt: null }).returning({ id: schema.organizations.id });
       const organizationId = org!.id;
-      const [company] = await tx.insert(schema.companies).values({ organizationId, legalName: v.companyName }).returning();
-      const [est] = await tx.insert(schema.establishments).values({ organizationId, companyId: company!.id, name: v.establishmentName, city: v.city }).returning();
+      const [company] = await tx.insert(schema.companies).values({ organizationId, ...companyFrom(v) }).returning();
+      const [est] = await tx.insert(schema.establishments).values({ organizationId, companyId: company!.id, ...establishmentFrom(v) }).returning();
       const [user] = await tx.insert(schema.users).values({ email: v.email, displayName, passwordHash, emailVerificationPending: false, createdByOrganizationId: organizationId }).returning();
       await tx.insert(schema.memberships).values({ userId: user!.id, organizationId, role: "owner", allEstablishments: true });
       const base = { organizationId, userId: user!.id, ip: meta.ip };
-      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", packs: v.modulePacks } });
-      await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { legalName: v.companyName } });
-      await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: { name: v.establishmentName, city: v.city } });
+      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", modules: "à choisir à la première connexion" } });
+      await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { ...companyFrom(v), source: v.siret ? "SIRET (annuaire public des entreprises), vérifié par la personne" : "saisie" } });
+      await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: establishmentFrom(v) });
       await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner", activated: true } });
       // Achats (v0.336) : départ vide, plus aucune copie de la Base Achats ALTAIR.
       return { ok: true as const, outcome: "created" as const, sent: false, organizationId, email: user!.email };
@@ -357,4 +395,19 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
     });
   }
   return n;
+}
+
+/**
+ * Recherche d'un SIRET depuis la page publique d'inscription (v0.344) : lecture seule de l'annuaire public des entreprises,
+ * rien n'est enregistré. Limitée par adresse IP (la page est publique) et fermée quand l'inscription l'est.
+ */
+export async function lookupSiretForSignup(raw: string, meta: Meta, dbx: DB = defaultDb, fetcher?: DirectoryFetcher): Promise<CompanyFacts> {
+  const avail = await signupAvailability(dbx);
+  if (!avail.open) throw new DirectoryError(UNAVAILABLE_MESSAGE[avail.reason]);
+  if (await countRecent(meta.ip, "signup_siret", 60, dbx) >= SIGNUP_LIMITS.siretLookupsPerIpHour)
+    throw new DirectoryError("Trop de recherches depuis cette connexion : remplissez la fiche à la main ou réessayez dans une heure.");
+  await recordFailure(meta.ip, "signup_siret", dbx);
+  const facts = await lookupCompanyFacts(String(raw ?? "").slice(0, 30), fetcher);
+  if (!facts) throw new DirectoryError("Aucune entreprise ne porte ce numéro dans l'annuaire public des entreprises : vérifiez-le, ou remplissez la fiche à la main.");
+  return facts;
 }

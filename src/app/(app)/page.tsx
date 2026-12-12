@@ -24,6 +24,8 @@ import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { PacksHome } from "./packs-home";
+import { ModuleChooser } from "./module-chooser";
+import { chooserSummary } from "@/lib/services/module-packs";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
 
@@ -59,6 +61,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view")) redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
+  // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.344) : écran de choix à la première connexion.
+  if (!s0.org.modulesChosenAt && !s0.org.assistanceRestricted && hasPermission(s0.ctx, "structure.manage")) {
+    return <ModuleChooser firstName={s0.user.displayName.split(" ")[0] ?? ""} summary={await chooserSummary(s0.ctx)} />;
+  }
   // Côté Finance et Pilotage masqué (src/lib/modules/packs.ts) : accueil des modules choisis à la place du centre de commande.
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;
