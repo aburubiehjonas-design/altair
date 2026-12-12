@@ -1167,8 +1167,11 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     await p.check('[data-choose-pack="haccp"] input');
     await p.check('[data-choose-pack="achats"] input');
     await p.getByRole("button", { name: "Commencer avec ces modules" }).click();
-    await p.locator("[data-packs-home]").waitFor();
-    assert.deepEqual(await p.locator("[data-packs-home] [data-pack]").evaluateAll((n) => n.map((x) => x.dataset.pack)), ["haccp", "achats"]);
+    // L'écran de choix disparaît (la CI affiche aussi Finance et Pilotage : l'accueil peut être le centre de commande).
+    await p.locator("[data-module-chooser]").waitFor({ state: "detached" });
+    const [o] = (await sql.query("SELECT o.module_packs, o.modules_chosen_at IS NOT NULL AS chosen FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN users u ON u.id = m.user_id WHERE u.email = $1", [email])).rows;
+    assert.deepEqual(o.module_packs, ["haccp", "achats"]);
+    assert.equal(o.chosen, true);
     // « Bien démarrer avec ALTAIR » retiré du site (05/12/2026).
     await p.locator("main h1").first().waitFor();
     assert.equal(await p.locator("[data-getting-started]").count(), 0, "plus de liste « Bien démarrer »");
