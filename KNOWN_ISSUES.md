@@ -463,6 +463,9 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Ajouter et supprimer des catégories (v0.366)
 - K-429 : une catégorie vide ne s'affiche ni dans Commander ni dans Mercuriales (pastilles calculées à partir des produits) : elle y apparaît dès qu'un produit y est rangé (fiche produit › Famille). Supprimer une catégorie ne touche pas aux familles des fournisseurs (liste séparée, page Fournisseurs).
 
+## Images des catégories (v0.367)
+- K-430 : une catégorie qui porte un nom reconnu (Boissons, Crèmerie…) prend l'image ALTAIR même si l'administration avait choisi une autre icône commune (v0.308, écran masqué) : seul le choix du restaurant (Mercuriales › Catégories) la remplace. Un nom non prévu dans la liste d'alias garde l'illustration automatique : choisir l'image à la main.
+
 ## E-mails HTML d'ALTAIR (v0.346)
 - K-419 : le logo de l'en-tête est une image distante (altair.paris/brand/altair-logo-email.png) : certaines messageries la masquent jusqu'au clic « Afficher les images » ; le nom « ALTAIR » reste écrit à côté. La boîte Gmail gratuite reste limitée à environ 500 envois par jour (garde-fou existant : 450 par jour pour les envois de secours) ; au-delà, passer à une adresse sur le domaine altair.paris (Google Workspace ou service d'envoi), à décider par le porteur.
 - K-420 : la signature de la version texte reprend le « nom d'expéditeur » saisi dans Connexions › E-mails au moment de la mise en file ; pour la boîte ALTAIR, saisir « ALTAIR » (le champ « De » est forcé à « ALTAIR » quoi qu'il arrive).

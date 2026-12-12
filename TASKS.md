@@ -142,6 +142,9 @@
 ## Terminé (12/12/2026, v0.371 « Actualités Google : textes plus riches »)
 - [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
+## Terminé (12/12/2026, v0.367 « Images des catégories »)
+- [x] 11 images de catégorie du porteur livrées avec ALTAIR, posées d'office sur les catégories du même nom, proposées dans le choix d'icône.
+
 ## Terminé (12/12/2026, v0.366 « Ajouter et supprimer des catégories »)
 - [x] Mercuriales › Catégories : ajouter une catégorie (vide), supprimer une catégorie en choisissant où vont ses produits (aucun perdu).
 

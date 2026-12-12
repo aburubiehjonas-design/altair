@@ -3,7 +3,7 @@
  * la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer une icône par une image qui
  * sera de la même taille que l'icône »). Fonctions pures, utilisables côté serveur comme dans le navigateur.
  */
-import { familyIcon, familyKey, type FamilyIconMap } from "./product-images";
+import { familyIcon, familyKey, iconSrc, type FamilyIconMap } from "./product-images";
 
 /** Réglage d'une catégorie (sans l'image elle-même, servie à part). */
 export type FamilySetting = { id: string; family: string; position: number | null; icon: string | null; imageVersion: string | null };
@@ -38,7 +38,7 @@ export const familyImageUrl = (s: Pick<FamilySetting, "id" | "imageVersion">) =>
 export function familyVisual(family: string, settings?: FamilySettings | null, platformIcons?: FamilyIconMap | null): string {
   const s = settings?.[familyKey(family)];
   if (s?.imageVersion) return familyImageUrl(s);
-  if (s?.icon) return `/produits/${s.icon}.svg`;
+  if (s?.icon) return iconSrc(s.icon);
   return familyIcon(family, platformIcons);
 }
 
