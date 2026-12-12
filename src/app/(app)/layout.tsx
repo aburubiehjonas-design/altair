@@ -2,7 +2,8 @@ import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
-import { ROLE_LABEL, hasPermission, type Permission } from "@/lib/auth/permissions";
+import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
+import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/feedback";
 import { countPendingDrafts } from "@/lib/services/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
@@ -116,7 +117,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
   );
   return (
-    <div className="app-grid min-h-dvh bg-bg lg:grid">
+    <div className="app-grid min-h-dvh bg-bg lg:grid" data-store-app={storeApp?.code}>
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
@@ -186,19 +187,3 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   return { current, groups: groups.filter((g) => g.options.length) };
 }
 
-/**
- * Onglets du bas par application des stores (v0.365), dans l'ordre, au plus 4 (plus « Menu »). Chaque onglet n'apparaît
- * qu'avec le droit de sa page. COMMANDE garde sa barre Achats. null : rien de propre à l'application.
- */
-const STORE_TABS: Record<string, { href: string; permission: Permission; employee?: boolean }[]> = {
-  pointeuse: [{ href: "/pointeuse", permission: "clock.view" }, { href: "/pointeuse/semaine", permission: "clock.view" }, { href: "/pointeuse/emargement", permission: "clock.manage" }, { href: "/moi/pointer", permission: "self.view", employee: true }, { href: "/pointeuse/borne", permission: "clock.kiosk" }],
-  haccp: [{ href: "/haccp", permission: "haccp.view" }, { href: "/haccp/releves", permission: "haccp.view" }, { href: "/haccp/historique", permission: "haccp.view" }, { href: "/haccp/suivi", permission: "haccp.view" }],
-  planning: [{ href: "/planning", permission: "team.view" }, { href: "/equipe", permission: "team.view" }, { href: "/moi", permission: "self.view", employee: true }],
-  marketing: [{ href: "/ma-carte", permission: "marketing.view" }, { href: "/affichage", permission: "marketing.view" }, { href: "/reputation", permission: "reviews.view" }],
-};
-function storeAppTabs(code: string, can: (p: Permission) => boolean, hasEmployee: boolean): string[] | null {
-  const defs = STORE_TABS[code];
-  if (!defs) return null;
-  const tabs = defs.filter((t) => can(t.permission) && (!t.employee || hasEmployee)).map((t) => t.href).slice(0, 4);
-  return tabs.length ? tabs : null;
-}

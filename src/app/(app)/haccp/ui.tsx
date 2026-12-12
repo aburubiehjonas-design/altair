@@ -17,7 +17,7 @@ export function FreshBadge({ f }: { f: Freshness }) {
 export function EstablishmentPicker({ action, establishments, selected }: { action: string; establishments: { id: string; name: string }[]; selected: string }) {
   if (establishments.length < 2) return null;
   return (
-    <form method="get" action={action} className="flex items-end gap-2">
+    <form method="get" action={action} className="establishment-picker flex items-end gap-2">
       <div>
         <label htmlFor="h-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
         <select id="h-e" name="e" defaultValue={selected} className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">

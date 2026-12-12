@@ -299,3 +299,7 @@ html { touch-action: manipulation; }
 }
 @media (min-width: 1440px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.875; } }
 @media (min-width: 1920px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.9; } }
+
+/* Applications des stores sur téléphone (v0.365) : le bouton « Restaurant » du bandeau choisit déjà l'établissement ; le
+   sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. */
+@media (max-width: 639px) { [data-store-app] .establishment-picker { display: none; } }
