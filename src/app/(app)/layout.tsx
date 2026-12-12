@@ -102,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   // Bas du menu (tiroir du téléphone) : qui est connecté et « Se déconnecter » en toutes
   // lettres, toujours au même endroit dans chaque application (demande du porteur, 12/12/2026). Téléphone et tablette
-  // seulement (v0.368) : à l'ordinateur, la déconnexion reste en haut à droite.
+  // seulement (v0.372) : à l'ordinateur, la déconnexion reste en haut à droite.
   const drawerAccount = (
     <div className="flex min-w-0 items-center gap-2 lg:hidden">
       <Link href="/profil" className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70" title="Mon profil">
