@@ -13,7 +13,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr
 /**
  * Liste des fournisseurs à cocher (v0.354) : « Sélectionner », cocher un ou plusieurs fournisseurs, « Supprimer ».
  * Une fenêtre montre ce qui sera effacé (prix, numéros client…) et l'historique gardé, avant la suppression définitive.
- * v0.358 : liste rangée par famille (sections repliables) et « Changer de famille » sur les fournisseurs cochés.
+ * v0.359 : liste rangée par famille (sections repliables) et « Changer de famille » sur les fournisseurs cochés.
  */
 type Item = { id: string; name: string; card: ReactNode };
 export function SupplierSelectList({ groups, canManage, families }: { groups: { family: string; items: Item[] }[]; canManage: boolean; families: string[] }) {

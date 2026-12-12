@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_FAMILY, SUPPLIER_FAMILY_PRESETS, groupByFamily, resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
 
-describe("familles de fournisseurs (v0.358)", () => {
+describe("familles de fournisseurs (v0.359)", () => {
   it("propose les familles prédéfinies et celles du compte, sans doublon", () => {
     const o = supplierFamilyOptions(["boucherie", "Vins & Champagne", "Truffes", null, " ", "Fruits et legumes"]);
     for (const f of SUPPLIER_FAMILY_PRESETS) expect(o).toContain(f);

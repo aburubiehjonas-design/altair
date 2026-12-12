@@ -57,7 +57,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
     canManage ? listSupplierFamilies(s.ctx) : Promise.resolve([] as string[]),
   ]);
   const searched = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""} ${x.family ?? ""} ${x.contactName ?? ""}`.toLowerCase().includes(q)) : all;
-  // Familles (v0.358) : pastilles pour n'afficher qu'une famille, puis sections repliables.
+  // Familles (v0.359) : pastilles pour n'afficher qu'une famille, puis sections repliables.
   const byFamily = groupByFamily(searched);
   const famille = view === "panel" && sp.famille && byFamily.some((g) => g.family === sp.famille) ? sp.famille : null;
   const suppliers = famille ? searched.filter((x) => (x.family?.trim() || NO_FAMILY) === famille) : searched;

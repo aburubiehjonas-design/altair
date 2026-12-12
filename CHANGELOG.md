@@ -1,12 +1,20 @@
 # Journal des modifications
 
-## [0.358.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
+## [0.359.0] — 12/12/2026 — Fournisseurs : familles prédéfinies, changement en lot, liste compacte par famille
 
 ### Modifié (Jonas, 12/12/2026 : « dans fournisseur > fiche fournisseur avoir les familles predefini et la possibilite d'en crée une aussi », « changer de familles des fournisseurs en cochant ceux que je veux », « reduits les cases et met plus d'infos par fournisseur et meme fait les familles pour avoir moins sur la page »)
 - Fiche fournisseur : champ « Famille » en liste (`FamilyPicker`) : 19 familles prédéfinies (`SUPPLIER_FAMILY_PRESETS`, `src/lib/purchasing/supplier-families.ts`) + familles déjà utilisées par les fournisseurs et les produits du compte (`listSupplierFamilies`, filtrage `organization_id`), et « + Nouvelle famille… ». Une saisie qui ressemble à une famille existante (casse, accents, pluriel, une lettre) est ramenée à celle-ci, à l'écran et côté serveur (`resolveSupplierFamily`, création et modification).
 - Liste « Les fournisseurs » : mode « Sélectionner » → « Changer de famille » (`setSuppliersFamily` : permission `purchases.manage`, ligne verrouillée, fournisseurs du compte non supprimés seulement, journal `supplier.family` par fournisseur) ; famille vide = retirer. « Cocher la famille » par section. Cases cochées en bleu (plus en rouge) puisqu'il y a deux actions.
 - Liste rangée par famille : pastilles de filtre (`?famille=`, avec le nombre), sections repliables, « Sans famille » en dernier. Cartes plus petites (jusqu'à 4 par ligne) avec téléphone, contact, ville, délai et heure limite, franco, jours de livraison (aucun jour coché = tous), nombre de références ; la note fournisseur n'y figure que si elle existe (détail sur la fiche).
 - Tests : `tests/unit/supplier-families.test.ts`, `tests/integration/supplier-families.test.ts` (isolation entre deux comptes, droits, journal). Pas de migration.
+
+## [0.358.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
+
+### Ajouté (Jonas, 12/12/2026 : « avoir option deposer comme meme ou changer et la possibilite d'importer », « et surtout si doublon ne pas le mettre »)
+- Aperçu de `/achats/mercuriales/photos` : par image « Changer » (produit tapé, liste des produits du restaurant), « Déposer quand même » (photo du restaurant), « Ne pas poser », « Annuler ». Un produit déjà visé par une autre image est refusé avec un message.
+- `applyPhotoLot` : `overrides` (fichier → produit ou `skip`) vérifiés côté serveur (organisation, produit actif) ; choix manuels d'abord, puis rapprochement ; un produit ne reçoit qu'une image du lot.
+- Doublons : empreinte SHA-256 calculée dans le navigateur pour l'aperçu et recalculée sur le serveur ; statuts « En double : pas posée » (même nom ou même image) et « Déjà en place : pas reposée » ; une image déjà photo d'un autre produit n'est jamais déplacée.
+- Bouton « Photos en lot » sur `/achats/comparatif`. Tests unitaires et d'intégration complétés.
 
 ## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
 

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.358.0",
+    version: "0.359.0",
     date: "2026-12-12",
     title: "Fournisseurs : rangés par famille",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "« Sélectionner », cochez des fournisseurs puis « Changer de famille » : tous sont rangés d'un coup." },
       { text: "La liste est rangée par famille, avec des pastilles pour n'en afficher qu'une. Les cartes sont plus petites et montrent téléphone, délai, franco, jours de livraison et nombre de références." },
       { text: "Une famille mal tapée (« boucheries », « cremerie ») est ramenée à la bonne : pas de doublon." },
+    ],
+  },
+  {
+    version: "0.358.0",
+    date: "2026-12-12",
+    title: "Photos en lot : vous choisissez, et jamais de doublon",
+    highlights: [
+      { text: "Dans l'aperçu, chaque image a ses boutons : « Changer » (tapez le nom du produit), « Déposer quand même » sur un produit qui a déjà votre photo, « Ne pas poser » et « Annuler ».", href: "/achats/mercuriales/photos" },
+      { text: "Aucun doublon : une même image en double dans le lot, ou déjà sur le produit, n'est pas posée ; un produit ne reçoit jamais deux images." },
+      { text: "Le bouton « Photos en lot » est aussi sur la page Comparatif fournisseurs.", href: "/achats/comparatif" },
     ],
   },
   {
