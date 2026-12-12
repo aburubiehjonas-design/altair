@@ -101,10 +101,10 @@ export async function readCardFontRefs(bytes: Uint8Array): Promise<Map<string, s
   return out;
 }
 
-export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
-  const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+/** pdf.js (unpdf) prêt à dessiner sous Node avec @napi-rs/canvas. */
+async function pdfWithCanvas() {
   const napi = await import("@napi-rs/canvas");
-  const { createCanvas, loadImage } = napi;
+  const { createCanvas } = napi;
   // pdf.js dessine avec les classes du navigateur : on lui prête celles de @napi-rs/canvas sous Node.
   const gt = globalThis as Record<string, unknown>;
   gt.Path2D ??= napi.Path2D;
@@ -117,6 +117,38 @@ export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
     reset(cc: { canvas: { width: number; height: number } }, w: number, h: number) { cc.canvas.width = Math.max(1, Math.ceil(w)); cc.canvas.height = Math.max(1, Math.ceil(h)); }
     destroy(cc: { canvas: { width: number; height: number } | null; context: unknown }) { if (cc.canvas) { cc.canvas.width = 0; cc.canvas.height = 0; } cc.canvas = null; cc.context = null; }
   }
+  return { napi, NapiCanvasFactory };
+}
+
+/**
+ * Carte en ligne (v0.379) : chaque page du PDF final (textes modifiés compris) en image JPEG d'au plus `maxPx` pixels
+ * de côté, pour la page publique lue sur téléphone.
+ */
+export async function renderPdfPages(bytes: Uint8Array, maxPx = 1600): Promise<Buffer[]> {
+  const { getDocumentProxy } = await import("unpdf");
+  const { napi, NapiCanvasFactory } = await pdfWithCanvas();
+  const doc = await getDocumentProxy(bytes.slice(), { CanvasFactory: NapiCanvasFactory } as never);
+  const out: Buffer[] = [];
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, MAX_CARD_PAGES); n++) {
+      const page = await doc.getPage(n);
+      const vp = page.getViewport({ scale: 1 });
+      const rv = page.getViewport({ scale: Math.min(3, maxPx / Math.max(vp.width, vp.height)) });
+      const canvas = napi.createCanvas(Math.round(rv.width), Math.round(rv.height));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx as never, viewport: rv, canvas: canvas as never } as never).promise;
+      out.push(Buffer.from(await canvas.encode("jpeg", 82)));
+      page.cleanup();
+    }
+  } finally { await doc.destroy(); }
+  return out;
+}
+
+export async function readCardPdf(bytes: Uint8Array): Promise<ReadCard> {
+  const { getDocumentProxy, getResolvedPDFJS } = await import("unpdf");
+  const { napi, NapiCanvasFactory } = await pdfWithCanvas();
+  const { createCanvas, loadImage } = napi;
   let doc;
   try { doc = await getDocumentProxy(bytes.slice(), { CanvasFactory: NapiCanvasFactory } as never); } catch (e) {
     throw new CardReadError(/password/i.test(String(e)) ? "Ce PDF est protégé par un mot de passe : enregistrez-le sans protection." : "Ce fichier n'est pas un PDF lisible.");
