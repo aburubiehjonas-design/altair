@@ -438,6 +438,11 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - K-407 : l'application a besoin d'internet (pas de saisie hors ligne) ; sans réseau, écran « Pas de connexion » qui repart seul.
 - K-408 : l'identité « AltairApp/<code> » est déclarative : elle sert à l'ergonomie (module seul), pas à la sécurité ; les droits restent vérifiés côté serveur comme dans le navigateur.
 
+## Groupes d'établissements (v0.343)
+- K-416 : le gérant d'un groupe voit ses restaurants compte client par compte client (sélecteur sous le logo) ; pas encore de vue consolidée de tous les comptes du groupe sur une seule page.
+- K-417 : un propriétaire de restaurant peut retirer le gérant de son compte (Administration › Membres) ; l'accès revient au prochain changement du groupe dans Admin ALTAIR.
+- K-418 : transfert vers une autre société : le compte de l'application salarié, les documents, congés et pointages restent dans l'ancien compte ; la DPAE du nouvel employeur reste à envoyer depuis sa fiche.
+
 ## Éditeur libre de Ma carte (v0.335)
 - K-409 : un texte d'origine passé en gras ou en italique s'écrit dans la police standard la plus proche (la police embarquée du PDF n'a qu'une graisse). Pas encore d'image ajoutée ni de poignée pour redimensionner (largeur et hauteur des formes au clavier). Au doigt, un texte se glisse une fois choisi (sinon le doigt fait défiler la carte).
 

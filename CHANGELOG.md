@@ -13,6 +13,15 @@
 - Les photos `/produits/photo/…` et `/media/…` étaient renvoyées vers `/hors-application` dans les applications des stores (images cassées dans COMMANDE) : ajoutées aux pages communes.
 - Tests : `tests/unit/store-apps.test.ts`, `tests/integration/tablets.test.ts`. Pas de migration. Dépendance ajoutée : `jsqr` 1.4.0 (Apache-2.0).
 
+## [0.343.0] — 12/12/2026 — Groupes d'établissements (Admin ALTAIR) et transfert de salarié dans le groupe
+
+### Ajouté (Jonas, 11/12/2026 : « la possibilité à l'admin de lier des établissements sous un même groupe d'établissements », « et surtout aussi de donner des accès au gérant de ce groupe même », « aussi le transfert d'un salarié vers un autre établissement possible du même groupe »)
+- Admin ALTAIR › Clients › Groupes d'établissements (super-administrateur) : créer, renommer, supprimer un groupe ; cocher ses établissements parmi tous les comptes clients ; ajouter ou retirer ses gérants (nom + e-mail).
+- `src/lib/services/establishment-groups.ts` : un gérant reçoit un seul compte (créé et invité si l'adresse est inconnue, lien affiché et envoyé si une boîte est prête) et, dans chaque compte client du groupe, un accès « Directeur » limité aux établissements de ses groupes (`memberships.via_group`). Accès recalculés à chaque changement (`syncManager`), sessions fermées dans les comptes modifiés, journal de la plateforme et du client. Un accès donné par le restaurant lui-même n'est jamais touché.
+- Sélecteur sous le logo : le nom du groupe au-dessus des restaurants du gérant.
+- `src/lib/services/employee-transfer.ts` + fiche salarié › Effectifs « Transférer » : vers un établissement d'un groupe commun, avec « team.manage » des deux côtés. Même compte : établissement changé (shifts déjà posés signalés). Autre compte : fiche + contrat recopiés à la date choisie (DPAE à faire, rien n'est envoyé), contrat d'origine terminé la veille, motif « Mutation dans le groupe » ; NIR/IBAN/titre de séjour recopiés seulement avec « team.sensitive » des deux côtés.
+- Migration `0191_groupes_etablissements` (tables `establishment_groups`, `establishment_group_establishments`, `establishment_group_managers`, sans organization_id : niveau plateforme ; colonne `memberships.via_group`). ADR-263, K-416 à K-418.
+- Test : `tests/integration/establishment-groups.test.ts`.
 ## [0.342.0] — 12/12/2026 — Nouvelle adresse : altair.paris
 
 ### Modifié (Jonas, 12/12/2026 : « j'ai pris altair.paris »)
