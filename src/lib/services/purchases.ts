@@ -12,6 +12,7 @@ import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { assertStockPeriodOpen } from "./period-guard";
 import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
+import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
 
 export class PurchaseError extends Error {}
 
@@ -101,9 +102,29 @@ export function orderMailboxes(s: { orderEmail?: string | null; email?: string |
   return e ? [e] : [];
 }
 
+/**
+ * Familles proposées sur la fiche fournisseur et pour « Changer de famille » (v0.362) : familles prédéfinies, plus celles
+ * déjà utilisées par les fournisseurs et les produits de ce compte (filtrage organization_id), sans doublon.
+ */
+export async function listSupplierFamilies(ctx: AccessContext, dbx: DB = defaultDb): Promise<string[]> {
+  assertPermission(ctx, "purchases.view");
+  const S = schema.suppliers, P = schema.purchaseItems;
+  const [sup, prod] = await Promise.all([
+    dbx.selectDistinct({ f: S.family }).from(S).where(and(eq(S.organizationId, ctx.organizationId), isNull(S.deletedAt))),
+    dbx.selectDistinct({ f: P.family }).from(P).where(and(eq(P.organizationId, ctx.organizationId), isNull(P.archivedAt))),
+  ]);
+  return supplierFamilyOptions([...sup, ...prod].map((r) => r.f));
+}
+
+/** Famille saisie ramenée à une famille de la liste si elle lui ressemble (ni faute ni doublon), sinon nouvelle famille. */
+async function cleanFamily<T extends { family: string | null }>(ctx: AccessContext, data: T, dbx: DB): Promise<T> {
+  if (!data.family) return data;
+  return { ...data, family: resolveSupplierFamily(data.family, await listSupplierFamilies(ctx, dbx)) };
+}
+
 export async function createSupplier(ctx: AccessContext, input: z.input<typeof supplierSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  const data = supplierSchema.parse(input);
+  const data = await cleanFamily(ctx, supplierSchema.parse(input), dbx);
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx.insert(schema.suppliers).values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId }).returning();
@@ -130,7 +151,7 @@ export async function updateSupplier(ctx: AccessContext, id: string, input: z.in
   const before = await getSupplier(ctx, id, dbx);
   if (!before) throw new PurchaseError("Fournisseur introuvable.");
   if (before.deletedAt) throw new PurchaseError("Fournisseur supprimé : sa fiche ne peut plus être modifiée.");
-  const data = supplierSchema.parse(input);
+  const data = await cleanFamily(ctx, supplierSchema.parse(input), dbx);
   try {
     return await dbx.transaction(async (tx) => {
       const [row] = await tx.update(schema.suppliers).set(data)
@@ -142,6 +163,32 @@ export async function updateSupplier(ctx: AccessContext, id: string, input: z.in
     if (uniqueViolation(e)) throw new PurchaseError("Un fournisseur porte déjà ce nom.");
     throw e;
   }
+}
+
+/**
+ * « Changer de famille » sur les fournisseurs cochés (v0.362) : une famille de la liste, une nouvelle famille, ou aucune
+ * (null). Seuls les fournisseurs du compte, non supprimés, sont changés ; une ligne de journal par fournisseur.
+ */
+export async function setSuppliersFamily(ctx: AccessContext, ids: string[], family: string | null, dbx: DB = defaultDb): Promise<{ updated: number; family: string | null }> {
+  assertPermission(ctx, "purchases.manage");
+  const list = [...new Set(ids)];
+  if (!list.length) throw new PurchaseError("Cochez au moins un fournisseur.");
+  if (list.length > 500 || list.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new PurchaseError("Fournisseurs introuvables.");
+  const raw = (family ?? "").replace(/\s+/g, " ").trim();
+  if (raw.length > 60) throw new PurchaseError("Famille trop longue : 60 caractères au plus.");
+  const fam = raw ? resolveSupplierFamily(raw, await listSupplierFamilies(ctx, dbx)) : null;
+  const S = schema.suppliers;
+  return dbx.transaction(async (tx) => {
+    const before = await tx.select({ id: S.id, family: S.family }).from(S)
+      .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.id, list), isNull(S.deletedAt))).for("update");
+    if (before.length !== list.length) throw new PurchaseError("Un fournisseur coché n'existe plus : rechargez la page.");
+    await tx.update(S).set({ family: fam }).where(and(eq(S.organizationId, ctx.organizationId), inArray(S.id, list), isNull(S.deletedAt)));
+    for (const b of before) {
+      if ((b.family ?? null) === fam) continue;
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.family", entityType: "supplier", entityId: b.id, before: { family: b.family }, after: { family: fam } });
+    }
+    return { updated: before.length, family: fam };
+  });
 }
 
 export async function setSupplierArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
