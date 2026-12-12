@@ -12,7 +12,7 @@ const files = (raw: unknown) => (Array.isArray(raw) ? raw : []).filter((x): x is
 const hashMap = (raw: unknown): Record<string, string> => (raw && typeof raw === "object"
   ? Object.fromEntries(Object.entries(raw).filter(([k, v]) => k.length <= 300 && typeof v === "string" && /^[0-9a-f]{64}$/.test(v)).slice(0, PHOTO_LOT_MAX_FILES)) : {});
 
-/** Aperçu du lot (v0.353) : seuls les noms des images et leurs empreintes (doublons, v0.357) partent vers le serveur. */
+/** Aperçu du lot (v0.353) : seuls les noms des images et leurs empreintes (doublons, v0.358) partent vers le serveur. */
 export async function planPhotoLotAction(names: string[], replaceOwn: boolean, hashes: Record<string, string> = {}): Promise<PlanResult> {
   const s = await requirePage();
   try {

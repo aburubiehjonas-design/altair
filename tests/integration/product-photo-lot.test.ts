@@ -55,7 +55,7 @@ describe("photos de produits en lot (v0.353)", () => {
     expect(r.placed).toHaveLength(3);
     expect((await photoOf(ids["Basilic"]!))!.tags).toContain("photo en lot");
   });
-  it("choix à la main (Changer, Ne pas poser) ; jamais deux images pour un produit ni la même image reposée (v0.357)", async () => {
+  it("choix à la main (Changer, Ne pas poser) ; jamais deux images pour un produit ni la même image reposée (v0.358)", async () => {
     const [extra] = await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name: "Radis rose", unit: "botte", category: "food" }).returning();
     const one = { file: "LOT/x/radis.webp", bytes: testPng(90, 40) };
     const two = { file: "LOT/x/radis-2.webp", bytes: testPng(91, 40) };

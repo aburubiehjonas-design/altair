@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Photos des produits en lot" };
 export default async function PhotoLotPage() {
   const s = await requirePage("purchases.view");
   const canManage = hasPermission(s.ctx, "stock.manage") || hasPermission(s.ctx, "purchases.manage");
-  // Produits proposés par « Changer » dans l'aperçu (v0.357).
+  // Produits proposés par « Changer » dans l'aperçu (v0.358).
   const products = canManage ? (await photoLotItems(s.ctx)).map((p) => ({ id: p.id, name: p.name, photo: p.photo })).sort((a, b) => a.name.localeCompare(b.name, "fr")) : [];
   return (
     <>

@@ -112,10 +112,13 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
   const s = await requirePage("purchases.manage");
   const keys = ["id", "itemId", "supplierId", "supplierRef", "label", "priceHt", "contentQuantity", "contentUnit", "priceDate"] as const;
   try {
-    await saveOffer(s.ctx, Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")])) as never);
+    const input: Record<string, string> = Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")]));
+    if (f.has("packLabel")) input.packLabel = String(f.get("packLabel") ?? "");
+    await saveOffer(s.ctx, input as never);
   } catch (e) { return formError(e, "offres fournisseurs"); }
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
+  revalidatePath("/stocks/produits", "layout");
   return { status: "success", message: "Offre enregistrée." };
 }
 
@@ -124,6 +127,7 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
   try { await archiveOffer(s.ctx, String(f.get("id") ?? "")); } catch (e) { return formError(e, "offres fournisseurs"); }
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
+  revalidatePath("/stocks/produits", "layout");
   return { status: "success", message: "Offre archivée." };
 }
 
@@ -134,6 +138,7 @@ export async function setOfferHiddenAction(_p: FormState, f: FormData): Promise<
   try { await setOfferHidden(s.ctx, String(f.get("id") ?? ""), hidden); } catch (e) { return formError(e, "offres fournisseurs"); }
   revalidatePath("/achats", "layout");
   revalidatePath("/fournisseurs", "layout");
+  revalidatePath("/stocks/produits", "layout");
   return { status: "success", message: hidden ? "Masqué dans Commandes." : "De nouveau proposé dans Commandes." };
 }
 

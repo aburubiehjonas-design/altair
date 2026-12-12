@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.357.0",
+    version: "0.358.0",
     date: "2026-12-12",
     title: "Photos en lot : vous choisissez, et jamais de doublon",
     highlights: [
       { text: "Dans l'aperçu, chaque image a ses boutons : « Changer » (tapez le nom du produit), « Déposer quand même » sur un produit qui a déjà votre photo, « Ne pas poser » et « Annuler ».", href: "/achats/mercuriales/photos" },
       { text: "Aucun doublon : une même image en double dans le lot, ou déjà sur le produit, n'est pas posée ; un produit ne reçoit jamais deux images." },
       { text: "Le bouton « Photos en lot » est aussi sur la page Comparatif fournisseurs.", href: "/achats/comparatif" },
+    ],
+  },
+  {
+    version: "0.357.0",
+    date: "2026-12-12",
+    title: "Mercuriales : la fiche produit complète en un clic",
+    highlights: [
+      { text: "Dans Mercuriales, cliquez sur un produit (onglet Produits) ou sur une référence (onglet Références fournisseurs) : la fiche produit complète s'ouvre.", href: "/achats/mercuriales" },
+      { text: "Tout s'y modifie : nom, catégorie, famille, unité, conditionnement et contenance, photo, TVA, code-barres, allergènes." },
+      { text: "Nouveau bloc « Offres fournisseurs » : chaque fournisseur avec son prix, sa référence, son libellé et son conditionnement, modifiables sur place ; masquer dans Commandes, supprimer ou ajouter une offre." },
     ],
   },
   {

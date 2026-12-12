@@ -46,7 +46,7 @@ export async function planPhotoLot(ctx: AccessContext, files: readonly string[],
 /**
  * Pose les images d'une partie du lot. Le rapprochement est refait ici sur tout le lot (noms de fichiers) et une photo du
  * restaurant reste protégée côté serveur. Seule exception : un produit choisi à la main dans l'aperçu (`overrides`,
- * « Changer » ou « Déposer quand même », v0.357), vérifié ici (même organisation, produit actif).
+ * « Changer » ou « Déposer quand même », v0.358), vérifié ici (même organisation, produit actif).
  */
 export async function applyPhotoLot(ctx: AccessContext, input: { allFiles: readonly string[]; images: { file: string; bytes: Uint8Array }[]; replaceOwn: boolean; overrides?: Readonly<Record<string, string>>; hashes?: Readonly<Record<string, string>> }, dbx: DB = defaultDb) {
   assertCanSetPhotos(ctx);

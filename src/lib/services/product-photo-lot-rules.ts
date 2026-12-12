@@ -35,7 +35,7 @@ export function isLotImage(path: string): boolean {
   return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
 }
 
-/** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.357). */
+/** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.358). */
 export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant"; photoSha?: string | null };
 export type LotMatch =
   | { file: string; status: "place"; itemId: string; itemName: string; replaces: "aucune" | "lot" | "restaurant" }
@@ -50,7 +50,7 @@ export type LotMatch =
  * qui a le moins de mots en plus (« carotte » → « Carotte » avant « Carotte jaune »). Une image et un produit ne servent
  * qu'une fois (une photo = un produit dans la médiathèque). Plusieurs produits aussi proches : rien n'est posé, la liste
  * est rendue pour que le restaurant choisisse lui-même.
- * Doublons jamais posés (v0.357, demande du porteur) : même nom ou même image (empreinte `hashes`) qu'une image précédente
+ * Doublons jamais posés (v0.358, demande du porteur) : même nom ou même image (empreinte `hashes`) qu'une image précédente
  * du lot, ou image identique à la photo déjà sur le produit (« Déjà en place »).
  */
 export function matchPhotoLot(files: readonly string[], items: readonly LotItem[], replaceOwn = false, hashes: Readonly<Record<string, string>> = {}): LotMatch[] {
