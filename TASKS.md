@@ -2,7 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.378). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.
+- [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.
+- [x] Accès refusé sans impasse (compte affiché, « Se déconnecter et changer de compte »), salarié dans l'application PLANNING envoyé sur son planning, mot de passe oublié par e-mail pour les salariés, page hors ligne des applications qui revient seule (v0.376). Reste : publier une nouvelle version des applications sur les stores pour la page hors ligne.
+- [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.375).
+- [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
 - [x] Applications, lot 2 : barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes (v0.365). Reste possible : autres tableaux larges en cartes, page par page (Semaine de la pointeuse, Émargement, Équipe).
@@ -140,6 +143,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (12/12/2026, v0.374 « Actualités Google : textes plus riches »)
+- [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
 ## Terminé (12/12/2026, v0.367 « Images des catégories »)
 - [x] 11 images de catégorie du porteur livrées avec ALTAIR, posées d'office sur les catégories du même nom, proposées dans le choix d'icône.

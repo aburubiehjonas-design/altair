@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/decouvrir/alternatives" },
 };
 
-/** Index des pages « Alternative gratuite à … » (v0.378). */
+/** Index des pages « Alternative gratuite à … » (v0.377). */
 export default async function AlternativesPage() {
   const signupOpen = await siteSignupOpen();
   return (
