@@ -139,6 +139,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (12/12/2026, v0.369 « Application Commande sans cloche »)
+- [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
+
 ## Terminé (12/12/2026, v0.367 « Images des catégories »)
 - [x] 11 images de catégorie du porteur livrées avec ALTAIR, posées d'office sur les catégories du même nom, proposées dans le choix d'icône.
 

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.369.0] — 12/12/2026 — Application Commande sans cloche
+
+### Modifié (Jonas, 12/12/2026 : « dans application commande enlever notification en haut à droite », capture de l'app COMMANDE)
+- Bandeau des pages (`src/app/(app)/layout.tsx`) : dans l'application des stores COMMANDE (`AltairApp/commande`), la cloche « Notifications » et sa pastille ne s'affichent plus en haut à droite ; restent la pastille du profil et la déconnexion. Navigateur, ordinateur et autres applications inchangés.
+- Pas de migration.
+
 ## [0.367.0] — 12/12/2026 — Images des catégories
 
 ### Ajouté (Jonas, 12/12/2026 : « voici les images à stocker pour ceux qui auront des catégories et pourront les utiliser, et mises automatiquement », 11 images WebP 800 px)

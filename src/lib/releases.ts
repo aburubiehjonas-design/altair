@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.369.0",
+    date: "2026-12-12",
+    title: "Application Commande sans cloche",
+    highlights: [
+      { text: "Dans l'application ALTAIR - COMMANDE, la cloche des notifications n'est plus en haut à droite : il reste votre profil et le bouton de déconnexion." },
+    ],
+  },
+  {
     version: "0.367.0",
     date: "2026-12-12",
     title: "Images des catégories",
