@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.359.0] — 12/12/2026 — Application plus compacte sur ordinateur
+
+### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)
+- `globals.css` : zoom CSS de l'application connectée (`:root:has(.app-grid)`) uniquement avec souris (`hover: hover` et `pointer: fine`) et à partir de 1024 px : 85 % jusqu'à 1439 px, 87,5 % jusqu'à 1919 px, 90 % au-delà (`--app-zoom`). Un même facteur pour tout (les nombreuses tailles en px, `text-[13px]`…, rendaient une réduction de la taille de base `rem` inégale). Téléphones, tablettes tactiles, tablettes appairées, site public, connexion et « Mon planning » inchangés.
+- Hauteurs plein écran compensées (`min-h-dvh`, `h-dvh`, `lg:h-dvh`, borne pointeuse) : le menu de gauche occupe toute la hauteur et son bouton « replier » redevient visible sans défiler.
+- `src/lib/web/page-zoom.ts` (`pageZoom()`) : conversion écran ↔ pixels CSS pour les gestes à la souris (pavé de signature, emplacement signature/tampon des contrats, fenêtre flottante et étirement des shifts du planning).
+- Contenu : largeur maximale 1440 → 1600 px pour profiter de la place gagnée.
+- Test : `tests/unit/app-zoom.test.ts`. Pas de migration.
+
 ## [0.358.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
 
 ### Ajouté (Jonas, 12/12/2026 : « avoir option deposer comme meme ou changer et la possibilite d'importer », « et surtout si doublon ne pas le mettre »)

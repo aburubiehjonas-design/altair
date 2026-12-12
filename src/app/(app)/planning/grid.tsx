@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, Copy, MoveRight, Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
   dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, type DndResult,
@@ -118,10 +119,12 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
     const place = () => {
       const r = anchor.getBoundingClientRect(), el = ref.current;
       const w = el?.offsetWidth ?? 300, h = el?.offsetHeight ?? 260;
+      // Calcul à l'échelle de l'écran, puis retour en pixels CSS (zoom de l'application sur ordinateur).
+      const z = pageZoom(el), vw = w * z, vh = h * z;
       let left = r.left, top = r.bottom + 6;
-      if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
-      if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-      setPos({ top, left });
+      if (left + vw > window.innerWidth - 8) left = Math.max(8, r.right - vw);
+      if (top + vh > window.innerHeight - 8) top = Math.max(8, r.top - vh - 6);
+      setPos({ top: top / z, left: left / z });
     };
     place();
     window.addEventListener("resize", place);
@@ -576,7 +579,7 @@ function useEdgeResize(shift: ShiftView) {
   const [active, setActive] = useState(false);
   const swallow = useRef(false);
   const compute = (d: NonNullable<typeof drag.current>, clientX: number) => {
-    const steps = Math.round((clientX - d.x) / PX_PER_STEP), delta = steps * 15;
+    const steps = Math.round((clientX - d.x) / pageZoom() / PX_PER_STEP), delta = steps * 15;
     let s = d.s, e = d.e;
     if (d.side === "start") s = Math.max(Math.min(d.s + delta, d.e - 15), d.e - 1440 + 15, 0);
     else e = Math.min(Math.max(d.e + delta, d.s + 15), d.s + 1440 - 15);
