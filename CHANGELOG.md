@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.370.0] — 12/12/2026 — Mes modules plus clair
+
+### Modifié (Jonas, 12/12/2026 : « Mes modules ameliorer le visuel », capture de l'accueil)
+- `src/app/(app)/packs-home.tsx` : grille 1 / 2 / 4 colonnes (plus de carte seule sur une deuxième ligne), carte à filet supérieur et pastille à la couleur du module (`--mod-*`), nombre d'écrans sous le titre, description limitée à 3 lignes (texte entier au survol), écrans en lignes séparées avec puce de couleur et chevron, bouton « Ouvrir … » pleine largeur en bas, cartes de même hauteur.
+- « Modules de votre compte » : tuiles à cocher (icône, Affiché/Masqué, rond coché à la couleur du module, case native gardée pour le clavier et les lecteurs d'écran), bouton principal « Enregistrer les modules », mention Finance et pilotage avec cadenas.
+- Aucun changement de droits ni de données. Pas de migration.
+
 ## [0.366.0] — 12/12/2026 — Ajouter et supprimer des catégories
 
 ### Ajouté (Jonas, 12/12/2026 : « possibilité d'ajouter des catégories ou supprimer, ceux qui sont sur une catégorie que je supprime passent sur une autre »)
