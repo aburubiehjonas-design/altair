@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.380). Écarté : traduction automatique sans IA (qualité insuffisante).
+- [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.375).
 - [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
 - [x] Applications : se déconnecter de chaque application (compte ou appareil appairé), bandeau sous l'encoche de l'iPhone (v0.364).
@@ -141,6 +142,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (12/12/2026, v0.374 « Actualités Google : textes plus riches »)
+- [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
 ## Terminé (12/12/2026, v0.367 « Images des catégories »)
 - [x] 11 images de catégorie du porteur livrées avec ALTAIR, posées d'office sur les catégories du même nom, proposées dans le choix d'icône.
