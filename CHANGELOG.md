@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.358.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
+## [0.361.0] — 12/12/2026 — Planning : panneau heures, coûts et productivité sous la grille, objectifs
 
 ### Modifié (Jonas, 12/12/2026 : « quand je clique sur le bouton Heures, coûts et productivité · semaine 50 pas en pop-up, quelque chose qui s'ouvre vers le bas pour voir en même temps que le planning et si j'enlève des heures etc changement en temps réel avec des couleurs etc et la possibilité de mettre des objectifs par exemple MAX : 25 % masse salariale à la semaine »)
 - `/planning` : l'icône statistiques (`StatsDockToggle`) ouvre un panneau collé en bas de l'écran (`PlanningStatsDock`, `src/components/planning/stats-dock.tsx`, `position: sticky`) au lieu de la fenêtre par-dessus la grille (`StatsDrawer` et `CostStrip` retirés). Colonnes alignées sur les jours de la grille, défilement horizontal synchronisé ; état ouvert / réduit / fermé gardé d'une page à l'autre (stockage local du navigateur). Réduit : une ligne de totaux de la semaine.
@@ -9,6 +9,22 @@
 - Vue « Réel » (`planningRealStrip`) : ventes HT de la caisse importée (jamais modifiées), heures des shifts validés, sinon pointées (rôles qui voient la pointeuse), même moteur de coût ; jours à venir grisés.
 - Objectifs (`savePlanningObjectives`, droit `team.manage`, audit `planning.objectives`) : masse salariale max (% des ventes, `labor_alert_pct`), productivité minimale (`min_productivity_ht`), heures max de la semaine (nouvelle colonne `payroll_parameters.max_weekly_hours`, migration `0196_objectifs_planning`). Version des paramètres datée du lundi de la semaine affichée : les semaines passées gardent leurs objectifs ; un champ vide garde l'objectif en vigueur. Heures max de la semaine = le plus petit entre ventes ÷ productivité minimale et l'objectif (`maxWeekMinutes` de `computeShiftCostStrip`).
 - Tests : `tests/unit/shift-cost.test.ts`, `tests/integration/planning-strip.test.ts` (vue Réel, objectifs, droits, isolation, audit), étape e2e du bandeau mise à jour.
+## [0.359.0] — 12/12/2026 — Application plus compacte sur ordinateur
+
+### Modifié (Jonas, 12/12/2026 : « Sur un pc le navigateur quand je suis à 100 % sur google chrome j'ai l'impression trop grand, améliore ça pour chaque taille d'écran pour avoir un peu plus de visuel sur les modules »)
+- `globals.css` : zoom CSS de l'application connectée (`:root:has(.app-grid)`) uniquement avec souris (`hover: hover` et `pointer: fine`) et à partir de 1024 px : 85 % jusqu'à 1439 px, 87,5 % jusqu'à 1919 px, 90 % au-delà (`--app-zoom`). Un même facteur pour tout (les nombreuses tailles en px, `text-[13px]`…, rendaient une réduction de la taille de base `rem` inégale). Téléphones, tablettes tactiles, tablettes appairées, site public, connexion et « Mon planning » inchangés.
+- Hauteurs plein écran compensées (`min-h-dvh`, `h-dvh`, `lg:h-dvh`, borne pointeuse) : le menu de gauche occupe toute la hauteur et son bouton « replier » redevient visible sans défiler.
+- `src/lib/web/page-zoom.ts` (`pageZoom()`) : conversion écran ↔ pixels CSS pour les gestes à la souris (pavé de signature, emplacement signature/tampon des contrats, fenêtre flottante et étirement des shifts du planning).
+- Contenu : largeur maximale 1440 → 1600 px pour profiter de la place gagnée.
+- Test : `tests/unit/app-zoom.test.ts`. Pas de migration.
+
+## [0.358.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
+
+### Ajouté (Jonas, 12/12/2026 : « avoir option deposer comme meme ou changer et la possibilite d'importer », « et surtout si doublon ne pas le mettre »)
+- Aperçu de `/achats/mercuriales/photos` : par image « Changer » (produit tapé, liste des produits du restaurant), « Déposer quand même » (photo du restaurant), « Ne pas poser », « Annuler ». Un produit déjà visé par une autre image est refusé avec un message.
+- `applyPhotoLot` : `overrides` (fichier → produit ou `skip`) vérifiés côté serveur (organisation, produit actif) ; choix manuels d'abord, puis rapprochement ; un produit ne reçoit qu'une image du lot.
+- Doublons : empreinte SHA-256 calculée dans le navigateur pour l'aperçu et recalculée sur le serveur ; statuts « En double : pas posée » (même nom ou même image) et « Déjà en place : pas reposée » ; une image déjà photo d'un autre produit n'est jamais déplacée.
+- Bouton « Photos en lot » sur `/achats/comparatif`. Tests unitaires et d'intégration complétés.
 
 ## [0.357.0] — 12/12/2026 — Mercuriales : fiche produit complète au clic
 

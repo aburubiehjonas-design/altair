@@ -4928,7 +4928,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
   /** Valeur d'un repas pris sur place (avantage en nature, v0.135), à valider par l'expert-comptable. Null = repas non valorisés. */
   mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
-  /** Objectif du planning (v0.358) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
+  /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),

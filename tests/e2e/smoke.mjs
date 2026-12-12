@@ -745,7 +745,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.getByText("Prévu : 12 000,00 €").waitFor();
   await p.getByRole("heading", { name: "Par salarié" }).waitFor();
   await shot(p, "25-heures-budget");
-  // Le panneau du bas (v0.358) reste ouvert d'une page à l'autre : le refermer pour que les cases de la grille restent visibles.
+  // Le panneau du bas (v0.361) reste ouvert d'une page à l'autre : le refermer pour que les cases de la grille restent visibles.
   await p.locator("[data-stats-toggle]").click();
   await p.locator("[data-stats-dock]").waitFor({ state: "detached" });
 });
@@ -3323,7 +3323,7 @@ await step("planning : bandeau de coût par jour et semaine, ventes budgétées"
   await g.page.waitForURL(BASE + "/");
   await g.page.goto(BASE + "/planning");
   await g.page.waitForLoadState("networkidle");
-  // v0.358 : le panneau heures, coûts et productivité s'ouvre EN BAS du planning (à côté de la grille, plus de fenêtre).
+  // v0.361 : le panneau heures, coûts et productivité s'ouvre EN BAS du planning (à côté de la grille, plus de fenêtre).
   await g.page.locator("[data-stats-toggle]").click();
   const strip = g.page.locator("[data-stats-dock]");
   await strip.waitFor();

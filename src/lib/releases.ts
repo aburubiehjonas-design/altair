@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.358.0",
+    version: "0.361.0",
     date: "2026-12-12",
     title: "Planning : heures, coûts et productivité en bas de l'écran, en direct",
     highlights: [
@@ -25,6 +25,26 @@ export const RELEASES = [
       { text: "Ajoutez, déplacez ou supprimez un shift : heures, coût, productivité et % des ventes changent aussitôt, la case modifiée clignote. Vert = objectif tenu, rouge = dépassé." },
       { text: "Bouton « Objectifs » : masse salariale maximum (par exemple 25 % des ventes), productivité minimale et heures maximum de la semaine, à partir de la semaine affichée." },
       { text: "Budget ou Réel : le prévu, ou les ventes de la caisse avec les heures validées ou pointées. Les ventes budgétées se tapent directement dans la case du jour." },
+    ],
+  },
+  {
+    version: "0.359.0",
+    date: "2026-12-12",
+    title: "Sur ordinateur, l'application est plus compacte",
+    highlights: [
+      { text: "Sur PC, à 100 % dans Chrome, textes, menus et cartes sont un peu plus petits : on voit plus de chaque module sans faire défiler." },
+      { text: "La taille s'adapte à l'écran : 85 % sur un portable, 87,5 % sur un écran moyen, 90 % sur un grand écran." },
+      { text: "Téléphones, tablettes et site public ne changent pas." },
+    ],
+  },
+  {
+    version: "0.358.0",
+    date: "2026-12-12",
+    title: "Photos en lot : vous choisissez, et jamais de doublon",
+    highlights: [
+      { text: "Dans l'aperçu, chaque image a ses boutons : « Changer » (tapez le nom du produit), « Déposer quand même » sur un produit qui a déjà votre photo, « Ne pas poser » et « Annuler ».", href: "/achats/mercuriales/photos" },
+      { text: "Aucun doublon : une même image en double dans le lot, ou déjà sur le produit, n'est pas posée ; un produit ne reçoit jamais deux images." },
+      { text: "Le bouton « Photos en lot » est aussi sur la page Comparatif fournisseurs.", href: "/achats/comparatif" },
     ],
   },
   {

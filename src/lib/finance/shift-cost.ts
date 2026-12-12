@@ -23,7 +23,7 @@ export interface CostEmployee {
   /** Durée hebdomadaire du contrat en minutes, null = extra ou inconnue. */
   weeklyMinutes: number | null;
 }
-/** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.358). */
+/** « reel » : ventes réelles importées de la caisse (vue Réel du planning, v0.361). */
 export type BudgetSource = "jour" | "semaine" | "prevision" | "mois" | "n-1" | "reel";
 export interface DayBudget { value: string; source: BudgetSource }
 
@@ -38,7 +38,7 @@ export interface StripInput {
   minProductivity: string | null;
   /** Coût maximal en % des ventes, chaîne décimale ; null = pas de max. */
   maxCostPct: string | null;
-  /** Objectif « heures max de la semaine » en minutes (v0.358) : le max de la semaine est le plus petit des deux. */
+  /** Objectif « heures max de la semaine » en minutes (v0.361) : le max de la semaine est le plus petit des deux. */
   maxWeekMinutes?: number | null;
 }
 

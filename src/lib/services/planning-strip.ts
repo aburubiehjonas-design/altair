@@ -37,7 +37,7 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
 }
 
 /**
- * Vue « Réel » du panneau du planning (v0.358) : ventes réelles HT importées de la caisse (jamais modifiées ici), heures
+ * Vue « Réel » du panneau du planning (v0.361) : ventes réelles HT importées de la caisse (jamais modifiées ici), heures
  * réellement travaillées (shift validé, sinon pointage du jour pour les rôles qui voient la pointeuse) et coût estimé
  * de ces heures (même moteur que le prévu). Les jours à venir (après `today`) n'ont pas de réel : `future` = true.
  */
@@ -192,7 +192,7 @@ const objectivesSchema = z.object({
 });
 
 /**
- * Objectifs du planning (v0.358), modifiables depuis le panneau sous la grille : masse salariale max en % des ventes,
+ * Objectifs du planning (v0.361), modifiables depuis le panneau sous la grille : masse salariale max en % des ventes,
  * productivité minimale (€ HT par heure) et heures max de la semaine. Écrits dans les paramètres de masse salariale
  * de l'établissement, en vigueur à partir du lundi de la semaine affichée (les semaines passées gardent leurs objectifs).
  * Un champ vide garde l'objectif en vigueur. Droit « team.manage » (ceux qui font le planning), audit `planning.objectives`.

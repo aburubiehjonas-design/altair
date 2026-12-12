@@ -98,7 +98,7 @@ describe("FIN-PAYROLL-012 : salaire mensuel ⇄ taux horaire", () => {
   });
 });
 
-describe("v0.358 : objectif « heures max de la semaine »", () => {
+describe("v0.361 : objectif « heures max de la semaine »", () => {
   it("le max de la semaine est le plus petit entre ventes ÷ productivité minimale et l'objectif ; les jours ne changent pas", () => {
     const shifts = days.slice(0, 5).map((d, i) => sh(i, "eva", d, 540));
     const sans = run(shifts);
