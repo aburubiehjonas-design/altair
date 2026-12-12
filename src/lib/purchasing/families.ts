@@ -17,7 +17,10 @@ function distance(a: string, b: string): number {
   return prev[b.length]!;
 }
 
-/** Famille existante équivalente à la saisie, sinon null. */
+/**
+ * Famille existante équivalente à la saisie, sinon null. Une faute de frappe n'est corrigée que si la première lettre est
+ * la même (v0.370) : « Poissons » et « Boissons » ne diffèrent que d'une lettre mais sont deux familles différentes.
+ */
 export function similarFamily(input: string, existing: Iterable<string | null | undefined>): string | null {
   const n = norm(input);
   if (!n) return null;
@@ -26,7 +29,7 @@ export function similarFamily(input: string, existing: Iterable<string | null | 
     if (!f) continue;
     const m = norm(f);
     if (m === n) return f;
-    const d = n.length >= 5 && m.length >= 5 ? distance(n, m) : 3;
+    const d = n.length >= 5 && m.length >= 5 && n[0] === m[0] ? distance(n, m) : 3;
     if (d <= (n.length >= 8 ? 2 : 1) && (!best || d < best.d)) best = { f, d };
   }
   return best?.f ?? null;

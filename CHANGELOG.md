@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.370.0] — 12/12/2026 — Familles : « Poissons » n'est plus changé en « Boissons »
+
+### Corrigé
+- `similarFamily` (`src/lib/purchasing/families.ts`, familles de fournisseurs v0.362 et de produits v0.259) : une faute de frappe n'est corrigée que si la première lettre est la même. Avant, « Poissons » (une lettre de différence) était ramené à la famille prédéfinie « Boissons ».
+- Famille prédéfinie « Poissons » ajoutée (à côté de « Marée »).
+- Les fournisseurs déjà enregistrés en « Boissons » à la place de « Poissons » ne sont pas changés automatiquement (impossible de distinguer une vraie famille Boissons) : « Changer de famille » permet de les corriger.
+- Tests : `tests/unit/families.test.ts`, `tests/unit/supplier-families.test.ts`. Pas de migration.
+
 ## [0.365.0] — 12/12/2026 — Applications plus simples sur téléphone
 
 ### Modifié (Jonas, 12/12/2026 : « améliore la fluidité et minimaliste avec les options quelque chose de propre sur mobile pour tous les modules et super simple à prendre en main », capture de l'app Pointeuse : onglets coupés, grosses cartes, tableau trop large)

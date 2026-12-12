@@ -1,5 +1,6 @@
 # Feuille de route
 
+**12/12/2026 (v0.370)** : familles, « Poissons » n'est plus confondu avec « Boissons » (correction d'une faute seulement si la première lettre est la même).
 **12/12/2026 (v0.365)** : applications sur téléphone plus simples (barre du bas propre à chaque application, sections en pastilles, titres courts, Pointeuse en cartes).
 **12/12/2026 (v0.364)** : applications de chaque module, « Se déconnecter » visible partout (bandeau sous l'encoche de l'iPhone, bas du menu) et « Déconnexion » des tablettes et téléphones appairés, avec confirmation.
 **12/12/2026 (v0.362)** : Fournisseurs, familles prédéfinies (ou nouvelle famille), changement de famille en lot, liste compacte rangée par famille.
