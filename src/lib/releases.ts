@@ -24,6 +24,12 @@ export const RELEASES = [
       { text: "Pour créer le compte d'un restaurant, tapez d'abord le SIRET : raison sociale, forme juridique, TVA, siège, dirigeant, nom du restaurant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Tout reste modifiable.", href: "/inscription" },
       { text: "L'annuaire public ne donne ni l'e-mail ni le téléphone de la société : l'e-mail reprend celui de connexion, le téléphone est à taper. Les deux se modifient ensuite dans Administration, sur la fiche de l'établissement." },
       { text: "Les modules ne se choisissent plus à l'inscription : à la première connexion, un écran vous demande lesquels utiliser (HACCP, RH & Planning, Achats, Marketing)." },
+    version: "0.346.0",
+    date: "2026-12-12",
+    title: "Des e-mails ALTAIR plus soignés",
+    highlights: [
+      { text: "Les e-mails envoyés par ALTAIR (inscription, mot de passe, invitations, notifications) arrivent au nom « ALTAIR », avec le logo, une mise en page claire et un bouton pour ouvrir chaque lien." },
+      { text: "Tous les liens des e-mails mènent à altair.paris, la nouvelle adresse d'ALTAIR." },
     ],
   },
   {

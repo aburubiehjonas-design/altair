@@ -9,6 +9,16 @@
 - E-mail et téléphone de la société : non publiés par l'annuaire ; l'e-mail reprend l'e-mail de connexion tant qu'il n'est pas changé. Nouvelles colonnes `establishments.contact_email` / `contact_phone`, modifiables dans Administration › établissement.
 - Modules : `organizations.modules_chosen_at` (nul = pas encore choisis ; comptes existants renseignés par la migration). L'accueil d'un compte de direction sans choix montre « Quels modules voulez-vous utiliser ? » (`module-chooser.tsx`, rien de coché d'avance) ; `setModulePacks` enregistre la date.
 - Migration `0192_inscription_siret` (numéro provisoire, à renuméroter à la fusion). Tests : `tests/integration/signup.test.ts`, `tests/unit/module-packs.test.ts`.
+## [0.346.0] — 12/12/2026 — E-mails d'ALTAIR au propre : expéditeur « ALTAIR », mise en page aux couleurs du logo, liens altair.paris
+
+### Modifié (Jonas, 12/12/2026 : « mettre mon email aburubiehaltair@gmail.com au propre pour mon site avec signature etc, car il sera l'adresse du site et surtout celui qui envoie toutes les notifs »)
+- `src/lib/mail/layout.ts` : chaque e-mail part en texte brut (inchangé) ET en HTML : en-tête (logo ALTAIR pour la boîte de la plateforme, nom du restaurant sinon), carte blanche sur fond ivoire, liens cliquables, lien seul sur sa ligne rendu en bouton « Ouvrir le lien » avec l'adresse visible dessous, pied de page « Envoyé avec ALTAIR · Le logiciel gratuit pour les restaurants · altair.paris · © 2021 ALTAIR ». Mode clair forcé (`color-scheme: light only`). Texte échappé (aucune injection HTML possible).
+- `public/brand/altair-logo-email.png` (128 px, 7 Ko) : logo carré servi par altair.paris pour l'en-tête.
+- `src/lib/services/mail.ts` : les e-mails de la boîte d'envoi d'ALTAIR (organisation choisie dans Admin ALTAIR) partent au nom « ALTAIR », quel que soit le nom saisi ; e-mails de secours inchangés (« <Restaurant> via ALTAIR »). `mailAppUrl` : une adresse de liens enregistrée sur l'ancienne adresse (altair.klencio.fr) est remplacée par l'adresse officielle (APP_URL, sinon https://altair.paris) ; les autres sont gardées.
+- Test : `tests/unit/mail-layout.test.ts`. Pas de migration.
+
+### Corrigé
+- `CHANGELOG.md` et `TASKS.md` : marqueurs de conflit de fusion restés dans main (fusion v0.342/v0.343) retirés, les deux côtés gardés.
 
 ## [0.344.0] — 12/12/2026 — Planning : déplacer à gauche, dupliquer à droite
 
