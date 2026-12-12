@@ -10,6 +10,8 @@ import { todayParis } from "@/lib/web/scope";
 import { PurchaseError, setSupplierDeliveryDay } from "@/lib/services/purchases";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "../equipe/actions";
+import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
+import { ZodError } from "zod";
 import { DirectoryError, SupplierLogoError, saveSupplierLogo, suggestSuppliers, type SupplierSuggestion } from "@/lib/services/supplier-directory";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
@@ -135,4 +137,33 @@ export async function toggleDeliveryDayAction(supplierId: string, day: number, o
     console.error("[fournisseurs] planning", e);
     return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
   }
+}
+
+export type SupplierDeletionState = { ok: true; preview: SupplierDeletionPreview } | { ok: false; error: string };
+export type SupplierDeletedState = { ok: true; deleted: number; keptAsName: number } | { ok: false; error: string };
+
+const deletionError = (e: unknown, what: string) => {
+  if (e instanceof SupplierDeletionError || e instanceof PermissionDeniedError) return e.message;
+  if (e instanceof ZodError) return e.issues[0]?.message ?? "Sélection invalide.";
+  console.error(`[fournisseurs] ${what}`, e);
+  return "Erreur technique : rien n'a été supprimé.";
+};
+
+/** Fenêtre de confirmation (v0.354) : ce qui sera supprimé pour les fournisseurs cochés ; rien n'est changé. */
+export async function previewSupplierDeletionAction(ids: string[]): Promise<SupplierDeletionState> {
+  const s = await requirePage("purchases.manage");
+  try { return { ok: true, preview: await previewSupplierDeletion(s.ctx, (ids ?? []).map(String)) }; }
+  catch (e) { return { ok: false, error: deletionError(e, "aperçu suppression") }; }
+}
+
+/** Supprime définitivement les fournisseurs cochés et leurs données ; l'historique passé garde leur nom. */
+export async function deleteSuppliersAction(ids: string[], expectedPrices: number): Promise<SupplierDeletedState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    const r = await deleteSuppliers(s.ctx, (ids ?? []).map(String), { confirm: true, expectedPrices: Number(expectedPrices), ip: (await requestMeta()).ip });
+    revalidatePath("/fournisseurs", "layout");
+    revalidatePath("/achats", "layout");
+    revalidatePath("/stocks", "layout");
+    return { ok: true, deleted: r.deleted, keptAsName: r.keptAsName };
+  } catch (e) { return { ok: false, error: deletionError(e, "suppression") }; }
 }

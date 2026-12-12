@@ -1,5 +1,5 @@
 /**
- * Remplissage de la fiche fournisseur depuis l'annuaire public des entreprises (v0.354).
+ * Remplissage de la fiche fournisseur depuis l'annuaire public des entreprises (v0.355).
  * Règle : un champ vide est rempli directement ; un champ déjà saisi n'est JAMAIS écrasé sans le proposer
  * (« Remplacer » champ par champ, ou « Tout remplacer »). Une valeur identique (casse, espaces, ponctuation du SIRET
  * ignorées) n'est ni remplie ni proposée.

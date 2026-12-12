@@ -1,6 +1,7 @@
 # Feuille de route
 
-**12/12/2026 (v0.354)** : Fournisseurs, fiche remplie au SIRET ou au nom et adresse à suggestions, comme la fiche salarié ; ce qui est déjà saisi est proposé, jamais écrasé.
+**12/12/2026 (v0.355)** : Fournisseurs, fiche remplie au SIRET ou au nom et adresse à suggestions, comme la fiche salarié ; ce qui est déjà saisi est proposé, jamais écrasé.
+**12/12/2026 (v0.354)** : Fournisseurs, suppression d'un ou plusieurs fournisseurs cochés avec leurs prix, numéros client, planning et logo ; commandes, réceptions et factures passées gardées sous leur nom.
 **12/12/2026 (v0.352)** : Achats, export d'une mercuriale (un fournisseur, une catégorie ou tout ; références ou meilleur prix par produit) en Excel, CSV ou PDF.
 **12/12/2026 (v0.350)** : HACCP, réception de marchandises en 2 étapes (catégories livrées et une température par catégorie, photo du BL), sans saisie produit par produit ; correction historisée.
 **12/12/2026 (v0.348)** : inscription par SIRET (société, dirigeant, restaurant, adresse, APE, convention collective remplis tout seuls) ; modules choisis à la première connexion.

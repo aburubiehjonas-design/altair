@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.354.0] — 12/12/2026 — Fournisseurs : fiche remplie par le SIRET, le nom ou l'adresse
+## [0.355.0] — 12/12/2026 — Fournisseurs : fiche remplie par le SIRET, le nom ou l'adresse
 
 ### Modifié (Jonas, 12/12/2026 : « dans Fournisseur quand je modifie un fournisseur ou ajoute pareille trouver aussi par rapport au siret . adresse qui recherche pour moi etc comme les salarié »)
 - Fiche fournisseur (création `/fournisseurs?nouveau=1` et modification `/fournisseurs/[id]`) : taper ou coller un SIRET valide dans le champ SIRET cherche l'entreprise dans l'annuaire public (`SiretLookup`, même recherche `lookupSupplierAction` que « Trouver la fiche du fournisseur ») et remplit nom, TVA, adresse, code postal et ville. Le SIRET déjà enregistré n'est pas relu à l'ouverture.
@@ -8,6 +8,14 @@
 - Règle de remplissage (`src/lib/purchasing/supplier-fill.ts`, `planSupplierFill`) : un champ vide est rempli ; un champ déjà saisi et différent n'est jamais écrasé, il est proposé (« Remplacer », « Tout remplacer », « Garder ma saisie »). Avant, en modification, les champs déjà remplis étaient ignorés sans rien dire.
 - `AddressField` : prop `lookup` (recherche à utiliser), remis à zéro avec le formulaire, une valeur posée par le programme ne relance pas les suggestions.
 - Tests : `tests/unit/supplier-fill.test.ts`. Pas de migration.
+## [0.354.0] — 12/12/2026 — Fournisseurs : suppression d'un ou plusieurs fournisseurs avec leurs données
+
+### Ajouté (Jonas, 12/12/2026 : « dans Fournisseurs la possibilité de supprimer un ou plusieurs fournisseurs avec les données en cochant »)
+- `/fournisseurs` (vue « Les fournisseurs », droit `purchases.manage`) : « Sélectionner » → cartes à cocher, « Tout cocher », barre du bas « Supprimer » (`supplier-select.tsx`). Fenêtre de confirmation avec les totaux (prix de mercuriale et leur historique, numéros client, commandes types, logos) et la liste par fournisseur ; bouton « Supprimer définitivement ».
+- `src/lib/services/supplier-deletion.ts` : `previewSupplierDeletion` (rien n'est changé) et `deleteSuppliers` (transaction, lignes verrouillées `FOR UPDATE`, filtrage `organization_id`, `requireEstablishment` sur chaque établissement : un fournisseur sert à toute la société, donc un responsable limité à certains établissements est refusé ; nombre de prix annoncé revérifié). Effacés : `supplier_offers` (+ `supplier_offer_prices`), `catalog_price_changes`, `supplier_customer_refs`, `order_templates`, `supplier_logos`, fournisseur par défaut des produits. Audit `supplier.delete` par fournisseur (compteurs avant, mode après).
+- Historique gardé (ADR-265) : un fournisseur qui a des factures, commandes, réceptions, avoirs, demandes de prix, commandes groupées, écritures de registre, immobilisations ou documents mail reste comme nom seul « Nom (supprimé le JJ/MM/AAAA) », archivé, `deleted_at` renseigné, coordonnées et planning vidés (SIRET et adresse gardés pour les pièces). Sans historique : ligne effacée. Le nom est libéré pour un nouveau fournisseur.
+- Migration `0194_suppression_fournisseurs` (`suppliers.deleted_at`). `listSuppliers` exclut les supprimés (option `includeDeleted` pour les filtres des avoirs) ; un fournisseur supprimé ne peut être ni modifié ni réactivé ; sa fiche l'indique.
+- Tests : `tests/integration/supplier-deletion.test.ts` (aperçu, isolation société et établissement, droits, confirmation, historique gardé, audit, nom libéré).
 
 ## [0.353.0] — 12/12/2026 — Achats : photos des produits en lot (ZIP)
 

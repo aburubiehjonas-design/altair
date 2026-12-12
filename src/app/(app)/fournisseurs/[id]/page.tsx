@@ -67,7 +67,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           <PriceImportForm supplierId={sup.id} today={todayParis()} thresholdPct={await priceListThreshold(s.ctx)} alertsLink={!s.tablet} baseSupplierId={baseId} accounts={acc.accounts} usedBy={acc.usedBy} />
         </Card>
       )}
-      {sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
+      {sup.deletedAt ? <div className="mb-4"><Alert tone="info" title="Fournisseur supprimé">Ses prix, son planning, ses numéros client et son logo ont été effacés. Seul son nom reste, pour ses commandes, réceptions et factures passées.</Alert></div>
+        : sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardTitle hint={`${invoices.length} pièce(s) · ${formatEUR(total)} HT au total`}>Factures et avoirs</CardTitle>
@@ -122,7 +123,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               <dt className="text-muted">Notes</dt><dd className="whitespace-pre-line">{sup.notes ?? "—"}</dd>
             </dl>
           )}
-          {canManage && (
+          {canManage && !sup.deletedAt && (
             <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
               <input type="hidden" name="id" value={sup.id} />
               <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
