@@ -632,6 +632,11 @@ export const suppliers = pgTable("suppliers", {
   deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
   deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /**
+   * Supprimé par le restaurant (v0.354) : ses prix, numéros client, planning et logo sont effacés ; la ligne ne reste que
+   * pour nommer les commandes, réceptions et factures passées (historique comptable et HACCP). Toujours archivé aussi.
+   */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
