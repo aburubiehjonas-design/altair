@@ -1,6 +1,6 @@
 # Feuille de route
 
-**12/12/2026 (v0.379)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.
+**12/12/2026 (v0.378)** : Affichage plus clair (galerie par usage, vignettes, éditeur en onglets), 6 modèles de tous les jours, QR code et logo sur les affiches.
 
 **12/12/2026 (v0.371)** : familles, « Poissons » n'est plus confondu avec « Boissons » (correction d'une faute seulement si la première lettre est la même).
 **12/12/2026 (v0.370)** : Comparatif fournisseurs refait (vue par fournisseur et par produit, chiffres clés) et calculs corrigés.

@@ -31,7 +31,7 @@ export interface PosterPdfOptions {
   marks: boolean;
   /** Fond d'affiche de la bibliothèque ALTAIR (v0.270). */
   background?: PdfPhoto;
-  /** Logo du restaurant (v0.379), si l'affiche le montre. */
+  /** Logo du restaurant (v0.378), si l'affiche le montre. */
   logo?: PdfPhoto;
   /** Planche A4 à découper (petits formats) au lieu du PDF imprimeur. */
   sheet?: boolean;

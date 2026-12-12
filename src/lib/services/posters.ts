@@ -100,7 +100,7 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
-  // v0.379 : logo du restaurant posé d'office s'il existe ; QR code du modèle (avis, allergènes) s'il a une adresse.
+  // v0.378 : logo du restaurant posé d'office s'il existe ; QR code du modèle (avis, allergènes) s'il a une adresse.
   if (await logoBytes(ctx, e.id, dbx)) start.style.logo = true;
   if (t.qr && t.qr !== "wifi" && t.qr !== "lien") {
     const url = (await posterLinksUnchecked(ctx, e.id, dbx))[t.qr];
@@ -251,7 +251,7 @@ export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterE
   return { bytes, poster: p, sheet };
 }
 
-/* ──────────────── QR code et logo (v0.379) ──────────────── */
+/* ──────────────── QR code et logo (v0.378) ──────────────── */
 
 /** Logo de l'affiche : celui de la carte d'avis, sinon celui de la charte (même ordre que la carte d'avis). */
 async function logoBytes(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<{ data: Buffer; mime: string } | null> {

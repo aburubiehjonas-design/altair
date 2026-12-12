@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { POSTER_TEMPLATES, TEMPLATE_GROUPS, blockBoxes, initialPoster, layoutPoster, posterQrText, posterTemplate, qrModules, wifiFromFields } from "@/lib/affichage/rules";
 import { readPrompt } from "@/lib/affichage/prompt";
 
-// v0.379 : galerie par rubriques, modèles de tous les jours, QR code et logo.
+// v0.378 : galerie par rubriques, modèles de tous les jours, QR code et logo.
 const A4 = { w: 210, h: 297 };
 describe("affichage : modèles, QR code et logo", () => {
   it("chaque modèle est rangé dans une rubrique ; les nouveaux sont dans « Infos pratiques » ou « Menus »", () => {

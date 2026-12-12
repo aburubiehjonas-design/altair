@@ -8,7 +8,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// v0.379 : QR code et logo sur les affiches. Données fictives uniquement.
+// v0.378 : QR code et logo sur les affiches. Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, bare: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });

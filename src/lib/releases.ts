@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.379.0",
+    version: "0.378.0",
     date: "2026-12-12",
     title: "Affichage : plus clair, avec QR code et logo",
     highlights: [

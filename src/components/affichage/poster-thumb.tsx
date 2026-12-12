@@ -7,7 +7,7 @@ import { POSTER_FONTS, cssWeight, layoutPoster, trimSize, type CustomSize, type 
 
 export function PosterThumb({ fields, style, format = "a4", orientation = "portrait", custom = null, photo = true, background, logo, className }: {
   fields: PosterFields; style: PosterStyle; format?: PosterFormat; orientation?: Orientation; custom?: CustomSize | null; photo?: boolean; background?: string;
-  /** Adresse du logo du restaurant (v0.379) : dessiné si l'affiche le montre. */
+  /** Adresse du logo du restaurant (v0.378) : dessiné si l'affiche le montre. */
   logo?: string | null; className?: string;
 }) {
   const size = trimSize(format, orientation, custom);

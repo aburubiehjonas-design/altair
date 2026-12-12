@@ -54,7 +54,7 @@ const TEMPLATE_WORDS: [string, RegExp][] = [
   ["formule_du_jour", /\bformules? du (jour|midi)\b/],
   ["menu_du_jour", /\bmenu du jour\b/],
   ["plat_du_jour", /\bplat du jour\b/],
-  // v0.379 : affiches de tous les jours.
+  // v0.378 : affiches de tous les jours.
   ["recrutement", /\brecrut|\bembauch|\boffre d.emploi\b/],
   ["wifi", /\bwi-?fi\b/],
   ["allergenes", /\ballergen/],
@@ -346,7 +346,7 @@ export function applyPrompt(base: PosterDoc, r: PromptReading): PosterDoc {
   if (t) {
     const init = initialPoster(t, { footer: base.fields.pied || null });
     fields = { ...init.fields, pied: base.fields.pied || init.fields.pied };
-    // v0.379 : le logo et le QR code choisis restent quand la phrase change de modèle.
+    // v0.378 : le logo et le QR code choisis restent quand la phrase change de modèle.
     style = { ...init.style, sizes: base.style.sizes, align: base.style.align, ...(base.style.logo ? { logo: true } : {}), ...((init.style.qr ?? base.style.qr) ? { qr: init.style.qr ?? base.style.qr } : {}) };
     template = t.code;
   }

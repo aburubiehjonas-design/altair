@@ -20,7 +20,7 @@ export type PosterEditorProps = {
   photos: Photo[]; brand: PosterColors; canManage: boolean;
   /** Fonds d'affiche proposés par ALTAIR à cet établissement (tous événements), et celui posé sur l'affiche. */
   backgrounds: BackgroundChoice[]; backgroundId: string | null;
-  /** v0.379 : adresses connues pour le QR code, et logo du restaurant (null : aucun logo enregistré). */
+  /** v0.378 : adresses connues pour le QR code, et logo du restaurant (null : aucun logo enregistré). */
   links: PosterLinks; logoUrl: string | null;
 };
 
@@ -191,7 +191,7 @@ export function PosterEditor(p: PosterEditorProps) {
     if (!c) return;
     const pad = bleed;
     const totalW = size.w + 2 * pad, totalH = size.h + 2 * pad;
-    // v0.379 : aperçu plus grand, limité à la hauteur de l'écran pour voir l'affiche entière.
+    // v0.378 : aperçu plus grand, limité à la hauteur de l'écran pour voir l'affiche entière.
     const maxH = Math.max(360, (typeof window !== "undefined" ? window.innerHeight : 900) * 0.8);
     const cssW = Math.min(boxW, (maxH * totalW) / totalH), k = cssW / totalW, cssH = totalH * k;
     const dpr = window.devicePixelRatio || 1;

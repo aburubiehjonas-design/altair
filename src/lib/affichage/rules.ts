@@ -254,13 +254,13 @@ export interface PosterTemplate {
   photo: PhotoMode;
   /** Heure proposée pour un événement daté. */
   hour?: string;
-  /** Rangement dans la galerie (v0.379). */
+  /** Rangement dans la galerie (v0.378). */
   group: TemplateGroup;
-  /** QR code posé d'office à la création (v0.379), s'il a une adresse. */
+  /** QR code posé d'office à la création (v0.378), s'il a une adresse. */
   qr?: QrTarget;
 }
 
-/** Rubriques de la galerie des modèles (v0.379). */
+/** Rubriques de la galerie des modèles (v0.378). */
 export const TEMPLATE_GROUPS = [
   { code: "evenements", label: "Événements" },
   { code: "menus", label: "Menus et formules" },
@@ -288,7 +288,7 @@ export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
   T("saint_valentin", "Saint-Valentin", { titre: "Saint-Valentin", sous_titre: "Dîner en amoureux", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] pour deux" }, { fond: "#5a0f1f", texte: "#fff4f2", accent: "#f2b8c6" }, "classique", "cadre", "19:30"),
   T("nouvel_an", "Réveillon", { titre: "Réveillon", sous_titre: "Menu de fête", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] par personne" }, { fond: "#0d0d0d", texte: "#f5efe0", accent: "#c9a227" }, "classique", "cadre", "20:00"),
   T("fermeture", "Fermeture exceptionnelle", { titre: "Fermeture exceptionnelle", sous_titre: "[Du … au …]", lignes: "Réouverture le [date]\nMerci de votre compréhension" }, { fond: "#ffffff", texte: "#13213f", accent: "#0c3974" }, "moderne", "aucune"),
-  // v0.379 : affiches de tous les jours (Jonas : « ce que les restaurants ont vraiment besoin »).
+  // v0.378 : affiches de tous les jours (Jonas : « ce que les restaurants ont vraiment besoin »).
   T("horaires", "Horaires d'ouverture", { titre: "Horaires d'ouverture", lignes: "Lundi | [horaires]\nMardi | [horaires]\nMercredi | [horaires]\nJeudi | [horaires]\nVendredi | [horaires]\nSamedi | [horaires]\nDimanche | [horaires]" }, { fond: "#ffffff", texte: "#13213f", accent: "#c42f33" }, "moderne", "aucune"),
   T("recrutement", "Nous recrutons", { titre: "Nous recrutons", sous_titre: "[Poste] · [CDI ou CDD]", lignes: "[Missions principales]\n[Jours et horaires]\nCandidature au comptoir ou par e-mail", offre: "[Contact]" }, { fond: "#13213f", texte: "#ffffff", accent: "#c42f33" }, "moderne", "aucune"),
   T("wifi", "Code Wi-Fi", { titre: "Wi-Fi gratuit", lignes: "Réseau | [nom du réseau]\nMot de passe | [mot de passe]", sous_titre: "Scannez le QR code pour vous connecter" }, { fond: "#f4f6fa", texte: "#13213f", accent: "#13213f" }, "moderne", "aucune", undefined, "wifi"),
@@ -315,7 +315,7 @@ export const RESTAURANT_STYLES = {
 export type RestaurantStyle = keyof typeof RESTAURANT_STYLES;
 export const isRestaurantStyle = (v: unknown): v is RestaurantStyle => typeof v === "string" && v in RESTAURANT_STYLES;
 
-/* ──────────────── QR code et logo (v0.379) ──────────────── */
+/* ──────────────── QR code et logo (v0.378) ──────────────── */
 
 export const QR_TARGETS = ["avis", "allergenes", "instagram", "site", "wifi", "lien"] as const;
 export type QrTarget = (typeof QR_TARGETS)[number];
@@ -340,12 +340,12 @@ export const posterStyleSchema = z.object({
   positions: z.object(Object.fromEntries(MOVABLE.map((m) => [m, shift.optional()])) as Record<Movable, z.ZodOptional<typeof shift>>).default({}),
   /** Voile de la couleur de fond posé sur un fond d'affiche, pour lire les textes (0 à 0,8). */
   voile: z.coerce.number().min(0).max(0.8).default(0.25),
-  /** QR code en bas à droite (v0.379) : cible et adresse (le Wi-Fi se lit dans les textes). */
+  /** QR code en bas à droite (v0.378) : cible et adresse (le Wi-Fi se lit dans les textes). */
   qr: z.object({
     cible: z.enum(QR_TARGETS),
     url: z.string().trim().max(500, "Lien trop long (500 caractères au plus)").refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), "Lien invalide : il doit commencer par https://").default(""),
   }).optional(),
-  /** Logo du restaurant en bas à gauche (v0.379). */
+  /** Logo du restaurant en bas à gauche (v0.378). */
   logo: z.boolean().optional(),
 });
 export type PosterFields = Record<PosterField, string>;
@@ -462,9 +462,9 @@ export type PosterOp =
   | { k: "background"; x: number; y: number; w: number; h: number }
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: boolean; block?: Movable }
   | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right"; block?: Movable }
-  /** QR code (v0.379) : `d` en modules, `n` modules de côté, dessiné en `size` mm de côté. */
+  /** QR code (v0.378) : `d` en modules, `n` modules de côté, dessiné en `size` mm de côté. */
   | { k: "qr"; x: number; y: number; size: number; d: string; n: number; color: string; block?: Movable }
-  /** Logo du restaurant (v0.379), contenu dans la boîte sans déformation. */
+  /** Logo du restaurant (v0.378), contenu dans la boîte sans déformation. */
   | { k: "logo"; x: number; y: number; w: number; h: number; block?: Movable };
 
 /** Blocs de texte et leur part de la hauteur utile (avant redistribution des blocs vides). */
@@ -522,7 +522,7 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     area = { x: m, y: m, w: W - 3 * m - pw + m * 0.4, h: H - 2 * m };
   }
 
-  // v0.379 : bandeau du bas avec le logo (à gauche) et le QR code (à droite) ; le pied se loge entre les deux.
+  // v0.378 : bandeau du bas avec le logo (à gauche) et le QR code (à droite) ; le pied se loge entre les deux.
   const qrText = posterQrText(fields, style);
   const showLogo = !!style.logo && !!opts.hasLogo;
   const bandOps: PosterOp[] = [];
