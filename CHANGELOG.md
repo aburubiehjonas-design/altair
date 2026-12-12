@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.366.0] — 12/12/2026 — « Se déconnecter » du menu sur téléphone seulement
+## [0.367.0] — 12/12/2026 — « Se déconnecter » du menu sur téléphone seulement
 
 ### Modifié (Jonas, 12/12/2026 : « bouton en bas à gauche déconnexion c'est pas bien fait sur pc, je l'ai déjà en haut à droite, c'est pour mobile qu'il faut le mettre sur toutes les app »)
 - `(app)/layout.tsx` : bas du menu (nom, rôle, « Se déconnecter ») en `lg:hidden` ; à l'ordinateur, seule l'icône en haut à droite. Pas de migration.

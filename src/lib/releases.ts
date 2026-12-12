@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.366.0",
+    version: "0.367.0",
     date: "2026-12-12",
     title: "« Se déconnecter » en bas du menu : sur téléphone seulement",
     highlights: [
