@@ -12,7 +12,7 @@ const mimeOf = (p: string) => MIME[p.split(".").pop()!.toLowerCase()] ?? "applic
 const shortName = (p: string) => p.split("/").slice(-2).join(" › ");
 
 /** Lit le ZIP dans le navigateur (aucun envoi tant que l'aperçu n'est pas validé) ; des images seules sont aussi acceptées. */
-/** Empreinte SHA-256 : repère une même image en double, ou déjà sur le produit (v0.356). */
+/** Empreinte SHA-256 : repère une même image en double, ou déjà sur le produit (v0.357). */
 async function sha256(bytes: Uint8Array) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
   return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -52,7 +52,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
   const [replaceOwn, setReplaceOwn] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Choix faits dans l'aperçu (v0.356) : fichier → produit choisi (« Changer », « Déposer quand même ») ou « ne pas poser ». */
+  /** Choix faits dans l'aperçu (v0.357) : fichier → produit choisi (« Changer », « Déposer quand même ») ou « ne pas poser ». */
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);

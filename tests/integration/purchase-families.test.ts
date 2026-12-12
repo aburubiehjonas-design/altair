@@ -1,0 +1,71 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FamilySettingsError, listFamilySettings, readFamilyImage, renameFamily, saveFamilyOrder, setFamilyIcon, setFamilyImage } from "@/lib/services/purchase-families";
+import { orderFamilies } from "@/lib/purchasing/family-settings";
+import { testPng } from "../fixtures/png";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Produits fictifs (aucune donnée réelle).
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let B: Awaited<ReturnType<typeof makeTenant>>;
+const familiesOf = async (orgId: string) => (await db.select({ name: schema.purchaseItems.name, family: schema.purchaseItems.family }).from(schema.purchaseItems)
+  .where(eq(schema.purchaseItems.organizationId, orgId))).reduce<Record<string, string | null>>((o, r) => ({ ...o, [r.name]: r.family }), {});
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Bistrot");
+  B = await makeTenant("Brasserie");
+  const items: [string, string][] = [["Eau gazeuse", "Boissons"], ["Jus de pomme", "Boissons"], ["Baguette", "Boulangerie"], ["Jambon", "Charcuterie"], ["Beurre", "Crèmerie"], ["Saucisson", "charcuterie"]];
+  for (const [name, family] of items) await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name, unit: "u", category: "food", family });
+  await db.insert(schema.purchaseItems).values({ organizationId: B.org.id, name: "Eau plate", unit: "u", category: "beverage", family: "Boissons" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("catégories des produits par restaurant (v0.356)", () => {
+  it("range les catégories, sans toucher l'autre restaurant", async () => {
+    await saveFamilyOrder(A.ctx, ["Crèmerie", "Boissons", "Inconnue", "Boulangerie"]);
+    const s = await listFamilySettings(A.ctx);
+    expect(orderFamilies(["Boissons", "Boulangerie", "Charcuterie", "Crèmerie", "Autres"], s)).toEqual(["Crèmerie", "Boissons", "Boulangerie", "Charcuterie", "Autres"]);
+    expect(Object.keys(await listFamilySettings(B.ctx))).toHaveLength(0);
+    await expect(saveFamilyOrder({ ...A.ctx, role: "viewer" }, ["Boissons"])).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("renommer change la famille de tous ses produits (toutes écritures) et garde l'ordre", async () => {
+    const r = await renameFamily(A.ctx, { from: "Charcuterie", to: "  salaisons " });
+    expect(r).toMatchObject({ family: "Salaisons", products: 2, merged: false });
+    const f = await familiesOf(A.org.id);
+    expect([f["Jambon"], f["Saucisson"]]).toEqual(["Salaisons", "Salaisons"]);
+    expect((await familiesOf(B.org.id))["Eau plate"]).toBe("Boissons");
+    const r2 = await renameFamily(A.ctx, { from: "Crèmerie", to: "Produits laitiers" });
+    expect(r2.merged).toBe(false);
+    expect(orderFamilies(["Boissons", "Produits laitiers"], await listFamilySettings(A.ctx))).toEqual(["Produits laitiers", "Boissons"]);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "purchase_family.rename")));
+    expect(audit).toHaveLength(2);
+  });
+
+  it("renommer vers une catégorie existante regroupe les produits", async () => {
+    const r = await renameFamily(A.ctx, { from: "Boulangerie", to: "Boissons" });
+    expect(r).toMatchObject({ merged: true, products: 1 });
+    expect((await familiesOf(A.org.id))["Baguette"]).toBe("Boissons");
+    await expect(renameFamily(A.ctx, { from: "Boissons", to: "Autres" })).rejects.toBeInstanceOf(FamilySettingsError);
+    await expect(renameFamily(B.ctx, { from: "Salaisons", to: "X" })).rejects.toBeInstanceOf(FamilySettingsError);
+  });
+
+  it("icône choisie, puis image importée de la taille d'une icône, lisible par son seul restaurant", async () => {
+    await setFamilyIcon(A.ctx, { family: "Boissons", icon: "ice" });
+    expect((await listFamilySettings(A.ctx))["boissons"]).toMatchObject({ icon: "ice", imageVersion: null });
+    await expect(setFamilyIcon(A.ctx, { family: "Boissons", icon: "../etc" })).rejects.toBeInstanceOf(FamilySettingsError);
+    await expect(setFamilyImage(A.ctx, { family: "Boissons", bytes: testPng(800, 800) })).rejects.toThrow(/trop grande/);
+    await expect(setFamilyImage(A.ctx, { family: "Boissons", bytes: new Uint8Array([1, 2, 3, 4]) })).rejects.toBeInstanceOf(FamilySettingsError);
+    await setFamilyImage(A.ctx, { family: "Boissons", bytes: testPng(128, 128) });
+    const s = (await listFamilySettings(A.ctx))["boissons"]!;
+    expect(s).toMatchObject({ icon: null });
+    expect(s.imageVersion).toBeTruthy();
+    expect((await readFamilyImage(A.ctx, s.id)).mime).toBe("image/png");
+    await expect(readFamilyImage(B.ctx, s.id)).rejects.toBeInstanceOf(FamilySettingsError);
+    await setFamilyIcon(A.ctx, { family: "Boissons", icon: "" });
+    expect((await listFamilySettings(A.ctx))["boissons"]).toMatchObject({ icon: null, imageVersion: null });
+  });
+});

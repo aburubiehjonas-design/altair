@@ -1,12 +1,22 @@
 # Journal des modifications
 
-## [0.356.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
+## [0.357.0] — 12/12/2026 — Photos en lot : choix à la main et aucun doublon
 
 ### Ajouté (Jonas, 12/12/2026 : « avoir option deposer comme meme ou changer et la possibilite d'importer », « et surtout si doublon ne pas le mettre »)
 - Aperçu de `/achats/mercuriales/photos` : par image « Changer » (produit tapé, liste des produits du restaurant), « Déposer quand même » (photo du restaurant), « Ne pas poser », « Annuler ». Un produit déjà visé par une autre image est refusé avec un message.
 - `applyPhotoLot` : `overrides` (fichier → produit ou `skip`) vérifiés côté serveur (organisation, produit actif) ; choix manuels d'abord, puis rapprochement ; un produit ne reçoit qu'une image du lot.
 - Doublons : empreinte SHA-256 calculée dans le navigateur pour l'aperçu et recalculée sur le serveur ; statuts « En double : pas posée » (même nom ou même image) et « Déjà en place : pas reposée » ; une image déjà photo d'un autre produit n'est jamais déplacée.
 - Bouton « Photos en lot » sur `/achats/comparatif`. Tests unitaires et d'intégration complétés.
+
+## [0.356.0] — 12/12/2026 — Achats : catégories de produits personnalisées par restaurant
+
+### Ajouté (Jonas, 12/12/2026 : « dans mercuriales, catégories : la possibilité de modifier, déplacer droite gauche, renommer, changer icônes et surtout importer icône par une image qui sera de la même taille que icône »)
+- `/achats/mercuriales/categories` (crayon au bout des pastilles des Mercuriales, droits `stock.manage` ou `purchases.manage`) : une carte par catégorie, flèches gauche/droite, renommer, choix d'icône (`IconPicker`), import d'image, retour à l'icône automatique.
+- Image : recadrée en carré et réduite à 128 × 128 px dans le navigateur (canvas, WebP sinon PNG) ; le serveur refuse tout fichier qui n'est pas PNG/JPEG/WebP, de plus de 200 Ko ou de plus de 256 px de côté (dimensions lues dans l'en-tête). Servie par `/achats/mercuriales/categories/image/[id]` (organisation de la session seulement).
+- `purchase_families` (migration `0195_categories_restaurant`, RLS) : ordre, icône, image par organisation et clé de famille (`familyKey`). Service `src/lib/services/purchase-families.ts` (permission, filtrage `organization_id`, audit `purchase_family.order|rename|icon|image`) ; règles pures `src/lib/purchasing/family-settings.ts`.
+- Renommer : la famille de tous les produits du restaurant (toutes écritures de la même clé) change ; un nom déjà pris regroupe les produits et garde les réglages de la catégorie d'arrivée. « Autres » (produits sans famille) reste à la fin et ne se renomme pas.
+- Appliqué dans Commander (pastilles et sections dans l'ordre du restaurant) et Mercuriales. Priorité de la vignette : image du restaurant › icône du restaurant › icône commune (`platform_family_icons`) › icône déduite du nom.
+- Tests : `tests/unit/family-settings.test.ts`, `tests/integration/purchase-families.test.ts` (noms fictifs, isolation entre deux restaurants).
 
 ## [0.355.0] — 12/12/2026 — Fournisseurs : fiche remplie par le SIRET, le nom ou l'adresse
 

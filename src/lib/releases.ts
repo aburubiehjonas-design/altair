@@ -17,13 +17,24 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.356.0",
+    version: "0.357.0",
     date: "2026-12-12",
     title: "Photos en lot : vous choisissez, et jamais de doublon",
     highlights: [
       { text: "Dans l'aperçu, chaque image a ses boutons : « Changer » (tapez le nom du produit), « Déposer quand même » sur un produit qui a déjà votre photo, « Ne pas poser » et « Annuler ».", href: "/achats/mercuriales/photos" },
       { text: "Aucun doublon : une même image en double dans le lot, ou déjà sur le produit, n'est pas posée ; un produit ne reçoit jamais deux images." },
       { text: "Le bouton « Photos en lot » est aussi sur la page Comparatif fournisseurs.", href: "/achats/comparatif" },
+    ],
+  },
+  {
+    version: "0.356.0",
+    date: "2026-12-12",
+    title: "Achats : vos catégories de produits, à votre façon",
+    highlights: [
+      { text: "Mercuriales › crayon au bout des catégories : rangez-les avec les flèches gauche et droite, l'ordre est le même dans Commander.", href: "/achats/mercuriales/categories" },
+      { text: "Renommez une catégorie : tous ses produits changent de famille. Un nom déjà pris regroupe les deux catégories." },
+      { text: "Changez l'icône, ou importez votre propre image : elle est recadrée en carré et réduite automatiquement à la taille d'une icône." },
+      { text: "Chaque restaurant a ses propres réglages ; la flèche ronde remet l'icône automatique." },
     ],
   },
   {
