@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   initialPoster, isPosterFormat, isPosterTemplate, socialByCode, parseCustomSize, parseFields, parseStyle, posterTemplate, sheetLayout,
-  type Bleed, type CustomSize, type Orientation, type PosterFields, type PosterFormat, type PosterStyle,
+  type Bleed, type CustomSize, type Orientation, type PosterFields, type PosterFormat, type PosterLinks, type PosterStyle,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt } from "@/lib/affichage/prompt";
 import { posterPdf, type PdfPhoto } from "@/lib/affichage/pdf";
@@ -17,6 +17,7 @@ import { requireEstablishment } from "./scope";
 import { getBrand } from "./studio";
 import { BackgroundError, backgroundBytesUnchecked, requireBackground } from "./poster-backgrounds";
 import { markMediaUsedUnchecked } from "./media";
+import { establishmentConnection, googleReviewUri } from "./google-connection";
 
 export class PosterError extends Error {}
 const P = schema.marketingPosters;
@@ -99,6 +100,12 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
+  // v0.379 : logo du restaurant posé d'office s'il existe ; QR code du modèle (avis, allergènes) s'il a une adresse.
+  if (await logoBytes(ctx, e.id, dbx)) start.style.logo = true;
+  if (t.qr && t.qr !== "wifi" && t.qr !== "lien") {
+    const url = (await posterLinksUnchecked(ctx, e.id, dbx))[t.qr];
+    if (url) start.style.qr = { cible: t.qr, url };
+  }
   // Format de réseau (Instagram, Facebook, Google) : taille libre en pixels.
   const social = input.format ? socialByCode(input.format) : undefined;
   const startFormat = social ? "libre" : input.format && isPosterFormat(input.format) && input.format !== "libre" ? input.format : "a4";
@@ -215,7 +222,7 @@ async function pdfPhoto(ctx: AccessContext, mediaId: string | null, dbx: DB): Pr
   return toPdfImage(m ?? null);
 }
 
-async function toPdfImage(m: { data: Buffer; mime: string } | null): Promise<PdfPhoto> {
+async function toPdfImage(m: { data: Buffer; mime: string } | null, convert: "jpg" | "png" = "jpg"): Promise<PdfPhoto> {
   if (!m) return null;
   const bytes = new Uint8Array(m.data);
   if (m.mime === "image/jpeg") return { bytes, kind: "jpg" };
@@ -224,7 +231,8 @@ async function toPdfImage(m: { data: Buffer; mime: string } | null): Promise<Pdf
   const img = await loadImage(Buffer.from(bytes));
   const c = createCanvas(img.width, img.height);
   c.getContext("2d").drawImage(img, 0, 0);
-  return { bytes: new Uint8Array(await c.encode("jpeg", 92)), kind: "jpg" };
+  // WebP : JPEG pour les photos, PNG pour le logo (garde la transparence).
+  return convert === "png" ? { bytes: new Uint8Array(await c.encode("png")), kind: "png" } : { bytes: new Uint8Array(await c.encode("jpeg", 92)), kind: "jpg" };
 }
 
 /** `format` « libre » : la taille libre enregistrée sur l'affiche. */
@@ -238,6 +246,48 @@ export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterE
   if (o.format === "libre" && !p.customSize) throw new PosterError("Taille libre non enregistrée.");
   const custom = o.format === "libre" ? p.customSize : null;
   const sheet = o.sheet && !!sheetLayout(o.format, o.orientation, custom);
-  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, sheet, custom, background, title: p.title });
+  const logo = p.style.logo ? await toPdfImage(await logoBytes(ctx, p.establishmentId, dbx), "png") : null;
+  const bytes = await posterPdf(p.fields, p.style, photo, { ...o, sheet, custom, background, logo, title: p.title });
   return { bytes, poster: p, sheet };
+}
+
+/* ──────────────── QR code et logo (v0.379) ──────────────── */
+
+/** Logo de l'affiche : celui de la carte d'avis, sinon celui de la charte (même ordre que la carte d'avis). */
+async function logoBytes(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<{ data: Buffer; mime: string } | null> {
+  const S = schema.reputationSettings, B = schema.studioBrands;
+  const [r] = await dbx.select({ data: S.cardLogo, mime: S.cardLogoMime }).from(S).where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
+  if (r?.data && r.mime) return { data: r.data, mime: r.mime };
+  const [b] = await dbx.select({ data: B.logo, mime: B.logoMime }).from(B).where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, ctx.organizationId)));
+  return b?.data && b.mime ? { data: b.data, mime: b.mime } : null;
+}
+
+/** Logo du restaurant pour l'aperçu de l'affiche (null : aucun logo enregistré). */
+export async function posterLogo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  if (!isUuid(establishmentId)) return null;
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return logoBytes(ctx, establishmentId, dbx);
+}
+
+async function posterLinksUnchecked(ctx: AccessContext, establishmentId: string, dbx: DB, origin?: string): Promise<PosterLinks> {
+  const S = schema.reputationSettings, SEO = schema.seoProfiles, A = schema.allergenPages;
+  const [rs] = await dbx.select({ reviewUrl: S.reviewUrl }).from(S).where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
+  const [seo] = await dbx.select({ website: SEO.website, links: SEO.links }).from(SEO).where(and(eq(SEO.establishmentId, establishmentId), eq(SEO.organizationId, ctx.organizationId)));
+  const [al] = await dbx.select({ token: A.token, enabled: A.enabled }).from(A).where(and(eq(A.establishmentId, establishmentId), eq(A.organizationId, ctx.organizationId)));
+  const web = (v: string | null | undefined) => (v && /^https?:\/\/\S+$/i.test(v.trim()) ? v.trim() : undefined);
+  const insta = seo?.links?.instagram?.match(/instagram\.com\/([A-Za-z0-9._]+)/)?.[1];
+  const avis = googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ?? rs?.reviewUrl ?? null;
+  const base = origin ?? process.env.APP_URL?.trim().replace(/\/$/, "") ?? (process.env.ALTAIR_DOMAIN?.trim() ? `https://${process.env.ALTAIR_DOMAIN.trim()}` : "");
+  return Object.fromEntries(Object.entries({
+    avis: web(avis), site: web(seo?.website), instagram: insta ? `https://www.instagram.com/${insta}/` : undefined,
+    allergenes: al?.enabled && base ? `${base}/allergenes/${al.token}` : undefined,
+  }).filter(([, v]) => v)) as PosterLinks;
+}
+
+/** Adresses connues de l'établissement, proposées pour le QR code : avis Google, page allergènes, Instagram, site. */
+export async function posterLinks(ctx: AccessContext, establishmentId: string, origin?: string, dbx: DB = defaultDb): Promise<PosterLinks> {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return posterLinksUnchecked(ctx, establishmentId, dbx, origin);
 }

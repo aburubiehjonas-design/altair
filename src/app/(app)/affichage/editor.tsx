@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
   ALIGNS, ALIGN_LABELS, BLEEDS, blockBoxes, FIELD_LABELS, FIELD_MAX, MIN_PRINT_DPI, FONT_FACE_CSS, POSTER_FIELDS, POSTER_FONTS, POSTER_FONT_GROUPS, POSTER_FORMATS, isPosterFont, cssWeight, fontFile, PX_DPI, SIZE_UNITS, SOCIAL_FORMATS, socialByCode, socialFormat, customSizeSchema, layoutPoster,
-  parseFields, photoDpi, placeholdersLeft, posterFileName, printable, sheetLayout, textWidth, toMm, trimSize,
+  parseFields, photoDpi, placeholdersLeft, posterFileName, posterQrText, printable, sheetLayout, textWidth, toMm, trimSize, QR_LABELS, QR_TARGETS, wifiFromFields,
+  type PosterLinks, type QrTarget,
   type Bleed, type CustomSize, type Orientation, type PhotoMode, type PosterColors, type PosterField, type PosterFields, type PosterFont, type PosterFormat, type PosterOp, type PosterStyle, type SizeUnit, type Movable,
 } from "@/lib/affichage/rules";
 import { applyPrompt, readPrompt, type PosterDoc } from "@/lib/affichage/prompt";
@@ -18,6 +20,8 @@ export type PosterEditorProps = {
   photos: Photo[]; brand: PosterColors; canManage: boolean;
   /** Fonds d'affiche proposés par ALTAIR à cet établissement (tous événements), et celui posé sur l'affiche. */
   backgrounds: BackgroundChoice[]; backgroundId: string | null;
+  /** v0.379 : adresses connues pour le QR code, et logo du restaurant (null : aucun logo enregistré). */
+  links: PosterLinks; logoUrl: string | null;
 };
 
 const num = (n: number) => String(n).replace(".", ",");
@@ -35,7 +39,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** Peint la mise en page (mm) sur un canvas, `k` pixels par millimètre, avec `pad` mm de fond perdu visibles autour. */
-function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null) {
+function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null, logoImg: HTMLImageElement | null = null) {
   const X = (v: number) => (v + pad) * k;
   for (const op of ops) {
     ctx.save();
@@ -55,6 +59,19 @@ function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, 
         const iw = photo.naturalWidth * s, ih = photo.naturalHeight * s;
         ctx.beginPath(); ctx.rect(X(op.x), X(op.y), bw, bh); ctx.clip();
         ctx.drawImage(photo, X(op.x) - (iw - bw) / 2, X(op.y) - (ih - bh) / 2, iw, ih);
+        break;
+      }
+      case "qr":
+        ctx.translate(X(op.x), X(op.y));
+        ctx.scale((op.size / op.n) * k, (op.size / op.n) * k);
+        ctx.fillStyle = op.color;
+        ctx.fill(new Path2D(op.d));
+        break;
+      case "logo": {
+        if (!logoImg) break;
+        const s = Math.min((op.w * k) / logoImg.naturalWidth, (op.h * k) / logoImg.naturalHeight);
+        const lw = logoImg.naturalWidth * s, lh = logoImg.naturalHeight * s;
+        ctx.drawImage(logoImg, X(op.x), X(op.y) + (op.h * k - lh) / 2, lw, lh);
         break;
       }
       case "line":
@@ -120,7 +137,9 @@ export function PosterEditor(p: PosterEditorProps) {
   const [dragTick, setDragTick] = useState(0);
   const bgUrl = p.backgrounds.find((x) => x.id === backgroundId)?.url ?? (backgroundId ? `/affichage/fond/${backgroundId}?e=${p.establishmentId}` : null);
   const themeBackgrounds = p.backgrounds.filter((b) => b.theme === doc.template || b.theme === "tous");
-  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg }), [fields, style, size.w, size.h, bleed, photo, bgImg]);
+  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg, hasLogo: !!logoImg }), [fields, style, size.w, size.h, bleed, photo, bgImg, logoImg]);
+  const [tab, setTab] = useState<"textes" | "style" | "qr" | "imprimer">("textes");
   const left = placeholdersLeft(fields);
   const canSheet = !!sheetLayout(format, orientation, doc.custom);
   const photoBox = ops.find((o): o is Extract<PosterOp, { k: "photo" }> => o.k === "photo");
@@ -142,6 +161,13 @@ export function PosterEditor(p: PosterEditorProps) {
 
   useEffect(() => {
     let live = true;
+    if (!p.logoUrl || !style.logo) { setLogoImg(null); return; }
+    loadImage(p.logoUrl).then((img) => { if (live) setLogoImg(img); }).catch(() => { if (live) setLogoImg(null); });
+    return () => { live = false; };
+  }, [p.logoUrl, style.logo]);
+
+  useEffect(() => {
+    let live = true;
     const families = [...new Set([style.font, style.fontTitre].filter(Boolean))] as PosterFont[];
     const wanted = families.flatMap((family) => [false, true].map((bold) => ({ family, bold }))).filter((f) => fontFile(f));
     if (!wanted.length || typeof document === "undefined" || !document.fonts) return;
@@ -154,7 +180,7 @@ export function PosterEditor(p: PosterEditorProps) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setBoxW(Math.min(560, el.clientWidth)));
+    const ro = new ResizeObserver(() => setBoxW(Math.max(200, Math.min(720, el.clientWidth - 32))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -165,7 +191,9 @@ export function PosterEditor(p: PosterEditorProps) {
     if (!c) return;
     const pad = bleed;
     const totalW = size.w + 2 * pad, totalH = size.h + 2 * pad;
-    const cssW = boxW, k = cssW / totalW, cssH = totalH * k;
+    // v0.379 : aperçu plus grand, limité à la hauteur de l'écran pour voir l'affiche entière.
+    const maxH = Math.max(360, (typeof window !== "undefined" ? window.innerHeight : 900) * 0.8);
+    const cssW = Math.min(boxW, (maxH * totalW) / totalH), k = cssW / totalW, cssH = totalH * k;
     const dpr = window.devicePixelRatio || 1;
     c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
     c.style.width = `${cssW}px`; c.style.height = `${cssH}px`;
@@ -173,7 +201,7 @@ export function PosterEditor(p: PosterEditorProps) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-    paintPoster(ctx, ops, k, pad, photo, bgImg);
+    paintPoster(ctx, ops, k, pad, photo, bgImg, logoImg);
     if (dragging.current) {
       const r = blockBoxes(ops).get(dragging.current.block);
       if (r) { ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#0c3974"; ctx.lineWidth = 1.5; ctx.strokeRect((r.x + pad) * k - 3, (r.y + pad) * k - 3, r.w * k + 6, r.h * k + 6); ctx.restore(); }
@@ -186,7 +214,7 @@ export function PosterEditor(p: PosterEditorProps) {
       ctx.strokeStyle = "#3a8ee6"; ctx.strokeRect((pad + safe) * k, (pad + safe) * k, (size.w - 2 * safe) * k, (size.h - 2 * safe) * k);
       ctx.restore();
     }
-  }, [ops, photo, bgImg, boxW, bleed, guides, size.w, size.h, dragTick, fontTick]);
+  }, [ops, photo, bgImg, logoImg, boxW, bleed, guides, size.w, size.h, dragTick, fontTick]);
 
   /** Déplacer un texte (ou la photo) en le faisant glisser sur l'aperçu ; il reste toujours dans l'affiche. */
   const dragging = useRef<{ block: Movable; startX: number; startY: number; from: { x: number; y: number } } | null>(null);
@@ -333,7 +361,7 @@ export function PosterEditor(p: PosterEditorProps) {
     c.width = pxExact ? Math.round(pxExact.w) : Math.round(size.w * k); c.height = pxExact ? Math.round(pxExact.h) : Math.round(size.h * k);
     const ctx = c.getContext("2d");
     if (!ctx) return;
-    paintPoster(ctx, layoutPoster(fields, style, size, { bleed: 0, hasPhoto: !!photo, hasBackground: !!bgImg }), k, 0, photo, bgImg);
+    paintPoster(ctx, layoutPoster(fields, style, size, { bleed: 0, hasPhoto: !!photo, hasBackground: !!bgImg, hasLogo: !!logoImg }), k, 0, photo, bgImg, logoImg);
     c.toBlob((b) => {
       if (!b) return;
       const a = document.createElement("a");
@@ -343,10 +371,50 @@ export function PosterEditor(p: PosterEditorProps) {
   }
 
   const ro = !p.canManage;
+  const qrText = posterQrText(fields, style);
+  const qrChoices = QR_TARGETS.filter((t) => t === "wifi" || t === "lien" || p.links[t as keyof PosterLinks] || style.qr?.cible === t);
+  /** Choisir la cible du QR code : l'adresse connue est reprise, « Autre lien » garde l'adresse saisie. */
+  function chooseQr(v: string) {
+    if (!v) { patchStyle({ qr: undefined }); return; }
+    const cible = v as QrTarget;
+    const url = cible === "lien" ? (style.qr?.cible === "lien" ? style.qr.url : "") : cible === "wifi" ? "" : p.links[cible as keyof PosterLinks] ?? "";
+    patchStyle({ qr: { cible, url } });
+  }
+  const TABS = [["textes", "Textes"], ["style", "Style"], ["qr", "QR et logo"], ["imprimer", "Imprimer"]] as const;
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)_minmax(0,300px)]" data-poster-editor>
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]" data-poster-editor>
       <style>{FONT_FACE_CSS}</style>
-      <section className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
+      <section className="space-y-3 xl:sticky xl:top-4">
+        <div ref={box} className="flex justify-center rounded-[var(--radius-card)] bg-surface-3 p-4 sm:p-6">
+          <canvas ref={canvas} className={`max-w-full touch-none shadow-lg ${hover ? "cursor-move" : ""}`} role="img" aria-label={`Aperçu de l'affiche ${fields.titre}`}
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => setHover(false)} data-poster-canvas />
+        </div>
+        {!ro && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+            <span>Glissez un texte ou la photo sur l&apos;aperçu pour le déplacer.</span>
+            {Object.keys(style.positions ?? {}).length > 0 && <button type="button" className={small} onClick={() => patchStyle({ positions: {} })}>Replacer les textes</button>}
+          </div>
+        )}
+        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Repères : <span className="text-[#c42f33]">ligne de coupe</span> et <span className="text-info">marge de sécurité</span> (non imprimés)</label>
+        {left.length > 0 && <Alert tone="warning" title="Textes à remplacer">Il reste {left.slice(0, 6).join(", ")}{left.length > 6 ? "…" : ""} sur l&apos;affiche.</Alert>}
+        {dpi !== null && dpi < MIN_PRINT_DPI && <Alert tone="warning" title={`Photo un peu petite pour ce format (${dpi} points par pouce)`}>Elle risque d&apos;être floue à l&apos;impression : choisissez une photo plus grande ou un format plus petit (150 points par pouce au minimum, 300 idéalement).</Alert>}
+        {message && <Alert tone={message.tone} title={message.text} />}
+      </section>
+
+      <section className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
+        <div className="flex gap-2 border-b border-border p-3" data-poster-actions>
+          {!ro && <button type="button" className={`${small} flex-1 justify-center`} disabled={pending || !dirty} onClick={() => start(async () => { await save(); })} data-poster-save><Save size={16} aria-hidden /> {dirty ? "Enregistrer" : "Enregistrée"}</button>}
+          <button type="button" className={`${primary} flex-1`} disabled={pending} onClick={downloadPdf} data-poster-pdf><FileDown size={16} aria-hidden /> Télécharger le PDF</button>
+        </div>
+        <div className="flex border-b border-border px-1" role="tablist" aria-label="Réglages de l'affiche">
+          {TABS.filter(([t]) => !ro || t === "imprimer").map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-poster-tab={t}
+              className={`-mb-px flex-1 border-b-2 px-2 py-2.5 text-[13px] font-semibold transition ${tab === t ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>{label}</button>
+          ))}
+        </div>
+        <div className="space-y-4 p-4" role="tabpanel">
+        {tab === "textes" && !ro && (
+          <>
         {!ro && (
           <div className="space-y-2 rounded-[10px] border border-accent/30 bg-accent/5 p-3" data-poster-prompt>
             <Label htmlFor="aff-prompt"><span className="inline-flex items-center gap-1.5"><Sparkles size={15} aria-hidden /> Décrivez votre affiche</span></Label>
@@ -360,7 +428,6 @@ export function PosterEditor(p: PosterEditorProps) {
             <p className="text-xs leading-relaxed text-muted">L&apos;aperçu change à chaque mot. ALTAIR règle le modèle, les textes, la date, les couleurs, l&apos;alignement et la taille ; il ne dessine pas d&apos;image (ajoutez votre photo). Vos retouches à la main restent quand vous modifiez la phrase.</p>
           </div>
         )}
-        <h2 className="text-[15px] font-semibold">Textes</h2>
         {POSTER_FIELDS.map((f) => (
           <div key={f} className="space-y-1.5">
             <Label htmlFor={`aff-${f}`}>{FIELD_LABELS[f]}</Label>
@@ -382,29 +449,10 @@ export function PosterEditor(p: PosterEditorProps) {
           <Label htmlFor="aff-date">Date de l&apos;événement (pour ranger l&apos;affiche)</Label>
           <Input id="aff-date" type="date" value={eventDate} readOnly={ro} onChange={(e) => setEventDate(e.target.value)} />
         </div>
-      </section>
-
-      <section className="space-y-3">
-        <div ref={box} className="flex justify-center rounded-[var(--radius-card)] bg-surface-3 p-4">
-          <canvas ref={canvas} className={`max-w-full touch-none shadow-lg ${hover ? "cursor-move" : ""}`} role="img" aria-label={`Aperçu de l'affiche ${fields.titre}`}
-            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => setHover(false)} data-poster-canvas />
-        </div>
-        {!ro && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-            <span>Glissez un texte ou la photo sur l&apos;aperçu pour le déplacer.</span>
-            {Object.keys(style.positions ?? {}).length > 0 && <button type="button" className={small} onClick={() => patchStyle({ positions: {} })}>Replacer les textes</button>}
-          </div>
+          </>
         )}
-        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Repères : <span className="text-[#c42f33]">ligne de coupe</span> et <span className="text-info">marge de sécurité</span> (non imprimés)</label>
-        {left.length > 0 && <Alert tone="warning" title="Textes à remplacer">Il reste {left.slice(0, 6).join(", ")}{left.length > 6 ? "…" : ""} sur l&apos;affiche.</Alert>}
-        {dpi !== null && dpi < MIN_PRINT_DPI && <Alert tone="warning" title={`Photo un peu petite pour ce format (${dpi} points par pouce)`}>Elle risque d&apos;être floue à l&apos;impression : choisissez une photo plus grande ou un format plus petit (150 points par pouce au minimum, 300 idéalement).</Alert>}
-        {message && <Alert tone={message.tone} title={message.text} />}
-      </section>
-
-      <section className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-        {!ro && (
+        {tab === "style" && !ro && (
           <>
-            <h2 className="text-[15px] font-semibold">Mise en forme</h2>
             <div className="grid grid-cols-3 gap-2">
               {(["fond", "texte", "accent"] as const).map((k) => (
                 <label key={k} className="flex flex-col gap-1 text-xs text-muted">
@@ -474,11 +522,39 @@ export function PosterEditor(p: PosterEditorProps) {
               </label>
               {photoId && <div className="flex flex-wrap gap-2">{(["cadre", "fond"] as const).map((m) => <button key={m} type="button" className={pill(style.photo === m)} onClick={() => patchStyle({ photo: m })}>{PHOTO_LABEL[m]}</button>)}</div>}
             </div>
-            <button type="button" className={`${primary} w-full`} disabled={pending || !dirty} onClick={() => start(async () => { await save(); })}><Save size={16} aria-hidden /> {dirty ? "Enregistrer" : "Enregistrée"}</button>
           </>
         )}
-
-        <h2 className="pt-2 text-[15px] font-semibold">Imprimer</h2>
+        {tab === "qr" && !ro && (
+          <div className="space-y-5" data-poster-qr-tab>
+            <div className="space-y-1.5" data-poster-qr>
+              <Label htmlFor="aff-qr">QR code</Label>
+              <Select id="aff-qr" value={style.qr?.cible ?? ""} onChange={(e) => chooseQr(e.target.value)}>
+                <option value="">Pas de QR code</option>
+                {qrChoices.map((t) => <option key={t} value={t}>{QR_LABELS[t]}</option>)}
+              </Select>
+              {style.qr?.cible === "lien" && (
+                <Input aria-label="Adresse du lien" inputMode="url" placeholder="https://…" value={style.qr.url} maxLength={500} onChange={(e) => patchStyle({ qr: { cible: "lien", url: e.target.value.trim() } })} />
+              )}
+              {style.qr?.cible === "wifi" && !wifiFromFields(fields) && (
+                <p className="text-xs text-warning">Écrivez dans le détail « Réseau | nom du réseau » et « Mot de passe | … » : le QR code connecte le téléphone au Wi-Fi.</p>
+              )}
+              {style.qr && style.qr.cible !== "wifi" && !qrText && <p className="text-xs text-warning">Ajoutez une adresse qui commence par https:// pour afficher le QR code.</p>}
+              {qrText && <p className="text-xs text-muted">Le QR code est imprimé en bas à droite, sur fond blanc pour rester lisible. Testez-le avec votre téléphone avant d&apos;imprimer.</p>}
+              {!p.links.avis && <p className="text-xs text-muted">Avis Google : reliez votre fiche ou ajoutez le lien dans <Link href="/reputation/lien" className="font-medium text-accent hover:underline">Carte d&apos;avis</Link> pour le proposer ici.</p>}
+            </div>
+            <div className="space-y-1.5" data-poster-logo>
+              <p className="text-sm font-medium">Logo du restaurant</p>
+              {p.logoUrl ? (
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!style.logo} onChange={(e) => patchStyle({ logo: e.target.checked })} data-poster-logo-toggle /> Afficher mon logo en bas à gauche</label>
+              ) : (
+                <p className="text-xs text-muted">Aucun logo enregistré. Ajoutez-le dans <Link href="/reputation/lien" className="font-medium text-accent hover:underline">Carte d&apos;avis</Link> : il sera proposé sur toutes vos affiches.</p>
+              )}
+            </div>
+            <p className="text-xs text-muted">Le QR code et le logo se déplacent aussi sur l&apos;aperçu.</p>
+          </div>
+        )}
+        {(tab === "imprimer" || ro) && (
+          <>
         <div className="space-y-1.5">
           <Label htmlFor="aff-format">Format</Label>
           <Select id="aff-format" value={format === "libre" && socialFormat(doc.custom) ? `social:${socialFormat(doc.custom)!.code}` : format} onChange={(e) => chooseFormat(e.target.value)}>
@@ -512,9 +588,11 @@ export function PosterEditor(p: PosterEditorProps) {
         </fieldset>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={marks} disabled={sheet} onChange={(e) => setMarks(e.target.checked)} /> Traits de coupe</label>
         {canSheet && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sheet} onChange={(e) => setSheet(e.target.checked)} /> Plusieurs par feuille A4 (imprimante du bureau)</label>}
-        <button type="button" className={`${primary} w-full`} disabled={pending} onClick={downloadPdf} data-poster-pdf><FileDown size={16} aria-hidden /> Télécharger le PDF</button>
         <button type="button" className={`${small} w-full justify-center`} onClick={downloadPng}><Download size={16} aria-hidden /> Image PNG{pxExact ? ` (${pxExact.w} × ${pxExact.h} px)` : ""}</button>
         <p className="text-xs leading-relaxed text-muted">PDF prêt pour l&apos;imprimeur : taille finie {num(Math.round(size.w * 10) / 10)} × {num(Math.round(size.h * 10) / 10)} mm{!sheet && bleed ? `, fond perdu de ${bleed} mm` : ""}{!sheet && marks ? ", traits de coupe" : ""}. Le PDF reprend l&apos;affiche enregistrée{p.canManage ? " (enregistrée automatiquement avant le téléchargement)" : ""}.</p>
+          </>
+        )}
+        </div>
       </section>
     </div>
   );

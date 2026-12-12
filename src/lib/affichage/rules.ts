@@ -8,6 +8,7 @@
  * ce que l'on voit à l'écran est ce qui sort à l'impression. Les textes s'ajustent seuls à la place disponible.
  */
 import { z } from "zod";
+import QRCode from "qrcode";
 import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
 import { CUSTOM_FONTS, FONT_CHARS, type CustomFontCode } from "./fonts";
 
@@ -253,9 +254,26 @@ export interface PosterTemplate {
   photo: PhotoMode;
   /** Heure proposée pour un événement daté. */
   hour?: string;
+  /** Rangement dans la galerie (v0.379). */
+  group: TemplateGroup;
+  /** QR code posé d'office à la création (v0.379), s'il a une adresse. */
+  qr?: QrTarget;
 }
 
-const T = (code: string, label: string, defaults: PosterTemplate["defaults"], colors: PosterColors, font: PosterFont, photo: PhotoMode, hour?: string): PosterTemplate => ({ code, label, defaults, colors, font, photo, ...(hour ? { hour } : {}) });
+/** Rubriques de la galerie des modèles (v0.379). */
+export const TEMPLATE_GROUPS = [
+  { code: "evenements", label: "Événements" },
+  { code: "menus", label: "Menus et formules" },
+  { code: "pratique", label: "Infos pratiques" },
+] as const;
+export type TemplateGroup = (typeof TEMPLATE_GROUPS)[number]["code"];
+
+const GROUP_OF: Record<string, TemplateGroup> = {
+  petit_dejeuner: "menus", tea_time: "menus", formule_du_jour: "menus", menu_du_jour: "menus", plat_du_jour: "menus", a_emporter: "menus",
+  fermeture: "pratique", horaires: "pratique", recrutement: "pratique", wifi: "pratique", avis: "pratique", allergenes: "pratique",
+};
+const T = (code: string, label: string, defaults: PosterTemplate["defaults"], colors: PosterColors, font: PosterFont, photo: PhotoMode, hour?: string, qr?: QrTarget): PosterTemplate =>
+  ({ code, label, defaults, colors, font, photo, group: GROUP_OF[code] ?? "evenements", ...(hour ? { hour } : {}), ...(qr ? { qr } : {}) });
 
 export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
   T("soiree_match", "Soirée match", { titre: "SOIRÉE MATCH", sous_titre: "[Équipe A] – [Équipe B]", lignes: "Diffusion sur écran géant\nRéservation conseillée", offre: "[Votre offre, ex. pinte + planche]" }, { fond: "#0b2147", texte: "#ffffff", accent: "#c42f33" }, "moderne", "cadre", "21:00"),
@@ -270,6 +288,13 @@ export const POSTER_TEMPLATES: readonly PosterTemplate[] = [
   T("saint_valentin", "Saint-Valentin", { titre: "Saint-Valentin", sous_titre: "Dîner en amoureux", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] pour deux" }, { fond: "#5a0f1f", texte: "#fff4f2", accent: "#f2b8c6" }, "classique", "cadre", "19:30"),
   T("nouvel_an", "Réveillon", { titre: "Réveillon", sous_titre: "Menu de fête", lignes: "[Entrée]\n[Plat]\n[Dessert]", offre: "[Prix] par personne" }, { fond: "#0d0d0d", texte: "#f5efe0", accent: "#c9a227" }, "classique", "cadre", "20:00"),
   T("fermeture", "Fermeture exceptionnelle", { titre: "Fermeture exceptionnelle", sous_titre: "[Du … au …]", lignes: "Réouverture le [date]\nMerci de votre compréhension" }, { fond: "#ffffff", texte: "#13213f", accent: "#0c3974" }, "moderne", "aucune"),
+  // v0.379 : affiches de tous les jours (Jonas : « ce que les restaurants ont vraiment besoin »).
+  T("horaires", "Horaires d'ouverture", { titre: "Horaires d'ouverture", lignes: "Lundi | [horaires]\nMardi | [horaires]\nMercredi | [horaires]\nJeudi | [horaires]\nVendredi | [horaires]\nSamedi | [horaires]\nDimanche | [horaires]" }, { fond: "#ffffff", texte: "#13213f", accent: "#c42f33" }, "moderne", "aucune"),
+  T("recrutement", "Nous recrutons", { titre: "Nous recrutons", sous_titre: "[Poste] · [CDI ou CDD]", lignes: "[Missions principales]\n[Jours et horaires]\nCandidature au comptoir ou par e-mail", offre: "[Contact]" }, { fond: "#13213f", texte: "#ffffff", accent: "#c42f33" }, "moderne", "aucune"),
+  T("wifi", "Code Wi-Fi", { titre: "Wi-Fi gratuit", lignes: "Réseau | [nom du réseau]\nMot de passe | [mot de passe]", sous_titre: "Scannez le QR code pour vous connecter" }, { fond: "#f4f6fa", texte: "#13213f", accent: "#13213f" }, "moderne", "aucune", undefined, "wifi"),
+  T("avis", "Laissez-nous un avis", { titre: "Votre avis compte", sous_titre: "Scannez le QR code et laissez-nous un mot sur Google", offre: "Merci !" }, { fond: "#13213f", texte: "#ffffff", accent: "#f2c14e" }, "classique", "aucune", undefined, "avis"),
+  T("a_emporter", "Vente à emporter", { titre: "À emporter", sous_titre: "Notre carte, à emporter", lignes: "[Plat] | [prix]\n[Plat] | [prix]\n[Dessert] | [prix]", offre: "Commandez au [téléphone]" }, { fond: "#fbf4e6", texte: "#2b2118", accent: "#c42f33" }, "moderne", "cadre"),
+  T("allergenes", "Allergènes", { titre: "Allergènes", sous_titre: "Informations sur les 14 allergènes majeurs", lignes: "La liste des allergènes de chaque plat\nest disponible auprès de notre équipe." }, { fond: "#ffffff", texte: "#13213f", accent: "#c42f33" }, "moderne", "aucune", undefined, "allergenes"),
   T("evenement", "Événement libre", { titre: "[Titre de l'événement]", sous_titre: "[Sous-titre]", lignes: "[Détail]" }, { fond: "#0b2147", texte: "#ffffff", accent: "#c42f33" }, "moderne", "cadre", "20:00"),
 ];
 export const posterTemplate = (code: string) => POSTER_TEMPLATES.find((t) => t.code === code) ?? null;
@@ -290,8 +315,12 @@ export const RESTAURANT_STYLES = {
 export type RestaurantStyle = keyof typeof RESTAURANT_STYLES;
 export const isRestaurantStyle = (v: unknown): v is RestaurantStyle => typeof v === "string" && v in RESTAURANT_STYLES;
 
+/* ──────────────── QR code et logo (v0.379) ──────────────── */
+
+export const QR_TARGETS = ["avis", "allergenes", "instagram", "site", "wifi", "lien"] as const;
+export type QrTarget = (typeof QR_TARGETS)[number];
 /** Blocs déplaçables à la main sur l'aperçu (v0.270) : chaque texte et la photo. */
-export const MOVABLE = ["quand", "titre", "sous_titre", "lignes", "offre", "pied", "photo"] as const;
+export const MOVABLE = ["quand", "titre", "sous_titre", "lignes", "offre", "pied", "photo", "qr", "logo"] as const;
 export type Movable = (typeof MOVABLE)[number];
 const shift = z.object({ x: z.coerce.number().min(-1).max(1), y: z.coerce.number().min(-1).max(1) });
 
@@ -311,12 +340,75 @@ export const posterStyleSchema = z.object({
   positions: z.object(Object.fromEntries(MOVABLE.map((m) => [m, shift.optional()])) as Record<Movable, z.ZodOptional<typeof shift>>).default({}),
   /** Voile de la couleur de fond posé sur un fond d'affiche, pour lire les textes (0 à 0,8). */
   voile: z.coerce.number().min(0).max(0.8).default(0.25),
+  /** QR code en bas à droite (v0.379) : cible et adresse (le Wi-Fi se lit dans les textes). */
+  qr: z.object({
+    cible: z.enum(QR_TARGETS),
+    url: z.string().trim().max(500, "Lien trop long (500 caractères au plus)").refine((v) => !v || /^https?:\/\/[^\s]+$/i.test(v), "Lien invalide : il doit commencer par https://").default(""),
+  }).optional(),
+  /** Logo du restaurant en bas à gauche (v0.379). */
+  logo: z.boolean().optional(),
 });
 export type PosterFields = Record<PosterField, string>;
 export type PosterStyle = {
   colors: PosterColors; font: PosterFont; fontTitre?: PosterFont; photo: PhotoMode; sizes: Record<PosterField, number>; align: Align;
   positions?: Partial<Record<Movable, { x: number; y: number }>>; voile?: number;
+  qr?: { cible: QrTarget; url: string }; logo?: boolean;
 };
+
+export const QR_LABELS: Record<QrTarget, string> = {
+  avis: "Avis Google", allergenes: "Page allergènes", instagram: "Instagram", site: "Site internet", wifi: "Wi-Fi (depuis les textes)", lien: "Autre lien",
+};
+/** Petite légende imprimée sous le QR code. */
+export const QR_CAPTIONS: Record<QrTarget, string> = {
+  avis: "Votre avis sur Google", allergenes: "Allergènes", instagram: "Suivez-nous", site: "Notre site", wifi: "Wi-Fi", lien: "Scannez-moi",
+};
+/** Liens connus de l'établissement, proposés pour le QR code. */
+export type PosterLinks = Partial<Record<Exclude<QrTarget, "wifi" | "lien">, string>>;
+
+const WIFI_ESC = (v: string) => v.replace(/([\\;,:"])/g, "\\$1");
+/** Lit « Réseau | … » et « Mot de passe | … » dans le détail ; null tant que le nom du réseau manque ou reste entre crochets. */
+export function wifiFromFields(fields: Pick<PosterFields, "lignes">): { ssid: string; password: string } | null {
+  let ssid = "", password = "";
+  for (const raw of fields.lignes.split("\n")) {
+    const m = /^\s*(r[ée]seau|wi-?fi|ssid|nom du r[ée]seau|mot de passe|code|cl[ée])\s*[|:]\s*(.*)$/i.exec(raw);
+    if (!m) continue;
+    if (/^(mot de passe|code|cl)/i.test(m[1]!)) password = m[2]!.trim(); else ssid = m[2]!.trim();
+  }
+  if (!ssid || /\[.*\]/.test(ssid) || /\[.*\]/.test(password)) return null;
+  return { ssid, password };
+}
+/** Texte du QR code : l'adresse choisie, ou la connexion Wi-Fi (format lu par les appareils photo des téléphones). */
+export function posterQrText(fields: PosterFields, style: Pick<PosterStyle, "qr">): string | null {
+  const q = style.qr;
+  if (!q) return null;
+  if (q.cible === "wifi") {
+    const w = wifiFromFields(fields);
+    return w ? (w.password ? `WIFI:T:WPA;S:${WIFI_ESC(w.ssid)};P:${WIFI_ESC(w.password)};;` : `WIFI:T:nopass;S:${WIFI_ESC(w.ssid)};;`) : null;
+  }
+  return q.url && /^https?:\/\//i.test(q.url) ? q.url : null;
+}
+const qrCache = new Map<string, { d: string; n: number }>();
+/** Chemin du QR code en modules (1 module = 1), un rectangle par suite de modules noirs d'une ligne. */
+export function qrModules(text: string): { d: string; n: number } {
+  const hit = qrCache.get(text);
+  if (hit) return hit;
+  const q = QRCode.create(text, { errorCorrectionLevel: "M" });
+  const n = q.modules.size;
+  const parts: string[] = [];
+  for (let r = 0; r < n; r++) {
+    let c = 0;
+    while (c < n) {
+      if (!q.modules.get(r, c)) { c++; continue; }
+      const start = c;
+      while (c < n && q.modules.get(r, c)) c++;
+      parts.push(`M${start} ${r}h${c - start}v1h${start - c}z`);
+    }
+  }
+  const out = { d: parts.join(""), n };
+  if (qrCache.size > 50) qrCache.clear();
+  qrCache.set(text, out);
+  return out;
+}
 
 export function parseFields(raw: unknown): PosterFields {
   const v = posterFieldsSchema.parse(raw ?? {});
@@ -351,7 +443,7 @@ export function initialPoster(template: PosterTemplate, opts: { date?: string | 
   const fields = Object.fromEntries(POSTER_FIELDS.map((f) => [f, template.defaults[f] ?? ""])) as PosterFields;
   if (opts.date) fields.quand = eventLabel(opts.date, opts.time ?? template.hour ?? null);
   if (!fields.pied && opts.footer) fields.pied = opts.footer;
-  return { fields: parseFields(fields), style: { colors: { ...template.colors }, font: template.font, photo: template.photo, sizes: defaultSizes(), align: "centre" } };
+  return { fields: parseFields(fields), style: { colors: { ...template.colors }, font: template.font, photo: template.photo, sizes: defaultSizes(), align: "centre", ...(template.qr === "wifi" ? { qr: { cible: "wifi" as const, url: "" } } : {}) } };
 }
 
 /** Repères « [à remplacer] » encore présents : l'affiche s'exporte quand même, mais on le signale. */
@@ -369,7 +461,11 @@ export type PosterOp =
   /** Fond d'affiche de la bibliothèque ALTAIR (v0.270), recadré pour couvrir toute la zone, fond perdu compris. */
   | { k: "background"; x: number; y: number; w: number; h: number }
   | { k: "line"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: boolean; block?: Movable }
-  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right"; block?: Movable };
+  | { k: "text"; x: number; y: number; text: string; size: number; face: FontFace; color: string; align: "left" | "center" | "right"; block?: Movable }
+  /** QR code (v0.379) : `d` en modules, `n` modules de côté, dessiné en `size` mm de côté. */
+  | { k: "qr"; x: number; y: number; size: number; d: string; n: number; color: string; block?: Movable }
+  /** Logo du restaurant (v0.379), contenu dans la boîte sans déformation. */
+  | { k: "logo"; x: number; y: number; w: number; h: number; block?: Movable };
 
 /** Blocs de texte et leur part de la hauteur utile (avant redistribution des blocs vides). */
 const BLOCKS: { field: PosterField; share: number; max: number; bold: boolean; lines: number }[] = [
@@ -393,7 +489,7 @@ export const inkOn = (bg: string) => (lum(bg) > 0.5 ? "#111111" : "#ffffff");
  * Mise en page complète. `bleed` : le fond déborde de cette marge autour de la zone finie (coordonnées négatives).
  * `hasPhoto` : une photo est choisie (sinon le cadre photo est retiré, jamais de vide).
  */
-export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w: number; h: number }, opts: { bleed: number; hasPhoto: boolean; hasBackground?: boolean }): PosterOp[] {
+export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w: number; h: number }, opts: { bleed: number; hasPhoto: boolean; hasBackground?: boolean; hasLogo?: boolean }): PosterOp[] {
   const { w: W, h: H } = size;
   const ops: PosterOp[] = [];
   const b = opts.bleed;
@@ -426,11 +522,46 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     area = { x: m, y: m, w: W - 3 * m - pw + m * 0.4, h: H - 2 * m };
   }
 
-  // Pied de page réservé en bas.
-  const footSize = Math.min(5.2 * ref * style.sizes.pied, area.h * 0.05);
-  const foot = fields.pied ? fitText(fields.pied, { family: style.font, bold: false }, { w: area.w, h: footSize * LINE_HEIGHT * 2 }, footSize, 2) : null;
+  // v0.379 : bandeau du bas avec le logo (à gauche) et le QR code (à droite) ; le pied se loge entre les deux.
+  const qrText = posterQrText(fields, style);
+  const showLogo = !!style.logo && !!opts.hasLogo;
+  const bandOps: PosterOp[] = [];
+  let band: { y: number; h: number; left: number; right: number } | null = null;
+  if (qrText || showLogo) {
+    // Sans détail ni photo (affiche « avis », « Wi-Fi »…), le QR code est la vedette : plus grand.
+    const roomy = !fields.lignes && photoMode === "aucune" && !!qrText;
+    const qs = Math.max(16, Math.min(90, Math.min(area.w, area.h) * (landscape ? 0.26 : roomy ? 0.34 : 0.2)));
+    const capSize = qs * 0.1;
+    const pad = qs * 0.06;
+    const bh = qs + 2 * pad + (qrText ? capSize * 1.5 : 0);
+    const by = area.y + area.h - bh;
+    let left = area.x, right = area.x + area.w;
+    if (qrText) {
+      const q = qrModules(qrText);
+      const bx = area.x + area.w - qs - 2 * pad;
+      bandOps.push({ k: "rect", x: bx, y: by, w: qs + 2 * pad, h: qs + 2 * pad, fill: "#ffffff", r: pad, block: "qr" });
+      bandOps.push({ k: "qr", x: bx + pad, y: by + pad, size: qs, d: q.d, n: q.n, color: "#111111", block: "qr" });
+      bandOps.push({ k: "text", x: bx + qs / 2 + pad, y: by + qs + 2 * pad + capSize * 1.15, text: QR_CAPTIONS[style.qr!.cible], size: capSize, face: { family: style.font, bold: true }, color: c.texte, align: "center", block: "qr" });
+      right = bx - m * 0.4;
+    }
+    if (showLogo) {
+      const lh = qs * 0.75, lw = qs * 1.5;
+      bandOps.push({ k: "logo", x: area.x, y: by + (qs + 2 * pad - lh) / 2, w: lw, h: lh, block: "logo" });
+      left = area.x + lw + m * 0.4;
+    }
+    // Sans logo, le pied reste centré sur l'affiche : on garde la même marge des deux côtés.
+    // Logo seul : le pied reste centré sur l'affiche (même marge des deux côtés).
+    if (showLogo && !qrText) right = area.x + area.w - (left - area.x);
+    band = { y: by, h: bh, left, right };
+    area = { ...area, h: area.h - bh - m * 0.3 };
+  }
+
+  // Pied de page réservé en bas (ou dans le bandeau du logo et du QR code).
+  const footSize = Math.min(5.2 * ref * style.sizes.pied, (band ? band.h * 0.45 : area.h * 0.05));
+  const footW = band ? Math.max(10, band.right - band.left) : area.w;
+  const foot = fields.pied ? fitText(fields.pied, { family: style.font, bold: false }, { w: footW, h: footSize * LINE_HEIGHT * (band ? 3 : 2) }, footSize, band ? 3 : 2) : null;
   const footH = foot ? foot.lines.length * foot.size * LINE_HEIGHT : 0;
-  const body = { ...area, h: area.h - (foot ? footH + m * 0.35 : 0) };
+  const body = { ...area, h: area.h - (foot && !band ? footH + m * 0.35 : 0) };
 
   const photoInColumn = photoMode === "cadre" && !landscape;
   const present = BLOCKS.filter((x) => fields[x.field]);
@@ -524,11 +655,18 @@ export function layoutPoster(fields: PosterFields, style: PosterStyle, size: { w
     tag();
     y += p.h + gap;
   }
-  if (foot) {
+  if (foot && band) {
+    const first = ops.length;
+    const fx = (band.left + band.right) / 2;
+    const fy = band.y + (band.h - footH) / 2;
+    foot.lines.forEach((l, i) => ops.push({ k: "text", x: fx, y: fy + i * foot.size * LINE_HEIGHT + foot.size * 0.86, text: l, size: foot.size, face: { family: style.font, bold: false }, color: mix(c.texte, c.fond, 0.25), align: "center" }));
+    for (let i = first; i < ops.length; i++) (ops[i] as { block?: Movable }).block = "pied";
+  } else if (foot) {
     const first = ops.length;
     foot.lines.forEach((l, i) => line(l, area.y + area.h - footH + i * foot.size * LINE_HEIGHT + foot.size * 0.86, foot.size, { family: style.font, bold: false }, mix(c.texte, c.fond, 0.25), foot.ends[i] ?? true));
     for (let i = first; i < ops.length; i++) (ops[i] as { block?: Movable }).block = "pied";
   }
+  ops.push(...bandOps);
   return moveBlocks(ops, style.positions ?? {}, { w: W, h: H });
 }
 
@@ -546,6 +684,7 @@ export function blockBoxes(ops: PosterOp[]): Map<Movable, { x: number; y: number
       const x0 = o.align === "center" ? o.x - w / 2 : o.align === "right" ? o.x - w : o.x;
       grow(o.block, x0, o.y - o.size * 0.86, x0 + w, o.y + o.size * 0.25);
     } else if (o.k === "line") grow(o.block, Math.min(o.x1, o.x2), Math.min(o.y1, o.y2), Math.max(o.x1, o.x2), Math.max(o.y1, o.y2));
+    else if (o.k === "qr") grow(o.block, o.x, o.y, o.x + o.size, o.y + o.size);
     else grow(o.block, o.x, o.y, o.x + o.w, o.y + o.h);
   }
   return new Map([...out].map(([k, r]) => [k, { x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }]));

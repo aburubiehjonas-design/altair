@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { POSTER_FORMATS, POSTER_TEMPLATES, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel, posterTemplate } from "@/lib/affichage/rules";
-import { listPosters } from "@/lib/services/posters";
+import { POSTER_FORMATS, POSTER_TEMPLATES, TEMPLATE_GROUPS, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel } from "@/lib/affichage/rules";
+import { listPosters, posterLogo } from "@/lib/services/posters";
 import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
 import { backgroundsFor } from "@/lib/services/poster-backgrounds";
 import { CanvaPanel } from "@/components/canva/canva-panel";
@@ -16,6 +16,7 @@ import { createPosterAction } from "./actions";
 
 export const metadata: Metadata = { title: "Affichage" };
 const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+const card = "block overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs transition hover:-translate-y-0.5 hover:shadow-md";
 const tile = "block w-full overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface text-left text-sm font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-60";
 
 export default async function AffichagePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -34,54 +35,95 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const backgrounds = est && manage ? await backgroundsFor(s.ctx, est.id) : [];
   const bgOf = (code: string) => backgrounds.filter((b) => b.theme === code);
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
+  const logo = est ? await posterLogo(s.ctx, est.id) : null;
+  const logoUrl = est && logo ? `/affichage/logo?e=${est.id}&v=${logo.data.length}` : null;
+  const mine = [...upcoming.sort((a, b) => (a.eventDate! < b.eventDate! ? -1 : 1)), ...others];
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Affichage"
-        description="Affiches prêtes à imprimer pour la vitrine, les tables et l'ardoise. Choisissez un modèle, changez les textes, les couleurs et les tailles : tout s'ajuste seul au format choisi, du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur." />
+        description="Affiches prêtes à imprimer ou à publier : choisissez un modèle, changez les textes, c'est prêt. Du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur." />
       {manage && est && (
-        <>
-          <Card className="mb-5" data-poster-prompt-create>
-            <CardTitle hint="Écrivez comme vous parlez : l'événement, la date, l'heure, les prix, les couleurs, la taille. Vous pourrez changer la phrase ensuite, l'aperçu suit à chaque mot.">Décrire mon affiche en une phrase</CardTitle>
+        <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="mb-0" data-poster-prompt-create>
+            <CardTitle hint="L'événement, la date, l'heure, les prix, les couleurs, la taille : l'affiche se règle seule.">Décrire mon affiche en une phrase</CardTitle>
             <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id, template: "" }} submit="Créer l'affiche" pending="Création…" className="space-y-3">
-              <Label htmlFor="aff-prompt-new">Votre affiche</Label>
-              <textarea id="aff-prompt-new" name="prompt" required maxLength={600} rows={2}
-                className="min-h-16 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+              <label htmlFor="aff-prompt-new" className="sr-only">Votre affiche</label>
+              <textarea id="aff-prompt-new" name="prompt" required maxLength={600} rows={3}
+                className="min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
                 placeholder="Ex. : soirée match France contre Angleterre dans 2 jours à 21h, pinte à 5 €, fond bleu marine, format A3" />
             </ActionForm>
           </Card>
-          <Card className="mb-5">
-            <CardTitle hint="Un match, un brunch, une soirée dans quelques jours : la date et l'heure sont posées sur l'affiche.">Créer depuis un événement</CardTitle>
-            <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id }} submit="Créer l'affiche" pending="Création…" className="grid grid-cols-1 items-end gap-3 space-y-0 sm:grid-cols-5">
-              <div className="sm:col-span-2"><Label htmlFor="aff-template">Événement</Label>
-                <Select id="aff-template" name="template" defaultValue="soiree_match">{POSTER_TEMPLATES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></div>
-              <div><Label htmlFor="aff-date">Date</Label><Input id="aff-date" name="date" type="date" min={today} /></div>
-              <div><Label htmlFor="aff-time">Heure</Label><Input id="aff-time" name="time" type="time" /></div>
-              <div><Label htmlFor="aff-format">Format</Label>
+          <Card className="mb-0">
+            <CardTitle hint="Un match, un brunch, une soirée : la date et l'heure sont posées sur l'affiche.">Pour une date précise</CardTitle>
+            <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id }} submit="Créer l'affiche" pending="Création…" className="grid grid-cols-2 items-end gap-3 space-y-0">
+              <div className="col-span-2 sm:col-span-1"><Label htmlFor="aff-template">Modèle</Label>
+                <Select id="aff-template" name="template" defaultValue="soiree_match">
+                  {TEMPLATE_GROUPS.map((g) => <optgroup key={g.code} label={g.label}>{POSTER_TEMPLATES.filter((t) => t.group === g.code).map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}</optgroup>)}
+                </Select></div>
+              <div className="col-span-2 sm:col-span-1"><Label htmlFor="aff-format">Format</Label>
                 <Select id="aff-format" name="format" defaultValue="a3">
                   <optgroup label="À imprimer">{POSTER_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</optgroup>
                   <optgroup label="Réseaux sociaux et Google">{SOCIAL_FORMATS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</optgroup>
                 </Select></div>
+              <div><Label htmlFor="aff-date">Date</Label><Input id="aff-date" name="date" type="date" min={today} /></div>
+              <div><Label htmlFor="aff-time">Heure</Label><Input id="aff-time" name="time" type="time" /></div>
             </ActionForm>
           </Card>
-          <h2 className="mb-3 text-sm font-semibold text-muted">Modèles</h2>
-          <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-            {POSTER_TEMPLATES.map((t) => {
-              const bgs = bgOf(t.code);
-              const start = initialPoster(t);
+        </div>
+      )}
+      {rows.length > 0 && (
+        <section className="mb-8" data-my-posters>
+          <h2 className="mb-3 text-[15px] font-semibold">Mes affiches</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+            {mine.map((r) => {
+              const soon = !!(r.eventDate && r.eventDate >= today);
               return (
-                <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4", backgroundId: bgs[0]?.id ?? "" }} className="space-y-0"
-                  submit={<span className="flex w-full flex-col" data-template-thumb={t.code} data-template-background={bgs[0] ? "" : undefined}>
-                    <span className="relative block">
-                      <PosterThumb fields={start.fields} style={start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} className="block aspect-[210/297] w-full" />
-                      {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{bgs.length} fonds</span>}
+                <Link key={r.id} href={`/affichage/${r.id}`} className={`${card} group`} data-poster={r.title}>
+                  <span className="flex aspect-[4/5] items-center justify-center bg-surface-3 p-3">
+                    <PosterThumb fields={r.fields} style={r.style} format={r.format} orientation={r.orientation} custom={r.customSize} photo={!!r.photoMediaId} logo={r.style.logo ? logoUrl : null}
+                      className="max-h-full max-w-full shadow-md transition group-hover:scale-[1.02]" />
+                  </span>
+                  <span className="block border-t border-border px-3 py-2">
+                    <span className="block truncate text-[13px] font-semibold text-fg">{r.title}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
+                      {soon && <Badge tone="info">{eventLabel(r.eventDate!)}</Badge>}
+                      {!soon && <>{formatLabel(r.format, r.customSize).replace(/ \(.*\)$/, "")} · {frDate(r.updatedAt)}</>}
                     </span>
-                    <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
-                  </span>}
-                  pending="Création…" buttonClass={tile} />
+                    {scope.selection === "all" && <span className="block truncate text-xs text-muted">{r.establishmentName}</span>}
+                  </span>
+                </Link>
               );
             })}
           </div>
-        </>
+        </section>
+      )}
+      {manage && est && (
+        <section className="mb-8" data-template-gallery>
+          <h2 className="mb-1 text-[15px] font-semibold">Nouvelle affiche</h2>
+          <p className="mb-4 text-sm text-muted">Un clic sur un modèle ouvre l&apos;affiche en A4 : vous changez ensuite les textes, le format et les couleurs.</p>
+          {TEMPLATE_GROUPS.map((g) => (
+            <div key={g.code} className="mb-5" data-template-group={g.code}>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{g.label}</h3>
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
+                {POSTER_TEMPLATES.filter((t) => t.group === g.code).map((t) => {
+                  const bgs = bgOf(t.code);
+                  const start = initialPoster(t);
+                  return (
+                    <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4", backgroundId: bgs[0]?.id ?? "" }} className="space-y-0"
+                      submit={<span className="flex w-full flex-col" data-template-thumb={t.code} data-template-background={bgs[0] ? "" : undefined}>
+                        <span className="relative block">
+                          <PosterThumb fields={start.fields} style={t.qr ? { ...start.style, qr: { cible: t.qr, url: "https://altair.paris" } } : start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} className="block aspect-[210/297] w-full" />
+                          {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{bgs.length} fonds</span>}
+                        </span>
+                        <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
+                      </span>}
+                      pending="Création…" buttonClass={tile} />
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
       )}
       {est && canva && (
         <CanvaPanel status={canva} establishmentId={est.id} establishmentName={scope.establishments.length > 1 ? est.name : undefined} back="/affichage" kind="affiche"
@@ -101,24 +143,8 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
           ))}</ul>
         </Card>
       )}
-      {rows.length === 0 ? (
-        <EmptyState title="Aucune affiche pour l'instant">Choisissez un modèle ci-dessus ou créez l&apos;affiche d&apos;un événement daté.</EmptyState>
-      ) : (
-        <div className="space-y-5">
-          {[{ title: "Événements à venir", list: upcoming }, { title: upcoming.length ? "Autres affiches" : "Affiches", list: others }].filter((g) => g.list.length).map((g) => (
-            <Card key={g.title} className="p-0">
-              <div className="px-4 pt-4"><CardTitle>{g.title}</CardTitle></div>
-              <ul className="divide-y divide-border">{g.list.map((r) => (
-                <li key={r.id}><Link href={`/affichage/${r.id}`} className="flex flex-wrap items-center gap-2 px-4 py-3 hover:bg-surface-2" data-poster={r.title}>
-                  <PosterThumb fields={r.fields} style={r.style} format={r.format} orientation={r.orientation} custom={r.customSize} photo={!!r.photoMediaId} className="h-12 w-9 shrink-0 rounded-sm border border-border" />
-                  <Badge tone="info">{posterTemplate(r.template)?.label ?? "Affiche"}</Badge>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
-                  <span className="text-xs text-muted">{r.eventDate ? `${eventLabel(r.eventDate)} · ` : ""}{formatLabel(r.format, r.customSize)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""} · modifiée le {frDate(r.updatedAt)}</span>
-                </Link></li>
-              ))}</ul>
-            </Card>
-          ))}
-        </div>
+      {rows.length === 0 && !manage && (
+        <EmptyState title="Aucune affiche pour l'instant">Les affiches créées par votre équipe apparaîtront ici.</EmptyState>
       )}
     </>
   );

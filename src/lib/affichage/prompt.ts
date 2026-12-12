@@ -54,6 +54,13 @@ const TEMPLATE_WORDS: [string, RegExp][] = [
   ["formule_du_jour", /\bformules? du (jour|midi)\b/],
   ["menu_du_jour", /\bmenu du jour\b/],
   ["plat_du_jour", /\bplat du jour\b/],
+  // v0.379 : affiches de tous les jours.
+  ["recrutement", /\brecrut|\bembauch|\boffre d.emploi\b/],
+  ["wifi", /\bwi-?fi\b/],
+  ["allergenes", /\ballergen/],
+  ["avis", /\bavis (google|clients?)\b|\blaissez[- ]nous un avis\b|\bnotez[- ]nous\b/],
+  ["a_emporter", /\ba emporter\b|\btake ?away\b|\bclick (and|&|et) collect\b|\bvente a emporter\b/],
+  ["horaires", /\bhoraires? d.ouverture\b|\bnos horaires\b|\bheures d.ouverture\b/],
   ["fermeture", /\bfermetures?\b|\bferme(s|e|es)?\b(?! a)|\bconges\b/],
   ["soiree_match", /\bmatch\b|\bfoot(ball)?\b|\brugby\b|\bligue des champions\b|\bcoupe du monde\b|\bsix nations\b|\bligue 1\b|\bfinale\b|\b(contre|vs\.?)\b/],
 ];
@@ -339,7 +346,8 @@ export function applyPrompt(base: PosterDoc, r: PromptReading): PosterDoc {
   if (t) {
     const init = initialPoster(t, { footer: base.fields.pied || null });
     fields = { ...init.fields, pied: base.fields.pied || init.fields.pied };
-    style = { ...init.style, sizes: base.style.sizes, align: base.style.align };
+    // v0.379 : le logo et le QR code choisis restent quand la phrase change de modèle.
+    style = { ...init.style, sizes: base.style.sizes, align: base.style.align, ...(base.style.logo ? { logo: true } : {}), ...((init.style.qr ?? base.style.qr) ? { qr: init.style.qr ?? base.style.qr } : {}) };
     template = t.code;
   }
   fields = { ...fields };
