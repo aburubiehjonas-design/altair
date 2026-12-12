@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.379.0",
+    version: "0.380.0",
     date: "2026-12-12",
     title: "Ma carte : carte en ligne avec QR code, plats épuisés et mentions obligatoires",
     highlights: [

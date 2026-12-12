@@ -33,9 +33,9 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 export type CardPageMeta = { n: number; w: number; h: number; ox: number; top: number; rotate: number; pxW: number; pxH: number };
 export type MenuCardRow = {
   id: string; establishmentId: string; sourceId: string; title: string; season: Season | null; edits: CardEdits; layout: CardLayout; createdAt: Date; updatedAt: Date;
-  /** Carte en ligne (v0.379) : jeton de la page publique, null = pas en ligne. */
+  /** Carte en ligne (v0.380) : jeton de la page publique, null = pas en ligne. */
   publicToken: string | null;
-  /** Plats épuisés aujourd'hui (v0.379). */
+  /** Plats épuisés aujourd'hui (v0.380). */
   soldOut: string[];
 };
 export type MenuCardFull = MenuCardRow & { fileName: string; pages: CardPageMeta[]; items: CardItem[] };
@@ -294,7 +294,7 @@ export async function siblingCards(ctx: AccessContext, sourceId: string, dbx: DB
     .where(and(eq(C.sourceId, sourceId), eq(C.organizationId, ctx.organizationId), isNull(C.archivedAt))).orderBy(asc(C.createdAt));
 }
 
-/* ──────────────── Carte en ligne et plats épuisés (v0.379) ──────────────── */
+/* ──────────────── Carte en ligne et plats épuisés (v0.380) ──────────────── */
 
 const tokenRe = /^[A-Za-z0-9_-]{20,40}$/;
 
@@ -378,10 +378,10 @@ export async function publicMenuCardPage(token: string, pageNo: number, dbx: DB 
   return pages[pageNo - 1] ?? null;
 }
 
-/** Adresse de la carte en ligne (v0.379). */
+/** Adresse de la carte en ligne (v0.380). */
 export const menuCardPublicUrl = (token: string) => `${siteUrl()}/carte/${token}`;
 
-/** Planche de QR codes à imprimer pour une carte en ligne (v0.379). */
+/** Planche de QR codes à imprimer pour une carte en ligne (v0.380). */
 export async function menuCardQrSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<Uint8Array> {
   const card = await getMenuCard(ctx, id, dbx);
   if (!card.publicToken) throw new MenuCardError("Mettez d'abord la carte en ligne.");

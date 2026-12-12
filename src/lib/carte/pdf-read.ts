@@ -121,7 +121,7 @@ async function pdfWithCanvas() {
 }
 
 /**
- * Carte en ligne (v0.379) : chaque page du PDF final (textes modifiés compris) en image JPEG d'au plus `maxPx` pixels
+ * Carte en ligne (v0.380) : chaque page du PDF final (textes modifiés compris) en image JPEG d'au plus `maxPx` pixels
  * de côté, pour la page publique lue sur téléphone.
  */
 export async function renderPdfPages(bytes: Uint8Array, maxPx = 1600): Promise<Buffer[]> {

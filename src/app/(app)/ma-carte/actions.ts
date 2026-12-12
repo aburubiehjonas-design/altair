@@ -82,7 +82,7 @@ export async function archiveMenuCardAction(_p: FormState, f: FormData): Promise
   redirect("/ma-carte");
 }
 
-/** Carte en ligne (v0.379) : met en ligne ou retire ; rend l'adresse et le dessin du QR code. */
+/** Carte en ligne (v0.380) : met en ligne ou retire ; rend l'adresse et le dessin du QR code. */
 export async function setMenuCardOnlineAction(id: string, on: boolean): Promise<UploadResult<{ url: string | null; qr: { d: string; size: number } | null }>> {
   const s = await requirePage("marketing.manage");
   try {
@@ -94,7 +94,7 @@ export async function setMenuCardOnlineAction(id: string, on: boolean): Promise<
   } catch (e) { return uploadFail(e); }
 }
 
-/** Plat épuisé aujourd'hui (v0.379), enregistré tout de suite. */
+/** Plat épuisé aujourd'hui (v0.380), enregistré tout de suite. */
 export async function setMenuCardSoldOutAction(id: string, itemId: string, on: boolean): Promise<UploadResult<{ ids: string[] }>> {
   const s = await requirePage("marketing.manage");
   try {

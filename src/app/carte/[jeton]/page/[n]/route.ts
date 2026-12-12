@@ -1,6 +1,6 @@
 import { publicMenuCardPage } from "@/lib/services/menu-cards";
 
-/** Image d'une page de la carte en ligne (v0.379) : le PDF final, textes modifiés compris. Publique tant que la carte est en ligne. */
+/** Image d'une page de la carte en ligne (v0.380) : le PDF final, textes modifiés compris. Publique tant que la carte est en ligne. */
 export async function GET(_req: Request, { params }: { params: Promise<{ jeton: string; n: string }> }) {
   const { jeton, n } = await params;
   const pageNo = Number(n);

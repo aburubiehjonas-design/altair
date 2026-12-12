@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.379.0] — 12/12/2026 — Ma carte : carte en ligne (QR code), plats épuisés du jour, mentions obligatoires, nouveau visuel
+## [0.380.0] — 12/12/2026 — Ma carte : carte en ligne (QR code), plats épuisés du jour, mentions obligatoires, nouveau visuel
 
 ### Ajouté (Jonas, 12/12/2026 : « améliore le visuel de Ma carte et ajoute d'autres choses que les restaurants ont vraiment besoin, sans superflu »)
 - Carte en ligne : colonnes `menu_cards.public_token` (index unique) et `menu_cards.sold_out` (migration `0198_carte_en_ligne`, numéro provisoire). `setMenuCardOnline` (jeton aléatoire de 24 caractères ; retirer puis remettre en ligne = nouveau jeton), audit `menu_card.online` / `menu_card.offline`. Page publique `/carte/[jeton]` (noindex) : pages du PDF final (textes modifiés compris) rendues en JPEG par `renderPdfPages` (`pdf-read.ts`), gardées en mémoire tant que la carte ne change pas (`publicMenuCardPage`), bouton « Allergènes » si la page publique des allergènes de l'établissement est ouverte. Carte retirée ou archivée : plus rien n'est servi.

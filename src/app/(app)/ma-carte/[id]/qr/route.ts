@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MenuCardError, menuCardQrSheet } from "@/lib/services/menu-cards";
 
-/** Planche A4 de quatre chevalets QR code vers la carte en ligne (v0.379). Téléchargement seulement. */
+/** Planche A4 de quatre chevalets QR code vers la carte en ligne (v0.380). Téléchargement seulement. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

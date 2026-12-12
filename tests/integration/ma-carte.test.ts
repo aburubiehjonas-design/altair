@@ -161,7 +161,7 @@ describe("ma carte", () => {
     expect((await listMenuCards(A.ctx, [est])).map((r) => r.id)).toEqual([id]);
   });
 
-  it("carte en ligne (v0.379) : jeton public, page en image, QR à imprimer, plats épuisés du jour, retrait", async () => {
+  it("carte en ligne (v0.380) : jeton public, page en image, QR à imprimer, plats épuisés du jour, retrait", async () => {
     const card = await uploadMenuCard(A.ctx, { establishmentId: est, fileName: "carte.pdf", bytes: await sampleCard() });
     await expect(publicMenuCard("x".repeat(24))).resolves.toBeNull();
     await expect(menuCardQrSheet(A.ctx, card)).rejects.toThrow(/en ligne/);

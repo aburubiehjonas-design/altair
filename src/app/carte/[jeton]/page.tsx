@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 /**
- * Carte en ligne (v0.379) : la carte du restaurant telle qu'imprimée (textes modifiés compris), lue sur téléphone après
+ * Carte en ligne (v0.380) : la carte du restaurant telle qu'imprimée (textes modifiés compris), lue sur téléphone après
  * le QR code des tables. Les plats épuisés du jour sont barrés. Jamais indexée par les moteurs de recherche.
  */
 export default async function PublicMenuCardPage({ params }: { params: Promise<{ jeton: string }> }) {

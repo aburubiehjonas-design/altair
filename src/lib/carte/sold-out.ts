@@ -1,5 +1,5 @@
 /**
- * Ma carte, plats épuisés (v0.379) : en plein service, un plat est marqué « Épuisé » en un geste ; la carte en ligne
+ * Ma carte, plats épuisés (v0.380) : en plein service, un plat est marqué « Épuisé » en un geste ; la carte en ligne
  * (QR code sur les tables) le barre ce jour-là. Le lendemain (heure de Paris), tout redevient disponible sans rien faire.
  * Le PDF à imprimer n'est jamais touché. Règles pures, sans base ni navigateur.
  */

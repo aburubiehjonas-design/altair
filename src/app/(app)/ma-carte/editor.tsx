@@ -20,7 +20,7 @@ export type CardEditorProps = {
   id: string; title: string; season: string; edits: CardEdits; layout: CardLayout; items: CardItem[]; pages: Page[]; canManage: boolean;
   /** Polices d'origine de la carte à essayer pour chaque police du PDF (v0.312). */
   fontStacks?: Record<string, string[]>;
-  /** Carte en ligne (v0.379) : adresse publique et QR code, null = pas en ligne ; plats épuisés aujourd'hui. */
+  /** Carte en ligne (v0.380) : adresse publique et QR code, null = pas en ligne ; plats épuisés aujourd'hui. */
   publicUrl?: string | null;
   qr?: { d: string; size: number } | null;
   soldOut?: string[];

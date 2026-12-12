@@ -1,5 +1,5 @@
 /**
- * Ma carte, mentions obligatoires (v0.379) : contrôle par règles des textes de la carte (sans IA, rien n'est envoyé).
+ * Ma carte, mentions obligatoires (v0.380) : contrôle par règles des textes de la carte (sans IA, rien n'est envoyé).
  *
  * Sources (vérifiées le 12/12/2026) : fiche DGCCRF « Restaurants : droits et obligations des professionnels »
  * (mise à jour du 10/02/2025) : arrêté n° 25-268 du 8 juin 1967 et arrêté du 27 mars 1987 (prix TTC, « service

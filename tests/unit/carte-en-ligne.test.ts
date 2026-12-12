@@ -6,7 +6,7 @@ import type { CardItem } from "@/lib/carte/rules";
 
 const by = (texts: string[]) => Object.fromEntries(checkMentions(texts).map((c) => [c.code, c]));
 
-describe("mentions obligatoires de la carte (v0.379)", () => {
+describe("mentions obligatoires de la carte (v0.380)", () => {
   it("signale « service compris » manquant et propose la phrase", () => {
     const m = by(["Velouté de potimarron", "9,50 €"]);
     expect(m.service!.status).toBe("manque");
@@ -40,7 +40,7 @@ describe("mentions obligatoires de la carte (v0.379)", () => {
   });
 });
 
-describe("plats épuisés du jour (v0.379)", () => {
+describe("plats épuisés du jour (v0.380)", () => {
   const now = new Date("2026-12-12T20:00:00Z");
   it("garde les épuisés du jour de Paris seulement", () => {
     const v = toggleSoldOut({}, "p1-2", true, now);

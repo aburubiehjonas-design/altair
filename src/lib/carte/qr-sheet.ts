@@ -1,5 +1,5 @@
 /**
- * Ma carte en ligne (v0.379) : planche A4 de quatre chevalets A6 (105 × 148 mm) à découper, avec le QR code de la carte.
+ * Ma carte en ligne (v0.380) : planche A4 de quatre chevalets A6 (105 × 148 mm) à découper, avec le QR code de la carte.
  * QR code en chemins vectoriels (net à toutes les tailles). Couleurs ALTAIR (marine et rouge). Rien n'est envoyé.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
