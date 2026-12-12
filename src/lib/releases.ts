@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.381.0",
+    date: "2026-12-12",
+    title: "Compte administrateur ALTAIR protégé par un code à 6 chiffres",
+    highlights: [
+      { text: "Le compte administrateur ALTAIR demande, à chaque connexion, le mot de passe puis un code à 6 chiffres affiché par une application gratuite sur votre téléphone (Google Authenticator, Microsoft Authenticator…).", href: "/profil" },
+      { text: "Première connexion après la mise à jour : ALTAIR ouvre « Mon profil » pour scanner le QR code et vous donne 10 codes de secours à garder hors du téléphone. Les comptes des restaurants restent sans code." },
+    ],
+  },
+  {
     version: "0.373.0",
     date: "2026-12-12",
     title: "Mes modules plus clair",

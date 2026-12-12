@@ -235,16 +235,25 @@ export function assertEstablishment(ctx: AccessContext, establishmentId: string)
  */
 export const mfaAvailable = (): boolean => process.env.ALTAIR_MFA === "on";
 
+/**
+ * Double authentification proposée à CE compte : partout si ALTAIR_MFA=on, et toujours pour le compte administrateur de
+ * la plateforme (super-administrateur), seule exception à DEC-2FA-OFF voulue par le porteur le 12/12/2026 (ADR-2FA-ADMIN) :
+ * code à 6 chiffres d'une application d'authentification à chaque connexion. Les autres comptes restent sans code.
+ */
+export const mfaAvailableFor = (platformAdmin: boolean): boolean => mfaAvailable() || platformAdmin;
+
 /** Rôles de direction pour lesquels la double authentification était obligatoire (inactif tant que mfaAvailable() est faux). */
 export const MFA_REQUIRED_ROLES: readonly Role[] = ["owner", "admin", "director", "manager", "accountant", "rh", "controller"];
 
 /**
  * Vrai si ce compte doit d'abord activer la double authentification avant d'utiliser ALTAIR : toujours pour les rôles
  * de direction d'une organisation réelle (le réglage de l'organisation ne permet plus de la retirer), et toujours pour
- * un super-administrateur de la plateforme (accès à toutes les organisations). Jamais en démonstration.
+ * un super-administrateur de la plateforme (accès à toutes les organisations), y compris quand ALTAIR_MFA est coupé.
+ * Jamais en démonstration.
  */
 export function mfaSetupRequired(o: { requireMfa: boolean; isDemo: boolean } | null, role: Role, mfaEnabled: boolean, platformAdmin = false): boolean {
-  if (!mfaAvailable() || mfaEnabled) return false;
+  if (mfaEnabled) return false;
   if (platformAdmin) return true;
+  if (!mfaAvailable()) return false;
   return !!o && !o.isDemo && MFA_REQUIRED_ROLES.includes(role);
 }

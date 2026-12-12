@@ -609,3 +609,11 @@
 - Contexte : Jonas veut, dans les Mercuriales, ranger (gauche/droite), renommer, changer l'icône des catégories et importer une image à la taille d'une icône. Depuis v0.336 chaque restaurant gère seul ses achats ; les icônes communes (`platform_family_icons`) ne sont plus modifiables.
 - Décision : table `purchase_families` par organisation et clé de famille (`familyKey`), car les familles vivent sur `purchase_items` (niveau organisation) ; pas de table de catégories obligatoire : le nom reste celui porté par les produits, le réglage ne fait que l'habiller. Renommer met à jour `purchase_items.family` dans une transaction. Image réduite dans le navigateur (pas de `sharp` sur le serveur) puis contrôlée côté serveur (type, poids, dimensions lues dans l'en-tête), stockée en `bytea` dans la ligne (≤ 200 Ko).
 - Écarté : réglage par établissement (les produits et leurs familles sont communs à tout le compte) ; image dans la médiathèque (droits de lecture liés au marketing et aux fiches).
+
+
+## ADR-2FA-ADMIN — Code à 6 chiffres obligatoire pour le seul compte administrateur de la plateforme (v0.381, 12/12/2026)
+- Contexte : DEC-2FA-OFF (04/12/2026) a retiré la double authentification partout. Le 12/12/2026, Jonas demande un code à 6 chiffres à chaque connexion du compte ADMIN ALTAIR, qui voit et contrôle tous les clients.
+- Options présentées : SMS (OVH, 100 SMS = 7,20 € TTC, service à créer), application d'authentification (gratuite), code par e-mail (gratuit, moins sûr). Choix de Jonas : application.
+- Décision : réutiliser le TOTP local existant (`src/lib/auth/totp.ts`, RFC 6238, secret chiffré AES-256-GCM, anti-rejeu, 10 codes de secours) pour les comptes `platform_admin`, indépendamment de `ALTAIR_MFA`. Aucun numéro de téléphone stocké, aucun prestataire externe.
+- Conséquences : pertes de téléphone couvertes par les codes de secours ; un ancien secret est remis à zéro par la migration 0199. Les membres des pôles (HACCP, RH, Achats, Marketing) et les clients ne sont pas concernés.
+
