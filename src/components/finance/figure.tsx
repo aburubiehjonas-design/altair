@@ -56,7 +56,7 @@ function Compare({ label, figure, previous, lowerIsBetter }: { label: string; fi
  * `previous` : même période un an avant (N-1) ; `previous2` : deux ans avant (N-2, FIN-COMPARE-002) ;
  * `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert).
  */
-export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1" }: { figure: Figure; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string }) {
+export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2" }: { figure: Figure; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
   const negative = figure.value?.startsWith("-");
   return (
     <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
@@ -71,7 +71,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
           {previous && <Compare label={previousLabel} figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} />}
-          {previous2 && <Compare label="N-2" figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} />}
+          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} />}
         </div>
       )}
       {figure.warnings.length > 0 && figure.warnings[0] && (

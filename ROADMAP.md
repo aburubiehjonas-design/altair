@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.
 **13/12/2026 (v0.405)** : Ma charte (logo, couleurs prises du logo, polices) appliquée aux affiches, aux formats réseaux et Google, à Ma carte ; un visuel en 7 formats ; retouche photo naturelle automatique.
 
 **13/12/2026 (v0.404)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
