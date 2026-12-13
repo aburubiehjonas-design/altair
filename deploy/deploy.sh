@@ -63,11 +63,15 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
 fi
 unset CANVA_ID CANVA_SECRET
 
+# Contrôle d'une valeur base64 longue SANS expression régulière à répétition bornée : `[[ =~ ^[…]{100,12000}$ ]]` a bloqué
+# le bash du serveur et saturé le VPS aux déploiements du 13/12/2026 (19 h 09 et 19 h 50 UTC, K-482, ADR-283).
+# Longueur comptée par bash, caractères vérifiés par `tr` (temps linéaire).
+b64_ok() { local v=$1; [ "${#v}" -ge "$2" ] && [ "${#v}" -le "$3" ] && [ -z "$(printf '%s' "$v" | tr -d 'A-Za-z0-9+/=')" ]; }
 # Notifications des applications des stores (v0.414, APP-003) : Firebase (Android) et APNs (iPhone), même règle.
-if [[ "$FCM_SA" =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]; then
+if b64_ok "$FCM_SA" 100 12000; then
   set_var ALTAIR_FCM_SERVICE_ACCOUNT "$FCM_SA"; echo "Notifications Android (Firebase) : clé à jour dans .env"
 elif [ -n "$FCM_SA" ]; then echo "Notifications Android : clé ignorée (forme inattendue)" >&2; fi
-if [[ "$APNS_P8" =~ ^[A-Za-z0-9+/=]{100,2000}$ ]] && [[ "$APNS_KID" =~ ^[A-Z0-9]{10}$ ]] && [[ "$APNS_TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
+if b64_ok "$APNS_P8" 100 2000 && [[ "$APNS_KID" =~ ^[A-Z0-9]{10}$ ]] && [[ "$APNS_TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
   set_var ALTAIR_APNS_KEY_P8 "$APNS_P8"; set_var ALTAIR_APNS_KEY_ID "$APNS_KID"; set_var ALTAIR_APNS_TEAM_ID "$APNS_TEAM"; echo "Notifications iPhone (APNs) : clé à jour dans .env"
 elif [ -n "$APNS_P8$APNS_KID" ]; then echo "Notifications iPhone : clé ignorée (forme inattendue)" >&2; fi
 unset FCM_SA APNS_P8 APNS_KID APNS_TEAM
