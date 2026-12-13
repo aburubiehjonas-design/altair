@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.406.0",
+    date: "2026-12-13",
+    title: "Prêt pour 18 restaurants",
+    highlights: [
+      { text: "Le site tient le plein service de 18 restaurants en même temps (test de charge)." },
+      { text: "Le planning s'affiche plus vite, même en plein rush." },
+      { text: "Les photos d'étiquettes HACCP sont 3 fois plus légères, toujours lisibles." },
+      { text: "Sauvegardes mieux rangées : le serveur ne se remplit plus." },
+    ],
+  },
+  {
     version: "0.386.0",
     date: "2026-12-13",
     title: "RH : la masse salariale",

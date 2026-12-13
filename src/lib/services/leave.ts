@@ -16,7 +16,8 @@ import { myEmployee } from "./employee-space";
 
 export class LeaveError extends Error {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const todayParis = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+const todayParis = (now = new Date()) => PARIS_DAY.format(now);
 
 export interface LeaveSettings { cpUnit: LeaveUnit; overtimeAsRest: boolean }
 export const DEFAULT_LEAVE_SETTINGS: LeaveSettings = { cpUnit: "ouvrables", overtimeAsRest: false };

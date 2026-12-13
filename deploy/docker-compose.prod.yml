@@ -101,6 +101,9 @@ services:
       CANVA_CLIENT_ID: ${CANVA_CLIENT_ID:-}
       CANVA_CLIENT_SECRET: ${CANVA_CLIENT_SECRET:-}
       ALTAIR_ENV: production
+      # Copies du serveur (scripts/cluster-server.cjs) et mémoire de chacune : 2 × 512 Mo tiennent dans le conteneur de 1,5 Go.
+      ALTAIR_APP_WORKERS: ${ALTAIR_APP_WORKERS:-2}
+      ALTAIR_APP_WORKER_HEAP_MB: ${ALTAIR_APP_WORKER_HEAP_MB:-512}
     depends_on:
       db: { condition: service_healthy }
     networks: [internal]

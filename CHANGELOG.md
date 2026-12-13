@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.406.0] — 13/12/2026 — Tenir 18 restaurants (test de charge)
+
+### Modifié (Jonas, 13/12/2026 : « esque ALTAIR peut supporter 18 restaurants », carte « Oui, les 4 correctifs »)
+- Test de charge local (18 restaurants fictifs × 20 salariés, outils `loadtest/`, jamais en production) : vitesse correcte en plein service, cœur unique de l'application saturé en rush ×2, disque menacé par les sauvegardes et les photos d'étiquettes.
+- `deploy/backup.sh` : conservation des 3 dernières sauvegardes d'avant mise en ligne (au lieu de 14 jours), quotidiennes 7 jours (au lieu de 14), manuelles 14 jours. Mesure du 13/12 : 22 Go de sauvegardes pour une base de 0,5 Go.
+- Application sur 2 copies du serveur (`scripts/cluster-server.cjs`, copié en `cluster.cjs` dans l'image, `ALTAIR_APP_WORKERS` défaut 2, `ALTAIR_APP_WORKER_HEAP_MB` défaut 512) ; conteneur 2 vCPU / 1,5 Go (`docker-compose.shared.yml`, `deploy.sh` met à jour les anciennes valeurs 1g / 1.0 de `.env`), dans le plafond de 3 vCPU / 6 Go d'ALTAIR. Planificateur : verrou PostgreSQL inchangé, état de la passe relayé entre copies (`receiveSchedulerTick`) pour la console. ADR-271.
+- Photos d'étiquettes HACCP (traçabilité, rafale) réduites à 1 200 px, qualité 70 % (`LABEL_PHOTO`, `shrinkPhoto` accepte des options) : 430 → 133 Ko mesurés.
+- Page Planning : formateurs de date de Paris créés une seule fois (`src/lib/team/clock.ts`, `src/lib/web/scope.ts`, `src/lib/services/leave.ts`).
+- Mesures (rush ×2, 126 appareils) : Planning p95 5,8 s → 0,9 s, pointage 1 s → 0,17 s, 0 erreur. Test `tests/unit/cluster-scheduler.test.ts`. Pas de migration.
+
 ## [0.386.0] — 13/12/2026 — RH › Masse salariale
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)

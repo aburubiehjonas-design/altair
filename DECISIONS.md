@@ -2,6 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
+| ADR-271 | 13/12/2026 | 2 copies du serveur Node (module `cluster`) dans le conteneur de l'application, 2 vCPU / 1,5 Go | Un processus = un cœur, saturé en rush avec 18 restaurants ; aucun changement Nginx ni Klencio | Oui |
 | ADR-270 | 12/12/2026 | Carte en ligne = images du PDF final rendues côté serveur (JPEG gardé en mémoire jusqu'à la prochaine modification), jeton public sur `menu_cards`, épuisés `{ day, ids }` au jour de Paris oubliés le lendemain sans tâche planifiée | Même rendu que la carte imprimée, aucune ressaisie des plats ; pas de cron ni de remise à zéro manuelle | Oui |
 | ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |
@@ -628,3 +629,8 @@
 - Contexte : Jonas veut des affiches utiles au quotidien, sans superflu ; un restaurant affiche surtout son avis Google, son Wi-Fi, ses allergènes et son logo.
 - Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
 - Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).
+
+## ADR-271 — Deux copies du serveur Node dans le conteneur de l'application (v0.406, 13/12/2026)
+Contexte : test de charge 18 restaurants × 20 salariés : un processus Node n'utilise qu'un cœur, saturé en rush ×2 (Planning 5,8 s).
+Décision : module `cluster` de Node (`cluster.cjs`) qui lance `ALTAIR_APP_WORKERS` copies de `server.js` sur le même port, sans proxy ni changement Nginx. Le planificateur tourne dans chaque copie mais le verrou PostgreSQL (TEC-010) n'en laisse passer qu'une ; files d'e-mails et de push déjà protégées par `SKIP LOCKED`. L'état de la dernière passe est relayé par le processus parent. Secrets de signature dérivés de `ALTAIR_ENCRYPTION_KEY`, identiques dans chaque copie.
+Conséquences : conteneur 2 vCPU / 1,5 Go ; `ALTAIR_APP_WORKERS=1` rétablit l'ancien fonctionnement sans nouvelle image.

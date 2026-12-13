@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { recordTraceQuickAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
-import { shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
 
 /**
  * Traçabilité en rafale : on photographie les étiquettes à la suite, chacune est enregistrée aussitôt (heure et auteur
@@ -21,7 +21,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
       const fd = new FormData();
       fd.set("establishmentId", establishmentId);
       fd.set("usage", usage);
-      fd.set("photo", await shrink(f), "etiquette.jpg");
+      fd.set("photo", await shrink(f, LABEL_PHOTO), "etiquette.jpg");
       const r = await recordTraceQuickAction(fd);
       if (r.status === "success") setSaved((n) => n + 1);
       else { setError(r.message); break; }

@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, shrinkPhoto } from "@/lib/web/shrink-photo";
 
 /** Photos par envoi : réduites à ~300 Ko chacune, elles tiennent dans la limite d'envoi du serveur (5 Mo). Ajouter ensuite pour aller au-delà. */
 export const MAX_PER_SEND = 8;
@@ -13,7 +13,7 @@ export function usePhotoPicker() {
   const [photos, setPhotos] = useState<Shot[]>([]);
   const add = useCallback(async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/") || !f.type);
-    const shots = await Promise.all(list.map(async (f) => { const blob = await shrinkPhoto(f); return { blob, url: URL.createObjectURL(blob) }; }));
+    const shots = await Promise.all(list.map(async (f) => { const blob = await shrinkPhoto(f, LABEL_PHOTO); return { blob, url: URL.createObjectURL(blob) }; }));
     setPhotos((p) => [...p, ...shots].slice(0, MAX_PER_SEND));
   }, []);
   const remove = useCallback((i: number) => setPhotos((p) => { URL.revokeObjectURL(p[i]!.url); return p.filter((_, k) => k !== i); }), []);
@@ -68,7 +68,7 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
     setBusy(true);
     const fd = new FormData();
     fd.set("id", id);
-    for (const [i, f] of list.entries()) fd.append("photo", await shrinkPhoto(f), `etiquette-${i + 1}.jpg`);
+    for (const [i, f] of list.entries()) fd.append("photo", await shrinkPhoto(f, LABEL_PHOTO), `etiquette-${i + 1}.jpg`);
     setBusy(false);
     startTransition(() => add(fd));
   };
