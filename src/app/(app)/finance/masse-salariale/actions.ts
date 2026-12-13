@@ -43,6 +43,7 @@ export async function createPayrollBonusAction(_p: FormState, f: FormData): Prom
   try {
     await createPayrollBonus(s.ctx, { establishmentId: str(f, "establishmentId"), employeeId: str(f, "employeeId"), date: str(f, "date"), label: str(f, "label"), amountGross: str(f, "amountGross") });
     revalidatePath("/finance/masse-salariale");
+    revalidatePath("/rh/masse-salariale");
     return { status: "success", message: "Prime ajoutée." };
   } catch (e) { return fail(e); }
 }
@@ -53,6 +54,7 @@ export async function deletePayrollBonusAction(_p: FormState, f: FormData): Prom
   try {
     await deletePayrollBonus(s.ctx, { id: str(f, "id"), reason: str(f, "reason") });
     revalidatePath("/finance/masse-salariale");
+    revalidatePath("/rh/masse-salariale");
     return { status: "success", message: "Prime supprimée." };
   } catch (e) { return fail(e); }
 }
