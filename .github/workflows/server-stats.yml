@@ -23,13 +23,14 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
           set +e
-          T="timeout 15"
-          echo "== Heure / charge"; date -u; cat /proc/loadavg
-          echo "== Pression (cpu, io, mémoire)"; for k in cpu io memory; do echo "$k: $(head -1 /proc/pressure/$k 2>/dev/null)"; done
-          echo "== vmstat"; timeout 8 vmstat 1 4
-          echo "== Top (CPU)"; timeout 15 top -bn1 -w 200 -o %CPU 2>&1 | sed -n 1,25p || echo "top ne répond pas"
-          echo "== Processus bloqués (état D)"; for d in /proc/[0-9]*; do st=$(timeout 1 awk '{print $3}' $d/stat 2>/dev/null); [ "$st" = D ] && echo "$(basename $d) $(timeout 1 cat $d/comm 2>/dev/null)"; done | head -20
-          echo "== Nginx"; systemctl is-active nginx; curl -s -m 8 -o /dev/null -w "local nginx altair.paris %{http_code}\n" --resolve altair.paris:443:127.0.0.1 https://altair.paris/api/health || echo "nginx: pas de réponse"
-          echo "== App locale"; P=$(grep '^ALTAIR_PORT=' /opt/altair/.env | cut -d= -f2-); curl -s -m 8 -o /dev/null -w "app %{http_code}\n" "http://127.0.0.1:${P:-3100}/api/health" || echo "app: pas de réponse"
-          echo "== Conteneurs"; $T docker ps -a --filter label=com.docker.compose.project=altair --format '{{.Names}} | {{.Status}}' || echo "docker ps ne répond pas"
+          T="timeout 20"
+          echo "== Heure / démarrage / charge"; date -u; uptime -s; cat /proc/loadavg
+          echo "== Mémoire"; free -m | sed -n 1,2p
+          echo "== Top (CPU)"; timeout 15 top -bn1 -w 200 -o %CPU 2>&1 | sed -n 7,20p
+          echo "== Conteneurs"; $T docker ps -a --filter label=com.docker.compose.project=altair --format '{{.Names}} | {{.Status}} | {{.Image}}'
+          echo "== Image en ligne"; grep '^ALTAIR_IMAGE=' /opt/altair/.env | sed 's/.*://'
+          echo "== Santé locale"; P=$(grep '^ALTAIR_PORT=' /opt/altair/.env | cut -d= -f2-); curl -s -m 8 -o /dev/null -w "app %{http_code} %{time_total}s\n" "http://127.0.0.1:${P:-3100}/api/health"
+          echo "== Démarrage précédent : fin du journal noyau (OOM, blocages)"; timeout 20 journalctl -k -b -1 --no-pager 2>&1 | grep -i -E "oom|killed|hung|blocked for more|soft lockup|out of memory" | tail -15
+          echo "== Démarrage précédent : dernières lignes système"; timeout 20 journalctl -b -1 --no-pager -n 25 2>&1 | cut -c1-220
+          echo "== Journal application (après redémarrage)"; $T docker logs --tail 15 altair-app-1 2>&1 | cut -c1-200
           SH
