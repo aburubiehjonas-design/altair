@@ -4,6 +4,7 @@
 
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 
+- [x] Achats, lot 1 : tableau de bord des achats pour le patron (semaine contre semaine d'avant, mois contre N-1, fournisseurs, familles, 10 produits qui coûtent le plus, 12 mois, en commande pas reçu), ouvert aux restaurants (v0.407). Lots 2 à 6 (budget et validation, contrôle des commandes, inventaire et ratio matière, hausses de prix, comparaison des établissements) dans d'autres fils.
 - [x] Marketing lot 5 : Ma charte (logo, couleurs prises du logo, polices) sur affiches, modèles, formats réseaux et Google, pastilles dans Ma carte ; « Tous les formats » (story, carré, portrait, Facebook, Google, A4, A6) ; retouche photo naturelle automatique (v0.405). Reste possible : publier directement sur Instagram et Facebook quand l'application Meta sera créée.
 
 - [x] Marketing lot 1, Cartes de l'année : dates des cartes (raccourcis Été/Hiver/Saint-Valentin…), carte du jour automatique sur un QR permanent, « Sur Google » (menu de la fiche), prix par rubrique et historique des prix (v0.404). Reste : vérifier le premier envoi réel du menu à Google (K-449).

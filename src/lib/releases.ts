@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.407.0",
+    date: "2026-12-13",
+    title: "Achats : le tableau de bord de vos dépenses",
+    highlights: [
+      { text: "Nouveau Tableau de bord dans Achats : ce que vous avez reçu de vos fournisseurs cette semaine et ce mois, comparé à la semaine d'avant et à l'an dernier, plus le cumul depuis le 1er janvier.", href: "/achats/tableau-de-bord" },
+      { text: "Où va l'argent ce mois-ci : par fournisseur, par famille de produits, et les 10 produits qui coûtent le plus, chacun comparé au même mois l'an dernier." },
+      { text: "Douze mois d'achats en un coup d'œil, et le montant des commandes envoyées pas encore livrées." },
+      { text: "Les chiffres viennent des réceptions validées dans ALTAIR (quantités et prix réellement livrés). Sans réception, rien n'est inventé : « Donnée manquante »." },
+    ],
+  },
+  {
     version: "0.406.0",
     date: "2026-12-13",
     title: "Prêt pour 18 restaurants",
