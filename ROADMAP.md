@@ -194,3 +194,6 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
+
+## Audit 360° v0.410, points HACCP (v0.411)
+- ✓ HACCP-001 à 004 : accueil téléphone minimal, « Pour démarrer » sur compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » (une personne formée suffit). Reste : essai sur un vrai téléphone (K-453).

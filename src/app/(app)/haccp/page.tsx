@@ -24,6 +24,10 @@ import { personnelBoard } from "@/lib/services/haccp-personnel";
 import { personnelHint } from "@/lib/haccp/personnel";
 import { RecallBanner } from "./recall-banner";
 import { openRecallAlerts } from "@/lib/services/product-recalls";
+import { haccpStarterFacts } from "@/lib/services/haccp-starter";
+import { starterNeeded } from "@/lib/haccp/starter";
+import { StarterCard } from "./starter-card";
+import { MoreLinks } from "./more-links";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -47,6 +51,9 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
     // Personnel (v0.387) : au moins une personne formée, règles d'hygiène signées.
     cur ? personnelBoard(s.ctx, cur.establishmentId).then((b) => b.status) : null,
   ]);
+  // Compte neuf (HACCP-002) : la liste « Pour démarrer » remplace « Tout est à jour » tant que l'essentiel manque.
+  const starter = cur ? await haccpStarterFacts(s.ctx, cur.establishmentId) : null;
+  const showStarter = starter ? starterNeeded(starter) : false;
   const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
   const rt = cur ? routines.get(cur.establishmentId)! : null;
@@ -56,16 +63,17 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="HACCP du jour"
-        description="Vert : fait. Orange : commencé. Rouge : à faire. Touchez un module pour faire les relevés, sur ordinateur, tablette ou téléphone. Chaque enregistrement est horodaté, signé et ne peut pas être modifié."
+        description={<span className="hidden sm:inline">Vert : fait. Orange : commencé. Rouge : à faire. Chaque enregistrement est horodaté, signé et ne peut pas être modifié.</span>}
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={scope.selection} />} />
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           <RecallBanner alerts={recalls} query={q} />
-          {now && <NowCard now={now} establishmentId={cur.establishmentId} canRecord={canRecord} />}
-          <DayBanner counter={dayCounter!} establishment={cur.name} />
+          {/* Téléphone (HACCP-001) : la tâche du moment, les modules, et le reste replié. */}
+          {showStarter ? <StarterCard facts={starter!} query={q} canManage={canManage} />
+            : now && <NowCard now={now} establishmentId={cur.establishmentId} canRecord={canRecord} />}
+          {!showStarter && <div className="hidden sm:block"><DayBanner counter={dayCounter!} establishment={cur.name} /></div>}
           <ModuleTiles grid={grid!} query={q} />
-          <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-            {[
+          <MoreLinks label="Autres contrôles" items={[
               { href: `/haccp/refroidissement${q}`, title: "Refroidissement rapide", hint: tr!.cooling.late ? `${tr!.cooling.late} hors délai` : tr!.cooling.inProgress ? `${tr!.cooling.inProgress} en cours` : "Courbe mesurée, 63 → 10 °C", icon: Snowflake, alert: tr!.cooling.late > 0 },
               ...(canRecord ? [{ href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Produit, vérifier, imprimer", icon: Tag, alert: false }] : []),
               ...(canRecord ? [{ href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false }] : []),
@@ -79,13 +87,10 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
               { href: `/haccp/historique${q}`, title: "Historique", hint: "Recherche et export Excel", icon: History, alert: false },
               ...(canManage ? [{ href: `/haccp/appareils${q}`, title: "Tablettes et téléphones", hint: "Accès HACCP avec un code", icon: TabletSmartphone, alert: false }] : []),
-            ].map((l) => (
-              <Link key={l.href} href={l.href} className={`flex items-center gap-3 rounded-xl border px-3 py-3 shadow-xs touch-manipulation hover:bg-surface-2 ${l.alert ? "border-danger/40 bg-danger/[0.06]" : "border-border bg-surface"}`}>
-                <l.icon className={`h-5 w-5 shrink-0 ${l.alert ? "text-danger" : "text-accent"}`} aria-hidden />
-                <span className="min-w-0"><span className="block text-sm font-semibold">{l.title}</span><span className={`block truncate text-xs ${l.alert ? "font-semibold text-danger" : "text-muted"}`}>{l.hint}</span></span>
-              </Link>
-            ))}
-          </nav>
+              { href: `/haccp/visite-blanche${q}`, title: "Visite blanche", hint: "Prêt pour un contrôle ?", icon: ShieldCheck, alert: false },
+              { href: `/haccp/dossier${q}`, title: "Dossier PDF", hint: "À montrer au contrôleur", icon: FileDown, alert: false },
+              { href: "/haccp/registres", title: "Registres et réglages", hint: "Tout le HACCP", icon: ShieldAlert, alert: false },
+            ]} />
           {opened.length > 0 && (
             <Card id="entames">
               <CardTitle hint="D'après les étiquettes d'ouverture et de production prises en photo : à jeter s'ils sont encore en cuisine.">{`Entamés et préparations à DLC (${opened.length})`}</CardTitle>
@@ -101,7 +106,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
             </Card>
           )}
           {service && service.cleaning.length > 0 && (
-            <Card>
+            <Card className="hidden sm:block">
               <CardTitle hint={service.people.length ? `D'après le planning : ${service.people.map((p) => p.name).join(", ")}` : "Personne au planning aujourd'hui : postes à faire par l'équipe"}>
                 {service.mine.length ? `Mes postes de nettoyage aujourd'hui (${service.mine.length})` : `Nettoyage du jour réparti (${service.cleaning.length})`}
               </CardTitle>
@@ -116,7 +121,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               {canRecord && <Link href={`/haccp/nettoyage${q}`} className="mt-3 inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Cocher les postes faits</Link>}
             </Card>
           )}
-          {cur.today.equipment === 0 ? (
+          <div className="hidden space-y-6 sm:block">
+          {showStarter ? null : cur.today.equipment === 0 ? (
             <EmptyState title="Aucun équipement à relever" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter vos frigos et congélateurs</Link> : undefined}>
               Ajoutez d&apos;abord les frigos, chambres froides et congélateurs de {cur.name} avec leur plage de température.
             </EmptyState>
@@ -125,6 +131,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
           ) : (
             <Alert tone="success" title="Tous les relevés de température du jour sont faits." />
           )}
+          </div>
           {tr!.cooling.inProgress > 0 && (
             <Alert tone={tr!.cooling.late ? "danger" : "warning"} title={`${tr!.cooling.inProgress} refroidissement(s) en cours${tr!.cooling.late ? `, dont ${tr!.cooling.late} au-delà du délai` : ""}`}>
               <Link href={`/haccp/refroidissement${q}`} className="underline underline-offset-2">Ajouter une mesure ou terminer</Link>
@@ -136,11 +143,11 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
             </Alert>
           )}
           {nc > 0 && (
-            <Alert tone="danger" title={`${nc} non-conformité(s) sur les 7 derniers jours`}>
+            <div className="hidden sm:block"><Alert tone="danger" title={`${nc} non-conformité(s) sur les 7 derniers jours`}>
               <Link href={`/haccp/temperatures${q}&nc=1`} className="underline underline-offset-2">Voir les relevés hors plage</Link> · <Link href={`/haccp/receptions${q}`} className="underline underline-offset-2">Voir les réceptions</Link> · <Link href={`/haccp/checklists${q}`} className="underline underline-offset-2">Listes de contrôle</Link> · <Link href={`/haccp/huiles${q}`} className="underline underline-offset-2">Huiles</Link> · <Link href={`/haccp/temperatures-produit${q}`} className="underline underline-offset-2">Températures produit</Link>
-            </Alert>
+            </Alert></div>
           )}
-          <Card>
+          <Card className="hidden sm:block">
             <CardTitle hint="Vert : dernier enregistrement de moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">État des enregistrements</CardTitle>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="État des enregistrements HACCP (défilement horizontal)">
               <table className={tableClass}>
@@ -160,7 +167,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
           </Card>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden flex-wrap gap-2 sm:flex">
             <Link href={`/haccp/visite-blanche${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ShieldCheck className="h-4 w-4" aria-hidden />Visite blanche : suis-je prêt pour un contrôle ?</Link>
             <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
           </div>

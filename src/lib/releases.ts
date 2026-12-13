@@ -32,6 +32,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "HACCP : plus simple sur téléphone",
+    highlights: [
+      { text: "Sur téléphone, l'accueil HACCP montre la tâche du moment et les modules. Le reste est sous « Autres contrôles ».", href: "/haccp" },
+      { text: "Nouveau compte : une liste « Pour démarrer » en 5 étapes, cochées toutes seules.", href: "/haccp" },
+      { text: "Formation hygiène : « Obligation remplie » dès qu'une personne est formée.", href: "/haccp/personnel" },
+    ],
+    fixes: ["Traçabilité : boutons plus grands sur téléphone."],
+  },
+  {
     version: "0.410.0",
     date: "2026-12-13",
     title: "HACCP : photos d'étiquettes gardées 6 mois",

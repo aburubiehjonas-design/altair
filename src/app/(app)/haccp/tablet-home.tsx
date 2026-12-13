@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { BellRing, ClipboardList, Flame, PenLine, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { haccpNow } from "@/lib/services/haccp-now";
@@ -12,6 +11,10 @@ import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
 import { RecallBanner } from "./recall-banner";
+import { MoreLinks } from "./more-links";
+import { StarterCard } from "./starter-card";
+import { haccpStarterFacts } from "@/lib/services/haccp-starter";
+import { starterNeeded } from "@/lib/haccp/starter";
 
 /**
  * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
@@ -19,7 +22,8 @@ import { RecallBanner } from "./recall-banner";
  * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr, recalls, staff, now, th] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId), thermometersDue(ctx, establishmentId)]);
+  const [grid, ca, tr, recalls, staff, now, th, starter] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId), thermometersDue(ctx, establishmentId), haccpStarterFacts(ctx, establishmentId)]);
+  const showStarter = starterNeeded(starter);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -37,18 +41,13 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   return (
     <div className="space-y-5" data-tablet-home>
       <RecallBanner alerts={recalls} query={q} large />
-      <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
-      <DayBanner counter={c.today} establishment={establishmentName} />
+      {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
+      {showStarter ? <StarterCard facts={starter} query={q} canManage={hasPermission(ctx, "haccp.manage")} />
+        : <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />}
+      {!showStarter && <div className="hidden sm:block"><DayBanner counter={c.today} establishment={establishmentName} /></div>}
       <ModuleTiles grid={grid} query={q} large />
-      <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {more.map((t) => (
-          <Link key={t.href} href={t.href} className={cn("flex items-center gap-3 rounded-2xl border px-4 py-3 shadow-xs touch-manipulation hover:bg-surface-2", t.alert ? "border-danger/40 bg-danger/[0.06]" : "border-border bg-surface")}>
-            <t.icon className={cn("h-6 w-6 shrink-0", t.alert ? "text-danger" : "text-accent")} aria-hidden />
-            <span className="min-w-0"><span className="block text-sm font-semibold">{t.title}</span><span className={cn("block truncate text-xs", t.alert ? "font-semibold text-danger" : "text-muted")}>{t.hint}</span></span>
-          </Link>
-        ))}
-      </section>
-      <section aria-label="Tâches">
+      <MoreLinks items={more} large />
+      <section aria-label="Tâches" className="hidden sm:block">
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardList className="h-4 w-4" aria-hidden />Tâches faites</div>
         <div className="grid grid-cols-3 gap-3">
           <Counter label="Aujourd'hui" c={c.today} />

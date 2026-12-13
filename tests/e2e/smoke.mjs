@@ -1488,8 +1488,14 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await shot(p, "41-haccp-reception-mobile");
   await p.goto(BASE + "/haccp/laboratoire");
   await p.getByText("Noter un passage").first().waitFor();
+  // HACCP-001 (audit v0.410) : sur téléphone, l'accueil HACCP tient en un écran (tâche du moment, modules, le reste replié).
   await p.goto(BASE + "/haccp");
-  await p.getByText("État des enregistrements").waitFor();
+  await p.locator("[data-module-tile]").first().waitFor();
+  assert.equal(await p.getByText("État des enregistrements").isVisible(), false, "accueil HACCP téléphone : tableau détaillé réservé à l'ordinateur");
+  assert.equal(await p.locator("nav[aria-label='Sections HACCP']").isVisible(), false, "accueil HACCP téléphone : pas d'onglets en haut");
+  await p.locator("[data-more-phone] summary").waitFor();
+  const words = await p.evaluate(() => document.querySelector("main").innerText.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length);
+  assert.ok(words <= 150, `accueil HACCP téléphone : ${words} mots (150 au plus)`);
   await ctx.close();
 });
 

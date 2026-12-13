@@ -37,7 +37,7 @@ export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerStat
           <li key={p.url} className="relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
-            <button type="button" onClick={() => picker.remove(i)} aria-label={`Retirer la photo ${i + 1}`} className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs">×</button>
+            <button type="button" onClick={() => picker.remove(i)} aria-label={`Retirer la photo ${i + 1}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
           </li>
         ))}</ul>
       )}
@@ -85,7 +85,7 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
             {canEdit && (
               <form action={remove} onSubmit={(e) => { if (!confirm("Retirer cette photo ? Elle ne s'affichera plus mais reste gardée dans l'historique HACCP.")) e.preventDefault(); }}>
                 <input type="hidden" name="photoId" value={p} />
-                <button type="submit" disabled={removing} aria-label={`Retirer la photo ${i + 1} de ${label}`} className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50">×</button>
+                <button type="submit" disabled={removing} aria-label={`Retirer la photo ${i + 1} de ${label}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50"><span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs" aria-hidden>×</span></button>
               </form>
             )}
           </li>
