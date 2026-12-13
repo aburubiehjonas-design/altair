@@ -1,11 +1,20 @@
 # Journal des modifications
 
-## [0.421.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
+## [0.422.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
 
 ### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
 - Fenêtre rapide d'un shift (`ShiftPopover`, `src/app/(app)/planning/grid.tsx`) : bouton « ✓ Valider le shift » entre Enregistrer et Supprimer, affiché seulement pour un shift affecté, du jour ou passé, pas encore validé (mêmes conditions que « Plus d'options »).
 - Action `quickValidateShift` (`src/app/(app)/planning/actions.ts`) : si les horaires, la pause, le nom ou les repas ont été changés dans la fenêtre, ils sont d'abord enregistrés (`updateShift`), puis le shift est validé par le même service que « Plus d'options » (`validateShift` : `team.manage`, journal `shift.validate`), heures réelles = horaires du shift, repas de la fenêtre. Pour corriger des heures réelles différentes du prévu ou « N'est pas venu(e) », « Plus d'options » reste là. Aucune migration.
 - Parcours e2e : validation du shift du 24/11 depuis la petite fenêtre.
+
+## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
+
+### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)
+- Panne 20 h 09-20 h 39 puis 20 h 50 : chaque déploiement se figeait dans `deploy.sh` au contrôle de la clé Firebase (`[[ =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]`, première clé réelle), saturant le VPS ; deux redémarrages depuis OVH (K-482). Contrôle remplacé par `b64_ok` (longueur bash + `tr`, linéaire) pour Firebase et APNs.
+- `deploy/watchdog.sh` (ADR-283) : chaque minute, relance l'application après 3 échecs de `/api/health`, puis la base si besoin ;
+  au plus 3 relances par heure, rien pendant un déploiement. Posé dans la crontab altair par `deploy.sh`, copié par la CI.
+- Mémoire du conteneur application 1,5 → 2 Go (`ALTAIR_APP_MEM`, plafond ALTAIR de 6 Go inchangé).
+- Sonde `surveillance.yml` : minutes décalées (`7-59/10`), aucune exécution automatique n'avait eu lieu avec `*/10`.
 
 ## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
 

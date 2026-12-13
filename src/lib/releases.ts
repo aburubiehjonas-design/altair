@@ -17,11 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.421.0",
+    version: "0.422.0",
     date: "2026-12-13",
     title: "Planning : valider un shift en un clic",
     highlights: [
       { text: "Grille de la semaine : dans la petite fenêtre d'un shift, un bouton vert « Valider le shift » à côté d'Enregistrer. Plus besoin de passer par « Plus d'options » : le shift est validé avec ses horaires (et les repas cochés), la coche verte apparaît.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.421.0",
+    date: "2026-12-13",
+    title: "Site plus robuste : relance automatique en cas de blocage",
+    highlights: [
+      { text: "Correction de la mise en ligne qui avait bloqué le serveur le 13 décembre au soir (contrôle de la clé des notifications des applis)." },
+      { text: "Si ALTAIR se bloque malgré tout, le serveur le relance tout seul en 3 à 5 minutes, sans redémarrage depuis OVH." },
+      { text: "L'application dispose de plus de mémoire, et le contrôle du site toutes les 10 minutes tourne maintenant tout seul." },
     ],
   },
   {
