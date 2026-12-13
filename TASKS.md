@@ -147,6 +147,11 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.390 « RH : Fin de mois pour la comptable »)
+- [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
+- [ ] Ouvrir la Fin de mois au rôle Comptable (aujourd'hui : droit pointeuse `clock.manage` nécessaire, que le rôle Comptable n'a pas).
+- [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
+
 ## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
 - [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
 

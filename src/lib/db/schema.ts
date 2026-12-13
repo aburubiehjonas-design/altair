@@ -5045,6 +5045,32 @@ export const payrollDeductions = pgTable("payroll_deductions", {
 ]);
 
 /**
+ * Fin de mois envoyée à la comptable (v0.390) : photo des variables de paie d'un établissement pour un mois, à la date
+ * de l'envoi. Chaque nouvel envoi du même mois crée une version de plus (jamais modifiée ni supprimée) ; les corrections
+ * faites ensuite dans le planning se lisent par comparaison avec la dernière version. Rien n'est verrouillé.
+ */
+export const payrollMonthClosings = pgTable("payroll_month_closings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** AAAA-MM */
+  month: text("month").notNull(),
+  version: integer("version").notNull(),
+  /** Lignes de variables (`VariableRow[]` de src/lib/team/month-close.ts), montants compris. */
+  snapshot: jsonb("snapshot").$type<{ employeeId: string; name: string; team: string; values: Record<string, string> }[]>().notNull(),
+  /** Points du contrôle avant envoi encore ouverts au moment de l'envoi (titres). */
+  openChecks: jsonb("open_checks").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  note: text("note"),
+  sentBy: uuid("sent_by").notNull().references(() => users.id),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("payroll_month_closings_uq").on(t.establishmentId, t.month, t.version),
+  index("payroll_month_closings_org_idx").on(t.organizationId, t.establishmentId, t.month),
+  check("payroll_month_closings_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check("payroll_month_closings_version_ck", sql`${t.version} >= 1`),
+]);
+
+/**
  * Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). Une correction ajoute ou
  * retire des minutes au compteur à sa date ; un report retire le solde de l'année `year` au 31/12 et le fait repartir au
  * 1er janvier suivant. Motif obligatoire, journal d'audit.

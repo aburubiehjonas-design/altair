@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.390)** : RH › Fin de mois, variables de paie de chaque salarié pour la comptable, contrôle avant l'envoi, envois gardés en versions et corrections faites ensuite.
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
 **12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.390.0",
+    date: "2026-12-13",
+    title: "RH : la fin de mois pour la comptable, au même endroit",
+    highlights: [
+      { text: "Nouvel onglet RH › Fin de mois : heures, heures sup, repas, absences, entrées et sorties, acomptes, primes, transport et mutuelle de chaque salarié, sur une seule page et en Excel.", href: "/rh/fin-de-mois" },
+      { text: "Un contrôle avant l'envoi montre ce qui manque (heures non confirmées, DPAE, arrêts à joindre, sorties du mois), sans rien bloquer." },
+      { text: "Après l'envoi à la comptable, ALTAIR garde la version envoyée et vous montre toute correction faite ensuite." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

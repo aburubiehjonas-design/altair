@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.390.0] — 13/12/2026 — RH : Fin de mois pour la comptable
+
+### Ajouté (Jonas, 13/12/2026 : « pour le module RH pense comme un comptable, pense comme un RH… », lot A choisi sur la carte avec les 5 autres en parallèle)
+- Onglet RH › Fin de mois (`/rh/fin-de-mois`, droit `clock.manage`) : tout ce que la comptable reçoit pour établir les bulletins, au même endroit. ALTAIR ne fait pas la paie.
+- Contrôle avant l'envoi (`monthChecks`, `src/lib/team/month-close.ts`) : heures comptées d'après le planning seul, pointages hors ligne à valider, heures sans contrat, durée du contrat manquante, demandes d'acompte sans réponse, absences injustifiées, entrée sans DPAE, arrêts de travail à joindre, sorties du mois (documents de fin de contrat). Rouge, orange, bleu ; rien n'empêche l'envoi.
+- Variables de paie par salarié (`services/month-close.ts`) : contrat, entrée / avenant / sortie du mois, heures et majorations HCR (préparation de la paie existante, semaines dont le lundi tombe dans le mois), repas, absences (hors repos), absences injustifiées ; avec `team.sensitive` : acompte, saisie sur salaire, primes du mois, transport pris en charge, mutuelle (adhésion, dispense, « Non renseignée »). Excel `/rh/fin-de-mois/variables` (données du jour ou `version=N` telle qu'envoyée), liens vers le planning du mois (PDF, Excel) et la feuille de présence.
+- Bouton « C'est envoyé à la comptable » (`closeMonth`, `team.sensitive`) : nouvelle table `payroll_month_closings` (une ligne par envoi, version 1, 2…, photo des variables, points rouges ou orange encore ouverts, note), audit `payroll.month.close`. Rien n'est verrouillé : les corrections faites ensuite sont listées (« Envoyé » barré / « Aujourd'hui ») par `diffVariables`, puis un nouvel envoi crée la version suivante.
+- Migration `0201_fin_de_mois` (numéro provisoire, RLS). Tests : `tests/unit/month-close.test.ts`, `tests/integration/month-close.test.ts`.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

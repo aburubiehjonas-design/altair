@@ -1,0 +1,34 @@
+import { routeSession } from "@/lib/auth/session";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { closingSnapshot, monthVariables } from "@/lib/services/month-close";
+import { logGeneratedDownload } from "@/lib/services/file-downloads";
+import { xlsxDoc } from "@/lib/reports/xlsx";
+import { visibleFields, type VariableRow } from "@/lib/team/month-close";
+import { requestIp } from "@/lib/web/request-ip";
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * Variables de paie du mois en Excel (?e=établissement&mois=AAAA-MM), une ligne par salarié : données du jour, ou
+ * version envoyée avec `version=N` (telle que la comptable l'a reçue). Montants seulement avec les données sensibles.
+ */
+export async function GET(req: Request) {
+  const s = await routeSession();
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
+  const q = new URL(req.url).searchParams;
+  const est = q.get("e") ?? "", month = q.get("mois") ?? "", version = q.get("version");
+  if (!/^[0-9a-f-]{36}$/i.test(est) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || (version !== null && !/^\d{1,4}$/.test(version))) return new Response("Paramètres invalides", { status: 400 });
+  let rows: VariableRow[];
+  try {
+    rows = version ? (await closingSnapshot(s.ctx, est, month, Number(version))).snapshot as VariableRow[] : await monthVariables(s.ctx, est, month);
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
+    return new Response("Introuvable", { status: 404 });
+  }
+  const fields = visibleFields(hasPermission(s.ctx, "team.sensitive"));
+  const bytes = xlsxDoc(`Variables ${month}`, ["Salarié", "Équipe", ...fields.map((f) => f.label)], rows.map((r) => [r.name, r.team, ...fields.map((f) => r.values[f.key] ?? "")]));
+  const fileName = `altair-variables-paie-${month}${version ? `-v${version}` : ""}.xlsx`;
+  await logGeneratedDownload(s.ctx, { permission: "clock.manage", source: "data_export", fileName, disposition: "attachment", bytes, ip: requestIp(req) });
+  return new Response(Buffer.from(bytes), { headers: { "Content-Type": XLSX, "Content-Disposition": `attachment; filename="${fileName}"`, "Cache-Control": "no-store" } });
+}
