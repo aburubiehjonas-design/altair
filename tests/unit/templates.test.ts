@@ -121,7 +121,7 @@ describe("modèles du porteur", () => {
     expect(r).toContain("l'application ALTAIR");
     const v = text(warningDoc(em, p, { kind: "vol", rank: 1, date: "2026-11-20", detail: "Une bouteille fictive emportée sans autorisation." }, NOW));
     expect(v).toContain("Une bouteille fictive emportée");
-    expect(v).toContain("licenciement pour faute grave");
+    expect(v).toContain("pouvant aller jusqu'au licenciement, ainsi que");
     const f = text(trialEndDoc(em, p, base, "2026-03-10", NOW));
     expect(f).toContain("d'une durée de 2 mois, devait initialement prendre fin le 31 mars 2026");
     expect(f).toContain("prendra fin le 10 mars 2026 au soir");
@@ -159,5 +159,25 @@ describe("modèles du porteur", () => {
     const extra = text(extraDoc(em, p, x, { team: "Salle" }, NOW));
     expect(extra).toContain("La caisse de retraite complémentaire dont dépendra MARTIN est Caisse retraite fictive, 1 rue Fictive 75000 Paris. L'organisme de prévoyance est Prévoyance fictive.");
     expect(missingFor("contrat", { ...em, pensionFund: null }, p, x).some((m) => m.includes("L1242-12"))).toBe(true);
+  });
+});
+
+describe("rédaction conforme au droit français, HCR (Jonas 13/12/2026)", () => {
+  const bad = [/autorise la Société à collecter/, /cadre public comme privé/, /tâches ménagères/, /pour faute grave\./, /sera de nature à constituer une faute grave/, /demande expressément à bénéficier de cette dispense/, /règlement intérieur de l'établissement/, /adaptée ou prolongée/];
+  it("CDI, extra et avertissements sans clause à risque", () => {
+    const docs = [
+      text(cdiDoc(em, p, base, { team: "Salle" }, NOW)),
+      text(extraDoc(em, p, { ...base, kind: "extra", endDate: "2026-02-01" }, { team: "Salle", vacationHours: "6" }, NOW)),
+      text(warningDoc(em, p, { kind: "retard", date: "2026-02-10", detail: null } as never, NOW)),
+      text(warningDoc(em, p, { kind: "vol", date: "2026-02-10", detail: "fait fictif" } as never, NOW)),
+    ];
+    for (const d of docs) for (const r of bad) expect(d, String(r)).not.toMatch(r);
+    expect(docs[0]).toContain("RGPD, art. 6.1 b et c");
+    expect(docs[1]).toContain("en fait la demande écrite à la Société");
+  });
+  it("caméras : « non » rend la clause sans objet, même dans une trame", async () => {
+    const { legalWording } = await import("@/lib/team/documents");
+    expect(legalWording("Le Salarié est informé que l'établissement est équipé de caméras de vidéo protection.", { videoSurveillance: "non" })).toBe("Sans objet : l'établissement n'est pas équipé de caméras de vidéoprotection.");
+    expect(legalWording("Le Salarié est informé que l'établissement est équipé de caméras de vidéo protection.", { videoSurveillance: null })).toContain("équipé de caméras");
   });
 });

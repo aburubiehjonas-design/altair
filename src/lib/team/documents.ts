@@ -99,6 +99,32 @@ export const isPartTime = (c: Pick<ContractData, "kind" | "weeklyHours">) =>
   !!c.weeklyHours && Number(c.weeklyHours) < 35 && ["cdi", "cdd", "saisonnier"].includes(c.kind);
 
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
+/**
+ * Rédaction conforme (Jonas, 13/12/2026 : « prends ceux légal en France, pas besoin d'avocat, secteur HCR »).
+ * Appliquée aux contrats ALTAIR et aux trames Word de l'avocat, paragraphe par paragraphe, après remplissage :
+ * - données personnelles : fondement = exécution du contrat et obligations légales (RGPD art. 6.1 b et c), pas le consentement
+ *   (le consentement d'un salarié n'est pas libre, lignes directrices CNIL / CEPD 05/2020) ;
+ * - pas de faute « grave » qualifiée d'avance : la qualification revient à l'employeur au cas par cas puis au juge (C. trav. L1331-1, L1332-1 à 3) ;
+ * - dénigrement : seul l'abus de la liberté d'expression est fautif (C. trav. L1121-1, L2281-1) ;
+ * - « toutes tâches ménagères » limité au nettoyage lié au poste et à l'hygiène (modification du contrat sinon, C. civ. 1193) ;
+ * - caméras : clause « sans objet » quand l'établissement répond « non » (C. trav. L1222-4, L1121-1).
+ */
+export function legalWording(text: string, em: Pick<Employer, "videoSurveillance">): string {
+  let t = text;
+  t = t.replace(/En signant le présent contrat, (.+?) autorise la Société à collecter, enregistrer et stocker ces données,? qui ne seront traitées (?:et utilisées )?que dans la mesure (de ce qui est nécessaire|nécessaire)/,
+    (_m, who: string, need: string) => `Ces données concernant ${who} sont traitées sur le fondement de l'exécution du contrat de travail et des obligations légales de la Société (RGPD, art. 6.1 b et c), uniquement dans la mesure ${need}`);
+  t = t.replace(/il est expressément accepté par (.+?) qu'(il|elle) pourra effectuer toutes tâches ménagères qui pourraient lui être confiées/,
+    (_m, who: string) => `${who} pourra effectuer les tâches de nettoyage et de rangement liées à son poste et aux règles d'hygiène de l'établissement`);
+  t = t.replace(/s'engage ainsi à ne pas dénigrer la Société ni aucune société du Groupe, dans un cadre public comme privé\./,
+    "s'engage ainsi, dans le respect de sa liberté d'expression, à ne pas tenir publiquement de propos injurieux, diffamatoires ou excessifs envers la Société ou une société du Groupe.");
+  t = t.replace(/Tout manquement à cette obligation sera de nature à constituer une faute grave pouvant justifier la rupture du contrat de travail\./,
+    "Tout manquement à cette obligation pourra donner lieu à une sanction disciplinaire, dans le respect de la procédure prévue par le Code du travail.");
+  t = t.replace(/pouvant aller jusqu'au licenciement pour faute grave\./, "pouvant aller jusqu'au licenciement.");
+  if (em.videoSurveillance === "non" && /est informée? que l'établissement est (équipé de caméras|placé sous vidéosurveillance)/.test(t))
+    t = "Sans objet : l'établissement n'est pas équipé de caméras de vidéoprotection.";
+  return t;
+}
+
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];
   if (!em.representativeName) m.push("Nom du représentant de l'employeur (Administration › établissement)");

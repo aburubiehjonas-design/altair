@@ -196,7 +196,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
 
 ## Corrections RH de l'audit 360° (v0.417)
-- ✓ Alertes légales du planning, planning sur téléphone, fin de mois comptable, stagiaires au registre, contrats (temps partiel, retraite CDD, caméras), affichage A4. Reste : relecture avocat (`docs/rh-points-avocat.md`).
+- ✓ Alertes légales du planning, planning sur téléphone, fin de mois comptable, stagiaires au registre, contrats (temps partiel, retraite CDD, caméras), affichage A4. Rédaction conforme au droit français (HCR) appliquée aussi aux trames de l'avocat, sans relecture (choix de Jonas) : `docs/rh-conformite-contrats.md`.
 
 ## Audit 360° v0.410, points HACCP (v0.411)
 - ✓ HACCP-001 à 004 : accueil téléphone minimal, « Pour démarrer » sur compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » (une personne formée suffit). Reste : essai sur un vrai téléphone (K-453).

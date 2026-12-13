@@ -25,6 +25,7 @@ export const RELEASES = [
       { text: "Sur téléphone, le planning s'ouvre sur la journée, en cartes simples par équipe.", href: "/planning" },
       { text: "Le comptable voit la fin de mois (lecture seule).", href: "/rh/fin-de-mois" },
       { text: "Contrats : répartition des heures pour un temps partiel, retraite complémentaire dans les CDD, clause caméras retirée si vous n'en avez pas." },
+      { text: "Contrats réécrits conformes au droit français et à la convention HCR (données personnelles, sanctions, mutuelle des extras), y compris les modèles Word." },
       { text: "Registre du personnel : les stagiaires ont leur partie à part, avec tuteur et lieu." },
       { text: "Affichage obligatoire : « Imprimer en A4 » puis « C'est au mur », avec la date de pose.", href: "/rh/affichages" },
     ],
