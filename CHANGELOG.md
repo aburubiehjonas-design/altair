@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.385.0] — 13/12/2026 — HACCP : visite blanche
+## [0.384.0] — 13/12/2026 — HACCP : visite blanche
 
 ### Ajouté (Jonas, 13/12/2026 : lot B des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP »)
 - Grille `src/lib/haccp/visite-blanche.ts` (règles, sans IA ni service payant) : 7 domaines (chaîne du froid, réception, nettoyage, traçabilité et DLC, cuisson/refroidissement/huiles, nuisibles, autocontrôles et actions correctives). Écarts « urgent » (risque client aujourd'hui), « majeur » (relevé par écrit), « mineur », « conseil » (sans effet sur le niveau). Niveau = écart le plus grave, sur les 4 niveaux publics d'Alim'confiance. Registres : < 80 % fait = majeur, < 95 % = mineur, un relevé de trop ne compense pas un oubli.

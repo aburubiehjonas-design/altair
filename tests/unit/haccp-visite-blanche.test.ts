@@ -19,7 +19,7 @@ const perfect = (): VisiteInput => ({
   lab: { contract: true, late: false, nonConform12m: 0 },
 });
 
-describe("visite blanche HACCP (v0.385)", () => {
+describe("visite blanche HACCP (v0.384)", () => {
   it("un établissement qui tient tout est « Très satisfaisant », sans écart", () => {
     const r = visiteBlanche(perfect(), "?e=x");
     expect(r.level).toBe("tres_satisfaisant");

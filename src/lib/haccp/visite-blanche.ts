@@ -1,5 +1,5 @@
 /**
- * Visite blanche HACCP (v0.385) : auto-contrôle comme le ferait un inspecteur de la DDPP, calculé uniquement à partir
+ * Visite blanche HACCP (v0.384) : auto-contrôle comme le ferait un inspecteur de la DDPP, calculé uniquement à partir
  * des enregistrements et du paramétrage HACCP de l'établissement. Aucune IA, aucun service payant.
  *
  * Le niveau reprend les quatre niveaux publics d'Alim'confiance (Très satisfaisant, Satisfaisant, À améliorer,

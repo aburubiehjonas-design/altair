@@ -1,5 +1,5 @@
 /**
- * Visite blanche HACCP (v0.385) : rassemble ce que l'établissement a déjà enregistré (30 derniers jours, aujourd'hui exclu)
+ * Visite blanche HACCP (v0.384) : rassemble ce que l'établissement a déjà enregistré (30 derniers jours, aujourd'hui exclu)
  * et le passe à la grille de `src/lib/haccp/visite-blanche.ts`. Lecture seule : rien n'est enregistré, rien n'est envoyé.
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";

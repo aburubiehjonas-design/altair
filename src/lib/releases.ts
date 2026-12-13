@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.385.0",
+    version: "0.384.0",
     date: "2026-12-13",
     title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
     highlights: [

@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("visite blanche HACCP (v0.385)", () => {
+describe("visite blanche HACCP (v0.384)", () => {
   it("établissement vide : aucun frigo suivi = à corriger d'urgence, avec les boutons vers les pages qui corrigent", async () => {
     const r = await haccpVisiteBlanche(A.ctx, est);
     expect(r.level).toBe("a_corriger_urgence");
