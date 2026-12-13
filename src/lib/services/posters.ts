@@ -15,6 +15,7 @@ import { posterPdf, type PdfPhoto } from "@/lib/affichage/pdf";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { getBrand } from "./studio";
+import { withBrand } from "@/lib/charte/rules";
 import { BackgroundError, backgroundBytesUnchecked, requireBackground } from "./poster-backgrounds";
 import { markMediaUsedUnchecked } from "./media";
 import { establishmentConnection, googleReviewUri } from "./google-connection";
@@ -100,6 +101,8 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
+  // v0.405 : charte du restaurant (couleurs, polices) posée d'office dès qu'elle est enregistrée.
+  if (brand.configured) start.style = withBrand(start.style, brand.kit);
   // v0.378 : logo du restaurant posé d'office s'il existe ; QR code du modèle (avis, allergènes) s'il a une adresse.
   if (await logoBytes(ctx, e.id, dbx)) start.style.logo = true;
   if (t.qr && t.qr !== "wifi" && t.qr !== "lien") {
@@ -253,13 +256,13 @@ export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterE
 
 /* ──────────────── QR code et logo (v0.378) ──────────────── */
 
-/** Logo de l'affiche : celui de la carte d'avis, sinon celui de la charte (même ordre que la carte d'avis). */
+/** Logo de l'affiche : celui de la charte (v0.405 : la charte d'abord), sinon celui de la carte d'avis. */
 async function logoBytes(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<{ data: Buffer; mime: string } | null> {
   const S = schema.reputationSettings, B = schema.studioBrands;
-  const [r] = await dbx.select({ data: S.cardLogo, mime: S.cardLogoMime }).from(S).where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
-  if (r?.data && r.mime) return { data: r.data, mime: r.mime };
   const [b] = await dbx.select({ data: B.logo, mime: B.logoMime }).from(B).where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, ctx.organizationId)));
-  return b?.data && b.mime ? { data: b.data, mime: b.mime } : null;
+  if (b?.data && b.mime) return { data: b.data, mime: b.mime };
+  const [r] = await dbx.select({ data: S.cardLogo, mime: S.cardLogoMime }).from(S).where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
+  return r?.data && r.mime ? { data: r.data, mime: r.mime } : null;
 }
 
 /** Logo du restaurant pour l'aperçu de l'affiche (null : aucun logo enregistré). */

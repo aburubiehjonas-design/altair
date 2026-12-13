@@ -1499,6 +1499,34 @@
       "when": 1797150756679,
       "tag": "0213_budgets_postes",
       "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797153644217,
+      "tag": "0214_calendrier_marketing",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797155417924,
+      "tag": "0215_fin_de_mois",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797157080074,
+      "tag": "0216_cartes_annee",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797159418437,
+      "tag": "0217_charte_polices",
+      "breakpoints": true
     }
   ]
 }

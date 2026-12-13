@@ -5,9 +5,10 @@ import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
-export type RhTab = "surveiller" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
-const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean }[] = [
+export type RhTab = "surveiller" | "fin" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
+const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean; clock?: boolean }[] = [
   { key: "surveiller", href: "/rh", label: "À surveiller" },
+  { key: "fin", href: "/rh/fin-de-mois", label: "Fin de mois", clock: true },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "controle", href: "/rh/controle", label: "Contrôle URSSAF" },
   { key: "affichages", href: "/rh/affichages", label: "Affichage obligatoire" },
@@ -43,7 +44,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
           ))}</div>
         ) : undefined} />
       <nav aria-label="Sections RH" className="mb-6 flex flex-wrap gap-2 print:hidden" data-rh-tabs>
-        {TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx)) && (!t.manage || manage)).map((t) => (
+        {TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx)) && (!t.manage || manage) && (!t.clock || hasPermission(ctx, "clock.manage"))).map((t) => (
           <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
             className={cn("inline-flex h-9 items-center rounded-full border px-4 text-sm font-semibold transition-colors", t.key === active ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2")}>
             {t.label}{t.key === "surveiller" ? badge(watchCount) : t.key === "acomptes" ? badge(pending) : null}

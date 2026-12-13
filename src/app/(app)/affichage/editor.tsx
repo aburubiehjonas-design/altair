@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Download, FileDown, ImagePlus, Save, Sparkles } from "lucide-react";
+import { Download, FileDown, ImagePlus, LayoutGrid, Palette, Save, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { followsBrand, withBrand, type BrandKit } from "@/lib/charte/rules";
+import { retouchePhoto } from "@/lib/web/retouche-photo";
 import Link from "next/link";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import {
@@ -17,7 +20,9 @@ type Photo = { id: string; title: string; url: string };
 export type PosterEditorProps = {
   id: string; establishmentId: string; template: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; format: PosterFormat; orientation: Orientation;
   customSize: CustomSize | null; prompt: string; eventDate: string | null; today: string;
-  photos: Photo[]; brand: PosterColors; canManage: boolean;
+  photos: Photo[]; canManage: boolean;
+  /** v0.405 : charte du restaurant (null : pas encore réglée). */
+  brand: BrandKit | null;
   /** Fonds d'affiche proposés par ALTAIR à cet établissement (tous événements), et celui posé sur l'affiche. */
   backgrounds: BackgroundChoice[]; backgroundId: string | null;
   /** v0.378 : adresses connues pour le QR code, et logo du restaurant (null : aucun logo enregistré). */
@@ -34,12 +39,12 @@ const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[1
 const pill = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3 text-sm lg:h-8 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`;
 const PHOTO_LABEL: Record<PhotoMode, string> = { cadre: "Dans un cadre", fond: "En fond", aucune: "Sans photo" };
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
 
 /** Peint la mise en page (mm) sur un canvas, `k` pixels par millimètre, avec `pad` mm de fond perdu visibles autour. */
-function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null, logoImg: HTMLImageElement | null = null) {
+export function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null, logoImg: HTMLImageElement | null = null) {
   const X = (v: number) => (v + pad) * k;
   for (const op of ops) {
     ctx.save();
@@ -104,6 +109,7 @@ async function reduce(file: File): Promise<Blob> {
 }
 
 export function PosterEditor(p: PosterEditorProps) {
+  const router = useRouter();
   const initial: PosterDoc = { template: p.template, fields: p.fields, style: p.style, format: p.format, orientation: p.orientation, custom: p.customSize, eventDate: p.eventDate };
   const [doc, setDoc] = useState<PosterDoc>(initial);
   /** Affiche « de départ » de la phrase : l'état avant la phrase, avec les retouches faites à la main. */
@@ -320,13 +326,20 @@ export function PosterEditor(p: PosterEditorProps) {
   }
 
   const [uploading, setUploading] = useState(false);
-  /** Photo envoyée telle quelle (nette à l'impression) ; réduite à 4 000 px seulement au-delà de 4,8 Mo. */
-  async function upload(file: File) {
+  /** Photo d'origine de la dernière photo retouchée (v0.405) : « Photo d'origine » la remet en un clic. */
+  const [original, setOriginal] = useState<File | null>(null);
+  /**
+   * v0.405 : photo retouchée automatiquement (lumière, couleurs, netteté, sans effet filtre) ; « Photo d'origine » renvoie
+   * l'originale. Une photo d'origine est envoyée telle quelle (nette à l'impression), réduite à 4 000 px au-delà de 4,8 Mo.
+   */
+  async function upload(file: File, retouch = true) {
     setUploading(true);
     try {
       const fd = new FormData();
       fd.set("establishmentId", p.establishmentId);
-      fd.set("photo", file.size > 4.8 * 1024 * 1024 ? new File([await reduce(file)], file.name, { type: "image/jpeg" }) : file);
+      const sent = retouch ? await retouchePhoto(file) : file;
+      setOriginal(retouch && sent !== file ? file : null);
+      fd.set("photo", sent.size > 4.8 * 1024 * 1024 ? new File([await reduce(sent)], sent.name, { type: "image/jpeg" }) : sent);
       const r = await uploadPosterPhotoAction(fd);
       if (!r.ok) { setMessage({ tone: "danger", text: r.message }); return; }
       setPhotos((l) => [r.photo, ...l.filter((x) => x.id !== r.photo.id)]);
@@ -402,9 +415,11 @@ export function PosterEditor(p: PosterEditorProps) {
       </section>
 
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
-        <div className="flex gap-2 border-b border-border p-3" data-poster-actions>
+        <div className="flex flex-wrap gap-2 border-b border-border p-3" data-poster-actions>
           {!ro && <button type="button" className={`${small} flex-1 justify-center`} disabled={pending || !dirty} onClick={() => start(async () => { await save(); })} data-poster-save><Save size={16} aria-hidden /> {dirty ? "Enregistrer" : "Enregistrée"}</button>}
-          <button type="button" className={`${primary} flex-1`} disabled={pending} onClick={downloadPdf} data-poster-pdf><FileDown size={16} aria-hidden /> Télécharger le PDF</button>
+          <button type="button" className={`${small} flex-1 justify-center`} disabled={pending} data-poster-formats
+            onClick={() => start(async () => { if (p.canManage && dirty && !(await save())) return; router.push(`/affichage/${p.id}/formats`); })}><LayoutGrid size={16} aria-hidden /> Formats</button>
+          <button type="button" className={`${primary} flex-1`} disabled={pending} onClick={downloadPdf} data-poster-pdf><FileDown size={16} aria-hidden /> PDF</button>
         </div>
         <div className="flex border-b border-border px-1" role="tablist" aria-label="Réglages de l'affiche">
           {TABS.filter(([t]) => !ro || t === "imprimer").map(([t, label]) => (
@@ -461,7 +476,9 @@ export function PosterEditor(p: PosterEditorProps) {
                 </label>
               ))}
             </div>
-            <button type="button" className={small} onClick={() => patchStyle({ colors: { ...p.brand } })}>Couleurs de ma charte</button>
+            {p.brand ? (
+              !followsBrand(style, p.brand) && <button type="button" className={small} onClick={() => patchStyle(withBrand(style, p.brand!))} data-poster-apply-brand><Palette size={16} aria-hidden /> Ma charte</button>
+            ) : <Link href={`/affichage/charte?e=${p.establishmentId}`} className={small}><Palette size={16} aria-hidden /> Créer ma charte</Link>}
             {/* v0.313 : polices en liste déroulante (Jonas : « les polices dans menu déroulant »), chaque nom écrit dans sa police. */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1" data-poster-fonts>
               <div><Label htmlFor="aff-police">Police des textes</Label>
@@ -520,6 +537,12 @@ export function PosterEditor(p: PosterEditorProps) {
                 <ImagePlus size={16} aria-hidden /> {uploading ? "Envoi…" : "Ajouter une photo"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
               </label>
+              {original && !uploading && (
+                <p className="flex items-center justify-between gap-2 text-xs text-muted" data-photo-retouched>
+                  <span><Sparkles size={13} className="mr-1 inline" aria-hidden />Retouchée</span>
+                  <button type="button" className="font-semibold underline" onClick={() => { const f = original; setOriginal(null); void upload(f, false); }}>Photo d&apos;origine</button>
+                </p>
+              )}
               {photoId && <div className="flex flex-wrap gap-2">{(["cadre", "fond"] as const).map((m) => <button key={m} type="button" className={pill(style.photo === m)} onClick={() => patchStyle({ photo: m })}>{PHOTO_LABEL[m]}</button>)}</div>}
             </div>
           </>

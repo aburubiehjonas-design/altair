@@ -265,7 +265,17 @@ export const establishments = pgTable("establishments", {
   /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
   planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
-}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
+  /**
+   * Lien permanent de la carte (v0.404) : /carte/[jeton] montre la carte du jour de l'établissement (cartes datées, voir
+   * src/lib/carte/schedule.ts). Un QR imprimé une fois sert toute l'année ; null = lien pas encore créé.
+   */
+  menuToken: text("menu_token"),
+  /**
+   * Menu sur la fiche Google (v0.404) : `auto` = la carte du jour part sur Google toute seule ; dernier envoi (carte,
+   * empreinte du contenu, nombre de plats) ou dernière erreur. Null = jamais activé.
+   */
+  menuGoogle: jsonb("menu_google").$type<{ auto: boolean; cardId?: string | null; hash?: string | null; at?: string | null; dishes?: number; skipped?: number; error?: string | null; errorAt?: string | null }>(),
+}, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -4954,6 +4964,9 @@ export const studioBrands = pgTable("studio_brands", {
   primary: text("primary").notNull().default("#d9a441"),
   text: text("text").notNull().default("#fbf7ee"),
   font: text("font").notNull().default("classique"),
+  /** Polices d'affiche de la charte (v0.405) : textes et titre, choisies parmi les polices gratuites d'Affichage. */
+  posterFont: text("poster_font"),
+  posterFontTitre: text("poster_font_titre"),
   logoMime: text("logo_mime"),
   logo: bytea("logo"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
@@ -5084,6 +5097,72 @@ export const marketingPosters = pgTable("marketing_posters", {
 ]);
 
 /**
+ * Calendrier marketing (v0.402) : un événement daté prépare tout seul, `lead_days` jours avant, l'affiche à imprimer
+ * (`poster_id`), l'image Instagram et Facebook (`social_poster_id`) avec sa légende (`caption`), et l'actualité Google
+ * (`google_post_id`, à valider sauf publication automatique). `menu_card_id` : carte prévue pendant l'événement, lue par
+ * les cartes de l'année (`scheduledMenuCard`). `kind` : type d'événement (src/lib/marketing-calendar/rules.ts).
+ */
+export const marketingEvents = pgTable("marketing_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  eventDate: date("event_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  eventTime: text("event_time"),
+  detail: text("detail"),
+  offer: text("offer"),
+  leadDays: integer("lead_days").notNull().default(7),
+  wantPoster: boolean("want_poster").notNull().default(true),
+  wantSocial: boolean("want_social").notNull().default(true),
+  wantGoogle: boolean("want_google").notNull().default(true),
+  menuCardId: uuid("menu_card_id").references(() => menuCards.id, { onDelete: "set null" }),
+  /** a_venir (préparé au jour venu), pret (tout est préparé). */
+  status: text("status").notNull().default("a_venir"),
+  /** Ajouté tout seul par les moments de l'année (jamais rajouté une fois retiré). */
+  auto: boolean("auto").notNull().default(false),
+  posterId: uuid("poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
+  socialPosterId: uuid("social_poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
+  googlePostId: uuid("google_post_id").references(() => googlePosts.id, { onDelete: "set null" }),
+  caption: text("caption"),
+  /** Ce qui n'a pas pu être préparé, en clair (droit manquant, Google non relié…). */
+  notes: jsonb("notes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  preparedAt: timestamp("prepared_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_events_est_idx").on(t.establishmentId, t.eventDate),
+  index("marketing_events_org_idx").on(t.organizationId),
+  index("marketing_events_due_idx").on(t.status, t.eventDate),
+  index("marketing_events_card_idx").on(t.menuCardId),
+  index("marketing_events_poster_idx").on(t.posterId),
+  index("marketing_events_social_poster_idx").on(t.socialPosterId),
+  index("marketing_events_google_idx").on(t.googlePostId),
+  index("marketing_events_created_by_idx").on(t.createdBy),
+  index("marketing_events_updated_by_idx").on(t.updatedBy),
+  uniqueIndex("marketing_events_moment_uq").on(t.establishmentId, t.kind, t.eventDate).where(sql`${t.auto}`),
+  check("marketing_events_status_ck", sql`${t.status} IN ('a_venir', 'pret')`),
+  check("marketing_events_lead_ck", sql`${t.leadDays} BETWEEN 0 AND 60`),
+  check("marketing_events_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.eventDate}`),
+]);
+
+/** Calendrier marketing (v0.402) : moments de l'année ajoutés tout seuls, par établissement. */
+export const marketingCalendarSettings = pgTable("marketing_calendar_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  autoMoments: boolean("auto_moments").notNull().default(false),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_calendar_settings_org_idx").on(t.organizationId),
+  index("marketing_calendar_settings_updated_by_idx").on(t.updatedBy),
+]);
+
+/**
  * Ma carte (module Marketing, v0.274) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
  * (l'export réécrit seulement les textes modifiés par-dessus) ; `items` = textes lus avec position, taille, police et couleurs ;
  * `pages` = taille et origine de chaque page (points PDF) pour replacer les textes à l'export.
@@ -5137,6 +5216,10 @@ export const menuCards = pgTable("menu_cards", {
   publicToken: text("public_token"),
   /** Plats épuisés (v0.379) : `{ day: "2026-12-12", ids: ["p1-4"] }`, montrés sur la carte en ligne ce jour-là seulement. */
   soldOut: jsonb("sold_out").$type<{ day?: string; ids?: string[] }>().notNull().default(sql`'{}'::jsonb`),
+  /** Dates de la carte (v0.404) : `{ from, to, yearly }` (AAAA-MM-JJ) ; null = sans dates (ou selon sa saison). */
+  schedule: jsonb("schedule").$type<{ from: string; to: string; yearly: boolean }>(),
+  /** Historique des prix (v0.404) : `[{ at, by, changes: [{ name, from, to }] }]`, 100 enregistrements au plus, récent d'abord. */
+  priceHistory: jsonb("price_history").$type<{ at: string; by: string | null; changes: { name: string; from: string; to: string }[] }[]>().notNull().default(sql`'[]'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -5291,6 +5374,32 @@ export const payrollDeductions = pgTable("payroll_deductions", {
   check("payroll_deductions_status_ck", sql`${t.status} IN ('demande', 'accepte', 'refuse')`),
   check("payroll_deductions_amount_ck", sql`${t.amount} > 0`),
   check("payroll_deductions_month_ck", sql`${t.monthFrom} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND (${t.monthTo} IS NULL OR (${t.monthTo} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND ${t.monthTo} >= ${t.monthFrom}))`),
+]);
+
+/**
+ * Fin de mois envoyée à la comptable (v0.390) : photo des variables de paie d'un établissement pour un mois, à la date
+ * de l'envoi. Chaque nouvel envoi du même mois crée une version de plus (jamais modifiée ni supprimée) ; les corrections
+ * faites ensuite dans le planning se lisent par comparaison avec la dernière version. Rien n'est verrouillé.
+ */
+export const payrollMonthClosings = pgTable("payroll_month_closings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** AAAA-MM */
+  month: text("month").notNull(),
+  version: integer("version").notNull(),
+  /** Lignes de variables (`VariableRow[]` de src/lib/team/month-close.ts), montants compris. */
+  snapshot: jsonb("snapshot").$type<{ employeeId: string; name: string; team: string; values: Record<string, string> }[]>().notNull(),
+  /** Points du contrôle avant envoi encore ouverts au moment de l'envoi (titres). */
+  openChecks: jsonb("open_checks").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  note: text("note"),
+  sentBy: uuid("sent_by").notNull().references(() => users.id),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("payroll_month_closings_uq").on(t.establishmentId, t.month, t.version),
+  index("payroll_month_closings_org_idx").on(t.organizationId, t.establishmentId, t.month),
+  check("payroll_month_closings_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check("payroll_month_closings_version_ck", sql`${t.version} >= 1`),
 ]);
 
 /**

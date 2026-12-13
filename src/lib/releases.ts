@@ -28,6 +28,62 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.406.0",
+    date: "2026-12-13",
+    title: "Prêt pour 18 restaurants",
+    highlights: [
+      { text: "Le site tient le plein service de 18 restaurants en même temps (test de charge)." },
+      { text: "Le planning s'affiche plus vite, même en plein rush." },
+      { text: "Les photos d'étiquettes HACCP sont 3 fois plus légères, toujours lisibles." },
+      { text: "Sauvegardes mieux rangées : le serveur ne se remplit plus." },
+    ],
+  },
+  {
+    version: "0.405.0",
+    date: "2026-12-13",
+    title: "Ma charte : votre logo, vos couleurs, vos polices partout",
+    highlights: [
+      { text: "Ma charte : ajoutez votre logo, ALTAIR prend ses couleurs tout seul. Choisissez la police des titres et des textes.", href: "/affichage/charte" },
+      { text: "Chaque nouvelle affiche et chaque modèle sortent à vos couleurs, avec votre logo. Un bouton « Ma charte » remet une affiche à vos couleurs." },
+      { text: "Tous les formats : la même affiche en story, carré, portrait, Facebook, Google, A4 et chevalet A6. « Vers Google » la range dans vos photos d'actualités.", href: "/affichage" },
+      { text: "Vos photos sont retouchées automatiquement (lumière, couleurs, netteté), sans effet filtre. « Photo d'origine » la remet." },
+      { text: "Ma carte : les couleurs de votre charte en pastilles, un clic pour les poser.", href: "/ma-carte" },
+    ],
+  },
+  {
+    version: "0.404.0",
+    date: "2026-12-13",
+    title: "Ma carte : vos cartes de l'année, toutes seules au bon moment",
+    highlights: [
+      { text: "Donnez des dates à chaque carte (Été, Hiver, Saint-Valentin… en une touche) : la carte du jour change toute seule.", href: "/ma-carte" },
+      { text: "Un seul QR code pour vos tables, imprimé une fois : il montre toujours la carte du jour." },
+      { text: "« Sur Google » : votre carte et vos prix partent sur votre fiche Google, puis à chaque changement." },
+      { text: "Prix : hausse ou baisse sur une seule rubrique (ex. +3 % sur les desserts), et l'historique des derniers prix changés." },
+      { text: "Une carte choisie dans le calendrier marketing passe avant les dates pendant l'événement." },
+    ],
+  },
+  {
+    version: "0.403.0",
+    date: "2026-12-13",
+    title: "RH : la fin de mois pour la comptable, au même endroit",
+    highlights: [
+      { text: "Nouvel onglet RH › Fin de mois : heures, heures sup, repas, absences, entrées et sorties, acomptes, primes, transport et mutuelle de chaque salarié, sur une seule page et en Excel.", href: "/rh/fin-de-mois" },
+      { text: "Un contrôle avant l'envoi montre ce qui manque (heures non confirmées, DPAE, arrêts à joindre, sorties du mois), sans rien bloquer." },
+      { text: "Après l'envoi à la comptable, ALTAIR garde la version envoyée et vous montre toute correction faite ensuite." },
+    ],
+  },
+  {
+    version: "0.402.0",
+    date: "2026-12-13",
+    title: "Marketing : le calendrier qui prépare tout seul",
+    highlights: [
+      { text: "Nouveau : Marketing › Calendrier. Choisissez un type (match, karaoké, brunch, Saint-Valentin, fête des mères…) et une date, c'est tout.", href: "/calendrier-marketing" },
+      { text: "Quelques jours avant, ALTAIR prépare l'affiche à imprimer, l'image Instagram avec sa légende prête à copier et l'actualité Google de l'événement.", href: "/calendrier-marketing" },
+      { text: "Bouton « Automatique » : les moments de l'année (Noël, Saint-Valentin, fête des mères…) s'ajoutent tout seuls.", href: "/calendrier-marketing" },
+      { text: "Une carte peut être choisie pour la durée de l'événement." },
+    ],
+  },
+  {
     version: "0.401.0",
     date: "2026-12-13",
     title: "Achats : budgets cuisine, bar, salle et entretien",

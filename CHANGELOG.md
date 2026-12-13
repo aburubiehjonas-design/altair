@@ -10,6 +10,54 @@
 - `FigureCard` : libellé de la seconde comparaison réglable (`previous2Label`, « N-2 » par défaut).
 - Menu Achats : entrée « Tableau de bord » (section Achats) ; accueil du module : tuile « Tableau de bord ».
 - Tests : `tests/unit/purchase-dashboard.test.ts`, `tests/integration/purchase-dashboard.test.ts`, `navigation.test.ts` ajusté. Pas de migration.
+## [0.406.0] — 13/12/2026 — Tenir 18 restaurants (test de charge)
+
+### Modifié (Jonas, 13/12/2026 : « esque ALTAIR peut supporter 18 restaurants », carte « Oui, les 4 correctifs »)
+- Test de charge local (18 restaurants fictifs × 20 salariés, outils `loadtest/`, jamais en production) : vitesse correcte en plein service, cœur unique de l'application saturé en rush ×2, disque menacé par les sauvegardes et les photos d'étiquettes.
+- `deploy/backup.sh` : conservation des 3 dernières sauvegardes d'avant mise en ligne (au lieu de 14 jours), quotidiennes 7 jours (au lieu de 14), manuelles 14 jours. Mesure du 13/12 : 22 Go de sauvegardes pour une base de 0,5 Go.
+- Application sur 2 copies du serveur (`scripts/cluster-server.cjs`, copié en `cluster.cjs` dans l'image, `ALTAIR_APP_WORKERS` défaut 2, `ALTAIR_APP_WORKER_HEAP_MB` défaut 512) ; conteneur 2 vCPU / 1,5 Go (`docker-compose.shared.yml`, `deploy.sh` met à jour les anciennes valeurs 1g / 1.0 de `.env`), dans le plafond de 3 vCPU / 6 Go d'ALTAIR. Planificateur : verrou PostgreSQL inchangé, état de la passe relayé entre copies (`receiveSchedulerTick`) pour la console. ADR-277.
+- Photos d'étiquettes HACCP (traçabilité, rafale) réduites à 1 200 px, qualité 70 % (`LABEL_PHOTO`, `shrinkPhoto` accepte des options) : 430 → 133 Ko mesurés.
+- Page Planning : formateurs de date de Paris créés une seule fois (`src/lib/team/clock.ts`, `src/lib/web/scope.ts`, `src/lib/services/leave.ts`).
+- Mesures (rush ×2, 126 appareils) : Planning p95 5,8 s → 0,9 s, pointage 1 s → 0,17 s, 0 erreur. Test `tests/unit/cluster-scheduler.test.ts`. Pas de migration.
+
+## [0.405.0] — 13/12/2026 — Ma charte : logo, couleurs et polices partout, un visuel en tous formats, retouche photo naturelle
+
+### Ajouté (Jonas, 13/12/2026, lot Marketing 5 : « pense comme un graphiste… », puis « minimaliste, moins d'étapes possible, un serveur peut le faire, automatisé à fond »)
+- Ma charte (`/affichage/charte`, bouton « Ma charte » d'Affichage) : logo, 3 couleurs, police des titres et des textes (polices gratuites d'Affichage), nom, Instagram, contact. Le logo ajouté sur une charte jamais réglée donne ses couleurs tout seul (`paletteFromLogo`, `src/lib/charte/rules.ts`) ; bouton « Couleurs du logo ». Aperçu story, carré et A4. `/studio/charte` renvoie ici (une seule charte). Migration `0217_charte_polices` (`studio_brands.poster_font`, `poster_font_titre`).
+- Affiches à la charte : `createPoster` pose couleurs, polices et logo de la charte dès qu'elle est enregistrée (`withBrand` : texte forcé en noir ou blanc sous 4,5 : 1, accent invisible remplacé) ; modèles de la galerie montrés aux couleurs de la charte ; bouton « Ma charte » dans l'onglet Style (affiché seulement si l'affiche s'en écarte), « Créer ma charte » sinon. Logo des affiches : celui de la charte d'abord, puis celui de la carte d'avis.
+- Tous les formats (`/affichage/[id]/formats`, bouton de l'éditeur, enregistre avant) : story 1080 × 1920, carré 1080 × 1080, portrait 1080 × 1350, Facebook 1200 × 630, Google 1200 × 900 au pixel près, A4 et A6 (PNG 150 ppp et PDF imprimeur) ; « Tout télécharger » ; « Vers Google » range l'image dans Mes photos Google (actualités).
+- Retouche photo naturelle (`src/lib/images/retouche.ts`, sans IA ni service payant) : niveaux 0,5 % plafonnés à × 1,6, balance des blancs « monde gris » ± 10 %, tons moyens relevés si sombre (gamma ≤ 1,15), vibrance douce, netteté 3 × 3. Automatique à l'ajout d'une photo d'affiche (« Photo d'origine » renvoie l'originale) et dans Google › Mes photos (case « Retouche auto » cochée).
+- Ma carte : pastilles des couleurs de la charte pour les textes et les formes.
+- Tests : `tests/unit/charte.test.ts` ; étape e2e Studio mise à jour, étape e2e « Ma charte ».
+
+## [0.404.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
+
+### Ajouté (Jonas, 13/12/2026 : lot Marketing 1 « Cartes de l'année » — un directeur qui change ses cartes et ses prix sur l'année, événements, cartes pré-enregistrées ; tout minimaliste et automatique)
+- Dates des cartes (`menu_cards.schedule`, `src/lib/carte/schedule.ts`) : raccourcis d'une touche (Été, Automne, Hiver, Printemps, Saint-Valentin, Fêtes), dates tapées une seule fois ou chaque année ; une carte avec une saison et sans dates suit sa saison. Onglet « Dates » de l'éditeur.
+- Carte du jour : la carte datée la plus courte du jour gagne, sinon la carte sans dates. Lien permanent par établissement (`establishments.menu_token`, même adresse /carte/[jeton]) et planche « QR des tables » (`/ma-carte/qr-tables`) : un QR imprimé une fois montre toujours la carte du jour. Les QR des cartes (v0.379) gardent leur carte.
+- « Sur Google » (`src/lib/services/menu-google.ts`, `src/lib/google/food-menus.ts`) : la carte du jour envoyée au menu de la fiche Google (rubriques, plats, prix, description, allergènes vérifiés), puis renvoyée par le planificateur seulement quand elle change ; état dans `establishments.menu_google`. Plats sans prix non envoyés.
+- Prix : hausse ou baisse limitée à une rubrique (`changePrices`) ; historique des prix changés à chaque enregistrement (`menu_cards.price_history`, 100 au plus) affiché dans l'onglet Prix.
+- Ma carte : bandeau « Aujourd'hui » (carte du jour, QR des tables, interrupteur Sur Google), badge « Aujourd'hui » et dates sur les vignettes.
+- Migration 0216_cartes_annee. ADR-275, K-449. Le calendrier marketing (v0.402) passe devant les dates : un événement qui porte une carte la met en carte du jour.
+
+## [0.403.0] — 13/12/2026 — RH : Fin de mois pour la comptable
+
+### Ajouté (Jonas, 13/12/2026 : « pour le module RH pense comme un comptable, pense comme un RH… », lot A choisi sur la carte avec les 5 autres en parallèle)
+- Onglet RH › Fin de mois (`/rh/fin-de-mois`, droit `clock.manage`) : tout ce que la comptable reçoit pour établir les bulletins, au même endroit. ALTAIR ne fait pas la paie.
+- Contrôle avant l'envoi (`monthChecks`, `src/lib/team/month-close.ts`) : heures comptées d'après le planning seul, pointages hors ligne à valider, heures sans contrat, durée du contrat manquante, demandes d'acompte sans réponse, absences injustifiées, entrée sans DPAE, arrêts de travail à joindre, sorties du mois (documents de fin de contrat). Rouge, orange, bleu ; rien n'empêche l'envoi.
+- Variables de paie par salarié (`services/month-close.ts`) : contrat, entrée / avenant / sortie du mois, heures et majorations HCR (préparation de la paie existante, semaines dont le lundi tombe dans le mois), repas, absences (hors repos), absences injustifiées ; avec `team.sensitive` : acompte, saisie sur salaire, primes du mois, transport pris en charge, mutuelle (adhésion, dispense, « Non renseignée »). Excel `/rh/fin-de-mois/variables` (données du jour ou `version=N` telle qu'envoyée), liens vers le planning du mois (PDF, Excel) et la feuille de présence.
+- Bouton « C'est envoyé à la comptable » (`closeMonth`, `team.sensitive`) : nouvelle table `payroll_month_closings` (une ligne par envoi, version 1, 2…, photo des variables, points rouges ou orange encore ouverts, note), audit `payroll.month.close`. Rien n'est verrouillé : les corrections faites ensuite sont listées (« Envoyé » barré / « Aujourd'hui ») par `diffVariables`, puis un nouvel envoi crée la version suivante.
+- Migration `0215_fin_de_mois` (RLS). Tests : `tests/unit/month-close.test.ts`, `tests/integration/month-close.test.ts`.
+## [0.402.0] — 13/12/2026 — Marketing : calendrier marketing automatique
+
+### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
+- Page `/calendrier-marketing` (Marketing › Calendrier, module `calendrier-marketing` dans le pack Marketing) : un type, une date, « Ajouter » ; options repliées (heure, fin, titre, jours de préparation, carte, canaux). Moments de l'année à venir avec un bouton « Ajouter » chacun, interrupteur « Automatique ».
+- Règles pures `src/lib/marketing-calendar/rules.ts` : 5 types à date libre (match, karaoké, brunch, happy hour, soirée) et 13 moments de l'année (dates calculées : Pâques, fête des mères avec la règle de la Pentecôte, fête des pères, beaujolais…), textes Google et légende Instagram/Facebook par modèle (aucune IA), affiche remplie sans « [à remplacer] ».
+- Service `src/lib/services/marketing-calendar.ts` : `createEvent`, `prepareEvent` (affiche A4 + image 1080 × 1350 avec le fond ALTAIR du thème, légende, actualité Google « Événement » via `createCalendarGooglePost` : brouillon à valider, ou planifiée si la publication automatique Google est active), `archiveEvent`, `setAutoMoments`, `runMarketingCalendar` (étape « calendrier marketing » du planificateur, à partir de 6 h), crochet `scheduledMenuCard` pour les cartes de l'année.
+- Migration `0214_calendrier_marketing` : tables `marketing_events` et `marketing_calendar_settings`, isolation RLS.
+- Instagram et Facebook : image à télécharger et légende à copier ; rien n'est publié ni simulé tant que l'accès Meta n'est pas accordé (K-448).
+- Tests : `tests/unit/marketing-calendar.test.ts`, `tests/integration/marketing-calendar.test.ts`.
+
 ## [0.401.0] — 13/12/2026 — Achats : postes, budgets de la semaine et commandes à valider
 
 ### Ajouté (Jonas, 13/12/2026, lot 2 Achats : « pense comme un contrôleur de gestion … un chef de cuisine qui commande, un directeur qui commande pour la salle » ; minimaliste, automatisé, faisable par un serveur)

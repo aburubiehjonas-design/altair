@@ -3,6 +3,11 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Achats, lot 1 : tableau de bord des achats pour le patron (semaine contre semaine d'avant, mois contre N-1, fournisseurs, familles, 10 produits qui coûtent le plus, 12 mois, en commande pas reçu), ouvert aux restaurants (v0.407). Lots 2 à 6 (budget et validation, contrôle des commandes, inventaire et ratio matière, hausses de prix, comparaison des établissements) dans d'autres fils.
+- [x] Marketing lot 5 : Ma charte (logo, couleurs prises du logo, polices) sur affiches, modèles, formats réseaux et Google, pastilles dans Ma carte ; « Tous les formats » (story, carré, portrait, Facebook, Google, A4, A6) ; retouche photo naturelle automatique (v0.405). Reste possible : publier directement sur Instagram et Facebook quand l'application Meta sera créée.
+
+- [x] Marketing lot 1, Cartes de l'année : dates des cartes (raccourcis Été/Hiver/Saint-Valentin…), carte du jour automatique sur un QR permanent, « Sur Google » (menu de la fiche), prix par rubrique et historique des prix (v0.404). Reste : vérifier le premier envoi réel du menu à Google (K-449).
+
+- [x] Marketing › Calendrier : événement → affiche, image Instagram + légende, actualité Google, carte prévue ; moments de l'année automatiques (v0.402). Reste : publication Instagram/Facebook directe quand l'application Meta sera validée ; image de l'affiche jointe à l'actualité Google (rendu serveur).
 - [x] Achats : postes cuisine, bar, salle, entretien sur chaque commande (devinés), budget de la semaine avec jauge, commande à valider au-delà et validation en un clic (v0.401). Reste possible : notification push au responsable quand une commande attend.
 - [x] RH › Bulletins de paie : un seul PDF du cabinet découpé par salarié (n° de sécu ou nom), distribution immédiate si tout est reconnu, pages à classer sinon, suivi du mois déposé / manquant / lu (v0.400). Reste : essayer avec un vrai PDF du cabinet (Silae, Sage…) et ajuster la reconnaissance si besoin.
 - [x] HACCP lot F : registre de décongélation (étiquette J+n, produit · prénom · imprimer), vérification mensuelle des thermomètres dans l'eau glacée avec rappel automatique, mention DDM distincte de la DLC secondaire sur les entamés, dossier PDF complété (v0.399).
@@ -162,6 +167,11 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (13/12/2026, v0.403 « RH : Fin de mois pour la comptable »)
+- [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
+- [ ] Ouvrir la Fin de mois au rôle Comptable (aujourd'hui : droit pointeuse `clock.manage` nécessaire, que le rôle Comptable n'a pas).
+- [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
 - [x] Comptage zone par zone à plusieurs, valeur du stock par zone, ratio matière réel et théorique, pertes et écarts rouverts aux restaurants.

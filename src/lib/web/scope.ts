@@ -1,7 +1,8 @@
 import { assertPeriod, daysInPeriod, type Period } from "@/lib/finance";
 
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
 export function todayParis(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return PARIS_DAY.format(now);
 }
 
 export const MAX_PERIOD_DAYS = 366 * 3;
