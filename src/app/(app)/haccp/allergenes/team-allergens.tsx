@@ -30,7 +30,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   return (
     <div className="space-y-5" data-team-allergens>
       <fieldset className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-        <legend className="px-1 text-base font-semibold">Le client ne mange pas :</legend>
+        <legend className="px-1 text-base font-semibold">Sans :</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {ALLERGENS.map((a) => {
             const on = avoid.includes(a.code);
@@ -80,9 +80,9 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                     </div>
                     {avoid.length > 0 && <p className={cn("mt-1 text-sm font-medium", st === "contient" ? "text-danger" : st === "convient" ? "text-success" : "text-warning")}>{teamAnswer(d, avoid)}</p>}
                     <p className="mt-1.5 text-sm text-muted">
-                      {d.contains.length ? <>Contient : <span className="font-semibold text-fg">{d.contains.map(allergenLabel).join(", ")}</span></> : d.undeclared.length ? "Allergènes non renseignés pour une partie du plat." : "Aucun des 14 allergènes."}
+                      {d.contains.length ? <>Contient : <span className="font-semibold text-fg">{d.contains.map(allergenLabel).join(", ")}</span></> : d.undeclared.length ? "Non renseigné" : "Aucun allergène"}
                     </p>
-                    {d.traces.length > 0 && <p className="text-sm text-muted">Traces possibles : {d.traces.map(allergenLabel).join(", ")}</p>}
+                    {d.traces.length > 0 && <p className="text-sm text-muted">Traces : {d.traces.map(allergenLabel).join(", ")}</p>}
                     {d.undeclared.length > 0 && <p className="mt-1 text-xs text-warning">À vérifier : {d.undeclared.join(", ")}</p>}
                   </li>
                 );

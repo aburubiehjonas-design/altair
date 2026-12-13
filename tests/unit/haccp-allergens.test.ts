@@ -10,15 +10,15 @@ const soupe: MatrixDish = { id: "3", name: "Soupe", course: "entree", courseLabe
 describe("allergènes pour l'équipe HACCP", () => {
   it("donne la réponse au client, la plus prudente d'abord", () => {
     expect(dishStatusFor(tarte, ["lait"])).toBe("contient");
-    expect(teamAnswer(tarte, ["lait", "oeufs"])).toBe("Ne pas servir : contient Lait.");
+    expect(teamAnswer(tarte, ["lait", "oeufs"])).toBe("Contient Lait");
     expect(dishStatusFor(tarte, ["fruits_coque"])).toBe("traces");
-    expect(teamAnswer(tarte, ["fruits_coque"])).toMatch(/traces de Fruits à coque/);
+    expect(teamAnswer(tarte, ["fruits_coque"])).toMatch(/Traces de Fruits à coque/);
     expect(dishStatusFor(salade, ["gluten"])).toBe("convient");
     expect(dishStatusFor(tarte, ["sesame"])).toBe("convient");
   });
   it("une fiche incomplète n'est jamais annoncée « Convient »", () => {
     expect(dishStatusFor(soupe, ["gluten"])).toBe("a_verifier");
-    expect(teamAnswer(soupe, ["gluten"])).toMatch(/ne rien garantir/);
+    expect(teamAnswer(soupe, ["gluten"])).toMatch(/demander au chef/);
     expect(dishStatusFor(soupe, ["celeri"])).toBe("contient");
     expect(dishStatusFor(soupe, [])).toBe("a_verifier");
     expect(dishesToComplete([tarte, salade, soupe]).map((d) => d.name)).toEqual(["Soupe"]);

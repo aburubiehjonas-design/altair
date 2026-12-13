@@ -20,10 +20,10 @@ export function dishStatusFor(d: TeamDish, avoid: readonly string[]): TeamStatus
 export function teamAnswer(d: TeamDish, avoid: readonly string[]): string {
   const st = dishStatusFor(d, avoid);
   const hit = (list: readonly AllergenCode[]) => list.filter((c) => avoid.includes(c)).map(allergenLabel).join(", ");
-  if (st === "contient") return `Ne pas servir : contient ${hit(d.contains)}.`;
-  if (st === "traces") return `Peut contenir des traces de ${hit(d.traces)} : prévenir le client avant de servir.`;
-  if (st === "a_verifier") return "Fiche incomplète : ne rien garantir, demander au chef.";
-  return avoid.length ? "Convient : aucun des allergènes signalés." : "Fiche complète.";
+  if (st === "contient") return `Contient ${hit(d.contains)}`;
+  if (st === "traces") return `Traces de ${hit(d.traces)} : prévenir le client`;
+  if (st === "a_verifier") return "Fiche incomplète : demander au chef";
+  return avoid.length ? "Peut être servi" : "Fiche complète";
 }
 
 /** Plats à compléter (fiche incomplète), avec les produits ou fiches en cause, pour le responsable. */

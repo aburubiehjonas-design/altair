@@ -23,24 +23,24 @@ export default async function HaccpAllergensPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Allergènes"
-        description="Un client a une allergie ? Touchez ce qu'il ne mange pas : chaque plat dit s'il convient, s'il en contient ou s'il peut en avoir des traces. Calculé depuis les fiches techniques, mis à jour dès qu'une fiche change." />
+        description="Touchez ce que le client ne mange pas." />
       {!dishes.length ? (
-        <EmptyState title="Aucun plat à la carte">Les plats apparaissent ici dès qu&apos;une fiche technique a un prix de vente (hors préparations de base).{canFix && <> <Link href="/menus" className="text-accent underline underline-offset-2">Ouvrir les fiches techniques</Link></>}</EmptyState>
+        <EmptyState title="Aucun plat à la carte">Donnez un prix de vente à vos fiches techniques.{canFix && <> <Link href="/menus" className="text-accent underline underline-offset-2">Ouvrir les fiches techniques</Link></>}</EmptyState>
       ) : (
         <div className="space-y-5">
           {toComplete.length > 0 && (
-            <Alert tone="warning" title={`${toComplete.length} plat(s) aux allergènes non renseignés : ne rien garantir au client`}>
+            <Alert tone="warning" title={`${toComplete.length} plat(s) à compléter`}>
               <ul className="mt-1 space-y-0.5" data-allergens-missing>
                 {toComplete.slice(0, 8).map((d) => <li key={d.id}><strong>{d.name}</strong> : {d.undeclared.slice(0, 4).join(", ")}{d.undeclared.length > 4 ? "…" : ""}</li>)}
                 {toComplete.length > 8 && <li>et {toComplete.length - 8} autre(s).</li>}
               </ul>
               <p className="mt-2">{canFix
-                ? <>Complétez les produits (allergènes cochés puis « J&apos;ai vérifié les allergènes ») ou la fiche : <Link href="/menus/allergenes" className="underline underline-offset-2">matrice des allergènes</Link>.</>
-                : "Prévenez le responsable : il complète la fiche technique ou le produit en cause."}</p>
+                ? <Link href="/menus/allergenes" className="font-semibold underline underline-offset-2">Compléter</Link>
+                : "Prévenez le responsable."}</p>
             </Alert>
           )}
           <TeamAllergens dishes={dishes.map(({ id, name, courseLabel, contains, traces, undeclared }) => ({ id, name, courseLabel, contains, traces, undeclared }))} />
-          <p className="text-xs text-muted">Règlement UE 1169/2011, 14 allergènes à déclaration obligatoire.{updatedAt ? ` Fiches modifiées pour la dernière fois le ${fmt(updatedAt)}.` : ""} Information sous la responsabilité de l&apos;exploitant : en cas de doute, ne rien garantir.</p>
+          <p className="text-xs text-muted">Depuis les fiches techniques{updatedAt ? `, mises à jour le ${fmt(updatedAt)}` : ""}. En cas de doute, ne rien garantir.</p>
         </div>
       )}
     </>
