@@ -1,5 +1,7 @@
 # Feuille de route
 
+**13/12/2026 (v0.409)** : RH › Affichage obligatoire rempli tout seul d'après la liste officielle (articles de loi, inspection et médecine du travail trouvées dans l'annuaire public, horaires depuis les shifts), un seul encadré « À compléter », PDF prêts à imprimer.
+
 **13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.
 **13/12/2026 (v0.405)** : Ma charte (logo, couleurs prises du logo, polices) appliquée aux affiches, aux formats réseaux et Google, à Ma carte ; un visuel en 7 formats ; retouche photo naturelle automatique.
 
@@ -187,3 +189,6 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Objectifs du planning depuis le CA visé (v0.408)
+- ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).

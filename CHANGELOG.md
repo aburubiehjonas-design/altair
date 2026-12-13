@@ -7,6 +7,24 @@
 - Migration 0219 (`0219_photos_etiquettes_6_mois`) : déclencheur `altair_trace_photo_guard` sur `trace_label_photos` (effacement permis seulement après 6 mois ; avant, seul le retrait reste possible) et index sur `created_at`.
 - Test `tests/integration/haccp-trace-photos-6-mois.test.ts`.
 
+## [0.409.0] — 13/12/2026 — RH : affichage obligatoire rempli tout seul
+
+### Modifié (Jonas, 13/12/2026 : « RH · Affichage obligatoire à générer automatiquement pour le lieu, pour tous les documents faisables »)
+- RH › Affichage obligatoire (`/rh/affichages`) suit la liste officielle de service-public.gouv.fr (fiche F23106, vérifiée le 08/07/2026) : 12 affiches obligatoires (inspection du travail, médecine du travail, numéros d'urgence, horaires collectifs, congés payés, convention collective, égalité de rémunération, harcèlement, discriminations, DUERP, tabac et vapotage, organisations syndicales), consignes incendie selon les locaux, CSE dès 11 salariés et règlement intérieur dès 50 (« Non concernée » sous le seuil, effectif ALTAIR). Chaque affiche porte ses articles (liens Légifrance) et son mode : « Au mur » ou « Au mur ou dans l'appli ».
+- Remplissage automatique : inspection du travail et service de santé au travail cherchés dans l'API Annuaire de l'administration (DILA, `src/lib/structure/labour-directory.ts`, seul le département et le nom du service saisi sont envoyés, mémoire 7 jours) ; horaires et pauses depuis les modèles de shift ; intitulé de la convention depuis l'IDCC (base KALI) ; signataire depuis les mentions employeur ; numéros nationaux d'urgence ; contacts de l'affiche Harcèlement composés depuis les affiches Médecine et Inspection + Défenseur des droits ; propositions ALTAIR marquées (période de congés légale par défaut, consultation du DUERP et de la convention, consignes incendie types).
+- Textes de loi : les articles L3221-1 à L3221-7 du Code du travail sont reproduits mot pour mot depuis la base LEGI (`src/lib/compliance/legal-texts.ts`, @socialgouv/legi-data 2.587.0) ; le Code pénal (222-33, 222-33-2, 225-1 à 225-4) est donné par QR code vers la version à jour sur Légifrance. Points à faire valider par un professionnel affichés sous chaque affiche.
+- Un seul encadré « À compléter » regroupe ce qu'aucune source ne donne (nom de l'inspecteur, point de rassemblement…) en un envoi (`fillPostingFields`, rien d'autre n'est effacé). Une affiche remplie toute seule est « Prête » sans enregistrement.
+- PDF : texte long sur plusieurs pages (plus rien de coupé), taille ajustée pour tenir sur une page, références légales en pied de page, QR codes, ligne « Date et signature de l'employeur » pour l'horaire collectif. « Tout imprimer » laisse de côté les affiches non concernées.
+- Mon espace › Documents : les affiches remplies toutes seules sont lisibles par les salariés, avec les liens vers les textes officiels.
+- Sans migration. ADR-AFFICHAGES-AUTO, K-452. Tests : `tests/unit/postings-rules.test.ts`, `tests/integration/compliance-postings.test.ts`, `tests/integration/rh-inspection.test.ts`.
+## [0.408.0] — 13/12/2026 — Objectifs du planning remplis depuis le CA visé et le % de masse salariale
+
+### Ajouté (Jonas, 13/12/2026 : « je vise 15000 € de CA HT la semaine et 25 % de masse salariale et ça remplit auto toutes les autres cases, même chose pour le mois 100000 € »)
+- RH › Objectifs : cases « CA HT visé » semaine et mois (`payroll_parameters.target_weekly_sales_ht` / `target_monthly_sales_ht`, migration 0218, versionnées comme les autres objectifs). Avec la masse salariale max en %, le formulaire remplit coût max (CA × %), heures max (coût ÷ coût horaire moyen chargé, arrondi à l'heure inférieure) et productivité minimale (CA ÷ heures) ; les cases calculées restent modifiables (`src/components/planning/objectives-fields.tsx`).
+- Moteur pur `src/lib/finance/planning-objectives.ts` (`averageHourlyRate`, `objectivesFromTarget`) : taux brut des contrats en cours de l'établissement (dernier avenant) pondéré par la durée hebdomadaire, extras seulement à défaut, × (1 + charges patronales). Majorations non comprises (estimation). Sans coefficient de charges, seul le coût est rempli. Taux renvoyé seulement avec « team.sensitive » ou « finance.view ».
+- Planning : sans CA tapé pour la semaine, le CA visé de la semaine sert de ventes budgétées (réparti par jour comme le CA prévu) ; sans budget du mois, le CA visé du mois sert de budget du mois.
+- Tests : `tests/unit/planning-objectives.test.ts`, cas ajouté à `tests/integration/planning-strip.test.ts`.
+
 ## [0.407.0] — 13/12/2026 — Achats : tableau de bord des dépenses
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme … un patron qui regarde les chiffres des achats, inventaires, comme un directeur d'exploitation » ; lot Achats 1 choisi sur carte, « tous les lots en parallèle »)

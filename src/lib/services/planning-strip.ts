@@ -12,7 +12,7 @@ import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, allocate, computeShiftCostStrip, type DayBudget, type StripCell } from "@/lib/finance";
+import { D, Money, allocate, averageHourlyRate, computeShiftCostStrip, type AverageRate, type DayBudget, type StripCell } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, hourlyRateWithMethod, mondayOf, realWorkedMinutes, weekDates, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "./payroll-cost";
@@ -31,7 +31,8 @@ export async function planningCostStrip(ctx: AccessContext, establishmentId: str
     const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
   }
-  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? null, months, new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
+  const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") => b.params.find((v) => v[k] !== null)?.[k] ?? null;
+  const budgets = resolveBudgets(days, dayRows, week?.salesForecastHt ?? target("targetWeeklySalesHt"), withMonthTarget(months, target("targetMonthlySalesHt"), days), new Map(lastYear.map((x) => [addDays(x.date, 364), new D(x.ht)])), forecast);
   const shifts = b.shifts.map((x) => ({ id: x.id, employeeId: x.employeeId!, date: x.date, startTime: x.startTime, minutes: workedMinutes(x) }));
   return { ...(await finish(b, shifts, budgets, dbx)), weekSalesInput: week?.salesForecastHt ? new D(week.salesForecastHt).toFixed(2) : null, dayInputs: Object.fromEntries(dayRows.map((r) => [r.date, new D(r.salesHt).toFixed(2)])) };
 }
@@ -135,6 +136,13 @@ async function finish(b: Awaited<ReturnType<typeof loadStripBase>>, shifts: { id
   return { ...strip, monday, minProductivity: minProd, maxCostPct: maxPct, maxWeeklyHours: maxHours, maxWeeklyCost: maxCost, maxMonthlyHours: maxMonthHours, maxMonthlyCost: maxMonthCost, objectivePeriod: period };
 }
 
+/** CA visé du mois (objectif, v0.408) : sert de budget du mois quand aucun budget mensuel n'est saisi. */
+function withMonthTarget(months: { month: string; revenueHt: string | null }[], target: string | null, days: string[]) {
+  if (!target) return months;
+  const keys = [...new Set(days.map((d) => `${d.slice(0, 7)}-01`))];
+  return keys.map((k) => { const m = months.find((x) => x.month === k); return m?.revenueHt ? m : { month: k, revenueHt: target }; });
+}
+
 function resolveBudgets(days: string[], dayRows: { date: string; salesHt: string }[], weekForecast: D | string | null,
   months: { month: string; revenueHt: string | null }[], lastYear: Map<string, D>, forecast: Map<string, string> = new Map()): Map<string, DayBudget> {
   const out = new Map<string, DayBudget>();
@@ -199,6 +207,8 @@ const objectivesSchema = z.object({
   maxMonthlyHours: objectiveNum("Heures max du mois", /^\d{1,6}(\.\d{1,2})?$/, "480"),
   maxMonthlyCost: objectiveNum("Coût max du mois", /^\d{1,10}(\.\d{1,2})?$/, "36000"),
   objectivePeriod: z.enum(["semaine", "mois"]).optional().nullable().transform((v) => v ?? null),
+  targetWeeklySalesHt: objectiveNum("CA visé de la semaine", /^\d{1,9}(\.\d{1,2})?$/, "15000"),
+  targetMonthlySalesHt: objectiveNum("CA visé du mois", /^\d{1,10}(\.\d{1,2})?$/, "100000"),
 });
 
 /**
@@ -223,6 +233,8 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
       maxMonthlyHours: data.maxMonthlyHours ?? before?.maxMonthlyHours ?? null,
       maxMonthlyCost: data.maxMonthlyCost ?? before?.maxMonthlyCost ?? null,
       objectivePeriod: data.objectivePeriod ?? before?.objectivePeriod ?? null,
+      targetWeeklySalesHt: data.targetWeeklySalesHt ?? before?.targetWeeklySalesHt ?? null,
+      targetMonthlySalesHt: data.targetMonthlySalesHt ?? before?.targetMonthlySalesHt ?? null,
     };
     // Ventes prévues de la semaine (v0.375) : réparties sur les jours non saisis ; les heures budgétées de la semaine sont gardées.
     if (data.weekSalesHt) {
@@ -230,7 +242,7 @@ export async function savePlanningObjectives(ctx: AccessContext, establishmentId
       await tx.insert(w).values({ organizationId: ctx.organizationId, establishmentId, weekStart: from, salesForecastHt: data.weekSalesHt })
         .onConflictDoUpdate({ target: [w.establishmentId, w.weekStart], set: { salesForecastHt: data.weekSalesHt } });
     }
-    const changed = data.maxCostPct || data.minProductivityHt || data.maxWeeklyHours || data.maxWeeklyCost || data.maxMonthlyHours || data.maxMonthlyCost || data.objectivePeriod;
+    const changed = data.maxCostPct || data.minProductivityHt || data.maxWeeklyHours || data.maxWeeklyCost || data.maxMonthlyHours || data.maxMonthlyCost || data.objectivePeriod || data.targetWeeklySalesHt || data.targetMonthlySalesHt;
     if (!changed) {
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "planning.objectives", entityType: "establishment", entityId: establishmentId, after: { weekStart: from, weekSalesHt: data.weekSalesHt } });
       return before ?? null;
@@ -253,12 +265,27 @@ export async function planningObjectives(ctx: AccessContext, establishmentId: st
   const p = schema.payrollParameters;
   const rows = await dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), eq(p.establishmentId, establishmentId))).orderBy(desc(p.effectiveFrom));
   const at = (d: string) => rows.filter((r) => r.effectiveFrom <= d);
-  const pick = (d: string, k: "laborAlertPct" | "minProductivityHt" | "maxWeeklyHours" | "maxWeeklyCost" | "maxMonthlyHours" | "maxMonthlyCost" | "objectivePeriod") => at(d).find((r) => r[k] !== null)?.[k] ?? null;
+  const pick = (d: string, k: "laborAlertPct" | "minProductivityHt" | "maxWeeklyHours" | "maxWeeklyCost" | "maxMonthlyHours" | "maxMonthlyCost" | "objectivePeriod" | "targetWeeklySalesHt" | "targetMonthlySalesHt" | "employerChargePct") => at(d).find((r) => r[k] !== null)?.[k] ?? null;
   const current = { maxCostPct: pick(today, "laborAlertPct"), minProductivityHt: pick(today, "minProductivityHt"), maxWeeklyHours: pick(today, "maxWeeklyHours"), maxWeeklyCost: pick(today, "maxWeeklyCost"),
-    maxMonthlyHours: pick(today, "maxMonthlyHours"), maxMonthlyCost: pick(today, "maxMonthlyCost"), objectivePeriod: (pick(today, "objectivePeriod") === "mois" ? "mois" : "semaine") as "semaine" | "mois" };
-  const history = rows.filter((r) => r.laborAlertPct !== null || r.minProductivityHt !== null || r.maxWeeklyHours !== null || r.maxWeeklyCost !== null || r.maxMonthlyHours !== null || r.maxMonthlyCost !== null || r.objectivePeriod !== null)
-    .map((r) => ({ effectiveFrom: r.effectiveFrom, maxCostPct: r.laborAlertPct, minProductivityHt: r.minProductivityHt, maxWeeklyHours: r.maxWeeklyHours, maxWeeklyCost: r.maxWeeklyCost, maxMonthlyHours: r.maxMonthlyHours, maxMonthlyCost: r.maxMonthlyCost, objectivePeriod: r.objectivePeriod }));
-  return { current, history };
+    maxMonthlyHours: pick(today, "maxMonthlyHours"), maxMonthlyCost: pick(today, "maxMonthlyCost"), objectivePeriod: (pick(today, "objectivePeriod") === "mois" ? "mois" : "semaine") as "semaine" | "mois",
+    targetWeeklySalesHt: pick(today, "targetWeeklySalesHt"), targetMonthlySalesHt: pick(today, "targetMonthlySalesHt") };
+  const history = rows.filter((r) => r.laborAlertPct !== null || r.minProductivityHt !== null || r.maxWeeklyHours !== null || r.maxWeeklyCost !== null || r.maxMonthlyHours !== null || r.maxMonthlyCost !== null || r.objectivePeriod !== null || r.targetWeeklySalesHt !== null || r.targetMonthlySalesHt !== null)
+    .map((r) => ({ effectiveFrom: r.effectiveFrom, maxCostPct: r.laborAlertPct, minProductivityHt: r.minProductivityHt, maxWeeklyHours: r.maxWeeklyHours, maxWeeklyCost: r.maxWeeklyCost, maxMonthlyHours: r.maxMonthlyHours, maxMonthlyCost: r.maxMonthlyCost, objectivePeriod: r.objectivePeriod,
+      targetWeeklySalesHt: r.targetWeeklySalesHt, targetMonthlySalesHt: r.targetMonthlySalesHt }));
+  // Coût horaire moyen chargé de l'équipe aujourd'hui (contrats en cours de l'établissement, dernier avenant), pour remplir
+  // heures max et productivité à partir du CA visé et du %. Taux de salaire : seulement pour « team.sensitive » ou « finance.view ».
+  let rate: AverageRate | null = null;
+  if (hasPermission(ctx, "team.sensitive") || hasPermission(ctx, "finance.view")) {
+    const c = schema.employeeContracts, e = schema.employees;
+    const list = await dbx.select({ employeeId: c.employeeId, startDate: c.startDate, endDate: c.endDate, hourlyRateGross: c.hourlyRateGross, monthlyGross: c.monthlyGross, weeklyHours: c.weeklyHours, kind: c.kind })
+      .from(c).innerJoin(e, eq(e.id, c.employeeId))
+      .where(and(eq(c.organizationId, ctx.organizationId), eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), lte(c.startDate, today)));
+    const latest = new Map<string, (typeof list)[number]>();
+    for (const k of list.filter((x) => isActiveOn(x, today))) { const b = latest.get(k.employeeId); if (!b || b.startDate < k.startDate) latest.set(k.employeeId, k); }
+    const contracts = [...latest.values()].flatMap((k) => { const r = hourlyRateWithMethod(k); return r ? [{ rate: r.rate.toFixed(), weeklyHours: k.kind !== "extra" ? k.weeklyHours : null }] : []; });
+    rate = averageHourlyRate(contracts, pick(today, "employerChargePct"));
+  }
+  return { current, history, rate };
 }
 
 /**

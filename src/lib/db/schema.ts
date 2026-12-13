@@ -5303,6 +5303,9 @@ export const payrollParameters = pgTable("payroll_parameters", {
   maxMonthlyCost: numeric("max_monthly_cost", { precision: 12, scale: 2 }),
   /** Période suivie dans le panneau du planning (v0.375) : « semaine » ou « mois ». Null = semaine. */
   objectivePeriod: text("objective_period"),
+  /** CA HT visé (v0.408) par semaine et par mois : avec la masse salariale max en %, remplit coût max, heures max et productivité. Null = non fixé. */
+  targetWeeklySalesHt: numeric("target_weekly_sales_ht", { precision: 12, scale: 2 }),
+  targetMonthlySalesHt: numeric("target_monthly_sales_ht", { precision: 12, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -5314,6 +5317,7 @@ export const payrollParameters = pgTable("payroll_parameters", {
   check("payroll_parameters_max_hours_ck", sql`${t.maxWeeklyHours} IS NULL OR ${t.maxWeeklyHours} > 0`),
   check("payroll_parameters_max_cost_ck", sql`${t.maxWeeklyCost} IS NULL OR ${t.maxWeeklyCost} > 0`),
   check("payroll_parameters_month_ck", sql`(${t.maxMonthlyHours} IS NULL OR ${t.maxMonthlyHours} > 0) AND (${t.maxMonthlyCost} IS NULL OR ${t.maxMonthlyCost} > 0)`),
+  check("payroll_parameters_target_ck", sql`(${t.targetWeeklySalesHt} IS NULL OR ${t.targetWeeklySalesHt} > 0) AND (${t.targetMonthlySalesHt} IS NULL OR ${t.targetMonthlySalesHt} > 0)`),
   check("payroll_parameters_period_ck", sql`${t.objectivePeriod} IS NULL OR ${t.objectivePeriod} IN ('semaine', 'mois')`),
 ]);
 

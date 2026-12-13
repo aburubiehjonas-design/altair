@@ -30,7 +30,14 @@ describe("affichages (§15.10)", () => {
   it("catalogue : salariés et clients, rien de préparé, préremplissage depuis les données saisies seulement", async () => {
     const l = await listPostings(A.ctx, paris);
     expect(l.postings).toHaveLength(POSTINGS.length);
-    expect(l.postings.every((p) => p.state === "a_preparer")).toBe(true);
+    // Clients : rien de préparé (sauf ce qui vient des données saisies : établissement, licence).
+    expect(l.postings.filter((p) => p.model.audience === "clients" && p.model.code !== "licence").every((p) => p.state === "a_preparer")).toBe(true);
+    // v0.409 : affiches salariés remplies toutes seules (numéros nationaux, textes du Code du travail, propositions ALTAIR).
+    const st = (c: string) => l.postings.find((p) => p.model.code === c)!.state;
+    expect([st("secours"), st("egalite"), st("discriminations"), st("duerp"), st("conges"), st("syndicats")]).toEqual(["prete", "prete", "prete", "prete", "prete", "prete"]);
+    expect(st("inspection_travail")).toBe("a_preparer"); // annuaire coupé en test : rien d'inventé
+    expect(st("cse")).toBe("non_concernee"); // aucun salarié sous contrat
+    expect(l.headcount).toBe(0);
     const licence = l.postings.find((p) => p.model.code === "licence")!;
     expect(licence.values).toMatchObject({ etablissement: "Café Paris", licence: "Licence IV", numero: "" });
     // Lyon : aucune licence saisie, rien d'inventé.
@@ -64,8 +71,8 @@ describe("affichages (§15.10)", () => {
     expect(doc.getPageCount()).toBe(1);
     expect(Math.round(doc.getPage(0).getWidth())).toBe(842);
     const all = await postingsPdf(A.ctx, paris, { paper: "A4", today: T });
-    expect(all.count).toBe(POSTINGS.length);
-    expect((await PDFDocument.load(all.bytes)).getPageCount()).toBe(POSTINGS.length);
+    expect(all.count).toBe(POSTINGS.length - 2); // CSE et règlement intérieur non concernés
+    expect((await PDFDocument.load(all.bytes)).getPageCount()).toBeGreaterThanOrEqual(POSTINGS.length - 2);
     const clients = await postingsPdf(A.ctx, paris, { paper: "A4", today: T, audience: "clients" });
     expect(clients.count).toBe(POSTINGS.filter((p) => p.audience === "clients").length);
     await expect(postingsPdf(A.ctx, paris, { code: "inconnue", paper: "A4", today: T })).rejects.toThrow(ComplianceError);

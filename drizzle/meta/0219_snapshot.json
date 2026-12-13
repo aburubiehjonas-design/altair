@@ -1,6 +1,6 @@
 {
-  "id": "5869e80a-887f-4340-9a0c-ecd73a36761b",
-  "prevId": "4454f010-9b8c-4b26-b010-de1b0b6602c2",
+  "id": "14173e86-a668-4bea-be66-a39db0ebba7b",
+  "prevId": "edcf7696-db25-4b4c-bc79-a756cfd2dd97",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -29047,6 +29047,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "target_weekly_sales_ht": {
+          "name": "target_weekly_sales_ht",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_monthly_sales_ht": {
+          "name": "target_monthly_sales_ht",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -29167,6 +29179,10 @@
         "payroll_parameters_month_ck": {
           "name": "payroll_parameters_month_ck",
           "value": "(\"payroll_parameters\".\"max_monthly_hours\" IS NULL OR \"payroll_parameters\".\"max_monthly_hours\" > 0) AND (\"payroll_parameters\".\"max_monthly_cost\" IS NULL OR \"payroll_parameters\".\"max_monthly_cost\" > 0)"
+        },
+        "payroll_parameters_target_ck": {
+          "name": "payroll_parameters_target_ck",
+          "value": "(\"payroll_parameters\".\"target_weekly_sales_ht\" IS NULL OR \"payroll_parameters\".\"target_weekly_sales_ht\" > 0) AND (\"payroll_parameters\".\"target_monthly_sales_ht\" IS NULL OR \"payroll_parameters\".\"target_monthly_sales_ht\" > 0)"
         },
         "payroll_parameters_period_ck": {
           "name": "payroll_parameters_period_ck",
@@ -45974,7 +45990,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
         }
       },
       "isRLSEnabled": false
@@ -50401,7 +50417,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

@@ -88,7 +88,8 @@ export default async function MyDocuments() {
           <ul className="divide-y divide-border">
             {postings.map((p) => (
               <li key={p.code} className="py-2.5"><details><summary className="cursor-pointer text-sm font-semibold text-fg">{p.title}</summary>
-                <div className="mt-1.5 space-y-1 whitespace-pre-line text-sm text-muted">{p.lines.map((l, i) => <p key={i}>{l}</p>)}</div></details></li>
+                <div className="mt-1.5 space-y-1 whitespace-pre-line text-sm text-muted">{p.lines.map((l, i) => <p key={i}>{l}</p>)}
+                  {p.links.map((x) => <p key={x.url}><a href={x.url} target="_blank" rel="noopener" className="font-semibold text-accent underline">{x.label}</a></p>)}</div></details></li>
             ))}
           </ul>
         </section>
