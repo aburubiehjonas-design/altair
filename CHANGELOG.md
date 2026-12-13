@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.411.0] — 13/12/2026 — HACCP : points HACCP-001 à 004 de l'audit 360° (v0.410)
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° section 10)
+- HACCP-001 : accueil HACCP sur téléphone (moins de 640 px) = « À faire maintenant », les 6 tuiles, les contrôles en alerte, puis « Autres contrôles » replié (`more-links.tsx`). Onglets du haut masqués sur l'accueil téléphone seulement (`SubNav` `phoneHiddenAt`), bandeau du jour, nettoyage, alertes détaillées et tableau d'état réservés à l'ordinateur et à la tablette. Mesure iPhone 13 (démo) : 400 → 55 mots. Même principe sur l'accueil de l'appareil HACCP appairé.
+- HACCP-002 : compte neuf, « Pour démarrer » (`starter-card.tsx`, `src/lib/haccp/starter.ts`, `src/lib/services/haccp-starter.ts`) à la place de « Tout est à jour » : frigos, plan de nettoyage, attestation hygiène, tablette, premier relevé, cochés d'après les enregistrements. Affiché tant que frigos, nettoyage ou premier relevé manquent.
+- HACCP-003 : zones tactiles d'au moins 44 px sur la traçabilité (allergènes, retrait de photo, Compléter, Retrouver un lot, Fermer, détails), l'annulation HACCP, le choix d'établissement HACCP et les onglets de module sur téléphone. Mesure iPhone 13 : 16 → 0 zone trop petite sur `/haccp/tracabilite`.
+- HACCP-004 : HACCP › Personnel affiche « Formation hygiène · Obligation remplie » dès une personne formée ou dispensée (`trainingObligationMet`, Code rural art. L233-4) ; les autres salariés sont « Pas obligatoire » au lieu de « Non formé ».
+- Sans migration. Tests : `tests/unit/haccp-starter.test.ts`, `tests/integration/haccp-starter.test.ts`, étape e2e « HACCP sur téléphone » (mots, onglets).
+
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
 
 ### Modifié (Jonas, 13/12/2026 : « donc 6 mois ensuite supprimé », suite du test de charge 18 restaurants)
