@@ -34,6 +34,8 @@ export interface TrackingRow {
   contractWeeklyMinutes?: number | null;
   /** Heure de début (ordre des heures dans la semaine pour les majorations). */
   startTime?: string;
+  /** Poste du contrat ce jour-là (v0.392, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
+  position?: string | null;
 }
 export interface PlannedRow extends TrackingRow { published: boolean }
 /**
@@ -41,7 +43,7 @@ export interface PlannedRow extends TrackingRow { published: boolean }
  * repas validés × valeur du repas saisie). Montant brut, chargé avec le coefficient du jour. Compté dans le prévu et le
  * réel (jamais dans l'écart : ce n'est pas un élément du planning) ; daté d'aujourd'hui ou avant, il est réel.
  */
-export interface ExtraItem { establishmentId: string; employeeId: string; team: string; date: string; kind: "prime" | "repas"; gross: string; label?: string }
+export interface ExtraItem { establishmentId: string; employeeId: string; team: string; date: string; kind: "prime" | "repas"; gross: string; label?: string; position?: string | null }
 export interface ActualRow extends TrackingRow { method: "validated" | "clock" }
 
 export interface PayrollTrackingInput {
@@ -96,6 +98,8 @@ export interface PayrollTracking {
   days: TrackingDay[];
   weeks: (TrackingGroup & { from: string; to: string; salesHt: string | null })[];
   teams: TrackingGroup[];
+  /** Par poste du contrat (v0.392). */
+  positions: TrackingGroup[];
   plannedLoaded: Figure;
   plannedGross: Figure;
   actualLoaded: Figure;
@@ -111,11 +115,16 @@ export interface PayrollTracking {
   /** Primes et avantages en nature chargés de la période (inclus dans le prévu et le réel). */
   extras: Figure;
   daysOverThreshold: string[];
+  /** Heures de la période en minutes (v0.392) : planifiées, et réelles (validées ou pointées) jusqu'à aujourd'hui. */
+  plannedMinutes: number;
+  actualMinutes: number;
   draftMinutes: number;
   hasCoefficient: boolean;
   warnings: string[];
 }
 
+/** Libellé du regroupement des heures sans poste de contrat (extra sans contrat, contrat sans poste). */
+export const NO_POSITION = "Poste non renseigné";
 export const TRACKING_NOT_INCLUDED = "Non inclus : indemnités de congés payés et absences rémunérées, primes non saisies, intérimaires.";
 export const PREMIUM_NOTE = "Majorations des heures au-delà du contrat incluses (complémentaires +10 % / +25 %, HCR +10 % / +20 % / +50 %, heures structurelles des contrats 39 h et 42 h comprises) : taux à valider par l'expert-comptable.";
 
@@ -225,6 +234,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     return [...m.entries()].map(([key, g]) => ({ key, planned: toAmounts(g.p), actual: toAmounts(g.a), comparablePlanned: toAmounts(g.c) }));
   };
   const teams = group((r) => r.team || "Sans équipe").sort((x, y) => x.key.localeCompare(y.key, "fr"));
+  const positions = group((r) => r.position?.trim() || NO_POSITION).sort((x, y) => (x.key === NO_POSITION ? 1 : y.key === NO_POSITION ? -1 : x.key.localeCompare(y.key, "fr")));
   const weeks = group((r) => mondayKey(r.date)).sort((x, y) => (x.key < y.key ? -1 : 1)).map((w) => {
     const to = window.filter((d) => mondayKey(d) === w.key).at(-1) ?? w.key;
     const from = window.find((d) => mondayKey(d) === w.key) ?? w.key;
@@ -306,8 +316,8 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
       : ["Aucune prime saisie ni repas valorisé sur la période."] });
   return {
     extras: extrasFig,
-    days, weeks, teams, plannedLoaded, plannedGross, actualLoaded, actualGross, comparablePlannedLoaded, variance, projection, salesHt, ratioActual, ratioPlanned, threshold,
-    daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date), draftMinutes, hasCoefficient, warnings,
+    days, weeks, teams, positions, plannedLoaded, plannedGross, actualLoaded, actualGross, comparablePlannedLoaded, variance, projection, salesHt, ratioActual, ratioPlanned, threshold,
+    daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date), plannedMinutes: P.minutes, actualMinutes: A.minutes, draftMinutes, hasCoefficient, warnings,
   };
 }
 

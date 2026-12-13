@@ -18,12 +18,14 @@ export class PayrollTrackingError extends Error {}
 const MAX_DAYS = 93;
 
 /**
- * Droits : « finance.view » (comme la masse salariale du résultat). Le détail jour par jour, par semaine et par équipe
+ * Droits : « finance.view » (comme la masse salariale du résultat) ou « team.sensitive » (RH, v0.392). Le détail jour par jour, par semaine et par équipe
  * exige en plus « team.view » : sur un petit effectif, un montant journalier révélerait un salaire individuel (K-109).
  * Les totaux restent visibles avec « finance.view » (choix du porteur, K-109).
  */
 export async function getPayrollTracking(ctx: AccessContext, establishmentId: string, period: Period, today: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "finance.view");
+  // v0.392 : RH › Masse salariale ouvre aussi le suivi aux rôles qui voient les salaires (« team.sensitive », rôle RH)
+  // sans accès à la Finance. Les ventes restent soumises à « sales.view » (ratios « Donnée manquante » sinon).
+  if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   assertPeriod(period);
   const span = (Date.parse(`${period.to}T00:00:00Z`) - Date.parse(`${period.from}T00:00:00Z`)) / 86_400_000 + 1;
@@ -71,6 +73,7 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
   const planned: PlannedRow[] = shifts.map((x) => ({
     establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, minutes: workedMinutes(x), rate: rateOn(x.employeeId!, x.date),
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date), startTime: x.startTime, published: published.has(mondayOf(x.date)),
+    position: contractOn(x.employeeId!, x.date)?.position ?? null,
   }));
 
   // Réel : par salarié et par jour, heures validées sinon pointées (jamais le planning).
@@ -87,18 +90,18 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
     // Équipe : celle du (premier) shift du jour, sinon l'équipe de la fiche (pointage sans shift).
     const team = v.shifts[0]?.team ?? teamOf.get(v.emp) ?? "Sans équipe";
     actual.push({ establishmentId, employeeId: v.emp, team, date: v.day, minutes: h.minutes, rate: rateOn(v.emp, v.day), method: h.method,
-      contractWeeklyMinutes: weeklyOn(v.emp, v.day) });
+      contractWeeklyMinutes: weeklyOn(v.emp, v.day), position: contractOn(v.emp, v.day)?.position ?? null });
   }
 
   // Primes saisies et repas validés (avantage en nature, FIN-PAYROLL-014).
-  const extras: ExtraItem[] = bonuses.map((x) => ({ establishmentId, employeeId: x.employeeId, team: teamOf.get(x.employeeId) ?? "Sans équipe", date: x.date, kind: "prime", gross: new D(x.amountGross).toFixed(2), label: x.label }));
+  const extras: ExtraItem[] = bonuses.map((x) => ({ establishmentId, employeeId: x.employeeId, team: teamOf.get(x.employeeId) ?? "Sans équipe", date: x.date, kind: "prime", gross: new D(x.amountGross).toFixed(2), label: x.label, position: contractOn(x.employeeId, x.date)?.position ?? null }));
   const mealValueOn = (day: string) => params.filter((v) => v.effectiveFrom <= day && v.mealValue !== null).sort((x, y) => (x.effectiveFrom < y.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null;
   let unvaluedMeals = 0;
   for (const x of shifts) {
     if (!x.validatedAt || x.meals <= 0 || x.noShow || x.date < period.from || x.date > period.to) continue;
     const v = mealValueOn(x.date);
     if (v === null) { unvaluedMeals += x.meals; continue; }
-    extras.push({ establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, kind: "repas", gross: new D(v).times(x.meals).toFixed(4) });
+    extras.push({ establishmentId, employeeId: x.employeeId!, team: x.team, date: x.date, kind: "repas", gross: new D(v).times(x.meals).toFixed(4), position: contractOn(x.employeeId!, x.date)?.position ?? null });
   }
 
   const thresholds = await laborAlertThresholds(ctx, [establishmentId], today, dbx);
@@ -109,6 +112,6 @@ export async function getPayrollTracking(ctx: AccessContext, establishmentId: st
     threshold: thresholds.get(establishmentId) ?? null,
     pendingClock, extras, unvaluedMeals, isDemo: orgRow[0]?.isDemo ?? false,
   });
-  if (!withDetail) return { ...tracking, days: [], weeks: [], teams: [], withDetail, canSales };
+  if (!withDetail) return { ...tracking, days: [], weeks: [], teams: [], positions: [], withDetail, canSales };
   return { ...tracking, withDetail, canSales };
 }

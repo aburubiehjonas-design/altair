@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.392.0] — 13/12/2026 — RH › Masse salariale (numéro provisoire, attribué à la fusion)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)
+- Page `/rh/masse-salariale` (onglet « Masse salariale » du sous-menu RH, visible avec `team.sensitive` ou `finance.view`) : chiffres clés (réel chargé, % des ventes, paie déclarée ou prévu, projection) avec N-1, tableau « Comparé à l'an dernier » (chargé, brut, paie déclarée, heures, CA HT, ratio en points, productivité), carte « Bulletins et estimation » (écart une fois la période terminée), puis le détail prévu / réel existant et le coefficient de charges + primes.
+- Moteur pur `src/lib/finance/rh-payroll.ts` : `minusOneYear` (29/02 → 28/02), `bookedPayroll` (charges « salaires et cotisations » au prorata des jours, « Donnée manquante » sans charge, statut le plus faible), `compareYears`, `productivity`, `bookedGap`. Service `src/lib/services/rh-payroll.ts` (`getRhPayroll`) qui réutilise `getPayrollTracking` pour N et N-1.
+- `computePayrollTracking` : regroupement `positions` (poste du contrat en vigueur le jour travaillé, « Poste non renseigné » à la fin) et totaux `plannedMinutes` / `actualMinutes`.
+
+### Modifié
+- `getPayrollTracking` accepte aussi `team.sensitive` (rôle RH sans Finance) ; ventes toujours soumises à `sales.view`.
+- Vue du suivi et réglages (coefficient versionné, primes, paramètres) extraits de la page Finance en composants partagés `src/components/finance/payroll-tracking-view.tsx` et `payroll-settings.tsx` (aucune copie) ; période commune `src/lib/web/payroll-period.ts`. La Finance gagne le tableau « Par poste ».
+- Liens « masse salariale » du planning et de la proposition de planning vers RH (la Finance est masquée dans les packs).
+- Tests : `tests/unit/rh-payroll.test.ts`, `tests/integration/rh-payroll.test.ts`. Pas de migration.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

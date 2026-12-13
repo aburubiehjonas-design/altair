@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.392.0",
+    date: "2026-12-13",
+    title: "RH : la masse salariale comme la regarde un patron",
+    highlights: [
+      { text: "Nouvel onglet RH › Masse salariale : ce que coûte l'équipe, prévu par le planning et réel (heures validées ou pointées), charges patronales comprises, en % des ventes.", href: "/rh/masse-salariale" },
+      { text: "Comparaison avec la même période de l'an dernier : coût, heures, ventes, % des ventes et productivité, avec l'évolution en vert ou en rouge.", href: "/rh/masse-salariale?p=mois-precedent" },
+      { text: "Le coût est détaillé par poste (serveur, commis, chef de partie…), par équipe, par semaine et jour par jour." },
+      { text: "Quand le bulletin ou le journal de paie du mois est ajouté, ALTAIR le montre à côté de son estimation avec l'écart : les bulletins font foi, ALTAIR ne fait pas la paie." },
+      { text: "Le coefficient de charges patronales et les primes se règlent maintenant depuis RH (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",
