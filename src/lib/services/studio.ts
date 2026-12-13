@@ -9,6 +9,8 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DEFAULT_BRAND_COLORS, isFont, isFormat, isHexColor, isTemplate, parseContent, visualTitle, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
 import { sourceLabel } from "@/lib/reputation/rules";
+import { isPosterFont } from "@/lib/affichage/rules";
+import { posterFontOf, type BrandKit } from "@/lib/charte/rules";
 import { Money } from "@/lib/finance/money";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
@@ -40,21 +42,29 @@ export const brandSchema = z.object({
   primary: z.string().trim().toLowerCase().refine(isHexColor, "Couleur principale invalide"),
   text: z.string().trim().toLowerCase().refine(isHexColor, "Couleur du texte invalide"),
   font: z.string().refine(isFont, "Police invalide"),
+  /** v0.405 : polices des affiches (textes, titre) ; absentes = déduites de `font`. */
+  posterFont: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isPosterFont(v), "Police invalide"),
+  posterFontTitre: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isPosterFont(v), "Police du titre invalide"),
 });
 export type BrandInput = z.input<typeof brandSchema>;
 
 /** Charte de l'établissement ; valeurs par défaut tant qu'elle n'a pas été réglée. */
-export async function getBrand(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<Brand & { configured: boolean; establishmentName: string; displayName: string | null }> {
+export async function getBrand(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<Brand & { configured: boolean; establishmentName: string; displayName: string | null; kit: BrandKit }> {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const [b] = await dbx.select({ displayName: B.displayName, handle: B.handle, contact: B.contact, background: B.background, primary: B.primary, text: B.text, font: B.font, logoMime: B.logoMime })
+  const [b] = await dbx.select({ displayName: B.displayName, handle: B.handle, contact: B.contact, background: B.background, primary: B.primary, text: B.text, font: B.font, logoMime: B.logoMime, posterFont: B.posterFont, posterFontTitre: B.posterFontTitre })
     .from(B).where(and(eq(B.establishmentId, e.id), eq(B.organizationId, ctx.organizationId)));
   const contactDefault = [e.addressLine, e.city].filter(Boolean).join(", ") || null;
-  return {
-    configured: !!b, establishmentName: e.name, displayName: b?.displayName ?? null,
+  const brand = {
     name: b?.displayName ?? e.name, handle: b?.handle ?? null, contact: b ? b.contact : contactDefault,
     background: b?.background ?? DEFAULT_BRAND_COLORS.background, primary: b?.primary ?? DEFAULT_BRAND_COLORS.primary, text: b?.text ?? DEFAULT_BRAND_COLORS.text,
-    font: b && isFont(b.font) ? b.font : "classique", hasLogo: !!b?.logoMime,
+    font: b && isFont(b.font) ? b.font : "classique" as const, hasLogo: !!b?.logoMime,
+  };
+  const posterFont = posterFontOf(brand.font, b?.posterFont);
+  const titre = b?.posterFontTitre && isPosterFont(b.posterFontTitre) ? b.posterFontTitre : null;
+  return {
+    ...brand, configured: !!b, establishmentName: e.name, displayName: b?.displayName ?? null,
+    kit: { configured: !!b, background: brand.background, primary: brand.primary, text: brand.text, posterFont, posterFontTitre: titre, hasLogo: brand.hasLogo },
   };
 }
 

@@ -163,6 +163,8 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/canva", owner: "marketing" },
+  // Ma charte (v0.405, Marketing › Affichage) : logo de la charte et ancienne adresse de la charte du Studio.
+  { prefix: "/studio/logo", owner: "marketing" }, { prefix: "/studio/charte", owner: "marketing" },
   // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
   { prefix: "/connect/google_account", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },

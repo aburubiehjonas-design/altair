@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.405.0] — 13/12/2026 — Ma charte : logo, couleurs et polices partout, un visuel en tous formats, retouche photo naturelle
+
+### Ajouté (Jonas, 13/12/2026, lot Marketing 5 : « pense comme un graphiste… », puis « minimaliste, moins d'étapes possible, un serveur peut le faire, automatisé à fond »)
+- Ma charte (`/affichage/charte`, bouton « Ma charte » d'Affichage) : logo, 3 couleurs, police des titres et des textes (polices gratuites d'Affichage), nom, Instagram, contact. Le logo ajouté sur une charte jamais réglée donne ses couleurs tout seul (`paletteFromLogo`, `src/lib/charte/rules.ts`) ; bouton « Couleurs du logo ». Aperçu story, carré et A4. `/studio/charte` renvoie ici (une seule charte). Migration `0217_charte_polices` (`studio_brands.poster_font`, `poster_font_titre`).
+- Affiches à la charte : `createPoster` pose couleurs, polices et logo de la charte dès qu'elle est enregistrée (`withBrand` : texte forcé en noir ou blanc sous 4,5 : 1, accent invisible remplacé) ; modèles de la galerie montrés aux couleurs de la charte ; bouton « Ma charte » dans l'onglet Style (affiché seulement si l'affiche s'en écarte), « Créer ma charte » sinon. Logo des affiches : celui de la charte d'abord, puis celui de la carte d'avis.
+- Tous les formats (`/affichage/[id]/formats`, bouton de l'éditeur, enregistre avant) : story 1080 × 1920, carré 1080 × 1080, portrait 1080 × 1350, Facebook 1200 × 630, Google 1200 × 900 au pixel près, A4 et A6 (PNG 150 ppp et PDF imprimeur) ; « Tout télécharger » ; « Vers Google » range l'image dans Mes photos Google (actualités).
+- Retouche photo naturelle (`src/lib/images/retouche.ts`, sans IA ni service payant) : niveaux 0,5 % plafonnés à × 1,6, balance des blancs « monde gris » ± 10 %, tons moyens relevés si sombre (gamma ≤ 1,15), vibrance douce, netteté 3 × 3. Automatique à l'ajout d'une photo d'affiche (« Photo d'origine » renvoie l'originale) et dans Google › Mes photos (case « Retouche auto » cochée).
+- Ma carte : pastilles des couleurs de la charte pour les textes et les formes.
+- Tests : `tests/unit/charte.test.ts` ; étape e2e Studio mise à jour, étape e2e « Ma charte ».
+
 ## [0.404.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
 
 ### Ajouté (Jonas, 13/12/2026 : lot Marketing 1 « Cartes de l'année » — un directeur qui change ses cartes et ses prix sur l'année, événements, cartes pré-enregistrées ; tout minimaliste et automatique)

@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing lot 5 : Ma charte (logo, couleurs prises du logo, polices) sur affiches, modèles, formats réseaux et Google, pastilles dans Ma carte ; « Tous les formats » (story, carré, portrait, Facebook, Google, A4, A6) ; retouche photo naturelle automatique (v0.405). Reste possible : publier directement sur Instagram et Facebook quand l'application Meta sera créée.
+
 - [x] Marketing lot 1, Cartes de l'année : dates des cartes (raccourcis Été/Hiver/Saint-Valentin…), carte du jour automatique sur un QR permanent, « Sur Google » (menu de la fiche), prix par rubrique et historique des prix (v0.404). Reste : vérifier le premier envoi réel du menu à Google (K-449).
 
 - [x] Marketing › Calendrier : événement → affiche, image Instagram + légende, actualité Google, carte prévue ; moments de l'année automatiques (v0.402). Reste : publication Instagram/Facebook directe quand l'application Meta sera validée ; image de l'affiche jointe à l'actualité Google (rendu serveur).

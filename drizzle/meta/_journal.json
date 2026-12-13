@@ -1520,6 +1520,13 @@
       "when": 1797157080074,
       "tag": "0216_cartes_annee",
       "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797159418437,
+      "tag": "0217_charte_polices",
+      "breakpoints": true
     }
   ]
 }

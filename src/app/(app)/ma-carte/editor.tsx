@@ -26,6 +26,8 @@ export type CardEditorProps = {
   publicUrl?: string | null;
   qr?: { d: string; size: number } | null;
   soldOut?: string[];
+  /** Couleurs de Ma charte (v0.405), proposées en un clic pour les textes et les formes. */
+  brandColors?: string[];
   /** Cartes de l'année (v0.404) : dates, carte du jour ?, derniers prix changés. */
   schedule?: CardSchedule | null;
   isToday?: boolean;
@@ -513,6 +515,7 @@ export function CardEditor(p: CardEditorProps) {
                   <button type="button" className={toggle(font.bold)} aria-pressed={font.bold} onClick={() => setStyle(selItem, { bold: !font.bold })}><Bold className="size-4" aria-hidden />Gras</button>
                   <button type="button" className={toggle(font.italic)} aria-pressed={font.italic} onClick={() => setStyle(selItem, { italic: !font.italic })}><Italic className="size-4" aria-hidden />Italique</button>
                   <label className="inline-flex items-center gap-1.5 text-xs text-muted">Couleur<input type="color" value={color} onChange={(e) => setStyle(selItem, { color: e.target.value })} className="h-9 w-10 cursor-pointer rounded border border-border bg-surface" /></label>
+                  <BrandDots colors={p.brandColors} current={color} pick={(c) => setStyle(selItem, { color: c })} />
                 </div>
               </>;
             })()}
@@ -520,7 +523,8 @@ export function CardEditor(p: CardEditorProps) {
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-xs text-muted">Largeur (pt)<Input type="number" min={1} max={2000} value={selShape.w} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) setShape(selShape.id, { w: v }); }} /></label>
                 <label className="text-xs text-muted">{selShape.kind === "trait" ? "Épaisseur (pt)" : "Hauteur (pt)"}<Input type="number" min={0.2} step={selShape.kind === "trait" ? 0.5 : 1} max={2000} value={selShape.h} onChange={(e) => { const v = Number(e.target.value); if (v >= 0.2) setShape(selShape.id, { h: v }); }} /></label>
-                <label className="col-span-2 inline-flex items-center gap-1.5 text-xs text-muted">Couleur<input type="color" value={selShape.color} onChange={(e) => setShape(selShape.id, { color: e.target.value })} className="h-9 w-10 cursor-pointer rounded border border-border bg-surface" /></label>
+                <div className="col-span-2 flex flex-wrap items-center gap-1.5"><label className="inline-flex items-center gap-1.5 text-xs text-muted">Couleur<input type="color" value={selShape.color} onChange={(e) => setShape(selShape.id, { color: e.target.value })} className="h-9 w-10 cursor-pointer rounded border border-border bg-surface" /></label>
+                  <BrandDots colors={p.brandColors} current={selShape.color} pick={(c) => setShape(selShape.id, { color: c })} /></div>
               </div>
             )}
             <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
@@ -717,5 +721,18 @@ export function CardEditor(p: CardEditorProps) {
         )}
       </aside>
     </div>
+  );
+}
+
+/** Pastilles des couleurs de Ma charte (v0.405) : un clic pose la couleur. */
+function BrandDots({ colors, current, pick }: { colors?: string[]; current: string; pick: (c: string) => void }) {
+  if (!colors?.length) return null;
+  return (
+    <span className="inline-flex items-center gap-1" role="group" aria-label="Couleurs de ma charte" data-card-brand-colors>
+      {colors.map((c) => (
+        <button key={c} type="button" title={c} aria-label={`Couleur ${c}`} aria-pressed={current.toLowerCase() === c} onClick={() => pick(c)}
+          className={`size-7 rounded-full border ${current.toLowerCase() === c ? "ring-2 ring-accent ring-offset-1" : "border-border"}`} style={{ background: c }} />
+      ))}
+    </span>
   );
 }

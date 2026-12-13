@@ -40,7 +40,7 @@ export default async function GooglePhotosPage({ searchParams }: { searchParams:
           {lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée{lib.unused > 1 ? "s" : ""}
         </CardTitle>
         {manage ? <GooglePhotoUpload establishmentId={est.id} /> : <p className="text-sm text-muted">Lecture seule : il faut le droit de modifier le marketing pour ajouter des photos.</p>}
-        <p className="mt-2 text-xs text-muted">Vos photos sont publiées telles quelles : aucune retouche automatique.</p>
+        <p className="mt-2 text-xs text-muted">Retouche naturelle, jamais d&apos;effet filtre. Vos visuels d&apos;Affichage arrivent ici avec « Vers Google ».</p>
       </Card>
       {lib.photos.length === 0 ? <div className="mt-4"><EmptyState title="Aucune photo pour l&apos;instant">Ajoutez vos photos de plats, de salle ou d&apos;équipe : elles partiront avec vos actualités Google.</EmptyState></div> : (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>

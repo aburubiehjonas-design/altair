@@ -4964,6 +4964,9 @@ export const studioBrands = pgTable("studio_brands", {
   primary: text("primary").notNull().default("#d9a441"),
   text: text("text").notNull().default("#fbf7ee"),
   font: text("font").notNull().default("classique"),
+  /** Polices d'affiche de la charte (v0.405) : textes et titre, choisies parmi les polices gratuites d'Affichage. */
+  posterFont: text("poster_font"),
+  posterFontTitre: text("poster_font_titre"),
   logoMime: text("logo_mime"),
   logo: bytea("logo"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

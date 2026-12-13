@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.405.0",
+    date: "2026-12-13",
+    title: "Ma charte : votre logo, vos couleurs, vos polices partout",
+    highlights: [
+      { text: "Ma charte : ajoutez votre logo, ALTAIR prend ses couleurs tout seul. Choisissez la police des titres et des textes.", href: "/affichage/charte" },
+      { text: "Chaque nouvelle affiche et chaque modèle sortent à vos couleurs, avec votre logo. Un bouton « Ma charte » remet une affiche à vos couleurs." },
+      { text: "Tous les formats : la même affiche en story, carré, portrait, Facebook, Google, A4 et chevalet A6. « Vers Google » la range dans vos photos d'actualités.", href: "/affichage" },
+      { text: "Vos photos sont retouchées automatiquement (lumière, couleurs, netteté), sans effet filtre. « Photo d'origine » la remet." },
+      { text: "Ma carte : les couleurs de votre charte en pastilles, un clic pour les poser.", href: "/ma-carte" },
+    ],
+  },
+  {
     version: "0.404.0",
     date: "2026-12-13",
     title: "Ma carte : vos cartes de l'année, toutes seules au bon moment",
