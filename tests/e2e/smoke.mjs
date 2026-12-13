@@ -3328,7 +3328,7 @@ await step("affichages : licence et prix de la carte préremplis, PDF A3, tous l
   await item.locator("button:has-text('Enregistrer')").first().click();
   await item.getByText("Affiche enregistrée.").waitFor();
   await g.page.reload();
-  await g.page.locator("li[data-posting=mediation]").getByText("Prête à imprimer").waitFor();
+  await g.page.locator("li[data-posting=mediation]").getByText("Prête", { exact: true }).waitFor();
   await shot(g.page, "71-affichages");
   const [one] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click()]);
   assert.match(one.suggestedFilename(), /^affiche-mediation-A3\.pdf$/);

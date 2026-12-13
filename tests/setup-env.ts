@@ -19,3 +19,5 @@ process.env.ALTAIR_GMAIL_TRANSPORT = "mock";
 process.env.ALTAIR_BOOKING_PARTNERS_TRANSPORT = "mock";
 // Aucune notification push réelle pendant les tests.
 process.env.ALTAIR_PUSH_TRANSPORT = "log";
+// Aucune requête vers l'annuaire de l'administration (inspection du travail, santé au travail) pendant les tests.
+process.env.ALTAIR_PUBLIC_DIRECTORY_TRANSPORT = "mock";

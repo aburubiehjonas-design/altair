@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.409.0",
+    date: "2026-12-13",
+    title: "Affichage obligatoire rempli tout seul",
+    highlights: [
+      { text: "RH › Affichage obligatoire : la liste officielle des affiches dues à vos salariés, remplies toutes seules (inspection du travail, médecine du travail, horaires, convention, congés, égalité, harcèlement…).", href: "/rh/affichages" },
+      { text: "Chaque affiche indique ses articles de loi et si elle doit être au mur. CSE et règlement intérieur n'apparaissent que si votre effectif les demande." },
+      { text: "Un seul encadré « À compléter » pour ce qu'ALTAIR ne peut pas trouver, puis « Tout imprimer ». Vos salariés les lisent aussi dans leur application." },
+    ],
+  },
+  {
     version: "0.405.0",
     date: "2026-12-13",
     title: "Ma charte : votre logo, vos couleurs, vos polices partout",

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.409.0] — 13/12/2026 — RH : affichage obligatoire rempli tout seul
+
+### Modifié (Jonas, 13/12/2026 : « RH · Affichage obligatoire à générer automatiquement pour le lieu, pour tous les documents faisables »)
+- RH › Affichage obligatoire (`/rh/affichages`) suit la liste officielle de service-public.gouv.fr (fiche F23106, vérifiée le 08/07/2026) : 12 affiches obligatoires (inspection du travail, médecine du travail, numéros d'urgence, horaires collectifs, congés payés, convention collective, égalité de rémunération, harcèlement, discriminations, DUERP, tabac et vapotage, organisations syndicales), consignes incendie selon les locaux, CSE dès 11 salariés et règlement intérieur dès 50 (« Non concernée » sous le seuil, effectif ALTAIR). Chaque affiche porte ses articles (liens Légifrance) et son mode : « Au mur » ou « Au mur ou dans l'appli ».
+- Remplissage automatique : inspection du travail et service de santé au travail cherchés dans l'API Annuaire de l'administration (DILA, `src/lib/structure/labour-directory.ts`, seul le département et le nom du service saisi sont envoyés, mémoire 7 jours) ; horaires et pauses depuis les modèles de shift ; intitulé de la convention depuis l'IDCC (base KALI) ; signataire depuis les mentions employeur ; numéros nationaux d'urgence ; contacts de l'affiche Harcèlement composés depuis les affiches Médecine et Inspection + Défenseur des droits ; propositions ALTAIR marquées (période de congés légale par défaut, consultation du DUERP et de la convention, consignes incendie types).
+- Textes de loi : les articles L3221-1 à L3221-7 du Code du travail sont reproduits mot pour mot depuis la base LEGI (`src/lib/compliance/legal-texts.ts`, @socialgouv/legi-data 2.587.0) ; le Code pénal (222-33, 222-33-2, 225-1 à 225-4) est donné par QR code vers la version à jour sur Légifrance. Points à faire valider par un professionnel affichés sous chaque affiche.
+- Un seul encadré « À compléter » regroupe ce qu'aucune source ne donne (nom de l'inspecteur, point de rassemblement…) en un envoi (`fillPostingFields`, rien d'autre n'est effacé). Une affiche remplie toute seule est « Prête » sans enregistrement.
+- PDF : texte long sur plusieurs pages (plus rien de coupé), taille ajustée pour tenir sur une page, références légales en pied de page, QR codes, ligne « Date et signature de l'employeur » pour l'horaire collectif. « Tout imprimer » laisse de côté les affiches non concernées.
+- Mon espace › Documents : les affiches remplies toutes seules sont lisibles par les salariés, avec les liens vers les textes officiels.
+- Sans migration. ADR-AFFICHAGES-AUTO, K-451. Tests : `tests/unit/postings-rules.test.ts`, `tests/integration/compliance-postings.test.ts`, `tests/integration/rh-inspection.test.ts`.
+
 ## [0.405.0] — 13/12/2026 — Ma charte : logo, couleurs et polices partout, un visuel en tous formats, retouche photo naturelle
 
 ### Ajouté (Jonas, 13/12/2026, lot Marketing 5 : « pense comme un graphiste… », puis « minimaliste, moins d'étapes possible, un serveur peut le faire, automatisé à fond »)
