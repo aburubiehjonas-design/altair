@@ -3662,9 +3662,9 @@ await step("centre de notifications : préférence, essai, historique, modèles"
   await box.check();
   await g.page.waitForLoadState("networkidle");
   await g.page.locator("#phone").fill("06 12 34 56 78");
-  await g.page.locator("button:has-text('Enregistrer le numéro')").click();
+  await g.page.locator("form:has(#phone) button[type=submit]").click();
   await g.page.getByText("Numéro enregistré : +33612345678.").waitFor();
-  await g.page.locator("button:has-text(\"M'envoyer une notification d'essai\")").click();
+  await g.page.locator("button:has-text(\"M'envoyer un essai\")").click();
   await g.page.getByText(/Essai envoyé : cloche/).waitFor();
   await g.page.reload();
   assert.equal(await g.page.getByLabel("Planning : SMS").isChecked(), true);
