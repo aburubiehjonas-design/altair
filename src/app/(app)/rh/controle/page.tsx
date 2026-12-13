@@ -36,11 +36,18 @@ export default async function RhControlePage({ searchParams }: { searchParams: P
   const inspector = isPackInspector(sp.org) ? sp.org : "urssaf";
   const n = PERIODS.find((p) => String(p.n) === sp.p)?.n ?? 3;
   const to = todayParis().slice(0, 7), from = addMonths(to, -(n - 1));
-  const c = await rhInspectionCheck(s.ctx, est.id, { from, to });
+  const c = await rhInspectionCheck(s.ctx, est.id, { from, to }, undefined, undefined, inspector);
   const shares = manage ? await listRhShares(s.ctx, est.id) : [];
   const href = (o: string, p: number) => `/rh/controle?e=${est.id}&org=${o}&p=${p}`;
   const zip = `/rh/controle/dossier?e=${est.id}&org=${inspector}&du=${from}&au=${to}`;
   const pieces = PACK_PIECES.filter((p) => p.code !== "visite" || inspector === "inspection_travail");
+  // « À faire » regroupé par pièce : une ligne par pièce, un bouton par salarié.
+  const groups = pieces.flatMap((p) => {
+    const list = c.gaps.filter((g) => g.code === p.code);
+    return list.length ? [{ piece: p, list, worst: list.some((g) => g.status === "manquant") ? "manquant" as const : "alerte" as const }] : [];
+  }).sort((a, b) => (a.worst === b.worst ? 0 : a.worst === "manquant" ? -1 : 1));
+  const fix = (code: string, id: string) => code === "planning" ? `/planning/signatures?e=${est.id}` : code === "presence" ? `/rh/presence?e=${est.id}`
+    : `/equipe/${id}${code === "dpae" || code === "contrat" ? "?onglet=contrats" : ""}`;
 
   return (
     <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="controle" title="Contrôle URSSAF" description="Le dossier du personnel prêt pour un contrôle.">
@@ -76,15 +83,20 @@ export default async function RhControlePage({ searchParams }: { searchParams: P
           </Card>
 
           <Card data-controle-gaps>
-            <CardTitle hint={c.gaps.length ? `${c.gaps.length}` : undefined}>À faire</CardTitle>
-            {!c.gaps.length ? <p className="text-sm text-muted">Rien à faire.</p> : (
+            <CardTitle>À faire</CardTitle>
+            {!groups.length ? <p className="text-sm text-muted">Rien à faire.</p> : (
               <ul className="divide-y divide-border text-sm">
-                {c.gaps.map((g, i) => (
-                  <li key={i} className="flex items-center gap-3 py-2.5" data-gap={g.code}>
-                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[g.status])} aria-label={PIECE_STATUS_LABEL[g.status]} />
-                    <span className="min-w-0 flex-1"><span className="font-medium">{g.name} · {g.label}</span><span className="block text-xs text-muted">{g.detail}</span></span>
-                    <Link href={g.code === "planning" ? `/planning/signatures?e=${est.id}` : g.code === "presence" ? `/rh/presence?e=${est.id}` : `/equipe/${g.employeeId}${g.code === "dpae" || g.code === "contrat" ? "?onglet=contrats" : ""}`}
-                      className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold hover:border-accent">Corriger</Link>
+                {groups.map((g) => (
+                  <li key={g.piece.code} className="py-3" data-gap={g.piece.code}>
+                    <p className="flex items-center gap-2 font-semibold"><span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[g.worst])} />{g.piece.label}<span className="font-normal text-muted">· {g.list.length}</span></p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {g.list.map((x) => (
+                        <Link key={x.employeeId} href={fix(x.code, x.employeeId)} title={x.detail}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold hover:border-accent">
+                          <span className={cn("h-2 w-2 rounded-full", DOT[x.status])} />{x.name}</Link>
+                      ))}
+                    </div>
+                    {new Set(g.list.map((x) => x.detail)).size === 1 && <p className="mt-1.5 text-xs text-muted">{g.list[0]!.detail}</p>}
                   </li>
                 ))}
               </ul>

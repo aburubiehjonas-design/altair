@@ -56,7 +56,7 @@ export interface PackRow { id: string; name: string; position: string; contractK
  * État du dossier sur la période : salariés sous contrat au moins un jour de la période, pièces prêtes ou manquantes.
  * Calculé sans saisie, depuis la fiche, les contrats, les fichiers, les signatures et la feuille de présence.
  */
-export async function rhInspectionCheck(ctx: AccessContext, establishmentId: string, period: PackPeriod, now = new Date(), dbx: DB = defaultDb) {
+export async function rhInspectionCheck(ctx: AccessContext, establishmentId: string, period: PackPeriod, now = new Date(), dbx: DB = defaultDb, inspector: PackInspector = "inspection_travail") {
   assertPermission(ctx, "team.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const today = todayOf(now);
@@ -110,7 +110,7 @@ export async function rhInspectionCheck(ctx: AccessContext, establishmentId: str
       permit: sensitive ? { nationality: e.nationality, type: p?.type ?? null, expiry: p?.expiry ?? null, validFrom: p?.validFrom ?? null, pending: !!p?.pending, copy: has(e.id, "identite") } : null,
       medical: sensitive ? { lastVisit: e.medicalVisitDate, nextDue: e.medicalVisitNextDue, file: has(e.id, "sante") } : null,
       periodStart: pStart, periodEnd: pEnd, today,
-    });
+    }).filter((x) => x.code !== "visite" || inspector === "inspection_travail"); // le suivi médical relève de l'inspection du travail
     return { id: e.id, name: `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim(), position: last.position, contractKind: root.kind, hiredOn: root.startDate,
       leftOn: last.endDate && last.endDate <= pEnd ? last.endDate : null, pieces };
   });
@@ -176,7 +176,7 @@ export async function rhInspectionDossier(ctx: AccessContext, establishmentId: s
   const inspector = inspectorIn;
   const now = opts.now ?? new Date();
   const today = todayOf(now);
-  const c = await rhInspectionCheck(ctx, establishmentId, period, now, dbx);
+  const c = await rhInspectionCheck(ctx, establishmentId, period, now, dbx, inspector);
   const sensitive = c.sensitive;
   const external = !!opts.external;
   const used = new Set<string>(["00-sommaire.pdf"]);
@@ -326,11 +326,12 @@ async function recordAccess(share: typeof S.$inferSelect, kind: "view" | "dossie
 /** Ce que voit le contrôleur : établissement, organisme, période, personnel et pièces disponibles (aucun suivi interne). Tracé. */
 export async function publicRhShareView(token: string, ip: string | null, now = new Date(), dbx: DB = defaultDb) {
   const { share, ctx, inspector, period } = await resolveRhShare(token, now, dbx);
-  const c = await rhInspectionCheck(ctx, share.establishmentId, period, now, dbx);
+  const c = await rhInspectionCheck(ctx, share.establishmentId, period, now, dbx, inspector);
   await recordAccess(share, "view", ip, dbx);
+  // Seules les pièces présentes sont citées (le contrôleur ne voit jamais le suivi interne ni ce qui manque).
   const ready = (code: string) => c.rows.filter((r) => r.pieces.some((p) => p.code === code && p.status === "ok")).length;
-  const pieces = PACK_PIECES.filter((p) => p.code !== "visite" || inspector === "inspection_travail").filter((p) => p.code !== "titre" || c.sensitive)
-    .map((p) => ({ label: p.label, ready: p.code === "registre" ? c.rows.length : ready(p.code) }));
+  const pieces = PACK_PIECES.filter((p) => p.code !== "visite" && (p.code !== "titre" || c.sensitive))
+    .map((p) => ({ label: p.label, ready: p.code === "registre" ? c.rows.length : ready(p.code) })).filter((p) => p.ready > 0);
   return { establishment: c.establishment.name, inspector: packInspectorLabel(inspector), label: share.label, createdByName: share.createdByName, expiresAt: share.expiresAt,
     period: periodLabel(period.from, period.to), months: c.months.map(monthLabel),
     employees: c.rows.map((r) => ({ name: r.name, position: r.position, contract: contractKindLabel(r.contractKind), hiredOn: r.hiredOn, leftOn: r.leftOn })), pieces };
