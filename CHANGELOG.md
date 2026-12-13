@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.423.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
+## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
 
 ### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)
 - Panne 20 h 06-20 h 39 : conteneurs ALTAIR figés, serveur saturé, redémarrage du VPS depuis OVH (K-482). Cause exacte non prouvée.

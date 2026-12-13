@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.423.0",
+    version: "0.421.0",
     date: "2026-12-13",
     title: "Site plus robuste : relance automatique en cas de blocage",
     highlights: [
