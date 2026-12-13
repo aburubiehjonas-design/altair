@@ -1,5 +1,5 @@
 /**
- * Cartes de l'année (v0.396) : dates des cartes, carte du jour sur le lien permanent, historique des prix, menu envoyé à
+ * Cartes de l'année (v0.404) : dates des cartes, carte du jour sur le lien permanent, historique des prix, menu envoyé à
  * la fiche Google (interrupteur, renvoi seulement si la carte change). Google n'est JAMAIS appelé : faux Google injecté.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

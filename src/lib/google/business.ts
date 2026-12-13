@@ -283,7 +283,7 @@ export async function deleteLocalPost(token: string, postName: string, f: Google
   await call(token, "DELETE", `${GBP_V4}/${postName}`, f);
 }
 
-/* ──────────────── Menu de la fiche (v0.396, voir src/lib/google/food-menus.ts) ──────────────── */
+/* ──────────────── Menu de la fiche (v0.404, voir src/lib/google/food-menus.ts) ──────────────── */
 
 /** La fiche accepte-t-elle un menu ? Business Information v1, GET locations/{id}?readMask=metadata → metadata.canHaveFoodMenus. */
 export async function canHaveFoodMenus(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<boolean> {

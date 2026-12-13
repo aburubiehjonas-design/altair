@@ -26,7 +26,7 @@ export type CardEditorProps = {
   publicUrl?: string | null;
   qr?: { d: string; size: number } | null;
   soldOut?: string[];
-  /** Cartes de l'année (v0.396) : dates, carte du jour ?, derniers prix changés. */
+  /** Cartes de l'année (v0.404) : dates, carte du jour ?, derniers prix changés. */
   schedule?: CardSchedule | null;
   isToday?: boolean;
   priceHistory?: PriceHistoryEntry[];
@@ -346,7 +346,7 @@ export function CardEditor(p: CardEditorProps) {
     setSchedule(r.schedule); setFrom(r.schedule?.from ?? ""); setTo(r.schedule?.to ?? ""); setYearly(r.schedule?.yearly ?? true);
     setMsg({ tone: "success", text: r.schedule ? `Dates : ${scheduleLabel(r.schedule)}` : "Toute l'année." });
   });
-  /** Une rubrique choisie : seuls ses prix changent (v0.396). */
+  /** Une rubrique choisie : seuls ses prix changent (v0.404). */
   const scoped = (change: { euroCents: number } | { percentTenths: number }) => {
     if (!scope) return null;
     const c = changePrices(p.items, { edits, layout }, scope, change, rounding);

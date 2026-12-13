@@ -9,7 +9,7 @@ const small = "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-[
 const frDateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /**
- * Carte du jour (v0.396) : la carte montrée aujourd'hui, le QR des tables (lien permanent, une seule impression) et
+ * Carte du jour (v0.404) : la carte montrée aujourd'hui, le QR des tables (lien permanent, une seule impression) et
  * l'interrupteur « Sur Google ». Le moins de texte possible.
  */
 export function TodayStrip(p: {

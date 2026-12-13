@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.396.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
+## [0.404.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
 
 ### Ajouté (Jonas, 13/12/2026 : lot Marketing 1 « Cartes de l'année » — un directeur qui change ses cartes et ses prix sur l'année, événements, cartes pré-enregistrées ; tout minimaliste et automatique)
 - Dates des cartes (`menu_cards.schedule`, `src/lib/carte/schedule.ts`) : raccourcis d'une touche (Été, Automne, Hiver, Printemps, Saint-Valentin, Fêtes), dates tapées une seule fois ou chaque année ; une carte avec une saison et sans dates suit sa saison. Onglet « Dates » de l'éditeur.

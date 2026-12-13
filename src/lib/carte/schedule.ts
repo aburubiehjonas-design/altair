@@ -1,5 +1,5 @@
 /**
- * Cartes de l'année (v0.396) : chaque carte peut avoir ses dates (« du 10 au 15 février », « chaque année » ou une seule
+ * Cartes de l'année (v0.404) : chaque carte peut avoir ses dates (« du 10 au 15 février », « chaque année » ou une seule
  * fois). Le lien permanent de l'établissement (QR des tables, fiche Google) montre tout seul la carte du jour.
  * Règles pures, sans base ni horloge implicite.
  *

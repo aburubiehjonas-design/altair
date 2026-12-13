@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { MenuCardError, menuLinkQrSheet } from "@/lib/services/menu-cards";
 
-/** Planche A4 de chevalets QR code vers la carte du jour de l'établissement (lien permanent, v0.396). `?e=` établissement. */
+/** Planche A4 de chevalets QR code vers la carte du jour de l'établissement (lien permanent, v0.404). `?e=` établissement. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

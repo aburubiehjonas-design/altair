@@ -112,7 +112,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
     } },
-    // Ma carte (v0.396) : carte du jour renvoyée au menu de la fiche Google quand elle change (envoi automatique activé).
+    // Ma carte (v0.404) : carte du jour renvoyée au menu de la fiche Google quand elle change (envoi automatique activé).
     { name: "menu Google", run: async () => { const mg = await runMenuGoogleSync(now); if (mg.sent || mg.failed) info(`menu Google : ${mg.sent} envoyé(s), ${mg.failed} en échec`); } },
     // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
     { name: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },

@@ -40,9 +40,9 @@ export type MenuCardRow = {
   publicToken: string | null;
   /** Plats épuisés aujourd'hui (v0.379). */
   soldOut: string[];
-  /** Dates de la carte (v0.396), null = sans dates (ou selon sa saison). */
+  /** Dates de la carte (v0.404), null = sans dates (ou selon sa saison). */
   schedule: CardSchedule | null;
-  /** Derniers changements de prix (v0.396), récent d'abord. */
+  /** Derniers changements de prix (v0.404), récent d'abord. */
   priceHistory: PriceHistoryEntry[];
 };
 export type MenuCardFull = MenuCardRow & { fileName: string; pages: CardPageMeta[]; items: CardItem[] };
@@ -261,7 +261,7 @@ export async function saveMenuCard(ctx: AccessContext, id: string, input: { edit
   });
 }
 
-/* ──────────────── Cartes de l'année (v0.396) ──────────────── */
+/* ──────────────── Cartes de l'année (v0.404) ──────────────── */
 
 /**
  * Dates de la carte : un raccourci (« ete », « saint-valentin »…, chaque année), des dates tapées, ou rien (« toute
@@ -328,7 +328,7 @@ export async function menuLinkQrSheet(ctx: AccessContext, establishmentId: strin
 
 /**
  * Jeton public → carte : jeton d'une carte (v0.379, toujours cette carte), sinon lien permanent d'un établissement
- * (v0.396, carte du jour). Sans session.
+ * (v0.404, carte du jour). Sans session.
  */
 async function resolvePublicCard(token: string, dbx: DB): Promise<string | null> {
   if (!tokenRe.test(token)) return null;

@@ -1,5 +1,5 @@
 /**
- * Ma carte › Sur Google (v0.396) : la carte du jour de l'établissement envoyée au menu de sa fiche Google.
+ * Ma carte › Sur Google (v0.404) : la carte du jour de l'établissement envoyée au menu de sa fiche Google.
  * Un seul interrupteur (« Sur Google ») : activé, la carte part tout de suite, puis à chaque changement (carte modifiée,
  * nouvelle carte du jour selon les dates). Désactivé : plus rien n'est envoyé (le menu déjà chez Google reste tel quel).
  * Droits : `marketing.view` (voir), `marketing.manage` (activer, envoyer) ; établissement vérifié ; organisation de

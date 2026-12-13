@@ -108,7 +108,7 @@ export async function setMenuCardSoldOutAction(id: string, itemId: string, on: b
   } catch (e) { return uploadFail(e); }
 }
 
-/** Dates de la carte (v0.396) : raccourci (« ete »…), dates tapées, ou rien (toute l'année). Enregistré tout de suite. */
+/** Dates de la carte (v0.404) : raccourci (« ete »…), dates tapées, ou rien (toute l'année). Enregistré tout de suite. */
 export async function setMenuCardScheduleAction(id: string, input: { preset?: string; from?: string; to?: string; yearly?: boolean }): Promise<UploadResult<{ schedule: CardSchedule | null }>> {
   const s = await requirePage("marketing.manage");
   try {
@@ -119,7 +119,7 @@ export async function setMenuCardScheduleAction(id: string, input: { preset?: st
   } catch (e) { return uploadFail(e); }
 }
 
-/** Lien permanent de la carte du jour (v0.396), créé au premier clic ; rend l'adresse et le QR code. */
+/** Lien permanent de la carte du jour (v0.404), créé au premier clic ; rend l'adresse et le QR code. */
 export async function createMenuLinkAction(establishmentId: string): Promise<UploadResult<{ url: string; qr: { d: string; size: number } }>> {
   const s = await requirePage("marketing.manage");
   try {
@@ -129,7 +129,7 @@ export async function createMenuLinkAction(establishmentId: string): Promise<Upl
   } catch (e) { return uploadFail(e); }
 }
 
-/** Interrupteur « Sur Google » (v0.396) : activé, la carte du jour part sur la fiche Google, puis à chaque changement. */
+/** Interrupteur « Sur Google » (v0.404) : activé, la carte du jour part sur la fiche Google, puis à chaque changement. */
 export async function setMenuGoogleAction(establishmentId: string, on: boolean): Promise<UploadResult<{ state: MenuGoogleState }>> {
   const s = await requirePage("marketing.manage");
   try {

@@ -1,5 +1,5 @@
 /**
- * Menu sur la fiche Google (v0.396) : la carte du jour envoyée à Google (rubriques, plats, prix, description, allergènes
+ * Menu sur la fiche Google (v0.404) : la carte du jour envoyée à Google (rubriques, plats, prix, description, allergènes
  * vérifiés), à partir de la lecture de Ma carte.
  *
  * Documentation officielle relue le 13/12/2026 :

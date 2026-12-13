@@ -1,5 +1,5 @@
 /**
- * Prix de la carte (v0.396) : hausse ou baisse par rubrique (« +3 % sur les desserts ») et historique des prix
+ * Prix de la carte (v0.404) : hausse ou baisse par rubrique (« +3 % sur les desserts ») et historique des prix
  * (« Croque-monsieur : 12 € → 13 € », gardé à chaque enregistrement). Règles pures, en centimes entiers.
  */
 import { adjustPrice, isPrice, type CardItem, type PriceChange, type Rounding } from "./rules";

@@ -1,6 +1,6 @@
 # Feuille de route
 
-**13/12/2026 (v0.396)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
+**13/12/2026 (v0.404)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
 
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.

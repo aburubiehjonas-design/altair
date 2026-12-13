@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.396.0",
+    version: "0.404.0",
     date: "2026-12-13",
     title: "Ma carte : vos cartes de l'année, toutes seules au bon moment",
     highlights: [

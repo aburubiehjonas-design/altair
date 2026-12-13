@@ -121,7 +121,7 @@ Vérifié le 2026-12-08 sur la documentation officielle (aucun appel réel ; acc
 
 Relevés par la synchronisation des avis au plus toutes les 12 heures (`insights` dans la connexion de l'établissement) ; une erreur est gardée dans `insightsError` et affichée, sans bloquer les avis. Sans accès : « Donnée manquante » (K-384). Même compte Google relié, même droit `business.manage`.
 
-### Google Business Profile : menu de la fiche depuis Ma carte (v0.396, « Sur Google »)
+### Google Business Profile : menu de la fiche depuis Ma carte (v0.404, « Sur Google »)
 
 Vérifié le 2026-12-13 sur la documentation officielle (aucun appel réel depuis le conteneur de développement ; accès Business Profile accordé le 10/12/2026) :
 
