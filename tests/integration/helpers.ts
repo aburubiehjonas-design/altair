@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
@@ -63,4 +63,12 @@ export async function makeTenant(name: string, role: Role = "owner") {
   await db.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, userId));
   const ctx: AccessContext = { userId, organizationId: org!.id, role, establishmentIds: null };
   return { ctx, org: org!, userId };
+}
+
+/**
+ * REG-013 (v0.411) : une suppression définitive exige une archive complète téléchargée dans les 7 jours. Les tests qui
+ * suppriment marquent l'archive comme prise pour toutes les organisations existantes (le refus a son propre test).
+ */
+export async function markArchivesTaken() {
+  await db.execute(sql`INSERT INTO file_downloads (organization_id, source, file_name, disposition) SELECT id, 'organization_export', 'test.zip', 'zip' FROM organizations`);
 }

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "Mes données : tout télécharger, fermer son compte",
+    highlights: [
+      { text: "Administration › Mes données : un bouton télécharge toutes vos données, photos et documents compris (ZIP).", href: "/administration" },
+      { text: "Fermer mon compte : vous le faites seul ; le compte reste ouvert 30 jours, annulable, puis tout est effacé.", href: "/administration/fermer" },
+      { text: "Avant de supprimer un établissement ou une société, ALTAIR vous fait d'abord télécharger l'archive." },
+    ],
+  },
+  {
     version: "0.410.0",
     date: "2026-12-13",
     title: "HACCP : photos d'étiquettes gardées 6 mois",

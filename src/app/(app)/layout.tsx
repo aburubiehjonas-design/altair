@@ -1,5 +1,6 @@
 import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
+import { closureDate } from "@/lib/services/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
@@ -134,6 +135,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <form action={logoutAction}>
               <button type="submit" className="rounded-full bg-white px-3 py-0.5 text-[11px] font-semibold text-accent hover:bg-white/90">Quitter</button>
             </form>
+          </div>
+        )}
+        {/* Fermeture demandée par le propriétaire (AUTONOMIE-004) : rappel visible, annulable jusqu'au jour J. */}
+        {s.org.closureRequestedAt && s.ctx?.role === "owner" && (
+          <div role="status" data-closure-banner className="print:hidden flex items-center justify-center gap-2 bg-danger/10 px-4 py-1.5 text-center text-xs font-medium text-danger">
+            <span>Fermeture du compte le {closureDate(s.org.closureRequestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. <Link href="/administration/fermer" className="underline underline-offset-2">Annuler</Link></span>
           </div>
         )}
         {s.org.isDemo && (

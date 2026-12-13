@@ -13,6 +13,7 @@ import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
+import { runAccountClosures } from "@/lib/services/account-closure";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
@@ -174,6 +175,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
     { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
+    // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.
+    { name: "fermetures de compte", run: async () => { const ac = await runAccountClosures(now); if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`); } },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.

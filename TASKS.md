@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° (autonomie) : export complet du compte en ZIP, fermeture du compte seul en 30 jours annulables, archive obligatoire avant toute suppression (v0.411).
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 

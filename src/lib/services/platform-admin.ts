@@ -211,33 +211,43 @@ async function deleteClientUnscoped(adminUserId: string, input: { organizationId
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
     if (input.confirmName.trim() !== org.name.trim()) throw new PlatformActionError("Le nom retapé ne correspond pas : rien n'a été supprimé.");
-    if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
-    const members = await tx.select({ userId: schema.memberships.userId, platformAdmin: schema.users.platformAdmin })
-      .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId)).where(eq(schema.memberships.organizationId, org.id));
-    if (members.some((m) => m.platformAdmin)) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
-    const memberIds = members.map((m) => m.userId);
-    // Comptes sans autre société : anonymisés et désactivés après la purge (adresse libérée pour une future inscription).
-    const others = memberIds.length ? await tx.selectDistinct({ userId: schema.memberships.userId }).from(schema.memberships)
-      .where(and(inArray(schema.memberships.userId, memberIds), ne(schema.memberships.organizationId, org.id))) : [];
-    const keep = new Set(others.map((o) => o.userId));
-    const orphans = memberIds.filter((id) => !keep.has(id));
-
-    const counts = await purgeOrganizationData(tx, org.id);
-    const now = new Date();
-    for (const id of orphans) {
-      await tx.update(schema.users).set({
-        email: `supprime-${id}@altair.invalid`, displayName: "Compte supprimé", passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
-        totpSecretEnc: null, totpEnabledAt: null, disabledAt: now,
-      }).where(eq(schema.users.id, id));
-    }
-    if (orphans.length) await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, orphans));
-    await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
-    await tx.update(schema.organizations).set({ deletedAt: now, suspendedAt: org.suspendedAt ?? now }).where(eq(schema.organizations.id, org.id));
-    const rows = [...counts.values()].reduce((s, n) => s + n, 0);
-    await writeAudit(tx, { organizationId: org.id, userId: adminUserId, action: "platform.client_delete", entityType: "organization", entityId: org.id,
-      before: { name: org.name }, after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length }, ip: meta.ip });
-    return { rows, accountsAnonymized: orphans.length };
+    return eraseOrganization(tx, org, { userId: adminUserId, action: "platform.client_delete", ip: meta.ip });
   });
+}
+
+/**
+ * Efface une organisation (À APPELER DANS UNE TRANSACTION, ligne verrouillée) : toutes ses données, puis les comptes sans
+ * autre société anonymisés, les sessions fermées et l'organisation marquée supprimée. Partagé par la suppression depuis la
+ * plateforme et par la fermeture demandée par le propriétaire (account-closure.ts, AUTONOMIE-004).
+ */
+export async function eraseOrganization(tx: Tx, org: typeof schema.organizations.$inferSelect, actor: { userId: string | null; action: string; ip: string | null }) {
+  if (org.isTest) throw new PlatformActionError("Organisation de test : elle ne se supprime pas d'ici.");
+  const members = await tx.select({ userId: schema.memberships.userId, platformAdmin: schema.users.platformAdmin })
+    .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId)).where(eq(schema.memberships.organizationId, org.id));
+  if (members.some((m) => m.platformAdmin)) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
+  const memberIds = members.map((m) => m.userId);
+  // Comptes sans autre société : anonymisés et désactivés après la purge (adresse libérée pour une future inscription).
+  const others = memberIds.length ? await tx.selectDistinct({ userId: schema.memberships.userId }).from(schema.memberships)
+    .where(and(inArray(schema.memberships.userId, memberIds), ne(schema.memberships.organizationId, org.id))) : [];
+  const keep = new Set(others.map((o) => o.userId));
+  const orphans = memberIds.filter((id) => !keep.has(id));
+
+  const counts = await purgeOrganizationData(tx, org.id);
+  const now = new Date();
+  for (const id of orphans) {
+    await tx.update(schema.users).set({
+      email: `supprime-${id}@altair.invalid`, displayName: "Compte supprimé", passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
+      totpSecretEnc: null, totpEnabledAt: null, disabledAt: now,
+    }).where(eq(schema.users.id, id));
+  }
+  if (orphans.length) await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, orphans));
+  await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
+  await tx.update(schema.organizations).set({ deletedAt: now, suspendedAt: org.suspendedAt ?? now }).where(eq(schema.organizations.id, org.id));
+  const rows = [...counts.values()].reduce((s, n) => s + n, 0);
+  // Après la purge, l'auteur n'existe peut-être plus (compte anonymisé) : son identifiant reste valable, la ligne users est gardée.
+  await writeAudit(tx, { organizationId: org.id, userId: actor.userId, action: actor.action, entityType: "organization", entityId: org.id,
+    before: { name: org.name }, after: { deletedAt: now.toISOString(), rows, accountsAnonymized: orphans.length }, ip: actor.ip });
+  return { rows, accountsAnonymized: orphans.length };
 }
 
 /** Renomme un client (nom affiché partout : menu, profil, documents). L'adresse interne (slug) ne change pas. */

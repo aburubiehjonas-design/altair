@@ -115,6 +115,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <MembersCard members={members} packs={normalizePacks(s.org.modulePacks)} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
+        {/* AUTONOMIE-001 / 004 (v0.411) : tout télécharger, et fermer son compte seul. Propriétaire avec accès complet. */}
+        {mayDelete && (
+          <Card className="xl:col-span-2" data-my-data>
+            <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="/administration/donnees/export" download className={buttonClass("secondary", "sm")} data-export-all>Tout télécharger (ZIP)</a>
+              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
+            </div>
+          </Card>
+        )}
         {mfaAvailable() && members && mfa && (
           <Card className="xl:col-span-2" data-mfa-policy>
             <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>

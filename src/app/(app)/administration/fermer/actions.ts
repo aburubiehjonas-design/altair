@@ -1,0 +1,32 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { AccountClosureError, cancelAccountClosure, requestAccountClosure } from "@/lib/services/account-closure";
+import { ArchiveRequiredError } from "@/lib/services/export-archive-gate";
+import type { FormState } from "@/components/ui/action-form";
+
+const fail = (e: unknown): FormState => {
+  if (e instanceof AccountClosureError || e instanceof ArchiveRequiredError) return { status: "error", message: e.message };
+  if (e instanceof PermissionDeniedError) return { status: "error", message: "Seul le propriétaire du compte peut le fermer." };
+  console.error("[fermeture de compte]", e);
+  return { status: "error", message: "Erreur technique : rien n'a changé." };
+};
+
+export async function requestClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  try {
+    const r = await requestAccountClosure(s.ctx, { confirmName: String(f.get("confirmName") ?? "") });
+    revalidatePath("/", "layout");
+    return { status: "success", message: `Fermeture prévue le ${r.eraseOn.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. Vous pouvez annuler d'ici là.` };
+  } catch (e) { return fail(e); }
+}
+
+export async function cancelClosureAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  try {
+    await cancelAccountClosure(s.ctx);
+    revalidatePath("/", "layout");
+    return { status: "success", message: "Fermeture annulée : votre compte reste ouvert." };
+  } catch (e) { return fail(e); }
+}

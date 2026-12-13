@@ -192,3 +192,6 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
+
+## Autonomie des restaurants (audit 360° du 13/12, v0.411)
+- ✓ Export complet du compte (ZIP), fermeture du compte seul (30 jours annulables), archive obligatoire avant toute suppression. Suite : UX-001 (notifications en une ligne), UX-002 (transférer la direction), AUTONOMIE-005 (bulles « ? » d'une phrase).
