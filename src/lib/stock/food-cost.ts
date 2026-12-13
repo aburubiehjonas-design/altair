@@ -98,9 +98,9 @@ export function foodCostFigures(input: {
   const salesWarnings: string[] = [];
   let salesReliability: Reliability = "high";
   const revenue = input.sales?.amountHt ?? null;
-  if (input.sales && revenue === null) salesWarnings.push("Aucune vente de caisse sur la période : branchez la caisse (Cashpad) ou importez le fichier des ventes. Ratio « Donnée manquante ».");
+  if (input.sales && revenue === null) salesWarnings.push("Aucune vente de caisse : Cashpad pas encore branché.");
   if (input.sales && revenue !== null && input.sales.daysWithSales < periodDays) {
-    salesWarnings.push(`Ventes connues sur ${input.sales.daysWithSales} jour(s) sur ${periodDays} : si le restaurant était ouvert les autres jours, le chiffre d'affaires est incomplet et le ratio surestimé.`);
+    salesWarnings.push(`Ventes connues sur ${input.sales.daysWithSales} jour(s) sur ${periodDays}.`);
     if (input.sales.daysWithSales * 2 < periodDays) salesReliability = "low";
     else salesReliability = "medium";
   }
@@ -114,7 +114,7 @@ export function foodCostFigures(input: {
   const theoRatio = input.sales && !input.theoreticalMissing ? ratioPct(theoretical.value, revenue) : null;
   const gapPts = actualRatio !== null && theoRatio !== null ? actualRatio.minus(theoRatio) : null;
   const ratioSources = [...stockSources, "Chiffre d'affaires HT de la caisse"];
-  const noSalesRight = input.sales ? [] : ["Chiffre d'affaires réservé aux personnes qui voient les ventes : ratio non calculé."];
+  const noSalesRight = input.sales ? [] : ["Réservé à la direction (chiffre d'affaires)."];
 
   return {
     groups,
@@ -128,9 +128,9 @@ export function foodCostFigures(input: {
       "Consommation matière réelle ÷ chiffre d'affaires HT × 100", ratioSources, rel, isDemo, [...noSalesRight, ...salesWarnings]),
     theoreticalRatio: fig("foodcost.ratio_theoretical", "Ratio matière théorique", theoRatio?.toFixed(1) ?? null, "percent", period,
       "Consommation théorique (ventes × fiches techniques, produits couverts) ÷ chiffre d'affaires HT × 100", [...ratioSources, "Ventes × fiches techniques"], weakest([rel, "medium"]), isDemo,
-      [...noSalesRight, ...(input.theoreticalMissing ? ["Aucune vente associée à une fiche technique : théorique non mesurable."] : []), "Les produits qui ne sont dans aucune fiche ne comptent pas dans le théorique : l'écart est alors plus grand."]),
+      [...noSalesRight, ...(input.theoreticalMissing ? ["Aucune vente reliée à une fiche technique."] : [])],),
     gapPts: fig("foodcost.gap_pts", "Écart réel − théorique (points)", gapPts?.toFixed(1) ?? null, "percent", period,
       "Ratio matière réel − ratio matière théorique", ratioSources, weakest([rel, "medium"]), isDemo,
-      ["Positif : la cuisine et le bar ont consommé plus que ce que les fiches prévoient (portions, gaspillage non déclaré, vol, ventes manquantes)."]),
+      ["Positif = plus consommé que prévu par les fiches."]),
   };
 }
