@@ -11,6 +11,25 @@
 - `parseRecall` : « tous les lots » / « tous lots » / « l'ensemble des lots » n'est plus pris pour un numéro de lot (fiches réelles du 12/12/2026) ; un même code-barres donne alors « Concerné » au lieu de « Probablement concerné ». Les fiches déjà lues gardent l'ancien lot jusqu'à leur mise à jour.
 - API RappelConso revérifiée le 13/12/2026 (navigateur) : 14 244 fiches, dernière publiée le 12/12/2026. Pas de migration.
 
+## [0.384.0] — 13/12/2026 — HACCP : visite blanche
+
+### Ajouté (Jonas, 13/12/2026 : lot B des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP »)
+- Grille `src/lib/haccp/visite-blanche.ts` (règles, sans IA ni service payant) : 7 domaines (chaîne du froid, réception, nettoyage, traçabilité et DLC, cuisson/refroidissement/huiles, nuisibles, autocontrôles et actions correctives). Écarts « urgent » (risque client aujourd'hui), « majeur » (relevé par écrit), « mineur », « conseil » (sans effet sur le niveau). Niveau = écart le plus grave, sur les 4 niveaux publics d'Alim'confiance. Registres : < 80 % fait = majeur, < 95 % = mineur, un relevé de trop ne compense pas un oubli.
+- Service `haccpVisiteBlanche` (`src/lib/services/haccp-visite-blanche.ts`) : 30 jours ouverts jusqu'à hier, à partir de `haccpDailyGrid`, `haccpDashboard`, `routineStats`, `traceStats`, `openedProductsWatch`, `openCorrectiveCount`, `pestOverview`, `labOverview`. Lecture seule, `haccp.view` + `requireEstablishment`.
+- Page `/haccp/visite-blanche`, textes courts (Jonas : « évite les grosses phrases, le texte des boutons suffit ») : niveau estimé avec l'échelle des 4 niveaux, points à reprendre (titre + bouton vers la page qui corrige, « Pourquoi ? » repliable), points en ordre, conseils. Mention « estimation, pas la note officielle ». Liens depuis l'accueil HACCP et « Registres et réglages › Suivi et dossier ».
+- Tests : `tests/unit/haccp-visite-blanche.test.ts`, `tests/integration/haccp-visite-blanche.test.ts`. Pas de migration.
+
+## [0.383.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
+
+### Ajouté (Jonas, 13/12/2026, lot E des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/allergenes` (droit `haccp.view`, donc ouverte au salarié et à la tablette HACCP sans accès aux fiches techniques) : 14 grandes touches « Le client ne mange pas », recherche de plat, bouton « Nouveau client » ; chaque plat affiche Convient / Traces possibles / Ne pas servir / Ne pas garantir avec la phrase à dire. Liens depuis l'accueil HACCP, l'accueil tablette et « Registres et réglages ».
+- `haccpAllergens(ctx)` (`services/allergen-matrix.ts`) : même calcul que la matrice des fiches techniques, sous le droit HACCP. Logique de réponse pure dans `src/lib/haccp/allergens.ts`.
+- Dossier HACCP PDF : rubrique « Allergènes de la carte » (`allergenDossierBlocks`), plats à compléter en tête ; `haccpDossier` renvoie `allergens: { dishes, toComplete }`.
+
+### Corrigé
+- Une fiche technique vendue sans aucun ingrédient apparaissait « sans allergène » (matrice, page publique) : elle est désormais « à vérifier » (« fiche technique sans ingrédient »).
+- Tests : `tests/unit/haccp-allergens.test.ts`, `tests/integration/allergen-matrix.test.ts` complété. Pas de migration.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
