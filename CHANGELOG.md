@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.411.0] — 13/12/2026 — Achats et Affichage : corrections de l'audit 360°
+
+### Corrigé (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit 360° v0.410, points ACHATS-001, -002, -003, -005 et MKT-001 ; ACHATS-004 attend Pennylane)
+- ACHATS-001 : accueil Achats, carte « Démarrer » en 3 étapes cochées toutes seules (Mes fournisseurs : Importer / Ajouter ; Leurs prix : Photo ou fichier ; 1re commande : Commander), visible jusqu'à la première commande envoyée, pour qui a `purchases.manage` et `stock.manage`. Mercuriale d'un fournisseur (`/fournisseurs/[id]/tarifs`) en photo ou en PDF en plus d'Excel/CSV : OCR locale existante (`ocrDocument`, Tesseract + pdftotext, gratuite) puis `priceRowsFromText` (`src/lib/imports/price-list-text.ts`, dernier prix à centimes de chaque ligne produit, sans flottant) et le même aperçu avant application. Photo réduite dans le navigateur (2 000 px, JPEG) sous la limite de 5 Mo.
+- ACHATS-002 : accueil Achats sans débordement à 320 px (liste d'administration en `grid-cols-1`, liens `min-w-0`) ; barre du bas du module avec libellés courts entiers (Commande, Réception, Menu, Inventaire, Recettes) ; applications des stores : logo masqué sur téléphone, bouton Restaurant d'au moins 6,5 rem et choix « Tous » au lieu de « Tous les restaurants » (plus de « T » seul).
+- ACHATS-003 : scénario de bout en bout `tests/integration/chaine-colis-kilo.test.ts` (mercuriale au carton → prix au kilo → commande en cartons → réception au kilo → inventaire au kilo et fiche technique en grammes ; mercuriale en photo par le même aperçu). Aucun écart trouvé.
+- ACHATS-005 : tableau de bord des achats, pastille « Calculé sur les commandes reçues » toujours visible, même quand la description est coupée sur téléphone.
+- MKT-001 : Affichage sur téléphone, une famille de modèles à la fois (Événements, Menus, Infos pratiques, `?modeles=`), carte « Pour une date précise » réservée à la tablette et à l'ordinateur, textes raccourcis (574 → 165 mots, 27 → 13 éléments touchables à 390 px).
+- Sans migration. K-453. Tests : `tests/unit/price-list-text.test.ts`, `tests/integration/chaine-colis-kilo.test.ts`, étape e2e « téléphone 320 px ».
+
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
 
 ### Modifié (Jonas, 13/12/2026 : « donc 6 mois ensuite supprimé », suite du test de charge 18 restaurants)

@@ -9,6 +9,15 @@ import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform-price-list";
+import { priceRowsFromText } from "@/lib/imports/price-list-text";
+import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+
+/** Photo ou PDF de mercuriale (audit ACHATS-001) : lu sur le serveur par l'OCR locale, sans service payant. */
+const SCAN_MIME: Record<string, OcrMime> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
+const scanMime = (file: File): OcrMime | null => {
+  if (Object.values(SCAN_MIME).includes(file.type as OcrMime)) return file.type as OcrMime;
+  return SCAN_MIME[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+};
 
 
 export type PreviewRow = {
@@ -28,7 +37,7 @@ const accountsOf = (f: FormData) => [...new Set(f.getAll("account").map(String).
 
 const fail = (e: unknown, scope: string): string => {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
-  if (e instanceof PriceListError || e instanceof PriceImportError || e instanceof PermissionDeniedError || e instanceof PlatformActionError) return e.message;
+  if (e instanceof PriceListError || e instanceof PriceImportError || e instanceof OcrError || e instanceof PermissionDeniedError || e instanceof PlatformActionError) return e.message;
   if (e instanceof PlatformAccessError) return "Réservé à l'administration ALTAIR.";
   console.error(`[${scope}]`, e);
   return "Erreur technique : rien n'a été enregistré.";
@@ -40,11 +49,14 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   const file = f.get("file");
   const basis = f.get("basis") === "pack" ? "pack" : "unit";
   const effectiveDate = String(f.get("effectiveDate") ?? "");
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Sélectionnez un fichier Excel (.xlsx) ou CSV." };
+  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo, un PDF ou un fichier Excel." };
+  const mime = scanMime(file);
+  // Une photo est réduite dans le navigateur avant l'envoi (2 000 px) : 5 Mo suffisent.
   if (file.size > MAX_PRICE_LIST_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum)." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
   try {
-    const list = extractPriceRows(readTable(file.name, new Uint8Array(await file.arrayBuffer())));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const list = mime ? priceRowsFromText(await ocrDocument(bytes, mime)) : extractPriceRows(readTable(file.name, bytes));
     // Fournisseur de la Base Achats (v0.238) : l'aperçu se fait sur les prix de la base, partagés avec tous les restaurants.
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId && (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user))) return { status: "error", message: "Réservé à l'administration ALTAIR." };

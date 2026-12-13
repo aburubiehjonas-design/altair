@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",
+    highlights: [
+      { text: "Achats : une carte « Démarrer » guide vos 3 premiers pas (fournisseurs, prix, 1re commande).", href: "/achats/accueil" },
+      { text: "La mercuriale d'un fournisseur peut être une simple photo ou un PDF : ALTAIR lit les prix, vous vérifiez avant d'appliquer." },
+      { text: "Sur téléphone, l'accueil Achats tient dans l'écran et la barre du bas affiche ses libellés en entier." },
+      { text: "Tableau de bord des achats : il est indiqué qu'il est calculé sur les commandes reçues.", href: "/achats/tableau-de-bord" },
+      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte.", href: "/affichage" },
+    ],
+  },
+  {
     version: "0.410.0",
     date: "2026-12-13",
     title: "HACCP : photos d'étiquettes gardées 6 mois",
