@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createShift } from "@/lib/services/planning";
-import { ClockError, clockEventSignature, punch, punchSignature, setPin } from "@/lib/services/clock";
+import { ClockError, clockEventSignature, getPhotoMode, punch, punchSignature, setPhotoMode, setPin } from "@/lib/services/clock";
 import { EmargementError, emargementDay, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
 import { payrollMonth } from "@/lib/services/payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -58,16 +58,32 @@ describe("Émargement", () => {
     await expect(kioskBoard(B.ctx, est, t("12:30"))).rejects.toThrow();
   });
 
-  it("borne sans code : photo et signature obligatoires, même sans code personnel", async () => {
+  it("borne sans code : signature obligatoire, photo selon le réglage (jamais, au hasard, toujours)", async () => {
     const eve = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Eve", birthName: "Sanscode", contract })).id;
-    const at = new Date("2026-11-25T11:00:00+01:00");
+    const at = new Date("2026-11-25T11:00:00+01:00"), later = new Date("2026-11-25T15:00:00+01:00");
     const kitchen = as("cuisine");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Photo et signature obligatoires pour pointer.");
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/obligatoires/);
-    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG })).rejects.toThrow(/obligatoires/);
-    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG });
-    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: true, signature: true });
-    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "out" }, at, undefined, JPEG, { signature: PNG })).rejects.toThrow();
+    // Par défaut « au hasard » (CNIL : pas de photo systématique).
+    expect(await getPhotoMode(kitchen, est)).toBe("hasard");
+    expect((await kioskBoard(kitchen, est, at)).photoMode).toBe("hasard");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at)).rejects.toThrow("Signature obligatoire pour pointer.");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG)).rejects.toThrow(/Signature obligatoire/);
+    const r = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, null, { signature: PNG });
+    expect(r).toMatchObject({ firstName: "Eve", kind: "in", photo: false, signature: true });
+    // « À chaque pointage » : la photo redevient obligatoire.
+    await expect(setPhotoMode(kitchen, est, "toujours")).rejects.toThrow(PermissionDeniedError);
+    await expect(setPhotoMode(A.ctx, est, "parfois")).rejects.toThrow(ClockError);
+    await setPhotoMode(A.ctx, est, "toujours");
+    await expect(punch(kitchen, { establishmentId: est, employeeId: eve, kind: "out" }, later, undefined, null, { signature: PNG })).rejects.toThrow("Photo obligatoire pour pointer dans cet établissement.");
+    const r2 = await punch(kitchen, { establishmentId: est, employeeId: eve, kind: "out" }, later, undefined, JPEG, { signature: PNG });
+    expect(r2).toMatchObject({ kind: "out", photo: true, signature: true });
+    // « Jamais » : la signature suffit.
+    await setPhotoMode(A.ctx, est, "jamais");
+    expect(await getPhotoMode(kitchen, est)).toBe("jamais");
+    await expect(punch(B.ctx, { establishmentId: est, employeeId: eve, kind: "in" }, at, undefined, JPEG, { signature: PNG })).rejects.toThrow();
+    await expect(setPhotoMode(B.ctx, est, "toujours")).rejects.toThrow();
+    const [audit] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "clock.photo_mode")).limit(1);
+    expect(audit).toBeTruthy();
+    await setPhotoMode(A.ctx, est, "hasard");
   });
 
   it("signature : PNG seulement, 60 Ko au plus, visible du responsable seulement", async () => {

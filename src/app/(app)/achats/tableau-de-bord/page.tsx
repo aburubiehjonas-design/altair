@@ -56,6 +56,10 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         </div>
       )}
 
+      {/* Audit ACHATS-005 : la base de calcul reste visible, même quand la description est coupée sur téléphone. */}
+      <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted" data-purchase-basis>
+        <Truck className="h-3.5 w-3.5" aria-hidden />Calculé sur les commandes reçues
+      </p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-purchase-kpis>
         <FigureCard emphasis figure={d.week} previous={d.previousWeek} previousLabel="Semaine d'avant" previous2={d.weekLastYear} previous2Label="N-1" lowerIsBetter />
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />

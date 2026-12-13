@@ -1,7 +1,7 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, LayoutDashboard, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { BookOpen, Check, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, LayoutDashboard, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
@@ -46,6 +46,16 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   const drafts = invs.filter((i) => i.inv.status !== "validated");
   const last = recent.find((o) => o.order.status !== "draft") ?? recent[0];
   const refTotal = [...refs.values()].reduce((a, r) => a + r.refs, 0);
+  // Premier démarrage (audit ACHATS-001) : un compte neuf n'a ni fournisseur ni prix. Trois étapes, cochées toutes seules,
+  // jusqu'à la première commande envoyée ; la carte disparaît ensuite.
+  const canSetUp = hasPermission(s.ctx, "purchases.manage") && hasPermission(s.ctx, "stock.manage");
+  const firstSent = recent.some((o) => o.order.status !== "draft");
+  const noPrices = sups.find((x) => !refs.get(x.id)?.refs);
+  const start = canSetUp && !firstSent ? [
+    { done: sups.length > 0, title: "Mes fournisseurs", links: [{ href: "/fournisseurs/importer", label: "Importer" }, { href: "/fournisseurs?nouveau=1#nouveau", label: "Ajouter" }] },
+    { done: refTotal > 0, title: "Leurs prix", links: sups.length ? [{ href: `/fournisseurs/${(noPrices ?? sups[0]!).id}/tarifs`, label: "Photo ou fichier" }] : [] },
+    { done: false, title: "1re commande", links: refTotal > 0 ? [{ href: "/achats/catalogue", label: "Commander" }] : [] },
+  ] : null;
   const tiles: { href: string; title: string; value: string; hint: string; icon: LucideIcon; alert?: boolean }[] = [
     { href: "/achats/catalogue", title: "Commander", value: String(counts.draft), hint: counts.draft > 1 ? "brouillons en cours" : "brouillon en cours", icon: ShoppingCart },
     { href: "/achats/receptions", title: "Réceptions", value: String(waiting.length), hint: late ? `à recevoir, dont ${late} en retard` : "à recevoir", icon: Truck, alert: late > 0 },
@@ -73,6 +83,20 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
         <p className="text-[15px] text-muted">{today()}</p>
         <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight">Bonjour.</h1>
       </header>
+      {start && (
+        <section aria-label="Démarrer" className="rounded-2xl border border-accent/40 bg-accent-soft p-4" data-purchasing-start>
+          <h2 className="text-lg font-bold">Démarrer</h2>
+          <ol className="mt-3 space-y-2">
+            {start.map((st, i) => (
+              <li key={st.title} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface px-3 py-2.5" data-start-step={i + 1} data-done={st.done || undefined}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${st.done ? "bg-success text-bg" : "bg-surface-2 text-muted"}`}>{st.done ? <Check className="h-4 w-4" aria-label="Fait" /> : i + 1}</span>
+                <span className={`min-w-0 flex-1 font-semibold ${st.done ? "text-muted line-through" : ""}`}>{st.title}</span>
+                {!st.done && st.links.map((l) => <Link key={l.href} href={l.href} className="rounded-full bg-fg px-3 py-1.5 text-sm font-semibold text-bg touch-manipulation">{l.label}</Link>)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {last && (
         <Link href={`/achats/commandes/${last.order.id}`} className="flex items-center gap-4 rounded-2xl bg-fg p-5 text-bg shadow-float touch-manipulation" data-last-activity>
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-bg/10"><Truck className="h-6 w-6" aria-hidden /></span>
@@ -120,9 +144,9 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
           </Link>
         ))}
       </section>
-      <section aria-label="Administration" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <section aria-label="Administration" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {admin.map((t) => (
-          <Link key={t.href} href={t.href} className="flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation">
+          <Link key={t.href} href={t.href} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation">
             <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
             <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.title}</span><span className="block truncate text-xs text-muted">{t.hint}</span></span>
             <ChevronRight className="h-4 w-4 text-muted" aria-hidden />

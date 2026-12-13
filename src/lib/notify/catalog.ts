@@ -6,7 +6,7 @@
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },
   { code: "email", label: "E-mail", hint: "Envoyé par la boîte Gmail connectée de l'organisation." },
-  { code: "push", label: "Téléphone / ordinateur", hint: "Notification de l'application installée (PWA), sur les appareils activés." },
+  { code: "push", label: "Téléphone / ordinateur", hint: "Notification sur les appareils activés : application ALTAIR des stores ou site installé (PWA)." },
   { code: "sms", label: "SMS", hint: "Simulé : aucun prestataire SMS n'est choisi, rien n'est envoyé ni facturé." },
 ] as const;
 export type Channel = (typeof CHANNELS)[number]["code"];

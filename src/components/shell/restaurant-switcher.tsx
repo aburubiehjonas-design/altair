@@ -12,9 +12,9 @@ export type RestaurantGroup = { label: string; options: RestaurantOption[] };
 export function RestaurantSwitcher({ action, current, groups, back }: { action: (form: FormData) => Promise<void>; current: string; groups: RestaurantGroup[]; back: string }) {
   const form = useRef<HTMLFormElement>(null);
   return (
-    <form ref={form} action={action} className="flex min-w-0 items-center" data-restaurant-switcher>
+    <form ref={form} action={action} className="flex min-w-[6.5rem] items-center" data-restaurant-switcher>
       <input type="hidden" name="back" value={back} />
-      <label className="flex h-9 min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
+      <label className="flex h-9 w-full min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Restaurant</span>
         <select name="restaurant" defaultValue={current} title="Changer de restaurant" onChange={() => form.current?.requestSubmit()}

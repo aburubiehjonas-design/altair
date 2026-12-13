@@ -1,0 +1,1 @@
+ALTER TABLE "clock_qr_settings" ADD COLUMN "photo_mode" text DEFAULT 'hasard' NOT NULL;
