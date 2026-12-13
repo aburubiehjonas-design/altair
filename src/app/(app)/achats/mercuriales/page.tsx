@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
-import { productImage } from "@/lib/purchasing/product-images";
+import { familyKey, productImage } from "@/lib/purchasing/product-images";
 import { ArrowLeft, ArrowRight, Pencil, Search, Upload } from "lucide-react";
 import { listFamilyIcons } from "@/lib/services/platform-family-icons";
 import { listFamilySettings } from "@/lib/services/purchase-families";
@@ -25,6 +26,8 @@ import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/p
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
+import { OfferBulkSelection, OfferCheckCell, OfferCheckHead } from "@/components/purchasing/offer-bulk";
+import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 /** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
@@ -88,6 +91,11 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
     return `/achats/mercuriales${qs ? `?${qs}` : ""}`;
   };
   const href = (v: string) => link({ vue: v, famille: null });
+  // Actions en lot (v0.425) : onglet Références, pour qui peut masquer/supprimer ou ranger les produits.
+  const bulk = view === "references" && (canDelete || canEditCategories);
+  const famByKey = new Map<string, string>();
+  for (const f of [...Object.values(familySettings).map((x) => x.family), ...offers.map((o) => o.family)]) if (f && !famByKey.has(familyKey(f))) famByKey.set(familyKey(f), f);
+  const bulkFamilies = orderFamilies([...famByKey.values()], familySettings).filter((f) => f !== "Autres");
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Mercuriales"
@@ -154,12 +162,14 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
         </nav>
       )}
       {!rows.length ? <EmptyState title={offers.length ? "Rien ne correspond" : "Aucune mercuriale pour l'instant"}>Déposez le fichier de prix d&apos;un fournisseur (Excel, CSV ou PDF) : ALTAIR reconnaît vos produits et compare les prix au kg, au litre ou à l&apos;unité.</EmptyState> : (
+        <MaybeBulk on={bulk} pageIds={pageRows.map((r) => r.offer.id)} allIds={rows.map((r) => r.offer.id)} families={bulkFamilies}
+          categories={PRODUCT_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))} canHide={canDelete} canClassify={canEditCategories}>
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
           <table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-border text-left text-xs text-muted">
               {view === "produits"
                 ? <><th className="px-4 py-3 font-medium">Produit</th><th className="px-3 py-3 font-medium">Meilleur prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 text-right font-medium">Offres</th></>
-                : <><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Masquer ou supprimer</span></th>}</>}
+                : <><OfferCheckHead /><th className="px-4 py-3 font-medium">Référence fournisseur</th><th className="px-3 py-3 font-medium">Prix HT</th><th className="px-3 py-3 font-medium">Fournisseur</th><th className="px-3 py-3 font-medium">Conditionnement</th><th className="px-3 py-3 font-medium">Mise à jour</th>{canDelete && <th className="px-3 py-3"><span className="sr-only">Masquer ou supprimer</span></th>}</>}
             </tr></thead>
             <tbody>
               {view === "produits" ? pageProducts.map(({ best: r, count, hidden }) => (
@@ -173,6 +183,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
                 </tr>
               )) : pageRows.map((r) => (
                 <tr key={r.offer.id} className="border-b border-border last:border-0">
+                  <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
                   <td className="px-4 py-3"><span className="flex items-center gap-3"><ProductThumb src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))} size="md" /><span className="min-w-0"><Link href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`} className="font-medium hover:text-accent" data-offer-link>{r.offer.label ?? r.itemName}</Link><p className="text-xs text-muted">{[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}</p></span></span></td>
                   <td className="num px-3 py-3"><span className="font-semibold">{r.normalized ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}` : "Donnée manquante"}</span><p className="text-xs text-muted">{formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}</p></td>
                   <td className="px-3 py-3"><span className="flex items-center gap-2"><SupplierAvatar id={r.offer.supplierId} name={r.supplierName} logo={logos.get(r.offer.supplierId) ?? null} size="sm" />{r.supplierName}</span></td>
@@ -189,6 +200,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             </tbody>
           </table>
         </div>
+        </MaybeBulk>
       )}
       {pages > 1 && showAll && <nav aria-label="Pages" className="flex justify-center py-6" data-mercuriale-pages><ShowAllLink all={{ href: link({ page: "tout" }), active: true, pagedHref: link({}) }} /></nav>}
       {pages > 1 && !showAll && (
@@ -203,4 +215,9 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       )}
     </>
   );
+}
+
+/** Le mode « Sélectionner » n'enveloppe la table que dans l'onglet Références. */
+function MaybeBulk({ on, children, ...p }: { on: boolean; children: ReactNode } & Omit<ComponentProps<typeof OfferBulkSelection>, "children">) {
+  return on ? <OfferBulkSelection {...p}>{children}</OfferBulkSelection> : <>{children}</>;
 }

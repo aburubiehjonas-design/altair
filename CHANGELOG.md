@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.425.0] — 13/12/2026 — Achats : références fournisseurs en lot
+
+### Ajouté (Jonas, 13/12/2026 : « dans Références fournisseurs, la possibilité de cocher des produits et de supprimer, changer de familles, changer de catégories… ou de masquer »)
+- Mercuriales › Références fournisseurs : mode « Sélectionner » (cases par ligne, Tout cocher / Tout décocher sur la page, cocher toutes les références du filtre sur toutes les pages) et barre d'actions : Masquer, Afficher, Catégorie (famille des pastilles), Type (catégorie de la fiche produit : boissons, alimentaire, ménager, autre), Supprimer (confirmation).
+- Service `bulkOffers()` (`src/lib/services/supplier-offers.ts`) : une transaction, filtrage `organization_id`, un audit `supplier_offer.bulk_*` par lot ; masquer/supprimer = `purchases.manage`, catégorie/type = `stock.manage` ou `purchases.manage`. Suppression = offres archivées + fournisseur habituel retiré comme `archiveOffer`. Catégorie ramenée à une catégorie existante (`orgFamily`, exportée de `products.ts`). Au plus 5 000 références par lot.
+- Composant `src/components/purchasing/offer-bulk.tsx`, action `src/app/(app)/achats/mercuriales/actions.ts`, test `tests/integration/offer-bulk.test.ts`. Pas de migration.
+
 ## [0.424.0] — 13/12/2026 — Adresses proposées dans les fiches société et établissement
 
 ### Ajouté (Jonas, 13/12/2026 : « dans coordonnées fiche établissement ou société pareille recherche prédéfinie des adresses »)

@@ -6,12 +6,13 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, addDays, compareOffers, comparisonBase, comparisonBaseForItem, normalizeStockPrice, normalizedOfferPrice, offerUnitPrice, potentialSaving, quantityInBase, supplierPriceStats, type Figure } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { PURCHASE_UNITS } from "./purchases";
 import { packCountFromName } from "@/lib/purchasing/pack-count";
-import { purchasedQuantities } from "./products";
+import { orgFamily, purchasedQuantities } from "./products";
+import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
 
@@ -301,6 +302,62 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
     if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
     const released = await releaseDefaultSupplier(tx, ctx, r[0]!.supplierId, [r[0]!.itemId]);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId, defaultSupplierCleared: released } });
+  });
+}
+
+/**
+ * Actions en lot sur les références cochées (v0.425, demande du porteur du 13/12/2026, Mercuriales › Références fournisseurs) :
+ * masquer ou réafficher dans Commandes, supprimer (offres archivées, commandes et factures passées intactes), changer la catégorie
+ * (famille des pastilles) ou le type de produit (boissons, alimentaire, ménager, autre). La catégorie et le type appartiennent au
+ * produit : toutes ses références suivent. Une seule transaction, un seul journal d'audit pour le lot.
+ * Droits : masquer et supprimer = `purchases.manage` ; catégorie et type = `stock.manage` ou `purchases.manage` (comme l'écran Catégories).
+ */
+export type OfferBulkOp = { kind: "hide" } | { kind: "show" } | { kind: "delete" } | { kind: "family"; family: string } | { kind: "category"; category: string };
+export const OFFER_BULK_MAX = 5000;
+export async function bulkOffers(ctx: AccessContext, ids: string[], op: OfferBulkOp, dbx: DB = defaultDb): Promise<{ offers: number; products: number; value: string | null }> {
+  if (op.kind === "family" || op.kind === "category") { if (!hasPermission(ctx, "stock.manage") && !hasPermission(ctx, "purchases.manage")) throw new PermissionDeniedError("purchases.manage"); }
+  else assertPermission(ctx, "purchases.manage");
+  const list = [...new Set(ids)].filter(isUuid);
+  if (!list.length) throw new SupplierOfferError("Cochez au moins une référence.");
+  if (list.length > OFFER_BULK_MAX) throw new SupplierOfferError(`Trop de références d'un coup (${OFFER_BULK_MAX} au plus).`);
+  if (op.kind === "category" && !PRODUCT_CATEGORIES.some((c) => c.code === op.category)) throw new SupplierOfferError("Type de produit inconnu.");
+  const family = op.kind === "family" ? await orgFamily(ctx, op.family, dbx) : null;
+  return dbx.transaction(async (tx) => {
+    const O = schema.supplierOffers, I = schema.purchaseItems;
+    const mine = and(eq(O.organizationId, ctx.organizationId), inArray(O.id, list), isNull(O.archivedAt));
+    const now = new Date();
+    let offers = 0, products = 0;
+    let after: Record<string, unknown> = {};
+    if (op.kind === "hide" || op.kind === "show") {
+      const r = await tx.update(O).set({ hiddenAt: op.kind === "hide" ? now : null, updatedBy: ctx.userId, updatedAt: now })
+        .where(and(mine, op.kind === "hide" ? isNull(O.hiddenAt) : sql`${O.hiddenAt} IS NOT NULL`)).returning({ id: O.id });
+      offers = r.length;
+      after = { ids: r.map((x) => x.id) };
+    } else if (op.kind === "delete") {
+      const r = await tx.update(O).set({ archivedAt: now, updatedBy: ctx.userId, updatedAt: now }).where(mine)
+        .returning({ id: O.id, itemId: O.itemId, supplierId: O.supplierId });
+      if (!r.length) throw new SupplierOfferError("Références introuvables ou déjà supprimées.");
+      const bySupplier = new Map<string, Set<string>>();
+      for (const x of r) { const set = bySupplier.get(x.supplierId) ?? new Set<string>(); set.add(x.itemId); bySupplier.set(x.supplierId, set); }
+      let released = 0;
+      for (const [supplierId, items] of bySupplier) released += await releaseDefaultSupplier(tx, ctx, supplierId, [...items]);
+      offers = r.length;
+      products = new Set(r.map((x) => x.itemId)).size;
+      after = { ids: r.map((x) => x.id), defaultSupplierCleared: released };
+    } else {
+      const rows = await tx.selectDistinct({ itemId: O.itemId }).from(O).where(mine);
+      const itemIds = rows.map((x) => x.itemId);
+      offers = itemIds.length ? (await tx.select({ n: sql<number>`count(*)::int` }).from(O).where(mine))[0]!.n : 0;
+      if (!itemIds.length) throw new SupplierOfferError("Références introuvables ou supprimées.");
+      const where = and(eq(I.organizationId, ctx.organizationId), inArray(I.id, itemIds));
+      const r = op.kind === "family"
+        ? await tx.update(I).set({ family, updatedAt: now }).where(and(where, sql`${I.family} IS DISTINCT FROM ${family}`)).returning({ id: I.id })
+        : await tx.update(I).set({ category: op.category, updatedAt: now }).where(and(where, sql`${I.category} <> ${op.category}`)).returning({ id: I.id });
+      products = r.length;
+      after = op.kind === "family" ? { family, items: r.map((x) => x.id) } : { category: op.category, items: r.map((x) => x.id) };
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `supplier_offer.bulk_${op.kind}`, entityType: "supplier_offer", entityId: null, after: { ...after, offers, products } });
+    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : null };
   });
 }
 
