@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { kitPhotoAction } from "../actions";
+import { kitPhotoAction } from "./actions";
 
 /** Ajout de photos au kit : plusieurs d'un coup, envoyées l'une après l'autre. */
 export function PhotoUpload({ establishmentId }: { establishmentId: string }) {

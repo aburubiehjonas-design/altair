@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AltairMark } from "@/components/brand/logo";
-import { publicKit } from "@/lib/services/influencers";
-import { mapsUrl } from "@/lib/influence/rules";
+import { mapsUrl, publicKit } from "@/lib/services/press-kit";
 
 export const metadata: Metadata = { title: "Kit presse", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";

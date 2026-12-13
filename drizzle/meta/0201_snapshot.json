@@ -1,5 +1,5 @@
 {
-  "id": "28c8a9ef-6f16-40c8-9b0d-36c0800f095f",
+  "id": "80991def-e766-4eea-99f4-92fdb3fa6a21",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -16971,521 +16971,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.influencer_kits": {
-      "name": "influencer_kits",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "public_token": {
-          "name": "public_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pitch": {
-          "name": "pitch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "photo_ids": {
-          "name": "photo_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "influencer_kits_org_idx": {
-          "name": "influencer_kits_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "influencer_kits_public_token_uq": {
-          "name": "influencer_kits_public_token_uq",
-          "columns": [
-            {
-              "expression": "public_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "influencer_kits_establishment_id_establishments_id_fk": {
-          "name": "influencer_kits_establishment_id_establishments_id_fk",
-          "tableFrom": "influencer_kits",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "influencer_kits_organization_id_organizations_id_fk": {
-          "name": "influencer_kits_organization_id_organizations_id_fk",
-          "tableFrom": "influencer_kits",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "influencer_kits_updated_by_users_id_fk": {
-          "name": "influencer_kits_updated_by_users_id_fk",
-          "tableFrom": "influencer_kits",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "influencer_kits_pitch_ck": {
-          "name": "influencer_kits_pitch_ck",
-          "value": "char_length(\"influencer_kits\".\"pitch\") <= 400"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.influencer_scan_days": {
-      "name": "influencer_scan_days",
-      "schema": "",
-      "columns": {
-        "influencer_id": {
-          "name": "influencer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scans": {
-          "name": "scans",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "people": {
-          "name": "people",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "influencer_scan_days_org_idx": {
-          "name": "influencer_scan_days_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "influencer_scan_days_influencer_id_influencers_id_fk": {
-          "name": "influencer_scan_days_influencer_id_influencers_id_fk",
-          "tableFrom": "influencer_scan_days",
-          "tableTo": "influencers",
-          "columnsFrom": [
-            "influencer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "influencer_scan_days_organization_id_organizations_id_fk": {
-          "name": "influencer_scan_days_organization_id_organizations_id_fk",
-          "tableFrom": "influencer_scan_days",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "influencer_scan_days_influencer_id_day_pk": {
-          "name": "influencer_scan_days_influencer_id_day_pk",
-          "columns": [
-            "influencer_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.influencers": {
-      "name": "influencers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handle": {
-          "name": "handle",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'instagram'"
-        },
-        "profile_url": {
-          "name": "profile_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'a_contacter'"
-        },
-        "visit_on": {
-          "name": "visit_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "offer": {
-          "name": "offer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "offer_value": {
-          "name": "offer_value",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_url": {
-          "name": "content_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_on": {
-          "name": "content_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "qr_token": {
-          "name": "qr_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "walk_ins": {
-          "name": "walk_ins",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "influencers_est_idx": {
-          "name": "influencers_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "influencers_org_idx": {
-          "name": "influencers_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "influencers_created_by_idx": {
-          "name": "influencers_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "influencers_qr_token_uq": {
-          "name": "influencers_qr_token_uq",
-          "columns": [
-            {
-              "expression": "qr_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "influencers_org_code_uq": {
-          "name": "influencers_org_code_uq",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "influencers_organization_id_organizations_id_fk": {
-          "name": "influencers_organization_id_organizations_id_fk",
-          "tableFrom": "influencers",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "influencers_establishment_id_establishments_id_fk": {
-          "name": "influencers_establishment_id_establishments_id_fk",
-          "tableFrom": "influencers",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "influencers_created_by_users_id_fk": {
-          "name": "influencers_created_by_users_id_fk",
-          "tableFrom": "influencers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "influencers_platform_ck": {
-          "name": "influencers_platform_ck",
-          "value": "\"influencers\".\"platform\" IN ('instagram', 'tiktok', 'youtube', 'facebook', 'blog', 'autre')"
-        },
-        "influencers_status_ck": {
-          "name": "influencers_status_ck",
-          "value": "\"influencers\".\"status\" IN ('a_contacter', 'prevu', 'venu', 'publie', 'annule')"
-        },
-        "influencers_walk_ins_ck": {
-          "name": "influencers_walk_ins_ck",
-          "value": "\"influencers\".\"walk_ins\" >= 0"
-        },
-        "influencers_offer_value_ck": {
-          "name": "influencers_offer_value_ck",
-          "value": "\"influencers\".\"offer_value\" IS NULL OR \"influencers\".\"offer_value\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.inspection_shares": {
       "name": "inspection_shares",
       "schema": "",
@@ -32524,6 +32009,140 @@
       },
       "isRLSEnabled": false
     },
+    "public.press_kits": {
+      "name": "press_kits",
+      "schema": "",
+      "columns": {
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_token": {
+          "name": "public_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pitch": {
+          "name": "pitch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "photo_ids": {
+          "name": "photo_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "press_kits_org_idx": {
+          "name": "press_kits_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "press_kits_public_token_uq": {
+          "name": "press_kits_public_token_uq",
+          "columns": [
+            {
+              "expression": "public_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "press_kits_establishment_id_establishments_id_fk": {
+          "name": "press_kits_establishment_id_establishments_id_fk",
+          "tableFrom": "press_kits",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "press_kits_organization_id_organizations_id_fk": {
+          "name": "press_kits_organization_id_organizations_id_fk",
+          "tableFrom": "press_kits",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "press_kits_updated_by_users_id_fk": {
+          "name": "press_kits_updated_by_users_id_fk",
+          "tableFrom": "press_kits",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "press_kits_pitch_ck": {
+          "name": "press_kits_pitch_ck",
+          "value": "char_length(\"press_kits\".\"pitch\") <= 400"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.price_request_lines": {
       "name": "price_request_lines",
       "schema": "",
@@ -43584,7 +43203,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -47999,7 +47618,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

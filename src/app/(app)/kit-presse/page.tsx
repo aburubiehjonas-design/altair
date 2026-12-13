@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getKit, kitPublicUrl } from "@/lib/services/influencers";
-import { MAX_KIT_PHOTOS } from "@/lib/influence/rules";
+import { MAX_KIT_PHOTOS, getKit, kitPublicUrl } from "@/lib/services/press-kit";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { loadScope } from "../../scope-data";
-import { kitPitchAction, removeKitPhotoAction, shareKitAction } from "../actions";
-import { CopyField } from "../copy-field";
+import { loadScope } from "../scope-data";
+import { kitPitchAction, removeKitPhotoAction, shareKitAction } from "./actions";
+import { CopyField } from "./copy-field";
 import { PhotoUpload } from "./photo-upload";
 
 export const metadata: Metadata = { title: "Kit presse" };
@@ -34,7 +33,7 @@ export default async function KitPage({ searchParams }: { searchParams: Promise<
   ];
   return (
     <>
-      <PageHeader eyebrow={`Influenceurs · ${est.name}`} title="Kit presse"
+      <PageHeader eyebrow={`Marketing · ${est.name}`} title="Kit presse"
         actions={kit.shared ? <a href={`/kit/${kit.token}`} target="_blank" rel="noopener" className="text-sm font-semibold text-accent hover:underline">Voir</a> : undefined} />
       <Card className="mb-5" data-kit-share>
         {kit.shared && kit.token ? (
@@ -45,7 +44,7 @@ export default async function KitPage({ searchParams }: { searchParams: Promise<
           </div>
         ) : manage ? (
           <ActionForm action={shareKitAction} hidden={{ establishmentId: est.id, on: "1" }} submit="Partager le kit" pending="…" className="space-y-0" buttonClass={btn} />
-        ) : <p className="text-sm text-muted">Kit non partagé.</p>}
+        ) : <p className="text-sm text-muted">Pas encore partagé.</p>}
       </Card>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -73,7 +72,7 @@ export default async function KitPage({ searchParams }: { searchParams: Promise<
             {kit.photoIds.map((id) => (
               <li key={id} className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/influenceurs/kit/photo?establishmentId=${est.id}&id=${id}`} alt="" className="h-full w-full object-cover" loading="lazy" />
+                <img src={`/kit-presse/photo?establishmentId=${est.id}&id=${id}`} alt="" className="h-full w-full object-cover" loading="lazy" />
                 {manage && kit.chosen && (
                   <ActionForm action={removeKitPhotoAction} hidden={{ establishmentId: est.id, photoId: id }} submit="✕" pending="…" className="absolute right-1 top-1 space-y-0"
                     buttonClass="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-xs font-bold text-fg shadow" />

@@ -1,15 +1,12 @@
 # Journal des modifications
 
-## [0.383.0] — 13/12/2026 — Marketing : Influenceurs (collaborations, QR code par influenceur, kit presse)
+## [0.383.0] — 13/12/2026 — Marketing : kit presse partageable
 
-### Ajouté (Jonas, 13/12/2026 : « pense comme … un influenceur … avoir de la visibilité sur internet pour son restaurant », lot 6 « Influenceurs » choisi ; règle : minimaliste, le moins d'étapes, faisable par un serveur, automatisé à fond)
-- Module `influenceurs` (pack Marketing, catégorie Marketing) : `/influenceurs` (collaborations) et `/influenceurs/kit` (kit presse).
-- Ajout en une ligne : on colle le @compte ou le lien du profil ; réseau (Instagram, TikTok, YouTube, Facebook, blog), compte et lien du profil déduits (`parseProfile`), code à montrer en salle tiré du compte (`baseCode`/`freeCode`, unique par organisation) et QR code créés tout seuls.
-- Fiche influenceur : QR code (SVG, PNG 1024 px à télécharger), lien à copier, date de visite, offert et valeur offerte (NUMERIC, `Money`), lien du contenu publié ; statut qui avance tout seul (`autoStatus` : visite passée → Venu, contenu → Publié) ; boutons Annuler/Reprendre/Venu/Supprimer ; « +1 venu » quand un client montre le code ; coût par personne et par venu (« Donnée manquante » sans valeur ou sans personne) ; scans par jour.
-- QR code public `/i/[jeton]` : compte le scan (robots et aperçus de liens ignorés), une personne = un appareil une fois par jour (témoin sans donnée personnelle), puis ouvre `/influence/[jeton]` : le restaurant « recommandé par @… », 3 photos du kit, le code, boutons Carte, Itinéraire, Appeler, Instagram.
-- Kit presse : infos reprises des autres modules (adresse, téléphone et site de Référencement, Instagram, carte en ligne de Ma carte, logo de la carte d'avis ou du Studio, présentation = description Référencement), « À compléter » cliquable quand une info manque ; photos choisies automatiquement (les plus récentes de l'établissement) ou ajoutées (12 au plus, envoyées une par une) ; bouton « Partager le kit » → page publique `/kit/[jeton]` (logo et photos téléchargeables), jamais indexée ; « Arrêter le partage » change le lien.
-- Migration `0201_influenceurs` : tables `influencers`, `influencer_kits`, `influencer_scan_days` (RLS). Tests : `tests/unit/influence-rules.test.ts`, `tests/integration/influenceurs.test.ts`.
-- Aucun message envoyé à l'influenceur par ALTAIR (pas de messagerie) ; rien de payant.
+### Ajouté (Jonas, 13/12/2026 : lot Marketing « visibilité », puis « enlève la partie influenceur » et « fait le reste mais pas la page influenceurs » ; règle : minimaliste, le moins d'étapes, automatisé à fond)
+- Module `kit-presse` (pack Marketing) : page `/kit-presse`. Infos reprises des autres modules (adresse, téléphone et site de Référencement, Instagram, carte en ligne de Ma carte, logo de la carte d'avis ou du Studio, présentation = description Référencement), « À compléter » cliquable quand une info manque ; photos choisies automatiquement (les plus récentes de l'établissement) ou ajoutées (12 au plus, envoyées une par une).
+- Bouton « Partager le kit » → page publique `/kit/[jeton]` (logo et photos téléchargeables, carte, Instagram, site, téléphone, itinéraire), jamais indexée ; « Arrêter le partage » change le lien.
+- Migration `0201_kit_presse` : table `press_kits` (RLS). Test : `tests/integration/kit-presse.test.ts`.
+- Pas de suivi des influenceurs (retiré à la demande du porteur). Aucun envoi, rien de payant.
 
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 

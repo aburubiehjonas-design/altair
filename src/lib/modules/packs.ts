@@ -68,7 +68,7 @@ export const PACKS: readonly PackDef[] = [
     replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
-    modules: ["affichage", "ma-carte", "reputation", "referencement", "influenceurs"],
+    modules: ["affichage", "ma-carte", "reputation", "referencement", "kit-presse"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },

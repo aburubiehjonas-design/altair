@@ -1,4 +1,4 @@
-import { publicKitPhoto } from "@/lib/services/influencers";
+import { publicKitPhoto } from "@/lib/services/press-kit";
 
 /** Photo d'un kit presse partagé (affichée ou téléchargée en qualité d'origine). */
 export async function GET(req: Request, { params }: { params: Promise<{ jeton: string; id: string }> }) {

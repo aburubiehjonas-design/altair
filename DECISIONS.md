@@ -2,7 +2,7 @@
 
 | N° | Date | Décision | Raison | Réversible |
 |---|---|---|---|---|
-| ADR-276 | 13/12/2026 | Influenceurs : un jeton QR par influenceur (`/i/[jeton]` compte puis redirige), scans agrégés par jour (`influencer_scan_days`, scans + personnes via témoin par jour), aucune donnée du visiteur gardée ; kit presse = page publique à jeton sur `influencer_kits`, infos lues à chaque affichage dans les autres modules (aucune copie) | Moins d'étapes pour le restaurant, conforme RGPD sans bandeau, infos toujours à jour | Oui |
+| ADR-276 | 13/12/2026 | Kit presse = page publique à jeton sur `press_kits`, infos lues à chaque affichage dans les autres modules (aucune copie), photos de la médiathèque (automatiques tant qu'aucune n'est choisie) | Rien à ressaisir, infos toujours à jour, un seul bouton | Oui |
 | ADR-270 | 12/12/2026 | Carte en ligne = images du PDF final rendues côté serveur (JPEG gardé en mémoire jusqu'à la prochaine modification), jeton public sur `menu_cards`, épuisés `{ day, ids }` au jour de Paris oubliés le lendemain sans tâche planifiée | Même rendu que la carte imprimée, aucune ressaisie des plats ; pas de cron ni de remise à zéro manuelle | Oui |
 | ADR-226 | 06/12/2026 | Base Achats commune (`platform_catalog_items`, sans organisation) copiée aux abonnés Achats ; mises à jour propagées seulement aux produits non modifiés ; rôle `users.platform_purchasing` limité à cette base | Centrale d'achat demandée par le porteur ; ne jamais écraser le travail d'un restaurant | Oui |
 | ADR-225 | 06/12/2026 | Prix d'import à l'unité de base (kg, L, pièce, bouteille) + colis propre à chaque fournisseur (`supplier_offers.pack_label`, contenu = `content_quantity`) | Même produit, colis différents selon le fournisseur ; commander dans le bon colis | Oui |

@@ -6907,82 +6907,23 @@ export const productPhotos = pgTable("product_photos", {
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
 
-/* ──────────────── Influenceurs (module Marketing, v0.383) ──────────────── */
-
 /**
- * Kit presse d'un établissement (v0.383) : page publique /kit/[jeton] à envoyer à un influenceur ou un journaliste
- * (logo, photos, carte en ligne, infos). Tout est repris des autres modules ; seules la phrase et les photos se choisissent.
- * `public_token` null = kit non partagé. Un kit retiré puis repartagé change de lien.
+ * Kit presse d'un établissement (module Marketing, v0.383) : page publique /kit/[jeton] à envoyer à un journaliste,
+ * un blogueur ou un influenceur (logo, photos, carte en ligne, infos). Tout est repris des autres modules ; seules la
+ * présentation et les photos se choisissent. `public_token` null = kit non partagé ; repartager change le lien.
  */
-export const influencerKits = pgTable("influencer_kits", {
+export const pressKits = pgTable("press_kits", {
   establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   publicToken: text("public_token"),
-  /** Phrase de présentation (une ou deux lignes). */
+  /** Présentation (une ou deux lignes) ; vide = description de la fiche Référencement. */
   pitch: text("pitch").notNull().default(""),
-  /** Photos de la médiathèque montrées dans le kit (ordre gardé, 12 au plus). */
+  /** Photos de la médiathèque choisies (ordre gardé, 12 au plus) ; vide = les plus récentes de l'établissement. */
   photoIds: uuid("photo_ids").array().notNull().default(sql`'{}'::uuid[]`),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  index("influencer_kits_org_idx").on(t.organizationId),
-  uniqueIndex("influencer_kits_public_token_uq").on(t.publicToken),
-  check("influencer_kits_pitch_ck", sql`char_length(${t.pitch}) <= 400`),
-]);
-
-/**
- * Collaborations avec des influenceurs (v0.383) : qui, quand, ce qui a été offert, le contenu publié, et un QR code
- * propre à chaque influenceur (/i/[code]) qui compte les scans. Rien n'est envoyé à l'influenceur par ALTAIR.
- */
-export const influencers = pgTable("influencers", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  /** Compte sans « @ » (ex. lea.mange.paris), déduit du lien collé. */
-  handle: text("handle"),
-  /** instagram, tiktok, youtube, facebook, blog, autre (déduit du lien). */
-  platform: text("platform").notNull().default("instagram"),
-  profileUrl: text("profile_url"),
-  /** a_contacter, prevu, venu, publie, annule. */
-  status: text("status").notNull().default("a_contacter"),
-  visitOn: date("visit_on", { mode: "string" }),
-  /** Ce qui est offert (ex. « Menu dégustation pour 2 »). */
-  offer: text("offer").notNull().default(""),
-  /** Valeur de ce qui est offert, en euros (prix de vente). */
-  offerValue: money("offer_value"),
-  contentUrl: text("content_url"),
-  contentOn: date("content_on", { mode: "string" }),
-  /** Code à montrer en salle (ex. LEA), unique par organisation. */
-  code: text("code").notNull(),
-  /** Jeton du QR code public /i/[jeton]. */
-  qrToken: text("qr_token").notNull(),
-  /** Clients venus avec le code (bouton « +1 venu »). */
-  walkIns: integer("walk_ins").notNull().default(0),
-  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("influencers_est_idx").on(t.establishmentId, t.createdAt),
-  index("influencers_org_idx").on(t.organizationId),
-  index("influencers_created_by_idx").on(t.createdBy),
-  uniqueIndex("influencers_qr_token_uq").on(t.qrToken),
-  uniqueIndex("influencers_org_code_uq").on(t.organizationId, t.code),
-  check("influencers_platform_ck", sql`${t.platform} IN ('instagram', 'tiktok', 'youtube', 'facebook', 'blog', 'autre')`),
-  check("influencers_status_ck", sql`${t.status} IN ('a_contacter', 'prevu', 'venu', 'publie', 'annule')`),
-  check("influencers_walk_ins_ck", sql`${t.walkIns} >= 0`),
-  check("influencers_offer_value_ck", sql`${t.offerValue} IS NULL OR ${t.offerValue} >= 0`),
-]);
-
-/** Scans du QR code d'un influenceur, par jour (v0.383) : scans et personnes (un appareil compté une fois par jour). Aucune donnée personnelle. */
-export const influencerScanDays = pgTable("influencer_scan_days", {
-  influencerId: uuid("influencer_id").notNull().references(() => influencers.id, { onDelete: "cascade" }),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  day: date("day", { mode: "string" }).notNull(),
-  scans: integer("scans").notNull().default(0),
-  people: integer("people").notNull().default(0),
-}, (t) => [
-  primaryKey({ columns: [t.influencerId, t.day] }),
-  index("influencer_scan_days_org_idx").on(t.organizationId),
+  index("press_kits_org_idx").on(t.organizationId),
+  uniqueIndex("press_kits_public_token_uq").on(t.publicToken),
+  check("press_kits_pitch_ck", sql`char_length(${t.pitch}) <= 400`),
 ]);

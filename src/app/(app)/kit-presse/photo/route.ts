@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { kitPhotoForPreview } from "@/lib/services/influencers";
+import { kitPhotoForPreview } from "@/lib/services/press-kit";
 
 /** Photo du kit presse pour l'aperçu (personne connectée). */
 export async function GET(req: Request) {

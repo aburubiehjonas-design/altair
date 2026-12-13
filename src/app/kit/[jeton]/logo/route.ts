@@ -1,4 +1,4 @@
-import { publicKitLogo } from "@/lib/services/influencers";
+import { publicKitLogo } from "@/lib/services/press-kit";
 
 /** Logo du kit presse partagé (téléchargeable). */
 export async function GET(req: Request, { params }: { params: Promise<{ jeton: string }> }) {

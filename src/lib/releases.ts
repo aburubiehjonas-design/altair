@@ -19,11 +19,10 @@ export const RELEASES = [
   {
     version: "0.383.0",
     date: "2026-12-13",
-    title: "Marketing : Influenceurs",
+    title: "Marketing : kit presse",
     highlights: [
-      { text: "Nouveau menu Influenceurs : collez le @compte, ALTAIR crée son QR code et son code à montrer en salle.", href: "/influenceurs" },
-      { text: "Chaque QR code compte ses scans et les personnes ; « +1 venu » quand un client montre le code. Le statut avance tout seul." },
-      { text: "Kit presse : un bouton pour partager logo, photos, carte et infos, déjà remplis depuis vos autres modules.", href: "/influenceurs/kit" },
+      { text: "Nouveau : Kit presse. Un bouton « Partager » donne un lien avec votre logo, vos photos, votre carte et vos infos, déjà remplis.", href: "/kit-presse" },
+      { text: "À envoyer à un journaliste, un blogueur ou un influenceur : il télécharge logo et photos en un geste." },
     ],
   },
   {
