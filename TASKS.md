@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing : « Mes notes partout » (Google auto + Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo recopiés), réponse prête + bouton vers l'espace pro, QR d'avis équilibré (v0.396). Reste possible : rappel hebdomadaire « mettez vos notes à jour ».
 - [x] RH lot E (regard du salarié) : onglet Heures de Mon planning (heures du mois en direct, bande d'heures, congés), tuiles sur l'accueil, alerte automatique quand ses horaires d'une semaine publiée changent (v0.395). Reste possible : alerte la veille d'un shift, SMS (prestataire à choisir).
 - [x] RH › Contrôle URSSAF : ce qui manque par salarié, dossier ZIP en un clic, lien + QR code en lecture seule pour le contrôleur ; RH › Affichage obligatoire, lisible par les salariés dans leur application (v0.394). Reste : faire valider la liste des pièces par un professionnel (K-394U).
 - [x] HACCP lot A : écran « À faire maintenant » sur la tablette (tâche du moment, « C'est fait » en un geste, pourquoi et quoi faire si ça ne va pas, bandeau rouge, rappel au responsable le jour même), page Heures et rappels (v0.391).
