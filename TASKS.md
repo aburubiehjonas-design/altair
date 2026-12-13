@@ -154,6 +154,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.392 « Achats : contrôle des commandes », lot Achats 3)
+- [x] Page Contrôle des commandes, écarts en €, avoirs en attente > 7 jours avec relance en un clic, argent récupéré.
+- [ ] Plus tard si Jonas le veut : relance automatique (sans clic) des avoirs sans réponse.
+
 ## Terminé (13/12/2026, v0.388 « Comparer les établissements, résumé du lundi »)
 - [x] Lot 6 Achats : classement des établissements (ratio matière, pertes, écarts de stock) et résumé Achats du lundi par e-mail, sur demande.
 

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.392.0] — 13/12/2026 — Achats : contrôle des commandes (lot Achats 3)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un responsable des achats… » ; lot 3 choisi par carte)
+- Page `/achats/controle` (menu Achats et accueil du module, ouverte aux restaurants) : par commande envoyée, confirmée ou reçue de la période (30 derniers jours par défaut), commande (commandé / reçu HT), bon de livraison lu et facture Pennylane (lecture seule) côte à côte, empilés sur téléphone. Onglets Écarts à réclamer / Avoir demandé / À compléter / Conformes / Traitées.
+- `src/lib/services/order-control.ts` : `orderControlBoard` réutilise `supplier-control.ts` (même rapprochement ligne à ligne) ; écart = somme des seules lignes payées en trop (`overchargedHt`, une ligne moins chère ne compense pas) ; facture Pennylane prioritaire, sinon bon de livraison ; une même facture n'est rattachée qu'à une commande (la reçue, puis la plus proche en date) ; « Donnée manquante » quand un document manque. `pendingCredits` (demandes à envoyer ou envoyées sans réponse depuis plus de 7 jours, comptés depuis la dernière relance), `recoveredCredits` (avoirs obtenus soldés dans la période), `boardTotals`.
+- Relance en un clic : `remindCreditRequest` (`credit-auto.ts`) renvoie la demande depuis la boîte d'envoi du restaurant, objet « Relance : … », audit `credit_request.remind` ; une demande encore à envoyer part pour la première fois. Rien ne part sans clic.
+- Bouton « Demander l'avoir » (demande préremplie depuis la commande) sur chaque écart d'une commande reçue.
+- Migration `0206_avoirs_relances` : `credit_requests.last_reminded_at`, `credit_requests.reminder_count`.
+- Tests : `tests/integration/order-control.test.ts`.
+
 ## [0.391.0] — 13/12/2026 — HACCP : écran « À faire maintenant » (lot A)
 
 ### Ajouté (Jonas, 13/12/2026 : « on va faire module par module dans le HACCP », « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP » ; lot A choisi parmi les 7 proposés)
