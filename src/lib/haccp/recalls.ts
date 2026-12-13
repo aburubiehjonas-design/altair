@@ -65,7 +65,7 @@ export function parseRecall(r: RawRecall): ParsedRecall | null {
     const g = normalizeGtin(gtin);
     if (g) gtins.add(g);
     // Un même champ peut porter plusieurs lots séparés par des espaces, virgules ou points-virgules.
-    // « tous les lots » (fréquent depuis fin 2026) n'est pas un numéro : tout le produit est rappelé, le code-barres suffit (v0.384).
+    // « tous les lots » (fréquent depuis fin 2026) n'est pas un numéro : tout le produit est rappelé, le code-barres suffit (v0.385).
     for (const part of (lot ?? "").split(/[;,]| et /i)) { if (ALL_LOTS.test(part)) continue; const l = normalizeLot(part); if (l) lots.add(l); }
   }
   const endsOn = clean(r.date_de_fin_de_la_procedure_de_rappel, 30);

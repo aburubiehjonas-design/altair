@@ -1,11 +1,11 @@
 # Journal des modifications
 
-## [0.384.0] — 13/12/2026 — HACCP : rappels de produits réaffichés, alertes claires pour l'équipe
+## [0.385.0] — 13/12/2026 — HACCP : rappels de produits réaffichés, alertes claires pour l'équipe
 
 ### Modifié (Jonas, 13/12/2026 : lot G des améliorations HACCP, « Commence les 7 lot en même temps »)
 - `src/lib/haccp/sections.ts` : onglet de terrain « Rappels produits » (`/haccp/rappels`) réaffiché (retiré en v0.249). Tuile « Rappels produits » sur l'accueil HACCP (ordinateur et tablette), rouge avec le nombre à traiter.
 - `RecallBanner` (nouveau) : bandeau rouge « Produit rappelé dans vos achats : ne pas servir » (orange « à vérifier » si seul un rapprochement marque + nom) en haut de l'accueil HACCP et de la tablette, tant que l'action corrective n'est pas close. Service `openRecallAlerts` (permission `haccp.view`, `requireEstablishment`, filtrage `organization_id`).
-- Page Rappels : force du rapprochement en pastille, carte encadrée, « Quoi faire, dans l'ordre » en 4 étapes, quatre réponses toutes prêtes en un toucher + saisie libre (`closeCorrectiveActionAction`, audit inchangé).
+- Page Rappels, minimaliste (règle de Jonas du 13/12 : « moins d'étapes possible », un serveur doit pouvoir le faire) : textes courts, force en pastille, 3 étapes de 5 mots, 4 boutons en un toucher (« Pas chez nous », « Trouvé : rendu au fournisseur », « Trouvé : jeté », « Déjà consommé », texte complet gardé au registre) + « Autre » replié (`closeCorrectiveActionAction`, audit inchangé).
 
 ### Corrigé
 - `parseRecall` : « tous les lots » / « tous lots » / « l'ensemble des lots » n'est plus pris pour un numéro de lot (fiches réelles du 12/12/2026) ; un même code-barres donne alors « Concerné » au lieu de « Probablement concerné ». Les fiches déjà lues gardent l'ancien lot jusqu'à leur mise à jour.

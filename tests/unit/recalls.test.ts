@@ -61,7 +61,7 @@ describe("RappelConso : croisement avec les produits", () => {
   });
 });
 
-describe("RappelConso : force relue dans le titre de l'action (bandeau v0.384)", () => {
+describe("RappelConso : force relue dans le titre de l'action (bandeau v0.385)", () => {
   it("distingue concerné, probablement concerné et à vérifier", () => {
     expect(strengthOfTitle("Rappel produit (concerné) : Comté")).toBe("certain");
     expect(strengthOfTitle("Rappel produit (probablement concerné) : Comté")).toBe("probable");

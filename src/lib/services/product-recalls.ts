@@ -189,7 +189,7 @@ export { strengthOfTitle };
 export type OpenRecallAlert = { actionId: string; label: string; brand: string | null; publishedAt: Date; strength: RecallMatch["strength"] };
 
 /**
- * Rappels non traités d'un établissement (v0.384), pour le bandeau rouge de l'accueil HACCP et de la tablette :
+ * Rappels non traités d'un établissement (v0.385), pour le bandeau rouge de l'accueil HACCP et de la tablette :
  * l'équipe voit tout de suite qu'un produit acheté est rappelé, sans attendre la notification d'un responsable.
  */
 export async function openRecallAlerts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<OpenRecallAlert[]> {

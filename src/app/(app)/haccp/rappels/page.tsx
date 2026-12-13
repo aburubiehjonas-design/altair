@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Rappels de produits" };
 
 const day = (d: Date) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", year: "numeric" });
 
-/** Réponses toutes prêtes, un toucher sur la tablette (v0.384). */
+/** Réponses toutes prêtes, un toucher sur la tablette (v0.385). */
 const QUICK_ANSWERS = [
-  "Stock vérifié : produit ou lot non présent, rien à faire",
-  "Lot présent : isolé, non servi, retourné au fournisseur",
-  "Lot présent : détruit, perte déclarée dans le stock",
-  "Produit déjà consommé avant le rappel : rien à retirer",
+  { label: "Pas chez nous", text: "Stock vérifié : produit ou lot non présent, rien à faire" },
+  { label: "Trouvé : rendu au fournisseur", text: "Lot présent : isolé, non servi, retourné au fournisseur" },
+  { label: "Trouvé : jeté", text: "Lot présent : détruit, perte déclarée dans le stock" },
+  { label: "Déjà consommé", text: "Produit déjà consommé avant le rappel : rien à retirer" },
 ] as const;
 
 function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
@@ -49,27 +49,26 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       ) : (
         <div className="mt-3 space-y-3">
           <div className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/[0.10]" : "bg-danger/[0.07]"}`}>
-            <p className="font-semibold">Quoi faire, dans l&apos;ordre</p>
-            <ol className="mt-1 list-decimal space-y-0.5 pl-5">
-              <li>Chercher le produit : réserve, chambre froide, congélateur, préparations.</li>
-              <li>Comparer le numéro de lot et la date avec ceux du rappel ci-dessus.</li>
-              <li>S&apos;il est là : le mettre à part avec un mot « RAPPEL, NE PAS SERVIR » et prévenir le responsable.</li>
-              <li>Appeler le fournisseur pour le retour ou l&apos;avoir, puis noter ici ce qui a été fait.</li>
+            <ol className="list-decimal space-y-0.5 pl-5 font-medium">
+              <li>Chercher le produit et le lot.</li>
+              <li>Trouvé : à part, ne pas servir.</li>
+              <li>Toucher ce que vous avez fait.</li>
             </ol>
           </div>
           {canRecord && (
             <>
-              <p className="text-[13px] font-medium text-fg/90">Ce que vous avez fait (un toucher)</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 {QUICK_ANSWERS.map((a) => (
-                  <ActionForm key={a} action={closeCorrectiveActionAction} hidden={{ id: r.action!.id, actionTaken: a }} submit={a} pending="Enregistrement…" className="space-y-1"
+                  <ActionForm key={a.label} action={closeCorrectiveActionAction} hidden={{ id: r.action!.id, actionTaken: a.text }} submit={a.label} pending="…" className="space-y-1"
                     buttonClass="flex min-h-12 w-full items-center rounded-[10px] border border-border bg-surface px-3 py-2 text-left text-sm font-medium text-fg shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
                 ))}
               </div>
-              <ActionForm action={closeCorrectiveActionAction} hidden={{ id: r.action.id }} submit="Clore avec cette action">
-                <label htmlFor={`rc-${r.action.id}`} className="block text-[13px] font-medium text-fg/90">Ou écrivez ce qui a été fait</label>
-                <Input id={`rc-${r.action.id}`} name="actionTaken" required maxLength={1000} list="rc-actions" placeholder="Ex. 2 pots du lot trouvés, isolés, fournisseur prévenu" />
-              </ActionForm>
+              <details>
+                <summary className="cursor-pointer text-sm text-muted">Autre</summary>
+                <ActionForm action={closeCorrectiveActionAction} hidden={{ id: r.action.id }} submit="Valider" className="mt-2">
+                  <Input id={`rc-${r.action.id}`} name="actionTaken" aria-label="Ce qui a été fait" required maxLength={1000} placeholder="Ce qui a été fait" />
+                </ActionForm>
+              </details>
             </>
           )}
         </div>
@@ -91,16 +90,14 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Rappels de produits"
-        description="Chaque matin, ALTAIR lit les rappels de produits alimentaires publiés par l'État (RappelConso) et les compare à ce que vous avez acheté : codes-barres, lots en stock et étiquettes prises en photo à la réception (120 derniers jours). Si un produit vous concerne, un bandeau rouge s'affiche sur l'accueil HACCP et la tablette, et les responsables sont prévenus. Tout est gardé pour le contrôle d'hygiène."
+        description="Rappels officiels (RappelConso) comparés chaque matin à vos achats."
         actions={<EstablishmentPicker action="/haccp/rappels" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !data ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <datalist id="rc-actions">{QUICK_ANSWERS.map((a) => <option key={a} value={a} />)}</datalist>
-            <h2 className="text-[15px] font-semibold text-fg">Concernent vos produits ({open.length} à traiter)</h2>
-            {open.length > 0 && <p className="text-sm text-muted">« Concerné » : même code-barres (et même lot si le rappel en cite). « À vérifier » : même marque et un mot du nom en commun, regardez si c&apos;est bien votre produit.</p>}
+            <h2 className="text-[15px] font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
             {!data.mine.length ? (
-              <EmptyState title="Aucun rappel ne concerne vos produits">
+              <EmptyState title="Aucun rappel pour vous">
                 {data.state?.lastSuccessAt ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.` : "La veille démarre au premier passage du matin : Donnée manquante pour l'instant."}
               </EmptyState>
             ) : [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)}
@@ -117,9 +114,9 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
                 <li>Rappels alimentaires publiés sur 30 jours : <span className="font-medium">{data.last30}</span></li>
               </ul>
               {canRecord && (
-                <ActionForm action={checkRecallsNowAction} hidden={{ establishmentId: est.id }} submit="Comparer maintenant à mes produits" pending="Comparaison…" className="mt-3" />
+                <ActionForm action={checkRecallsNowAction} hidden={{ establishmentId: est.id }} submit="Vérifier maintenant" pending="Vérification…" className="mt-3" />
               )}
-              <p className="mt-3 text-[11px] leading-relaxed text-muted">Source : API publique RappelConso (data.economie.gouv.fr). Plus vos produits ont un code-barres et vos étiquettes un numéro de lot, plus la comparaison est sûre. « À vérifier » = même marque et un mot du nom en commun.</p>
+              <p className="mt-3 text-[11px] leading-relaxed text-muted">Source : RappelConso (data.economie.gouv.fr).</p>
             </Card>
             <Card>
               <CardTitle>Chercher un produit</CardTitle>
