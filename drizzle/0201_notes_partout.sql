@@ -53,4 +53,7 @@ CREATE UNIQUE INDEX "reputation_settings_qr_token_uq" ON "reputation_settings" U
 ALTER TABLE "reputation_settings" ADD CONSTRAINT "reputation_settings_qr_mode_ck" CHECK ("reputation_settings"."qr_mode" IN ('equilibre', 'google'));--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_source_ck" CHECK ("reviews"."source" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo', 'direct', 'autre'));
 --> statement-breakpoint
+CREATE INDEX "review_platforms_org_idx" ON "review_platforms" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "review_platform_ratings_org_idx" ON "review_platform_ratings" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "review_qr_scans_org_idx" ON "review_qr_scans" USING btree ("organization_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

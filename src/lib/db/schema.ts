@@ -4475,6 +4475,7 @@ export const reviewPlatforms = pgTable("review_platforms", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.establishmentId, t.platform] }),
+  index("review_platforms_org_idx").on(t.organizationId),
   check("review_platforms_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
 ]);
 
@@ -4492,6 +4493,7 @@ export const reviewPlatformRatings = pgTable("review_platform_ratings", {
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("review_platform_ratings_day_uq").on(t.establishmentId, t.platform, t.recordedOn),
+  index("review_platform_ratings_org_idx").on(t.organizationId),
   check("review_platform_ratings_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
   check("review_platform_ratings_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
   check("review_platform_ratings_count_ck", sql`${t.reviewCount} IS NULL OR ${t.reviewCount} >= 0`),
@@ -4507,6 +4509,7 @@ export const reviewQrScans = pgTable("review_qr_scans", {
   scans: integer("scans").notNull().default(0),
 }, (t) => [
   primaryKey({ columns: [t.establishmentId, t.day, t.platform] }),
+  index("review_qr_scans_org_idx").on(t.organizationId),
 ]);
 
 /**
