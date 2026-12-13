@@ -14,6 +14,8 @@ export interface Employer {
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
   /** Codes du fichier DPAE officiel (v0.338). */
   urssafCode?: string | null; occupationalHealthCode?: string | null;
+  /** Caméras dans l'établissement (« oui » / « non », Mentions employeur, RH-003 v0.411) : seul « non » retire la clause vidéo (sans réponse, elle reste écrite comme avant). */
+  videoSurveillance?: string | null;
 }
 export interface Person {
   gender: string | null; firstName: string; lastName: string; birthName: string; birthDate: string | null; birthPlace: string | null; birthCountry: string | null;
@@ -24,6 +26,8 @@ export interface Person {
 export interface ContractData {
   id: string; kind: string; startDate: string; endDate: string | null; trialEndDate: string | null; position: string; level: string | null; step: string | null;
   category: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null; cddReason: string | null; replacedPerson: string | null; mealBenefit: string | null;
+  /** Temps partiel : répartition entre les jours (L3123-6). */
+  partTimeSchedule?: string | null;
 }
 export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte" | "solde_tout_compte" | "releve_heures";
 export const HR_DOC_LABELS: Record<HrDocKind, string> = {
@@ -87,7 +91,40 @@ export function contractMentionsMissing(em: Pick<Employer, "representativeName" 
   return m;
 }
 
+/** Cas de modification de la répartition et communication des horaires (C. trav. L3123-6, L3123-11), texte commun aux modèles. */
+export const partTimeChanges = (who: string) => `Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant ${who} au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.`;
+
+/** Temps partiel : moins de 35 h par semaine (hors extra, stage et dirigeant). */
+export const isPartTime = (c: Pick<ContractData, "kind" | "weeklyHours">) =>
+  !!c.weeklyHours && Number(c.weeklyHours) < 35 && ["cdi", "cdd", "saisonnier"].includes(c.kind);
+
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
+/**
+ * Rédaction conforme (Jonas, 13/12/2026 : « prends ceux légal en France, pas besoin d'avocat, secteur HCR »).
+ * Appliquée aux contrats ALTAIR et aux trames Word de l'avocat, paragraphe par paragraphe, après remplissage :
+ * - données personnelles : fondement = exécution du contrat et obligations légales (RGPD art. 6.1 b et c), pas le consentement
+ *   (le consentement d'un salarié n'est pas libre, lignes directrices CNIL / CEPD 05/2020) ;
+ * - pas de faute « grave » qualifiée d'avance : la qualification revient à l'employeur au cas par cas puis au juge (C. trav. L1331-1, L1332-1 à 3) ;
+ * - dénigrement : seul l'abus de la liberté d'expression est fautif (C. trav. L1121-1, L2281-1) ;
+ * - « toutes tâches ménagères » limité au nettoyage lié au poste et à l'hygiène (modification du contrat sinon, C. civ. 1193) ;
+ * - caméras : clause « sans objet » quand l'établissement répond « non » (C. trav. L1222-4, L1121-1).
+ */
+export function legalWording(text: string, em: Pick<Employer, "videoSurveillance">): string {
+  let t = text;
+  t = t.replace(/En signant le présent contrat, (.+?) autorise la Société à collecter, enregistrer et stocker ces données,? qui ne seront traitées (?:et utilisées )?que dans la mesure (de ce qui est nécessaire|nécessaire)/,
+    (_m, who: string, need: string) => `Ces données concernant ${who} sont traitées sur le fondement de l'exécution du contrat de travail et des obligations légales de la Société (RGPD, art. 6.1 b et c), uniquement dans la mesure ${need}`);
+  t = t.replace(/il est expressément accepté par (.+?) qu'(il|elle) pourra effectuer toutes tâches ménagères qui pourraient lui être confiées/,
+    (_m, who: string) => `${who} pourra effectuer les tâches de nettoyage et de rangement liées à son poste et aux règles d'hygiène de l'établissement`);
+  t = t.replace(/s'engage ainsi à ne pas dénigrer la Société ni aucune société du Groupe, dans un cadre public comme privé\./,
+    "s'engage ainsi, dans le respect de sa liberté d'expression, à ne pas tenir publiquement de propos injurieux, diffamatoires ou excessifs envers la Société ou une société du Groupe.");
+  t = t.replace(/Tout manquement à cette obligation sera de nature à constituer une faute grave pouvant justifier la rupture du contrat de travail\./,
+    "Tout manquement à cette obligation pourra donner lieu à une sanction disciplinaire, dans le respect de la procédure prévue par le Code du travail.");
+  t = t.replace(/pouvant aller jusqu'au licenciement pour faute grave\./, "pouvant aller jusqu'au licenciement.");
+  if (em.videoSurveillance === "non" && /est informée? que l'établissement est (équipé de caméras|placé sous vidéosurveillance)/.test(t))
+    t = "Sans objet : l'établissement n'est pas équipé de caméras de vidéoprotection.";
+  return t;
+}
+
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];
   if (!em.representativeName) m.push("Nom du représentant de l'employeur (Administration › établissement)");
@@ -99,6 +136,11 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     if (!p.address) m.push("Adresse du salarié");
     if (c && !c.weeklyHours && c.kind !== "extra") m.push("Durée hebdomadaire du contrat");
     if (c && !c.monthlyGross && !c.hourlyRateGross) m.push("Rémunération du contrat");
+  }
+  if (kind === "contrat" && c) {
+    // RH-003 (audit 13/12/2026) : mentions obligatoires vérifiées avant de générer.
+    if (isPartTime(c) && !c.partTimeSchedule?.trim()) m.push("Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats");
+    if (["cdd", "extra", "saisonnier"].includes(c.kind) && !em.pensionFund) m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Administration › établissement");
   }
   return m;
 }
@@ -135,7 +177,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
     const h = new D(c.weeklyHours);
     b.push({ kind: "para", text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.` });
     if (h.gt(35)) b.push({ kind: "para", text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.` });
-    if (h.lt(35)) b.push({ kind: "para", text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine selon le planning remis au moins 7 jours à l'avance. Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.` });
+    if (h.lt(35)) b.push({ kind: "para", text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(salarie(p))} Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.` });
   } else b.push({ kind: "para", text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués à ${salarie(p)}.` });
   art("Rémunération");
   if (c.monthlyGross) b.push({ kind: "para", text: `${Salarie(p)} percevra un salaire mensuel brut de ${eur(new D(c.monthlyGross))}${pay.hours ? ` pour ${hoursTxt(pay.hours)} heures mensuelles` : ""}.` });

@@ -185,6 +185,8 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
           {detail.trialEndDate && <LockedField label="Fin de la période d'essai" value={day(detail.trialEndDate)} />}
           <LockedField label="Durée hebdomadaire" value={detail.weeklyHours ? `${num(detail.weeklyHours)} h` : null} />
           <LockedField label="Rémunération brute" value={pay(detail)} />
+          {detail.partTimeSchedule && <LockedField label="Répartition par jour" value={detail.partTimeSchedule} />}
+          {detail.kind === "stage" && <LockedField label="Tuteur et lieu du stage" value={[detail.internTutor, detail.internPlace].filter(Boolean).join(" · ") || null} />}
           {detail.cddReason && <LockedField label="Motif du CDD" value={`${CDD_REASONS.find((r) => r.code === detail.cddReason)?.label ?? detail.cddReason}${detail.replacedPerson ? ` : ${detail.replacedPerson}` : ""}`} />}
           <p className="mb-3 mt-6 text-xs font-medium uppercase tracking-wide text-muted">Emploi et qualification</p>
           <LockedField label="Intitulé de l'emploi" value={detail.position} />
@@ -229,6 +231,13 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
               {current.kind === "cdd" && <>
                 <div><Label htmlFor="r-cdd">Motif du CDD</Label><Select id="r-cdd" name="cddReason" defaultValue={current.cddReason ?? ""}><option value="">—</option>{CDD_REASONS.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
                 <div><Label htmlFor="r-repl">Personne remplacée</Label><Input id="r-repl" name="replacedPerson" defaultValue={current.replacedPerson ?? ""} maxLength={120} /></div>
+              </>}
+              {["cdi", "cdd", "saisonnier"].includes(current.kind) && current.weeklyHours && Number(current.weeklyHours) < 35 && (
+                <div className="sm:col-span-2"><Label htmlFor="r-pts">Répartition par jour (temps partiel)</Label><Input id="r-pts" name="partTimeSchedule" defaultValue={current.partTimeSchedule ?? ""} maxLength={300} placeholder="Ex. mardi au samedi, 4 h par jour, de 11 h à 15 h" /></div>
+              )}
+              {current.kind === "stage" && <>
+                <div><Label htmlFor="r-tutor">Tuteur du stage</Label><Input id="r-tutor" name="internTutor" defaultValue={current.internTutor ?? ""} maxLength={120} /></div>
+                <div><Label htmlFor="r-place">Lieu de présence</Label><Input id="r-place" name="internPlace" defaultValue={current.internPlace ?? ""} maxLength={200} placeholder="Vide = cet établissement" /></div>
               </>}
               <div className="sm:col-span-2"><Label htmlFor="r-reason" required>Motif de la rectification</Label><Input id="r-reason" name="reason" maxLength={500} placeholder="Ex. faute de frappe dans l'intitulé du poste" /></div>
             </div>

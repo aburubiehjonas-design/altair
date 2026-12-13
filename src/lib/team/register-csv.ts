@@ -14,7 +14,19 @@ const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("
 const GENDER: Record<string, string> = { F: "F", M: "M", X: "X" };
 
 /** `permitHidden` : titre de travail masqué pour les rôles sans team.sensitive (ADR-095 ; le service rend déjà null). */
-export function registerCsv(rows: Awaited<ReturnType<typeof personnelRegister>>, permitHidden: boolean): string {
+type RegisterRow = Awaited<ReturnType<typeof personnelRegister>>[number];
+/** Stagiaires : partie spécifique du registre (RH-004, audit 13/12/2026). */
+export const isIntern = (r: Pick<RegisterRow, "c">) => r.c.kind === "stage";
+/** Partie stagiaires (economie.gouv.fr, registre unique du personnel) : nom et prénoms, dates du stage, tuteur, lieu de présence. */
+export function internRows(rows: readonly RegisterRow[]) {
+  return rows.filter(isIntern).map((r) => ({
+    name: `${r.e.lastName} ${r.e.firstName}`, start: day(r.c.startDate), end: day(r.lastEndDate ?? r.c.endDate),
+    tutor: r.c.internTutor || "À compléter", place: r.c.internPlace || r.establishmentName,
+  }));
+}
+
+export function registerCsv(allRows: Awaited<ReturnType<typeof personnelRegister>>, permitHidden: boolean): string {
+  const rows = allRows.filter((r) => !isIntern(r));
   // Fin réelle de l'embauche = fin de la dernière version (avenants compris).
   const head = ["N° d'ordre", "Matricule", "Établissement", "Nom de naissance", "Nom d'usage", "Prénom", "Sexe", "Date de naissance", "Nationalité",
     "Emploi", "Qualification", "Type de contrat", "Date d'entrée", "Date de sortie", "Titre de travail (type et n°)", "Fin de validité du titre"];
@@ -24,5 +36,8 @@ export function registerCsv(rows: Awaited<ReturnType<typeof personnelRegister>>,
     cell([r.c.level ? `Niveau ${r.c.level}${r.c.step ? ` échelon ${r.c.step}` : ""}` : "", categoryLabel(r.c.category)].filter(Boolean).join(" · ")),
     cell(contractKindLabel(r.c.kind)), day(r.c.startDate), day(r.lastEndDate), permitHidden ? "Non communiqué (droit restreint)" : cell([r.e.workPermitType, r.e.workPermitNumber].filter(Boolean).join(" ")), permitHidden ? "" : day(r.e.workPermitExpiry),
   ].join(";"));
-  return "﻿" + [head.join(";"), ...lines].join("\r\n");
+  const interns = internRows(allRows);
+  const internPart = interns.length ? ["", "Stagiaires (partie spécifique du registre)", ["N° d'ordre", "Nom et prénom", "Début du stage", "Fin du stage", "Tuteur", "Lieu de présence"].join(";"),
+    ...interns.map((x, i) => [String(i + 1), cell(x.name), x.start, x.end, cell(x.tutor), cell(x.place)].join(";"))] : [];
+  return "﻿" + [head.join(";"), ...lines, ...internPart].join("\r\n");
 }
