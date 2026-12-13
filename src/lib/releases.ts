@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "Achats : hausses de prix et négociation",
+    highlights: [
+      { text: "Nouvelle page « Hausses de prix » : ce que chaque hausse vous coûte sur un an, les plats dont la marge baisse et un fournisseur moins cher s'il existe.", href: "/achats/prix/hausses" },
+      { text: "Un e-mail de négociation est prêt pour chaque hausse : vous le relisez et l'envoyez vous-même, ALTAIR n'envoie rien." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

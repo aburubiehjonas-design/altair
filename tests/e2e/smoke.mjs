@@ -336,6 +336,9 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   await p.getByRole("link", { name: "Prix depuis Pennylane" }).click();
   await p.getByRole("heading", { name: "Prix depuis Pennylane" }).waitFor();
   await p.getByText("Aucune facture fournisseur lue").waitFor();
+  // Hausses de prix (v0.383) : page ouverte depuis le menu Achats.
+  await p.goto(BASE + "/achats/prix/hausses");
+  await p.getByRole("heading", { name: "Hausses de prix" }).waitFor();
 });
 
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {

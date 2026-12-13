@@ -315,6 +315,15 @@ export async function offerComparison(ctx: AccessContext, itemId: string, dbx: D
   return (await compareItems(ctx, [item], dbx))[0]!;
 }
 
+/** Comparatif de plusieurs produits en une fois (alertes de hausse, v0.383). Produits d'une autre organisation ignorés. */
+export async function offerComparisons(ctx: AccessContext, itemIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.view");
+  const ids = itemIds.filter(isUuid);
+  if (!ids.length) return new Map<string, Awaited<ReturnType<typeof compareItems>>[number]>();
+  const items = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, ids)));
+  return new Map((await compareItems(ctx, items, dbx)).map((c) => [c.item.id, c]));
+}
+
 /** Motif d'exclusion d'une offre du comparatif : on ne peut pas la commander. */
 export type OfferExclusion = "masquée" | "fournisseur archivé";
 

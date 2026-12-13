@@ -35,3 +35,4 @@ export * from "./dish-profit";
 export * from "./explain";
 export * from "./price-request";
 export * from "./strategy";
+export * from "./price-rise-impact";
