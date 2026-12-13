@@ -1,5 +1,5 @@
 /**
- * DLC des produits entamés et des préparations maison (v0.136) : tirées des étiquettes de traçabilité déjà prises
+ * DLC des produits entamés, décongelés (v0.399) et des préparations maison (v0.136) : tirées des étiquettes de traçabilité déjà prises
  * (utilisation « ouverture » ou « production » avec une DLC), sans autre saisie. Les produits dont la DLC tombe hier,
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
@@ -36,7 +36,7 @@ export async function openedProductsWatch(ctx: AccessContext, establishmentId: s
   const rows = await dbx.select({ id: T.id, productLabel: T.productLabel, productionName: T.productionName, usage: T.usage, dlc: T.dlc, takenAt: T.takenAt })
     .from(T)
     .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), isNull(T.cancelledAt),
-      inArray(T.usage, ["ouverture", "production"]), between(T.dlc, previousDay(today), nextDay(today)),
+      inArray(T.usage, ["ouverture", "production", "decongelation"]), between(T.dlc, previousDay(today), nextDay(today)),
       gte(T.takenAt, new Date(now.getTime() - 30 * 86_400_000))))
     .orderBy(asc(T.dlc), asc(T.productLabel));
   return rows.flatMap((r) => {

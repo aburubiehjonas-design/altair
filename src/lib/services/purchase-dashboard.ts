@@ -1,5 +1,5 @@
 /**
- * Tableau de bord des achats (lot Achats 1, v0.396 provisoire) : ce que le restaurant a dépensé cette semaine et ce mois,
+ * Tableau de bord des achats (lot Achats 1, v0.407) : ce que le restaurant a dépensé cette semaine et ce mois,
  * comparé à la semaine d'avant et au même mois N-1, par fournisseur, par famille, les 10 produits qui coûtent le plus,
  * douze mois d'historique et les commandes envoyées pas encore reçues.
  * Source unique : les bons réceptionnés dans ALTAIR (quantités et prix livrés, frais de livraison du bon). Estimation de

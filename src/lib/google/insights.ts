@@ -13,6 +13,7 @@
  * Les mêmes accès que les avis (demande d'accès Business Profile) sont nécessaires ; sans eux, Google répond quota 0.
  */
 import { GBP_INFO, GoogleError, classifyError, defaultFetcher, httpsUri, isLocationName, type GoogleFetcher } from "./business";
+import { fromGoogleHours, type WeekHours } from "./fiche-edit";
 
 export const GBP_PERF = "https://businessprofileperformance.googleapis.com/v1";
 
@@ -30,6 +31,8 @@ export interface FicheInfo {
   description: string | null; hours: string | null; openStatus: string | null; hasSpecialHours: boolean;
   /** Lien « laisser un avis » et lien Google Maps de la fiche (metadata, v0.303). */
   reviewUri?: string | null; mapsUri?: string | null;
+  /** Horaires détaillés (v0.398) : repris par la page publique du restaurant sans appel à Google. */
+  week?: WeekHours | null;
 }
 export interface GoogleInsights {
   fetchedAt: string;
@@ -139,6 +142,7 @@ export async function fetchFicheInfo(token: string, locationName: string, f: Goo
     hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).length > 0,
     reviewUri: httpsUri(obj(o.metadata).newReviewUri),
     mapsUri: httpsUri(obj(o.metadata).mapsUri),
+    week: open.length ? fromGoogleHours(o.regularHours) : null,
   };
 }
 

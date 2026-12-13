@@ -132,13 +132,18 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
   return [
     ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
-    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
-    // Tableau de bord des achats (lot Achats 1, v0.396 provisoire) : semaine, mois, N-1, fournisseurs, familles, top 10.
+    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2"), e("Opérations", "/stocks/ratio-matiere", "Ratio matière", "LineChart", ["/stocks/ecarts"])] : []),
+    // Tableau de bord des achats (lot Achats 1, v0.407) : semaine, mois, N-1, fournisseurs, familles, top 10.
     e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
+    // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.392).
+    e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),
     // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
     ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),
     e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
+    e("Achats", "/achats/prix/hausses", "Hausses de prix", "TrendingUp"),
+    // Lot 6 (13/12/2026) : établissements classés par ratio matière, pertes et écarts de stock ; résumé du lundi par e-mail.
+    e("Achats", "/achats/etablissements", "Comparer les établissements", "LineChart"),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
     ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
     ...(central ? [e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid")] : []),

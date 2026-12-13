@@ -16,8 +16,10 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
   try {
     const results = await submitCart(s.ctx, payload, s.org.name);
     revalidatePath("/achats", "layout");
-    const n = results.length;
-    return { status: "success", results, message: payload.send ? `${n} commande${n > 1 ? "s" : ""} validée${n > 1 ? "s" : ""}.` : `${n} brouillon${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""}.` };
+    const n = results.length, w = results.filter((r) => r.pendingApproval).length, ok = n - w;
+    const sent = ok ? `${ok} commande${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""}` : "";
+    const wait = w ? `${w} à valider (budget dépassé)` : "";
+    return { status: "success", results, message: payload.send ? `${[sent, wait].filter(Boolean).join(" · ")}.` : `${n} brouillon${n > 1 ? "s" : ""} enregistré${n > 1 ? "s" : ""}.` };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · "), results: [] };
     if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError) return { status: "error", message: e.message, results: [] };
