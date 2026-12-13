@@ -1,6 +1,6 @@
 # Feuille de route
 
-**13/12/2026 (v0.419)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
+**13/12/2026 (v0.420)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 
 **13/12/2026 (v0.415)** : hébergement plus fiable, tests de bout en bout bloquants, surveillance extérieure gratuite prête, alerte de taille de la base, tâches des modules masqués suspendues.
 **13/12/2026 (v0.413)** : corrections de l'audit 360° pour Achats (démarrage guidé, mercuriale en photo, téléphone 320 px, test colis → kilo) et Affichage (une famille de modèles à la fois sur téléphone).

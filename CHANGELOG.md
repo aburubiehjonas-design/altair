@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.419.0] — 13/12/2026 — Achats : importer une mercuriale depuis Mercuriales
+## [0.420.0] — 13/12/2026 — Achats : importer une mercuriale depuis Mercuriales
 
 ### Ajouté (Jonas, 13/12/2026 : « Dans mercuriale la possibilité d'ajouter une mercuriale par import »)
 - Mercuriales : bouton « Importer » (remplace la liste « Fournisseur… » + « Déposer une mercuriale ») vers `/achats/mercuriales/importer` : Excel, CSV, photo ou PDF, fournisseur choisi dans la liste ou « Reconnaître tout seul » (le fournisseur filtré est présélectionné). L'ancienne adresse `/achats/mercuriales/deposer` y renvoie.
