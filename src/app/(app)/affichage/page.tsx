@@ -42,11 +42,20 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const logoUrl = est && logo ? `/affichage/logo?e=${est.id}&v=${logo.data.length}` : null;
   // v0.405 : la charte du restaurant habille les modèles (et toute nouvelle affiche).
   const brand = est ? await getBrand(s.ctx, est.id) : null;
+  // Famille de modèles affichée sur téléphone (?modeles=menus), la première par défaut.
+  const group = TEMPLATE_GROUPS.find((g) => g.code === one("modeles"))?.code ?? TEMPLATE_GROUPS[0].code;
+  const groupHref = (code: string) => {
+    const u = new URLSearchParams();
+    if (typeof sp.e === "string") u.set("e", sp.e);
+    if (code !== TEMPLATE_GROUPS[0].code) u.set("modeles", code);
+    const q = u.toString();
+    return q ? `/affichage?${q}` : "/affichage";
+  };
   const mine = [...upcoming.sort((a, b) => (a.eventDate! < b.eventDate! ? -1 : 1)), ...others];
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Affichage"
-        description="Affiches prêtes à imprimer ou à publier : choisissez un modèle, changez les textes, c'est prêt. Du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur."
+        description="Un modèle, vos textes : prête à imprimer ou à publier."
         actions={est && brand ? (
           <Link href={`/affichage/charte?e=${est.id}`} data-brand-link
             className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9">
@@ -60,7 +69,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
       {manage && est && (
         <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="mb-0" data-poster-prompt-create>
-            <CardTitle hint="L'événement, la date, l'heure, les prix, les couleurs, la taille : l'affiche se règle seule.">Décrire mon affiche en une phrase</CardTitle>
+            <CardTitle hint="Date, heure, prix, couleurs, format : tout se règle seul.">Mon affiche en une phrase</CardTitle>
             <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id, template: "" }} submit="Créer l'affiche" pending="Création…" className="space-y-3">
               <label htmlFor="aff-prompt-new" className="sr-only">Votre affiche</label>
               <textarea id="aff-prompt-new" name="prompt" required maxLength={600} rows={3}
@@ -68,8 +77,9 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
                 placeholder="Ex. : soirée match France contre Angleterre dans 2 jours à 21h, pinte à 5 €, fond bleu marine, format A3" />
             </ActionForm>
           </Card>
-          <Card className="mb-0">
-            <CardTitle hint="Un match, un brunch, une soirée : la date et l'heure sont posées sur l'affiche.">Pour une date précise</CardTitle>
+          {/* Téléphone (audit MKT-001) : un seul choix à la fois ; la phrase ou un modèle suffisent, la date se règle ensuite. */}
+          <Card className="mb-0 hidden sm:block" data-poster-date-create>
+            <CardTitle hint="La date et l'heure sont posées sur l'affiche.">Pour une date précise</CardTitle>
             <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id }} submit="Créer l'affiche" pending="Création…" className="grid grid-cols-2 items-end gap-3 space-y-0">
               <div className="col-span-2 sm:col-span-1"><Label htmlFor="aff-template">Modèle</Label>
                 <Select id="aff-template" name="template" defaultValue="soiree_match">
@@ -113,12 +123,21 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
         </section>
       )}
       {manage && est && (
-        <section className="mb-8" data-template-gallery>
+        <section className="mb-8 scroll-mt-20" id="modeles" data-template-gallery>
           <h2 className="mb-1 text-[15px] font-semibold">Nouvelle affiche</h2>
-          <p className="mb-4 text-sm text-muted">Un clic sur un modèle ouvre l&apos;affiche en A4 : vous changez ensuite les textes, le format et les couleurs.</p>
+          <p className="mb-4 text-sm text-muted">Touchez un modèle : il s&apos;ouvre en A4.</p>
+          {/* Téléphone (audit MKT-001) : une famille de modèles à la fois ; tablette et ordinateur gardent tout. */}
+          <nav aria-label="Familles de modèles" className="mb-4 flex gap-2 overflow-x-auto sm:hidden" data-template-tabs>
+            {TEMPLATE_GROUPS.map((g) => (
+              <Link key={g.code} href={groupHref(g.code)} scroll={false} aria-current={g.code === group ? "page" : undefined}
+                className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold touch-manipulation ${g.code === group ? "bg-fg text-bg" : "border border-border bg-surface text-fg"}`}>
+                {g.label.replace(" et formules", "")}
+              </Link>
+            ))}
+          </nav>
           {TEMPLATE_GROUPS.map((g) => (
-            <div key={g.code} className="mb-5" data-template-group={g.code}>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{g.label}</h3>
+            <div key={g.code} className={`mb-5 ${g.code === group ? "" : "hidden sm:block"}`} data-template-group={g.code}>
+              <h3 className="mb-2 hidden text-xs font-semibold uppercase tracking-wide text-muted sm:block">{g.label}</h3>
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
                 {POSTER_TEMPLATES.filter((t) => t.group === g.code).map((t) => {
                   const bgs = bgOf(t.code);

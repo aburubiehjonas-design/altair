@@ -65,7 +65,7 @@ le nom, l'adresse, une autorisation ou un module natif change.
 ## Adresse (v0.414, APP-001)
 
 Les applications ouvrent `https://altair.paris` ; `altair.klencio.fr` reste permise (`legacyHosts`). Après la mise à jour,
-chacun se reconnecte une fois et un appareil partagé se réappaire une fois (témoins liés à l'adresse, K-453).
+chacun se reconnecte une fois et un appareil partagé se réappaire une fois (témoins liés à l'adresse, K-474).
 
 ## Notifications sur le téléphone (v0.414, APP-003)
 

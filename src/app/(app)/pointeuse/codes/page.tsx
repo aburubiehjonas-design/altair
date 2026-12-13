@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { getPinPolicy, getQrEnabled, pinList } from "@/lib/services/clock";
+import { PHOTO_MODES, PHOTO_MODE_LABEL, getPhotoMode, getPinPolicy, getQrEnabled, pinList } from "@/lib/services/clock";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
-import { pinPolicyAction, removePinAction, setPinAction, setQrAction } from "../actions";
+import { pinPolicyAction, removePinAction, setPhotoModeAction, setPinAction, setQrAction } from "../actions";
 
 export const metadata: Metadata = { title: "Codes PIN de pointage" };
 
@@ -17,10 +17,11 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
   const withPin = list.filter((p) => p.hasPin).length;
   const qrOn = est ? await getQrEnabled(s.ctx, est.id) : false;
   const policy = est ? await getPinPolicy(s.ctx, est.id) : { byEmployee: false };
+  const photoMode = est ? await getPhotoMode(s.ctx, est.id) : "hasard";
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Codes PIN de pointage"
-        description="Le code personnel de 4 à 6 chiffres ouvre la tablette HACCP (la borne de pointage, elle, se passe de code : photo et signature). Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, il est bloqué 5 minutes."
+        description="Le code personnel de 4 à 6 chiffres ouvre la tablette HACCP (la borne de pointage, elle, se passe de code : signature, et photo selon votre réglage). Le code est chiffré : personne ne peut le relire, on peut seulement le remplacer. Après 5 erreurs, il est bloqué 5 minutes."
         actions={<EstablishmentPicker action="/pointeuse/codes" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : !list.length ? (
         <EmptyState title="Aucun salarié actif dans cet établissement">Ajoutez d&apos;abord les salariés dans Équipe.</EmptyState>
@@ -32,6 +33,15 @@ export default async function ClockPinsPage({ searchParams }: { searchParams: Pr
             <ActionForm action={pinPolicyAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
               <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="0" defaultChecked={!policy.byEmployee} className="h-4 w-4" />Je fixe les codes moi-même</label>
               <label className="flex items-center gap-2 text-sm"><input type="radio" name="byEmployee" value="1" defaultChecked={policy.byEmployee} className="h-4 w-4" />Chaque salarié choisit son code</label>
+            </ActionForm>
+          </Card>
+          <Card data-photo-mode>
+            <p className="text-[15px] font-semibold text-fg">Photo à la borne</p>
+            <p className="mt-1 text-sm text-muted">La signature est toujours demandée. La CNIL juge excessive une photo à chaque pointage : « Au hasard » (environ 1 fois sur 5) est conseillé.</p>
+            <ActionForm action={setPhotoModeAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
+              {PHOTO_MODES.map((m) => (
+                <label key={m} className="flex items-center gap-2 text-sm"><input type="radio" name="photoMode" value={m} defaultChecked={photoMode === m} className="h-4 w-4" />{PHOTO_MODE_LABEL[m]}{m === "hasard" ? " (conseillé)" : ""}</label>
+              ))}
             </ActionForm>
           </Card>
           <Card data-clock-qr>

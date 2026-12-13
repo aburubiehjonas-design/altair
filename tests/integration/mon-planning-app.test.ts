@@ -40,9 +40,9 @@ async function ctxOf(employeeId: string): Promise<AccessContext> {
 describe("Application salarié « Mon planning » : accès créé par le responsable", () => {
   it("e-mail + mot de passe choisis par le responsable : connexion immédiate, sans lien d'invitation, planning seul", async () => {
     await expect(grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "12345")).rejects.toThrow(/6 caractères/);
-    const r = await grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "soleil");
+    const r = await grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "soleil75");
     expect(r).toMatchObject({ token: null, reason: "password", passwordSet: true });
-    expect((await login("eva@test.local", "soleil", meta)).ok).toBe(true);
+    expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(true);
     const c = await ctxOf(ids.eva!);
     expect(isPlanningOnly(c)).toBe(true);
     for (const p of ["haccp.view", "tasks.do", "cash.count", "feedback.use", "team.view"] as const) expect(hasPermission(c, p)).toBe(false);
@@ -67,10 +67,10 @@ describe("Application salarié « Mon planning » : accès créé par le respons
   });
 
   it("mot de passe oublié : le responsable en choisit un nouveau, les sessions du salarié sont fermées", async () => {
-    const before = await login("eva@test.local", "soleil", meta);
+    const before = await login("eva@test.local", "soleil75", meta);
     expect(before.ok).toBe(true);
     await setEmployeePassword(A.ctx, ids.eva!, "nouveau1");
-    expect((await login("eva@test.local", "soleil", meta)).ok).toBe(false);
+    expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(false);
     expect((await login("eva@test.local", "nouveau1", meta)).ok).toBe(true);
     const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "employee.password_set")));
     expect(audit).toHaveLength(1);

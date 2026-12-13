@@ -1,0 +1,36 @@
+/**
+ * Mercuriale en photo ou en PDF (audit ACHATS-001, 13/12/2026) : le texte lu par l'OCR locale (Tesseract, gratuit) est
+ * découpé en lignes « référence · désignation · … · prix ». Fonction pure, sans flottant : les prix restent des chaînes
+ * décimales. Le prix retenu est le dernier nombre de la ligne écrit avec ses centimes (« 12,50 », « 1 234,00 ») : sur une
+ * mercuriale, la dernière colonne chiffrée est le tarif. Une ligne sans prix à centimes est écartée (en-têtes, poids seuls).
+ * Ce qui est lu passe ensuite par le même aperçu qu'un fichier Excel : rien n'est enregistré sans validation.
+ */
+import { parseProductLine } from "@/lib/ocr/delivery-note-text";
+import { MAX_PRICE_LIST_ROWS, PriceListError, type PriceList, type PriceListRow } from "./price-list";
+
+const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)/g;
+
+const normalize = (raw: string): string | null => {
+  let s = raw.replace(/[  ]/g, "");
+  if (/^\d{1,3}(\.\d{3})+,\d{2}$/.test(s)) s = s.replace(/\./g, "");
+  s = s.replace(",", ".");
+  return /^\d{1,13}\.\d{2}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
+};
+
+/** Lignes de prix lues dans le texte d'une photo ou d'un PDF de mercuriale. */
+export function priceRowsFromText(text: string): PriceList {
+  const rows: PriceListRow[] = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const p = parseProductLine(raw);
+    if (!p) return;
+    const prices = [...raw.matchAll(PRICE)];
+    const last = prices[prices.length - 1];
+    if (!last) return;
+    const price = normalize(last[1]!);
+    if (price === null || price === "0.00") return;
+    rows.push({ line: i + 1, ref: p.reference, name: p.label, unit: p.unit, price, rawPrice: last[1]! });
+  });
+  if (!rows.length) throw new PriceListError("Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.");
+  if (rows.length > MAX_PRICE_LIST_ROWS) throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
+  return { rows, headerLine: 0, columns: { ref: "Référence (lue)", name: "Désignation (lue)", price: "Prix (lu)", unit: null } };
+}

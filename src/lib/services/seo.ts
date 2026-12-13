@@ -111,7 +111,7 @@ export async function getSeo(ctx: AccessContext, establishmentId: string, today:
   /** Présences confirmées ou détectées automatiquement (comptent pour le score). */
   const presence = directories.filter((x) => x.state === "inscrit" || x.state === "a_jour_detecte" || x.state === "a_mettre_a_jour")
     .map((x) => ({ directory: x.def.code, status: "en_ligne", stale: x.state === "a_mettre_a_jour" }));
-  const checks = auditChecks({ input: d.input, listings: presence, reviewUrl: d.reviewUrl, recentReviews: d.recentReviews, repliedRecentReviews: d.repliedRecentReviews });
+  const checks = auditChecks({ input: d.input, establishmentId, listings: presence, reviewUrl: d.reviewUrl, recentReviews: d.recentReviews, repliedRecentReviews: d.repliedRecentReviews });
   const sc = auditScore(checks);
   const [org] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
   const score = percentFigure("seo.score", "Score de visibilité", sc.earned, sc.total, {

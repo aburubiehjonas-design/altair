@@ -27,6 +27,44 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.413.0",
+    date: "2026-12-13",
+    title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",
+    highlights: [
+      { text: "Achats : une carte « Démarrer » guide vos 3 premiers pas (fournisseurs, prix, 1re commande).", href: "/achats/accueil" },
+      { text: "La mercuriale d'un fournisseur peut être une simple photo ou un PDF : ALTAIR lit les prix, vous vérifiez avant d'appliquer." },
+      { text: "Sur téléphone, l'accueil Achats tient dans l'écran et la barre du bas affiche ses libellés en entier." },
+      { text: "Tableau de bord des achats : il est indiqué qu'il est calculé sur les commandes reçues.", href: "/achats/tableau-de-bord" },
+      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte.", href: "/affichage" },
+    ],
+  },
+  {
+    version: "0.412.0",
+    date: "2026-12-13",
+    title: "Pointeuse : photo au choix, textes juridiques finaux",
+    highlights: [
+      { text: "Pointeuse › Codes PIN : choisissez la photo à la borne (jamais, au hasard ou à chaque pointage). Par défaut « au hasard », comme le conseille la CNIL. La signature reste à chaque pointage.", href: "/pointeuse/codes" },
+      { text: "Nouvelle page Mentions légales, conditions d'utilisation et confidentialité finales, et contrat de sous-traitance des données accepté à l'inscription.", href: "/mentions-legales" },
+      { text: "Les mots de passe trop faciles (123456, azerty, motdepasse…) sont refusés." },
+    ],
+    fixes: [
+      "Référencement : le conseil « adresse » ouvre la fiche de l'établissement (au lieu d'une page introuvable).",
+      "Avis et actualités d'un autre établissement : « Page introuvable » au lieu d'une erreur.",
+      "Inscription : message clair si le serveur n'a pas de clé de chiffrement.",
+    ],
+  },
+  {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "HACCP : plus simple sur téléphone",
+    highlights: [
+      { text: "Sur téléphone, l'accueil HACCP montre la tâche du moment et les modules. Le reste est sous « Autres contrôles ».", href: "/haccp" },
+      { text: "Nouveau compte : une liste « Pour démarrer » en 5 étapes, cochées toutes seules.", href: "/haccp" },
+      { text: "Formation hygiène : « Obligation remplie » dès qu'une personne est formée.", href: "/haccp/personnel" },
+    ],
+    fixes: ["Traçabilité : boutons plus grands sur téléphone."],
+  },
+  {
     version: "0.410.0",
     date: "2026-12-13",
     title: "HACCP : photos d'étiquettes gardées 6 mois",

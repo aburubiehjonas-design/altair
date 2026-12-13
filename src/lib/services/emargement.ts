@@ -15,6 +15,7 @@ import {
   assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift,
 } from "@/lib/team/emargement";
 import { requireEstablishment } from "./scope";
+import { readPhotoMode } from "./clock";
 import { unvalidateShift, validateShift } from "./planning";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
@@ -65,7 +66,7 @@ export async function kioskBoard(ctx: AccessContext, establishmentId: string, no
   cards.sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return {
     establishment: { id: est.id, name: est.name }, day, syncedAt: now.toISOString(),
-    cards,
+    cards, photoMode: await readPhotoMode(ctx.organizationId, establishmentId, dbx),
     late: cards.filter((c) => c.status === "en_retard").length,
   };
 }

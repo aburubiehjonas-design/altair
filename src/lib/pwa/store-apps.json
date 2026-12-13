@@ -63,5 +63,5 @@
       "summary": "Commandes fournisseurs, réceptions, inventaires et fiches techniques."
     }
   ],
-  "common": ["/login", "/hors-application", "/profil", "/notifications", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/media", "/produits/photo"]
+  "common": ["/login", "/hors-application", "/profil", "/notifications", "/mot-de-passe-oublie", "/reinitialiser", "/acces-refuse", "/sans-organisation", "/confidentialite", "/cgu", "/mentions-legales", "/sous-traitance", "/tablette", "/signer", "/aide", "/bienvenue", "/verifier", "/media", "/produits/photo"]
 }
