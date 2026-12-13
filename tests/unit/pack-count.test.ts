@@ -6,6 +6,9 @@ describe("packCountFromName (v0.417)", () => {
     expect(packCountFromName("Eau gazeuse 50clx20")).toBe(20);
     expect(packCountFromName("Œufs x 30")).toBe(30);
     expect(packCountFromName("Colis X24")).toBe(24);
+    expect(packCountFromName("x20")).toBe(20);
+    expect(packCountFromName("Caisse de 20")).toBe(20);
+    expect(packCountFromName("Bouteille de 75 cl")).toBeNull();
   });
   it("lit le colis avant le x quand une contenance suit", () => {
     expect(packCountFromName("Coca-Cola 6x33cl")).toBe(6);

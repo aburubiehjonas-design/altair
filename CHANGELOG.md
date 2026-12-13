@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
+
+### Corrigé (Jonas, 13/12/2026 19 h 23 : « je change mais fonctionne pas sur celui que j'avais mis à 20 avant »)
+- `offerPackSize()` : une offre au prix unitaire avec un nom de colis libre ne force plus un colis de 1. Le nombre lu dans le nom (« x20 », « Caisse de 20 ») donne le colis, sinon le conditionnement de la fiche produit s'applique (avant : « 0,56 € / x20 » au lieu de 11,20 € / Caisse). Aucune migration : les anciennes saisies sont reprises à la lecture.
+
+### Modifié
+- Commander : recherche au fil de la frappe par début de mot, accents ignorés, noms qui commencent par la saisie en premier (`src/lib/purchasing/product-search.ts`).
+- Tests : `tests/unit/product-search.test.ts`, cas « ancienne saisie » dans `tests/integration/offer-pack-size.test.ts`.
+
 ## [0.419.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
 
 ### Corrigé (Jonas, 13/12/2026 : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer et même changer les icônes »)

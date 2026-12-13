@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.420)** : Achats, prix du colis repris pour les anciennes saisies ; recherche Commander par début de mot.
 **13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
 
 **13/12/2026 (v0.417)** : Achats, conditionnement saisi sur l'offre (prix à l'unité ou au colis) : le panier, le bon et le franco prennent le prix du colis.
