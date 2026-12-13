@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.419.0",
+    date: "2026-12-13",
+    title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",
+    highlights: [
+      { text: "Commander : un produit dont le colis était déjà réglé sur la fiche (ex. Caisse de 20) affiche bien le prix du colis, même si l'offre portait un nom comme « x20 »." },
+      { text: "Commander : la recherche garde seulement les produits dont un mot commence par ce que vous tapez (B → Beurre, Benedetto…), ceux qui commencent par vos lettres en premier." },
+    ],
+  },
+  {
     version: "0.418.0",
     date: "2026-12-13",
     title: "RH : planning plus sûr, contrats et registre complétés",

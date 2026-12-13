@@ -76,4 +76,17 @@ describe("Conditionnement saisi sur l'offre (v0.417)", () => {
     expect([p.price, p.packSize]).toEqual(["0.610000", "20.0000"]);
     await expect(updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "L", category: "beverage" })).rejects.toThrow(/ne peut plus changer/);
   });
+
+  it("ancienne saisie (v0.419, bug porteur) : colis sur la fiche produit, offre à l'unité nommée « x20 » ou sans nombre", async () => {
+    const gaz = (await createProduct(A.ctx, { name: "Eau gazeuse test 50clx20", unit: "bouteille", category: "beverage", packLabel: "Caisse", packSize: "20" })).id;
+    const plate = (await createProduct(A.ctx, { name: "Eau plate test 50clx20", unit: "bouteille", category: "beverage", packLabel: "Caisse", packSize: "20" })).id;
+    // Anciennes offres : prix à la bouteille, libellé de conditionnement libre (avant v0.417), aucun colis saisi.
+    await saveOffer(A.ctx, { itemId: gaz, supplierId: sup, priceHt: "0,56", contentQuantity: "1", contentUnit: "bouteille", packLabel: "x20" });
+    await saveOffer(A.ctx, { itemId: plate, supplierId: sup, priceHt: "0,56", contentQuantity: "1", contentUnit: "bouteille", packLabel: "Bouteille" });
+    const cat = await orderingCatalog(A.ctx, est, NOW);
+    expect(cat.items.find((i) => i.itemId === gaz)!.offers[0]).toMatchObject({ unitPriceHt: "0.560000", packSize: "20.0000" });
+    expect(cat.items.find((i) => i.itemId === plate)!.offers[0]).toMatchObject({ unitPriceHt: "0.560000", packSize: "20.0000", packLabel: "Caisse" });
+    const [r] = await submitCart(A.ctx, { establishmentId: est, lines: [{ itemId: gaz, supplierId: sup, amount: "1" }, { itemId: plate, supplierId: sup, amount: "1" }] }, "Test", NOW);
+    expect(r!.totalHt).toBe("22.4000");
+  });
 });

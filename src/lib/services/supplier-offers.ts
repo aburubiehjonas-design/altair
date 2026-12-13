@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, addDays, compareOffers, comparisonBase, comparisonBaseForItem, normalizeStockPrice, normalizedOfferPrice, offerUnitPrice, potentialSaving, quantityInBase, supplierPriceStats, type Figure } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { PURCHASE_UNITS } from "./purchases";
+import { packCountFromName } from "@/lib/purchasing/pack-count";
 import { purchasedQuantities } from "./products";
 import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
@@ -215,9 +216,14 @@ export function offerContent(data: { priceMode?: "unite" | "colis" | "autre"; pa
 /** Colis d'une offre en unités de stock : le conditionnement saisi (v0.417), sinon le colis venu de l'import (v0.225). */
 export function offerPackSize(o: Pick<OfferRow, "contentQuantity" | "contentUnit" | "packLabel" | "orderPackSize">, itemUnit: string): string | null {
   if (o.orderPackSize && new D(o.orderPackSize).gt(0)) return new D(o.orderPackSize).toFixed(4);
-  // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
+  if (o.contentUnit !== itemUnit) return null;
   const q = new D(o.contentQuantity);
-  return o.contentUnit === itemUnit && (o.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
+  // Ancien colis de plus d'une unité (prix au colis).
+  if (q.gt(1)) return q.toFixed(4);
+  // Prix à l'unité avec un nom de colis (v0.419, bug porteur) : « x20 » ou « Caisse de 20 » donne le colis ; sans nombre, c'est le
+  // conditionnement de la fiche produit qui compte (avant, un libellé forçait un colis de 1 : 0,56 € « / x20 » au lieu de 11,20 €).
+  const n = packCountFromName(o.packLabel);
+  return n ? new D(n).toFixed(4) : null;
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
