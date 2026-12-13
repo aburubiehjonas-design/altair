@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.422.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
+
+### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
+- Fenêtre rapide d'un shift (`ShiftPopover`, `src/app/(app)/planning/grid.tsx`) : bouton « ✓ Valider le shift » entre Enregistrer et Supprimer, affiché seulement pour un shift affecté, du jour ou passé, pas encore validé (mêmes conditions que « Plus d'options »).
+- Action `quickValidateShift` (`src/app/(app)/planning/actions.ts`) : si les horaires, la pause, le nom ou les repas ont été changés dans la fenêtre, ils sont d'abord enregistrés (`updateShift`), puis le shift est validé par le même service que « Plus d'options » (`validateShift` : `team.manage`, journal `shift.validate`), heures réelles = horaires du shift, repas de la fenêtre. Pour corriger des heures réelles différentes du prévu ou « N'est pas venu(e) », « Plus d'options » reste là. Aucune migration.
+- Parcours e2e : validation du shift du 24/11 depuis la petite fenêtre.
+
 ## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
 
 ### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)

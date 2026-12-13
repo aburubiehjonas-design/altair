@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.422.0",
+    date: "2026-12-13",
+    title: "Planning : valider un shift en un clic",
+    highlights: [
+      { text: "Grille de la semaine : dans la petite fenêtre d'un shift, un bouton vert « Valider le shift » à côté d'Enregistrer. Plus besoin de passer par « Plus d'options » : le shift est validé avec ses horaires (et les repas cochés), la coche verte apparaît.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.421.0",
     date: "2026-12-13",
     title: "Site plus robuste : relance automatique en cas de blocage",

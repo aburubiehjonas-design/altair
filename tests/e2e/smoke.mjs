@@ -739,6 +739,11 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.locator("[data-shift-validated-mark]").first().waitFor();
+  // v0.422 : « Valider le shift » directement dans la petite fenêtre (shift du 24/11), sans « Plus d'options ».
+  const marks = await p.locator("[data-shift-validated-mark]").count();
+  await row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" }).click();
+  await p.locator("[data-shift-popover] [data-quick-validate]").click();
+  await p.waitForFunction(([n]) => document.querySelectorAll("[data-shift-validated-mark]").length > n, [marks]);
   await p.locator("[data-stats-toggle]").click();
   await p.getByRole("link", { name: "Heures et budget par salarié" }).click();
   await p.fill("#bu-sales", "12 000");

@@ -180,6 +180,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.422 « Planning : valider un shift en un clic »)
+- [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).
+
 ## Terminé (13/12/2026, v0.418 « RH : corrections de l'audit 360° »)
 - [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».
 - [x] Rédaction conforme au droit français (HCR) des contrats, trames Word comprises, sans avocat (Jonas) : `docs/rh-conformite-contrats.md`.

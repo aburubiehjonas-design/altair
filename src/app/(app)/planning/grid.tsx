@@ -17,7 +17,7 @@ import { cn } from "@/components/ui/cn";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
-  dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, type DndResult,
+  dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, quickValidateShift, type DndResult,
 } from "./actions";
 
 const SHIFT_MIME = "application/x-altair-shift";
@@ -153,6 +153,8 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
   );
 }
 
+/** Jour de Paris (AAAA-MM-JJ), côté navigateur : le serveur refait le contrôle. */
+const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const field = "h-8 w-full rounded-[8px] border border-border bg-surface px-2 text-[13px] text-fg focus:border-accent focus:outline-none";
 const small = "mb-0.5 block text-[11px] font-medium text-muted";
 const btn = "h-8 rounded-[8px] px-3 text-[12px] font-semibold disabled:opacity-50";
@@ -623,6 +625,9 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
   const [v, setV] = useState({ startTime: shift.startTime, endTime: shift.endTime, breakMinutes: String(shift.breakMinutes || ""), tag: shift.tag ?? "" });
   const [meals, setMeals] = useState(shift.meals ?? 0);
   const done = (r: DndResult) => { if (r.ok) onClose(); };
+  // v0.422 : valider sans passer par « Plus d'options » (shift affecté, jour arrivé, pas encore validé).
+  const canValidate = !shift.validated && !!shift.employeeId && shift.date <= todayParis();
+  const changed = v.startTime !== shift.startTime || v.endTime !== shift.endTime || v.breakMinutes !== String(shift.breakMinutes || "") || v.tag !== (shift.tag ?? "") || meals !== (shift.meals ?? 0);
   return (
     <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
       <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals) }), done); }} className="space-y-2" data-shift-popover>
@@ -641,6 +646,9 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
+            {canValidate && <button type="button" disabled={pending} data-quick-validate title="Valide le shift tel qu'il est (heures réelles = ces horaires), comme dans « Plus d'options »"
+              onClick={() => run(quickValidateShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals), changed }), done)}
+              className={cn(btn, "bg-success text-white hover:opacity-90")}>✓ Valider le shift</button>}
             <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>
             <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="ml-auto text-[12px] text-accent hover:underline">Plus d&apos;options</Link>
           </div>
