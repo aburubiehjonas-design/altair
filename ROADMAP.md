@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.420)** : Achats, prix du colis repris pour les anciennes saisies ; recherche Commander par début de mot.
 **13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
 
 **13/12/2026 (v0.417)** : Achats, conditionnement saisi sur l'offre (prix à l'unité ou au colis) : le panier, le bon et le franco prennent le prix du colis.
@@ -200,7 +201,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
 
-## Valider un shift en un clic (v0.420)
+## Valider un shift en un clic (v0.421)
 - ✓ Bouton « Valider le shift » dans la petite fenêtre de la grille (shift validé tel que prévu). Les heures réelles différentes restent dans « Plus d'options ».
 
 ## Corrections RH de l'audit 360° (v0.418)

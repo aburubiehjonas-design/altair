@@ -625,7 +625,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
   const [v, setV] = useState({ startTime: shift.startTime, endTime: shift.endTime, breakMinutes: String(shift.breakMinutes || ""), tag: shift.tag ?? "" });
   const [meals, setMeals] = useState(shift.meals ?? 0);
   const done = (r: DndResult) => { if (r.ok) onClose(); };
-  // v0.420 : valider sans passer par « Plus d'options » (shift affecté, jour arrivé, pas encore validé).
+  // v0.421 : valider sans passer par « Plus d'options » (shift affecté, jour arrivé, pas encore validé).
   const canValidate = !shift.validated && !!shift.employeeId && shift.date <= todayParis();
   const changed = v.startTime !== shift.startTime || v.endTime !== shift.endTime || v.breakMinutes !== String(shift.breakMinutes || "") || v.tag !== (shift.tag ?? "") || meals !== (shift.meals ?? 0);
   return (

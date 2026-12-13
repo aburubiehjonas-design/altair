@@ -1,11 +1,20 @@
 # Journal des modifications
 
-## [0.420.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
+## [0.421.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
 
 ### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
 - Fenêtre rapide d'un shift (`ShiftPopover`, `src/app/(app)/planning/grid.tsx`) : bouton « ✓ Valider le shift » entre Enregistrer et Supprimer, affiché seulement pour un shift affecté, du jour ou passé, pas encore validé (mêmes conditions que « Plus d'options »).
 - Action `quickValidateShift` (`src/app/(app)/planning/actions.ts`) : si les horaires, la pause, le nom ou les repas ont été changés dans la fenêtre, ils sont d'abord enregistrés (`updateShift`), puis le shift est validé par le même service que « Plus d'options » (`validateShift` : `team.manage`, journal `shift.validate`), heures réelles = horaires du shift, repas de la fenêtre. Pour corriger des heures réelles différentes du prévu ou « N'est pas venu(e) », « Plus d'options » reste là. Aucune migration.
 - Parcours e2e : validation du shift du 24/11 depuis la petite fenêtre.
+
+## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
+
+### Corrigé (Jonas, 13/12/2026 19 h 23 : « je change mais fonctionne pas sur celui que j'avais mis à 20 avant »)
+- `offerPackSize()` : une offre au prix unitaire avec un nom de colis libre ne force plus un colis de 1. Le nombre lu dans le nom (« x20 », « Caisse de 20 ») donne le colis, sinon le conditionnement de la fiche produit s'applique (avant : « 0,56 € / x20 » au lieu de 11,20 € / Caisse). Aucune migration : les anciennes saisies sont reprises à la lecture.
+
+### Modifié
+- Commander : recherche au fil de la frappe par début de mot, accents ignorés, noms qui commencent par la saisie en premier (`src/lib/purchasing/product-search.ts`).
+- Tests : `tests/unit/product-search.test.ts`, cas « ancienne saisie » dans `tests/integration/offer-pack-size.test.ts`.
 
 ## [0.419.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
 

@@ -739,7 +739,7 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.locator("[data-shift-validated-mark]").first().waitFor();
-  // v0.420 : « Valider le shift » directement dans la petite fenêtre (shift du 24/11), sans « Plus d'options ».
+  // v0.421 : « Valider le shift » directement dans la petite fenêtre (shift du 24/11), sans « Plus d'options ».
   const marks = await p.locator("[data-shift-validated-mark]").count();
   await row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" }).click();
   await p.locator("[data-shift-popover] [data-quick-validate]").click();

@@ -17,11 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.420.0",
+    version: "0.421.0",
     date: "2026-12-13",
     title: "Planning : valider un shift en un clic",
     highlights: [
       { text: "Grille de la semaine : dans la petite fenêtre d'un shift, un bouton vert « Valider le shift » à côté d'Enregistrer. Plus besoin de passer par « Plus d'options » : le shift est validé avec ses horaires (et les repas cochés), la coche verte apparaît.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.420.0",
+    date: "2026-12-13",
+    title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",
+    highlights: [
+      { text: "Commander : un produit dont le colis était déjà réglé sur la fiche (ex. Caisse de 20) affiche bien le prix du colis, même si l'offre portait un nom comme « x20 »." },
+      { text: "Commander : la recherche garde seulement les produits dont un mot commence par ce que vous tapez (B → Beurre, Benedetto…), ceux qui commencent par vos lettres en premier." },
     ],
   },
   {

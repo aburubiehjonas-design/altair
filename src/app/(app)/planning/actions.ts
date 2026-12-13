@@ -228,7 +228,7 @@ export async function quickCreateShifts(input: {
 }
 
 /**
- * v0.420 : « Valider le shift » directement depuis la petite fenêtre de la grille (sans passer par « Plus d'options »).
+ * v0.421 : « Valider le shift » directement depuis la petite fenêtre de la grille (sans passer par « Plus d'options »).
  * Si les horaires ont été changés dans la fenêtre, ils sont d'abord enregistrés, puis le shift est validé tel quel
  * (heures réelles = horaires du shift, repas de la fenêtre) : même validation que « Plus d'options », notée au journal.
  */

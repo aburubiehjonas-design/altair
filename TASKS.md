@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : colis des anciennes saisies repris (offre « x20 » ou fiche produit), recherche Commander par début de mot (v0.420).
 - [x] Achats : bouton « Catégories » de Mercuriales toujours visible (régression signalée le 13/12), catégories proposées dont Vins et champagne et Consommables (v0.419).
 - [x] Achats : conditionnement saisi sur l'offre (x20, x6…), prix à l'unité ou au colis, prix du colis au panier, au bon et au franco (v0.417).
 - [x] Audit 360° (autonomie) : export complet du compte en ZIP, fermeture du compte seul en 30 jours annulables, archive obligatoire avant toute suppression (v0.416).
@@ -179,7 +180,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (13/12/2026, v0.420 « Planning : valider un shift en un clic »)
+## Terminé (13/12/2026, v0.421 « Planning : valider un shift en un clic »)
 - [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).
 
 ## Terminé (13/12/2026, v0.418 « RH : corrections de l'audit 360° »)
