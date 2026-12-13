@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 
 - [x] Achats, lot 1 : tableau de bord des achats pour le patron (semaine contre semaine d'avant, mois contre N-1, fournisseurs, familles, 10 produits qui coûtent le plus, 12 mois, en commande pas reçu), ouvert aux restaurants (v0.407). Lots 2 à 6 (budget et validation, contrôle des commandes, inventaire et ratio matière, hausses de prix, comparaison des établissements) dans d'autres fils.

@@ -11,7 +11,7 @@ import { createShift } from "@/lib/services/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
 import { loadAccessContext } from "@/lib/services/access";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
-import { listPostings, myEstablishmentPostings, savePosting } from "@/lib/services/compliance-postings";
+import { fillPostingFields, harassmentContacts, listPostings, myEstablishmentPostings, savePosting } from "@/lib/services/compliance-postings";
 import { ComplianceError } from "@/lib/services/compliance";
 import { RhInspectionError, createRhShare, listRhShares, publicRhShareDossier, publicRhShareView, revokeRhShare, rhInspectionCheck, rhInspectionDossier } from "@/lib/services/rh-inspection";
 import { collectStream, zipStream } from "@/lib/files/zip";
@@ -133,10 +133,36 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     await expect(listPostings(as("rh"), est)).resolves.toBeTruthy(); // le rôle RH garde compliance.view
     await expect(savePosting(as("rh"), { establishmentId: est, code: "licence", values: {} }, undefined, { rh: true })).rejects.toThrow(ComplianceError);
     await expect(savePosting(as("chef"), { establishmentId: est, code: "inspection_travail", values: {} }, undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
-    expect(await myEstablishmentPostings(anaCtx)).toEqual([]);
+    // v0.409 : les affiches remplies toutes seules sont lisibles sans rien enregistrer (numéros d'urgence, égalité…).
+    const before = await myEstablishmentPostings(anaCtx);
+    expect(before.map((p) => p.code)).toEqual(expect.arrayContaining(["secours", "egalite", "harcelement", "discriminations"]));
+    expect(before.find((p) => p.code === "inspection_travail")).toBeUndefined(); // annuaire coupé en test : rien d'inventé
+    expect(before.find((p) => p.code === "cse")).toBeUndefined();
+    expect(before.find((p) => p.code === "harcelement")!.links).toHaveLength(2);
     await savePosting(as("rh"), { establishmentId: est, code: "inspection_travail", values: { service: "Unité de contrôle fictive", telephone: "01 00 00 00 00" } }, undefined, { rh: true });
-    const mine = await myEstablishmentPostings(anaCtx);
-    expect(mine).toHaveLength(1);
-    expect(mine[0]!.lines).toEqual(["Service compétent : Unité de contrôle fictive", "Téléphone : 01 00 00 00 00"]);
+    const mine = (await myEstablishmentPostings(anaCtx)).find((p) => p.code === "inspection_travail")!;
+    expect(mine.lines).toEqual(["Unité de contrôle fictive", "Téléphone : 01 00 00 00 00"]);
+  });
+
+  it("v0.409 : « À compléter » en un envoi, sans rien effacer ; contacts harcèlement composés ; effectif lu", async () => {
+    await expect(fillPostingFields(as("chef"), est, [{ code: "incendie", key: "rassemblement", value: "x" }], undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
+    await expect(fillPostingFields(as("rh"), est, [{ code: "licence", key: "numero", value: "x" }], undefined, { rh: true })).rejects.toThrow(/Rien à enregistrer/);
+    const n = await fillPostingFields(as("rh"), est, [
+      { code: "inspection_travail", key: "adresse", value: "1 rue Fictive, 00000 Exempleville" },
+      { code: "inspection_travail", key: "agent", value: "Agent fictif" },
+      { code: "medecine_travail", key: "service", value: "Service fictif" },
+      { code: "medecine_travail", key: "adresse", value: "2 rue Fictive" },
+      { code: "medecine_travail", key: "telephone", value: "01 00 00 00 01" },
+      { code: "incendie", key: "rassemblement", value: "" },
+    ], undefined, { rh: true });
+    expect(n).toBe(2);
+    const l = await listPostings(as("rh"), est, undefined, { rh: true });
+    const get = (c: string) => l.postings.find((p) => p.model.code === c)!;
+    expect(get("inspection_travail").values).toMatchObject({ service: "Unité de contrôle fictive", telephone: "01 00 00 00 00", agent: "Agent fictif" });
+    expect(get("inspection_travail").state).toBe("prete");
+    expect(get("harcelement").values.contacts).toContain("Inspection du travail : Unité de contrôle fictive, 1 rue Fictive, 00000 Exempleville, tél. 01 00 00 00 00 (Agent fictif)");
+    expect(get("harcelement").state).toBe("prete");
+    expect(harassmentContacts({ service: "S" }, {})).toBe("");
+    expect(l.headcount).toBeGreaterThanOrEqual(0);
   });
 });
