@@ -10,9 +10,9 @@ services:
   app:
     ports:
       - "127.0.0.1:${ALTAIR_PORT:-3100}:3000"   # boucle locale uniquement, invisible depuis Internet
-    # 2 copies du serveur (test de charge 18 restaurants, 2026-12-13) : 2 vCPU et 1,5 Go ; avec la base (1 vCPU, 2 Go),
+    # 2 copies du serveur (test de charge 18 restaurants, 2026-12-13) : 2 vCPU et 2 Go (1,5 Go avant la panne du 13/12, ADR-283) ; avec la base (1 vCPU, 2 Go),
     # ALTAIR reste dans son plafond de 3 vCPU et 6 Go (deploy/KLENCIO-COHABITATION.md).
-    mem_limit: ${ALTAIR_APP_MEM:-1536m}
+    mem_limit: ${ALTAIR_APP_MEM:-2g}
     cpus: ${ALTAIR_APP_CPUS:-2.0}
 
   db:

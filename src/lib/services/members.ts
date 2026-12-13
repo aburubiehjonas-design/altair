@@ -258,6 +258,34 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
 
 
 
+/**
+ * Transférer la direction (UX-002, v0.413) : en un clic, un membre déjà connecté devient propriétaire (tous les établissements,
+ * accès personnalisés retirés) et l'ancien propriétaire devient administrateur. Seul le propriétaire avec accès complet le fait.
+ * Les sessions des deux comptes dans cette organisation sont fermées : les nouveaux droits s'appliquent à la reconnexion.
+ */
+export async function transferOwnership(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "members.manage");
+  if (ctx.role !== "owner" || ctx.establishmentIds !== null) throw new MemberError("Seul le propriétaire transfère la direction.");
+  if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.");
+  return dbx.transaction(async (tx) => {
+    const [t] = await tx.select({ m: schema.memberships, lastLoginAt: schema.users.lastLoginAt, disabledAt: schema.users.disabledAt, name: schema.users.displayName })
+      .from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId))).for("update");
+    if (!t) throw new MemberError("Membre introuvable.");
+    if (t.m.userId === ctx.userId) throw new MemberError("Vous êtes déjà le propriétaire.");
+    if (t.disabledAt || !t.lastLoginAt) throw new MemberError("Cette personne doit s'être connectée au moins une fois.");
+    const [me] = await tx.select().from(schema.memberships).where(and(eq(schema.memberships.userId, ctx.userId), eq(schema.memberships.organizationId, ctx.organizationId))).for("update");
+    if (!me || me.role !== "owner") throw new MemberError("Seul le propriétaire transfère la direction.");
+    await tx.update(schema.memberships).set({ role: "owner", allEstablishments: true, permissionsAdded: [], permissionsRemoved: [] }).where(eq(schema.memberships.id, t.m.id));
+    await tx.delete(schema.membershipEstablishments).where(eq(schema.membershipEstablishments.membershipId, t.m.id));
+    await tx.update(schema.memberships).set({ role: "admin", allEstablishments: true, permissionsAdded: [], permissionsRemoved: [] }).where(eq(schema.memberships.id, me.id));
+    await tx.delete(schema.sessions).where(and(inArray(schema.sessions.userId, [t.m.userId, ctx.userId]), eq(schema.sessions.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.transfer_ownership", entityType: "membership", entityId: t.m.id,
+      before: { owner: ctx.userId, role: t.m.role }, after: { owner: t.m.userId, previousOwnerRole: "admin" } });
+    return { name: t.name };
+  });
+}
+
 /* ───────────── Double authentification imposée à la direction ───────────── */
 
 export async function getMfaPolicy(ctx: AccessContext, dbx: DB = defaultDb) {

@@ -54,7 +54,7 @@ describe("suggestions d'adresses (Base Adresse Nationale)", () => {
   });
 });
 
-describe("oneLineAddress (siège social d'une société, v0.416)", () => {
+describe("oneLineAddress (siège social d'une société, v0.424)", () => {
   it("met la voie puis le code postal et la ville sur une ligne", () => {
     expect(oneLineAddress({ label: "8 Boulevard du Port 80000 Amiens", street: "8 Boulevard du Port", postalCode: "80000", city: "Amiens" })).toBe("8 Boulevard du Port, 80000 Amiens");
   });

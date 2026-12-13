@@ -2,6 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° (simplicité) : notifications en une ligne, « Lui transférer la direction », bulles « ? » d'une phrase avec source sur les règles du planning et de la paie (v0.423). Reste possible : bulles sur les règles HACCP (températures) avec source officielle.
+- [x] Achats : colis des anciennes saisies repris (offre « x20 » ou fiche produit), recherche Commander par début de mot (v0.420).
+- [x] Achats : bouton « Catégories » de Mercuriales toujours visible (régression signalée le 13/12), catégories proposées dont Vins et champagne et Consommables (v0.419).
+- [x] Achats : conditionnement saisi sur l'offre (x20, x6…), prix à l'unité ou au colis, prix du colis au panier, au bon et au franco (v0.417).
+- [x] Audit 360° (autonomie) : export complet du compte en ZIP, fermeture du compte seul en 30 jours annulables, archive obligatoire avant toute suppression (v0.416).
 - [x] Hébergement (audit 13/12, TECH-001 à 006) : e2e bloquants, sonde extérieure + signaux de vie Healthchecks d'une seule clé, alerte de taille de la base, tâches des modules masqués suspendues, verrous PostgreSQL pour une base neuve, registre 90/100 à jour (v0.415). Reste : Jonas crée le compte Healthchecks et le secret `HEALTHCHECKS_PING_KEY` ; TECH-007 : Jonas garde seulement la copie sur son PC (13/12).
 - [x] Applications des stores (audit APP-001 à APP-004, v0.414) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
 - [x] Audit 360° v0.410, points Achats et Marketing : carte « Démarrer » et mercuriale en photo/PDF (ACHATS-001), accueil Achats à 320 px (ACHATS-002), test colis → unité → kilo (ACHATS-003), base de calcul du tableau de bord (ACHATS-005), Affichage allégé sur téléphone (MKT-001) (v0.413). ACHATS-004 (factures électroniques) attend Pennylane.
@@ -176,9 +181,16 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.422 « Planning : valider un shift en un clic »)
+- [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).
+
+## Terminé (13/12/2026, v0.418 « RH : corrections de l'audit 360° »)
+- [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».
+- [x] Rédaction conforme au droit français (HCR) des contrats, trames Word comprises, sans avocat (Jonas) : `docs/rh-conformite-contrats.md`.
+
 ## Terminé (13/12/2026, v0.403 « RH : Fin de mois pour la comptable »)
 - [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
-- [ ] Ouvrir la Fin de mois au rôle Comptable (aujourd'hui : droit pointeuse `clock.manage` nécessaire, que le rôle Comptable n'a pas).
+- [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.418, RH-007).
 - [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)

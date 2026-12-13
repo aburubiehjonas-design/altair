@@ -5,7 +5,7 @@ import { MODULE_ROLES, MODULE_ROLE_LEVELS, MODULE_ROLE_LEVEL_LABEL, describeModu
 import type { PackCode } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
-import { inviteMemberAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
+import { inviteMemberAction, transferOwnershipAction, removeMemberAction, resendInviteAction, resetLinkAction, updateMemberAction } from "./member-actions";
 
 type Est = { id: string; name: string };
 type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean; moduleRoles: ModuleRoles | null };
@@ -95,6 +95,9 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
           {/* v0.303 : suppression visible directement (avant : cachée dans « Modifier l'accès »). Jamais soi-même ni le propriétaire (editable). */}
           {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-danger/25 bg-surface px-3 text-[13px] font-semibold text-danger shadow-xs hover:bg-danger/8"
             confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`} />}
+          {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
+          {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && <ActionForm action={transferOwnershipAction} hidden={{ id: m.id }} submit="Lui transférer la direction" pending="Transfert…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`} />}
           </div>}
           {m.editable && (
             <details className="mt-2">

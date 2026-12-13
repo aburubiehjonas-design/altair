@@ -6,7 +6,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "../address-field";
 
-type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth" | "urssafCode" | "occupationalHealthCode", string | null>>;
+type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth" | "urssafCode" | "occupationalHealthCode" | "videoSurveillance", string | null>>;
 
 /** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({ establishmentId, values, compact = false }: { establishmentId: string; values: V; compact?: boolean }) {
@@ -28,7 +28,7 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         <div>
           <Label htmlFor="em-representativeCivility">Civilité</Label>
           <select id="em-representativeCivility" name="representativeCivility" defaultValue={values.representativeCivility ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
-            <option value="">—</option><option value="Monsieur">Monsieur</option><option value="Madame">Madame</option>
+            <option value="">Non précisé</option><option value="Monsieur">Monsieur</option><option value="Madame">Madame</option>
           </select>
         </div>
         {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
@@ -54,7 +54,7 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {f("city", "Ville")}
       </fieldset>}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (repris dans les contrats ; URSSAF obligatoire pour les contrats)</legend>
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)</legend>
         {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
         {f("urssafNumber", "Numéro de cotisant URSSAF", { placeholder: "Sur vos courriers ou votre compte URSSAF" }, true)}
         {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
@@ -63,6 +63,13 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
         {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
         {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", { maxLength: 3, inputMode: "numeric", placeholder: "3 chiffres, sur un accusé de DPAE" })}
+        <div>
+          <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
+          <select id="em-videoSurveillance" name="videoSurveillance" defaultValue={values.videoSurveillance ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
+            <option value="">Non précisé</option><option value="oui">Oui</option><option value="non">Non</option>
+          </select>
+          <p className="mt-1 text-xs text-muted">Non : la clause vidéo n&apos;est pas écrite dans les contrats.</p>
+        </div>
         <div className="sm:col-span-2">{f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", { placeholder: "Par défaut : la commune de Paris et la petite couronne" })}</div>
       </fieldset>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>

@@ -8,7 +8,7 @@ import { listFamilySettings, listProductFamilies } from "@/lib/services/purchase
 import { listFamilyIcons } from "@/lib/services/platform-family-icons";
 import { FAMILY_ICON_CHOICES } from "@/lib/purchasing/family-icons";
 import { familyIconName, familyKey } from "@/lib/purchasing/product-images";
-import { familyVisual, orderFamilies } from "@/lib/purchasing/family-settings";
+import { familyVisual, missingCategoryPresets, orderFamilies } from "@/lib/purchasing/family-settings";
 import { CategoriesEditor } from "./categories-editor";
 
 export const metadata: Metadata = { title: "Catégories des produits" };
@@ -32,7 +32,8 @@ export default async function CategoriesPage() {
         description="Ajoutez, rangez, renommez ou supprimez vos catégories, changez leur icône ou importez votre propre image. Visible dans Commander et Mercuriales."
         actions={<Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10"}><ArrowLeft className="h-4 w-4" /> Mercuriales</Link>} />
       {!canManage ? <Alert tone="warning" title="Vous n'avez pas le droit de modifier les catégories." />
-        : <CategoriesEditor rows={rows} icons={FAMILY_ICON_CHOICES} />}
+        : <CategoriesEditor rows={rows} icons={FAMILY_ICON_CHOICES}
+          suggestions={missingCategoryPresets(rows.map((r) => r.family)).map((family) => ({ family, visual: familyVisual(family, settings, platformIcons) }))} />}
     </>
   );
 }
