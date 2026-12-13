@@ -8,7 +8,7 @@
  *   seule l'empreinte est en base, transmis dans le fragment de l'adresse (#jeton=…), jamais dans une URL envoyée au serveur ;
  *   durée courte (1 h à 3 jours) ; révocable ; chaque consultation est enregistrée et visible par l'établissement.
  * - Ce que voit le contrôleur : la synthèse HACCP de la période (nombre d'enregistrements, non-conformités, actions
- *   correctives), le dossier HACCP scellé en PDF et le plan de maîtrise sanitaire (v0.386). Rien d'autre : ni planning, ni paie, ni fiche salarié, ni photo ou
+ *   correctives), le dossier HACCP scellé en PDF et le plan de maîtrise sanitaire (v0.390). Rien d'autre : ni planning, ni paie, ni fiche salarié, ni photo ou
  *   signature du personnel (le dossier HACCP n'en contient pas ; seul le nom de la personne qui a fait le relevé y figure,
  *   comme l'exige la traçabilité).
  * - Le lien agit avec les droits de son auteur au moment de la consultation : un auteur retiré ou privé du HACCP rend le lien inopérant.
@@ -167,7 +167,7 @@ export async function publicHaccpShareDossier(token: string, origin: string, ip:
   return d;
 }
 
-/** Plan de maîtrise sanitaire de l'établissement (v0.386), tel qu'il est aujourd'hui, édité au nom de l'auteur du lien. Tracé. */
+/** Plan de maîtrise sanitaire de l'établissement (v0.390), tel qu'il est aujourd'hui, édité au nom de l'auteur du lien. Tracé. */
 export async function publicHaccpSharePms(token: string, ip: string | null, now = new Date(), dbx: DB = defaultDb) {
   const { share, ctx } = await resolveHaccpShare(token, now, dbx);
   const { haccpPmsPdf } = await import("./haccp-pms");

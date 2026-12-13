@@ -8,7 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
-/** Plan de maîtrise sanitaire de l'accès contrôleur (v0.386), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
+/** Plan de maîtrise sanitaire de l'accès contrôleur (v0.390), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return text("Trop de tentatives : réessayez plus tard.", 429);

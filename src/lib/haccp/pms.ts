@@ -1,5 +1,5 @@
 /**
- * Plan de maîtrise sanitaire (PMS, v0.386) : ALTAIR rédige le plan d'un établissement à partir de ce qui est déjà réglé
+ * Plan de maîtrise sanitaire (PMS, v0.390) : ALTAIR rédige le plan d'un établissement à partir de ce qui est déjà réglé
  * (équipements, plan de nettoyage, listes de contrôle, méthodes de refroidissement, durées de conservation, fournisseurs,
  * contrats nuisibles et laboratoire) et des enregistrements tenus. Fonction pure : la page et le PDF lisent le même plan.
  *

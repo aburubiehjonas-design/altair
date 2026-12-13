@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("plan de maîtrise sanitaire (v0.386)", () => {
+describe("plan de maîtrise sanitaire (v0.390)", () => {
   it("se rédige depuis les réglages, avec les manques signalés", async () => {
     let p = await haccpPms(A.ctx, est);
     expect(p.todo.some((t) => t.href === "/haccp/equipements")).toBe(true);
@@ -77,7 +77,7 @@ describe("plan de maîtrise sanitaire (v0.386)", () => {
   });
 });
 
-describe("validation sans responsable (v0.386)", () => {
+describe("validation sans responsable (v0.390)", () => {
   it("celui qui valide devient le responsable, et le plan reste « validé »", async () => {
     const co = await createCompany(A.ctx, { legalName: "Plan Deux SAS" });
     const e2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Café du Plan" })).id;

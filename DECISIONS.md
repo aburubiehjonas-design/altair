@@ -629,7 +629,7 @@
 - Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
 - Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).
 
-## ADR-PMS — Plan de maîtrise sanitaire rédigé depuis les réglages (v0.386, 13/12/2026)
+## ADR-PMS — Plan de maîtrise sanitaire rédigé depuis les réglages (v0.390, 13/12/2026)
 - Contexte : le PMS est le premier document demandé par un contrôleur ; ALTAIR avait les enregistrements (dossier HACCP) mais pas le plan écrit.
 - Décision : plan calculé à chaque affichage par une fonction pure (`buildPms`) depuis les réglages existants, jamais stocké ; seuls les réglages non déductibles (responsable, activité, eau, déchets) et la dernière validation sont en base (`haccp_pms_profiles`). La validation garde l'empreinte SHA-256 du plan (sans les compteurs du jour) : un réglage changé rend le plan « à revalider ». Trois états par section : renseigné, à valider (texte type), donnée manquante (avec lien). Une obligation n'est citée qu'avec son texte.
 - Conséquences : pas de double saisie ; le plan suit les réglages. Pas d'historique des versions du plan en dehors du journal d'audit.

@@ -1,5 +1,5 @@
 /**
- * Plan de maîtrise sanitaire (v0.386) : rassemble les réglages et enregistrements d'un établissement, les passe à
+ * Plan de maîtrise sanitaire (v0.390) : rassemble les réglages et enregistrements d'un établissement, les passe à
  * `buildPms` (texte du plan) et rend la page ou le PDF. Le responsable complète ce qu'ALTAIR ne peut pas savoir
  * (responsable, activité, eau, déchets) puis valide le plan : la validation garde l'empreinte du plan validé.
  *

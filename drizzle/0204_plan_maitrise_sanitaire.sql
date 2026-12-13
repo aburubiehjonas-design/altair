@@ -1,4 +1,4 @@
--- v0.386 : plan de maîtrise sanitaire (responsable, activité, eau, déchets, dernière validation du plan).
+-- v0.390 : plan de maîtrise sanitaire (responsable, activité, eau, déchets, dernière validation du plan).
 CREATE TABLE "haccp_pms_profiles" (
 	"establishment_id" uuid PRIMARY KEY NOT NULL,
 	"organization_id" uuid NOT NULL,

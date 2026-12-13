@@ -23,7 +23,7 @@ const full: PmsInput = {
   records: [{ label: "Relevés de température", total: 60, nonConform: 1 }],
 };
 
-describe("plan de maîtrise sanitaire (v0.386)", () => {
+describe("plan de maîtrise sanitaire (v0.390)", () => {
   it("établissement sans réglage : chaque manque est signalé avec le lien pour le régler, jamais une valeur inventée", () => {
     const p = buildPms(empty);
     const all = JSON.stringify(p.sections);

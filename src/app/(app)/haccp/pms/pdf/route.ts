@@ -8,7 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-/** Plan de maîtrise sanitaire d'un établissement en PDF (v0.386). */
+/** Plan de maîtrise sanitaire d'un établissement en PDF (v0.390). */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);
