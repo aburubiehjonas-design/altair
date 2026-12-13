@@ -10,8 +10,10 @@ export const metadata: Metadata = { title: "Registres HACCP" };
 /** Registres, suivi et réglages HACCP regroupés hors des onglets de terrain (UX-005). */
 export default async function HaccpRegistersPage() {
   const s = await requirePage("haccp.view");
-  const groups = [...HACCP_REGISTER_GROUPS.map((g) => ({ title: g.title, items: [...g.items] as { href: string; label: string; hint: string }[] }))];
-  // Gestion des tablettes : responsables HACCP seulement.
+  // Gestion des tablettes, heures et rappels : responsables HACCP seulement (v0.383 : ces liens étaient montrés à tous).
+  const manageOnly = new Set(["/haccp/appareils", "/haccp/heures"]);
+  const canManage = hasPermission(s.ctx, "haccp.manage");
+  const groups = HACCP_REGISTER_GROUPS.map((g) => ({ title: g.title, items: (g.items as readonly { href: string; label: string; hint: string }[]).filter((i) => canManage || !manageOnly.has(i.href)) }));
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Registres et réglages" description="Tout ce qui ne se fait pas chaque jour en cuisine : registres, suivi, dossier de contrôle et réglages." />
