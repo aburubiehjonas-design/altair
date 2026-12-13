@@ -481,3 +481,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Actualités Google : textes plus riches (v0.374)
 - K-430 : le sujet d'une photo vient seulement de son titre (ALTAIR ne reconnaît pas ce que montre l'image) : une photo sans vrai titre reçoit un texte général. Les mots-dièse de recherche n'apparaissent qu'après une synchronisation Google réussie (recherches du mois relevées par la fiche) ; l'arrondissement n'est déduit que pour Paris, Lyon et Marseille.
+
+## Comparer les établissements, résumé du lundi (v0.383)
+- K-437 : le ratio matière et le CA demandent le droit Finance et des ventes importées (caisse) : sans eux, « Donnée manquante » et pas de rang. L'écart de stock porte sur les deux derniers inventaires validés, quelle que soit la période choisie (dates affichées sous le chiffre). Un établissement sans aucune perte déclarée affiche 0 € en fiabilité faible (rien déclaré ≠ rien perdu).
+- K-438 : le résumé du lundi part une fois par organisation et par semaine : une personne qui l'active après l'envoi du lundi le reçoit la semaine suivante. Sans boîte Gmail connectée, l'historique des notifications indique « indisponible ».

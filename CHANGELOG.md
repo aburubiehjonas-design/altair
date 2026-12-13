@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.383.0] — 13/12/2026 — Achats : comparer les établissements et résumé du lundi (numéro provisoire)
+
+### Ajouté (Jonas, 13/12/2026, lot 6 Achats : « pense comme un directeur d'exploitation »)
+- Page `/achats/etablissements` (menu Achats › Comparer les établissements, ouverte aux restaurants) : établissements classés par ratio matière (résultat estimé, droit Finance), puis pertes / CA et écart de stock ; colonnes CA HT, achats de marchandises HT (factures − avoirs, à défaut réceptions), pertes déclarées (hors retours fournisseur), pertes / CA, écart de stock inexpliqué (deux derniers inventaires validés), écarts de livraison non traités (30 jours), avoirs en attente. Meilleur en vert, moins bon en rouge (`rankFlags`). Périodes : semaine passée, ce mois, mois passé. Donnée absente = « Donnée manquante », jamais classée.
+- Résumé Achats du lundi : sujet `resume_achats` du centre de notifications, désactivé par défaut (sur demande) ; bouton « Recevoir chaque lundi » sur la page. Planificateur : à partir du lundi 8 h (rattrapé dans la semaine), une fois par organisation et par semaine (`purchasing_weekly_digests`), contenu établi avec les droits de chaque destinataire, envoyé par la boîte Gmail de l'organisation. Démonstration exclue.
+- Modules : `src/lib/purchasing/establishment-ranking.ts` (pur), `src/lib/services/establishment-comparison.ts`.
+- Migration `0201_resume_achats_lundi` (numéro provisoire), RLS. Tests : `tests/unit/establishment-ranking.test.ts`, `tests/integration/establishment-comparison.test.ts`.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

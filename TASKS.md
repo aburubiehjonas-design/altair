@@ -147,6 +147,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.383 « Comparer les établissements, résumé du lundi »)
+- [x] Lot 6 Achats : classement des établissements (ratio matière, pertes, écarts de stock) et résumé Achats du lundi par e-mail, sur demande.
+
 ## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
 - [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
 

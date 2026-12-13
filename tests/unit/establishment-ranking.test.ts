@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import type { Figure } from "@/lib/finance";
+import { COMPARISON_KPIS, comparisonFlags, rankEstablishments, shareOfRevenue, weekChange, weeklyDigestText, type ComparisonRow } from "@/lib/purchasing/establishment-ranking";
+
+const P = { from: "2026-11-30", to: "2026-12-06" };
+const fig = (value: string | null, unit: Figure["unit"] = "EUR"): Figure => ({ key: "k", label: "Montant", value, unit, status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : "medium",
+  formula: "f", sources: ["s"], period: P, lastSyncAt: null, computedAt: "", validation: "not_validated", evidence: [], warnings: [], isDemo: false });
+const row = (id: string, food: string | null, gap: string | null = null): ComparisonRow => ({
+  establishmentId: id, name: id, revenue: fig("1000.00"), stockGapPeriod: null,
+  figures: Object.fromEntries(COMPARISON_KPIS.map((k) => [k.key, fig(null)])) as ComparisonRow["figures"] & object,
+} as ComparisonRow);
+const withFood = (id: string, food: string | null, gap: string | null = null) => { const r = row(id, food); r.figures.foodCost = fig(food, "percent"); r.figures.stockGap = fig(gap); return r; };
+
+describe("classement des établissements", () => {
+  it("ratio matière croissant ; sans ratio : après, sans rang", () => {
+    const r = rankEstablishments([withFood("C", null), withFood("B", "31.5"), withFood("A", "28.0")]);
+    expect(r.map((x) => [x.name, x.rank])).toEqual([["A", 1], ["B", 2], ["C", null]]);
+  });
+  it("écart de stock comparé en valeur absolue", () => {
+    const f = comparisonFlags([withFood("A", "30", "-200.00"), withFood("B", "30", "50.00")]);
+    expect(f.stockGap.get("B")).toBe("best");
+    expect(f.stockGap.get("A")).toBe("worst");
+    expect(f.foodCost.size).toBe(0); // valeurs égales : ni meilleur ni moins bon
+  });
+  it("part du CA : décimal exact, CA absent = Donnée manquante", () => {
+    expect(shareOfRevenue("x", "Pertes / CA", fig("33.33"), fig("1000.00")).value).toBe("3.3");
+    const m = shareOfRevenue("x", "Pertes / CA", fig("33.33"), fig(null));
+    expect(m.value).toBeNull();
+    expect(m.status).toBe("missing");
+    expect(shareOfRevenue("x", "Pertes / CA", fig("10.00"), fig("0.00")).value).toBeNull();
+  });
+  it("évolution sur une semaine", () => {
+    expect(weekChange(fig("110.00"), fig("100.00"))).toBe(" (+10 % sur une semaine)");
+    expect(weekChange(fig("110.00"), fig(null))).toBe("");
+  });
+  it("texte du résumé : Donnée manquante, jamais 0 inventé", () => {
+    const t = weeklyDigestText({ organizationName: "Test", week: P, link: null, supplierGaps: [], priceRises: [{ establishmentName: "A", itemName: "Beurre", pct: "12.5", supplier: "Crèmerie" }], credits: null,
+      establishments: [{ name: "A", purchases: fig(null), previousPurchases: fig("10.00"), foodCost: null, losses: null, stockGap: null, stockGapPeriod: null }] }, "Jonas");
+    expect(t.subject).toBe("Résumé Achats : semaine du 30/11/2026");
+    expect(t.text).toContain("- A : Donnée manquante HT");
+    expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
+    expect(t.text).toContain("AVOIRS EN ATTENTE\n- Donnée manquante.");
+  });
+});

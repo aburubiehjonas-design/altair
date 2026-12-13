@@ -6906,3 +6906,15 @@ export const productPhotos = pgTable("product_photos", {
   /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
+
+/**
+ * Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer
+ * qu'une fois. Les destinataires sont les membres qui l'ont demandé (centre de notifications, sujet « resume_achats »).
+ */
+export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  weekFrom: date("week_from", { mode: "string" }).notNull(),
+  recipients: integer("recipients").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);

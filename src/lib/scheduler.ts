@@ -8,6 +8,7 @@ import { runReservationReminders } from "@/lib/services/reservations";
 import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
+import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
@@ -151,6 +152,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
     { name: "équipe selon le contrat", run: async () => { const n = await syncTeamsFromContracts(todayParis(now), { daily: true }); if (n) info(`équipe mise à jour selon le contrat : ${n}`); } },
     { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
+    // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
+    { name: "résumé achats du lundi", run: async () => { const wd = await runWeeklyPurchasingDigest(now, publicAppUrl()); if (wd.organizations) info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
