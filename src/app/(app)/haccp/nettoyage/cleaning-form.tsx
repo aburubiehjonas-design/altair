@@ -74,7 +74,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       <span className="relative my-3 mr-4 shrink-0 self-center">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={shot.url} alt={`Photo : ${t.name}`} className="h-16 w-16 rounded-xl border border-border object-cover" data-cleaning-photo={t.id} />
-                        <button type="button" onClick={() => dropShot(t.id)} aria-label={`Retirer la photo de ${t.name}`} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs">×</button>
+                        <button type="button" onClick={() => dropShot(t.id)} aria-label={`Retirer la photo de ${t.name}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
                       </span>
                     ) : (
                       <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">

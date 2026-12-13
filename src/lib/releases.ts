@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.426.0",
+    date: "2026-12-13",
+    title: "HACCP : photos en rafale, on voit et on retire avant d'enregistrer",
+    highlights: [
+      { text: "Traçabilité en rafale : chaque photo prise s'affiche aussitôt en vignette. Touchez la croix pour retirer une photo ratée, puis « Enregistrer » crée une étiquette par photo.", href: "/haccp/tracabilite?mode=rafale" },
+      { text: "Rien n'est enregistré avant d'appuyer sur « Enregistrer » : quitter la page avec des photos en attente demande confirmation." },
+      { text: "Nettoyage : la croix pour retirer la photo d'une tâche est plus facile à toucher." },
+    ],
+  },
+  {
     version: "0.425.0",
     date: "2026-12-13",
     title: "Achats : cocher plusieurs références fournisseurs et agir en une fois",
