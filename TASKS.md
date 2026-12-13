@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° (simplicité) : notifications en une ligne, « Lui transférer la direction », bulles « ? » d'une phrase avec source sur les règles du planning et de la paie (v0.423). Reste possible : bulles sur les règles HACCP (températures) avec source officielle.
 - [x] Achats : colis des anciennes saisies repris (offre « x20 » ou fiche produit), recherche Commander par début de mot (v0.420).
 - [x] Achats : bouton « Catégories » de Mercuriales toujours visible (régression signalée le 13/12), catégories proposées dont Vins et champagne et Consommables (v0.419).
 - [x] Achats : conditionnement saisi sur l'offre (x20, x6…), prix à l'unité ou au colis, prix du colis au panier, au bon et au franco (v0.417).

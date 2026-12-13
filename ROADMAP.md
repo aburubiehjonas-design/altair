@@ -214,3 +214,6 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 - À faire avec Jonas : créer le projet Firebase et la clé APNs (gratuits), les mettre dans les secrets GitHub, lancer « apple-notifications », publier la nouvelle version (accord), remplir la grille.
 ## Audit 360° v0.410, points HACCP (v0.411)
 - ✓ HACCP-001 à 004 : accueil téléphone minimal, « Pour démarrer » sur compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » (une personne formée suffit). Reste : essai sur un vrai téléphone (K-453).
+
+## Simplicité (audit 360° du 13/12, v0.417)
+- ✓ UX-001 notifications en une ligne, UX-002 transférer la direction, AUTONOMIE-005 bulles « ? » d'une phrase avec source.

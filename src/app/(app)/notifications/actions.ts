@@ -7,6 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError, removePushSubscription, resetTemplate, saveNativePushSubscription, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, pushKeys,
 } from "@/lib/services/notification-center";
+import { clearNotifications } from "@/lib/services/feedback";
 import type { FormState } from "@/components/ui/action-form";
 
 async function guard(fn: () => Promise<string>, path: string): Promise<FormState> {
@@ -91,4 +92,9 @@ export async function resetTemplateAction(_p: FormState, f: FormData): Promise<F
     await resetTemplate(s.ctx, String(f.get("category") ?? ""), ch);
     return "Modèle par défaut rétabli.";
   }, "/notifications/modeles");
+}
+
+export async function clearNotificationsAction(_p: FormState): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => { const n = await clearNotifications(s.ctx); return n ? `${n} notification${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""}.` : "Rien à supprimer."; }, "/notifications");
 }

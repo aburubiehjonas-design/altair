@@ -100,7 +100,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   ))}</tbody>
                 </table>
               )}
-              <p className="mt-3 text-xs text-muted">Heures réalisées : validées (pointeuse), sinon planifiées. Un congé, un arrêt ou un férié compte comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à vérifier avec votre comptable.</p>
+              <details className="mt-3 text-xs text-muted"><summary className="cursor-pointer">Comment c&apos;est compté</summary><p className="mt-1">Heures réalisées : validées (pointeuse), sinon planifiées. Un congé, un arrêt ou un férié compte comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à vérifier avec votre comptable.</p></details>
             </div>
           )}
         </Card>

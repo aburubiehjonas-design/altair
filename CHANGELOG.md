@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.423.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
+
+### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)
+- UX-001 : Mes préférences de notification (`/notifications/preferences`) : une ligne par sujet, la description dans une bulle « ? », « Réglé ailleurs » au lieu de la phrase complète, textes raccourcis (≈ 180 mots visibles au lieu de 915). Modèles (`/notifications/modeles`) : une ligne par notification, « Modifier » ouvre les textes ; variables repliées (≈ 110 mots au lieu de 685).
+- UX-002 : Administration › Membres : « Lui transférer la direction » (propriétaire seulement, membre déjà connecté) : le membre devient propriétaire de tous les établissements, l'ancien propriétaire administrateur, les deux sont déconnectés pour reprendre leurs nouveaux droits (`transferOwnership`, audit `member.transfer_ownership`).
+- AUTONOMIE-005 : bulle « ? » (`src/components/ui/hint.tsx`) d'une phrase avec sa source officielle (`src/lib/help/rules.ts`, sources relues le 13/12/2026 : service-public F990, F2327, F18205 ; fiche HCR de la DREETS Grand Est). Posée sur les alertes HCR du planning (48 h, 11 h/11 h 30 par jour, repos de 11 h, 2 jours de repos), le champ Pause des shifts et les majorations de la paie ; les longs textes de la paie et de la bande d'heures sont repliés.
+- Notifications (`/notifications`) : bouton « Tout supprimer » (confirmation, efface seulement mes notifications, audit `notification.clear_all`), demandé par Jonas le 13/12.
+- Sans migration. Tests : `tests/integration/transfer-ownership.test.ts`, `tests/integration/notifications-clear.test.ts`, `tests/unit/help-rules.test.ts`.
+
 ## [0.422.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
 
 ### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
@@ -63,6 +72,7 @@
 - REG-013 : suppression d'un établissement ou d'une société refusée sans archive complète téléchargée dans les 7 derniers jours (`src/lib/services/export-archive-gate.ts`) ; l'écran de suppression devient « 1. Gardez une archive · 2. Confirmer ».
 - Migration 0221 (`0221_fermeture_compte`) : `organizations.closure_requested_at` / `closure_requested_by`, source `organization_export` dans `file_downloads`.
 - Tests : `tests/integration/organization-export.test.ts` ; les tests de suppression marquent l'archive comme prise (`markArchivesTaken`).
+
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)
