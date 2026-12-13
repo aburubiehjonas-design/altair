@@ -23,7 +23,7 @@ export function validatePasswordPolicy(pw: string): string | null {
 }
 
 /**
- * Refuse les mots de passe trop courants (v0.411, audit SEC-001, CNIL délibération 2022-100) : liste des plus utilisés,
+ * Refuse les mots de passe trop courants (v0.412, audit SEC-001, CNIL délibération 2022-100) : liste des plus utilisés,
  * un seul caractère répété (« aaaaaa ») et les suites simples (« 123456789 », « abcdef », « 987654 »). La longueur minimale
  * reste celle choisie par le porteur (6 caractères).
  */

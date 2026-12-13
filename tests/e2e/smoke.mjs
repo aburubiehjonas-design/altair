@@ -1055,7 +1055,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
   await qrCard.getByRole("button", { name: "Enregistrer" }).click();
   await qrCard.getByText(/QR code activé/).waitFor();
-  // Photo à la borne (v0.411, audit RH-002) : « Au hasard » par défaut ; on passe à « À chaque pointage » pour tester la photo plus loin.
+  // Photo à la borne (v0.412, audit RH-002) : « Au hasard » par défaut ; on passe à « À chaque pointage » pour tester la photo plus loin.
   const photoCard = p.locator("[data-photo-mode]");
   assert.ok(await photoCard.getByRole("radio", { name: /Au hasard/ }).isChecked());
   await photoCard.getByRole("radio", { name: "À chaque pointage" }).check();
@@ -1194,7 +1194,7 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     // Aucune donnée d'une autre organisation n'est visible.
     await p.goto(BASE + "/fournisseurs");
     assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
-    // Textes juridiques finaux (v0.411, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
+    // Textes juridiques finaux (v0.412, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
     for (const path of ["/mentions-legales", "/cgu", "/confidentialite", "/sous-traitance"]) {
       await p.goto(BASE + path);
       await p.locator("[data-legal-version]").waitFor();

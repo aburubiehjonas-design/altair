@@ -235,7 +235,7 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
   // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve. La photo dépend du réglage de l'établissement
-  // (v0.411, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
+  // (v0.412, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
   if (v.pin === undefined) {
     if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
     if (!shot && (await readPhotoMode(ctx.organizationId, v.establishmentId, dbx)) === "toujours") throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
@@ -322,7 +322,7 @@ export async function getQrEnabled(ctx: AccessContext, establishmentId: string, 
   return (await qrSettings(ctx.organizationId, establishmentId, dbx))?.enabled ?? false;
 }
 
-/* ───────────── Photo à la borne (v0.411, audit RH-002) ───────────── */
+/* ───────────── Photo à la borne (v0.412, audit RH-002) ───────────── */
 
 /** « jamais », « hasard » (environ 1 pointage sur 5) ou « toujours ». Par défaut « hasard » (recommandation CNIL : pas de photo systématique). */
 export const PHOTO_MODES = ["jamais", "hasard", "toujours"] as const;

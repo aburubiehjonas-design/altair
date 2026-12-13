@@ -38,7 +38,7 @@ function writeQueue(q: Queued[]) {
 /**
  * Borne « shifts du jour » (v0.176) : à gauche l'heure, qui n'est pas encore arrivé et l'état de la connexion ;
  * à droite un shift par carte (tous / en retard), avec index alphabétique. Toucher sa carte ouvre le détail du shift,
- * puis : photo automatique (3, 2, 1) selon le réglage de l'établissement (jamais, au hasard ou à chaque pointage, v0.411)
+ * puis : photo automatique (3, 2, 1) selon le réglage de l'établissement (jamais, au hasard ou à chaque pointage, v0.412)
  * et signature au doigt, et c'est pointé (pas de code, v0.176).
  */
 export function ShiftKiosk({ establishmentId, establishmentName, initial }: {

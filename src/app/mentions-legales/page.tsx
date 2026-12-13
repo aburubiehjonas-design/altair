@@ -4,7 +4,7 @@ import { EDITOR, HOST } from "@/lib/site/legal";
 
 export const metadata: Metadata = { title: "Mentions légales", alternates: { canonical: "/mentions-legales" } };
 
-/** Mentions légales (LCEN, loi n° 2004-575 du 21 juin 2004, art. 1-1 et 6 ; v0.411, audit REG-001). */
+/** Mentions légales (LCEN, loi n° 2004-575 du 21 juin 2004, art. 1-1 et 6 ; v0.412, audit REG-001). */
 export default function MentionsLegalesPage() {
   const e = EDITOR;
   return (

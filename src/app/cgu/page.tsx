@@ -4,7 +4,7 @@ import { EDITOR } from "@/lib/site/legal";
 
 export const metadata: Metadata = { title: "Conditions générales d'utilisation" };
 
-/** CGU (v0.411, audit REG-003) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
+/** CGU (v0.412, audit REG-003) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">

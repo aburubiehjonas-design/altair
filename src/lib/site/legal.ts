@@ -1,5 +1,5 @@
 /**
- * Informations juridiques publiques d'ALTAIR (v0.411, audit REG-001 à REG-003).
+ * Informations juridiques publiques d'ALTAIR (v0.412, audit REG-001 à REG-003).
  * Une valeur `null` s'affiche « à compléter » : jamais d'information inventée.
  * Hébergeur : mentions légales d'OVHcloud (ovhcloud.com/fr/terms-and-conditions, vérifié le 13/12/2026).
  */

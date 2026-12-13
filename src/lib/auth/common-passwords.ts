@@ -1,5 +1,5 @@
 /**
- * Mots de passe les plus courants (6 caractères et plus), refusés à la création ou au changement (v0.411, audit SEC-001).
+ * Mots de passe les plus courants (6 caractères et plus), refusés à la création ou au changement (v0.412, audit SEC-001).
  * Source : SecLists, « 10k-most-common » (MIT, Daniel Miessler), 1 000 premiers de 6 caractères et plus, plus des mots
  * de passe français fréquents. Liste locale : aucun service extérieur n'est appelé.
  */

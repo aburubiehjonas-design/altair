@@ -108,7 +108,7 @@ export type SignupAvailability = { open: true } | { open: false; reason: "closed
  * tout de suite, sans e-mail de confirmation, donc sans boîte d'envoi nécessaire.
  */
 export async function signupAvailability(dbx: DB = defaultDb): Promise<SignupAvailability> {
-  // Sans clé de chiffrement valide, le jeton anti-robot ne peut pas être scellé : on le dit clairement (v0.411, BUG-004).
+  // Sans clé de chiffrement valide, le jeton anti-robot ne peut pas être scellé : on le dit clairement (v0.412, BUG-004).
   if (!encryptionAvailable()) return { open: false, reason: "config" };
   const settings = await getPlatformSettings(dbx);
   return settings.signupOpen ? { open: true } : { open: false, reason: "closed" };

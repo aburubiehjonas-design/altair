@@ -4,7 +4,7 @@ import { EDITOR, HOST } from "@/lib/site/legal";
 
 export const metadata: Metadata = { title: "Politique de confidentialité" };
 
-/** Politique de confidentialité (RGPD art. 13 ; v0.411, audit REG-002 et REG-013). */
+/** Politique de confidentialité (RGPD art. 13 ; v0.412, audit REG-002 et REG-013). */
 export default function PrivacyPage() {
   return (
     <LegalPage title="Politique de confidentialité d'ALTAIR">

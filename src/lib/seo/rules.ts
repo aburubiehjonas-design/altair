@@ -117,7 +117,7 @@ export function draftDescription(i: Pick<SeoInput, "name" | "city" | "cuisines" 
 
 export interface AuditContext {
   input: SeoInput;
-  /** Établissement contrôlé : le conseil « adresse » mène à sa fiche (v0.411, audit BUG-001). */
+  /** Établissement contrôlé : le conseil « adresse » mène à sa fiche (v0.412, audit BUG-001). */
   establishmentId?: string;
   listings: readonly { directory: string; status: string; stale: boolean }[];
   reviewUrl: string | null;

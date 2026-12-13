@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.411.0] — 13/12/2026 — Audit 360° lot 1 : photo de pointage au choix, textes juridiques, mots de passe
+## [0.412.0] — 13/12/2026 — Audit 360° lot 1 : photo de pointage au choix, textes juridiques, mots de passe
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° v0.410, vague P0)
 - RH-002 / REG-004 : réglage « Photo à la borne » par établissement (`clock_qr_settings.photo_mode` : `jamais`, `hasard` par défaut, `toujours` ; migration 0220). La signature reste obligatoire ; la photo n'est exigée par le serveur qu'en mode `toujours` ; en mode `hasard` la borne photographie environ 1 pointage sur 5 et propose « Continuer sans photo » si la caméra ne répond pas. Réglage dans Pointeuse › Codes PIN (`setPhotoMode`, journal `clock.photo_mode`). Source : CNIL, photographie systématique jugée excessive (mises en demeure du 27/08/2020).

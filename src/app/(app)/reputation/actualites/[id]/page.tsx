@@ -24,7 +24,7 @@ const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris",
 export default async function GooglePostPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
-  const p = await getGooglePost(s.ctx, (await params).id).catch((e) => { if (e instanceof GooglePostError || e instanceof PermissionDeniedError) notFound(); throw e; }); // v0.411, BUG-002
+  const p = await getGooglePost(s.ctx, (await params).id).catch((e) => { if (e instanceof GooglePostError || e instanceof PermissionDeniedError) notFound(); throw e; }); // v0.412, BUG-002
   const manage = hasPermission(s.ctx, "reviews.manage");
   const editable = manage && EDITABLE.includes(p.status as GooglePostStatus);
   const st = statusInfo(p.status);
