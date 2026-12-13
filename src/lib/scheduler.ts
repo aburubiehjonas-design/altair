@@ -13,6 +13,7 @@ import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
+import { runHaccpLateAlerts } from "@/lib/services/haccp-now";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
@@ -102,6 +103,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
     // avant les automatisations pour qu'elles les signalent dans la même passe.
     { name: "HACCP", run: async () => { const h = await runHaccpAutomation(now); if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`); } },
+    { name: "HACCP en retard", run: async () => { const h = await runHaccpLateAlerts(now); if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`); } },
     { name: "automatisations", run: async () => {
       const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
       if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);

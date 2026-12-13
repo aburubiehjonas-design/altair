@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : « À faire maintenant » pour l'équipe",
+    highlights: [
+      { text: "En ouvrant la tablette HACCP, l'équipe voit d'abord la tâche à faire maintenant : le relevé de 11 h, le poste de nettoyage, la liste d'ouverture ou la livraison attendue, avec son heure limite.", href: "/haccp" },
+      { text: "Un poste de nettoyage se valide d'un seul geste avec « C'est fait » ; un relevé ou une liste s'ouvre directement." },
+      { text: "Chaque tâche explique pourquoi on la fait et quoi faire si ça ne va pas (frigo trop chaud, congélateur au-dessus de −18 °C, livraison à refuser)." },
+      { text: "Une tâche oubliée passe en rouge, et le responsable HACCP est prévenu sur son téléphone le jour même, 30 minutes après l'heure (réglable)." },
+      { text: "Nouvelle page « Heures et rappels » : choisissez l'heure des tournées de relevés et le délai du rappel.", href: "/haccp/heures" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

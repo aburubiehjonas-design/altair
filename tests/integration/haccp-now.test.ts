@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
+import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/services/haccp-routines";
+import { getHaccpDaySettings, haccpNow, runHaccpLateAlerts, saveHaccpDaySettings } from "@/lib/services/haccp-now";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, frigo: string, hotte: string;
+// Lundi 14 décembre 2026, heure de Paris = UTC + 1.
+const at = (hhmm: string) => new Date(`2026-12-14T${String(Number(hhmm.slice(0, 2)) - 1).padStart(2, "0")}:${hhmm.slice(3)}:00Z`);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Maintenant");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Maintenant SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+  const coB = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+  estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+  frigo = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo légumes", kind: "refrigerateur", tempMin: "0", tempMax: "4", readingsPerDay: 2 })).id;
+  const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Cuisine" });
+  hotte = (await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name: "Filtres de hotte", frequency: "jour", dueBy: "10:00" })).id;
+  await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Ouverture", items: ["Lavabo approvisionné"], dueBy: "11:30" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("À faire maintenant (v0.383)", () => {
+  it("liste les tâches du jour dans l'ordre, avec le retard", async () => {
+    const n = await haccpNow(A.ctx, est, at("10:45"));
+    expect(n.open).toBe(true);
+    expect(n.tasks.map((t) => [t.kind, t.dueBy, t.state])).toEqual([
+      ["nettoyage", "10:00", "en_retard"],
+      ["releve", "11:00", "maintenant"],
+      ["liste", "11:30", "maintenant"],
+      ["releve", "19:00", "plus_tard"],
+    ]);
+    expect(n.late).toBe(1);
+    expect(n.tasks[0]!.cleaningTaskId).toBe(hotte);
+  });
+
+  it("un relevé et un nettoyage faits disparaissent de la liste", async () => {
+    // Relevé hors ligne (heure de l'appareil) et poste nettoyé, datés du jour du test (les registres ne se modifient pas).
+    await recordTemperatures(A.ctx, { establishmentId: est, entries: [{ equipmentId: frigo, temperature: "3", clientRef: "5b0b6f0e-1c1a-4d7e-9b44-2f6a1c3d9e01" }], offline: { readAt: at("10:50").toISOString() } }, db, at("10:51"));
+    await db.insert(schema.cleaningRecords).values({ organizationId: A.ctx.organizationId, establishmentId: est, taskId: hotte, doneAt: at("10:52"), recordedBy: A.userId });
+    const n = await haccpNow(A.ctx, est, at("10:55"));
+    expect(n.tasks.map((t) => [t.kind, t.dueBy])).toEqual([["liste", "11:30"], ["releve", "19:00"]]);
+    expect(n.late).toBe(0);
+  });
+
+  it("heures réglées par le responsable, refusées à un autre restaurant", async () => {
+    await saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["18:30", "08:00", ""], alertAfterMinutes: 15 });
+    expect(await getHaccpDaySettings(A.ctx, est)).toEqual({ readingTimes: ["08:00", "18:30"], alertAfterMinutes: 15, saved: true });
+    await expect(saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["8h"], alertAfterMinutes: 15 })).rejects.toThrow(/Heure invalide/);
+    await expect(saveHaccpDaySettings(B.ctx, { establishmentId: est, readingTimes: ["08:00"], alertAfterMinutes: 30 })).rejects.toThrow();
+    await expect(haccpNow(B.ctx, est, at("10:00"))).rejects.toThrow();
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "haccp_day_settings.save")));
+    expect(audit).toHaveLength(1);
+  });
+
+  it("rappelle une seule fois au responsable une tâche en retard", async () => {
+    // 11:50 : liste « Ouverture » (11:30) en retard de 20 min ≥ 15 min.
+    const r1 = await runHaccpLateAlerts(at("11:50"));
+    expect(r1.sent).toBe(1);
+    const again = await runHaccpLateAlerts(at("12:05"));
+    expect(again.sent).toBe(0);
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.ctx.organizationId), eq(schema.notifications.kind, "haccp_en_retard")));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.title).toBe("HACCP en retard à Le Bistrot : Ouverture");
+    expect(notes[0]!.userId).toBe(A.userId);
+    const other = await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, B.ctx.organizationId));
+    expect(other).toHaveLength(0);
+    expect(estB).toBeTruthy();
+  });
+
+  it("jour de fermeture d'après le planning : rien à faire, aucun rappel", async () => {
+    const [emp] = await db.insert(schema.employees).values({ organizationId: A.ctx.organizationId, establishmentId: est, team: "Cuisine", registryNumber: 1, firstName: "Léa", birthName: "Martin", lastName: "Martin", socialSecurityEnc: "secret" }).returning();
+    await db.insert(schema.shifts).values({ organizationId: A.ctx.organizationId, establishmentId: est, employeeId: emp!.id, date: "2026-12-15", startTime: "09:00", endTime: "15:00", team: "Cuisine", createdBy: A.userId });
+    const n = await haccpNow(A.ctx, est, at("20:00"));
+    expect(n.open).toBe(false);
+    expect(n.late).toBe(0);
+    expect((await runHaccpLateAlerts(at("20:00"))).sent).toBe(0);
+  });
+});

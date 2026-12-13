@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP lot A : écran « À faire maintenant » sur la tablette (tâche du moment, « C'est fait » en un geste, pourquoi et quoi faire si ça ne va pas, bandeau rouge, rappel au responsable le jour même), page Heures et rappels (v0.383). Lots B à G (visite blanche, PMS écrit, personnel, allergènes, décongélation et thermomètres, rappels produits) menés en parallèle.
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.

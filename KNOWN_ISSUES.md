@@ -481,3 +481,9 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## Actualités Google : textes plus riches (v0.374)
 - K-430 : le sujet d'une photo vient seulement de son titre (ALTAIR ne reconnaît pas ce que montre l'image) : une photo sans vrai titre reçoit un texte général. Les mots-dièse de recherche n'apparaissent qu'après une synchronisation Google réussie (recherches du mois relevées par la fiche) ; l'arrondissement n'est déduit que pour Paris, Lyon et Marseille.
+
+## HACCP « À faire maintenant » (v0.383)
+- Pas d'heure de livraison connue : la livraison attendue s'affiche « à l'arrivée du livreur » et n'est jamais rappelée en retard.
+- Un relevé fait en avance couvre la première tournée du jour, quelle que soit son heure (on compte les relevés, pas leur heure exacte).
+- Le rappel part toutes les 15 minutes au plus tôt (rythme du planificateur) : jusqu'à 15 minutes après le délai choisi.
+- Un poste de nettoyage hebdomadaire ou mensuel n'a pas d'heure limite propre au jour : il s'affiche « dès que possible » tant qu'il est dû.

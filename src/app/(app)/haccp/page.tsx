@@ -17,6 +17,8 @@ import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
 import { TabletHome } from "./tablet-home";
+import { NowCard } from "./now-card";
+import { haccpNow } from "@/lib/services/haccp-now";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -32,11 +34,11 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
-  const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid, now]] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
     Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
     cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
-    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null] as const,
+    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 }), haccpNow(s.ctx, cur.establishmentId)]) : [null, null, [], null, null] as const,
   ]);
   const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
@@ -51,6 +53,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={scope.selection} />} />
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
+          {now && <NowCard now={now} establishmentId={cur.establishmentId} canRecord={canRecord} />}
           <DayBanner counter={dayCounter!} establishment={cur.name} />
           <ModuleTiles grid={grid!} query={q} />
           <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">

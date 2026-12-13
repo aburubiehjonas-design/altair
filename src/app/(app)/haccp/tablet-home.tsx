@@ -1,18 +1,21 @@
 import Link from "next/link";
 import { ClipboardList, Flame, Snowflake, Tag } from "lucide-react";
-import type { AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { haccpNow } from "@/lib/services/haccp-now";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
 import { traceStats } from "@/lib/services/haccp-trace";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
+import { NowCard } from "./now-card";
 
 /**
  * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
+ * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId)]);
+  const [grid, ca, tr, now] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), haccpNow(ctx, establishmentId)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -23,6 +26,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   ];
   return (
     <div className="space-y-5" data-tablet-home>
+      <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       <DayBanner counter={c.today} establishment={establishmentName} />
       <ModuleTiles grid={grid} query={q} large />
       <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-3">

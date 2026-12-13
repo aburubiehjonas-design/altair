@@ -2890,6 +2890,39 @@ export const coolingMethods = pgTable("cooling_methods", {
   check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
 ]);
 
+/**
+ * Heures du HACCP par établissement (v0.383, écran « À faire maintenant ») : heures des tournées de relevés de température
+ * et rappel le jour même au responsable quand une tâche HACCP n'est pas faite après son heure limite.
+ * Aucune ligne : heures par défaut (selon le nombre de relevés par jour de chaque équipement) et rappel 30 min après.
+ */
+export const haccpDaySettings = pgTable("haccp_day_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Heures des tournées de relevés (« HH:MM », Paris), triées, 1 à 4. */
+  readingTimes: jsonb("reading_times").$type<string[]>().notNull().default([]),
+  /** Rappel au responsable N minutes après l'heure limite (null : pas de rappel). */
+  alertAfterMinutes: integer("alert_after_minutes").default(30),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_day_settings_org_idx").on(t.organizationId),
+  check("haccp_day_settings_alert_ck", sql`${t.alertAfterMinutes} IS NULL OR ${t.alertAfterMinutes} BETWEEN 0 AND 240`),
+]);
+
+/** Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). Jamais modifiés. */
+export const haccpLateAlerts = pgTable("haccp_late_alerts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  taskKey: text("task_key").notNull(),
+  title: text("title").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("haccp_late_alerts_uq").on(t.establishmentId, t.day, t.taskKey),
+  index("haccp_late_alerts_org_idx").on(t.organizationId, t.day),
+]);
+
 /** Points intermédiaires d'un refroidissement rapide (v0.325) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
 export const productTemperaturePoints = pgTable("product_temperature_points", {
   id: uuid("id").primaryKey().defaultRandom(),

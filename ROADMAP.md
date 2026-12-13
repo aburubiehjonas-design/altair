@@ -142,6 +142,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Prochaines étapes recommandées (ordre)
 
+- HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.383). En cours en parallèle : B visite blanche, C plan de maîtrise sanitaire écrit, D personnel (attestation 14 h), E allergènes, F décongélation et thermomètres, G rappels produits réaffichés.
 - Référencement (v0.341 fait) : suivre Search Console altair.paris (indexation, requêtes), enrichir les pages Solutions avec les vraies questions vues dans les requêtes, obtenir des liens depuis des annuaires de logiciels gratuits.
 - ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.331.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.
