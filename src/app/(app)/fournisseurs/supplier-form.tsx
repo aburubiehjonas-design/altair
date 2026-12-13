@@ -9,8 +9,9 @@ import { SiretLookup, SupplierLookup } from "./supplier-lookup";
 import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
+import { FRANCO_UNITS, FRANCO_UNIT_LABELS } from "@/lib/purchasing/franco";
 
-type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "family" | "orderNote" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
+type Values = Partial<Record<"name" | "siret" | "vatNumber" | "contactName" | "email" | "orderEmail" | "customerRef" | "family" | "orderNote" | "phone" | "addressLine" | "postalCode" | "city" | "defaultCategory" | "notes" | "minOrderHt" | "minOrderQuantity" | "minOrderUnit" | "orderCutoff" | "deliveryFeeMode" | "deliveryFeeFixed" | "deliveryFeePercent", string | null>>
   & { paymentTermsDays?: number | null; leadTimeDays?: number | null; deliveryFeeTiers?: { from: string; fee: string }[] | null; deliveryDays?: number[] | null };
 
 const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
@@ -33,7 +34,14 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
     <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
       <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
       <div className="grid items-end gap-4 sm:grid-cols-2">
-        <div><Label htmlFor="s-min">Minimum de commande HT (€)</Label><Input id="s-min" name="minOrderHt" inputMode="decimal" defaultValue={money(supplier?.minOrderHt)} placeholder="Ex. 200" /></div>
+        {/* Franco en euros HT, en bouteilles ou en litres (v0.421) : vérifié au panier dans cette unité. */}
+        <div><Label htmlFor="s-min">Franco (minimum de commande)</Label>
+          <div className="flex gap-2">
+            <Input id="s-min" name="minOrderHt" inputMode="decimal" className="min-w-0 flex-1" defaultValue={supplier?.minOrderUnit ? money(supplier?.minOrderQuantity) : money(supplier?.minOrderHt)} placeholder="Ex. 200" />
+            <Select name="minOrderUnit" aria-label="Unité du franco" className="w-36" defaultValue={supplier?.minOrderUnit ?? "eur"}>
+              {FRANCO_UNITS.map((u) => <option key={u} value={u}>{FRANCO_UNIT_LABELS[u]}</option>)}
+            </Select>
+          </div></div>
         <div><Label htmlFor="s-cutoff">Heure limite de commande</Label><Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} /></div>
         <div><Label htmlFor="s-lead">Délai de livraison (jours)</Label><Input id="s-lead" name="leadTimeDays" inputMode="numeric" defaultValue={supplier?.leadTimeDays ?? ""} placeholder="Ex. 1" /></div>
         <div><Label htmlFor="s-ordernote">Cas particulier</Label><Input id="s-ordernote" name="orderNote" maxLength={300} defaultValue={supplier?.orderNote ?? ""} placeholder="Ex. commande le dimanche pour le lundi" /></div>

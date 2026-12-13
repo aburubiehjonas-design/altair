@@ -1,4 +1,5 @@
 "use client";
+import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Printer } from "lucide-react";
 import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, scanDeliveryNoteAction, type OrderState } from "./actions";
@@ -8,7 +9,6 @@ import { D, Money, deliveryFee, formatEUR, type DeliveryFeeRule } from "@/lib/fi
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
-import { minimumProgress } from "@/lib/purchasing/order-progress";
 
 const idle: OrderState = { status: "idle", message: null };
 const Result = ({ s }: { s: OrderState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -42,7 +42,7 @@ export function NewOrderForm({ establishments, suppliers, defaults }: { establis
 const PRICE_SOURCE_TAG: Record<string, string> = { offre: "offre", facture: "dernier", reception: "dernier", transfert: "dernier", catalogue: "cat." };
 
 export type CatalogRow = {
-  itemId: string; name: string; unit: string; family: string | null; supplierRef: string | null; packLabel: string | null; packSize: string | null;
+  itemId: string; name: string; unit: string; netQuantity?: string | null; netUnit?: string | null; family: string | null; supplierRef: string | null; packLabel: string | null; packSize: string | null;
   stock: string | null; incoming: string; status: string; price: string | null; priceSource: string | null;
   /** Explication de la source du prix prérempli (offre, dernier prix, catalogue), K-122. */
   priceHint: string | null; suggested: string | null;
@@ -53,7 +53,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
   group?: { href: string; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
-  supplier: { minOrderHt: string | null; cutoff: string | null; fee: DeliveryFeeRule; email?: string | null };
+  supplier: { franco: Franco | null; cutoff: string | null; fee: DeliveryFeeRule; email?: string | null };
 }) {
   const [s, a, p] = useActionState(saveOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -82,8 +82,11 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   const linesHt = Money.sum(filled.map((r) => lineHt(r)!));
   let fee = Money.zero();
   try { fee = filled.length ? deliveryFee(supplier.fee, linesHt) : Money.zero(); } catch { /* paliers invalides : affichés sur la fiche fournisseur */ }
-  const below = supplier.minOrderHt ? linesHt.amount.lt(supplier.minOrderHt) : false;
-  const progress = group ? null : minimumProgress(linesHt.toFixed(), supplier.minOrderHt);
+  // Franco en euros, en bouteilles ou en litres (v0.421) : compté dans l'unité du fournisseur.
+  const franco = supplier.franco;
+  const fst = franco ? francoStatus(franco, filled.map((r) => ({ item: r, stockQty: new D(norm(values[r.itemId]!.amount)).times(r.packSize ?? "1"), ht: lineHt(r)!.toFixed() }))) : null;
+  const below = fst ? !fst.ok : false;
+  const progress = group || !fst ? null : fst.progress;
   const invalid = rows.some((r) => { const v = values[r.itemId]; return v && v.amount !== "" && (!okNum(v.amount) || !okNum(v.price)); });
   const payload = JSON.stringify({ ...head, lines: rows.filter((r) => values[r.itemId]?.amount && okNum(values[r.itemId]!.amount) && !new D(norm(values[r.itemId]!.amount)).isZero())
     .map((r) => ({ itemId: r.itemId, amount: norm(values[r.itemId]!.amount), unitPriceHt: norm(values[r.itemId]!.price || "0") })) });
@@ -164,13 +167,13 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
         </div>
       )}
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
-        {progress && supplier.minOrderHt && <MinimumBar progress={progress} min={supplier.minOrderHt} className="mb-3" />}
+        {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-6" aria-live="polite">
             <dt className="text-muted">Produits ({filled.length})</dt><dd className="num text-right">{formatEUR(linesHt)}</dd>
             {group ? <><dt className="text-muted">Frais de livraison</dt><dd className="text-right text-xs text-muted">répartis sur la commande groupée</dd></> : <><dt className="text-muted">Frais de livraison</dt><dd className="num text-right">{formatEUR(fee)}</dd></>}
             <dt className="font-semibold">{group ? "Produits HT" : "Total HT"}</dt><dd className="num text-right font-semibold">{formatEUR(group ? linesHt : linesHt.add(fee))}</dd>
-            {supplier.minOrderHt && <><dt className="text-muted">Minimum {formatEUR(Money.of(supplier.minOrderHt))}</dt><dd className="text-right">{below ? <Badge tone="danger">manque {formatEUR(Money.of(supplier.minOrderHt).sub(linesHt))}</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
+            {franco && fst && <><dt className="text-muted">Minimum {francoAmount(franco.unit, franco.min).replace(/ HT$/, "")}</dt><dd className="text-right">{below ? <Badge tone="danger">manque {francoAmount(franco.unit, fst.missing).replace(/ HT$/, "")}</Badge> : <Badge tone="success">atteint</Badge>}</dd></>}
             {supplier.cutoff && <><dt className="text-muted">Heure limite</dt><dd className="text-right">{supplier.cutoff}</dd></>}
           </dl>
           <div className="flex flex-wrap items-center gap-2">

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
-import { createSupplier } from "@/lib/services/purchases";
+import { createSupplier, getSupplier, setSupplierPlanningTerms } from "@/lib/services/purchases";
 import { createProduct } from "@/lib/services/products";
 import { saveOffer, listAllOffers, setOfferHidden, archiveOffer, archiveSupplierOffers } from "@/lib/services/supplier-offers";
 import { getOrder, listOrders, orderCounts, receiveOrder } from "@/lib/services/orders";
@@ -181,5 +181,31 @@ describe("Fiche fournisseur", () => {
       .rejects.toThrow(/Primeur Test ne peut pas livrer le dimanche 6 décembre : première livraison possible le lundi 7 décembre/);
     const ok = await submitCart(A.ctx, { establishmentId: est, send: false, lines: line, suppliers: { [primeur]: { expectedDate: "2026-12-08", comment: null } } }, "Test", NOW);
     expect(ok[0]!.expectedDate).toBe("2026-12-08");
+  });
+});
+
+describe("Franco en bouteilles ou en litres (v0.421)", () => {
+  it("le panier vérifie le franco dans l'unité du fournisseur ; la fiche et le planning le règlent", async () => {
+    const cave = (await createSupplier(A.ctx, { name: "Cave Franco", minOrderHt: "24", minOrderUnit: "bouteille", leadTimeDays: 1 })).id;
+    expect(await getSupplier(A.ctx, cave)).toMatchObject({ minOrderHt: null, minOrderQuantity: "24.0000", minOrderUnit: "bouteille" });
+    const vin = (await createProduct(A.ctx, { name: "Côtes du Rhône", unit: "bouteille", category: "beverage", packLabel: "Carton", packSize: "6", defaultSupplierId: cave, catalogPriceHt: "5" })).id;
+    const eau = (await createProduct(A.ctx, { name: "Eau plate 1,5 L", unit: "pièce", category: "beverage", netQuantity: "1,5", netUnit: "L", defaultSupplierId: cave, catalogPriceHt: "0,50" })).id;
+    const cat = await orderingCatalog(A.ctx, est, NOW);
+    expect(cat.suppliers.find((s) => s.id === cave)!.franco).toEqual({ unit: "bouteille", min: "24" });
+    // 3 cartons (18 bouteilles) + 4 eaux = 22 bouteilles, sous les 24 : refusé, rien n'est créé.
+    await expect(submitCart(A.ctx, { establishmentId: est, send: true, email: false, lines: [{ itemId: vin, supplierId: cave, amount: "3" }, { itemId: eau, supplierId: cave, amount: "4" }] }, "Test", NOW))
+      .rejects.toThrow(/Franco non atteint chez Cave Franco : minimum 24 bouteilles, commande 22 bouteilles \(encore 2 bouteilles\)/);
+    const ok = await submitCart(A.ctx, { establishmentId: est, send: true, email: false, lines: [{ itemId: vin, supplierId: cave, amount: "3" }, { itemId: eau, supplierId: cave, amount: "6" }] }, "Test", NOW);
+    expect(ok[0]!.number).toMatch(/^BC-/);
+    // En litres : 3 cartons de 75 cl (13,5 L) + 6 eaux (9 L) = 22,5 L pour 30 L.
+    await db.update(schema.purchaseItems).set({ netQuantity: "75", netUnit: "cl" }).where(eq(schema.purchaseItems.id, vin));
+    expect(await setSupplierPlanningTerms(A.ctx, cave, { minOrderHt: "30", minOrderUnit: "L" })).toMatchObject({ minOrderHt: null, minOrderQuantity: "30.0000", minOrderUnit: "L" });
+    const draft = await submitCart(A.ctx, { establishmentId: est, send: false, lines: [{ itemId: vin, supplierId: cave, amount: "3" }, { itemId: eau, supplierId: cave, amount: "6" }] }, "Test", NOW);
+    const o = (await getOrder(A.ctx, draft[0]!.orderId))!;
+    expect([o.belowMinimum, o.francoReached]).toEqual([true, "22.5"]);
+    // Retour en euros : la quantité est effacée.
+    expect(await setSupplierPlanningTerms(A.ctx, cave, { minOrderHt: "100", minOrderUnit: "eur" })).toMatchObject({ minOrderHt: "100.0000", minOrderQuantity: null, minOrderUnit: null });
+    expect(await setSupplierPlanningTerms(A.ctx, cave, { minOrderHt: "12", minOrderUnit: "bouteille" })).toMatchObject({ minOrderHt: null, minOrderQuantity: "12.0000" });
+    expect(await setSupplierPlanningTerms(A.ctx, cave, { minOrderHt: "150" })).toMatchObject({ minOrderHt: "150.0000", minOrderQuantity: null, minOrderUnit: null });
   });
 });

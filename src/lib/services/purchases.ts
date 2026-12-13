@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { FRANCO_UNITS } from "@/lib/purchasing/franco";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -48,6 +49,8 @@ export const supplierSchema = z.object({
   notes: optText(2000),
   minOrderHt: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Minimum de commande invalide (ex. 200)"),
+  /** Unité du franco (v0.421) : « eur » (défaut), « bouteille » ou « L ». */
+  minOrderUnit: z.enum(FRANCO_UNITS).optional().nullable(),
   orderCutoff: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM"),
   leadTimeDays: z.union([z.string(), z.number()]).optional().nullable()
     .transform((v) => (v === undefined || v === null || v === "" ? null : Number(v)))
@@ -69,7 +72,11 @@ export const supplierSchema = z.object({
     .refine((ts) => { try { assertFeeTiers(ts); return true; } catch { return false; } }, "Paliers : chaque seuil doit être supérieur au précédent"),
 }).refine((v) => v.deliveryFeeMode !== "fixed" || v.deliveryFeeFixed !== null, { message: "Indiquez le montant fixe des frais de livraison", path: ["deliveryFeeFixed"] })
   .refine((v) => v.deliveryFeeMode !== "percent" || v.deliveryFeePercent !== null, { message: "Indiquez le pourcentage des frais de livraison", path: ["deliveryFeePercent"] })
-  .refine((v) => v.deliveryFeeMode !== "tiers" || v.deliveryFeeTiers.length > 0, { message: "Ajoutez au moins un palier de frais", path: ["deliveryFeeTiers"] });
+  .refine((v) => v.deliveryFeeMode !== "tiers" || v.deliveryFeeTiers.length > 0, { message: "Ajoutez au moins un palier de frais", path: ["deliveryFeeTiers"] })
+  // Franco en bouteilles ou en litres (v0.421) : le minimum saisi passe dans min_order_quantity, jamais avec un franco en euros.
+  .transform(({ minOrderUnit, ...v }) => (minOrderUnit === "bouteille" || minOrderUnit === "L") && v.minOrderHt
+    ? { ...v, minOrderHt: null, minOrderQuantity: v.minOrderHt, minOrderUnit: minOrderUnit as string | null }
+    : { ...v, minOrderQuantity: null as string | null, minOrderUnit: null as string | null });
 
 function uniqueViolation(e: unknown): boolean {
   const s = e instanceof Error ? e.message + String((e as { cause?: unknown }).cause ?? "") : String(e);
@@ -235,26 +242,40 @@ const planningTermsSchema = z.object({
     .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 60), "Délai : jours entre 0 et 60").optional(),
   orderCutoff: z.string().nullable().transform((v) => v || null)
     .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM").optional(),
+  /** Unité du franco (v0.421) : envoyée avec minOrderHt ; « bouteille » ou « L » range le minimum en quantité. */
+  minOrderUnit: z.enum(FRANCO_UNITS).nullable().optional(),
+  /** Cas particulier écrit directement dans le planning (v0.421). */
+  orderNote: z.string().nullable().transform((v) => (v ?? "").replace(/\s+/g, " ").trim() || null)
+    .refine((v) => v === null || v.length <= 300, "Cas particulier : 300 caractères au maximum").optional(),
 });
 
 /**
  * Planning fournisseurs (v0.369) : franco, délai (J+1…) ou heure limite modifiés dans le tableau, enregistrés tout de suite
  * sur la fiche du fournisseur (mêmes colonnes que la fiche, Commander et « qui commander aujourd'hui »).
+ * v0.421 : le « Cas particulier » s'écrit aussi directement dans le tableau (même champ que la fiche).
  */
 export async function setSupplierPlanningTerms(ctx: AccessContext, id: string, input: z.input<typeof planningTermsSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const parsed = planningTermsSchema.safeParse(input);
   if (!parsed.success) throw new PurchaseError(parsed.error.issues[0]?.message ?? "Valeur invalide.");
-  const patch = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined)) as Partial<{ minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null }>;
+  const { minOrderUnit, ...rest } = parsed.data;
+  const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<{ minOrderHt: string | null; minOrderQuantity: string | null; minOrderUnit: string | null; leadTimeDays: number | null; orderCutoff: string | null; orderNote: string | null }>;
+  // Franco (v0.421) : le montant saisi va en euros, ou en bouteilles / litres selon l'unité choisie (jamais les deux).
+  if (patch.minOrderHt !== undefined || minOrderUnit !== undefined) {
+    const v = patch.minOrderHt ?? null;
+    if ((minOrderUnit === "bouteille" || minOrderUnit === "L") && v) Object.assign(patch, { minOrderHt: null, minOrderQuantity: v, minOrderUnit });
+    else if (minOrderUnit === undefined) Object.assign(patch, { minOrderQuantity: null, minOrderUnit: null });
+    else Object.assign(patch, { minOrderHt: v, minOrderQuantity: null, minOrderUnit: null });
+  }
   if (!Object.keys(patch).length) throw new PurchaseError("Rien à enregistrer.");
   return dbx.transaction(async (tx) => {
-    const [cur] = await tx.select({ minOrderHt: schema.suppliers.minOrderHt, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff, archivedAt: schema.suppliers.archivedAt })
+    const [cur] = await tx.select({ minOrderHt: schema.suppliers.minOrderHt, minOrderQuantity: schema.suppliers.minOrderQuantity, minOrderUnit: schema.suppliers.minOrderUnit, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff, orderNote: schema.suppliers.orderNote, archivedAt: schema.suppliers.archivedAt })
       .from(schema.suppliers).where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId))).for("update");
     if (!cur) throw new PurchaseError("Fournisseur introuvable.");
     if (cur.archivedAt) throw new PurchaseError("Fournisseur archivé : restaurez-le pour changer son planning.");
     const [row] = await tx.update(schema.suppliers).set(patch)
       .where(and(eq(schema.suppliers.id, id), eq(schema.suppliers.organizationId, ctx.organizationId)))
-      .returning({ minOrderHt: schema.suppliers.minOrderHt, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff });
+      .returning({ minOrderHt: schema.suppliers.minOrderHt, minOrderQuantity: schema.suppliers.minOrderQuantity, minOrderUnit: schema.suppliers.minOrderUnit, leadTimeDays: schema.suppliers.leadTimeDays, orderCutoff: schema.suppliers.orderCutoff, orderNote: schema.suppliers.orderNote });
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, cur[k as keyof typeof patch]]));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier.planning_terms", entityType: "supplier", entityId: id, before, after: patch });
     return row!;

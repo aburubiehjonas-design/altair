@@ -66,6 +66,17 @@ describe("Fournisseurs", () => {
     expect(audit.filter((a) => a.action === "supplier.planning_terms").length).toBe(4);
   });
 
+  it("planning : cas particulier écrit directement dans le tableau (v0.421)", async () => {
+    const id = (await createSupplier(A.ctx, { name: "Boucherie Cas", orderNote: "Ancien" })).id;
+    expect(await setSupplierPlanningTerms(A.ctx, id, { orderNote: "  Commande le dimanche\n pour le lundi " })).toMatchObject({ orderNote: "Commande le dimanche pour le lundi" });
+    expect((await getSupplier(A.ctx, id))?.orderNote).toBe("Commande le dimanche pour le lundi");
+    expect(await setSupplierPlanningTerms(A.ctx, id, { orderNote: "   " })).toMatchObject({ orderNote: null });
+    await expect(setSupplierPlanningTerms(A.ctx, id, { orderNote: "x".repeat(301) })).rejects.toThrow(/300 caractères/);
+    await expect(setSupplierPlanningTerms(B.ctx, id, { orderNote: "Intrus" })).rejects.toThrow(/introuvable/);
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, id));
+    expect(audit.filter((a) => a.action === "supplier.planning_terms").map((a) => a.before)).toEqual([{ orderNote: "Ancien" }, { orderNote: "Commande le dimanche pour le lundi" }]);
+  });
+
   it("planning à cocher : un jour à la fois, enregistré, tracé, isolé (v0.351)", async () => {
     const id = (await createSupplier(A.ctx, { name: "Marée Planning" })).id;
     expect(await setSupplierDeliveryDay(A.ctx, id, 7, false)).toEqual([1, 2, 3, 4, 5, 6]);

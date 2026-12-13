@@ -6,13 +6,14 @@ import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
 import { familyIcon } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
-import { minimumProgress, minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
+import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
+import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
 import { minimumAdvice } from "@/lib/purchasing/best-supplier";
 import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/lib/services/order-catalog";
 
 /** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
 export type ShopOffer = Pick<CatalogOffer, "supplierId" | "unitPriceHt" | "normalized" | "packSize" | "packLabel">;
-export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "image" | "packLabel" | "packSize" | "suggested" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
+export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "netQuantity" | "netUnit" | "image" | "packLabel" | "packSize" | "suggested" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
 type CatalogItem = ShopItem;
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
@@ -166,7 +167,12 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
       if (!it || !ht) continue;
       m.set(l.supplierId, [...(m.get(l.supplierId) ?? []), { line: l, it, ht }]);
     }
-    return [...m].map(([sid, lines]) => ({ s: sup.get(sid)!, lines, ht: Money.sum(lines.map((x) => x.ht)) })).filter((g) => g.s)
+    // Franco en euros, bouteilles ou litres (v0.421) : compté dans l'unité du fournisseur sur les produits de son panier.
+    return [...m].map(([sid, lines]) => {
+      const s = sup.get(sid)!;
+      const fst = s?.franco ? francoStatus(s.franco, lines.map((x) => ({ item: x.it, stockQty: qtyOf(x.it, sid, x.line.amount), ht: x.ht.toFixed() }))) : null;
+      return { s, lines, ht: Money.sum(lines.map((x) => x.ht)), fst };
+    }).filter((g) => g.s)
       .sort((a, b) => (a.s.delivery ?? "9").localeCompare(b.s.delivery ?? "9") || a.s.name.localeCompare(b.s.name, "fr"));
   }, [cart, byId, sup]);
   const total = Money.sum(groups.map((g) => g.ht));
@@ -180,12 +186,12 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const advice = useMemo(() => minimumAdvice(groups.flatMap((g) => g.lines.map((x) => ({
     itemId: x.it.itemId, name: x.it.name, supplierId: g.s.id, amountHt: new D(x.ht.toFixed()),
     alternatives: x.it.offers.filter((o) => o.supplierId !== g.s.id).map((o) => ({ supplierId: o.supplierId, amountHt: new D(lineHt(x.it, o.supplierId, x.line.amount)!.toFixed()) })),
-  }))), new Map(suppliers.map((x) => [x.id, x.minOrderHt ? new D(x.minOrderHt) : null]))), [groups, suppliers]);
+  }))), new Map(suppliers.map((x) => [x.id, x.franco?.unit === "eur" ? new D(x.franco.min) : null]))), [groups, suppliers]);
 
   const optOf = (sid: string): SupplierOpts => opts[sid] ?? { date: sup.get(sid)?.delivery ?? "", comment: "", showComment: false };
   const setOpt = (sid: string, patch: Partial<SupplierOpts>) => setOpts((o) => ({ ...o, [sid]: { ...optOf(sid), ...patch } }));
   const badDate = groups.find((g) => { const d = optOf(g.s.id).date; return !d || !isDeliverable(d, today, time, { deliveryDays: g.s.deliveryDays, cutoff: g.s.cutoff, leadTimeDays: g.s.leadTimeDays }); });
-  const below = groups.filter((g) => g.s.minOrderHt && Money.of(g.s.minOrderHt).compare(g.ht) > 0);
+  const below = groups.filter((g) => g.fst && !g.fst.ok);
   const submit = (send: boolean, onlyFranco = false) => {
     const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
     const lines = cart.filter((l) => !skip.has(l.supplierId));
@@ -211,7 +217,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
         <div className="min-w-0 space-y-4 sm:space-y-5">
           {!groups.length && <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">Le panier est vide.</p>}
           {groups.map((g) => {
-            const progress = minimumProgress(g.ht.toFixed(), g.s.minOrderHt);
+            const progress = g.fst?.progress ?? null;
             const left = minutesBeforeCutoff(time, g.s.cutoff);
             const adv = advice.find((a) => a.supplierId === g.s.id);
             const o = optOf(g.s.id);
@@ -230,10 +236,10 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   <p className="num text-lg font-bold">{formatEUR(g.ht)}</p>
                 </div>
                 <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-muted"><Truck className="h-4 w-4" aria-hidden />
-                  {g.s.minOrderHt ? <>Franco {formatEUR(Money.of(g.s.minOrderHt))} HT</> : <>Franco non renseigné{canManage && <> · <Link href={`/fournisseurs/${g.s.id}`} className="font-medium text-accent hover:underline">le renseigner</Link></>}</>}
+                  {g.s.franco ? <>{francoLabel(g.s.franco)}{g.fst && g.fst.uncounted > 0 && <> ({g.fst.uncounted} produit{g.fst.uncounted > 1 ? "s" : ""} sans contenance non compté{g.fst.uncounted > 1 ? "s" : ""})</>}</> : <>Franco non renseigné{canManage && <> · <Link href={`/fournisseurs/${g.s.id}`} className="font-medium text-accent hover:underline">le renseigner</Link></>}</>}
                   {g.s.cutoff && <span className={g.s.cutoffPassed ? "text-warning" : ""}>· commander avant {g.s.cutoff}{left !== null && left > 0 ? ` (${cutoffLabel(left)})` : g.s.cutoffPassed ? " : heure passée" : ""}</span>}
                 </p>
-                {progress && g.s.minOrderHt && <MinimumBar progress={progress} min={g.s.minOrderHt} className="mt-3" />}
+                {progress && g.s.franco && <MinimumBar progress={progress} min={g.s.franco.min} unit={g.s.franco.unit} className="mt-3" />}
                 {/* Date de livraison (v0.301, demande du porteur) : un seul bouton ; il ouvre les jours où ce fournisseur peut livrer. */}
                 <div className="mt-3" data-cart-delivery>
                   <button type="button" onClick={() => setOpt(g.s.id, { pick: !o.pick })} aria-expanded={!!o.pick} data-cart-date-button
@@ -340,7 +346,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                 {francoAsk && below.length > 0 ? (
                   <div className="space-y-2 rounded-2xl border border-danger/25 bg-danger/5 p-3 text-[13px]" data-cart-franco>
                     <p className="font-semibold text-danger">Franco non atteint : {below.length === groups.length ? "aucune commande ne peut partir." : `${below.length} commande${below.length > 1 ? "s" : ""} ne peu${below.length > 1 ? "vent" : "t"} pas partir.`}</p>
-                    <ul className="space-y-1">{below.map((g) => <li key={g.s.id}>{g.s.name} : encore {formatEUR(Money.of(g.s.minOrderHt!).sub(g.ht))} pour {formatEUR(Money.of(g.s.minOrderHt!))} HT</li>)}</ul>
+                    <ul className="space-y-1">{below.map((g) => <li key={g.s.id}>{g.s.name} : encore {francoAmount(g.fst!.franco.unit, g.fst!.missing).replace(/ HT$/, "")} pour {francoAmount(g.fst!.franco.unit, g.fst!.franco.min)}</li>)}</ul>
                     {below.length < groups.length && <>
                       <p className="text-muted">Elle{below.length > 1 ? "s restent" : " reste"} dans le panier, en attente du franco.</p>
                       <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => submit(true, true)} data-cart-send-franco>Valider les {groups.length - below.length} commande{groups.length - below.length > 1 ? "s" : ""} au franco</Button>
@@ -514,7 +520,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                 {groups.map((g) => (
                   <li key={g.s.id}>
                     <div className="flex items-baseline justify-between gap-3"><span className="truncate text-[13px] font-bold uppercase">{g.s.name}</span><span className="num text-[13px] font-semibold">{formatEUR(g.ht)}</span></div>
-                    <p className="text-[12px] text-muted">{g.s.minOrderHt ? (Money.of(g.s.minOrderHt).compare(g.ht) > 0 ? `Franco ${formatEUR(Money.of(g.s.minOrderHt))} : encore ${formatEUR(Money.of(g.s.minOrderHt).sub(g.ht))}` : "Franco atteint") : "Franco non renseigné"}</p>
+                    <p className="text-[12px] text-muted">{g.fst ? (!g.fst.ok ? `${francoLabel(g.fst.franco)} : encore ${francoAmount(g.fst.franco.unit, g.fst.missing).replace(/ HT$/, "")}` : "Franco atteint") : "Franco non renseigné"}</p>
                   </li>
                 ))}
               </ul>
