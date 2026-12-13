@@ -1,3 +1,4 @@
+# Diagnostic en lecture seule (branche de diagnostic, panne du 13/12)
 # Mesure en lecture seule de la place occupée par ALTAIR sur le serveur (déclenchement manuel).
 # Ne lit que /opt/altair, les conteneurs et volumes du projet Docker « altair », et l'espace disque global.
 # N'écrit rien, ne redémarre rien, ne touche à aucun autre site du serveur.
@@ -22,11 +23,17 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
           set +e
-          echo "== Disque du serveur (taille, utilisé, libre, %)"; df -h --output=size,used,avail,pcent / | tail -1
-          echo "== Mémoire du serveur (Mo)"; free -m | sed -n 1,2p
-          echo "== /opt/altair (installation, configuration, sauvegardes)"; du -sh /opt/altair 2>/dev/null; du -sh /opt/altair/* 2>/dev/null | sort -h | tail -8
-          echo "== Images ALTAIR"; docker images --format '{{.Repository}} {{.Size}}' | grep -i altair | awk '{print "image " (/tools/?"outils":"application") " " $2}'
-          echo "== Volumes ALTAIR"; docker system df -v 2>/dev/null | awk '/^altair_/{print $1, $NF}'
-          echo "== Conteneurs ALTAIR (CPU, mémoire)"; docker stats --no-stream --format '{{.Name}} cpu={{.CPUPerc}} mem={{.MemUsage}}' $(docker ps --filter label=com.docker.compose.project=altair -q)
-          echo "== Taille des conteneurs"; docker ps --filter label=com.docker.compose.project=altair --size --format '{{.Names}} {{.Size}}'
+          T="timeout 20"
+          echo "== Heure / charge"; date -u; uptime
+          echo "== Disque"; df -h --output=size,used,avail,pcent / | tail -1
+          echo "== Mémoire"; free -m | sed -n 1,3p
+          echo "== Processus les plus gourmands"; ps -eo pid,user,etimes,pcpu,pmem,stat,comm --sort=-pcpu | head -12
+          echo "== Processus de déploiement restés en vie"; ps -eo pid,etimes,stat,args | grep -E "deploy.sh|docker compose|pg_dump|backup.sh" | grep -v grep | cut -c1-160
+          echo "== Conteneurs ALTAIR"; $T docker ps -a --filter label=com.docker.compose.project=altair --format '{{.Names}} | {{.Status}} | {{.Image}}' || echo "docker ps ne répond pas"
+          echo "== Santé locale"; P=$(grep '^ALTAIR_PORT=' /opt/altair/.env | cut -d= -f2-); curl -s -m 10 -o /dev/null -w "api/health %{http_code} %{time_total}s\n" "http://127.0.0.1:${P:-3100}/api/health" || echo "pas de réponse locale"
+          echo "== Nginx public"; curl -s -m 10 -o /dev/null -w "altair.paris %{http_code}\n" --resolve altair.paris:443:127.0.0.1 https://altair.paris/api/health || echo "nginx ne répond pas"
+          echo "== Journal application (fin)"; $T docker logs --tail 40 altair-app-1 2>&1 | cut -c1-200 || true
+          echo "== Journal base (fin)"; $T docker logs --tail 15 altair-db-1 2>&1 | cut -c1-200 || true
+          echo "== Démon docker"; $T docker info --format '{{.ServerVersion}} conteneurs={{.Containers}} actifs={{.ContainersRunning}}' || echo "docker info ne répond pas"
+          echo "== Noyau (OOM)"; dmesg 2>/dev/null | grep -i -E "oom|killed process" | tail -5 || echo "dmesg non lisible"
           SH
