@@ -108,14 +108,24 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
 ## Supervision (ADR-185)
 - Console : `/plateforme` › « Supervision du site » (base, migrations, planificateur, e-mails, connecteurs).
 - `/api/health` répond 503 si la base est injoignable ou si une migration de l'image manque : le déploiement garde alors l'ancienne version.
-- Surveillance extérieure (offres gratuites, comptes à ouvrir par le porteur) :
-  1. Healthchecks.io : créer 3 contrôles (« ALTAIR planificateur » période 15 min, grâce 30 min ; « ALTAIR sauvegarde » période 1 jour,
-     grâce 2 h ; « ALTAIR restauration » période 7 jours, grâce 1 jour), puis mettre leurs adresses dans `/opt/altair/.env` :
-     `ALTAIR_HEARTBEAT_URL=…`, `BACKUP_HEARTBEAT_URL=…`, `RESTORE_HEARTBEAT_URL=…` (le premier exige un redémarrage de l'app).
-  2. UptimeRobot : un moniteur HTTP(S) sur `https://altair.paris/api/health` toutes les 5 minutes.
+- Surveillance extérieure (TECH-003, ADR-281), un seul compte gratuit Healthchecks.io et un seul secret GitHub :
+  1. Healthchecks.io › Settings du projet › « Ping key » › créer la clé, la copier.
+  2. GitHub › dépôt › Settings › Secrets and variables › Actions › New repository secret : `HEALTHCHECKS_PING_KEY` = la clé.
+  3. Au déploiement suivant, `deploy.sh` écrit `ALTAIR_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL` et `RESTORE_HEARTBEAT_URL` dans
+     `/opt/altair/.env` et crée les contrôles `altair-planificateur`, `altair-sauvegarde`, `altair-restauration`. La sonde
+     `.github/workflows/surveillance.yml` (toutes les 10 min, depuis GitHub) crée `altair-site` à son premier passage.
+  4. Dans Healthchecks, régler les périodes (défaut : 1 jour, grâce 1 h) : `altair-planificateur` 15 min, grâce 30 min ;
+     `altair-site` 10 min, grâce 1 h (les tâches planifiées de GitHub ont parfois du retard) ; `altair-restauration` 7 jours, grâce 1 jour ;
+     `altair-sauvegarde` 1 jour, grâce 2 h (défaut presque bon).
+  Le site qui répond mal envoie `/fail` : alerte immédiate. Plus aucun signal : alerte à la fin du délai de grâce.
+- Console : ligne « Taille de la base » (alerte au-delà de 20 Go, `DB_SIZE_ALERT_GB`) : sortir alors les photos et documents de la
+  base vers un stockage objet (TECH-004, ADR-282).
+- Modules masqués (TECH-006) : leurs étapes du planificateur sont suspendues (réservations, challenges, boîtes mail, réseaux sociaux,
+  rapports programmés, données publiques de Finance) ; le journal l'écrit une fois au démarrage. Réactiver le côté dans
+  `src/lib/modules/packs.ts` (`SIDES`) les relance.
 
 ## Sauvegardes et reprise après sinistre (ADR-184)
-- Quotidienne 3 h (`backup.sh daily`), 14 jours sur le serveur ; test de restauration le dimanche 4 h 30 (`restore-test.sh`, résultat dans
+- Quotidienne 3 h (`backup.sh daily`), 7 jours sur le serveur, plus les 3 dernières d'avant mise en ligne (v0.406) ; test de restauration le dimanche 4 h 30 (`restore-test.sh`, résultat dans
   `backups/restore-test.log`). Tâches posées par `deploy.sh` dans la crontab de l'utilisateur `altair` seulement.
 - Copie hors serveur (inactive tant que rien n'est réglé) : dans `/opt/altair/.env`, `BACKUP_REMOTE_TYPE` (fournisseur rclone :
   `Scaleway`, `Other` pour OVH, `B2`…), `BACKUP_REMOTE_ENDPOINT`, `BACKUP_REMOTE_REGION`, `BACKUP_REMOTE_BUCKET`,

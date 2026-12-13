@@ -1,0 +1,38 @@
+# Surveillance extérieure du site (TECH-003, ADR-281) : toutes les 10 minutes, un serveur de GitHub (hors du VPS) ouvre
+# https://altair.paris/api/health (base joignable, migrations appliquées). Le résultat est envoyé au contrôle « altair-site »
+# de Healthchecks.io, qui prévient par e-mail si le site répond mal (/fail) ou si plus rien n'arrive (GitHub en retard ou arrêté).
+# Sans le secret HEALTHCHECKS_PING_KEY, la sonde tourne quand même : un échec apparaît en rouge dans l'onglet Actions.
+# Lecture seule : aucun accès au serveur, aucune clé SSH, rien d'écrit.
+name: surveillance
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: surveillance
+  cancel-in-progress: false
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SITE: https://altair.paris
+      HC_KEY: ${{ secrets.HEALTHCHECKS_PING_KEY }}
+    steps:
+      - name: Site en ligne (/api/health)
+        id: sonde
+        run: |
+          set +e
+          for i in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$SITE/api/health"); [ "$code" = 200 ] && break; sleep 20
+          done
+          echo "Réponse de $SITE/api/health : $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 200 ]
+      - name: Signal envoyé à Healthchecks.io
+        if: always()
+        run: |
+          [[ "$HC_KEY" =~ ^[A-Za-z0-9_-]{16,64}$ ]] || { echo "Aucune clé Healthchecks : signal non envoyé"; exit 0; }
+          suffix=""; [ "${{ steps.sonde.outcome }}" = success ] || suffix="/fail"
+          curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "HTTP ${{ steps.sonde.outputs.code }}" "https://hc-ping.com/$HC_KEY/altair-site$suffix?create=1"

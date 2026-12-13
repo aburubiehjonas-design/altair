@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)
+- TECH-002 : les tests de bout en bout (parcours navigateur et accessibilité) bloquent la mise en ligne : le job `images` attend `verify` et `e2e` (ADR-280, remplace la réserve d'ADR-080). Environ 5 minutes de plus par mise en ligne.
+- TECH-003 : sonde extérieure `.github/workflows/surveillance.yml` (toutes les 10 min, depuis GitHub, `https://altair.paris/api/health`, 3 essais), résultat envoyé au contrôle Healthchecks `altair-site` (`/fail` si le site répond mal). `deploy.sh` reçoit le secret `HEALTHCHECKS_PING_KEY` (6e ligne de l'entrée standard), contrôle sa forme et écrit les 3 signaux de vie du serveur dans `.env` (planificateur, sauvegarde, restauration), contrôles créés au premier appel (ADR-281). Rien n'est appelé sans ce secret.
+- TECH-004 : supervision, ligne « Taille de la base » (`pg_database_size`, alerte au-delà de 20 Go, `DB_SIZE_ALERT_GB`) qui annonce le moment de sortir les fichiers de la base (ADR-282).
+- TECH-006 : les étapes du planificateur des modules masqués pour tout le monde sont suspendues, pas supprimées : réservations des plateformes, rappels de réservation, challenges, boîtes mail, réseaux sociaux, rapports programmés, données publiques de Finance (`SchedulerStep.module`, `activeSchedulerSteps`, `moduleOfferedAnywhere` dans `src/lib/modules/packs.ts`). Réactiver le côté les relance.
+- TECH-001 : PostgreSQL démarre avec `max_locks_per_transaction=512` (production et développement) : une base neuve accepte toutes les migrations d'un coup. Le déploiement qui l'apporte redémarre le conteneur de la base quelques secondes. README, RUNBOOK.
+- TECH-005 : `ALTAIR_ROADMAP_90.md` à jour (71 lignes vérifiées passées « en production », note 68/100, correspondance avec l'audit du 13/12).
+- TECH-007 : coût de la copie hors serveur chiffré (INTEGRATION_REGISTRY.md) ; Jonas a choisi le 13/12/2026 de garder seulement la copie chiffrée quotidienne sur son PC (K-481, justifié par sa décision).
+- Tests : `tests/unit/scheduler-steps.test.ts`, `tests/integration/supervision.test.ts`.
 ## [0.414.0] — 13/12/2026 — Applications des stores : altair.paris, notifications natives, nouvelle version iOS
 
 ### Modifié (audit 360° du 13/12/2026, propositions APP-001 à APP-004 validées par Jonas : « fait tout ce que tu as proposé »)

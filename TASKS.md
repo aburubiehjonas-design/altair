@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Hébergement (audit 13/12, TECH-001 à 006) : e2e bloquants, sonde extérieure + signaux de vie Healthchecks d'une seule clé, alerte de taille de la base, tâches des modules masqués suspendues, verrous PostgreSQL pour une base neuve, registre 90/100 à jour (v0.415). Reste : Jonas crée le compte Healthchecks et le secret `HEALTHCHECKS_PING_KEY` ; TECH-007 : Jonas garde seulement la copie sur son PC (13/12).
 - [x] Applications des stores (audit APP-001 à APP-004, v0.414) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
 - [x] Audit 360° v0.410, points Achats et Marketing : carte « Démarrer » et mercuriale en photo/PDF (ACHATS-001), accueil Achats à 320 px (ACHATS-002), test colis → unité → kilo (ACHATS-003), base de calcul du tableau de bord (ACHATS-005), Affichage allégé sur téléphone (MKT-001) (v0.413). ACHATS-004 (factures électroniques) attend Pennylane.
 - [x] Audit 360° lot 1 (P0) : photo de pointage au choix (au hasard par défaut), mentions légales, CGU, confidentialité et contrat de sous-traitance finaux, mots de passe courants refusés, 3 petits bugs (v0.412). Reste : relecture par un avocat (K-472) ; autres lots de l'audit dans d'autres fils.
@@ -685,7 +686,7 @@
 - [ ] T-014 Nettoyer authorized_keys de l'utilisateur altair (ne garder que la clé altair-deploy-3) — accord de Jonas requis
 - [ ] T-015 Mettre à jour les actions GitHub (Node 20 déprécié : checkout, setup-node, pnpm/action-setup, docker/*)
 - [ ] T-012 Copie des sauvegardes hors serveur : code et chiffrement prêts (v0.165), test de restauration hebdomadaire en place ; **reste : choix du stockage par le porteur et réglage `BACKUP_REMOTE_*`**
-- [ ] T-013 Supervision : console et sonde des migrations faites (v0.165) ; **reste : ouvrir les comptes gratuits Healthchecks.io et UptimeRobot et régler les adresses de signal de vie**
+- [ ] T-013 Supervision : console et sonde des migrations faites (v0.165) ; **reste (v0.415) : ouvrir le compte gratuit Healthchecks.io et déposer le secret `HEALTHCHECKS_PING_KEY` (RUNBOOK)**
 - [ ] T-001 Déposer le texte intégral du cahier des charges dans `docs/source/cahier-des-charges-v1.0.md`
 - [ ] T-004 Invitations de membres, réinitialisation de mot de passe (nécessite un prestataire e-mail)
 - [ ] T-005 Gestion des rôles et périmètres dans l'interface
