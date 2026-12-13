@@ -25,7 +25,7 @@ import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchas
 import { approvalCheckUnchecked } from "./purchase-budgets";
 
 export class OrderError extends Error {}
-/** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.396). */
+/** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
 export class ApprovalRequiredError extends OrderError {}
 const costCenterField = z.enum(COST_CENTERS, { message: "Poste inconnu : cuisine, bar, salle ou entretien." });
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
@@ -93,7 +93,7 @@ export const orderLinesSchema = z.object({
     amount: num("Quantité", 4),
     unitPriceHt: num("Prix unitaire HT", 6),
   })).max(300, "300 lignes au maximum"),
-  /** Poste qui commande (v0.396) ; absent = inchangé. */
+  /** Poste qui commande (v0.401) ; absent = inchangé. */
   costCenter: z.union([costCenterField, z.literal(""), z.null()]).optional().transform((v) => (v === undefined ? undefined : v || null)),
 });
 export type OrderLinesInput = z.input<typeof orderLinesSchema>;
@@ -179,7 +179,7 @@ export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaul
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
   if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt);
-  // Budget du poste (v0.396) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
+  // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
   if (!opts.fromGroup && !opts.approved) {
     const over = await approvalCheckUnchecked(ctx, o, new Date(), dbx);
@@ -241,7 +241,7 @@ export async function sendOrRequestApproval(ctx: AccessContext, id: string, dbx:
   }
 }
 
-/** Validation en un clic (v0.396) : la commande à valider part chez le fournisseur, comme un envoi normal. */
+/** Validation en un clic (v0.401) : la commande à valider part chez le fournisseur, comme un envoi normal. */
 export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.approve");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);

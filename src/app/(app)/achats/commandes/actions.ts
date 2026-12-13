@@ -43,7 +43,7 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   try {
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
     if (str(f, "intent") === "send") {
-      // Budget du poste dépassé (v0.396) : la commande attend la validation d'un responsable au lieu de partir.
+      // Budget du poste dépassé (v0.401) : la commande attend la validation d'un responsable au lieu de partir.
       const r = await sendOrRequestApproval(s.ctx, id);
       if (!r.sent) waiting = true;
       else if (str(f, "email") === "1") {
@@ -153,7 +153,7 @@ export async function prepareFromPlanAction(_p: OrderState, f: FormData): Promis
   redirect(`/achats/commandes/${id}`);
 }
 
-/** Validation en un clic (v0.396) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */
+/** Validation en un clic (v0.401) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */
 export async function approveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   const s = await requirePage("purchases.approve");
   const id = str(f, "id");
@@ -173,7 +173,7 @@ export async function rejectOrderAction(_p: OrderState, f: FormData): Promise<Or
   return { status: "success", message: "Refusée : la commande redevient un brouillon." };
 }
 
-/** Budgets de la semaine par poste (v0.396) : champs cuisine, bar, salle, entretien ; vide = pas de budget. */
+/** Budgets de la semaine par poste (v0.401) : champs cuisine, bar, salle, entretien ; vide = pas de budget. */
 export async function saveBudgetsAction(_p: OrderState, f: FormData): Promise<OrderState> {
   const s = await requirePage("purchases.view");
   try { await saveBudgets(s.ctx, str(f, "establishmentId"), { cuisine: str(f, "cuisine"), bar: str(f, "bar"), salle: str(f, "salle"), entretien: str(f, "entretien") }); }

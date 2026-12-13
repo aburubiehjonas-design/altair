@@ -1,5 +1,5 @@
 /**
- * Postes d'achat (v0.396) : chaque commande est rattachée au poste qui commande (cuisine, bar, salle, entretien),
+ * Postes d'achat (v0.401) : chaque commande est rattachée au poste qui commande (cuisine, bar, salle, entretien),
  * avec un budget HT par semaine (lundi → dimanche, heure de Paris). Fonctions pures, sans base : jauge et règles partagées
  * entre l'écran Commander, le panier, l'appli COMMANDE et le service qui décide si une commande part ou attend une validation.
  */

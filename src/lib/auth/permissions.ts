@@ -33,7 +33,7 @@ export const PERMISSIONS = [
   "purchases.view",
   "purchases.manage",
   "purchases.cancel",
-  /** Valider une commande « à valider » (au-delà du budget de la semaine de son poste, v0.396) et régler les budgets par poste. */
+  /** Valider une commande « à valider » (au-delà du budget de la semaine de son poste, v0.401) et régler les budgets par poste. */
   "purchases.approve",
   "stock.view",
   "stock.manage",

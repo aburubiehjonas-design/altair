@@ -5,7 +5,7 @@ import { approveOrderAction, rejectOrderAction, type OrderState } from "@/app/(a
 
 const IDLE: OrderState = { status: "idle", message: null };
 
-/** Valider (un clic : la commande part chez le fournisseur) ou refuser avec un motif court (v0.396). */
+/** Valider (un clic : la commande part chez le fournisseur) ou refuser avec un motif court (v0.401). */
 export function ApprovalActions({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
   const [ok, approve, approving] = useActionState(approveOrderAction, IDLE);
   const [no, reject, rejecting] = useActionState(rejectOrderAction, IDLE);

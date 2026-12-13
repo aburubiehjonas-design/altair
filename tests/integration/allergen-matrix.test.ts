@@ -3,7 +3,8 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createProduct, updateProduct } from "@/lib/services/products";
 import { saveRecipe } from "@/lib/services/stock";
-import { allergenMatrix, getAllergenPage, publicAllergenMenu, setAllergenPage } from "@/lib/services/allergen-matrix";
+import { allergenMatrix, getAllergenPage, haccpAllergens, publicAllergenMenu, setAllergenPage } from "@/lib/services/allergen-matrix";
+import { haccpDossier } from "@/lib/services/haccp-dossier";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -71,5 +72,26 @@ describe("matrice des allergènes", () => {
     await expect(setAllergenPage(B.ctx, est, "activer")).rejects.toThrow();
     expect((await allergenMatrix(B.ctx)).dishes).toHaveLength(0);
     void estB;
+  });
+  it("HACCP (v0.383) : l'équipe voit les allergènes sans accès aux fiches techniques", async () => {
+    const staff = { ...A.ctx, role: "staff" as const };
+    await expect(allergenMatrix(staff)).rejects.toBeInstanceOf(PermissionDeniedError);
+    const { dishes } = await haccpAllergens(staff);
+    expect(dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
+    await expect(haccpAllergens({ ...A.ctx, role: "rh" as const })).rejects.toBeInstanceOf(PermissionDeniedError);
+    expect((await haccpAllergens(B.ctx)).dishes).toHaveLength(0);
+  });
+  it("un plat dont la fiche n'a aucun ingrédient est signalé, jamais « sans allergène »", async () => {
+    await saveRecipe(A.ctx, null, { name: "Assiette du marché", course: "plat", portions: "1", sellingPriceTtc: "12", lines: [] });
+    const d = (await haccpAllergens(A.ctx)).dishes.find((x) => x.name === "Assiette du marché")!;
+    expect(d).toMatchObject({ contains: [], traces: [], undeclared: ["Assiette du marché (fiche technique sans ingrédient)"] });
+    const p = await setAllergenPage(A.ctx, est, "activer");
+    expect((await publicAllergenMenu(p!.token))?.dishes.find((x) => x.name === "Assiette du marché")).toMatchObject({ unverified: true });
+  });
+  it("le dossier HACCP contient la rubrique allergènes et compte les plats à compléter", async () => {
+    const all = (await haccpAllergens(A.ctx)).dishes;
+    const r = await haccpDossier(A.ctx, est, { from: "2026-12-01", to: "2026-12-13" });
+    expect(r.allergens).toEqual({ dishes: all.length, toComplete: all.filter((d) => d.undeclared.length).length });
+    expect(r.allergens.toComplete).toBeGreaterThan(0);
   });
 });

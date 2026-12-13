@@ -180,7 +180,7 @@ export const cartSchema = z.object({
     amount: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide"),
   })).min(1, "Le panier est vide.").max(300, "300 lignes au maximum"),
   send: z.boolean().default(false),
-  /** Poste qui commande (v0.396) : cuisine, bar, salle ou entretien. */
+  /** Poste qui commande (v0.401) : cuisine, bar, salle ou entretien. */
   costCenter: z.enum(COST_CENTERS, { message: "Choisissez le poste : cuisine, bar, salle ou entretien." }).optional(),
   email: z.boolean().default(true),
   /** Par fournisseur (v0.208) : date de livraison choisie au panier et commentaire du bon. */
@@ -192,7 +192,7 @@ export const cartSchema = z.object({
 export type CartInput = z.input<typeof cartSchema>;
 
 export interface CartResult { orderId: string; supplierId: string; supplierName: string; number: string | null; expectedDate: string; totalHt: string; mail: OrderEmailResult | null;
-  /** Dépasse le budget de la semaine du poste : en attente de validation, pas encore partie chez le fournisseur (v0.396). */
+  /** Dépasse le budget de la semaine du poste : en attente de validation, pas encore partie chez le fournisseur (v0.401). */
   pendingApproval?: string }
 
 /**
@@ -246,7 +246,7 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
   for (const c of created) {
     let number: string | null = null, mail: OrderEmailResult | null = null, pendingApproval: string | undefined;
     if (data.send) {
-      // Budget du poste (v0.396) : les bons sont envoyés un par un, chacun compte dans l'engagé du suivant.
+      // Budget du poste (v0.401) : les bons sont envoyés un par un, chacun compte dans l'engagé du suivant.
       const r = await sendOrRequestApproval(ctx, c.id, dbx);
       if (r.sent) number = r.number; else pendingApproval = r.reason;
       if (r.sent && data.email) mail = await emailOrderToSupplier(ctx, c.id, orgName, dbx).catch((e) => { console.error("[panier] e-mail", e); return { emailed: false as const, reason: "adresse_invalide" as const }; });

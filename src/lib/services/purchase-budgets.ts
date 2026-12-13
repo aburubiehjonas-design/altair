@@ -1,5 +1,5 @@
 /**
- * Budgets d'achat par poste et commandes à valider (v0.396, lot 2 Achats).
+ * Budgets d'achat par poste et commandes à valider (v0.401, lot 2 Achats).
  *
  * - Chaque commande porte un poste (cuisine, bar, salle, entretien) ; les anciennes restent « non affectées ».
  * - Chaque établissement peut fixer un budget HT par poste et par semaine (lundi → dimanche, heure de Paris).

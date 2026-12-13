@@ -36,7 +36,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     receptionsByDate(s.ctx, scope.establishmentIds), canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
     supplierReferenceCounts(s.ctx), listSuppliers(s.ctx),
   ]);
-  // Budgets par poste et commandes à valider (v0.396).
+  // Budgets par poste et commandes à valider (v0.401).
   const canApprove = hasPermission(s.ctx, "purchases.approve");
   const [toApprove, boards] = await Promise.all([pendingApprovals(s.ctx, scope.establishmentIds), Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e)))]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));

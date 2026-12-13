@@ -1,4 +1,4 @@
--- v0.396 : postes (cuisine, bar, salle, entretien) sur les commandes, budget de la semaine par poste et commandes à valider.
+-- v0.401 : postes (cuisine, bar, salle, entretien) sur les commandes, budget de la semaine par poste et commandes à valider.
 CREATE TABLE "purchase_budgets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,

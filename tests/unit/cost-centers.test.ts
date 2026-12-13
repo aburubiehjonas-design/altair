@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
 import { budgetGauge, costCenterForFamily, guessCostCenter, needsApproval, weekBounds } from "@/lib/purchasing/cost-centers";
 
-describe("Postes d'achat (v0.396)", () => {
+describe("Postes d'achat (v0.401)", () => {
   it("devine le poste d'après la famille", () => {
     expect(costCenterForFamily("Boissons")).toBe("bar");
     expect(costCenterForFamily("Vins et spiritueux")).toBe("bar");

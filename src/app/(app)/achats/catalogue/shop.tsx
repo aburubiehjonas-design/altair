@@ -170,7 +170,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
       .sort((a, b) => (a.s.delivery ?? "9").localeCompare(b.s.delivery ?? "9") || a.s.name.localeCompare(b.s.name, "fr"));
   }, [cart, byId, sup]);
   const total = Money.sum(groups.map((g) => g.ht));
-  // Poste (v0.396) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
+  // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
   const autoPoste = useMemo(() => guessCostCenter(groups.flatMap((g) => g.lines.map((x) => ({ family: x.it.family, amountHt: x.ht })))), [groups]);
   const poste = posteChoice ?? autoPoste;

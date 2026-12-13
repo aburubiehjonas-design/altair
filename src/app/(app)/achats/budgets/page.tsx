@@ -13,7 +13,7 @@ import { saveBudgetsAction } from "../commandes/actions";
 export const metadata: Metadata = { title: "Budgets" };
 
 /**
- * Budgets d'achat de la semaine par poste (v0.396) : quatre montants par établissement, rien d'autre.
+ * Budgets d'achat de la semaine par poste (v0.401) : quatre montants par établissement, rien d'autre.
  * Au-delà, la commande d'une personne qui ne peut pas valider attend un responsable (accueil Achats, un clic).
  */
 export default async function BudgetsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

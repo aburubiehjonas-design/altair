@@ -1309,10 +1309,10 @@ export const purchaseOrders = pgTable("purchase_orders", {
   /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.196) : adresse et heure de mise en file d'envoi. */
   emailedTo: text("emailed_to"),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
-  /** Poste qui commande (v0.396) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
+  /** Poste qui commande (v0.401) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
   costCenter: text("cost_center"),
   /**
-   * Commande à valider (v0.396) : brouillon qui dépasse le budget de la semaine de son poste, envoyé par quelqu'un qui n'a pas
+   * Commande à valider (v0.401) : brouillon qui dépasse le budget de la semaine de son poste, envoyé par quelqu'un qui n'a pas
    * le droit de valider. Elle part chez le fournisseur seulement quand un responsable la valide (ou revient en brouillon si refusée).
    */
   approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
@@ -1337,7 +1337,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
   check("purchase_orders_time_ck", sql`${t.receivedTime} IS NULL OR ${t.receivedTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
 ]);
 
-/** Budget d'achat de la semaine par poste et par établissement (v0.396), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
+/** Budget d'achat de la semaine par poste et par établissement (v0.401), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
 export const purchaseBudgets = pgTable("purchase_budgets", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
