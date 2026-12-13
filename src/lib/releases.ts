@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.384.0",
+    date: "2026-12-13",
+    title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
+    highlights: [
+      { text: "Nouvelle page Visite blanche : ALTAIR relit vos relevés, réceptions, nettoyages, étiquettes, huiles, nuisibles et actions correctives des 30 derniers jours, comme un inspecteur, et vous donne un niveau estimé (Très satisfaisant, Satisfaisant, À améliorer, À corriger d'urgence).", href: "/haccp/visite-blanche" },
+      { text: "Chaque point à reprendre dit simplement quoi faire et pourquoi l'inspecteur le regarde, avec un bouton qui ouvre directement la bonne page. Le plus grave est en premier." },
+      { text: "C'est une estimation d'auto-contrôle, pas la note officielle : l'inspecteur regarde aussi les locaux, les tenues et les gestes sur place." },
+    ],
+  },
+  {
     version: "0.383.0",
     date: "2026-12-13",
     title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
