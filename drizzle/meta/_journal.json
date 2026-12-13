@@ -1506,13 +1506,6 @@
       "when": 1797153644217,
       "tag": "0214_calendrier_marketing",
       "breakpoints": true
-    },
-    {
-      "idx": 215,
-      "version": "7",
-      "when": 1797155407031,
-      "tag": "0215_cartes_annee",
-      "breakpoints": true
     }
   ]
 }
