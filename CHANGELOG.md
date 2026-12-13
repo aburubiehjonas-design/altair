@@ -4,7 +4,7 @@
 
 ### Modifié (Jonas, 13/12/2026 : « donc 6 mois ensuite supprimé », suite du test de charge 18 restaurants)
 - Planificateur : étape « photos d'étiquettes de plus de 6 mois » (`purgeOldTracePhotos`, `src/lib/services/haccp-trace.ts`) qui efface les photos de `trace_label_photos` de plus de 6 mois (marge d'un jour), par lots de 500, avec une ligne au journal par organisation (`haccp.trace_photos_expired`). Le texte de l'étiquette (`trace_labels`) reste.
-- Migration 0218 (`0218_photos_etiquettes_6_mois`) : déclencheur `altair_trace_photo_guard` sur `trace_label_photos` (effacement permis seulement après 6 mois ; avant, seul le retrait reste possible) et index sur `created_at`.
+- Migration 0219 (`0219_photos_etiquettes_6_mois`) : déclencheur `altair_trace_photo_guard` sur `trace_label_photos` (effacement permis seulement après 6 mois ; avant, seul le retrait reste possible) et index sur `created_at`.
 - Test `tests/integration/haccp-trace-photos-6-mois.test.ts`.
 
 ## [0.407.0] — 13/12/2026 — Achats : tableau de bord des dépenses
