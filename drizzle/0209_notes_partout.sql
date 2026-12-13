@@ -49,11 +49,11 @@ ALTER TABLE "review_platforms" ADD CONSTRAINT "review_platforms_updated_by_users
 ALTER TABLE "review_qr_scans" ADD CONSTRAINT "review_qr_scans_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "review_qr_scans" ADD CONSTRAINT "review_qr_scans_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "review_platform_ratings_day_uq" ON "review_platform_ratings" USING btree ("establishment_id","platform","recorded_on");--> statement-breakpoint
+CREATE INDEX "review_platform_ratings_org_idx" ON "review_platform_ratings" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "review_platforms_org_idx" ON "review_platforms" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "review_qr_scans_org_idx" ON "review_qr_scans" USING btree ("organization_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "reputation_settings_qr_token_uq" ON "reputation_settings" USING btree ("qr_token");--> statement-breakpoint
 ALTER TABLE "reputation_settings" ADD CONSTRAINT "reputation_settings_qr_mode_ck" CHECK ("reputation_settings"."qr_mode" IN ('equilibre', 'google'));--> statement-breakpoint
 ALTER TABLE "reviews" ADD CONSTRAINT "reviews_source_ck" CHECK ("reviews"."source" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo', 'direct', 'autre'));
 --> statement-breakpoint
-CREATE INDEX "review_platforms_org_idx" ON "review_platforms" USING btree ("organization_id");--> statement-breakpoint
-CREATE INDEX "review_platform_ratings_org_idx" ON "review_platform_ratings" USING btree ("organization_id");--> statement-breakpoint
-CREATE INDEX "review_qr_scans_org_idx" ON "review_qr_scans" USING btree ("organization_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

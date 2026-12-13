@@ -1,5 +1,5 @@
 {
-  "id": "258ddb2e-250f-4e31-8c9f-d34c7e5af71f",
+  "id": "f7a5f84c-76ca-4803-8891-4ed7bf9ec496",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -16746,6 +16746,192 @@
           "value": "\"hour_bank_adjustments\".\"minutes\" <> 0 AND abs(\"hour_bank_adjustments\".\"minutes\") <= 60000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.hygiene_rule_signatures": {
+      "name": "hygiene_rule_signatures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_version": {
+          "name": "rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_text": {
+          "name": "rules_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature_png": {
+          "name": "signature_png",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "hygiene_rule_signatures_emp_idx": {
+          "name": "hygiene_rule_signatures_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_est_idx": {
+          "name": "hygiene_rule_signatures_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_org_idx": {
+          "name": "hygiene_rule_signatures_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hygiene_rule_signatures_organization_id_organizations_id_fk": {
+          "name": "hygiene_rule_signatures_organization_id_organizations_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_establishment_id_establishments_id_fk": {
+          "name": "hygiene_rule_signatures_establishment_id_establishments_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_employee_id_employees_id_fk": {
+          "name": "hygiene_rule_signatures_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_user_id_users_id_fk": {
+          "name": "hygiene_rule_signatures_user_id_users_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.incidents": {
@@ -38667,19 +38853,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "qr_mode": {
-          "name": "qr_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'equilibre'"
-        },
-        "qr_token": {
-          "name": "qr_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -38694,23 +38867,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "reputation_settings_qr_token_uq": {
-          "name": "reputation_settings_qr_token_uq",
-          "columns": [
-            {
-              "expression": "qr_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "reputation_settings_establishment_id_establishments_id_fk": {
           "name": "reputation_settings_establishment_id_establishments_id_fk",
@@ -38755,12 +38912,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "reputation_settings_qr_mode_ck": {
-          "name": "reputation_settings_qr_mode_ck",
-          "value": "\"reputation_settings\".\"qr_mode\" IN ('equilibre', 'google')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reservation_exceptions": {
@@ -40164,313 +40316,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.review_platform_ratings": {
-      "name": "review_platform_ratings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_on": {
-          "name": "recorded_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rating": {
-          "name": "rating",
-          "type": "numeric(2, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "review_count": {
-          "name": "review_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "review_platform_ratings_day_uq": {
-          "name": "review_platform_ratings_day_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "platform",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "recorded_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "review_platform_ratings_org_idx": {
-          "name": "review_platform_ratings_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "review_platform_ratings_establishment_id_establishments_id_fk": {
-          "name": "review_platform_ratings_establishment_id_establishments_id_fk",
-          "tableFrom": "review_platform_ratings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_platform_ratings_organization_id_organizations_id_fk": {
-          "name": "review_platform_ratings_organization_id_organizations_id_fk",
-          "tableFrom": "review_platform_ratings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_platform_ratings_created_by_users_id_fk": {
-          "name": "review_platform_ratings_created_by_users_id_fk",
-          "tableFrom": "review_platform_ratings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "review_platform_ratings_platform_ck": {
-          "name": "review_platform_ratings_platform_ck",
-          "value": "\"review_platform_ratings\".\"platform\" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')"
-        },
-        "review_platform_ratings_rating_ck": {
-          "name": "review_platform_ratings_rating_ck",
-          "value": "\"review_platform_ratings\".\"rating\" BETWEEN 1 AND 5"
-        },
-        "review_platform_ratings_count_ck": {
-          "name": "review_platform_ratings_count_ck",
-          "value": "\"review_platform_ratings\".\"review_count\" IS NULL OR \"review_platform_ratings\".\"review_count\" >= 0"
-        },
-        "review_platform_ratings_origin_ck": {
-          "name": "review_platform_ratings_origin_ck",
-          "value": "\"review_platform_ratings\".\"origin\" IN ('saisie', 'google')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.review_platforms": {
-      "name": "review_platforms",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page_url": {
-          "name": "page_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "review_url": {
-          "name": "review_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "in_qr": {
-          "name": "in_qr",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "review_platforms_org_idx": {
-          "name": "review_platforms_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "review_platforms_establishment_id_establishments_id_fk": {
-          "name": "review_platforms_establishment_id_establishments_id_fk",
-          "tableFrom": "review_platforms",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_platforms_organization_id_organizations_id_fk": {
-          "name": "review_platforms_organization_id_organizations_id_fk",
-          "tableFrom": "review_platforms",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_platforms_updated_by_users_id_fk": {
-          "name": "review_platforms_updated_by_users_id_fk",
-          "tableFrom": "review_platforms",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "review_platforms_establishment_id_platform_pk": {
-          "name": "review_platforms_establishment_id_platform_pk",
-          "columns": [
-            "establishment_id",
-            "platform"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "review_platforms_platform_ck": {
-          "name": "review_platforms_platform_ck",
-          "value": "\"review_platforms\".\"platform\" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.review_publications": {
       "name": "review_publications",
       "schema": "",
@@ -40683,102 +40528,6 @@
           "value": "\"review_publications\".\"status\" IN ('scheduled', 'publishing', 'published', 'failed', 'blocked', 'cancelled', 'skipped')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.review_qr_scans": {
-      "name": "review_qr_scans",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "platform": {
-          "name": "platform",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scans": {
-          "name": "scans",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "review_qr_scans_org_idx": {
-          "name": "review_qr_scans_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "review_qr_scans_establishment_id_establishments_id_fk": {
-          "name": "review_qr_scans_establishment_id_establishments_id_fk",
-          "tableFrom": "review_qr_scans",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "review_qr_scans_organization_id_organizations_id_fk": {
-          "name": "review_qr_scans_organization_id_organizations_id_fk",
-          "tableFrom": "review_qr_scans",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "review_qr_scans_establishment_id_day_platform_pk": {
-          "name": "review_qr_scans_establishment_id_day_platform_pk",
-          "columns": [
-            "establishment_id",
-            "day",
-            "platform"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.reviews": {
@@ -41126,7 +40875,7 @@
         },
         "reviews_source_ck": {
           "name": "reviews_source_ck",
-          "value": "\"reviews\".\"source\" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo', 'direct', 'autre')"
+          "value": "\"reviews\".\"source\" IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')"
         },
         "reviews_rule_action_ck": {
           "name": "reviews_rule_action_ck",

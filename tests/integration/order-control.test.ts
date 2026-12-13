@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createSupplier } from "@/lib/services/purchases";
+import { createProduct } from "@/lib/services/products";
+import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/orders";
+import { createCreditRequest, markCreditRequestSent } from "@/lib/services/credit-requests";
+import { remindCreditRequest } from "@/lib/services/credit-auto";
+import { saveMailSettings } from "@/lib/services/mail";
+import { boardTotals, orderControlBoard, pendingCredits, recoveredCredits } from "@/lib/services/order-control";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement ; facture Pennylane posée directement (aucun appel réseau, Pennylane en lecture seule).
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, V: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, sup: string, saumon: string, beurre: string, po1: string, po2: string;
+const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const D2 = addDays(TODAY, -2);
+const period = { from: addDays(TODAY, -30), to: TODAY };
+
+async function order(date: string, receive: boolean) {
+  const po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: date })).id;
+  await saveOrderDraft(A.ctx, po, { expectedDate: date, lines: [{ itemId: saumon, amount: "10", unitPriceHt: "20" }, { itemId: beurre, amount: "5", unitPriceHt: "8" }] });
+  await sendOrder(A.ctx, po);
+  if (receive) {
+    const o = (await getOrder(A.ctx, po))!;
+    await receiveOrder(A.ctx, po, { receivedDate: date, lines: o.lines.map((l) => ({ lineId: l.line.id, receivedQuantity: l.line.quantity, receivedUnitPriceHt: l.line.unitPriceHt })) });
+  }
+  return po;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Controle");
+  B = await makeTenant("Voisin");
+  V = await makeTenant("Controle", "viewer");
+  await db.update(schema.memberships).set({ organizationId: A.ctx.organizationId }).where(eq(schema.memberships.userId, V.userId));
+  V.ctx.organizationId = A.ctx.organizationId;
+  const co = await createCompany(A.ctx, { legalName: "Contrôle SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Contrôle Paris" })).id;
+  sup = (await createSupplier(A.ctx, { name: "Marée Durand", email: "avoirs@maree.example" })).id;
+  saumon = (await createProduct(A.ctx, { name: "Saumon frais", unit: "kg", category: "food", defaultSupplierId: sup, catalogPriceHt: "20" })).id;
+  beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", defaultSupplierId: sup, catalogPriceHt: "8" })).id;
+  po1 = await order(D2, true);
+  po2 = await order(TODAY, false);
+  // Facture Pennylane : saumon facturé 21 € au lieu de 20 (+10 €), beurre 7,50 € au lieu de 8 (−2,50 €, ne compense pas).
+  await db.insert(schema.pennylaneRecords).values({
+    organizationId: A.org.id, establishmentId: est, kind: "supplier_invoice", externalId: "inv-1", number: "MD-501", thirdParty: "MAREE DURAND", date: D2, amount: "259.32",
+    lines: [
+      { label: "Saumon frais", reference: null, quantity: "10", unit: "kg", unitPriceHt: "21", lineHt: "210", vatRate: "5.5" },
+      { label: "Beurre doux", reference: null, quantity: "5", unit: "kg", unitPriceHt: "7.5", lineHt: "37.5", vatRate: "5.5" },
+    ],
+  });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Contrôle des commandes : commande, bon de livraison, facture Pennylane", () => {
+  it("écart facture ligne à ligne, statuts et totaux ; ce qui manque est dit, jamais 0", async () => {
+    const { rows, truncated } = await orderControlBoard(V.ctx, [est], period);
+    expect(truncated).toBe(false);
+    const r1 = rows.find((r) => r.orderId === po1)!, r2 = rows.find((r) => r.orderId === po2)!;
+    expect([r1.orderedHt.toFixed(), r1.receivedHt!.toFixed()]).toEqual(["240.00", "240.00"]);
+    expect([r1.invoice.state, r1.invoice.number, r1.invoice.status, r1.invoice.gapHt!.toFixed(), r1.gapSource]).toEqual(["compare", "MD-501", "ecart", "10.00", "facture"]);
+    expect([r1.bl.state, r1.bl.gapHt]).toEqual(["absent", null]);
+    expect(r1.status).toBe("ecart");
+    expect(r1.missing).toContain("bon de livraison non photographié");
+    expect(r2.receivedHt).toBeNull();
+    expect(r2.status).toBe("a_completer");
+    expect(r2.missing).toContain("réception à valider");
+    // La facture MD-501 n'est rattachée qu'à la commande reçue, jamais à deux commandes.
+    expect([r2.invoice.state, r2.invoice.number]).toEqual(["aucune_facture", null]);
+    const t = boardTotals(rows);
+    expect([t.toRecover.toFixed(), t.counts.ecart, t.counts.a_completer]).toEqual(["10.00", 1, 1]);
+    // Isolation : un autre compte ne voit rien, même avec l'identifiant de l'établissement.
+    expect((await orderControlBoard(B.ctx, [est], period)).rows).toEqual([]);
+  });
+
+  it("avoir demandé, en attente > 7 jours, relance en un clic, puis argent récupéré", async () => {
+    const cr = await createCreditRequest(A.ctx, { establishmentId: est, supplierId: sup, requestDate: D2, purchaseOrderId: po1,
+      lines: [{ itemId: saumon, label: "Saumon frais", unit: "kg", reason: "erreur_prix", quantity: "10", unitPriceHt: "1" }] });
+    expect((await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!.status).toBe("avoir");
+    await markCreditRequestSent(A.ctx, cr.id);
+    expect(await pendingCredits(A.ctx, [est], TODAY)).toEqual([]);
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000);
+    await db.update(schema.creditRequests).set({ sentAt: tenDaysAgo }).where(eq(schema.creditRequests.id, cr.id));
+    const pending = await pendingCredits(A.ctx, [est], TODAY);
+    expect(pending.map((p) => [p.number, p.status, p.totalHt.toFixed(), p.days >= 9, p.reminders])).toEqual([[cr.number, "sent", "10.00", true, 0]]);
+
+    await expect(remindCreditRequest(V.ctx, cr.id, "Le Bistrot")).rejects.toThrow(PermissionDeniedError);
+    await expect(remindCreditRequest(B.ctx, cr.id, "Le Bistrot")).rejects.toThrow();
+    expect(await remindCreditRequest(A.ctx, cr.id, "Le Bistrot")).toEqual({ emailed: false, reason: "sans_boite" });
+    await saveMailSettings(A.ctx, { address: "resto@gmail.com", senderName: "Le Bistrot", appPassword: "abcdabcdabcdabcd" }, "https://altair.test");
+    expect(await remindCreditRequest(A.ctx, cr.id, "Le Bistrot")).toEqual({ emailed: true, to: "avoirs@maree.example" });
+    const [m] = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
+    expect(m!.subject).toMatch(/^Relance : Demande d'avoir /);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.entityId, cr.id), eq(schema.auditLog.action, "credit_request.remind")));
+    expect(audit).toBeTruthy();
+    // Le délai repart de la relance.
+    expect(await pendingCredits(A.ctx, [est], TODAY)).toEqual([]);
+
+    await db.update(schema.creditRequests).set({ status: "accepted", creditedHt: "10.00", closedAt: new Date() }).where(eq(schema.creditRequests.id, cr.id));
+    const rec = await recoveredCredits(V.ctx, [est], period);
+    expect([rec.total.toFixed(), rec.count]).toEqual(["10.00", 1]);
+    const r1 = (await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!;
+    expect([r1.status, r1.credits.creditedHt.toFixed()]).toEqual(["traite", "10.00"]);
+    expect(boardTotals((await orderControlBoard(A.ctx, [est], period)).rows).toRecover.toFixed()).toBe("0.00");
+  });
+});

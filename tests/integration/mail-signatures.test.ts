@@ -4,7 +4,7 @@ import { PDFDocument } from "pdf-lib";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
-import { createShift, setWeekPublished } from "@/lib/services/planning";
+import { createShift, setWeekPublished, updateShift } from "@/lib/services/planning";
 import { updateEmployer } from "@/lib/services/hr-documents";
 import { loadAccessContext } from "@/lib/services/access";
 import { acceptInvite, decideAbsenceRequest, grantEmployeeAccess, myFiles, requestAbsence, setEmployeeAccessParts } from "@/lib/services/employee-space";
@@ -78,8 +78,11 @@ describe("Notifications", () => {
     empCtx = (await loadAccessContext(s.userId, A.org.id))!;
 
     const monday = mondayOf(future(7));
-    await createShift(A.ctx, { establishmentId: est, employeeId: emp, team: "Salle", date: monday, startTime: "11:00", endTime: "15:00", breakMinutes: 0 });
+    const sh = await createShift(A.ctx, { establishmentId: est, employeeId: emp, team: "Salle", date: monday, startTime: "11:00", endTime: "15:00", breakMinutes: 0 });
     expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(1);
+    // v0.395 : republier sans changement pour elle ne lui écrit pas ; après un changement de ses horaires, « modifié ».
+    expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(0);
+    await updateShift(A.ctx, sh.id, { establishmentId: est, employeeId: emp, team: "Salle", date: monday, startTime: "11:00", endTime: "16:00", breakMinutes: 0 });
     expect((await setWeekPublished(A.ctx, est, monday, true)).emailed).toBe(1);
     const plans = await outbox("planning");
     expect(plans.map((p) => p.subject.startsWith("Planning modifié"))).toEqual([false, true]);

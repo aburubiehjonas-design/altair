@@ -1,18 +1,24 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Snowflake, Tag, Wheat } from "lucide-react";
-import type { AccessContext } from "@/lib/auth/permissions";
+import { BellRing, ClipboardList, Flame, PenLine, Snowflake, Tag, Wheat } from "lucide-react";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { haccpNow } from "@/lib/services/haccp-now";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
 import { traceStats } from "@/lib/services/haccp-trace";
+import { personnelBoard } from "@/lib/services/haccp-personnel";
+import { openRecallAlerts } from "@/lib/services/product-recalls";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
+import { NowCard } from "./now-card";
+import { RecallBanner } from "./recall-banner";
 
 /**
  * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
+ * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId)]);
+  const [grid, ca, tr, recalls, staff, now] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -20,10 +26,15 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
     { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
+    { href: `/haccp/rappels${q}`, title: "Rappels produits", hint: recalls.length ? `${recalls.length} à traiter` : "Aucun rappel pour vous", icon: BellRing, alert: recalls.length > 0 },
+    // Personnel (v0.387) : chacun touche son nom et signe les règles d'hygiène sur la tablette.
+    { href: `/haccp/personnel${q}`, title: "Règles d'hygiène", hint: staff.toSign.length ? `${staff.toSign.length} à signer` : "Signées par toute l'équipe", icon: PenLine, alert: staff.toSign.length > 0 },
     { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
   ];
   return (
     <div className="space-y-5" data-tablet-home>
+      <RecallBanner alerts={recalls} query={q} large />
+      <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       <DayBanner counter={c.today} establishment={establishmentName} />
       <ModuleTiles grid={grid} query={q} large />
       <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
