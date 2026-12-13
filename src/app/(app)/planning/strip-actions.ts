@@ -40,7 +40,7 @@ export async function saveObjectivesFormAction(_p: FormState, f: FormData): Prom
   const g = (k: string) => String(f.get(k) ?? "");
   try {
     await savePlanningObjectives(s.ctx, g("establishmentId"), g("from"), { maxCostPct: g("maxCostPct"), minProductivityHt: g("minProductivityHt"), maxWeeklyHours: g("maxWeeklyHours"), maxWeeklyCost: g("maxWeeklyCost"),
-      maxMonthlyHours: g("maxMonthlyHours"), maxMonthlyCost: g("maxMonthlyCost"), objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null });
+      maxMonthlyHours: g("maxMonthlyHours"), maxMonthlyCost: g("maxMonthlyCost"), targetWeeklySalesHt: g("targetWeeklySalesHt"), targetMonthlySalesHt: g("targetMonthlySalesHt"), objectivePeriod: g("objectivePeriod") === "mois" ? "mois" : g("objectivePeriod") === "semaine" ? "semaine" : null });
     revalidatePath("/planning");
     revalidatePath("/rh/objectifs");
     return { status: "success", message: "Objectifs enregistrés." };
