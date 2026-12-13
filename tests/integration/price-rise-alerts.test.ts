@@ -1,0 +1,77 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createInvoice, createSupplier } from "@/lib/services/purchases";
+import { createProduct } from "@/lib/services/products";
+import { saveOffer } from "@/lib/services/supplier-offers";
+import { saveRecipe } from "@/lib/services/stock";
+import { priceRiseAlerts } from "@/lib/services/price-rise-alerts";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+const TODAY = "2026-11-28";
+const line = (label: string, price: string) => ({ label, category: "food" as const, quantity: "10", unit: "kg" as const, unitPriceHt: price, vatRate: "5,5", trackPrice: true });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Hausses");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Hausses SAS" });
+  const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;
+  const maree = (await createSupplier(A.ctx, { name: "Marée", contactName: "Paul", email: "paul@maree.example" })).id;
+  const ocean = (await createSupplier(A.ctx, { name: "Océan" })).id;
+  const saumon = (await createProduct(A.ctx, { name: "Saumon", unit: "kg", category: "food" })).id;
+  const beurre = (await createProduct(A.ctx, { name: "Beurre", unit: "kg", category: "food" })).id;
+  await createInvoice(A.ctx, { establishmentId: est, supplierId: maree, invoiceNumber: "S1", invoiceDate: "2026-11-01", lines: [line("Saumon", "20.00"), line("Beurre", "8.00")] });
+  // Offre concurrente datée avant la dernière facture : le prix actuel reste celui de la facture.
+  await saveOffer(A.ctx, { itemId: saumon, supplierId: ocean, priceHt: "22", contentQuantity: "1", contentUnit: "kg", priceDate: "2026-11-10" });
+  await createInvoice(A.ctx, { establishmentId: est, supplierId: maree, invoiceNumber: "S2", invoiceDate: "2026-11-20", lines: [line("Saumon", "26.00")] }); // +30 %
+  await saveRecipe(A.ctx, null, { name: "Pavé de saumon", course: "plat", portions: "1", sellingPriceTtc: "22", vatRate: "0.10", lines: [{ itemId: saumon, quantity: "0,2", unit: "kg" }, { itemId: beurre, quantity: "0,01", unit: "kg" }] });
+  await saveRecipe(A.ctx, null, { name: "Rillettes de saumon", course: "entree", portions: "5", lines: [{ itemId: saumon, quantity: "0,5", unit: "kg" }] });
+  await saveRecipe(A.ctx, null, { name: "Beurre blanc", course: "plat", portions: "4", sellingPriceTtc: "4", vatRate: "0.10", lines: [{ itemId: beurre, quantity: "0,1", unit: "kg" }] });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Alertes de hausse de prix (lot Achats 5)", () => {
+  it("chiffre le surcoût annuel, les plats touchés, le fournisseur moins cher et prépare un brouillon", async () => {
+    const { alerts, total } = await priceRiseAlerts(A.ctx, TODAY);
+    expect(alerts.map((a) => a.row.item.name)).toEqual(["Saumon"]);
+    const a = alerts[0]!;
+    expect(a.row.impact.value).toBe("120.00"); // (26 − 20) × 20 kg
+    expect(total).toMatchObject({ value: "120.00", status: "estimated" });
+
+    // Plat d'abord ; la fiche sans saumon n'apparaît pas.
+    expect(a.recipes!.map((r) => r.name)).toEqual(["Pavé de saumon", "Rillettes de saumon"]);
+    const pave = a.recipes![0]!;
+    expect(pave.isDish).toBe(true);
+    expect(pave.impact.costBefore.toFixed()).toBe("4.08");
+    expect(pave.impact.costAfter.toFixed()).toBe("5.28");
+    expect(pave.impact.extraPerPortion.toFixed()).toBe("1.20");
+    expect(pave.impact.marginBefore!.toFixed()).toBe("15.92"); // 20 HT − 4,08
+    expect(pave.impact.marginAfter!.toFixed()).toBe("14.72");
+    const rill = a.recipes![1]!;
+    expect(rill).toMatchObject({ isDish: false });
+    expect(rill.impact.marginBefore).toBeNull();
+    expect(rill.impact.extraPerPortion.toFixed()).toBe("0.60"); // 0,1 kg × 6 €
+
+    expect(a.cheaper).toMatchObject({ supplierName: "Océan" });
+    expect(a.cheaper!.normalized.toString()).toBe("22");
+    expect(a.cheaper!.gapPct.toString()).toBe("-15.4");
+    expect(a.cheaper!.saving.value).toBe("80.00"); // (26 − 22) × 20 kg
+
+    // Brouillon jamais envoyé : adresse et texte pour la messagerie de la personne.
+    expect(a.draft).toMatchObject({ to: "paul@maree.example", supplierName: "Marée", subject: "Saumon : évolution de votre tarif" });
+    expect(a.draft.text).toContain("Bonjour Paul,");
+    expect(a.draft.text).toContain("est passé de 20,00 € HT / kg (01/11/2026) à 26,00 € HT / kg (20/11/2026), soit une hausse de 30 %.");
+    expect(a.draft.text).toContain("offre équivalente à 22,00 € HT");
+    expect(a.draft.text).not.toContain("Océan"); // le concurrent n'est jamais nommé
+  });
+
+  it("droits et isolation", async () => {
+    await expect(priceRiseAlerts({ ...A.ctx, role: "staff" }, TODAY)).rejects.toThrow(PermissionDeniedError);
+    const other = await priceRiseAlerts(B.ctx, TODAY);
+    expect(other.alerts).toEqual([]);
+    expect(other.total.value).toBeNull();
+  });
+});

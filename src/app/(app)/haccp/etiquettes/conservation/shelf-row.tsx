@@ -7,7 +7,7 @@ import { saveShelfLifeAction } from "../actions";
 const idle: FormState = { status: "idle", message: null };
 
 /** Une ligne réglable : durée J+n (et consigne de conservation pour une fiche), enregistrée sans quitter la page. */
-export function ShelfRow({ target, id, name, days, storageNote, canManage }: { target: "recipe" | "item"; id: string; name: string; days: number | null; storageNote?: string | null; canManage: boolean }) {
+export function ShelfRow({ target, id, name, days, storageNote, canManage }: { target: "recipe" | "item" | "thaw"; id: string; name: string; days: number | null; storageNote?: string | null; canManage: boolean }) {
   const [s, a, p] = useActionState(saveShelfLifeAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   if (!canManage) return (

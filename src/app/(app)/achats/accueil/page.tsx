@@ -1,7 +1,7 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { BookOpen, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
@@ -10,6 +10,12 @@ import { receptionsByDate } from "@/lib/services/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/supplier-directory";
 import { listSuppliers } from "@/lib/services/purchases";
 import { loadScope } from "../../scope-data";
+import { budgetBoard, pendingApprovals } from "@/lib/services/purchase-budgets";
+import { budgetViews } from "@/components/purchasing/budget-views";
+import { BudgetBar } from "@/components/purchasing/budget-bar";
+import { ApprovalActions } from "@/components/purchasing/approval-actions";
+import { COST_CENTER_LABELS } from "@/lib/purchasing/cost-centers";
+import { formatEUR, Money } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/^./, (c) => c.toUpperCase());
@@ -30,6 +36,11 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     receptionsByDate(s.ctx, scope.establishmentIds), canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
     supplierReferenceCounts(s.ctx), listSuppliers(s.ctx),
   ]);
+  // Budgets par poste et commandes à valider (v0.401).
+  const canApprove = hasPermission(s.ctx, "purchases.approve");
+  const [toApprove, boards] = await Promise.all([pendingApprovals(s.ctx, scope.establishmentIds), Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e)))]);
+  const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  const withBudget = boards.filter((b) => b.anyBudget);
   const waiting = rec.days.flatMap((d) => d.orders).filter((o) => o.state !== "recue");
   const late = waiting.filter((o) => o.state === "en_retard").length;
   const drafts = invs.filter((i) => i.inv.status !== "validated");
@@ -45,11 +56,13 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
  ].filter((t) => central || !isCentralPurchasingPath(t.href));
   const admin: { href: string; title: string; hint: string; icon: LucideIcon }[] = [
     { href: "/achats/commandes", title: "Historique des commandes", hint: `${Object.values(counts).reduce((a, b) => a + b, 0)} commandes`, icon: BookOpen },
+    { href: "/achats/controle", title: "Contrôle des commandes", hint: "commande, bon de livraison et facture côte à côte", icon: ShieldCheck },
     { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
     { href: "/achats/mercuriales", title: "Mercuriales", hint: `${refTotal} référence${refTotal > 1 ? "s" : ""} fournisseurs`, icon: FileSpreadsheet },
     { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },
     // Restaurants (v0.235) : leurs demandes d'avoir (manquant, abîmé, erreur de prix) ont leur tuile.
     ...(central ? [] : [{ href: "/achats/avoirs", title: "Demandes d'avoir", hint: "manquant, abîmé, erreur de prix", icon: FileMinus }]),
+    ...(canApprove || hasPermission(s.ctx, "budget.manage") ? [{ href: "/achats/budgets", title: "Budgets", hint: "cuisine, bar, salle, entretien", icon: Gauge }] : []),
     { href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat },
     ...(canStock ? [{ href: "/stocks", title: "Produits et stock", hint: "stock, seuils, conditionnements", icon: Package }] : []),
   ].filter((t) => central || !isCentralPurchasingPath(t.href));
@@ -69,6 +82,30 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
           </span>
           <ChevronRight className="h-5 w-5 opacity-70" aria-hidden />
         </Link>
+      )}
+      {toApprove.length > 0 && (
+        <section aria-label="À valider" className="space-y-2" data-home-approvals>
+          <h2 className="text-lg font-bold">À valider <span className="num text-muted">{toApprove.length}</span></h2>
+          {toApprove.map((a) => (
+            <div key={a.id} className="flex flex-col gap-3 rounded-2xl border border-warning/40 bg-warning/5 p-4 sm:flex-row sm:items-center" data-approval={a.id}>
+              <Link href={`/achats/commandes/${a.id}`} className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{a.supplierName} · <span className="num">{formatEUR(Money.of(a.totalHt))}</span></span>
+                <span className="block truncate text-xs text-muted">{[a.costCenter ? COST_CENTER_LABELS[a.costCenter] : null, a.requestedBy, scope.establishments.length > 1 ? a.establishmentName : null].filter(Boolean).join(" · ")}</span>
+              </Link>
+              {canApprove && <div className="sm:w-64"><ApprovalActions orderId={a.id} compact /></div>}
+            </div>
+          ))}
+        </section>
+      )}
+      {withBudget.length > 0 && (
+        <section aria-label="Budgets de la semaine" className="rounded-2xl border border-border bg-surface p-4 shadow-xs" data-home-budgets>
+          {withBudget.map((b) => (
+            <div key={b.establishmentId} className="space-y-3 [&+&]:mt-4">
+              {withBudget.length > 1 && <p className="text-xs font-semibold uppercase tracking-wider text-muted">{estName.get(b.establishmentId)}</p>}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{budgetViews(b).filter((v) => v.budget).map((v) => <BudgetBar key={v.costCenter} b={v} />)}</div>
+            </div>
+          ))}
+        </section>
       )}
       <section aria-label="Gestes du quotidien" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (

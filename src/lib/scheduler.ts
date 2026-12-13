@@ -1,5 +1,6 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { deliverAllPending } from "@/lib/services/mail";
+import { runPlanningNotices } from "@/lib/services/planning-notices";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
 import { runAllAutomations } from "@/lib/services/automations";
 import { runChallengeClosing } from "@/lib/services/challenges";
@@ -8,11 +9,14 @@ import { runReservationReminders } from "@/lib/services/reservations";
 import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
+import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
+import { runThermometerReminders } from "@/lib/services/haccp-thermometers";
+import { runHaccpLateAlerts } from "@/lib/services/haccp-now";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
@@ -103,6 +107,9 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
     // avant les automatisations pour qu'elles les signalent dans la même passe.
     { name: "HACCP", run: async () => { const h = await runHaccpAutomation(now); if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`); } },
+    // Thermomètres (v0.399) : vérification dans l'eau glacée attendue chaque mois ; rappel hebdomadaire tant qu'elle manque.
+    { name: "thermomètres", run: async () => { const n = await runThermometerReminders(now); if (n) info(`thermomètres : ${n} rappel(s) envoyé(s)`); } },
+    { name: "HACCP en retard", run: async () => { const h = await runHaccpLateAlerts(now); if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`); } },
     { name: "automatisations", run: async () => {
       const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
       if (a.notified || a.drafts) info(`automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`);
@@ -124,6 +131,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
     // Planning à signer (v0.322) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
     { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
+    // Planning modifié après publication (v0.395) : chaque salarié dont les horaires ont changé est prévenu une fois, 10 min après la dernière modification.
+    { name: "alertes de planning modifié", run: async () => { const pn = await runPlanningNotices(now); if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`); } },
     { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
@@ -154,6 +163,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
     { name: "équipe selon le contrat", run: async () => { const n = await syncTeamsFromContracts(todayParis(now), { daily: true }); if (n) info(`équipe mise à jour selon le contrat : ${n}`); } },
     { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
+    // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
+    { name: "résumé achats du lundi", run: async () => { const wd = await runWeeklyPurchasingDigest(now, publicAppUrl()); if (wd.organizations) info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },

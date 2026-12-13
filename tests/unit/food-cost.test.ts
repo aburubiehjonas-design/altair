@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { Money } from "@/lib/finance";
+import { DEFAULT_STORAGE_ZONES, NO_ZONE, totalsByZone, zoneOf, zoneOptions } from "@/lib/stock/storage-zones";
+import { foodCostFigures, ratioPct, type FoodCostRow } from "@/lib/stock/food-cost";
+
+const P = { from: "2026-11-01", to: "2026-11-30" };
+const m = (v: string | null) => (v === null ? null : Money.of(v));
+const row = (category: string, actual: string | null, theoretical: string | null, covered = true): FoodCostRow => ({
+  category, covered, values: { opening: m("0"), purchased: m("0"), closing: m("0"), actual: m(actual), lost: m("0"), theoretical: m(theoretical), unexplained: actual && theoretical ? m(Money.of(actual).sub(Money.of(theoretical)).toFixed()) : null },
+});
+
+describe("Zones de stockage", () => {
+  it("zones proposées d'abord, sans doublon, « Sans zone » à part", () => {
+    expect(zoneOf("  chambre   froide ")).toBe("chambre froide");
+    expect(zoneOf(null)).toBe(NO_ZONE);
+    expect(zoneOptions(["Cave", "cave", "Économat", null, ""])).toEqual([...DEFAULT_STORAGE_ZONES, "Économat"]);
+  });
+  it("valeur par zone : ligne sans prix exclue et comptée, zone sans aucune valeur = null (jamais 0)", () => {
+    const t = totalsByZone([{ zone: "Cave", value: "10.00" }, { zone: "cave", value: null }, { zone: null, value: "2.50" }, { zone: "Bar", value: null }]);
+    expect(t.map((z) => [z.zone, z.value?.toFixed() ?? null, z.lines, z.missing])).toEqual([["Bar", null, 1, 1], ["Cave", "10.00", 2, 1], [NO_ZONE, "2.50", 1, 0]]);
+  });
+});
+
+describe("Ratio matière", () => {
+  it("pourcentage au dixième, null sans CA ou CA nul", () => {
+    expect(ratioPct(Money.of("28.37"), Money.of("100"))?.toFixed(1)).toBe("28.4");
+    expect(ratioPct(Money.of("10"), null)).toBeNull();
+    expect(ratioPct(Money.of("10"), Money.of("0"))).toBeNull();
+    expect(ratioPct(null, Money.of("100"))).toBeNull();
+  });
+  it("non alimentaire hors ratio ; théorique sur produits couverts ; écart en points", () => {
+    const f = foodCostFigures({
+      rows: [row("food", "300", "250"), row("beverage", "100", "90"), row("cleaning_maintenance", "40", null, false), row("food", "20", null, false)],
+      sales: { amountHt: Money.of("1000"), daysWithSales: 30, sources: ["Caisse Cashpad"], lastSyncAt: null },
+      period: P, periodDays: 30, stockReliability: "high", theoreticalMissing: false, isDemo: false,
+    });
+    expect(f.actual.value).toBe("420.00");
+    expect(f.actualRatio.value).toBe("42.0");
+    expect(f.theoreticalRatio.value).toBe("34.0");
+    expect(f.gapPts.value).toBe("8.0");
+    expect(f.groups.find((g) => g.group === "solide_non_alimentaire")!.actual.value!.toFixed()).toBe("40.00");
+  });
+  it("sans ventes : CA et ratios « Donnée manquante », avec la raison", () => {
+    const f = foodCostFigures({ rows: [row("food", "300", "250")], sales: { amountHt: null, daysWithSales: 0, sources: [], lastSyncAt: null }, period: P, periodDays: 30, stockReliability: "high", theoreticalMissing: false, isDemo: false });
+    expect(f.revenue).toMatchObject({ value: null, status: "missing", reliability: "none" });
+    expect(f.actualRatio).toMatchObject({ value: null, status: "missing" });
+    expect(f.gapPts.value).toBeNull();
+    expect(f.actualRatio.warnings.join(" ")).toMatch(/Cashpad/);
+  });
+});

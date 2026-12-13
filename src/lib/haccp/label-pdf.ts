@@ -5,12 +5,14 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
-import { compositionSegments, kitchenLabelKindLabel, labelFormat, allergenLine, type KitchenLabelIngredient, type Segment } from "./kitchen-labels";
+import { compositionSegments, kitchenLabelKindLabel, labelDateShort, labelDateTitle, labelFormat, labelStartTitle, allergenLine, type KitchenLabelIngredient, type Segment } from "./kitchen-labels";
 
 export interface LabelPrint {
   kind: string; productLabel: string; lotNumber: string; supplierLot: string | null;
   /** Date et heure lisibles (« 01/12/2026 14:05 »). */
   producedAt: string; dlc: string; service: string | null; quantity: string | null;
+  /** Date d'origine du fabricant (entamé, décongélation) et sa nature (dlc / ddm), imprimées pour lever toute confusion. */
+  originalDlc?: string | null; originalDateKind?: string | null;
   allergens: readonly string[]; allergenTraces: readonly string[]; ingredients: readonly KitchenLabelIngredient[];
   storageNote: string | null; establishment: string; printedBy: string; copies: number;
   /** Lien encodé dans le QR code (recherche du lot dans ALTAIR) ; null = pas de QR code. */
@@ -84,16 +86,20 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     page.drawText(fitText(f, t, bold ? f.bold : f.reg, size, width), { x, y: y - size, size, font: bold ? f.bold : f.reg, color: BLACK });
     y -= size * 1.25;
   };
-  const dlcTitle = l.kind === "temoin" ? "À garder jusqu'au" : l.kind === "ouverture" ? "DLC secondaire" : "À consommer jusqu'au";
-  const madeLabel = l.kind === "temoin" ? "Service du" : l.kind === "ouverture" ? "Ouvert le" : "Fabriqué le";
+  const dlcTitle = labelDateTitle(l.kind, l.originalDateKind);
+  const madeLabel = labelStartTitle(l.kind);
   const allergens = allergenLine(l.allergens);
+  const origin = l.originalDlc ? `${l.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(l.originalDlc)}` : null;
+  const noAllergen = l.kind === "ouverture" || l.kind === "decongelation" ? "voir l'emballage d'origine" : "aucun déclaré";
 
   if (small) {
     // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
     text(l.productLabel, 8.5, true);
-    text(`${l.kind === "temoin" ? "Garder" : "DLC"} ${frDay(l.dlc)}`, 12, true);
+    text(`${labelDateShort(l.kind, l.originalDateKind)} ${frDay(l.dlc)}`, 12, true);
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
-    if (allergens) text(`Allergènes : ${allergens}`, 6, true); else if (l.kind !== "ouverture") text("Allergènes : aucun déclaré", 6);
+    if (l.kind === "decongelation") text("Décongelé au froid · ne jamais recongeler", 6, true);
+    else if (origin) text(origin, 6);
+    if (allergens) text(`Allergènes : ${allergens}`, 6, true); else if (l.kind !== "ouverture" && l.kind !== "decongelation") text("Allergènes : aucun déclaré", 6);
     text(`Préparé par ${l.printedBy}`, 6);
     return;
   }
@@ -109,6 +115,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   y -= boxH + 4;
   text(`${madeLabel} ${l.producedAt}${l.service ? ` · ${l.service}` : ""}`, 7 * k, true);
   text(`Lot ${l.lotNumber}${l.supplierLot ? ` · lot fournisseur ${l.supplierLot}` : ""}`, 7 * k);
+  if (origin) text(origin, 7 * k);
   if (l.quantity) text(`Quantité : ${l.quantity}`, 7 * k);
   if (l.storageNote) text(l.storageNote, 6.5 * k);
   y -= 2;
@@ -122,7 +129,7 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   }
   const asz = 6.5 * k;
   const aLines = Math.max(1, Math.min(3, room(asz)));
-  y -= drawRich(page, f, [{ text: "Allergènes : ", bold: false }, { text: allergens || (l.kind === "ouverture" ? "voir l'emballage d'origine" : "aucun déclaré"), bold: !!allergens }], pad, y, inner, asz, aLines) * asz * 1.18;
+  y -= drawRich(page, f, [{ text: "Allergènes : ", bold: false }, { text: allergens || noAllergen, bold: !!allergens }], pad, y, inner, asz, aLines) * asz * 1.18;
   if (l.allergenTraces.length && room(asz) > 0) y -= drawRich(page, f, [{ text: "Traces possibles : ", bold: false }, { text: allergenLine(l.allergenTraces), bold: true }], pad, y, inner, asz, 2) * asz * 1.18;
   // Pied : auteur et QR code du lot.
   page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), { x: pad, y: pad, size: 5.5 * k, font: f.reg, color: BLACK });
