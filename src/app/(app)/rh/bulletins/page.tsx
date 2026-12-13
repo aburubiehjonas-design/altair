@@ -35,9 +35,9 @@ export default async function RhPayslipsPage({ searchParams }: { searchParams: P
       description="Un seul PDF du cabinet : chaque salarié reçoit le sien.">
       {pending.length > 0 && (
         <Card className="mb-4 border-[#F0D9A8] bg-[#FFF8EA]" data-pending-batches>
-          <p className="text-sm font-semibold text-[#8A5300]">Pages à classer</p>
+          <p className="text-sm font-semibold text-[#8A5300]">À vérifier</p>
           <ul className="mt-1 space-y-1 text-sm">{pending.map((b) => (
-            <li key={b.id}><Link className="font-semibold text-accent underline" href={`/rh/bulletins/${b.id}`}>{b.fileName}</Link> · {monthLabel(b.period)} · {b.pageCount} pages, {b.pages.filter((p) => !p.employeeId).length} à classer</li>
+            <li key={b.id}><Link className="font-semibold text-accent underline" href={`/rh/bulletins/${b.id}`}>{b.fileName}</Link> · {monthLabel(b.period)} · {b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite").length} page(s) à vérifier</li>
           ))}</ul>
         </Card>
       )}

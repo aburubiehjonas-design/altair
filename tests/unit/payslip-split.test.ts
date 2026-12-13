@@ -38,8 +38,16 @@ describe("matchPages", () => {
       "",
       `${pad} Récapitulatif employeur des charges`,
     ], C);
-    expect(r.map((p) => [p.employeeId, p.reason])).toEqual([["a", "nir"], ["a", "suite"], ["b", "nom"], [null, "homonymes"], [null, "illisible"], [null, "aucun"]]);
+    expect(r.map((p) => [p.employeeId, p.reason])).toEqual([["a", "nir"], ["a", "suite"], ["b", "nom"], [null, "homonymes"], [null, "illisible"], [null, "recap"]]);
     expect(r[0]!.excerpt.length).toBeLessThanOrEqual(160);
+  });
+  it("une page qui nomme quelqu'un d'inconnu n'est pas une suite", () => {
+    const r = matchPages([`${pad} M. Lou FICTIF`, `${pad} Mme C. EXEMPL. serveuse`, `${pad} N SS 1 88 07 75 111 222 33`], C);
+    expect(r.slice(1).map((p) => [p.employeeId, p.reason])).toEqual([[null, "aucun"], [null, "aucun"]]);
+  });
+  it("une page de récapitulatif après un bulletin n'est jamais rattachée au salarié", () => {
+    const r = matchPages([`${pad} M. Lou FICTIF`, `${pad} Journal de paie total général`], C);
+    expect(r[1]).toMatchObject({ employeeId: null, reason: "recap" });
   });
 });
 

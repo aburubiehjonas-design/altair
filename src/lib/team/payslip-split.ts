@@ -17,7 +17,7 @@ export interface SplitCandidate {
   nir?: string | null;
 }
 
-export type PageMatchReason = "nir" | "nom" | "suite" | "homonymes" | "aucun" | "illisible";
+export type PageMatchReason = "nir" | "nom" | "suite" | "homonymes" | "recap" | "aucun" | "illisible";
 export interface PageMatch {
   /** Numéro de page (1 = première). */
   page: number;
@@ -56,6 +56,14 @@ export function nameScore(normPage: string, c: SplitCandidate): number {
   return best;
 }
 
+/** Pages de synthèse de toute l'équipe (journal de paie, récapitulatif, état des charges) : jamais données à un salarié. */
+const RECAP_RE = /\b(RECAPITULATIF|RECAP|JOURNAL DE PAIE|LIVRE DE PAIE|ETAT DES CHARGES|TOTAL GENERAL|TOTAUX|CUMULS? EMPLOYEUR|SYNTHESE)\b/;
+export const isRecapPage = (normPage: string) => RECAP_RE.test(normPage);
+
+/** La page désigne quelqu'un (civilité ou n° de sécurité sociale) : ce n'est pas une simple suite, on ne la rattache pas d'office. */
+export const namesSomeone = (rawPage: string, normPage: string) =>
+  /\b(MME|MLLE|MADAME|MONSIEUR|M) [A-Z]/.test(normPage) || /\b[12]\s?\d{2}\s?(0[1-9]|1[0-2]|[2-9]\d)\s?(\d{2}|2A|2B)\s?\d{3}\s?\d{3}\b/i.test(rawPage);
+
 const excerptOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
 
 /** Rattache chaque page à un salarié (ou la laisse à classer), dans l'ordre du PDF. */
@@ -73,8 +81,9 @@ export function matchPages(pageTexts: readonly string[], candidates: readonly Sp
     const best = scored.filter((x) => x.s === top);
     if (best.length === 1) { out.push({ page, employeeId: best[0]!.c.id, reason: "nom", excerpt }); return; }
     if (best.length > 1) { out.push({ page, employeeId: null, reason: "homonymes", excerpt }); return; }
+    if (isRecapPage(norm)) { out.push({ page, employeeId: null, reason: "recap", excerpt }); return; }
     const prev = out[out.length - 1];
-    if (prev?.employeeId && (prev.reason === "nir" || prev.reason === "nom" || prev.reason === "suite")) {
+    if (prev?.employeeId && (prev.reason === "nir" || prev.reason === "nom" || prev.reason === "suite") && !namesSomeone(text, norm)) {
       out.push({ page, employeeId: prev.employeeId, reason: "suite", excerpt }); return;
     }
     out.push({ page, employeeId: null, reason: "aucun", excerpt });
@@ -87,6 +96,7 @@ export const MATCH_REASON_LABEL: Record<PageMatchReason, string> = {
   nom: "Nom",
   suite: "Suite ? À vérifier",
   homonymes: "Homonymes",
+  recap: "Récapitulatif",
   aucun: "Inconnu",
   illisible: "Illisible",
 };

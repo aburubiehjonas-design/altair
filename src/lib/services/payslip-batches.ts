@@ -89,7 +89,7 @@ export async function createPayslipBatch(ctx: AccessContext, input: { establishm
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "payslip_batch.upload", entityType: "payslip_batch", entityId: row!.id,
       establishmentId: input.establishmentId, after: { period: finalPeriod, pages: count, recognized: pages.filter((p) => p.employeeId).length, sha256 } });
     // Tout est sûr (chaque page reconnue par le NIR ou le nom, mois connu) : la distribution peut partir sans écran de vérification.
-    const certain = !!detected && pages.every((p) => p.reason === "nir" || p.reason === "nom");
+    const certain = !!detected && pages.every((p) => p.reason === "nir" || p.reason === "nom" || p.reason === "recap") && pages.some((p) => p.employeeId);
     return { id: row!.id, period: finalPeriod, pages, certain };
   });
 }

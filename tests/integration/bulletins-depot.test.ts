@@ -68,7 +68,7 @@ describe("Bulletins en un seul dépôt", () => {
     const bytes = await pdf([`${head}\nM. Lou FICTIF`, `${head}\nsuite cotisations`, "", `${head}\nRecapitulatif employeur`]);
     const r = await createPayslipBatch(A.ctx, { establishmentId: est, fileName: "decembre.pdf", bytes, period: "2026-10", today: "2026-12-13" });
     expect(r.certain).toBe(false);
-    expect(r.pages.map((p) => p.reason)).toEqual(["nom", "suite", "illisible", "aucun"]);
+    expect(r.pages.map((p) => p.reason)).toEqual(["nom", "suite", "illisible", "recap"]);
     const view = await getPayslipBatch(A.ctx, r.id);
     expect(view.batch.hasFile).toBe(true);
     expect(view.employees.map((e) => e.id)).toEqual(expect.arrayContaining([ines, lou, noe]));

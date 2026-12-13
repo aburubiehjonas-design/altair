@@ -12,7 +12,7 @@ import { cancelPayslipBatchAction, distributePayslipBatchAction } from "../actio
 export const metadata: Metadata = { title: "RH · Vérifier les bulletins" };
 
 const TONE: Record<PageMatchReason, string> = {
-  nir: "text-[#1F6B3A]", nom: "text-[#1F6B3A]", suite: "text-[#8A5300]", homonymes: "text-[#A3242A]", aucun: "text-[#A3242A]", illisible: "text-[#A3242A]",
+  nir: "text-[#1F6B3A]", nom: "text-[#1F6B3A]", suite: "text-[#8A5300]", homonymes: "text-[#A3242A]", recap: "text-muted", aucun: "text-[#A3242A]", illisible: "text-[#A3242A]",
 };
 
 /** Vérification d'un dépôt (v0.391) : une ligne par page, salarié proposé modifiable, puis distribution. */
@@ -23,7 +23,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
   try { data = await getPayslipBatch(s.ctx, id); } catch (e) { if (e instanceof PayslipBatchError) notFound(); throw e; }
   const { batch: b, employees, alreadyFor } = data;
   const editable = b.status === "a_verifier" && b.hasFile;
-  const toSort = b.pages.filter((p) => !p.employeeId).length;
+  const toSort = b.pages.filter((p) => !p.employeeId && p.reason !== "recap").length;
   const toCheck = b.pages.filter((p) => p.reason === "suite").length;
   const people = new Set(b.pages.map((p) => p.employeeId).filter(Boolean)).size;
   const already = employees.filter((e) => alreadyFor.includes(e.id) && b.pages.some((p) => p.employeeId === e.id));
@@ -47,13 +47,13 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
         {editable ? (
           <ActionForm action={distributePayslipBatchAction} hidden={{ batchId: b.id }} submit="Distribuer" pending="Distribution…">
             <div className="max-w-xs"><Label htmlFor="d-period" required>Mois de paie</Label><Input id="d-period" name="period" type="month" defaultValue={b.period} required /></div>
-            {[{ key: "check", rows: b.pages.filter((p) => !p.employeeId || p.reason === "suite"), title: null },
-              { key: "ok", rows: b.pages.filter((p) => p.employeeId && p.reason !== "suite"), title: "Pages reconnues" }].map((grp) => !grp.rows.length ? null : (() => {
+            {[{ key: "check", rows: b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite"), title: null },
+              { key: "ok", rows: b.pages.filter((p) => (p.employeeId && p.reason !== "suite") || p.reason === "recap"), title: "Pages reconnues" }].map((grp) => !grp.rows.length ? null : (() => {
               const table = (
                 <div className="overflow-x-auto"><table className={tableClass} data-batch-pages={grp.key}>
                   <thead><tr><th>Page</th><th>Aperçu</th><th>Reconnaissance</th><th>Salarié</th></tr></thead>
                   <tbody>{grp.rows.map((p) => (
-                    <tr key={p.page} data-page={p.page} className={cn(!p.employeeId && "[&_td]:bg-[#FFF4F4]")}>
+                    <tr key={p.page} data-page={p.page} className={cn(!p.employeeId && p.reason !== "recap" && "[&_td]:bg-[#FFF4F4]")}>
                       <td className="whitespace-nowrap"><b>{p.page}</b> <a href={`/rh/bulletins/${b.id}/page/${p.page}`} target="_blank" rel="noopener" className="ml-1 text-xs font-semibold text-accent underline">Voir</a></td>
                       <td className="max-w-[22rem] text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
                       <td className={cn("text-xs font-semibold", TONE[p.reason as PageMatchReason])}>{MATCH_REASON_LABEL[p.reason as PageMatchReason] ?? p.reason}</td>
