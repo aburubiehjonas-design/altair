@@ -1,5 +1,5 @@
 /**
- * RH › Masse salariale (v0.392, lot C du 13/12/2026) : le suivi prévu / réel de la Finance (`getPayrollTracking`, réutilisé
+ * RH › Masse salariale (v0.386, lot C du 13/12/2026) : le suivi prévu / réel de la Finance (`getPayrollTracking`, réutilisé
  * tel quel) + la même période un an plus tôt + la paie déclarée (charges « salaires et cotisations » : bulletins, journal
  * de paie). Lecture seule : aucune écriture, donc aucun audit.
  *

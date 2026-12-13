@@ -8,7 +8,7 @@ import { createPayrollBonusAction, deletePayrollBonusAction, deletePayrollParame
 
 /**
  * Coefficient de charges patronales (versions datées), primes de la période et paramètres de masse salariale, partagés
- * par Finance › Masse salariale et RH › Masse salariale (v0.392 : le module Finance peut être masqué, le coefficient doit
+ * par Finance › Masse salariale et RH › Masse salariale (v0.386 : le module Finance peut être masqué, le coefficient doit
  * rester accessible depuis RH). Aucun taux par défaut : « à valider par l'expert-comptable ».
  */
 const frDate = (iso: string) => iso.split("-").reverse().join("/");

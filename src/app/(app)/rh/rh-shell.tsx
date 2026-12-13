@@ -51,7 +51,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
 }
 
 /**
- * RH › Masse salariale (v0.392) : visible avec les données sensibles de l'équipe (RH, direction, comptable) ou la Finance
+ * RH › Masse salariale (v0.386) : visible avec les données sensibles de l'équipe (RH, direction, comptable) ou la Finance
  * (gérant), comme le service `getPayrollTracking`.
  */
 export function rhPayrollVisible(ctx: AccessContext): boolean {

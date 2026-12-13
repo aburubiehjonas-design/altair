@@ -6,7 +6,7 @@ import type { getPayrollTracking } from "@/lib/services/payroll-tracking";
 
 /**
  * Vue du suivi de la masse salariale (prévu / réel, ratio au CA, jour par jour, par poste, par équipe, par semaine),
- * partagée par Finance › Masse salariale et RH › Masse salariale (v0.392 : extraite de la page Finance, sans copie).
+ * partagée par Finance › Masse salariale et RH › Masse salariale (v0.386 : extraite de la page Finance, sans copie).
  */
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const pct = (v: string | null) => (v === null ? "Donnée manquante" : `${v.replace(/\.?0+$/, "").replace(".", ",")} %`);

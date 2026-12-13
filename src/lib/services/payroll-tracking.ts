@@ -18,12 +18,12 @@ export class PayrollTrackingError extends Error {}
 const MAX_DAYS = 93;
 
 /**
- * Droits : « finance.view » (comme la masse salariale du résultat) ou « team.sensitive » (RH, v0.392). Le détail jour par jour, par semaine et par équipe
+ * Droits : « finance.view » (comme la masse salariale du résultat) ou « team.sensitive » (RH, v0.386). Le détail jour par jour, par semaine et par équipe
  * exige en plus « team.view » : sur un petit effectif, un montant journalier révélerait un salaire individuel (K-109).
  * Les totaux restent visibles avec « finance.view » (choix du porteur, K-109).
  */
 export async function getPayrollTracking(ctx: AccessContext, establishmentId: string, period: Period, today: string, dbx: DB = defaultDb) {
-  // v0.392 : RH › Masse salariale ouvre aussi le suivi aux rôles qui voient les salaires (« team.sensitive », rôle RH)
+  // v0.386 : RH › Masse salariale ouvre aussi le suivi aux rôles qui voient les salaires (« team.sensitive », rôle RH)
   // sans accès à la Finance. Les ventes restent soumises à « sales.view » (ratios « Donnée manquante » sinon).
   if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);

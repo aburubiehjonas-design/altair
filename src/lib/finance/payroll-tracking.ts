@@ -34,7 +34,7 @@ export interface TrackingRow {
   contractWeeklyMinutes?: number | null;
   /** Heure de début (ordre des heures dans la semaine pour les majorations). */
   startTime?: string;
-  /** Poste du contrat ce jour-là (v0.392, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
+  /** Poste du contrat ce jour-là (v0.386, regroupement « par poste » de RH › Masse salariale) ; absent : « Poste non renseigné ». */
   position?: string | null;
 }
 export interface PlannedRow extends TrackingRow { published: boolean }
@@ -98,7 +98,7 @@ export interface PayrollTracking {
   days: TrackingDay[];
   weeks: (TrackingGroup & { from: string; to: string; salesHt: string | null })[];
   teams: TrackingGroup[];
-  /** Par poste du contrat (v0.392). */
+  /** Par poste du contrat (v0.386). */
   positions: TrackingGroup[];
   plannedLoaded: Figure;
   plannedGross: Figure;
@@ -115,7 +115,7 @@ export interface PayrollTracking {
   /** Primes et avantages en nature chargés de la période (inclus dans le prévu et le réel). */
   extras: Figure;
   daysOverThreshold: string[];
-  /** Heures de la période en minutes (v0.392) : planifiées, et réelles (validées ou pointées) jusqu'à aujourd'hui. */
+  /** Heures de la période en minutes (v0.386) : planifiées, et réelles (validées ou pointées) jusqu'à aujourd'hui. */
   plannedMinutes: number;
   actualMinutes: number;
   draftMinutes: number;

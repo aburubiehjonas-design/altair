@@ -45,7 +45,7 @@ function deltaCell(r: YearCompareRow) {
 }
 
 /**
- * RH › Masse salariale (v0.392, lot C demandé le 13/12/2026 : « pense comme un patron qui regarde les chiffres ») :
+ * RH › Masse salariale (v0.386, lot C demandé le 13/12/2026 : « pense comme un patron qui regarde les chiffres ») :
  * prévu (planning), réel (heures validées ou pointées), paie déclarée (bulletins) quand elle existe, % des ventes,
  * par poste, par équipe et par semaine, comparé à la même période de l'an dernier. Le coefficient de charges patronales
  * se règle ici aussi (la Finance peut être masquée). Estimation de gestion : ALTAIR ne fait pas la paie.

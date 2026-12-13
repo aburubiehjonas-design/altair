@@ -1,5 +1,5 @@
 /**
- * RH › Masse salariale (v0.392, lot C du 13/12/2026) : ce que regarde le patron. Moteur pur, testé.
+ * RH › Masse salariale (v0.386, lot C du 13/12/2026) : ce que regarde le patron. Moteur pur, testé.
  *
  * - **Paie déclarée** : charges « salaires et cotisations » saisies (bulletins de paie, journal de paie du cabinet),
  *   réparties au prorata des jours de la période (FIN-ALLOC-001). C'est le chiffre qui fait foi quand il existe ;

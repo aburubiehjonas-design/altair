@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] RH › Masse salariale : prévu, réel, paie déclarée (bulletins) et écart, % des ventes, par poste / équipe / semaine, comparaison N-1, coefficient de charges et primes depuis RH (v0.392). Reste : import du journal de paie en un dépôt (lot B), masse salariale sur 12 mois glissants.
+- [x] RH › Masse salariale : prévu, réel, paie déclarée (bulletins) et écart, % des ventes, par poste / équipe / semaine, comparaison N-1, coefficient de charges et primes depuis RH (v0.386). Reste : import du journal de paie en un dépôt (lot B), masse salariale sur 12 mois glissants.
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.

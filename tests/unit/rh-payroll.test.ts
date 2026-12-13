@@ -5,7 +5,7 @@ import { bookedGap, bookedPayroll, compareYears, computePayrollTracking, minusOn
 const meta = { computedAt: "2026-12-13T00:00:00.000Z", isDemo: false };
 const nov = { from: "2026-11-01", to: "2026-11-30" };
 
-describe("RH › Masse salariale (v0.392) : période N-1", () => {
+describe("RH › Masse salariale (v0.386) : période N-1", () => {
   it("recule d'un an, le 29 février devient le 28", () => {
     expect(minusOneYear("2026-12-13")).toBe("2025-12-13");
     expect(minusOneYear("2028-02-29")).toBe("2027-02-28");
@@ -60,7 +60,7 @@ describe("Comparaison avec l'an dernier", () => {
   });
 });
 
-describe("Suivi par poste (v0.392)", () => {
+describe("Suivi par poste (v0.386)", () => {
   const E = "est-a";
   const pl = (employeeId: string, position: string | null, minutes: number): PlannedRow => ({ establishmentId: E, employeeId, team: "Salle", date: "2026-11-02", minutes, rate: "12", published: true, position });
   const ac = (employeeId: string, position: string | null, minutes: number): ActualRow => ({ establishmentId: E, employeeId, team: "Salle", date: "2026-11-02", minutes, rate: "12", method: "validated", position });

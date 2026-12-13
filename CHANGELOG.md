@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.392.0] — 13/12/2026 — RH › Masse salariale (numéro provisoire, attribué à la fusion)
+## [0.386.0] — 13/12/2026 — RH › Masse salariale
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)
 - Page `/rh/masse-salariale` (onglet « Masse salariale » du sous-menu RH, visible avec `team.sensitive` ou `finance.view`) : chiffres clés (réel chargé, % des ventes, paie déclarée ou prévu, projection) avec N-1, tableau « Comparé à l'an dernier » (chargé, brut, paie déclarée, heures, CA HT, ratio en points, productivité), carte « Bulletins et estimation » (écart une fois la période terminée), puis le détail prévu / réel existant et le coefficient de charges + primes.

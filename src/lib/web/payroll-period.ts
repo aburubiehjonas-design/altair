@@ -1,7 +1,7 @@
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 /**
- * Période des pages Masse salariale (Finance et RH, v0.392) : raccourcis (semaine, mois, mois précédent) ou dates
+ * Période des pages Masse salariale (Finance et RH, v0.386) : raccourcis (semaine, mois, mois précédent) ou dates
  * « du / au » ; ce mois par défaut. Le service limite la période à 93 jours.
  */
 export function lastDayOfMonth(first: string) {

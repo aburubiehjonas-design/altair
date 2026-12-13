@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.392.0",
+    version: "0.386.0",
     date: "2026-12-13",
     title: "RH : la masse salariale comme la regarde un patron",
     highlights: [

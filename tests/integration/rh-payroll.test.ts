@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("RH › Masse salariale (v0.392)", () => {
+describe("RH › Masse salariale (v0.386)", () => {
   it("réel, N-1 par la même règle, par poste et paie déclarée", async () => {
     const r = await getRhPayroll(A.ctx, est, nov, today);
     // 8 h × 12 × 1,4 = 134,40 ; N-1 : 7 h × 12 × 1,4 = 117,60.
