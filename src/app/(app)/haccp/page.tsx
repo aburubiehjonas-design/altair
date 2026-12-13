@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, ShieldCheck, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, ShieldCheck, Snowflake, TabletSmartphone, Tag, Wheat, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -60,6 +60,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Remise en T°, contrôle à cœur", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
+              { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Réponse au client, plat par plat", icon: Wheat, alert: false },
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
               { href: `/haccp/historique${q}`, title: "Historique", hint: "Recherche et export Excel", icon: History, alert: false },
               ...(canManage ? [{ href: `/haccp/appareils${q}`, title: "Tablettes et téléphones", hint: "Accès HACCP avec un code", icon: TabletSmartphone, alert: false }] : []),
