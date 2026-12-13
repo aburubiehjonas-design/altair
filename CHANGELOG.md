@@ -8,7 +8,16 @@
 - « Sur Google » (`src/lib/services/menu-google.ts`, `src/lib/google/food-menus.ts`) : la carte du jour envoyée au menu de la fiche Google (rubriques, plats, prix, description, allergènes vérifiés), puis renvoyée par le planificateur seulement quand elle change ; état dans `establishments.menu_google`. Plats sans prix non envoyés.
 - Prix : hausse ou baisse limitée à une rubrique (`changePrices`) ; historique des prix changés à chaque enregistrement (`menu_cards.price_history`, 100 au plus) affiché dans l'onglet Prix.
 - Ma carte : bandeau « Aujourd'hui » (carte du jour, QR des tables, interrupteur Sur Google), badge « Aujourd'hui » et dates sur les vignettes.
-- Migration 0215_cartes_annee. ADR-275, K-449. Le calendrier marketing (v0.402) passe devant les dates : un événement qui porte une carte la met en carte du jour.
+- Migration 0216_cartes_annee. ADR-275, K-449. Le calendrier marketing (v0.402) passe devant les dates : un événement qui porte une carte la met en carte du jour.
+
+## [0.403.0] — 13/12/2026 — RH : Fin de mois pour la comptable
+
+### Ajouté (Jonas, 13/12/2026 : « pour le module RH pense comme un comptable, pense comme un RH… », lot A choisi sur la carte avec les 5 autres en parallèle)
+- Onglet RH › Fin de mois (`/rh/fin-de-mois`, droit `clock.manage`) : tout ce que la comptable reçoit pour établir les bulletins, au même endroit. ALTAIR ne fait pas la paie.
+- Contrôle avant l'envoi (`monthChecks`, `src/lib/team/month-close.ts`) : heures comptées d'après le planning seul, pointages hors ligne à valider, heures sans contrat, durée du contrat manquante, demandes d'acompte sans réponse, absences injustifiées, entrée sans DPAE, arrêts de travail à joindre, sorties du mois (documents de fin de contrat). Rouge, orange, bleu ; rien n'empêche l'envoi.
+- Variables de paie par salarié (`services/month-close.ts`) : contrat, entrée / avenant / sortie du mois, heures et majorations HCR (préparation de la paie existante, semaines dont le lundi tombe dans le mois), repas, absences (hors repos), absences injustifiées ; avec `team.sensitive` : acompte, saisie sur salaire, primes du mois, transport pris en charge, mutuelle (adhésion, dispense, « Non renseignée »). Excel `/rh/fin-de-mois/variables` (données du jour ou `version=N` telle qu'envoyée), liens vers le planning du mois (PDF, Excel) et la feuille de présence.
+- Bouton « C'est envoyé à la comptable » (`closeMonth`, `team.sensitive`) : nouvelle table `payroll_month_closings` (une ligne par envoi, version 1, 2…, photo des variables, points rouges ou orange encore ouverts, note), audit `payroll.month.close`. Rien n'est verrouillé : les corrections faites ensuite sont listées (« Envoyé » barré / « Aujourd'hui ») par `diffVariables`, puis un nouvel envoi crée la version suivante.
+- Migration `0215_fin_de_mois` (RLS). Tests : `tests/unit/month-close.test.ts`, `tests/integration/month-close.test.ts`.
 ## [0.402.0] — 13/12/2026 — Marketing : calendrier marketing automatique
 
 ### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)

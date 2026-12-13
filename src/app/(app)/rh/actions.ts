@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HourBankError, addHourBankCorrection, deleteHourBankAdjustment, reportHourBank } from "@/lib/services/hour-bank";
 import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/payroll-deductions";
+import { MonthCloseError, closeMonth } from "@/lib/services/month-close";
+import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -15,7 +17,7 @@ async function run(permission: Permission, fn: (ctx: Awaited<ReturnType<typeof r
   let message: string;
   try { message = await fn(s.ctx); } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof MonthCloseError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[rh]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -65,4 +67,12 @@ export async function markAdvancePaidAction(_p: FormState, f: FormData): Promise
     await markAdvancePaid(ctx, str(f, "id"), undo ? null : str(f, "paidOn") || todayParis());
     return undo ? "Versement annulé." : "Acompte marqué versé.";
   }, ADV);
+}
+
+/** Fin de mois (v0.390) : enregistrer l'envoi à la comptable (nouvelle version, rien n'est verrouillé). */
+export async function closeMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.sensitive", async (ctx) => {
+    const row = await closeMonth(ctx, { establishmentId: str(f, "establishmentId"), month: str(f, "month"), note: str(f, "note") });
+    return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
+  }, ["/rh/fin-de-mois"]);
 }

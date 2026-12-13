@@ -1,0 +1,129 @@
+/**
+ * Fin de mois pour la comptable (v0.390) : variables de paie d'un salarié réunies en une ligne de textes, contrôles avant
+ * l'envoi et comparaison avec la version envoyée. Fonctions pures (pas de base) ; le service est `services/month-close.ts`.
+ *
+ * ALTAIR ne fait pas la paie : ces lignes sont ce que la ou le comptable reçoit pour établir les bulletins. Aucun contrôle
+ * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
+ */
+
+/** Colonnes d'une ligne de variables, dans l'ordre du tableau et du fichier Excel. `sensitive` : montants réservés (team.sensitive). */
+export const VARIABLE_FIELDS = [
+  { key: "contrat", label: "Contrat" },
+  { key: "mouvement", label: "Entrée, sortie, avenant" },
+  { key: "heures", label: "Heures travaillées" },
+  { key: "comp10", label: "Complém. +10 %" },
+  { key: "comp25", label: "Complém. +25 %" },
+  { key: "sup10", label: "Sup. +10 %" },
+  { key: "sup20", label: "Sup. +20 %" },
+  { key: "sup50", label: "Sup. +50 %" },
+  { key: "repas", label: "Repas" },
+  { key: "absences", label: "Absences" },
+  { key: "injustifiees", label: "Absences injustifiées" },
+  { key: "acompte", label: "Acompte", sensitive: true },
+  { key: "saisie", label: "Saisie sur salaire", sensitive: true },
+  { key: "primes", label: "Primes (brut)", sensitive: true },
+  { key: "transport", label: "Transport (employeur)", sensitive: true },
+  { key: "mutuelle", label: "Mutuelle", sensitive: true },
+] as const;
+export type VariableKey = (typeof VARIABLE_FIELDS)[number]["key"];
+export type VariableRow = { employeeId: string; name: string; team: string; values: Record<VariableKey, string> };
+
+export const fieldLabel = (k: string) => VARIABLE_FIELDS.find((f) => f.key === k)?.label ?? k;
+export const visibleFields = (sensitive: boolean) => VARIABLE_FIELDS.filter((f) => sensitive || !("sensitive" in f && f.sensitive));
+
+/** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */
+export const EMPTY = "";
+
+export type Change = { employeeId: string; name: string; field: VariableKey; label: string; before: string; after: string };
+
+/**
+ * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
+ * apparu ou disparu depuis l'envoi donne une différence sur chaque colonne non vide. `sensitive` false : les montants
+ * réservés ne sont ni comparés ni montrés.
+ */
+export function diffVariables(sent: readonly VariableRow[], now: readonly VariableRow[], sensitive: boolean): Change[] {
+  const fields = visibleFields(sensitive);
+  const before = new Map(sent.map((r) => [r.employeeId, r]));
+  const after = new Map(now.map((r) => [r.employeeId, r]));
+  const ids = [...new Set([...sent.map((r) => r.employeeId), ...now.map((r) => r.employeeId)])];
+  const out: Change[] = [];
+  for (const id of ids) {
+    const b = before.get(id), a = after.get(id);
+    const name = (a ?? b)!.name;
+    for (const f of fields) {
+      const x = b?.values[f.key] ?? EMPTY, y = a?.values[f.key] ?? EMPTY;
+      if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
+    }
+  }
+  return out.sort((p, q) => p.name.localeCompare(q.name, "fr"));
+}
+
+export type CheckSeverity = "rouge" | "orange" | "bleu";
+export type MonthCheck = { key: string; severity: CheckSeverity; title: string; detail: string; href: string; action: string };
+
+export type CheckInput = {
+  establishmentId: string;
+  /** Jours comptés d'après le planning faute de shift validé ou de pointage. */
+  plannedOnly: { name: string; days: number }[];
+  pendingClock: number;
+  noShows: { name: string; count: number }[];
+  withoutContract: { id: string; name: string }[];
+  withoutHours: { id: string; name: string }[];
+  pendingAdvances: number;
+  sickness: { name: string; days: number }[];
+  entriesWithoutDpae: { id: string; name: string }[];
+  exits: { id: string; name: string; date: string }[];
+};
+
+const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
+const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const names = (l: { name: string }[]) => l.slice(0, 6).map((x) => x.name).join(", ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
+
+/**
+ * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;
+ * orange : à vérifier ; bleu : à transmettre en plus à la comptable. Rien n'est bloquant.
+ */
+export function monthChecks(i: CheckInput): MonthCheck[] {
+  const e = `?e=${i.establishmentId}`;
+  const out: MonthCheck[] = [];
+  const planned = i.plannedOnly.filter((x) => x.days > 0);
+  if (planned.length) out.push({ key: "planning", severity: "rouge", title: "Heures non confirmées",
+    detail: `${plural(planned.reduce((t, x) => t + x.days, 0), "journée")} comptée(s) d'après le planning, sans shift validé ni pointage (${names(planned)})`,
+    href: `/pointeuse/emargement${e}`, action: "Émargement" });
+  if (i.pendingClock > 0) out.push({ key: "pointages", severity: "rouge", title: "Pointages à valider",
+    detail: `${plural(i.pendingClock, "pointage")} hors ligne non compté(s)`, href: `/pointeuse${e}`, action: "Pointeuse" });
+  if (i.withoutContract.length) out.push({ key: "sans-contrat", severity: "rouge", title: "Heures sans contrat",
+    detail: `${names(i.withoutContract)} : des heures ce mois-ci mais aucun contrat en cours`, href: i.withoutContract.length === 1 ? `/equipe/${i.withoutContract[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
+  if (i.withoutHours.length) out.push({ key: "sans-duree", severity: "orange", title: "Durée du contrat manquante",
+    detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`, href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
+  if (i.pendingAdvances > 0) out.push({ key: "acomptes", severity: "orange", title: "Demandes d'acompte à traiter",
+    detail: `${plural(i.pendingAdvances, "demande")} sans réponse`, href: `/rh/acomptes${e}&filtre=a_traiter`, action: "Acomptes" });
+  const ns = i.noShows.filter((x) => x.count > 0);
+  if (ns.length) out.push({ key: "injustifiees", severity: "orange", title: "Absences injustifiées",
+    detail: `${plural(ns.reduce((t, x) => t + x.count, 0), "absence")} à confirmer (${names(ns)})`, href: `/pointeuse/emargement${e}`, action: "Vérifier" });
+  if (i.entriesWithoutDpae.length) out.push({ key: "dpae", severity: "orange", title: "Entrée sans DPAE enregistrée",
+    detail: names(i.entriesWithoutDpae), href: i.entriesWithoutDpae.length === 1 ? `/equipe/${i.entriesWithoutDpae[0]!.id}?onglet=contrats` : "/equipe", action: "Contrat" });
+  const sick = i.sickness.filter((x) => x.days > 0);
+  if (sick.length) out.push({ key: "arrets", severity: "bleu", title: "Arrêts de travail",
+    detail: `${names(sick)} : joindre les arrêts à l'envoi`, href: `/rh/absences${e}`, action: "Absences" });
+  if (i.exits.length) out.push({ key: "sorties", severity: "bleu", title: "Sorties du mois",
+    detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
+    href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe", action: "Fiche" });
+  const rank: Record<CheckSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
+}
+
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+export const monthBounds = (m: string) => {
+  const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7));
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  return { first: `${m}-01`, last: `${m}-${String(last).padStart(2, "0")}` };
+};
+
+/** Mois proposé par défaut : le mois précédent jusqu'au 10, le mois en cours ensuite (comme « Paie du mois »). */
+export function defaultCloseMonth(today: string): string {
+  const d = new Date(`${today.slice(0, 7)}-01T12:00:00Z`);
+  if (Number(today.slice(8, 10)) <= 10) d.setUTCMonth(d.getUTCMonth() - 1);
+  return d.toISOString().slice(0, 7);
+}
