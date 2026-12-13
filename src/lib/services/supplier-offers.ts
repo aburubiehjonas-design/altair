@@ -315,7 +315,7 @@ export async function offerComparison(ctx: AccessContext, itemId: string, dbx: D
   return (await compareItems(ctx, [item], dbx))[0]!;
 }
 
-/** Comparatif de plusieurs produits en une fois (alertes de hausse, v0.383). Produits d'une autre organisation ignorés. */
+/** Comparatif de plusieurs produits en une fois (alertes de hausse, v0.386). Produits d'une autre organisation ignorés. */
 export async function offerComparisons(ctx: AccessContext, itemIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const ids = itemIds.filter(isUuid);

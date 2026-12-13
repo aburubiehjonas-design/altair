@@ -6,7 +6,7 @@ import { ANNUAL_IMPACT_DISCLAIMER } from "./price-rise";
 import type { RecipeCost } from "./stock";
 
 /**
- * Alertes de hausse de prix (v0.383, lot Achats 5) : surcoût annuel total, effet d'une hausse sur une fiche technique,
+ * Alertes de hausse de prix (v0.386, lot Achats 5) : surcoût annuel total, effet d'une hausse sur une fiche technique,
  * fournisseur moins cher connu. Calculs exacts (decimal.js) ; tout est une estimation de gestion, jamais un résultat comptable.
  */
 

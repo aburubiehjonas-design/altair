@@ -17,12 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.383.0",
+    version: "0.386.0",
     date: "2026-12-13",
     title: "Achats : hausses de prix et négociation",
     highlights: [
       { text: "Nouvelle page « Hausses de prix » : ce que chaque hausse vous coûte sur un an, les plats dont la marge baisse et un fournisseur moins cher s'il existe.", href: "/achats/prix/hausses" },
       { text: "Un e-mail de négociation est prêt pour chaque hausse : vous le relisez et l'envoyez vous-même, ALTAIR n'envoie rien." },
+    ],
+  },
+  {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
     ],
   },
   {

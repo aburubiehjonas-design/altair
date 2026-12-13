@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { buttonClass } from "@/components/ui/primitives";
 
 /**
- * Brouillon d'e-mail de négociation (v0.383). ALTAIR n'envoie rien : la personne corrige le texte, puis le copie ou
+ * Brouillon d'e-mail de négociation (v0.386). ALTAIR n'envoie rien : la personne corrige le texte, puis le copie ou
  * l'ouvre dans sa propre messagerie (lien mailto) et l'envoie elle-même.
  */
 export function NegotiationDraft({ to, subject, text, supplierName }: { to: string; subject: string; text: string; supplierName: string }) {

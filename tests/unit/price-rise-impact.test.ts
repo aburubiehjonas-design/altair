@@ -3,7 +3,7 @@ import { D, annualRiseImpact, cheaperSupplier, totalRiseImpact } from "@/lib/fin
 
 const impact = (ref: string, cur: string, q: string) => annualRiseImpact({ reference: ref, current: cur, quantity12m: q, unit: "kg", firstPurchaseDate: "2025-01-01", today: "2026-11-28", isDemo: false });
 
-describe("Alertes de hausse : calculs purs (v0.383)", () => {
+describe("Alertes de hausse : calculs purs (v0.386)", () => {
   it("surcoût total : somme exacte, hausse sans quantité signalée et jamais comptée 0", () => {
     const t = totalRiseImpact([impact("20", "26", "20"), impact("1.10", "1.21", "3"), impact("5", "6", "0")], "2026-11-28", false);
     expect(t.value).toBe("120.33");
