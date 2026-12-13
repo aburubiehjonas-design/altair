@@ -575,6 +575,7 @@ export async function recordReview(ctx: AccessContext, target: { reviewId: strin
     if (!row) throw new TalentError("Entretien introuvable.");
     await loadEmployee(ctx, row.employeeId, dbx);
     if (row.status === "annule") throw new TalentError("Cet entretien a été annulé.");
+    if (row.employeeSignedAt) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
     return dbx.transaction(async (tx) => {
       const [u] = await tx.update(r).set({ ...d, status: "realise", updatedAt: new Date(), reviewerId: row.reviewerId ?? ctx.userId }).where(eq(r.id, row.id)).returning();
       await audit(tx, ctx, "review.record", "employee_review", row.id, { kind: row.kind, doneOn: d.doneOn }, { status: row.status });
@@ -613,7 +614,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
   if (!row) return null;
   const e = await loadEmployee(ctx, row.r.employeeId, dbx);
-  return { ...row.r, reviewer: row.reviewer, employee: { id: e.id, firstName: e.firstName, lastName: e.lastName, team: e.team } };
+  return { ...row.r, reviewer: row.reviewer, employee: { id: e.id, firstName: e.firstName, lastName: e.lastName, team: e.team, establishmentId: e.establishmentId } };
 }
 
 /** Personnes qui peuvent mener un entretien : membres actifs dont le rôle gère l'équipe. */
@@ -639,6 +640,87 @@ export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pd
     await audit(tx, ctx, "review.share", "employee_review", id, { fileId });
   });
   return fileId;
+}
+
+/* ── Fiche d'entretien signée à l'écran (v0.395) ─────────────────────────────── */
+
+/** Les 5 points du compte rendu de l'entretien de parcours professionnel (C. trav. L6315-1, loi 2025-989), cases à cocher. */
+export const reviewSheetSchema = z.object({
+  competences: optText(4000),
+  career: optText(4000),
+  trainingWishes: optText(4000),
+  evolutionWishes: optText(4000),
+  employeeComment: optText(4000),
+  summary: optText(8000),
+  checks: z.object({ cpf: z.boolean().optional(), formation: z.boolean().optional(), certification: z.boolean().optional(), progression: z.boolean().optional() }).default({}),
+});
+export type ReviewSheetInput = z.input<typeof reviewSheetSchema>;
+
+async function loadReviewRow(ctx: AccessContext, id: string, dbx: Conn) {
+  if (!isUuid(id)) throw new TalentError("Entretien introuvable.");
+  const r = schema.employeeReviews;
+  const [row] = await dbx.select().from(r).where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
+  if (!row) throw new TalentError("Entretien introuvable.");
+  const e = await loadEmployee(ctx, row.employeeId, dbx);
+  if (row.status === "annule") throw new TalentError("Cet entretien a été annulé.");
+  if (row.employeeSignedAt) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
+  return { row, e };
+}
+
+/** Commencer un entretien tout de suite : un entretien prévu aujourd'hui, mené par l'appelant. Retourne son identifiant. */
+export async function startReviewNow(ctx: AccessContext, employeeId: string, kind: ReviewKind = "professionnel", today = todayParis(), dbx: DB = defaultDb) {
+  const row = await planReview(ctx, { employeeId, kind, scheduledOn: today, reviewerId: ctx.userId }, dbx);
+  return row.id;
+}
+
+/** Enregistre la fiche sans la signer (brouillon, modifiable). */
+export async function saveReviewSheet(ctx: AccessContext, id: string, input: ReviewSheetInput, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const d = reviewSheetSchema.parse(input);
+  const { row } = await loadReviewRow(ctx, id, dbx);
+  return dbx.transaction(async (tx) => {
+    const [u] = await tx.update(schema.employeeReviews).set({ ...d, updatedAt: new Date() }).where(eq(schema.employeeReviews.id, row.id)).returning();
+    await audit(tx, ctx, "review.sheet.save", "employee_review", row.id, { kind: row.kind });
+    return u!;
+  });
+}
+
+/** Points obligatoires manquants avant signature (entretien de parcours et état des lieux). */
+export function reviewSheetMissing(kind: string, d: z.output<typeof reviewSheetSchema>): string[] {
+  if (kind !== "professionnel" && kind !== "etat_des_lieux") return d.summary || d.competences ? [] : ["Compte rendu"];
+  const out: string[] = [];
+  if (!d.competences) out.push("Compétences et qualifications");
+  if (!d.career) out.push("Situation et parcours");
+  if (!d.trainingWishes) out.push("Besoins de formation");
+  if (!d.evolutionWishes) out.push("Souhaits d'évolution");
+  if (!d.checks.cpf) out.push("Information CPF et conseil en évolution professionnelle");
+  return out;
+}
+
+/**
+ * Signature à l'écran par le salarié puis le responsable (même écran, tablette ou ordinateur), puis rangement :
+ * l'entretien passe « réalisé » à la date du jour, le PDF signé est rangé dans les documents du salarié (visible dans son espace),
+ * la fiche ne se modifie plus. Les deux signatures sont obligatoires.
+ */
+export async function signReviewSheet(ctx: AccessContext, id: string, input: ReviewSheetInput, sig: { employee: Uint8Array | null; reviewer: Uint8Array | null },
+  makePdf: (r: NonNullable<Awaited<ReturnType<typeof getReview>>>) => Promise<Uint8Array>, today = todayParis(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  const d = reviewSheetSchema.parse(input);
+  const { row } = await loadReviewRow(ctx, id, dbx);
+  const missing = reviewSheetMissing(row.kind, d);
+  if (missing.length) throw new TalentError(`À remplir avant de signer : ${missing.join(", ")}.`);
+  if (!sig.employee) throw new TalentError("Signature du salarié manquante : faites-la tracer dans le cadre « Le salarié ».");
+  if (!sig.reviewer) throw new TalentError("Votre signature manque : tracez-la dans le cadre « Pour l'employeur ».");
+  const now = new Date();
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.employeeReviews).set({
+      ...d, status: "realise", doneOn: today, reviewerId: row.reviewerId ?? ctx.userId, updatedAt: now,
+      employeeSignature: Buffer.from(sig.employee!), employeeSignedAt: now, reviewerSignature: Buffer.from(sig.reviewer!), reviewerSignedAt: now, reviewerSignedBy: ctx.userId,
+    }).where(eq(schema.employeeReviews.id, row.id));
+    await audit(tx, ctx, "review.sign", "employee_review", row.id, { kind: row.kind, doneOn: today, signedAt: now.toISOString() }, { status: row.status });
+  });
+  const rv = (await getReview(ctx, row.id, dbx))!;
+  return shareReviewWithEmployee(ctx, row.id, await makePdf(rv), dbx);
 }
 
 /**

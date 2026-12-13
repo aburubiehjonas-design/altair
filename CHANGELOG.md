@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.395.0] — 13/12/2026 — RH : entretiens professionnels (rappel, fiche simple, signature à l'écran, dossier)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un comptable, un RH, un salarié, un directeur, un patron, un contrôleur URSSAF » ; lot F des améliorations RH)
+- Onglet RH › Entretiens (`/rh/entretiens`, droit `team.manage`) : une ligne par salarié avec le prochain entretien de parcours professionnel (ou état des lieux à 8 ans) calculé par `reviewsDue`, retards, planifiés, dernier PDF ; boutons « Commencer » (`startReviewNow`) et « Planifier ».
+- Fiche `/rh/entretiens/[id]` : les 5 points du compte rendu (C. trav. L6315-1, loi 2025-989 : compétences, parcours, besoins de formation, souhaits d'évolution, information CPF/CEP), cases de l'état des lieux, formations déjà enregistrées rappelées. `saveReviewSheet` (brouillon) et `signReviewSheet` : points obligatoires, signatures tracées du salarié et du responsable (`parseDrawnSignature`), entretien réalisé, PDF signé (`reviewReportPdf` avec images et horodatage) rangé dans les documents du salarié (catégorie « entretien », visible dans son espace). Une fiche signée ne se modifie plus (aussi `recordReview`).
+- Migration `0201_entretiens_signes` (numéro provisoire, à renuméroter à la fusion) : colonnes `competences`, `career`, `evolution_wishes`, `checks`, signatures et dates de signature sur `employee_reviews`, contrainte de cohérence et de taille.
+
+### Corrigé
+- « À surveiller » utilisait encore l'ancienne règle « tous les 2 ans » : même règle que la page Entretiens (premier dans l'année de l'embauche, puis tous les 4 ans, loi 2025-989, à faire valider), lien vers RH › Entretiens.
+- Tests : `tests/unit/review-sheet.test.ts`, `tests/unit/rh-suivi.test.ts`, `tests/integration/team-development.test.ts`.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

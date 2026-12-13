@@ -6,7 +6,7 @@ import { addContract, createEmployee, recordDpae } from "@/lib/services/team";
 import {
   TalentError, addCandidate, addOnboardingStep, addSkill, addTraining, archiveOnboardingStep, cancelReview, completeTraining, createOpening, deleteCandidate, hireCandidate,
   installDefaultSkills, listCandidates, listOnboardingSteps, listOnboardings, listOpenings, listTrainings, moveCandidate, planReview, purgeExpiredCandidates, recordReview,
-  reviewBoard, setOnboardingItemDone, setSkillLevel, skillMatrix, startOnboarding, teamDevelopmentTile,
+  reviewBoard, saveReviewSheet, setOnboardingItemDone, signReviewSheet, startReviewNow, getReview, setSkillLevel, skillMatrix, startOnboarding, teamDevelopmentTile,
 } from "@/lib/services/team-development";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -148,6 +148,29 @@ describe("entretiens", () => {
     await expect(cancelReview(A.ctx, p.id)).rejects.toThrow("prévu");
     await expect(reviewBoard(as("chef"), [est], TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(planReview(A.ctx, { employeeId: e.id, kind: "annuel", scheduledOn: "2026-12-20", reviewerId: B.userId })).rejects.toThrow("membre");
+  });
+
+  it("fiche signée à l'écran (v0.395) : 5 points obligatoires, deux signatures, PDF rangé dans le dossier, plus modifiable", async () => {
+    const e = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Fictive" });
+    await addContract(A.ctx, e.id, { kind: "cdi", startDate: "2025-03-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12.50" });
+    const id = await startReviewNow(A.ctx, e.id, "professionnel", TODAY);
+    await saveReviewSheet(A.ctx, id, { competences: "Service, accueil", checks: {} });
+    expect((await getReview(A.ctx, id))!.competences).toBe("Service, accueil");
+    // PNG 40×20 minimal (en-tête IHDR suffisant pour le contrôle de taille côté service : octets déjà vérifiés par l'action).
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const pdf = async () => new Uint8Array(Buffer.from("%PDF-1.4\n%fictif\n"));
+    const full = { competences: "Service, accueil", career: "Serveuse depuis mars 2025", trainingWishes: "Vins", evolutionWishes: "Chef de rang", checks: { cpf: true } };
+    await expect(signReviewSheet(A.ctx, id, { ...full, checks: {} }, { employee: png, reviewer: png }, pdf, TODAY)).rejects.toThrow("CPF");
+    await expect(signReviewSheet(A.ctx, id, full, { employee: null, reviewer: png }, pdf, TODAY)).rejects.toThrow("salarié");
+    const fileId = await signReviewSheet(A.ctx, id, full, { employee: png, reviewer: png }, pdf, TODAY);
+    const rv = (await getReview(A.ctx, id))!;
+    expect(rv).toMatchObject({ status: "realise", doneOn: TODAY, fileId });
+    expect(rv.employeeSignedAt).not.toBeNull();
+    const [f] = await db.select().from(schema.employeeFiles).where(eq(schema.employeeFiles.id, fileId));
+    expect(f).toMatchObject({ employeeId: e.id, category: "entretien" });
+    await expect(saveReviewSheet(A.ctx, id, full)).rejects.toThrow("signée");
+    await expect(recordReview(A.ctx, { reviewId: id }, { doneOn: TODAY, summary: "Modif" })).rejects.toThrow("signée");
+    await expect(startReviewNow(B.ctx, e.id, "professionnel", TODAY)).rejects.toBeInstanceOf(TalentError);
   });
 });
 

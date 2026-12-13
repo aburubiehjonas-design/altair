@@ -7,6 +7,7 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
+import { REVIEW_RULES, addMonths } from "./development";
 import { computeCp, cpDayValue, maxPerPeriod, monthlyRate, periodEndOf, periodStartOf, CP_EXCLUDED_KINDS, type LeaveAbsence, type LeaveAdjustment, type LeaveContract, type LeaveUnit } from "./leave";
 
 /** Heures signées saisies (« +17 », « -6 », « 1h30 », « -0,5 ») → minutes ; null si illisible. */
@@ -138,7 +139,6 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00
 export const frShort = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? `il y a ${-n} j` : `dans ${n} j`);
-const addYears = (iso: string, n: number) => `${Number(iso.slice(0, 4)) + n}${iso.slice(4)}`;
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 const daysFr = (v: D) => `${v.toDecimalPlaces(1).toString().replace(".", ",")} j`;
 
@@ -170,11 +170,12 @@ export function watchItems(list: readonly WatchEmployee[], today: string, opts: 
     }
     if (e.dpaeMissing) out.push({ key: `dpae-${e.id}`, severity: "rouge", title: "DPAE non enregistrée", detail: `${e.name} · à déclarer avant l'embauche`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
     if (e.hiredOn && c) {
-      const due = addYears(e.lastProfessionalReview ?? e.hiredOn, 2);
+      // v0.395 : même règle que la page Entretiens (REVIEW_RULES, loi 2025-989) : dans l'année de l'embauche, puis tous les 4 ans.
+      const due = e.lastProfessionalReview ? addMonths(e.lastProfessionalReview, REVIEW_RULES.professionalEveryMonths) : addMonths(e.hiredOn, REVIEW_RULES.firstProfessionalMonths);
       const n = daysBetween(today, due);
-      if (n <= 60) out.push({ key: `entretien-${e.id}`, severity: "bleu", title: "Entretien professionnel", date: due,
-        detail: `(tous les 2 ans) · ${e.name} · ${e.lastProfessionalReview ? `dernier le ${frDate(e.lastProfessionalReview)}` : `embauché le ${frDate(e.hiredOn)}`}${n < 0 ? " · en retard" : ` · avant le ${frDate(due)}`}`,
-        href: fiche(e.id), action: "Fiche" });
+      if (n <= 60) out.push({ key: `entretien-${e.id}`, severity: n < 0 ? "orange" : "bleu", title: "Entretien professionnel", date: due,
+        detail: `${e.name} · ${e.lastProfessionalReview ? `dernier le ${frDate(e.lastProfessionalReview)} (tous les 4 ans)` : `embauché le ${frDate(e.hiredOn)} (dans l'année)`}${n < 0 ? " · en retard" : ` · avant le ${frDate(due)}`}`,
+        href: "/rh/entretiens", action: "Entretiens" });
     }
   }
   // Lignes regroupées.

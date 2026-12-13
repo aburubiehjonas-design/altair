@@ -2048,6 +2048,9 @@ export const employeeTrainings = pgTable("employee_trainings", {
   check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
 ]);
 
+/** Cases de la fiche d'entretien (v0.395). */
+export type ReviewChecks = { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
+
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
 export const employeeReviews = pgTable("employee_reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2062,6 +2065,21 @@ export const employeeReviews = pgTable("employee_reviews", {
   objectives: text("objectives"),
   trainingWishes: text("training_wishes"),
   employeeComment: text("employee_comment"),
+  /**
+   * Fiche d'entretien de parcours professionnel (v0.395, C. trav. L6315-1) : les 5 points du compte rendu
+   * (compétences, parcours, besoins de formation = trainingWishes, souhaits d'évolution, information CPF/CEP = checks.cpf).
+   */
+  competences: text("competences"),
+  career: text("career"),
+  evolutionWishes: text("evolution_wishes"),
+  /** Cases cochées : cpf (informé CPF, abondements, CEP) ; état des lieux : formation, certification, progression. */
+  checks: jsonb("checks").$type<ReviewChecks>().notNull().default({}),
+  /** Signatures tracées à l'écran (PNG, 100 Ko au plus) : la fiche signée ne se modifie plus. */
+  employeeSignature: bytea("employee_signature"),
+  employeeSignedAt: timestamp("employee_signed_at", { withTimezone: true }),
+  reviewerSignature: bytea("reviewer_signature"),
+  reviewerSignedAt: timestamp("reviewer_signed_at", { withTimezone: true }),
+  reviewerSignedBy: uuid("reviewer_signed_by").references(() => users.id, { onDelete: "set null" }),
   /** Compte rendu remis au salarié (PDF rangé dans ses documents). */
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2073,6 +2091,8 @@ export const employeeReviews = pgTable("employee_reviews", {
   check("employee_reviews_status_ck", sql`${t.status} IN ('prevu', 'realise', 'annule')`),
   check("employee_reviews_done_ck", sql`${t.status} <> 'realise' OR ${t.doneOn} IS NOT NULL`),
   check("employee_reviews_planned_ck", sql`${t.status} <> 'prevu' OR ${t.scheduledOn} IS NOT NULL`),
+  check("employee_reviews_signatures_ck", sql`(${t.employeeSignature} IS NULL) = (${t.employeeSignedAt} IS NULL) AND (${t.reviewerSignature} IS NULL) = (${t.reviewerSignedAt} IS NULL)
+    AND coalesce(octet_length(${t.employeeSignature}), 0) <= 102400 AND coalesce(octet_length(${t.reviewerSignature}), 0) <= 102400`),
 ]);
 
 /** Compétence du référentiel de l'organisation (équipe vide = toutes). */
