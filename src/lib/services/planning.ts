@@ -534,7 +534,7 @@ async function notifyWeek(tx: Tx, organizationId: string, establishmentId: strin
     if (e.archivedAt || (team && e.team !== team)) continue;
     const cur = employeeWeek(monday, e, shifts, absences);
     const prev = notices.find((x) => x.employeeId === e.id);
-    // v0.394 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
+    // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
     if (cur.empty && !prev?.lines.length) continue;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
     if (changed && prev && !days.length) continue;

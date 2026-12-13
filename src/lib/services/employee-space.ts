@@ -108,7 +108,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
   const w = await publishedWeek(ctx, anyDate, dbx);
   const mine = w.people.find((p) => p.isMe);
   const shifts = mine?.shifts ?? [], absences = mine?.absences ?? [];
-  // v0.394 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
+  // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
   if (w.published) {
     const [n] = await dbx.select().from(schema.planningNotices).where(and(eq(schema.planningNotices.organizationId, ctx.organizationId),

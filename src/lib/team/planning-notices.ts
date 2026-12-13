@@ -1,5 +1,5 @@
 /**
- * Alerte « mon planning a changé » (v0.394) : lignes d'une semaine pour UN salarié (jour : horaires ou absence), et jours
+ * Alerte « mon planning a changé » (v0.395) : lignes d'une semaine pour UN salarié (jour : horaires ou absence), et jours
  * qui diffèrent entre deux versions. Fonctions pures, partagées par l'envoi (publication, planificateur) et l'appli salarié.
  */
 import { absenceLabel, weekDates } from "./planning";

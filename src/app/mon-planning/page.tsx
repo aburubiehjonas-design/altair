@@ -36,7 +36,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
   const [w, pending, counters] = await Promise.all([myPlanningWeek(s.ctx, date), myPendingSignatures(s.ctx), myCounters(s.ctx, { today })]);
   const changed = new Set(w.myChange?.days ?? []);
   const atParis = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
-  // v0.394 : compteurs du salarié en un coup d'œil (détail dans l'onglet Heures).
+  // v0.395 : compteurs du salarié en un coup d'œil (détail dans l'onglet Heures).
   const tiles: { label: string; value: string; sub: string; tone?: "danger" }[] = [];
   if (counters?.month) tiles.push({ label: `Heures ${counters.month.label.split(" ")[0]}`, value: fmtHours(counters.month.total), sub: counters.month.validated ? `dont ${fmtHours(counters.month.validated)} validées` : "prévues" });
   if (counters?.bank) tiles.push({ label: "Bande d'heures", value: signedHours(counters.bank.balance), sub: `au ${shortDate(counters.bank.until)}` });

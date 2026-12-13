@@ -630,7 +630,7 @@
 - Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
 - Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).
 
-## ADR-271 — Alerte au salarié quand ses horaires publiés changent : version envoyée gardée, comparaison différée (v0.394, 13/12/2026)
+## ADR-271 — Alerte au salarié quand ses horaires publiés changent : version envoyée gardée, comparaison différée (v0.395, 13/12/2026)
 - Contexte : lot RH E (Jonas : « pense comme un salarié »). Avant, une modification après publication ne prévenait personne tant que le responsable ne republiait pas, et la republication écrivait à toute l'équipe.
 - Décision : garder par salarié et par semaine la version envoyée (`planning_notices`), et laisser le planificateur comparer 10 min après la dernière modification (`planning_weeks.changed_at`). Seuls les jours réellement différents déclenchent l'alerte ; elle passe par le centre de notifications (préférences de chacun). Aucun bouton à toucher pour le responsable.
 - Écarté : alerte à chaque enregistrement (un glisser-déposer = un e-mail) ; SMS (payant, pas de prestataire) ; empreinte seule (ne dit pas quel jour a changé).

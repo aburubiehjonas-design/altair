@@ -1,5 +1,5 @@
 /**
- * Alerte « mon planning a changé » (v0.394, lot RH E, regard du salarié).
+ * Alerte « mon planning a changé » (v0.395, lot RH E, regard du salarié).
  *
  * À chaque publication, la version envoyée à chaque salarié est gardée (`planning_notices`). Quand le responsable modifie
  * ensuite une semaine déjà publiée sans la republier, le planificateur compare, au plus tôt 10 minutes après la dernière
@@ -87,7 +87,7 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
 
 /**
  * Passe du planificateur : semaines publiées, pas terminées, modifiées depuis la publication et sans nouvelle modification
- * depuis 10 minutes. Une semaine publiée avant la v0.394 (aucune version gardée) sert d'abord de référence, sans alerte.
+ * depuis 10 minutes. Une semaine publiée avant la v0.395 (aucune version gardée) sert d'abord de référence, sans alerte.
  */
 export async function runPlanningNotices(now = new Date(), dbx: DB = defaultDb): Promise<{ notified: number; weeks: number }> {
   const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });

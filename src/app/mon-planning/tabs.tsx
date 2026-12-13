@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 /** Onglets de « Mon espace » (v0.276) : Espace salarié et Mon planning réunis en une seule application. */
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
-  // v0.394 : heures du mois, bande d'heures et congés en direct.
+  // v0.395 : heures du mois, bande d'heures et congés en direct.
   { href: "/mon-planning/heures", label: "Heures", icon: Clock3, match: ["/mon-planning/heures"] },
   { href: "/mon-planning/absences", label: "Absences", icon: Sun, match: ["/mon-planning/absences", "/mon-planning/acompte"] },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },

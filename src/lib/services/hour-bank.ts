@@ -100,7 +100,7 @@ export async function hourBankBalances(ctx: AccessContext, establishmentId: stri
 }
 
 /**
- * Compteur du salarié connecté (v0.394, appli « Mon planning ») : sa fiche seulement, sans le droit de voir l'équipe.
+ * Compteur du salarié connecté (v0.395, appli « Mon planning ») : sa fiche seulement, sans le droit de voir l'équipe.
  * Null si la bande d'heures n'est pas activée pour son établissement.
  */
 export async function myHourBank(ctx: AccessContext, me: { id: string; establishmentId: string }, asOf: string, dbx: DB = defaultDb) {

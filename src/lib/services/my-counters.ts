@@ -1,5 +1,5 @@
 /**
- * « Mes heures » (v0.394, lot RH E, regard du salarié) : dans l'appli « Mon planning », le salarié voit en direct ses heures
+ * « Mes heures » (v0.395, lot RH E, regard du salarié) : dans l'appli « Mon planning », le salarié voit en direct ses heures
  * du mois, son compteur de bande d'heures et ses congés. Uniquement sa fiche et les semaines publiées pour son équipe :
  * un brouillon du responsable n'apparaît jamais. Heures d'un shift validé = heures réelles, sinon heures prévues.
  * Indicateurs de suivi établis à partir du planning : le bulletin de paie fait foi.

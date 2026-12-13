@@ -13,7 +13,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Données fictives uniquement. Lot RH E (v0.394) : heures, compteurs et alerte de planning modifié côté salarié.
+// Données fictives uniquement. Lot RH E (v0.395) : heures, compteurs et alerte de planning modifié côté salarié.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const ids: Record<string, string> = {};
@@ -48,7 +48,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Alerte « mes horaires ont changé » (v0.394)", () => {
+describe("Alerte « mes horaires ont changé » (v0.395)", () => {
   it("à la publication, la version envoyée est gardée ; rien n'est signalé comme modifié", async () => {
     const notices = await db.select().from(schema.planningNotices).where(eq(schema.planningNotices.organizationId, A.org.id));
     expect(notices).toHaveLength(2);
@@ -89,7 +89,7 @@ describe("Alerte « mes horaires ont changé » (v0.394)", () => {
   });
 });
 
-describe("Mes heures : mois, bande d'heures, congés (v0.394)", () => {
+describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
   it("heures du mois : semaines publiées seulement, jamais un brouillon", async () => {
     const eva = await ctxOf(ids.eva!);
     // Semaine suivante non publiée : son shift n'est pas compté.

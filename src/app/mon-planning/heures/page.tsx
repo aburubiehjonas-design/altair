@@ -16,7 +16,7 @@ const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border
 const diffTone = (m: number) => (m > 0 ? "text-accent" : m < 0 ? "text-danger" : "text-muted");
 
 /**
- * « Mon espace », onglet Heures (v0.394, lot RH E) : heures du mois en direct (semaines publiées), compteur de bande
+ * « Mon espace », onglet Heures (v0.395, lot RH E) : heures du mois en direct (semaines publiées), compteur de bande
  * d'heures et congés. Tout est calculé à partir du planning et des heures validées ; le bulletin de paie fait foi.
  */
 export default async function MyHoursPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

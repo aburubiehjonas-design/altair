@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.394.0",
+    version: "0.395.0",
     date: "2026-12-13",
     title: "Mon planning : mes heures, ma bande d'heures, mes congés",
     highlights: [

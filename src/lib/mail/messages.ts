@@ -59,7 +59,7 @@ export function signupExistingMail(o: { loginLink: string; forgotLink: string; s
 
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string; changedDays?: string[] }) {
-  // v0.394 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
+  // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
   const mark = new Set(o.changedDays ?? []);
   const off = [...mark].filter((d) => !o.lines.some((l) => l.date === d)).map((date) => ({ date, text: "plus de shift" }));
   const all = [...o.lines, ...off].sort((a, b) => (a.date < b.date ? -1 : 1));

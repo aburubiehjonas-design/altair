@@ -1796,7 +1796,7 @@ export const planningDayNotes = pgTable("planning_day_notes", {
 ]);
 
 /**
- * Dernière version du planning envoyée à chaque salarié pour une semaine publiée (v0.394) : ses lignes (jour : horaires ou
+ * Dernière version du planning envoyée à chaque salarié pour une semaine publiée (v0.395) : ses lignes (jour : horaires ou
  * absence) et les jours changés par rapport à l'envoi précédent. Le planificateur compare le planning du moment à ces lignes
  * pour prévenir le salarié quand SES horaires d'une semaine publiée changent (une alerte pour une série de modifications).
  */

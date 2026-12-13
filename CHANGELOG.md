@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.394.0] — 13/12/2026 — Mon planning : mes heures, compteurs et alerte de planning modifié (lot RH E)
+## [0.395.0] — 13/12/2026 — Mon planning : mes heures, compteurs et alerte de planning modifié (lot RH E)
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un salarié … », lot E choisi parmi les 6 lots RH ; « minimaliste, moins d'étapes, automatisé à fond »)
 - Onglet « Heures » de l'application salarié (`/mon-planning/heures`, navigation par mois) : heures du mois (validées = heures réelles, sinon prévues), jours travaillés, contrat mensualisé (base × 52 / 12) en repère, absences du mois, semaine par semaine avec écart au contrat ; compteur de bande d'heures (si activée pour l'établissement, 8 dernières semaines) ; congés payés et repos compensateur. Uniquement les semaines publiées pour l'équipe du salarié, jamais un brouillon. Service `src/lib/services/my-counters.ts` (`myMonthHours`, `myCounters`) ; `myHourBank` dans `hour-bank.ts` (sa fiche seule, sans `team.view`).
