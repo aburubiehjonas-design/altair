@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.421.0",
+    date: "2026-12-13",
+    title: "Site plus robuste : relance automatique en cas de blocage",
+    highlights: [
+      { text: "Correction de la mise en ligne qui avait bloqué le serveur le 13 décembre au soir (contrôle de la clé des notifications des applis)." },
+      { text: "Si ALTAIR se bloque malgré tout, le serveur le relance tout seul en 3 à 5 minutes, sans redémarrage depuis OVH." },
+      { text: "L'application dispose de plus de mémoire, et le contrôle du site toutes les 10 minutes tourne maintenant tout seul." },
+    ],
+  },
+  {
     version: "0.420.0",
     date: "2026-12-13",
     title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",

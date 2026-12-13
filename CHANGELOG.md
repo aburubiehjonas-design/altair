@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
+
+### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)
+- Panne 20 h 09-20 h 39 puis 20 h 50 : chaque déploiement se figeait dans `deploy.sh` au contrôle de la clé Firebase (`[[ =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]`, première clé réelle), saturant le VPS ; deux redémarrages depuis OVH (K-482). Contrôle remplacé par `b64_ok` (longueur bash + `tr`, linéaire) pour Firebase et APNs.
+- `deploy/watchdog.sh` (ADR-283) : chaque minute, relance l'application après 3 échecs de `/api/health`, puis la base si besoin ;
+  au plus 3 relances par heure, rien pendant un déploiement. Posé dans la crontab altair par `deploy.sh`, copié par la CI.
+- Mémoire du conteneur application 1,5 → 2 Go (`ALTAIR_APP_MEM`, plafond ALTAIR de 6 Go inchangé).
+- Sonde `surveillance.yml` : minutes décalées (`7-59/10`), aucune exécution automatique n'avait eu lieu avec `*/10`.
+
 ## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
 
 ### Corrigé (Jonas, 13/12/2026 19 h 23 : « je change mais fonctionne pas sur celui que j'avais mis à 20 avant »)

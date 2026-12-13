@@ -41,8 +41,10 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
 # 2 copies de l'application (test de charge 18 restaurants, 2026-12-13) : les anciennes valeurs d'installation (1 Go, 1 vCPU)
-# passent à 1,5 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
-grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 1536m && echo "Mémoire de l'application : 1,5 Go (2 copies)"
+# passent à 2 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
+grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go (2 copies)"
+# Panne du 13/12/2026 (ADR-283) : 1,5 Go laissait trop peu de marge hors du tas JavaScript (photos, rendu) ; passage à 2 Go.
+grep -q '^ALTAIR_APP_MEM=1536m$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go"
 grep -q '^ALTAIR_APP_CPUS=1.0$' .env && set_var ALTAIR_APP_CPUS 2.0 && echo "Processeur de l'application : 2 vCPU (2 copies)"
 
 # Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
@@ -61,11 +63,15 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
 fi
 unset CANVA_ID CANVA_SECRET
 
+# Contrôle d'une valeur base64 longue SANS expression régulière à répétition bornée : `[[ =~ ^[…]{100,12000}$ ]]` a bloqué
+# le bash du serveur et saturé le VPS aux déploiements du 13/12/2026 (19 h 09 et 19 h 50 UTC, K-482, ADR-283).
+# Longueur comptée par bash, caractères vérifiés par `tr` (temps linéaire).
+b64_ok() { local v=$1; [ "${#v}" -ge "$2" ] && [ "${#v}" -le "$3" ] && [ -z "$(printf '%s' "$v" | tr -d 'A-Za-z0-9+/=')" ]; }
 # Notifications des applications des stores (v0.414, APP-003) : Firebase (Android) et APNs (iPhone), même règle.
-if [[ "$FCM_SA" =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]; then
+if b64_ok "$FCM_SA" 100 12000; then
   set_var ALTAIR_FCM_SERVICE_ACCOUNT "$FCM_SA"; echo "Notifications Android (Firebase) : clé à jour dans .env"
 elif [ -n "$FCM_SA" ]; then echo "Notifications Android : clé ignorée (forme inattendue)" >&2; fi
-if [[ "$APNS_P8" =~ ^[A-Za-z0-9+/=]{100,2000}$ ]] && [[ "$APNS_KID" =~ ^[A-Z0-9]{10}$ ]] && [[ "$APNS_TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
+if b64_ok "$APNS_P8" 100 2000 && [[ "$APNS_KID" =~ ^[A-Z0-9]{10}$ ]] && [[ "$APNS_TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
   set_var ALTAIR_APNS_KEY_P8 "$APNS_P8"; set_var ALTAIR_APNS_KEY_ID "$APNS_KID"; set_var ALTAIR_APNS_TEAM_ID "$APNS_TEAM"; echo "Notifications iPhone (APNs) : clé à jour dans .env"
 elif [ -n "$APNS_P8$APNS_KID" ]; then echo "Notifications iPhone : clé ignorée (forme inattendue)" >&2; fi
 unset FCM_SA APNS_P8 APNS_KID APNS_TEAM
@@ -123,13 +129,13 @@ fi
 ensure_cron() {
   command -v crontab >/dev/null || return 0
   local cur; cur=$(crontab -l 2>/dev/null || true)
-  local want=("0 3 * * * $PWD/backup.sh daily >> $PWD/backups/backup.log 2>&1" "30 4 * * 0 $PWD/restore-test.sh >> $PWD/backups/restore-test.log 2>&1")
+  local want=("0 3 * * * $PWD/backup.sh daily >> $PWD/backups/backup.log 2>&1" "30 4 * * 0 $PWD/restore-test.sh >> $PWD/backups/restore-test.log 2>&1" "* * * * * $PWD/watchdog.sh >/dev/null 2>&1")
   local changed=0 line
   for line in "${want[@]}"; do
     local script; script=$(awk '{print $6}' <<< "$line")
     if ! grep -qF "$script" <<< "$cur"; then cur=$(printf '%s\n%s' "$cur" "$line"); changed=1; fi
   done
-  [ "$changed" = 1 ] && printf '%s\n' "$cur" | sed '/^$/d' | crontab - && echo "Tâches planifiées d'ALTAIR à jour (sauvegarde, test de restauration)"
+  [ "$changed" = 1 ] && printf '%s\n' "$cur" | sed '/^$/d' | crontab - && echo "Tâches planifiées d'ALTAIR à jour (sauvegarde, test de restauration, relance automatique)"
   return 0
 }
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
