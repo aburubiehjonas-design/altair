@@ -132,4 +132,16 @@ describe("bandeau du planning (FIN-PAYROLL-009 à 011)", () => {
     expect(o.current.objectivePeriod).toBe("mois");
     await expect(savePlanningObjectives(A.ctx, est, monday, { objectivePeriod: "annee" as never })).rejects.toThrow();
   });
+
+  it("CA visé (v0.408) : enregistré, coût horaire moyen chargé, sert de ventes budgétées sans CA tapé pour la semaine", async () => {
+    await savePlanningObjectives(A.ctx, est, "2026-12-07", { targetWeeklySalesHt: "7 000", targetMonthlySalesHt: "30000", maxCostPct: "25" });
+    const o = await planningObjectives(A.ctx, est, "2026-12-12");
+    expect(o.current).toMatchObject({ targetWeeklySalesHt: "7000.00", targetMonthlySalesHt: "30000.00", maxCostPct: "25.00" });
+    expect(o.history[0]).toMatchObject({ effectiveFrom: "2026-12-07", targetWeeklySalesHt: "7000.00" });
+    expect(o.rate).toEqual({ gross: "12.00", loaded: "16.80", contracts: 1 }); // 12 € brut × (1 + 40 %)
+    const r = await planningCostStrip(A.ctx, est, "2026-12-07");
+    expect(r.week.budget).toEqual({ value: "7000.00", source: "semaine" });
+    expect((await planningObjectives(as("chef"), est, "2026-12-12")).rate).toBeNull(); // pas de salaire sans droit
+    await expect(savePlanningObjectives(A.ctx, est, "2026-12-07", { targetWeeklySalesHt: "-5" })).rejects.toThrow(/CA visé/);
+  });
 });

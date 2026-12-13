@@ -8,6 +8,7 @@ import { isoWeekNumber, mondayOf } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
+import { ObjectivesFields } from "@/components/planning/objectives-fields";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { saveObjectivesFormAction } from "../../planning/strip-actions";
@@ -30,20 +31,11 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
   if (!est) return <EmptyState title="Aucun établissement" />;
   const today = todayParis(), monday = mondayOf(today);
   const canManage = hasPermission(s.ctx, "team.manage");
-  const { current, history } = await planningObjectives(s.ctx, est.id, today);
-  const field = (name: string, label: string, suffix: string, value: string | null, example: string) => (
-    <div className="space-y-1">
-      <Label htmlFor={`ob-${name}`}>{label}</Label>
-      <div className="relative">
-        <Input id={`ob-${name}`} name={name} inputMode="decimal" defaultValue={num(value)} placeholder={example} disabled={!canManage} className="pr-14" />
-        <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">{suffix}</span>
-      </div>
-    </div>
-  );
+  const { current, history, rate } = await planningObjectives(s.ctx, est.id, today);
   return (
     <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="objectifs" title="Objectifs du planning"
       description="Fixés une fois, ils restent valables toutes les semaines suivantes tant que vous ne les changez pas. Le panneau du bas du planning les affiche en vert (tenu) ou en rouge (dépassé).">
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,28rem)_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,36rem)_1fr]">
         <Card>
           <h2 className="mb-3 text-[15px] font-semibold">Objectifs de la semaine</h2>
           <ActionForm action={saveObjectivesFormAction} hidden={{ establishmentId: est.id }} submit="Enregistrer les objectifs">
@@ -59,21 +51,12 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
               </div>
               <p className="text-xs text-muted">C&apos;est la période affichée à gauche du panneau du bas du planning.</p>
             </fieldset>
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Par semaine</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {field("maxWeeklyHours", "Heures max", "h", current.maxWeeklyHours, "120")}
-              {field("maxWeeklyCost", "Coût max des shifts", "€", current.maxWeeklyCost, "9000")}
-            </div>
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Par mois</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {field("maxMonthlyHours", "Heures max", "h", current.maxMonthlyHours, "480")}
-              {field("maxMonthlyCost", "Coût max des shifts", "€", current.maxMonthlyCost, "36000")}
-            </div>
-            <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Semaine et mois</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {field("minProductivityHt", "Productivité minimale", "€/h", current.minProductivityHt, "60")}
-              {field("maxCostPct", "Masse salariale max", "% ventes", current.maxCostPct, "25")}
-            </div>
+            <ObjectivesFields initial={current} loadedRate={rate?.loaded ?? null} disabled={!canManage} />
+            <p className="text-xs text-muted" data-rate-note>
+              {rate?.loaded ? <>Tapez le CA et le % : le reste se remplit (coût horaire moyen chargé {formatEUR(Money.of(rate.loaded))}, {rate.contracts} contrat{rate.contracts > 1 ? "s" : ""}, hors majorations).</>
+                : rate ? <>Tapez le CA et le % : le coût se remplit. Pour les heures, ajoutez les <Link href={`/rh/masse-salariale?e=${est.id}`} className="text-accent hover:underline">charges patronales</Link>.</>
+                : <>Tapez le CA et le % : le coût se remplit. Heures : aucun contrat avec salaire en cours.</>}
+            </p>
             <div className="space-y-1">
               <Label htmlFor="ob-from">À partir de la semaine du</Label>
               <Input id="ob-from" name="from" type="date" defaultValue={monday} disabled={!canManage} />
@@ -87,12 +70,14 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
           {!history.length ? <p className="text-sm text-muted">Aucun objectif fixé pour {est.name}.</p> : (
             <div className="overflow-x-auto">
               <table className={tableClass} data-objectives-history>
-                <thead><tr><th>À partir du</th><th>Suivi</th><th>Heures max / sem.</th><th>Coût max / sem.</th><th>Heures max / mois</th><th>Coût max / mois</th><th>Productivité min.</th><th>Masse salariale max</th></tr></thead>
+                <thead><tr><th>À partir du</th><th>Suivi</th><th>CA visé / sem.</th><th>CA visé / mois</th><th>Heures max / sem.</th><th>Coût max / sem.</th><th>Heures max / mois</th><th>Coût max / mois</th><th>Productivité min.</th><th>Masse salariale max</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.effectiveFrom}>
                       <td>{frDay(h.effectiveFrom)} <span className="text-xs text-muted">(S. {isoWeekNumber(h.effectiveFrom)})</span></td>
                       <td>{h.objectivePeriod === "mois" ? "Au mois" : h.objectivePeriod === "semaine" ? "À la semaine" : "—"}</td>
+                      <td className="num">{h.targetWeeklySalesHt ? formatEUR(Money.of(h.targetWeeklySalesHt)) : "—"}</td>
+                      <td className="num">{h.targetMonthlySalesHt ? formatEUR(Money.of(h.targetMonthlySalesHt)) : "—"}</td>
                       <td className="num">{h.maxWeeklyHours ? `${num(h.maxWeeklyHours)} h` : "—"}</td>
                       <td className="num">{h.maxWeeklyCost ? formatEUR(Money.of(h.maxWeeklyCost)) : "—"}</td>
                       <td className="num">{h.maxMonthlyHours ? `${num(h.maxMonthlyHours)} h` : "—"}</td>

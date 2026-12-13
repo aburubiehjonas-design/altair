@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.408.0",
+    date: "2026-12-13",
+    title: "Objectifs du planning : tapez le CA et le %, le reste se remplit",
+    highlights: [
+      { text: "RH › Objectifs : tapez le CA HT visé (semaine, mois) et la masse salariale max en %. Le coût max, les heures max et la productivité se remplissent tout seuls.", href: "/rh/objectifs" },
+      { text: "Les heures sont calculées avec le coût horaire moyen de votre équipe, charges comprises. Chaque case reste modifiable." },
+      { text: "Sans CA tapé dans le planning, le CA visé de la semaine sert de ventes prévues, réparties par jour.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.407.0",
     date: "2026-12-13",
     title: "Achats : le tableau de bord de vos dépenses",

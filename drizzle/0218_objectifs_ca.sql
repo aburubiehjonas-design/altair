@@ -1,0 +1,4 @@
+-- v0.408 : CA HT visé par semaine et par mois (objectifs du planning remplis tout seuls avec la masse salariale max en %).
+ALTER TABLE "payroll_parameters" ADD COLUMN "target_weekly_sales_ht" numeric(12, 2);--> statement-breakpoint
+ALTER TABLE "payroll_parameters" ADD COLUMN "target_monthly_sales_ht" numeric(12, 2);--> statement-breakpoint
+ALTER TABLE "payroll_parameters" ADD CONSTRAINT "payroll_parameters_target_ck" CHECK (("payroll_parameters"."target_weekly_sales_ht" IS NULL OR "payroll_parameters"."target_weekly_sales_ht" > 0) AND ("payroll_parameters"."target_monthly_sales_ht" IS NULL OR "payroll_parameters"."target_monthly_sales_ht" > 0));

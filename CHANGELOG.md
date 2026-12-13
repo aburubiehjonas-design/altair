@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.408.0] — 13/12/2026 — Objectifs du planning remplis depuis le CA visé et le % de masse salariale
+
+### Ajouté (Jonas, 13/12/2026 : « je vise 15000 € de CA HT la semaine et 25 % de masse salariale et ça remplit auto toutes les autres cases, même chose pour le mois 100000 € »)
+- RH › Objectifs : cases « CA HT visé » semaine et mois (`payroll_parameters.target_weekly_sales_ht` / `target_monthly_sales_ht`, migration 0218, versionnées comme les autres objectifs). Avec la masse salariale max en %, le formulaire remplit coût max (CA × %), heures max (coût ÷ coût horaire moyen chargé, arrondi à l'heure inférieure) et productivité minimale (CA ÷ heures) ; les cases calculées restent modifiables (`src/components/planning/objectives-fields.tsx`).
+- Moteur pur `src/lib/finance/planning-objectives.ts` (`averageHourlyRate`, `objectivesFromTarget`) : taux brut des contrats en cours de l'établissement (dernier avenant) pondéré par la durée hebdomadaire, extras seulement à défaut, × (1 + charges patronales). Majorations non comprises (estimation). Sans coefficient de charges, seul le coût est rempli. Taux renvoyé seulement avec « team.sensitive » ou « finance.view ».
+- Planning : sans CA tapé pour la semaine, le CA visé de la semaine sert de ventes budgétées (réparti par jour comme le CA prévu) ; sans budget du mois, le CA visé du mois sert de budget du mois.
+- Tests : `tests/unit/planning-objectives.test.ts`, cas ajouté à `tests/integration/planning-strip.test.ts`.
+
 ## [0.407.0] — 13/12/2026 — Achats : tableau de bord des dépenses
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme … un patron qui regarde les chiffres des achats, inventaires, comme un directeur d'exploitation » ; lot Achats 1 choisi sur carte, « tous les lots en parallèle »)
