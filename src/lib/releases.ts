@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "Marketing : Influenceurs",
+    highlights: [
+      { text: "Nouveau menu Influenceurs : collez le @compte, ALTAIR crée son QR code et son code à montrer en salle.", href: "/influenceurs" },
+      { text: "Chaque QR code compte ses scans et les personnes ; « +1 venu » quand un client montre le code. Le statut avance tout seul." },
+      { text: "Kit presse : un bouton pour partager logo, photos, carte et infos, déjà remplis depuis vos autres modules.", href: "/influenceurs/kit" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",
