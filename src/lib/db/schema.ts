@@ -3021,6 +3021,8 @@ export const traceLabelPhotos = pgTable("trace_label_photos", {
   index("trace_label_photos_label_idx").on(t.organizationId, t.traceLabelId),
   index("trace_label_photos_trace_idx").on(t.traceLabelId),
   index("trace_label_photos_est_idx").on(t.establishmentId),
+  // Effacement automatique après 6 mois (v0.410, migration 0218) : recherche des photos les plus anciennes.
+  index("trace_label_photos_created_idx").on(t.createdAt),
   check("trace_label_photos_size_ck", sql`${t.size} <= 5242880`),
 ]);
 
