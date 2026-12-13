@@ -1,19 +1,21 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
+import { BellRing, ClipboardList, Flame, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
 import { traceStats } from "@/lib/services/haccp-trace";
 import { thermometersDue } from "@/lib/services/haccp-thermometers";
+import { openRecallAlerts } from "@/lib/services/product-recalls";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
+import { RecallBanner } from "./recall-banner";
 
 /**
  * Accueil de la tablette et du téléphone HACCP (v0.160, couleurs d'état v0.193) : le pourcentage fait aujourd'hui,
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr, th] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), thermometersDue(ctx, establishmentId)]);
+  const [grid, ca, tr, recalls, th] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), thermometersDue(ctx, establishmentId)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -23,10 +25,12 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
     { href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false },
     { href: `/haccp/thermometres${q}`, title: "Thermomètres", hint: thermoHint(th), icon: Thermometer, alert: th.due + th.unreliable > 0 },
+    { href: `/haccp/rappels${q}`, title: "Rappels produits", hint: recalls.length ? `${recalls.length} à traiter` : "Aucun rappel pour vous", icon: BellRing, alert: recalls.length > 0 },
     { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
   ];
   return (
     <div className="space-y-5" data-tablet-home>
+      <RecallBanner alerts={recalls} query={q} large />
       <DayBanner counter={c.today} establishment={establishmentName} />
       <ModuleTiles grid={grid} query={q} large />
       <section aria-label="Autres contrôles" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
