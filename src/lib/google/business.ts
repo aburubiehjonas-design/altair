@@ -282,3 +282,18 @@ export async function deleteLocalPost(token: string, postName: string, f: Google
   if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
   await call(token, "DELETE", `${GBP_V4}/${postName}`, f);
 }
+
+/* ──────────────── Menu de la fiche (v0.396, voir src/lib/google/food-menus.ts) ──────────────── */
+
+/** La fiche accepte-t-elle un menu ? Business Information v1, GET locations/{id}?readMask=metadata → metadata.canHaveFoodMenus. */
+export async function canHaveFoodMenus(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<boolean> {
+  const id = locationName.replace(/^accounts\/[^/]+\//, "");
+  const o = await call(token, "GET", `${GBP_INFO}/${id}?readMask=metadata`, f);
+  return ((o.metadata ?? {}) as Record<string, unknown>).canHaveFoodMenus === true;
+}
+
+/** Remplace le menu de la fiche (PATCH v4 …/foodMenus sans updateMask = mise à jour complète). */
+export async function updateFoodMenus(token: string, locationName: string, body: { menus: unknown[] }, f: GoogleFetcher = defaultFetcher()): Promise<void> {
+  if (!LOCATION_RE.test(locationName)) throw new GoogleError("Fiche Google inconnue.");
+  await call(token, "PATCH", `${GBP_V4}/${locationName}/foodMenus`, f, body);
+}

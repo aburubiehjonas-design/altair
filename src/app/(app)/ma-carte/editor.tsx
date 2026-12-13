@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
-  Ban, Bold, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
+  Ban, Bold, CalendarDays, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
   RotateCcw, Save, ShieldCheck, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -13,7 +13,9 @@ import { applyCardChat, CHAT_EXAMPLES, type ChatChoice } from "@/lib/carte/chat"
 import { ADDED_FROM, MAX_ADDED, MAX_SHAPES, SHAPE_FROM, allItems, cleanLayout, current, drawOps, isAddedId, styledFont, type CardLayout, type CardShape } from "@/lib/carte/layout";
 import { checkMentions, mentionScore } from "@/lib/carte/mentions";
 import { canSellOut, soldOutBoxes } from "@/lib/carte/sold-out";
-import { saveMenuCardAction, setMenuCardOnlineAction, setMenuCardSoldOutAction } from "./actions";
+import { PRESETS, scheduleLabel, type CardSchedule } from "@/lib/carte/schedule";
+import { changePrices, priceSections, type PriceHistoryEntry } from "@/lib/carte/prices";
+import { saveMenuCardAction, setMenuCardOnlineAction, setMenuCardScheduleAction, setMenuCardSoldOutAction } from "./actions";
 
 type Page = { n: number; w: number; h: number; rotate: number };
 export type CardEditorProps = {
@@ -24,12 +26,17 @@ export type CardEditorProps = {
   publicUrl?: string | null;
   qr?: { d: string; size: number } | null;
   soldOut?: string[];
+  /** Cartes de l'année (v0.396) : dates, carte du jour ?, derniers prix changés. */
+  schedule?: CardSchedule | null;
+  isToday?: boolean;
+  priceHistory?: PriceHistoryEntry[];
 };
-type Tab = "message" | "mentions" | "en-ligne" | "prix" | "historique";
+type Tab = "message" | "dates" | "mentions" | "en-ligne" | "prix" | "historique";
 const TABS: { k: Tab; label: string; icon: typeof MessageSquare }[] = [
-  { k: "message", label: "Message", icon: MessageSquare },
+  { k: "message", label: "Écrire", icon: MessageSquare },
+  { k: "dates", label: "Dates", icon: CalendarDays },
   { k: "mentions", label: "Mentions", icon: ShieldCheck },
-  { k: "en-ligne", label: "En ligne", icon: QrCode },
+  { k: "en-ligne", label: "QR", icon: QrCode },
   { k: "prix", label: "Prix", icon: TrendingUp },
   { k: "historique", label: "Modifs", icon: History },
 ];
@@ -74,6 +81,11 @@ export function CardEditor(p: CardEditorProps) {
   const [qr, setQr] = useState(p.qr ?? null);
   const [soldOut, setSoldOut] = useState<string[]>(p.soldOut ?? []);
   const [busy, startBusy] = useTransition();
+  const [schedule, setSchedule] = useState<CardSchedule | null>(p.schedule ?? null);
+  const [from, setFrom] = useState(p.schedule?.from ?? "");
+  const [to, setTo] = useState(p.schedule?.to ?? "");
+  const [yearly, setYearly] = useState(p.schedule?.yearly ?? true);
+  const [scope, setScope] = useState("");
   // Éditeur libre (v0.335) : zoom, élément sélectionné, déplacement à la souris ou au doigt.
   const [zoom, setZoom] = useState(1);
   const [sel, setSel] = useState<Sel>(null);
@@ -327,18 +339,32 @@ export function CardEditor(p: CardEditorProps) {
     if (r.status === "success") { saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season }); setEdits(clean); setLayout(lay); }
     setMsg({ tone: r.status === "success" ? "success" : "danger", text: r.message ?? "" });
   });
+  const sections = useMemo(() => priceSections(p.items, { edits, layout }), [p.items, edits, layout]);
+  const saveDates = (input: { preset?: string; from?: string; to?: string; yearly?: boolean }) => startBusy(async () => {
+    const r = await setMenuCardScheduleAction(p.id, input);
+    if (!r.ok) { setMsg({ tone: "danger", text: r.message }); return; }
+    setSchedule(r.schedule); setFrom(r.schedule?.from ?? ""); setTo(r.schedule?.to ?? ""); setYearly(r.schedule?.yearly ?? true);
+    setMsg({ tone: "success", text: r.schedule ? `Dates : ${scheduleLabel(r.schedule)}` : "Toute l'année." });
+  });
+  /** Une rubrique choisie : seuls ses prix changent (v0.396). */
+  const scoped = (change: { euroCents: number } | { percentTenths: number }) => {
+    if (!scope) return null;
+    const c = changePrices(p.items, { edits, layout }, scope, change, rounding);
+    return { edits: c.state.edits, layout: c.state.layout, changed: c.changed };
+  };
   const bump = () => {
-    let r: ReturnType<typeof bumpAllPrices>;
+    let r: { edits: CardEdits; changed: number; layout?: CardLayout };
     if (unit === "eur") {
       const cents = parseEuroChange(percent);
       if (cents === null) { setMsg({ tone: "danger", text: "Indiquez un montant en euros entre -100 et +100, par exemple 1, 2 ou -0,50." }); return; }
-      r = bumpAllPrices(p.items, edits, { euroCents: cents }, rounding);
+      r = scoped({ euroCents: cents }) ?? bumpAllPrices(p.items, edits, { euroCents: cents }, rounding);
     } else {
       const m = /^([+-]?)(\d{1,2})(?:[.,](\d))?$/.exec(percent.replace(/−/g, "-").replace(/\s|%/g, ""));
       const tenths = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 10 + Number(m[3] ?? 0)) : 0;
       if (!m || tenths === 0 || Math.abs(tenths) > 500) { setMsg({ tone: "danger", text: "Indiquez un pourcentage entre -50 et +50, par exemple 3 ou 2,5." }); return; }
-      r = bumpAllPrices(p.items, edits, tenths, rounding);
+      r = scoped({ percentTenths: tenths }) ?? bumpAllPrices(p.items, edits, tenths, rounding);
     }
+    if (r.layout && r.changed) { remember(); setLayout(r.layout); setEdits(r.edits); setMsg({ tone: "info", text: `${r.changed} prix modifié${r.changed > 1 ? "s" : ""}. Vérifiez puis enregistrez.` }); return; }
     if (!r.changed) { setMsg({ tone: "danger", text: "Aucun prix reconnu sur cette carte (un prix est un texte seul comme « 12 € » ou « 9,50 »)." }); return; }
     remember();
     setEdits(r.edits);
@@ -542,6 +568,29 @@ export function CardEditor(p: CardEditorProps) {
             </div>
           </div>
         )}
+        {tab === "dates" && p.canManage && (
+          <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-dates>
+            <p className="flex items-center gap-1.5 text-sm font-semibold"><CalendarDays className="size-4" aria-hidden />Dates
+              {p.isToday && <span className="ml-auto rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success" data-card-today>Aujourd&apos;hui</span>}
+            </p>
+            <p className="text-xs text-muted" data-card-schedule>{schedule ? scheduleLabel(schedule) : "Toute l'année"}</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {PRESETS.map((pr) => (
+                <button key={pr.key} type="button" className="h-10 rounded-[10px] border border-border bg-surface text-xs font-semibold hover:border-accent hover:bg-accent-soft disabled:opacity-50" onClick={() => saveDates({ preset: pr.key })} disabled={busy} data-card-preset={pr.key}>{pr.label}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><Label htmlFor="carte-du">Du</Label><Input id="carte-du" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+              <div><Label htmlFor="carte-au">Au</Label><Input id="carte-au" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={yearly} onChange={(e) => setYearly(e.target.checked)} />Chaque année</label>
+            <div className="flex gap-2">
+              <button type="button" className={primary} onClick={() => saveDates({ from, to, yearly })} disabled={busy || !from || !to} data-card-dates-save>OK</button>
+              {schedule && <button type="button" className={small} onClick={() => saveDates({})} disabled={busy} data-card-dates-clear>Toute l&apos;année</button>}
+            </div>
+            <p className="text-[11px] text-muted">Le QR des tables et Google montrent tout seuls la carte du jour.</p>
+          </div>
+        )}
         {tab === "mentions" && (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-mentions>
             <div>
@@ -612,8 +661,12 @@ export function CardEditor(p: CardEditorProps) {
         )}
         {tab === "prix" && p.canManage && (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-prices>
-            <p className="flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="size-4" aria-hidden />Changer tous les prix</p>
-            <p className="text-xs text-muted">{priceCount} prix reconnu{priceCount > 1 ? "s" : ""} sur la carte. Le nouveau prix est arrondi au-dessus.</p>
+            <p className="flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="size-4" aria-hidden />Changer les prix</p>
+            <div><Label htmlFor="carte-sur">Sur</Label>
+              <Select id="carte-sur" value={scope} onChange={(e) => setScope(e.target.value)} data-card-price-scope>
+                <option value="">Toute la carte ({priceCount})</option>
+                {sections.map((sc) => <option key={sc.key} value={sc.key}>{sc.title} ({sc.count})</option>)}
+              </Select></div>
             <div role="radiogroup" aria-label="Changer les prix" className="flex gap-1.5">
               {([["pct", "En %"], ["eur", "En €"]] as const).map(([k, l]) => (
                 <button key={k} type="button" role="radio" aria-checked={unit === k} onClick={() => { setUnit(k); setPercent(k === "eur" ? "1" : "3"); }}
@@ -627,7 +680,21 @@ export function CardEditor(p: CardEditorProps) {
                   {Object.entries(ROUNDINGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </Select></div>
             </div>
-            <button type="button" className={small} onClick={bump} disabled={!priceCount}>Appliquer aux prix</button>
+            <button type="button" className={small} onClick={bump} disabled={!priceCount}>Appliquer</button>
+            {(p.priceHistory?.length ?? 0) > 0 && (
+              <div className="border-t border-border pt-3" data-card-price-history>
+                <p className="text-sm font-semibold">Derniers prix</p>
+                <ul className="mt-2 max-h-56 space-y-1 overflow-auto text-xs">
+                  {p.priceHistory!.flatMap((h) => h.changes.map((c, k) => (
+                    <li key={`${h.at}-${k}`} className="flex gap-2">
+                      <span className="shrink-0 text-muted">{new Date(h.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" })}</span>
+                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                      <span className="shrink-0 whitespace-nowrap"><span className="text-muted line-through">{c.from}</span> {c.to}</span>
+                    </li>
+                  ))).slice(0, 30)}
+                </ul>
+              </div>
+            )}
           </div>
         )}
         {tab === "historique" && (

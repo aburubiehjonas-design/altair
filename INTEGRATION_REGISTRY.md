@@ -121,6 +121,16 @@ Vérifié le 2026-12-08 sur la documentation officielle (aucun appel réel ; acc
 
 Relevés par la synchronisation des avis au plus toutes les 12 heures (`insights` dans la connexion de l'établissement) ; une erreur est gardée dans `insightsError` et affichée, sans bloquer les avis. Sans accès : « Donnée manquante » (K-384). Même compte Google relié, même droit `business.manage`.
 
+### Google Business Profile : menu de la fiche depuis Ma carte (v0.396, « Sur Google »)
+
+Vérifié le 2026-12-13 sur la documentation officielle (aucun appel réel depuis le conteneur de développement ; accès Business Profile accordé le 10/12/2026) :
+
+- Envoi du menu : https://developers.google.com/my-business/reference/rest/v4/accounts.locations/updateFoodMenus (`PATCH https://mybusiness.googleapis.com/v4/{accounts/*/locations/*/foodMenus}`, corps `FoodMenus` ; sans `updateMask` le menu envoyé remplace tout le menu de la fiche).
+- Format : https://developers.google.com/my-business/reference/rest/v4/FoodMenus (`menus[].labels[]`, `sourceUrl`, `sections[].items[].labels[]` (`displayName` 140 car., `description` 1 000, `languageCode`), `attributes.price` Money, `attributes.allergen[]` parmi DAIRY, EGG, FISH, PEANUT, SHELLFISH, SOY, TREE_NUT, WHEAT).
+- Guide : https://developers.google.com/my-business/content/update-food-menus (nom et prix obligatoires par plat ; seules les fiches avec `metadata.canHaveFoodMenus` acceptent un menu, lu par `locations.get?readMask=metadata` de Business Information v1).
+
+ALTAIR envoie la carte du jour (Ma carte, dates des cartes) quand « Sur Google » est activé, puis seulement quand son contenu change (empreinte gardée dans `establishments.menu_google`). Plats sans prix non envoyés ; allergènes envoyés seulement quand la fiche technique du plat a tous ses allergènes vérifiés (céleri, moutarde, sésame, sulfites et lupin n'existent pas chez Google). Erreur gardée et affichée, nouvel essai au plus une fois par heure. À vérifier au premier envoi réel (K-CARTES-1).
+
 ### Google Business Profile : modifier la fiche depuis Référencement (v0.304)
 
 Accès aux Business Profile APIs accordé par Google le 10/12/2026 (projet ALTAIR, 300 requêtes par minute) ; première fiche reliée le même jour (lecture des avis réelle). Écriture vérifiée sur la documentation le 10/12/2026, pas encore appelée en vrai :
