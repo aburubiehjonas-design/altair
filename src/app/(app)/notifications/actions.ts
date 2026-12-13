@@ -1,9 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  NotificationError, removePushSubscription, resetTemplate, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, pushKeys,
+  NotificationError, removePushSubscription, resetTemplate, saveNativePushSubscription, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, pushKeys,
 } from "@/lib/services/notification-center";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -47,6 +49,25 @@ export async function pushPublicKeyAction(): Promise<string | null> {
 export async function savePushAction(sub: { endpoint: string; keys: { p256dh: string; auth: string }; label: string }): Promise<FormState> {
   const s = await requirePage();
   return guard(async () => { await savePushSubscription(s.ctx, sub); return "Cet appareil recevra les notifications."; }, "/notifications/preferences");
+}
+
+/**
+ * Jeton de notification d'une application des stores (v0.411) : envoyé par l'application à chaque ouverture (le jeton
+ * peut changer). L'application est lue dans l'identité du navigateur, jamais dans ce que la page envoie.
+ */
+export async function saveNativePushAction(input: { platform: string; token: string }): Promise<FormState> {
+  const s = await requirePage();
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+  if (!app) return { status: "error", message: "Seulement depuis une application ALTAIR des stores." };
+  try {
+    await saveNativePushSubscription(s.ctx, { platform: input.platform === "ios" ? "ios" : "android", token: String(input.token ?? "").slice(0, 4096), app: app.code });
+    return { status: "success", message: "Ce téléphone recevra les notifications." };
+  } catch (e) {
+    if (e instanceof NotificationError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if ((e as { name?: string }).name === "ZodError") return { status: "error", message: "Jeton de notification refusé." };
+    console.error("[notifications app]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  }
 }
 
 export async function removePushAction(_p: FormState, f: FormData): Promise<FormState> {

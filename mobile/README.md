@@ -60,7 +60,31 @@ Onglet Actions › « Publier les applications » › Run workflow (`.github/wor
    acceptée), pays : France, puis fiche, questionnaires et « Envoyer pour examen ».
 
 Les mises à jour du site arrivent seules dans les applications ; une nouvelle version store n'est utile que si l'icône,
-le nom ou une autorisation change.
+le nom, l'adresse, une autorisation ou un module natif change.
+
+## Adresse (v0.411, APP-001)
+
+Les applications ouvrent `https://altair.paris` ; `altair.klencio.fr` reste permise (`legacyHosts`). Après la mise à jour,
+chacun se reconnecte une fois et un appareil partagé se réappaire une fois (témoins liés à l'adresse, K-453).
+
+## Notifications sur le téléphone (v0.411, APP-003)
+
+Le Web Push du navigateur ne fonctionne pas dans une application : les notifications passent par Firebase (Android) et
+par le service d'Apple (iPhone), gratuits. Mise en route, une seule fois, par le porteur (aucun mot de passe à donner) :
+
+1. **Firebase** (console.firebase.google.com, compte Google) : créer le projet « ALTAIR », y ajouter les 5 applications
+   Android (identifiants de la liste), télécharger `google-services.json` (il contient les 5) ; dans Paramètres du projet ›
+   Comptes de service, « Générer une nouvelle clé privée » (fichier JSON).
+2. **Apple** (developer.apple.com › Certificates, Identifiers & Profiles › Keys, équipe AJM) : nouvelle clé avec « Apple
+   Push Notifications service (APNs) », télécharger le `.p8` et noter son identifiant (10 caractères).
+3. **GitHub** › Settings › Secrets › Actions : `ANDROID_GOOGLE_SERVICES_JSON` (contenu de google-services.json),
+   `ALTAIR_FCM_SERVICE_ACCOUNT` (contenu du JSON du compte de service), `ALTAIR_APNS_KEY_P8` (contenu du .p8),
+   `ALTAIR_APNS_KEY_ID`. Le déploiement suivant les écrit dans le `.env` du serveur.
+4. Actions › « Publier les applications » : étape `apple-notifications` (active la capacité sur les 5 identifiants), puis
+   `apple` et `google` avec « notifications : oui ».
+
+Dans l'application, un bandeau propose une fois « Recevoir les alertes sur ce téléphone ? » ; Notifications › Préférences
+a aussi « Activer sur ce téléphone ». Les sujets (HACCP en retard, planning…) se règlent dans les mêmes préférences.
 
 ## Ce qui reste (lot 2, avec l'accord du porteur)
 

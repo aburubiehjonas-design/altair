@@ -1,0 +1,193 @@
+import { createPrivateKey, createSign, sign as signData } from "node:crypto";
+import { connect, type ClientHttp2Session } from "node:http2";
+import type { PushOutcome, PushPayload } from "./push";
+
+/**
+ * Notifications des applications des stores (v0.411, APP-003 de l'audit du 13/12/2026).
+ *
+ * Une application des stores est une vue web : le Web Push du navigateur n'y fonctionne pas (ni dans WKWebView sur iPhone,
+ * ni dans WebView sur Android). L'application native donne donc un jeton d'appareil (module @capacitor/push-notifications),
+ * enregistré comme un appareil du centre de notifications avec une adresse de la forme :
+ *  - « fcm:<jeton> » : Android, envoi par Firebase Cloud Messaging (API HTTP v1, gratuite) ;
+ *  - « apns:<identifiant de l'application>:<jeton> » : iPhone/iPad, envoi direct au service Apple (APNs, HTTP/2, gratuit).
+ *
+ * Clés (serveur seulement, jamais dans le dépôt ; écrites dans .env par le déploiement depuis les secrets GitHub) :
+ *  - ALTAIR_FCM_SERVICE_ACCOUNT : fichier JSON du compte de service Firebase, en base64 ;
+ *  - ALTAIR_APNS_KEY_P8 (clé .p8 « Apple Push Notifications service », en base64), ALTAIR_APNS_KEY_ID, ALTAIR_APNS_TEAM_ID.
+ * Sans clé, l'envoi est refusé proprement (« indisponible ») ; ALTAIR_PUSH_TRANSPORT=log : rien n'est envoyé (tests).
+ */
+
+export type NativeTarget = { kind: "fcm"; token: string } | { kind: "apns"; topic: string; token: string };
+
+const FCM_TOKEN = /^[A-Za-z0-9_:-]{100,4096}$/;
+const APNS_TOKEN = /^[0-9a-f]{64,200}$/;
+const BUNDLE = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
+
+/** Adresse enregistrée pour un jeton natif, ou null si le jeton n'a pas la forme attendue. */
+export function nativeEndpoint(platform: "android" | "ios", token: string, bundleId: string): string | null {
+  const t = token.trim();
+  if (platform === "android") return FCM_TOKEN.test(t) ? `fcm:${t}` : null;
+  const hex = t.toLowerCase();
+  return APNS_TOKEN.test(hex) && BUNDLE.test(bundleId) ? `apns:${bundleId}:${hex}` : null;
+}
+
+/** Lecture d'une adresse d'appareil natif ; null pour une adresse Web Push (https://…). */
+export function parseNativeEndpoint(endpoint: string): NativeTarget | null {
+  if (endpoint.startsWith("fcm:")) {
+    const token = endpoint.slice(4);
+    return FCM_TOKEN.test(token) ? { kind: "fcm", token } : null;
+  }
+  if (endpoint.startsWith("apns:")) {
+    const [, topic = "", token = ""] = endpoint.split(":");
+    return BUNDLE.test(topic) && APNS_TOKEN.test(token) ? { kind: "apns", topic, token } : null;
+  }
+  return null;
+}
+
+export const isNativeEndpoint = (endpoint: string) => endpoint.startsWith("fcm:") || endpoint.startsWith("apns:");
+
+const fromB64 = (v: string | undefined) => {
+  const s = (v ?? "").trim();
+  if (!s) return null;
+  try { return Buffer.from(s, "base64").toString("utf8"); } catch { return null; }
+};
+
+interface ServiceAccount { project_id: string; client_email: string; private_key: string; token_uri?: string }
+function fcmAccount(): ServiceAccount | null {
+  const raw = fromB64(process.env.ALTAIR_FCM_SERVICE_ACCOUNT);
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as Partial<ServiceAccount>;
+    return j.project_id && j.client_email && j.private_key ? (j as ServiceAccount) : null;
+  } catch { return null; }
+}
+function apnsKey(): { p8: string; keyId: string; teamId: string } | null {
+  const p8 = fromB64(process.env.ALTAIR_APNS_KEY_P8);
+  const keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(), teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
+  return p8?.includes("PRIVATE KEY") && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId) ? { p8, keyId, teamId } : null;
+}
+
+/** Plateformes dont les clés d'envoi sont présentes sur ce serveur. */
+export function nativePushReady(): { android: boolean; ios: boolean } {
+  return { android: !!fcmAccount(), ios: !!apnsKey() };
+}
+
+export const sentNativeLog: { target: NativeTarget; payload: PushPayload }[] = [];
+
+const b64url = (o: unknown) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
+const short = (s: string) => s.slice(0, 300);
+
+/* ───── Firebase Cloud Messaging (HTTP v1) ───── */
+
+let fcmToken: { value: string; until: number } | null = null;
+
+async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  if (fcmToken && fcmToken.until > now + 60) return fcmToken.value;
+  const aud = sa.token_uri || "https://oauth2.googleapis.com/token";
+  const data = `${b64url({ alg: "RS256", typ: "JWT" })}.${b64url({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud, iat: now, exp: now + 3600 })}`;
+  const sig = createSign("RSA-SHA256").update(data).sign(sa.private_key).toString("base64url");
+  const r = await fetch(aud, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(15_000),
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${data}.${sig}` }),
+  });
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+  if (!r.ok || !j.access_token) throw new Error(`Firebase : connexion refusée (${r.status})`);
+  fcmToken = { value: j.access_token, until: now + (j.expires_in ?? 3600) };
+  return j.access_token;
+}
+
+async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome> {
+  const sa = fcmAccount();
+  if (!sa) return { ok: false, gone: false, error: "Notifications Android non configurées sur le serveur (clé Firebase absente)." };
+  const access = await fcmAccessToken(sa);
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
+    method: "POST", headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ message: {
+      token,
+      notification: { title: payload.title, body: payload.body },
+      data: payload.href ? { href: payload.href } : {},
+      android: { priority: "high", ttl: "86400s", notification: payload.tag ? { tag: payload.tag } : {} },
+    } }),
+  });
+  if (r.ok) return { ok: true };
+  const j = (await r.json().catch(() => ({}))) as { error?: { status?: string; message?: string; details?: { errorCode?: string }[] } };
+  const code = j.error?.details?.find((d) => d.errorCode)?.errorCode ?? j.error?.status ?? "";
+  // Jeton périmé (application désinstallée, notifications coupées) : l'appareil est retiré.
+  if (r.status === 404 || code === "UNREGISTERED") return { ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." };
+  if (r.status === 401) fcmToken = null;
+  return { ok: false, gone: false, error: short(`Firebase : erreur ${r.status}${code ? ` ${code}` : ""}`) };
+}
+
+/* ───── Apple Push Notification service (HTTP/2) ───── */
+
+let apnsJwt: { value: string; at: number } | null = null;
+let apnsSession: ClientHttp2Session | null = null;
+
+function apnsToken(k: { p8: string; keyId: string; teamId: string }): string {
+  const now = Math.floor(Date.now() / 1000);
+  // Apple : jeton renouvelé entre 20 et 60 minutes.
+  if (apnsJwt && now - apnsJwt.at < 40 * 60) return apnsJwt.value;
+  const data = `${b64url({ alg: "ES256", kid: k.keyId })}.${b64url({ iss: k.teamId, iat: now })}`;
+  const sig = signData("sha256", Buffer.from(data), { key: createPrivateKey(k.p8), dsaEncoding: "ieee-p1363" }).toString("base64url");
+  apnsJwt = { value: `${data}.${sig}`, at: now };
+  return apnsJwt.value;
+}
+
+function apnsClient(): ClientHttp2Session {
+  if (apnsSession && !apnsSession.closed && !apnsSession.destroyed) return apnsSession;
+  const s = connect("https://api.push.apple.com");
+  s.on("error", () => { if (apnsSession === s) apnsSession = null; });
+  s.on("close", () => { if (apnsSession === s) apnsSession = null; });
+  s.setTimeout(5 * 60_000, () => s.close());
+  s.unref();
+  apnsSession = s;
+  return s;
+}
+
+async function sendApns(topic: string, token: string, payload: PushPayload): Promise<PushOutcome> {
+  const k = apnsKey();
+  if (!k) return { ok: false, gone: false, error: "Notifications iPhone non configurées sur le serveur (clé APNs absente)." };
+  const body = JSON.stringify({
+    aps: { alert: { title: payload.title, body: payload.body }, sound: "default", ...(payload.tag ? { "thread-id": payload.tag } : {}) },
+    ...(payload.href ? { href: payload.href } : {}),
+  });
+  return new Promise<PushOutcome>((resolve) => {
+    let done = false;
+    const finish = (o: PushOutcome) => { if (!done) { done = true; resolve(o); } };
+    try {
+      const req = apnsClient().request({
+        ":method": "POST", ":path": `/3/device/${token}`,
+        authorization: `bearer ${apnsToken(k)}`, "apns-topic": topic, "apns-push-type": "alert", "apns-priority": "10",
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600), "content-type": "application/json",
+      });
+      let status = 0, text = "";
+      req.setTimeout(15_000, () => { req.close(); finish({ ok: false, gone: false, error: "Apple : pas de réponse." }); });
+      req.on("response", (h) => { status = Number(h[":status"] ?? 0); });
+      req.setEncoding("utf8");
+      req.on("data", (c: string) => { text += c; });
+      req.on("end", () => {
+        if (status === 200) return finish({ ok: true });
+        const reason = (() => { try { return (JSON.parse(text) as { reason?: string }).reason ?? ""; } catch { return ""; } })();
+        if (reason === "ExpiredProviderToken" || reason === "InvalidProviderToken") apnsJwt = null;
+        if (status === 410 || reason === "BadDeviceToken" || reason === "Unregistered" || reason === "DeviceTokenNotForTopic")
+          return finish({ ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." });
+        finish({ ok: false, gone: false, error: short(`Apple : erreur ${status}${reason ? ` ${reason}` : ""}`) });
+      });
+      req.on("error", (e) => finish({ ok: false, gone: false, error: short(`Apple : ${e.message}`) }));
+      req.end(body);
+    } catch (e) {
+      finish({ ok: false, gone: false, error: short(`Apple : ${(e as Error).message}`) });
+    }
+  });
+}
+
+/** Envoi vers une application des stores. Ne lève jamais d'erreur. */
+export async function sendNativePush(target: NativeTarget, payload: PushPayload, logOnly: boolean): Promise<PushOutcome> {
+  if (logOnly) { sentNativeLog.push({ target, payload }); return { ok: true }; }
+  try {
+    return target.kind === "fcm" ? await sendFcm(target.token, payload) : await sendApns(target.topic, target.token, payload);
+  } catch (e) {
+    return { ok: false, gone: false, error: short((e as Error).message ?? "Erreur inconnue") };
+  }
+}
