@@ -25,6 +25,23 @@ export const RELEASES = [
       { text: "Photographiez l'attestation de formation hygiène (14 h) avec le téléphone ou la tablette : elle est prête à montrer au contrôleur et rangée aussi dans les documents du salarié." },
       { text: "Rappel de recyclage : la loi ne fixe pas de durée, vous choisissez (3 ans, 5 ans ou une date) et ALTAIR vous prévient." },
       { text: "Règles d'hygiène du personnel (tenue, lavage des mains, bijoux, maladie…) : chaque salarié touche son nom sur la tablette, lit, coche et signe avec le doigt." },
+    version: "0.384.0",
+    date: "2026-12-13",
+    title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
+    highlights: [
+      { text: "Nouvelle page Visite blanche : ALTAIR relit vos relevés, réceptions, nettoyages, étiquettes, huiles, nuisibles et actions correctives des 30 derniers jours, comme un inspecteur, et vous donne un niveau estimé (Très satisfaisant, Satisfaisant, À améliorer, À corriger d'urgence).", href: "/haccp/visite-blanche" },
+      { text: "Chaque point à reprendre dit simplement quoi faire et pourquoi l'inspecteur le regarde, avec un bouton qui ouvre directement la bonne page. Le plus grave est en premier." },
+      { text: "C'est une estimation d'auto-contrôle, pas la note officielle : l'inspecteur regarde aussi les locaux, les tenues et les gestes sur place." },
+    ],
+  },
+  {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
     ],
   },
   {

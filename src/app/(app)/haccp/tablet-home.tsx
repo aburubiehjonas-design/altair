@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Flame, PenLine, Snowflake, Tag } from "lucide-react";
+import { ClipboardList, Flame, PenLine, Snowflake, Tag, Wheat } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -23,6 +23,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
     // Personnel (v0.387) : chacun touche son nom et signe les règles d'hygiène sur la tablette.
     { href: `/haccp/personnel${q}`, title: "Règles d'hygiène", hint: staff.toSign.length ? `${staff.toSign.length} à signer` : "Signées par toute l'équipe", icon: PenLine, alert: staff.toSign.length > 0 },
+    { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
   ];
   return (
     <div className="space-y-5" data-tablet-home>

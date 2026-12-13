@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP lot B, visite blanche : niveau estimé sur les 4 niveaux Alim'confiance, écarts classés (urgent, important, à reprendre, conseil) avec quoi faire, pourquoi et bouton vers la page (v0.384). Reste : partager la visite blanche dans le lien contrôleur si le porteur le souhaite.
+- [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.
@@ -147,7 +149,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (13/12/2026, v0.387 provisoire « HACCP : personnel formé et règles signées »)
+## Terminé (13/12/2026, v0.387 « HACCP : personnel formé et règles signées »)
 - [x] Page HACCP › Personnel : au moins une personne formée par établissement, attestation photographiée, rappel de recyclage au choix, règles d'hygiène signées au doigt (lot D).
 - [ ] Plus tard : règles d'hygiène modifiables par établissement ; attestations et signatures dans le dossier PDF de contrôle (avec le lot C « PMS »).
 
