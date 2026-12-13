@@ -14,7 +14,7 @@ export interface Employer {
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
   /** Codes du fichier DPAE officiel (v0.338). */
   urssafCode?: string | null; occupationalHealthCode?: string | null;
-  /** Caméras dans l'établissement (« oui » / « non », Mentions employeur, RH-003 v0.411) : la clause vidéo n'est écrite que sur « oui ». */
+  /** Caméras dans l'établissement (« oui » / « non », Mentions employeur, RH-003 v0.411) : seul « non » retire la clause vidéo (sans réponse, elle reste écrite comme avant). */
   videoSurveillance?: string | null;
 }
 export interface Person {
@@ -115,7 +115,6 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     // RH-003 (audit 13/12/2026) : mentions obligatoires vérifiées avant de générer.
     if (isPartTime(c) && !c.partTimeSchedule?.trim()) m.push("Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats");
     if (["cdd", "extra", "saisonnier"].includes(c.kind) && !em.pensionFund) m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Administration › établissement");
-    if ((c.kind === "cdi" || c.kind === "extra") && em.videoSurveillance !== "oui" && em.videoSurveillance !== "non") m.push("Caméras dans l'établissement, oui ou non : Administration › établissement");
   }
   return m;
 }

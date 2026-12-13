@@ -146,7 +146,7 @@ describe("modèles du porteur", () => {
     const cdi = (e: Employer) => text(cdiDoc(e, p, base, { team: "Salle" }, NOW));
     expect(cdi(em)).toContain("CAMÉRAS DE SURVEILLANCE");
     expect(cdi({ ...em, videoSurveillance: "non" })).not.toContain("vidéosurveillance");
-    expect(missingFor("contrat", { ...em, videoSurveillance: null }, p, base)).toContain("Caméras dans l'établissement, oui ou non : Administration › établissement");
+    expect(cdi({ ...em, videoSurveillance: null })).toContain("vidéosurveillance");
     const part = { ...base, weeklyHours: "20", monthlyGross: null, hourlyRateGross: "12" };
     expect(missingFor("contrat", em, p, part).some((m) => m.includes("L3123-6"))).toBe(true);
     const filled = { ...part, partTimeSchedule: "mardi au vendredi, 5 h par jour, de 11 h à 16 h" };

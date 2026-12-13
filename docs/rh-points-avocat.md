@@ -10,7 +10,7 @@ Les modèles ALTAIR (`src/lib/team/templates.ts`) reprennent clause par clause l
 4. Extra : dispense de mutuelle pré-remplie dans le contrat (elle doit venir du salarié, à sa demande).
 5. Période d'essai « adaptée ou prolongée » : le renouvellement suppose un accord écrit et une convention qui le prévoit.
 6. Lettre d'avertissement « rappelé par le règlement intérieur » : pas de règlement intérieur obligatoire sous 50 salariés.
-7. Clause vidéo : ALTAIR ne l'écrit plus sans caméra ; elle reste dans les trames .docx de l'avocat.
+7. Clause vidéo : ALTAIR la retire quand l'employeur répond « Caméras : non » ; elle reste dans les trames .docx de l'avocat.
 8. Temps partiel (ajouté par ALTAIR, aucune trame avocat) : répartition par jour, cas de modification, délai de 7 jours ouvrés (C. trav. L3123-6, L3123-11).
 9. CDD / extra : caisse de retraite complémentaire et prévoyance (C. trav. L1242-12 8°) ajoutées par ALTAIR.
 

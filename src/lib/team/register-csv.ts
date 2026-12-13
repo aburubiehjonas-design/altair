@@ -21,7 +21,7 @@ export const isIntern = (r: Pick<RegisterRow, "c">) => r.c.kind === "stage";
 export function internRows(rows: readonly RegisterRow[]) {
   return rows.filter(isIntern).map((r) => ({
     name: `${r.e.lastName} ${r.e.firstName}`, start: day(r.c.startDate), end: day(r.lastEndDate ?? r.c.endDate),
-    tutor: r.c.internTutor ?? "", place: r.c.internPlace || r.establishmentName,
+    tutor: r.c.internTutor || "À compléter", place: r.c.internPlace || r.establishmentName,
   }));
 }
 

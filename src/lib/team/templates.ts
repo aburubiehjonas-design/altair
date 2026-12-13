@@ -232,7 +232,7 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   para(`Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter, en toute circonstance, une tenue correcte et de bon aloi ou la tenue choisie par la direction, et à faire preuve d'une hygiène irréprochable.`);
 
   // RH-003 : clause vidéo seulement si l'établissement a déclaré des caméras (Mentions employeur) ; jamais une affirmation fausse.
-  if (em.videoSurveillance === "oui") {
+  if (em.videoSurveillance !== "non") {
     art("CAMÉRAS DE SURVEILLANCE");
     para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires.`);
     para(`Pour tout renseignement, ${s} s'adressera à ${representative(em)}, auprès duquel ${il(p)} pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
@@ -336,7 +336,7 @@ export function extraDoc(em: Employer, p: Person, c: ContractData, x: ContractEx
   art("DISPENSE DE MUTUELLE");
   para(`Compte tenu de la durée du présent contrat, ${N} est ${g(p, "informé", "informée")} de son droit à bénéficier d'une dispense d'affiliation au régime collectif et obligatoire de complémentaire santé de l'entreprise, conformément aux dispositions légales en vigueur.`);
   para(`En signant le présent contrat, ${N} demande expressément à bénéficier de cette dispense pour toute la durée de son contrat et renonce à son affiliation au régime collectif de complémentaire santé de l'entreprise.`);
-  if (em.videoSurveillance === "oui") {
+  if (em.videoSurveillance !== "non") {
     art("CAMÉRAS DE SURVEILLANCE");
     para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires, conformément au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
   }

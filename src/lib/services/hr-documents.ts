@@ -59,7 +59,7 @@ export const employerSchema = z.object({
   // v0.338 : codes demandés par le fichier DPAE officiel (code URSSAF et code du service de santé au travail, 3 caractères chacun).
   urssafCode: z.string().trim().toUpperCase().regex(/^([0-9A-Z]{3})?$/, "Code URSSAF : 3 caractères.").optional().nullable().transform((v) => v || null),
   occupationalHealthCode: z.string().trim().regex(/^(\d{3})?$/, "Code du service de santé au travail : 3 chiffres.").optional().nullable().transform((v) => v || null),
-  /** Caméras dans l'établissement (RH-003) : « oui » écrit la clause vidéo dans les contrats, « non » la retire. */
+  /** Caméras dans l'établissement (RH-003) : « non » retire la clause vidéo des contrats ALTAIR. */
   videoSurveillance: z.enum(["oui", "non", ""]).optional().nullable().transform((v) => v || null),
   siret: siretField,
   apeCode: apeField,
@@ -335,8 +335,7 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
     if (NOT_GENERATED[chain.root.kind] && kind !== "certificat") throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
     const target = chain.versions.find((v) => v.id === contractId)!;
     const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
-    // Trame de l'avocat : son texte est repris tel quel (clause vidéo comprise) ; la question des caméras ne la bloque pas.
-    const missing = missingFor(kind, employer, person, target).filter((m) => !(trame && m.startsWith("Caméras")));
+    const missing = missingFor(kind, employer, person, target);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
     if (trame) {

@@ -24,7 +24,7 @@ export const RELEASES = [
       { text: "Le planning signale les règles de loi : mineurs (horaires, nuit, pauses, repos), pause de 20 min dès 6 h, 1er mai payé double, 46 h en moyenne sur 12 semaines, travail de nuit. Ce sont des alertes, rien n'est bloqué.", href: "/planning" },
       { text: "Sur téléphone, le planning s'ouvre sur la journée, en cartes simples par équipe.", href: "/planning" },
       { text: "Le comptable voit la fin de mois (lecture seule).", href: "/rh/fin-de-mois" },
-      { text: "Contrats : répartition des heures pour un temps partiel, retraite complémentaire dans les CDD, clause caméras seulement s'il y en a." },
+      { text: "Contrats : répartition des heures pour un temps partiel, retraite complémentaire dans les CDD, clause caméras retirée si vous n'en avez pas." },
       { text: "Registre du personnel : les stagiaires ont leur partie à part, avec tuteur et lieu." },
       { text: "Affichage obligatoire : « Imprimer en A4 » puis « C'est au mur », avec la date de pose.", href: "/rh/affichages" },
     ],
