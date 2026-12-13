@@ -133,6 +133,8 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
     ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
     ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
+    // Tableau de bord des achats (lot Achats 1, v0.396 provisoire) : semaine, mois, N-1, fournisseurs, familles, top 10.
+    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
     // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
     ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),

@@ -1366,6 +1366,13 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
     }
     await p.goto(BASE + "/achats/accueil");
     assert.ok(await p.locator('a[href="/achats/mercuriales"], a[href="/fournisseurs"]').count() > 0, "mercuriales et fournisseurs proposés au restaurant");
+    // Lot Achats 1 (v0.396 provisoire) : tableau de bord des achats ouvert au restaurant, chiffres traçables, jamais de 0 inventé.
+    await p.goto(BASE + "/achats/tableau-de-bord");
+    await p.getByRole("heading", { name: "Tableau de bord des achats" }).waitFor();
+    await p.locator('[data-figure="purchases_week"]').waitFor();
+    await p.locator('[data-figure="purchases_month"]').waitFor();
+    await p.locator("[data-months]").waitFor();
+    await shot(p, "18f-tableau-de-bord-achats");
   } finally { await setCentralPurchasing(true); }
   assert.equal(await p.getByRole("link", { name: "Demandes de prix" }).count(), 0, "demandes de prix retirées");
   await p.goto(BASE + "/achats/demandes-de-prix");

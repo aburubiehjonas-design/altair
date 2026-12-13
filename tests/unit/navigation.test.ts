@@ -143,8 +143,8 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } = await import("@/lib/purchasing/central");
     const all = ["achats", "stocks", "menus"];
     const client = purchasingEntries(all, false).map((e) => e.href);
-    expect(client).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/achats/commandes", "/achats/avoirs", "/achats/mercuriales", "/fournisseurs", "/menus", "/achats/comparatif", "/achats/appareils", "/achats/reglages"]);
-    for (const h of ["/fournisseurs", "/fournisseurs/123", "/fournisseurs/123/tarifs", "/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/prix/abc", "/achats/comparatif", "/achats/reglages", "/stocks/produits/1", "/stocks/produits/nouveau", "/achats/catalogue", "/stocks/inventaires/1", "/menus"]) expect(isCentralPurchasingPath(h), h).toBe(false);
+    expect(client).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/achats/tableau-de-bord", "/achats/commandes", "/achats/avoirs", "/achats/mercuriales", "/fournisseurs", "/menus", "/achats/comparatif", "/achats/appareils", "/achats/reglages"]);
+    for (const h of ["/fournisseurs", "/fournisseurs/123", "/fournisseurs/123/tarifs", "/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/prix/abc", "/achats/comparatif", "/achats/reglages", "/stocks/produits/1", "/stocks/produits/nouveau", "/achats/catalogue", "/stocks/inventaires/1", "/menus", "/achats/tableau-de-bord"]) expect(isCentralPurchasingPath(h), h).toBe(false);
     for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/pertes", "/stocks/seuils"]) expect(isCentralPurchasingPath(h), h).toBe(true);
     expect([isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }), isCentralPurchasing({ platformAdmin: false, platformPurchasing: true })]).toEqual([false, true]);
     expect(BASE_ACHATS_ACTIVE).toBe(false);

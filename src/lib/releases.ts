@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.396.0",
+    date: "2026-12-13",
+    title: "Achats : le tableau de bord de vos dépenses",
+    highlights: [
+      { text: "Nouveau Tableau de bord dans Achats : ce que vous avez reçu de vos fournisseurs cette semaine et ce mois, comparé à la semaine d'avant et au même mois l'an dernier.", href: "/achats/tableau-de-bord" },
+      { text: "Où va l'argent ce mois-ci : par fournisseur, par famille de produits, et les 10 produits qui coûtent le plus." },
+      { text: "Douze mois d'achats en un coup d'œil, et le montant des commandes envoyées pas encore livrées." },
+      { text: "Les chiffres viennent des réceptions validées dans ALTAIR (quantités et prix réellement livrés). Sans réception, rien n'est inventé : « Donnée manquante »." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

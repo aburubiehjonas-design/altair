@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.396.0] — 13/12/2026 — Achats : tableau de bord des dépenses (numéro provisoire)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme … un patron qui regarde les chiffres des achats, inventaires, comme un directeur d'exploitation » ; lot Achats 1 choisi sur carte, « tous les lots en parallèle »)
+- Page `/achats/tableau-de-bord`, ouverte à toute personne qui voit les achats (`purchases.view`, restaurants compris : hors `isCentralPurchasingPath`) : achats de la semaine (lundi → aujourd'hui) contre les mêmes jours de la semaine d'avant, achats du mois contre les mêmes jours du même mois N-1, commandes envoyées pas encore reçues, douze derniers mois, répartition du mois par fournisseur (frais de livraison compris) et par famille, les 10 produits qui coûtent le plus (quantité reçue, fournisseurs, part du mois). Choix de l'établissement ou du groupe.
+- Source unique : bons réceptionnés (`receivedLineHt`, `deliveryFeeHt`) ; factures saisies et factures Pennylane non ajoutées (mêmes achats, sinon double compte). Chiffres `Figure` « réel non validé », « Donnée manquante » sans réception ; une comparaison (semaine d'avant, N-1) n'est affichée que si ALTAIR recevait déjà au premier jour de la période, sinon « Donnée manquante » ; période entamée signalée « Période incomplète ».
+- Calculs purs en décimal exact `src/lib/purchasing/dashboard.ts` (périodes, totaux, parts, top produits) ; service `src/lib/services/purchase-dashboard.ts` (permission, `organization_id`, `requireEstablishment`, aucune écriture).
+- Menu Achats : entrée « Tableau de bord » (section Achats) ; accueil du module : tuile « Tableau de bord ».
+- Tests : `tests/unit/purchase-dashboard.test.ts`, `tests/integration/purchase-dashboard.test.ts`, `navigation.test.ts` ajusté. Pas de migration.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
