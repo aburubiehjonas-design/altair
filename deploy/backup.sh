@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sauvegarde PostgreSQL compressée, conservation 14 jours (quotidiennes) — cron : 0 3 * * * /opt/altair/backup.sh daily
+# Sauvegarde PostgreSQL compressée : 7 jours de quotidiennes, 3 dernières d'avant mise en ligne — cron : 0 3 * * * /opt/altair/backup.sh daily
 # Format « custom » de pg_dump (-Fc, TEC-013) : compressé, plus rapide que gzip -9, restauration sélective possible
 # (pg_restore). Les anciennes sauvegardes .sql.gz restent lisibles par restore-test.sh et backup-decrypt.sh.
 #
@@ -31,6 +31,11 @@ $DB_EXEC sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner -Fc -Z 
 # Le statut de pg_dump, vérifié juste au-dessus, couvre l'écriture incomplète (disque plein) ; restore-test.sh restaure chaque semaine.
 $DB_EXEC sh -c 'pg_restore -f /dev/null' < "$FILE" > /dev/null || { rm -f "$FILE"; fail "Sauvegarde corrompue : échec"; }
 chmod 600 "$FILE"
+# Conservation (test de charge 18 restaurants, 2026-12-13) : une sauvegarde complète par mise en ligne gardée 14 jours
+# remplissait le disque (22 Go pour une base de 0,5 Go). Désormais : les 3 dernières d'avant mise en ligne, les quotidiennes
+# 7 jours, les manuelles et anciennes (.sql.gz) 14 jours.
+ls -1t backups/altair-*-pre-deploy.dump 2>/dev/null | tail -n +4 | xargs -r rm -f --
+find backups -name 'altair-*-daily.dump' -mtime +6 -delete
 find backups \( -name '*.sql.gz' -o -name '*.dump' \) -mtime +14 -delete
 echo "Sauvegarde : $FILE"
 

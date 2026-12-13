@@ -523,3 +523,4 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Un relevé fait en avance couvre la première tournée du jour, quelle que soit son heure (on compte les relevés, pas leur heure exacte).
 - Le rappel part toutes les 15 minutes au plus tôt (rythme du planificateur) : jusqu'à 15 minutes après le délai choisi.
 - Un poste de nettoyage hebdomadaire ou mensuel n'a pas d'heure limite propre au jour : il s'affiche « dès que possible » tant qu'il est dû.
+- K-471 (v0.406) : la page Planning reste la plus lourde (environ 200 cartes de shift pour 20 salariés, ~0,15 s de calcul) ; au-delà d'un rush ×4 sur 18 restaurants, même 2 copies saturent. Les photos d'étiquettes HACCP restent gardées sans limite de durée (durée de conservation à décider par Jonas) : ~0,9 Go par mois pour 18 restaurants à 12 photos par jour après réduction.

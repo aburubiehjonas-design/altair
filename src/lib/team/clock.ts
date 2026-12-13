@@ -35,8 +35,10 @@ export function pinProblem(pin: string): string | null {
   return null;
 }
 
+// Créé une seule fois : un Intl.DateTimeFormat coûte cher à construire et la page Planning l'appelait des centaines de fois.
+const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const parts = (d: Date) => {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const p = PARIS_PARTS.formatToParts(d);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
   return { y: g("year"), m: g("month"), d: g("day"), h: Number(g("hour")), min: Number(g("minute")) };
 };
