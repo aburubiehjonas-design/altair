@@ -117,6 +117,8 @@ export function draftDescription(i: Pick<SeoInput, "name" | "city" | "cuisines" 
 
 export interface AuditContext {
   input: SeoInput;
+  /** Établissement contrôlé : le conseil « adresse » mène à sa fiche (v0.412, audit BUG-001). */
+  establishmentId?: string;
   listings: readonly { directory: string; status: string; stale: boolean }[];
   reviewUrl: string | null;
   recentReviews: number;
@@ -131,7 +133,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
   return [
-    { code: "nap", label: "Nom et adresse complets", ok: !!(i.addressLine && i.postalCode && i.city), weight: 3, advice: "Complétez l'adresse de l'établissement (Administration › Établissements).", href: "/administration/etablissements" },
+    { code: "nap", label: "Nom et adresse complets", ok: !!(i.addressLine && i.postalCode && i.city), weight: 3, advice: "Complétez l'adresse de l'établissement (Administration › Établissements).", href: a.establishmentId ? `/administration/etablissements/${a.establishmentId}` : "/administration" },
     { code: "phone", label: "Téléphone public", ok: !!i.phone, weight: 2, advice: "Ajoutez le numéro que les clients appellent." },
     { code: "website", label: "Site internet", ok: !!i.website, weight: 2, advice: "Indiquez votre site (ou votre page de réservation)." },
     { code: "description", label: `Description de ${DESCRIPTION_MIN} à ${DESCRIPTION_MAX} caractères`, ok: desc.length >= DESCRIPTION_MIN && desc.length <= DESCRIPTION_MAX, weight: 2, advice: "Utilisez la description proposée puis personnalisez-la." },

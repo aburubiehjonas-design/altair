@@ -4914,6 +4914,11 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
   autoAppliedDay: date("auto_applied_day"),
   /** Le salarié peut choisir lui-même son code à 4 chiffres depuis son profil (v0.160) ; sinon seul le responsable le fixe. */
   pinByEmployee: boolean("pin_by_employee").notNull().default(false),
+  /**
+   * Photo à la borne (v0.412, audit RH-002 / CNIL) : « jamais », « hasard » (environ 1 pointage sur 5, par défaut) ou
+   * « toujours ». La CNIL juge excessive une photo systématique ; la signature reste demandée à chaque pointage.
+   */
+  photoMode: text("photo_mode").notNull().default("hasard"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

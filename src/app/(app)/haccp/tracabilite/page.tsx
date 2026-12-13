@@ -42,13 +42,13 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Traçabilité"
         description="Photo de l'étiquette, lot, DLC et allergènes à chaque réception, entame ou utilisation : en cas d'alerte sanitaire, retrouvez en quelques secondes ce qui a été reçu et utilisé (règlement (CE) n° 178/2002, art. 18)."
-        actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="order-last inline-flex h-10 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
+        actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="order-last inline-flex h-11 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           {canRecord && choices && <Card className="min-w-0 xl:self-start">
             {toComplete ? (
               <>
-                <CardTitle hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`} action={<Link href={`/haccp/tracabilite?e=${est.id}`} className="text-sm text-accent hover:underline">Fermer</Link>}>Compléter l&apos;étiquette</CardTitle>
+                <CardTitle hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`} action={<Link href={`/haccp/tracabilite?e=${est.id}`} className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Fermer</Link>}>Compléter l&apos;étiquette</CardTitle>
                 <TraceForm key={toComplete.id} complete={{ id: toComplete.id, usage: toComplete.usage, photoIds: toComplete.photoIds }} establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />
               </>
             ) : (
@@ -80,7 +80,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
                     <TracePhotos id={t.id} photoIds={t.photoIds} label={t.productLabel} canEdit={canRecord && !t.cancelledAt} />
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-10 items-center rounded-[10px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft">Compléter</Link>}
+                    {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-11 items-center rounded-[10px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft">Compléter</Link>}
                     {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
                   </div>
                 </li>

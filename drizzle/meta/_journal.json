@@ -1545,8 +1545,15 @@
     {
       "idx": 220,
       "version": "7",
-      "when": 1797172612231,
-      "tag": "0220_contrats_stagiaires_temps_partiel",
+      "when": 1797172171616,
+      "tag": "0220_pointeuse_photo_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797174789749,
+      "tag": "0221_contrats_stagiaires_temps_partiel",
       "breakpoints": true
     }
   ]

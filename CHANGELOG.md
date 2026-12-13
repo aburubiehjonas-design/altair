@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.411.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
+## [0.413.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit v0.410)
 - RH-001 Planning : contrôles légaux en alertes (jamais bloquants) dans `checkEmployeeWeek` (`src/lib/team/planning.ts`) : mineurs 16-17 ans (8 h/jour, 35 h/semaine, 12 h de repos, 2 jours consécutifs, pause 30 min dès 4 h 30, nuit 22 h-6 h interdite sauf 22 h-23 h 30 avec dérogation HCR, C. trav. L3162-1, L3164-1/2, L3163-2, R3163-2) et moins de 16 ans (7 h, 14 h de repos, nuit 20 h-6 h) ; adulte : pause 20 min dès 6 h (L3121-16) ; 1er mai payé double (L3133-6) ; travailleur de nuit HCR art. 12 ; 46 h en moyenne sur 12 semaines (HCR avenant 19 art. 4) à partir des 11 semaines précédentes (`getWeek`). Sources vérifiées le 13/12/2026 (service-public F2216, A18232, code.travail.gouv.fr). Test `tests/unit/planning-legal.test.ts` (dont la reproduction de l'audit : né en 2010, 18 h-23 h).
@@ -9,7 +9,26 @@
 - RH-003 Contrats : temps partiel avec répartition des heures par jour obligatoire et cas de modification (L3123-6, L3123-11) ; CDD/extra : caisse de retraite complémentaire et prévoyance (L1242-12) ; clause vidéo retirée quand l'employeur répond « Caméras : non » (Administration › établissement ; sans réponse elle reste, comme avant). Les trames de l'avocat restent inchangées. Liste des points à faire relire par l'avocat : `docs/rh-points-avocat.md`.
 - RH-004 Registre unique du personnel : partie « Stagiaires » séparée (tuteur demandé dans le formulaire, « À compléter » s'il manque ; lieu de présence) dans le CSV et le PDF (L1221-13 à 15, D1221-23 à 27).
 - REG-008 Affichage obligatoire : « Imprimer en A4 », bouton « C'est au mur » (date de pose, `markPostingsPosted`, journal `posting.posted`), badge « Au mur depuis » / « À afficher » ; une affiche modifiée repasse « À afficher ».
-- Migration 0220 (`0220_contrats_stagiaires_temps_partiel`) : `employee_contracts.part_time_schedule`, `intern_tutor`, `intern_place`.
+- Migration 0221 (`0221_contrats_stagiaires_temps_partiel`) : `employee_contracts.part_time_schedule`, `intern_tutor`, `intern_place`.
+## [0.412.0] — 13/12/2026 — Audit 360° lot 1 : photo de pointage au choix, textes juridiques, mots de passe
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° v0.410, vague P0)
+- RH-002 / REG-004 : réglage « Photo à la borne » par établissement (`clock_qr_settings.photo_mode` : `jamais`, `hasard` par défaut, `toujours` ; migration 0220). La signature reste obligatoire ; la photo n'est exigée par le serveur qu'en mode `toujours` ; en mode `hasard` la borne photographie environ 1 pointage sur 5 et propose « Continuer sans photo » si la caméra ne répond pas. Réglage dans Pointeuse › Codes PIN (`setPhotoMode`, journal `clock.photo_mode`). Source : CNIL, photographie systématique jugée excessive (mises en demeure du 27/08/2020).
+- REG-001 : page `/mentions-legales` (LCEN art. 1-1 et 6) depuis `src/lib/site/legal.ts` : éditeur AJM SAS (Annuaire des entreprises, vérifié le 13/12/2026 ; capital, téléphone et e-mail donnés par Jonas), hébergeur OVH SAS (mentions légales d'OVHcloud). Liens dans le pied du site, la connexion et les pages juridiques ; ajoutée aux chemins communs des applications.
+- REG-002 / REG-003 : CGU, politique de confidentialité et nouveau contrat de sous-traitance (`/sous-traitance`, RGPD art. 28.3) réécrits sur le service réel (gratuit, compte actif tout de suite, photo au choix, durées de conservation, bases légales, transferts) ; bandeau « Projet de texte » retiré, remplacé par la date de version. L'inscription fait accepter les trois textes et inscrit la version (`termsAccepted`) au journal. Relecture par un avocat recommandée.
+- SEC-001 / REG-005 : `validatePasswordPolicy` refuse les mots de passe les plus courants (liste locale SecLists, MIT, + mots français), un caractère répété et les suites simples ; la longueur minimale reste 6 (décision du 05/12/2026).
+- BUG-001 : conseil « adresse » du référencement vers `/administration/etablissements/<id>`.
+- BUG-002 : avis et actualités Google d'un autre établissement → « Page introuvable » (comme une autre organisation).
+- BUG-004 : sans clé de chiffrement valide, l'inscription affiche « indisponible : clé de chiffrement » au lieu de « page trop ancienne ».
+- Tests : `tests/integration/emargement.test.ts`, `tests/integration/require-mfa.test.ts`, `tests/e2e/smoke.mjs`.
+## [0.411.0] — 13/12/2026 — HACCP : points HACCP-001 à 004 de l'audit 360° (v0.410)
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° section 10)
+- HACCP-001 : accueil HACCP sur téléphone (moins de 640 px) = « À faire maintenant », les 6 tuiles, les contrôles en alerte, puis « Autres contrôles » replié (`more-links.tsx`). Onglets du haut masqués sur l'accueil téléphone seulement (`SubNav` `phoneHiddenAt`), bandeau du jour, nettoyage, alertes détaillées et tableau d'état réservés à l'ordinateur et à la tablette. Mesure iPhone 13 (démo) : 400 → 55 mots. Même principe sur l'accueil de l'appareil HACCP appairé.
+- HACCP-002 : compte neuf, « Pour démarrer » (`starter-card.tsx`, `src/lib/haccp/starter.ts`, `src/lib/services/haccp-starter.ts`) à la place de « Tout est à jour » : frigos, plan de nettoyage, attestation hygiène, tablette, premier relevé, cochés d'après les enregistrements. Affiché tant que frigos, nettoyage ou premier relevé manquent.
+- HACCP-003 : zones tactiles d'au moins 44 px sur la traçabilité (allergènes, retrait de photo, Compléter, Retrouver un lot, Fermer, détails), l'annulation HACCP, le choix d'établissement HACCP et les onglets de module sur téléphone. Mesure iPhone 13 : 16 → 0 zone trop petite sur `/haccp/tracabilite`.
+- HACCP-004 : HACCP › Personnel affiche « Formation hygiène · Obligation remplie » dès une personne formée ou dispensée (`trainingObligationMet`, Code rural art. L233-4) ; les autres salariés sont « Pas obligatoire » au lieu de « Non formé ».
+- Sans migration. Tests : `tests/unit/haccp-starter.test.ts`, `tests/integration/haccp-starter.test.ts`, étape e2e « HACCP sur téléphone » (mots, onglets).
 
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
 

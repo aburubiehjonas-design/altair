@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° lot 1 (P0) : photo de pointage au choix (au hasard par défaut), mentions légales, CGU, confidentialité et contrat de sous-traitance finaux, mots de passe courants refusés, 3 petits bugs (v0.412). Reste : relecture par un avocat (K-472) ; autres lots de l'audit dans d'autres fils.
+- [x] Audit 360° v0.410, HACCP-001 à 004 : accueil HACCP téléphone réduit à la tâche du moment + modules (le reste replié), « Pour démarrer » en 5 étapes sur un compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » dès une personne formée (v0.411). Reste : essai sur un vrai téléphone.
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 
@@ -171,13 +173,13 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (13/12/2026, v0.411 « RH : corrections de l'audit 360° »)
+## Terminé (13/12/2026, v0.413 « RH : corrections de l'audit 360° »)
 - [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».
 - [ ] Faire relire par l'avocat les points de `docs/rh-points-avocat.md` (un contrat de chaque type).
 
 ## Terminé (13/12/2026, v0.403 « RH : Fin de mois pour la comptable »)
 - [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
-- [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.411, RH-007).
+- [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.413, RH-007).
 - [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
