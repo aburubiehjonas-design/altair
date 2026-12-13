@@ -1798,7 +1798,7 @@ await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi
   // v0.419 : chaque photo prise s'affiche en vignette, on retire une ratée, puis on enregistre la série.
   for (const n of ["a", "b", "c"]) await p.setInputFiles("#tr-burst", [{ name: `${n}.png`, mimeType: "image/png", buffer: png }]);
   await p.getByText("3 photos à enregistrer").waitFor();
-  await p.getByRole("button", { name: "Retirer la photo 2" }).click();
+  await p.getByRole("button", { name: "Retirer la photo 2", exact: true }).click();
   await p.getByText("2 photos à enregistrer").waitFor();
   await p.click("button:has-text('Enregistrer les 2 étiquettes')");
   await p.getByText("2 étiquettes enregistrées.").waitFor();
