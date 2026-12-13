@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH › Contrôle URSSAF : ce qui manque par salarié, dossier ZIP en un clic, lien + QR code en lecture seule pour le contrôleur ; RH › Affichage obligatoire, lisible par les salariés dans leur application (v0.393, provisoire). Reste : faire valider la liste des pièces par un professionnel (K-436).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.

@@ -1,0 +1,144 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { SHARE_DURATIONS } from "@/lib/services/compliance-share";
+import { listRhShares, rhInspectionCheck } from "@/lib/services/rh-inspection";
+import { PACK_INSPECTORS, PACK_PIECES, PIECE_STATUS_LABEL, addMonths, isPackInspector, type PieceStatus } from "@/lib/team/inspection-pack";
+import { todayParis } from "@/lib/web/scope";
+import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../../scope-data";
+import { RhShell, pickEstablishment } from "../rh-shell";
+import { RevokeRhShare, RhShareForm } from "./share-form";
+
+export const metadata: Metadata = { title: "RH · Contrôle URSSAF" };
+
+const PERIODS = [{ n: 1, label: "Ce mois" }, { n: 3, label: "3 mois" }, { n: 6, label: "6 mois" }, { n: 12, label: "12 mois" }] as const;
+const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
+const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
+const pill = "inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold";
+const DOT: Record<PieceStatus, string> = { ok: "bg-[#1F6B3A]", alerte: "bg-[#D98A1C]", manquant: "bg-[#C0262D]", reserve: "bg-[#B4B4B8]", na: "bg-transparent border border-border" };
+const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+/**
+ * RH › Contrôle URSSAF (v0.393, lot RH D, demande de Jonas du 13/12/2026) : choisir l'organisme et la période, puis un bouton
+ * pour le dossier complet (ZIP) et un pour le lien en lecture seule + QR code. Ce qui manque est listé, avec le lien pour corriger.
+ */
+export default async function RhControlePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("team.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = pickEstablishment(scope.establishments, scope.selection);
+  if (!est) return <EmptyState title="Aucun établissement" />;
+  const manage = hasPermission(s.ctx, "team.manage");
+  const inspector = isPackInspector(sp.org) ? sp.org : "urssaf";
+  const n = PERIODS.find((p) => String(p.n) === sp.p)?.n ?? 3;
+  const to = todayParis().slice(0, 7), from = addMonths(to, -(n - 1));
+  const c = await rhInspectionCheck(s.ctx, est.id, { from, to });
+  const shares = manage ? await listRhShares(s.ctx, est.id) : [];
+  const href = (o: string, p: number) => `/rh/controle?e=${est.id}&org=${o}&p=${p}`;
+  const zip = `/rh/controle/dossier?e=${est.id}&org=${inspector}&du=${from}&au=${to}`;
+  const pieces = PACK_PIECES.filter((p) => p.code !== "visite" || inspector === "inspection_travail");
+
+  return (
+    <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="controle" title="Contrôle URSSAF" description="Le dossier du personnel prêt pour un contrôle.">
+      <div className="mb-4 flex flex-wrap gap-2" data-controle-toolbar>
+        {PACK_INSPECTORS.map((o) => (
+          <Link key={o.code} href={href(o.code, n)} aria-current={o.code === inspector ? "true" : undefined}
+            className={cn(pill, o.code === inspector ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2")}>{o.label}</Link>
+        ))}
+        <span className="mx-1 hidden w-px bg-border sm:block" aria-hidden />
+        {PERIODS.map((p) => (
+          <Link key={p.n} href={href(inspector, p.n)} aria-current={p.n === n ? "true" : undefined}
+            className={cn(pill, p.n === n ? "border-fg bg-fg text-white" : "border-border bg-surface hover:bg-surface-2")}>{p.label}</Link>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-5">
+          <Card data-controle-summary>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className={cn("grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white", c.summary.missing ? "bg-[#C0262D]" : c.summary.toCheck ? "bg-[#D98A1C]" : "bg-[#1F6B3A]")} data-pct>
+                {c.summary.pct}%
+              </div>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="text-base font-semibold">{c.summary.missing ? `${c.summary.missing} pièce${c.summary.missing > 1 ? "s" : ""} manquante${c.summary.missing > 1 ? "s" : ""}` : c.summary.toCheck ? "Presque prêt" : "Dossier prêt"}</p>
+                <p className="text-muted">{c.summary.employees} salarié{c.summary.employees > 1 ? "s" : ""} · {c.summary.ready}/{c.summary.total} pièces prêtes{c.summary.toCheck ? ` · ${c.summary.toCheck} à vérifier` : ""}</p>
+              </div>
+              {manage && (
+                <a href={zip} className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong" data-controle-zip>
+                  <Download className="h-4 w-4" aria-hidden />Télécharger le dossier
+                </a>
+              )}
+            </div>
+          </Card>
+
+          <Card data-controle-gaps>
+            <CardTitle hint={c.gaps.length ? `${c.gaps.length}` : undefined}>À faire</CardTitle>
+            {!c.gaps.length ? <p className="text-sm text-muted">Rien à faire.</p> : (
+              <ul className="divide-y divide-border text-sm">
+                {c.gaps.map((g, i) => (
+                  <li key={i} className="flex items-center gap-3 py-2.5" data-gap={g.code}>
+                    <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[g.status])} aria-label={PIECE_STATUS_LABEL[g.status]} />
+                    <span className="min-w-0 flex-1"><span className="font-medium">{g.name} · {g.label}</span><span className="block text-xs text-muted">{g.detail}</span></span>
+                    <Link href={g.code === "planning" ? `/planning/signatures?e=${est.id}` : g.code === "presence" ? `/rh/presence?e=${est.id}` : `/equipe/${g.employeeId}${g.code === "dpae" || g.code === "contrat" ? "?onglet=contrats" : ""}`}
+                      className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold hover:border-accent">Corriger</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card data-controle-table>
+            <CardTitle>Par salarié</CardTitle>
+            {!c.rows.length ? <p className="text-sm text-muted">Aucun salarié sur la période.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="text-left text-xs text-muted"><th className="py-2 pr-3 font-medium">Salarié</th>{pieces.map((p) => <th key={p.code} className="px-1 py-2 text-center font-medium">{p.short}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {c.rows.map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-2 pr-3"><Link href={`/equipe/${r.id}`} className="font-medium hover:underline">{r.name}</Link><span className="block text-xs text-muted">{r.position}</span></td>
+                        {pieces.map((p) => {
+                          const x = r.pieces.find((y) => y.code === p.code)!;
+                          return <td key={p.code} className="px-1 py-2 text-center"><span title={`${PIECE_STATUS_LABEL[x.status]} : ${x.detail}`} className={cn("inline-block h-3 w-3 rounded-full", DOT[x.status])} /></td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {manage && (
+          <div className="space-y-5">
+            <Card>
+              <CardTitle>Lien pour le contrôleur</CardTitle>
+              <RhShareForm establishmentId={est.id} inspector={inspector} from={from} to={to} durations={SHARE_DURATIONS.map((h) => ({ hours: h, label: DURATION[h]! }))} />
+            </Card>
+            {shares.length > 0 && (
+              <Card>
+                <CardTitle>Liens donnés</CardTitle>
+                <ul className="divide-y divide-border text-sm">
+                  {shares.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-share={x.state}>
+                      <span className="min-w-0"><span className="font-medium">{x.inspectorLabel}{x.label ? ` · ${x.label}` : ""}</span>
+                        <span className="block text-xs text-muted">Jusqu&apos;au {dt(x.expiresAt)} · {x.accessCount} ouverture{x.accessCount > 1 ? "s" : ""}</span></span>
+                      <span className="flex items-center gap-2"><Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
+                        {x.state === "actif" && <RevokeRhShare establishmentId={est.id} id={x.id} />}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+      <p className="mt-6 text-xs text-muted">Liste ALTAIR à valider par un professionnel. Jamais transmis : bulletins, n° de sécurité sociale, IBAN, fichiers de santé, « À faire ».</p>
+    </RhShell>
+  );
+}

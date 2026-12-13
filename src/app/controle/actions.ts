@@ -3,6 +3,7 @@ import { requestMeta } from "@/lib/auth/session";
 import { countRecent, recordFailure } from "@/lib/services/auth";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
 import { publicHaccpShareView, shareScopeOf, type HaccpCoolingSummary, type HaccpShareCount } from "@/lib/services/haccp-inspector-share";
+import { publicRhShareView } from "@/lib/services/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 
 /** Jetons invalides tolérés par adresse IP sur 15 minutes avant blocage (choix ALTAIR). */
@@ -11,14 +12,22 @@ const MAX_BAD_TOKENS = 10;
 export type ShareInfo = { kind: "conformite"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string;
   documents: { title: string; category: string; expiresOn: string | null }[]; generated: string[] }
   | { kind: "haccp"; establishment: string; label: string | null; createdByName: string; expiresAt: string; from: string; to: string;
-    counts: HaccpShareCount[]; cooling: HaccpCoolingSummary; corrective: { total: number; open: number } };
+    counts: HaccpShareCount[]; cooling: HaccpCoolingSummary; corrective: { total: number; open: number } }
+  | { kind: "rh"; establishment: string; inspector: string; label: string | null; createdByName: string; expiresAt: string; period: string; months: string[];
+    employees: { name: string; position: string; contract: string; hiredOn: string; leftOn: string | null }[]; pieces: { label: string; ready: number }[] };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
   const { ip } = await requestMeta();
   if ((await countRecent(ip, "share", 15)) >= MAX_BAD_TOKENS) return null;
   try {
     // Accès contrôleur HACCP (v0.263) : synthèse HACCP seulement ; sinon dossier de l'organisme (module Conformité).
-    if ((await shareScopeOf(String(token))) === "haccp") {
+    const scope = await shareScopeOf(String(token));
+    // Dossier contrôle URSSAF / inspection du travail (v0.393).
+    if (scope === "rh") {
+      const r = await publicRhShareView(String(token), ip);
+      return { kind: "rh", ...r, expiresAt: r.expiresAt.toISOString() };
+    }
+    if (scope === "haccp") {
       const h = await publicHaccpShareView(String(token), ip);
       return { kind: "haccp", ...h, expiresAt: h.expiresAt.toISOString() };
     }

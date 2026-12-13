@@ -1,0 +1,3 @@
+-- v0.393 (RH › Contrôle URSSAF) : lien contrôleur en lecture seule de portée « rh » (dossier URSSAF ou inspection du travail sur des mois entiers).
+ALTER TABLE "inspection_shares" DROP CONSTRAINT "inspection_shares_scope_ck";--> statement-breakpoint
+ALTER TABLE "inspection_shares" ADD CONSTRAINT "inspection_shares_scope_ck" CHECK ("inspection_shares"."scope" IN ('conformite', 'haccp', 'rh') AND ("inspection_shares"."scope" = 'conformite' OR ("inspection_shares"."period_from" IS NOT NULL AND "inspection_shares"."period_to" IS NOT NULL AND "inspection_shares"."period_from" <= "inspection_shares"."period_to")));

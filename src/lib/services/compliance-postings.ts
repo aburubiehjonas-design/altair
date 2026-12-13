@@ -15,12 +15,12 @@ import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { alcoholLicenceLabel } from "@/lib/compliance/rules";
-import { OFFICIAL_MODEL_NOTE, POSTINGS, menuAllergensText, menuPricesText, postingByCode, postingState, renderPostingBody, type Paper, type PostingModel, type Prefill } from "@/lib/compliance/postings";
+import { OFFICIAL_MODEL_NOTE, POSTINGS, TO_COMPLETE, menuAllergensText, menuPricesText, postingByCode, postingState, renderPostingBody, type Paper, type PostingModel, type Prefill } from "@/lib/compliance/postings";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
 import { soldMenuUnchecked } from "./stock";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
-import { sniffMime } from "./employee-space";
+import { myEmployee, sniffMime } from "./employee-space";
 import { ComplianceError } from "./compliance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -35,16 +35,17 @@ function modelOrThrow(code: string): PostingModel {
 }
 
 /** Valeurs de préremplissage tirées des données déjà saisies (jamais inventées). */
-async function prefillValues(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<Record<Prefill, string | null>> {
+async function prefillValues(ctx: AccessContext, establishmentId: string, dbx: DB, withMenu = true): Promise<Record<Prefill, string | null>> {
   const E = schema.establishments, C = schema.companies, R = schema.establishmentRegulatoryProfiles;
   const [row] = await dbx.select({ name: E.name, address: E.addressLine, postal: E.postalCode, city: E.city, idcc: E.idcc, hr: C.hrSettings })
     .from(E).innerJoin(C, eq(C.id, E.companyId)).where(and(eq(E.id, establishmentId), eq(E.organizationId, ctx.organizationId)));
   const [profile] = await dbx.select({ licence: R.alcoholLicence }).from(R).where(and(eq(R.establishmentId, establishmentId), eq(R.organizationId, ctx.organizationId)));
   const licence = profile?.licence && profile.licence !== "inconnue" ? alcoholLicenceLabel(profile.licence) : null;
-  const menu = await soldMenuUnchecked(ctx, dbx);
+  // Les affiches destinées aux salariés n'utilisent pas la carte : pas de calcul inutile.
+  const menu = withMenu ? await soldMenuUnchecked(ctx, dbx) : null;
   return {
-    menu_prices: menuPricesText(menu, (p) => formatEUR(Money.of(p))),
-    menu_allergens: menuAllergensText(menu, allergenLabel),
+    menu_prices: menu ? menuPricesText(menu, (p) => formatEUR(Money.of(p))) : null,
+    menu_allergens: menu ? menuAllergensText(menu, allergenLabel) : null,
     establishment_name: row?.name ?? null,
     establishment_address: [row?.address, [row?.postal, row?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null,
     idcc: row?.idcc ?? null,
@@ -56,17 +57,26 @@ async function prefillValues(ctx: AccessContext, establishmentId: string, dbx: D
 const merged = (m: PostingModel, saved: Record<string, string> | null, pre: Record<Prefill, string | null>) =>
   Object.fromEntries(m.fields.map((f) => [f.key, saved?.[f.key]?.trim() ? saved[f.key]! : f.prefill ? pre[f.prefill] ?? "" : ""]));
 
+/**
+ * v0.393 (RH › Affichage obligatoire) : `rh` = affiches destinées aux salariés seulement, avec les droits RH (team.view pour
+ * lire, team.manage pour écrire), le module Conformité étant masqué. Sans `rh`, droits du module Conformité.
+ */
+export type PostingScope = { rh?: boolean };
+const canView = (ctx: AccessContext, s: PostingScope) => assertPermission(ctx, s.rh ? "team.view" : "compliance.view");
+const canManage = (ctx: AccessContext, s: PostingScope) => assertPermission(ctx, s.rh ? "team.manage" : "compliance.manage");
+const inScope = (m: PostingModel, s: PostingScope) => !s.rh || m.audience === "salaries";
+
 /** Catalogue avec l'état de chaque affiche pour l'établissement (sans la photo). */
-export async function listPostings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "compliance.view");
+export async function listPostings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, scope: PostingScope = {}) {
+  canView(ctx, scope);
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx.select({ id: P.id, code: P.code, values: P.values, location: P.location, installedOn: P.installedOn, photoMime: P.photoMime, validatedAt: P.validatedAt,
     validatedByName: P.validatedByName, updatedAt: P.updatedAt })
     .from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)));
-  const pre = await prefillValues(ctx, est.id, dbx);
+  const pre = await prefillValues(ctx, est.id, dbx, !scope.rh);
   return {
     establishment: { id: est.id, name: est.name },
-    postings: POSTINGS.map((m) => {
+    postings: POSTINGS.filter((m) => inScope(m, scope)).map((m) => {
       const r = rows.find((x) => x.code === m.code) ?? null;
       const values = merged(m, r?.values ?? null, pre);
       return { model: m, record: r, values, hasPhoto: !!r?.photoMime,
@@ -78,11 +88,12 @@ export async function listPostings(ctx: AccessContext, establishmentId: string, 
 export type PostingInput = { establishmentId: string; code: string; values: Record<string, string>; location?: string | null; installedOn?: string | null };
 
 /** Enregistre les champs et l'emplacement. Toute modification retire la validation (le responsable revalide). */
-export async function savePosting(ctx: AccessContext, input: PostingInput, dbx: DB = defaultDb) {
-  assertPermission(ctx, "compliance.manage");
+export async function savePosting(ctx: AccessContext, input: PostingInput, dbx: DB = defaultDb, scope: PostingScope = {}) {
+  canManage(ctx, scope);
   const m = modelOrThrow(input.code);
+  if (!inScope(m, scope)) throw new ComplianceError("Affiche inconnue du catalogue.");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
-  const pre = await prefillValues(ctx, est.id, dbx);
+  const pre = await prefillValues(ctx, est.id, dbx, !scope.rh);
   const values: Record<string, string> = {};
   const norm = (t: string) => t.replace(/\r\n?/g, "\n").trim();
   for (const f of m.fields) {
@@ -155,8 +166,8 @@ export async function validatePosting(ctx: AccessContext, establishmentId: strin
 }
 
 /** PDF d'une affiche, ou de toutes (« Télécharger tous mes affichages »), au format A4 ou A3. */
-export async function postingsPdf(ctx: AccessContext, establishmentId: string, opts: { code?: string | null; paper: Paper; today: string; audience?: "salaries" | "clients" | null }, dbx: DB = defaultDb) {
-  const l = await listPostings(ctx, establishmentId, dbx);
+export async function postingsPdf(ctx: AccessContext, establishmentId: string, opts: { code?: string | null; paper: Paper; today: string; audience?: "salaries" | "clients" | null }, dbx: DB = defaultDb, scope: PostingScope = {}) {
+  const l = await listPostings(ctx, establishmentId, dbx, scope);
   const chosen = l.postings.filter((p) => (opts.code ? p.model.code === opts.code : true) && (opts.audience ? p.model.audience === opts.audience : true));
   if (opts.code && !chosen.length) throw new ComplianceError("Affiche inconnue du catalogue.");
   const posters: PosterInput[] = chosen.map((p) => ({
@@ -165,4 +176,25 @@ export async function postingsPdf(ctx: AccessContext, establishmentId: string, o
   }));
   const bytes = await renderPosters(posters, opts.paper, `Affichages ${l.establishment.name}`);
   return { bytes, establishmentName: l.establishment.name, count: posters.length };
+}
+
+/**
+ * Affichage numérique pour les salariés (v0.393) : dans « Mon espace », le salarié lit les affiches de son restaurant
+ * destinées aux salariés, telles que préparées par la direction (champs vides : non montrés). Lecture seule (self.view),
+ * limitée à l'établissement de sa fiche. Ne remplace pas l'affichage physique quand il est exigé (à valider).
+ */
+export async function myEstablishmentPostings(ctx: AccessContext, dbx: DB = defaultDb) {
+  const me = await myEmployee(ctx, dbx);
+  if (!me) return [];
+  const rows = await dbx.select({ code: P.code, values: P.values, updatedAt: P.updatedAt }).from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, me.establishmentId)));
+  if (!rows.length) return [];
+  const pre = await prefillValues(ctx, me.establishmentId, dbx, false);
+  return POSTINGS.filter((m) => m.audience === "salaries").flatMap((m) => {
+    const r = rows.find((x) => x.code === m.code);
+    if (!r) return [];
+    const values = merged(m, r.values, pre);
+    if (!m.fields.some((f) => values[f.key]?.trim())) return [];
+    return [{ code: m.code, title: m.title, lines: renderPostingBody(m, values).filter((l) => !l.endsWith(TO_COMPLETE)), updatedAt: r.updatedAt }];
+  });
 }

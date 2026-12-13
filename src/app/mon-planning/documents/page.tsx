@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/employee-space";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { myEstablishmentPostings } from "@/lib/services/compliance-postings";
 import { uploadMyFileAction } from "../actions";
 
 export const metadata = { title: "Mes documents" };
@@ -51,7 +52,7 @@ export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
   if (!me) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
-  const [files, signatures, profile] = await Promise.all([myFiles(s.ctx), mySignatures(s.ctx), myProfile(s.ctx)]);
+  const [files, signatures, profile, postings] = await Promise.all([myFiles(s.ctx), mySignatures(s.ctx), myProfile(s.ctx), myEstablishmentPostings(s.ctx)]);
   // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const lastContract = profile?.contracts[0];
@@ -80,6 +81,18 @@ export default async function MyDocuments() {
       <Section title="Mon contrat" empty="Aucun contrat déposé pour l'instant. Votre responsable l'ajoute sur votre fiche." files={contracts} label={(f) => f.title} />
       <Section title="Mes fiches de paie" empty="Aucune fiche de paie pour l'instant." files={payslips} label={(f) => f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title} />
       <Section title="Autres documents" empty="Aucun autre document." files={others} label={(f) => f.title || fileCategoryLabel(f.category)} />
+      {postings.length > 0 && (
+        // v0.393 : affichage obligatoire, lisible aussi sur le téléphone du salarié.
+        <section className="mb-4 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs" data-my-postings>
+          <h2 className="text-[15px] font-bold text-fg">Affichage du restaurant</h2>
+          <ul className="divide-y divide-border">
+            {postings.map((p) => (
+              <li key={p.code} className="py-2.5"><details><summary className="cursor-pointer text-sm font-semibold text-fg">{p.title}</summary>
+                <div className="mt-1.5 space-y-1 whitespace-pre-line text-sm text-muted">{p.lines.map((l, i) => <p key={i}>{l}</p>)}</div></details></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mb-6" data-generate>
         <h2 className="mb-1 text-[15px] font-bold text-fg">À générer</h2>
