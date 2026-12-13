@@ -17,6 +17,49 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.386.0",
+    date: "2026-12-13",
+    title: "RH : la masse salariale",
+    highlights: [
+      { text: "Nouvel onglet RH › Masse salariale : coût de l'équipe prévu et réel, charges comprises, en % des ventes.", href: "/rh/masse-salariale" },
+      { text: "Comparé à l'an dernier, en vert ou en rouge.", href: "/rh/masse-salariale?p=mois-precedent" },
+      { text: "Détail par poste, par équipe et par semaine." },
+      { text: "Le bulletin du mois s'affiche à côté de l'estimation, avec l'écart." },
+      { text: "Charges patronales et primes se règlent depuis RH (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
+    version: "0.385.0",
+    date: "2026-12-13",
+    title: "HACCP : les rappels de produits sont de retour",
+    highlights: [
+      { text: "L'onglet « Rappels produits » revient dans le menu HACCP. Chaque matin, ALTAIR compare les rappels officiels (RappelConso) à ce que vous avez acheté.", href: "/haccp/rappels" },
+      { text: "Si un produit vous concerne, un bandeau rouge « ne pas servir » s'affiche en haut de l'accueil HACCP et de la tablette, pour toute l'équipe, jusqu'à ce que ce soit traité." },
+      { text: "Sur le rappel, un toucher suffit : « Pas chez nous », « Trouvé : rendu au fournisseur », « Trouvé : jeté » ou « Déjà consommé ». Tout est gardé pour le contrôle." },
+    ],
+    fixes: ["Les rappels marqués « tous les lots » sont maintenant reconnus comme concernant tout le produit."],
+  },
+  {
+    version: "0.384.0",
+    date: "2026-12-13",
+    title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
+    highlights: [
+      { text: "Nouvelle page Visite blanche : ALTAIR relit vos relevés, réceptions, nettoyages, étiquettes, huiles, nuisibles et actions correctives des 30 derniers jours, comme un inspecteur, et vous donne un niveau estimé (Très satisfaisant, Satisfaisant, À améliorer, À corriger d'urgence).", href: "/haccp/visite-blanche" },
+      { text: "Chaque point à reprendre dit simplement quoi faire et pourquoi l'inspecteur le regarde, avec un bouton qui ouvre directement la bonne page. Le plus grave est en premier." },
+      { text: "C'est une estimation d'auto-contrôle, pas la note officielle : l'inspecteur regarde aussi les locaux, les tenues et les gestes sur place." },
+    ],
+  },
+  {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",
