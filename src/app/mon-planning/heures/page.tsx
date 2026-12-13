@@ -28,7 +28,6 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
   if (!c?.month) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
   const m = c.month, bank = c.bank, leave = c.leave;
   const current = month === today.slice(0, 7);
-  const gap = m.contractMonth === null ? null : m.total - m.contractMonth;
   return (
     <>
       <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
@@ -52,7 +51,6 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
             {m.contractMonth !== null && (
               <div className="flex justify-between py-1.5"><dt>Contrat ({String(Number(m.weeklyHours)).replace(".", ",")} h/sem.)</dt><dd className="num font-semibold">{fmtHours(m.contractMonth)}</dd></div>
             )}
-            {gap !== null && <div className="flex justify-between py-1.5"><dt>Écart avec le contrat</dt><dd className={cn("num font-semibold", diffTone(gap))}>{signedHours(gap)}</dd></div>}
             {m.absences.map((a) => <div key={a.kind} className="flex justify-between py-1.5"><dt>{a.label}</dt><dd className="num font-semibold">{String(a.days).replace(".", ",")} j</dd></div>)}
           </dl>
           {m.unpublished > 0 && <p className="mt-2 text-xs text-muted">{m.unpublished === 1 ? "1 semaine pas encore publiée, non comptée." : `${m.unpublished} semaines pas encore publiées, non comptées.`}</p>}
