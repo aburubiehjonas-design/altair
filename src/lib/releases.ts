@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.411.0",
+    version: "0.413.0",
     date: "2026-12-13",
     title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",
     highlights: [

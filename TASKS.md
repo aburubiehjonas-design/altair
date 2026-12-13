@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360° v0.410, points Achats et Marketing : carte « Démarrer » et mercuriale en photo/PDF (ACHATS-001), accueil Achats à 320 px (ACHATS-002), test colis → unité → kilo (ACHATS-003), base de calcul du tableau de bord (ACHATS-005), Affichage allégé sur téléphone (MKT-001) (v0.411). ACHATS-004 (factures électroniques) attend Pennylane.
+- [x] Audit 360° v0.410, points Achats et Marketing : carte « Démarrer » et mercuriale en photo/PDF (ACHATS-001), accueil Achats à 320 px (ACHATS-002), test colis → unité → kilo (ACHATS-003), base de calcul du tableau de bord (ACHATS-005), Affichage allégé sur téléphone (MKT-001) (v0.413). ACHATS-004 (factures électroniques) attend Pennylane.
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 

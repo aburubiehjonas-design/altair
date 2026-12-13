@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.411.0] — 13/12/2026 — Achats et Affichage : corrections de l'audit 360°
+## [0.413.0] — 13/12/2026 — Achats et Affichage : corrections de l'audit 360°
 
 ### Corrigé (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit 360° v0.410, points ACHATS-001, -002, -003, -005 et MKT-001 ; ACHATS-004 attend Pennylane)
 - ACHATS-001 : accueil Achats, carte « Démarrer » en 3 étapes cochées toutes seules (Mes fournisseurs : Importer / Ajouter ; Leurs prix : Photo ou fichier ; 1re commande : Commander), visible jusqu'à la première commande envoyée, pour qui a `purchases.manage` et `stock.manage`. Mercuriale d'un fournisseur (`/fournisseurs/[id]/tarifs`) en photo ou en PDF en plus d'Excel/CSV : OCR locale existante (`ocrDocument`, Tesseract + pdftotext, gratuite) puis `priceRowsFromText` (`src/lib/imports/price-list-text.ts`, dernier prix à centimes de chaque ligne produit, sans flottant) et le même aperçu avant application. Photo réduite dans le navigateur (2 000 px, JPEG) sous la limite de 5 Mo.
