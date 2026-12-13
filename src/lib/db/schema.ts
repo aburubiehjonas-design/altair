@@ -211,7 +211,7 @@ export const companies = pgTable("companies", {
   vatNumber: text("vat_number"),
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
-  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; urssafCode?: string; occupationalHealthCode?: string }>(),
+  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; urssafCode?: string; occupationalHealthCode?: string; videoSurveillance?: string }>(),
   /**
    * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
    * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
@@ -1614,6 +1614,11 @@ export const employeeContracts = pgTable("employee_contracts", {
   monthlyGross: money("monthly_gross"),
   cddReason: text("cdd_reason"),
   replacedPerson: text("replaced_person"),
+  /** Temps partiel (L3123-6, RH-003 v0.411) : répartition de la durée entre les jours, écrite dans le contrat. */
+  partTimeSchedule: text("part_time_schedule"),
+  /** Stage (registre unique, partie stagiaires, RH-004 v0.411) : tuteur et lieu de présence (vide = l'établissement). */
+  internTutor: text("intern_tutor"),
+  internPlace: text("intern_place"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
   /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */
@@ -5572,6 +5577,11 @@ export const supplierOffers = pgTable("supplier_offers", {
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   /** Nom du conditionnement de CE fournisseur (« Colis x40pcs », « Caisse ») quand l'offre est au colis (v0.225) ; contenu = content_quantity. */
   packLabel: text("pack_label"),
+  /**
+   * Unités de stock commandées ensemble chez ce fournisseur (colis x20, x6…), saisies sur la fiche produit (v0.417). Le prix reste
+   * celui de l'offre (prix_ht pour content_quantity) : prix du colis = prix unitaire × ce nombre, jamais multiplié deux fois.
+   */
+  orderPackSize: numeric("order_pack_size", { precision: 19, scale: 4 }),
   /** Prix venu de la base Achats commune (v0.227) : suit ses mises à jour tant que le restaurant ne l'a pas changé (prix négocié). */
   platformOfferId: uuid("platform_offer_id").references(() => platformCatalogOffers.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -5584,6 +5594,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   index("supplier_offers_supplier_idx").on(t.organizationId, t.supplierId),
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+  check("supplier_offers_order_pack_ck", sql`${t.orderPackSize} IS NULL OR ${t.orderPackSize} > 0`),
   check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
   check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
 ]);

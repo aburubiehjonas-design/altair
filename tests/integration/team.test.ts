@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { registerCsv } from "@/lib/team/register-csv";
 import { and, eq } from "drizzle-orm";
 import { ZodError } from "zod";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -126,6 +127,17 @@ describe("Fiches salariés", () => {
       expect((await getEmployee(A.ctx, id))!.contracts.some((c) => c.id === cur.id && c.endDate === "2026-10-31")).toBe(true); // historique gardé
       expect(await personnelRegister(A.ctx, [est])).toHaveLength(2);
     });
+  });
+});
+
+describe("Registre : partie stagiaires (RH-004, audit 13/12/2026)", () => {
+  it("tuteur obligatoire ; le stagiaire sort de la partie principale et figure dans sa partie avec tuteur et lieu", async () => {
+    const stage = { kind: "stage", startDate: "2026-05-04", endDate: "2026-06-26", position: "Commis de cuisine" } as const;
+    await createEmployee(A.ctx, { ...base(), firstName: "Inès", birthName: "Stage", contract: { ...stage, internTutor: "Tuteur Fictif" } });
+    const csv = registerCsv(await personnelRegister(A.ctx, [est]), false);
+    const [main, interns] = csv.split("Stagiaires (partie spécifique du registre)");
+    expect(main).not.toContain("Inès");
+    expect(interns).toContain("Stage Inès;04/05/2026;26/06/2026;Tuteur Fictif;");
   });
 });
 

@@ -1,0 +1,3 @@
+-- Conditionnement de commande par offre fournisseur (v0.417) : unités par colis saisies sur la fiche produit, prix du colis = prix unitaire × colis.
+ALTER TABLE "supplier_offers" ADD COLUMN "order_pack_size" numeric(19, 4);--> statement-breakpoint
+ALTER TABLE "supplier_offers" ADD CONSTRAINT "supplier_offers_order_pack_ck" CHECK ("supplier_offers"."order_pack_size" IS NULL OR "supplier_offers"."order_pack_size" > 0);

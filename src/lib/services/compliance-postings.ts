@@ -222,6 +222,28 @@ export async function fillPostingFields(ctx: AccessContext, establishmentId: str
   return byCode.size;
 }
 
+/**
+ * REG-008 (audit 13/12/2026) : « C'est au mur ». L'affiche papier reste obligatoire pour certaines mentions : on note la
+ * date d'affichage des affiches prêtes (une ou toutes). Toute modification d'une affiche efface cette date (à réimprimer).
+ */
+export async function markPostingsPosted(ctx: AccessContext, establishmentId: string, code: string | null, today: string, dbx: DB = defaultDb, scope: PostingScope = {}) {
+  canManage(ctx, scope);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new ComplianceError("Date invalide.");
+  const l = await listPostings(ctx, establishmentId, dbx, scope, today);
+  const targets = l.postings.filter((p) => p.applies && !p.missing.length && (!code || p.model.code === code));
+  if (!targets.length) throw new ComplianceError(code ? "Complétez d'abord cette affiche." : "Aucune affiche prête à afficher.");
+  await dbx.transaction(async (tx) => {
+    for (const p of targets) {
+      const [row] = await tx.insert(P).values({ organizationId: ctx.organizationId, establishmentId: l.establishment.id, code: p.model.code, values: p.record?.values ?? {}, installedOn: today, updatedBy: ctx.userId })
+        .onConflictDoUpdate({ target: [P.establishmentId, P.code], set: { installedOn: today, updatedBy: ctx.userId }, setWhere: eq(P.organizationId, ctx.organizationId) }).returning({ id: P.id });
+      if (!row) throw new PermissionDeniedError("establishment");
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "posting.posted", entityType: "posting_record", entityId: row.id,
+        before: { installedOn: p.record?.installedOn ?? null }, after: { code: p.model.code, installedOn: today } });
+    }
+  });
+  return targets.length;
+}
+
 async function loadRecord(ctx: AccessContext, establishmentId: string, code: string, dbx: DB) {
   const m = modelOrThrow(code);
   const est = await requireEstablishment(ctx, establishmentId, dbx);

@@ -212,6 +212,8 @@ const FAMILY_ICON: Record<string, string> = {
   "Fruits et légumes": "carrot", "Viandes et volailles": "cut-of-meat", "Charcuterie": "bacon", "Poissons et fruits de mer": "fish",
   "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
   "Hygiène et entretien": "soap",
+  // v0.419 (demande du porteur) : deux catégories à part entière, avec leur propre icône.
+  "Vins et champagne": "bottle-with-popping-cork", "Vins et champagnes": "bottle-with-popping-cork", "Consommables": "roll-of-paper",
 };
 /** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.308). */
 export const familyKey = (family: string) => normalizeProductName(family);
@@ -231,7 +233,7 @@ const CATEGORY_IMAGES: [file: string, names: string[]][] = [
   ["desserts", ["Desserts", "Pâtisserie", "Pâtisseries", "Desserts et pâtisseries"]],
   ["epicerie", ["Épicerie", "Épicerie sèche", "Épicerie salée", "Épicerie sucrée"]],
   ["fruits-et-legumes", ["Fruits et légumes", "Fruits & légumes", "Légumes", "Fruits", "Primeur", "Primeurs"]],
-  ["hygiene-et-entretien", ["Hygiène et entretien", "Hygiène", "Entretien", "Produits d'entretien", "Droguerie", "Consommables"]],
+  ["hygiene-et-entretien", ["Hygiène et entretien", "Hygiène", "Entretien", "Produits d'entretien", "Droguerie"]],
   ["poissons-et-fruits-de-mer", ["Poissons et fruits de mer", "Poissons", "Poisson", "Fruits de mer", "Marée", "Poissonnerie"]],
   ["surgeles-et-glaces", ["Surgelés et glaces", "Surgelés", "Surgelé", "Glaces", "Produits surgelés"]],
   ["viandes-et-volailles", ["Viandes et volailles", "Viandes", "Viande", "Volailles", "Boucherie", "Boucherie volaille"]],
