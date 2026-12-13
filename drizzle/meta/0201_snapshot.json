@@ -1,5 +1,5 @@
 {
-  "id": "40700800-9b4a-4770-b4d3-d149a44a4b4c",
+  "id": "f2182c18-9442-485c-ab6d-d4a64528da3f",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -27612,7 +27612,16 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payslip_batches_est_idx": {
+          "name": "payslip_batches_est_idx",
+          "columns": [
             {
               "expression": "establishment_id",
               "isExpression": false,

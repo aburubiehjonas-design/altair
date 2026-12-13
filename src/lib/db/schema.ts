@@ -1954,7 +1954,7 @@ export const payslipBatches = pgTable("payslip_batches", {
   distributedAt: timestamp("distributed_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
-  index("payslip_batches_org_idx").on(t.organizationId, t.establishmentId, t.period),
+  index("payslip_batches_org_idx").on(t.organizationId), index("payslip_batches_est_idx").on(t.establishmentId, t.period),
   check("payslip_batches_status_ck", sql`${t.status} IN ('a_verifier', 'distribue', 'annule')`),
   check("payslip_batches_period_ck", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
   check("payslip_batches_size_ck", sql`${t.size} <= 5242880`),

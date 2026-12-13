@@ -25,5 +25,6 @@ ALTER TABLE "payslip_batches" ADD CONSTRAINT "payslip_batches_organization_id_or
 ALTER TABLE "payslip_batches" ADD CONSTRAINT "payslip_batches_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payslip_batches" ADD CONSTRAINT "payslip_batches_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payslip_batches" ADD CONSTRAINT "payslip_batches_distributed_by_users_id_fk" FOREIGN KEY ("distributed_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "payslip_batches_org_idx" ON "payslip_batches" USING btree ("organization_id","establishment_id","period");--> statement-breakpoint
+CREATE INDEX "payslip_batches_org_idx" ON "payslip_batches" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "payslip_batches_est_idx" ON "payslip_batches" USING btree ("establishment_id","period");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();
