@@ -1471,6 +1471,13 @@
       "when": 1797142693555,
       "tag": "0209_notes_partout",
       "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1797145705886,
+      "tag": "0210_visible_partout",
+      "breakpoints": true
     }
   ]
 }

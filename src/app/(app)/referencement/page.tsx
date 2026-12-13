@@ -100,7 +100,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
 
       <div className="grid grid-cols-1 gap-6">
         <div className="min-w-0 space-y-6">
-          <Card>
+          <Card id="fiche">
             <CardTitle hint={gf ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google" : "Nom et adresse : Administration › Établissements"}>Fiche publique</CardTitle>
             {gg.linked && gg.error && <div className="mb-3"><Alert tone="warning" title={`Fiche Google illisible pour le moment : ${gg.error}`} /></div>}
             {gf ? (

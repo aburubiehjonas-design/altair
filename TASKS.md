@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing, visible partout : cohérence nom/adresse/téléphone/site/horaires (Google automatique, autres sites « Identique » / « Différent »), page publique /restaurant/[adresse] indexée avec carte et horaires, à faire de la semaine depuis les recherches Google (v0.398). Reste possible : photos sur la page publique ; Apple Business Connect si Apple ouvre son API.
 - [x] Achats, lot 5 : alertes de hausse de prix avec surcoût annuel, fiches et plats touchés (marge avant/après), fournisseur moins cher connu et brouillon d'e-mail de négociation jamais envoyé par ALTAIR (v0.397).
 - [x] Marketing : « Mes notes partout » (Google auto + Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo recopiés), réponse prête + bouton vers l'espace pro, QR d'avis équilibré (v0.396). Reste possible : rappel hebdomadaire « mettez vos notes à jour ».
 - [x] RH lot E (regard du salarié) : onglet Heures de Mon planning (heures du mois en direct, bande d'heures, congés), tuiles sur l'accueil, alerte automatique quand ses horaires d'une semaine publiée changent (v0.395). Reste possible : alerte la veille d'un shift, SMS (prestataire à choisir).

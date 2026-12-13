@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.398.0",
+    date: "2026-12-13",
+    title: "Marketing : votre restaurant visible partout",
+    highlights: [
+      { text: "Nouvel onglet « Visible partout » dans Marketing › Google : la liste de la semaine pour être mieux trouvé, tirée de ce que les clients tapent sur Google.", href: "/referencement/partout" },
+      { text: "Mêmes infos partout : votre fiche Google est comparée toute seule (nom, adresse, téléphone, site, horaires). Pour TheFork, Tripadvisor, Apple Plans… un bouton « Identique » ou « Différent »." },
+      { text: "Ma page restaurant : une page à vous, trouvée sur Google, avec la carte en ligne, les horaires, l'itinéraire et le bouton Réserver, à jour toute seule. Un bouton pour la mettre en ligne." },
+    ],
+  },
+  {
     version: "0.397.0",
     date: "2026-12-13",
     title: "Achats : hausses de prix et négociation",

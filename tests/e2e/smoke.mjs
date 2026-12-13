@@ -2871,6 +2871,26 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await shot(p, "44-referencement");
 });
 
+await step("visible partout : semaine, cohérence Google et page publique (démonstration jamais servie)", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/referencement/partout");
+  await p.locator("[data-weekly]").waitFor();
+  await p.locator('[data-coherence] [data-site="google"]').waitFor();
+  const first = p.locator("[data-weekly] [data-task]").first();
+  if (await first.count()) {
+    const code = await first.getAttribute("data-task");
+    await first.getByRole("button", { name: "Fait" }).click();
+    await p.locator(`[data-task-done="${code}"]`).waitFor();
+  }
+  await p.locator("[data-public-page]").getByRole("button", { name: "Mettre en ligne" }).click();
+  await p.locator("[data-public-url]").waitFor();
+  const url = new URL(await p.locator("[data-public-url]").innerText());
+  // Organisation de démonstration : la page n'est jamais servie au public.
+  const res = await p.request.get(BASE + url.pathname);
+  assert.equal(res.status(), 404);
+  await shot(p, "44b-visible-partout");
+});
+
 await step("menus prédéfinis : menu de groupe créé, proposé sur la demande, retenu puis repris dans le devis", async () => {
   const p = owner.page;
   await p.goto(BASE + "/commercial/nouveau");

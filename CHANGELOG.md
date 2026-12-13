@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.398.0] — 13/12/2026 — Marketing : visible partout (cohérence des fiches, page publique du restaurant, à faire de la semaine)
+
+### Ajouté (Jonas, 13/12/2026 : « penser comme une société de référencement… avoir de la visibilité sur internet pour son restaurant » ; lot 4 « Visible partout »)
+- Onglet « Visible partout » (`/referencement/partout`, sous-menu Google) : trois blocs courts, boutons explicites (consigne du porteur : faisable par un serveur).
+- Cohérence nom, adresse, téléphone, site et horaires (`src/lib/seo/consistency.ts`) : fiche Google relue en direct et comparée champ par champ (adresses normalisées, « bd » = boulevard, téléphones +33/0, sites sans www), jours d'horaires différents nommés, lien « Corriger sur Google ». Autres sites présents : « Identique » ou « Différent » (cases Nom, Adresse, Téléphone, Site, Horaires) via `checkListing` ; une fiche repasse « À vérifier » quand le nom, l'adresse, le téléphone, le site ou les horaires changent. Aucune lecture des autres sites (Apple Business Connect : API réservée aux partenaires ; Bing Places : import depuis Google ; TheFork, Tripadvisor : pas d'API propriétaire).
+- Page publique du restaurant `/restaurant/[adresse]` (indexée, `robots` ouvre `/restaurant/`, plan `/restaurant/sitemap.xml` déclaré dans robots.txt) : description, horaires (services de réservation, sinon fiche Google relevée par la synchronisation), adresse et itinéraire, appel, réservation en ligne, carte en ligne (pages + texte), allergènes, réseaux. Balisage schema.org « Restaurant » sans note ni avis. Mise en ligne d'un bouton (`setPublicPage`, adresse unique créée une fois depuis le nom et la ville). Démonstration, test, organisation suspendue ou supprimée : jamais servie.
+- À faire de la semaine (`src/lib/seo/weekly.ts`) : recherches Google du mois (hors recherches sur le nom) absentes de la description, jour cherché mais fermé, actualité Google sur le thème le plus cherché, avis sans réponse, fiches à corriger, page à mettre en ligne, site indispensable manquant ; « Fait » gardé pour la semaine ISO (`seo_profiles.weekly_done`).
+- Synchronisation Google : la fiche relevée garde aussi les horaires détaillés (`FicheInfo.week`).
+- Migration `0210_visible_partout` : `seo_profiles.public_slug` (index unique), `public_enabled`, `weekly_done` ; `seo_listings.hours_hash`, `mismatches`.
+- Tests : `tests/unit/seo-visible-partout.test.ts`, `tests/integration/visible-partout.test.ts`.
 ## [0.397.0] — 13/12/2026 — Achats : alertes de hausse de prix, impact sur les plats, brouillon de négociation
 
 ### Ajouté (Jonas, 13/12/2026, lot Achats 5 : « pense comme un contrôleur de gestion, un responsable des achats… » ; règles : minimaliste, peu de texte, automatisé)

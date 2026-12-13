@@ -5774,11 +5774,17 @@ export const seoProfiles = pgTable("seo_profiles", {
   /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
   links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
   keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  /** Page publique du restaurant (v0.398) : /restaurant/[public_slug], indexée par Google quand `public_enabled`. */
+  publicSlug: text("public_slug"),
+  publicEnabled: boolean("public_enabled").notNull().default(false),
+  /** À faire de la semaine (v0.398) : `{ week: "2026-W50", done: ["post", …] }`, oublié la semaine suivante. */
+  weeklyDone: jsonb("weekly_done").$type<{ week?: string; done?: string[] }>().notNull().default(sql`'{}'::jsonb`),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  uniqueIndex("seo_profiles_public_slug_uq").on(t.publicSlug),
   index("seo_profiles_org_idx").on(t.organizationId),
   check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
 ]);
@@ -5795,6 +5801,10 @@ export const seoListings = pgTable("seo_listings", {
   url: text("url"),
   status: text("status").notNull(),
   napHash: text("nap_hash"),
+  /** Empreinte des horaires au moment de la vérification (v0.398) : des horaires changés depuis = fiche à revérifier. */
+  hoursHash: text("hours_hash"),
+  /** Informations trouvées différentes sur le site à la vérification (v0.398) : name, address, phone, website, hours. */
+  mismatches: text("mismatches").array().notNull().default(sql`'{}'::text[]`),
   checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
