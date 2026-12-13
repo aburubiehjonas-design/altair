@@ -233,7 +233,7 @@ export async function syncGoogleReviews(ctx: AccessContext, establishmentId: str
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
       result.scheduled = sch.scheduled;
       result.blocked = sch.blocked;
-      // « Mes notes partout » (v0.383) : relevé du jour de la note Google, pour la tendance.
+      // « Mes notes partout » (v0.396) : relevé du jour de la note Google, pour la tendance.
       if (rating) await recordGoogleRating(tx, ctx.organizationId, establishmentId, rating, now);
       await tx.update(C).set({ lastSyncAt: now, lastError: null, publicConfig: { ...prevCfg, lastSync: result, insights, insightsError, backfillToken, backfillDone, backfillError, backfillFailures, ...(rating ? { rating: { ...rating, at: now.toISOString() } } : {}) } satisfies GoogleEstConfig }).where(eq(C.id, conn.id));
       if (result.added || result.updated || result.linked || result.errors || conn.lastError)

@@ -1,5 +1,5 @@
 /**
- * « Mes notes partout » (v0.383) : note et nombre d'avis par plateforme, sans IA et sans lecture des sites.
+ * « Mes notes partout » (v0.396) : note et nombre d'avis par plateforme, sans IA et sans lecture des sites.
  *
  * Seul Google a une API accessible aux restaurants (Business Profile, déjà reliée). Tripadvisor, TheFork, Facebook, Yelp,
  * Uber Eats et Deliveroo n'en ouvrent pas aux restaurateurs pour lire ou répondre aux avis (vérifié le 13/12/2026, voir

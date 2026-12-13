@@ -17,13 +17,23 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.383.0",
+    version: "0.396.0",
     date: "2026-12-13",
     title: "Mes notes partout",
     highlights: [
       { text: "Toutes vos notes sur une page : Google, Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo. Google se met à jour tout seul.", href: "/reputation/partout" },
       { text: "Un bouton ouvre chaque plateforme pour répondre ; collez un avis reçu ailleurs, la réponse est prête à copier." },
       { text: "Le QR code d'avis envoie le client là où vous avez le moins d'avis.", href: "/reputation/lien" },
+    ],
+  },
+  {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
     ],
   },
   {

@@ -1,5 +1,5 @@
 /**
- * « Mes notes partout » (v0.383) : tableau des notes par plateforme, liens d'avis, QR code « équilibré ».
+ * « Mes notes partout » (v0.396) : tableau des notes par plateforme, liens d'avis, QR code « équilibré ».
  * Google : note et nombre d'avis lus par l'API Business Profile (synchronisation des avis, relevé du jour gardé ici).
  * Autres plateformes : pas d'API ouverte aux restaurants (INTEGRATION_REGISTRY.md) → note recopiée, jamais lue sur le site.
  * Droits : `reviews.view` (lecture), `reviews.manage` (liens, notes, mode du QR).

@@ -25,7 +25,7 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   const manage = hasPermission(s.ctx, "reviews.manage");
   const rc = await getReviewCard(s.ctx, est.id, undefined, publicOrigin(await headers()));
   const logoUrl = rc.logo ? `/reputation/lien/logo?establishmentId=${est.id}&v=${rc.logo}` : null;
-  // QR « équilibré » (v0.383) : le même lien que la carte d'avis imprimée.
+  // QR « équilibré » (v0.396) : le même lien que la carte d'avis imprimée.
   const qrUrl = rc.reviewUrl;
   const balanced = !!qrUrl && qrUrl !== cfg.reviewUrl && qrUrl.includes("/avis/");
   const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;

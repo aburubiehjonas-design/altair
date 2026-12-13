@@ -40,7 +40,7 @@ export async function getReviewCard(ctx: AccessContext, establishmentId: string,
   const { studioLogo, ...defaults } = d;
   return {
     card: parseCard(s?.card ?? null, defaults), defaults, saved: !!s?.card,
-    // QR « équilibré » (v0.383) : lien ALTAIR /avis/<jeton> dès que deux plateformes ont leur lien d'avis ; sinon Google.
+    // QR « équilibré » (v0.396) : lien ALTAIR /avis/<jeton> dès que deux plateformes ont leur lien d'avis ; sinon Google.
     reviewUrl: (origin ? await reviewQrUrl(ctx, establishmentId, origin, dbx) : null) ?? googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ?? s?.reviewUrl ?? null,
     logo: s?.logoMime ? ("carte" as const) : studioLogo ? ("studio" as const) : null,
   };

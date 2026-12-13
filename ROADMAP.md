@@ -1,6 +1,7 @@
 # Feuille de route
 
-**13/12/2026 (v0.383)** : Marketing, « Mes notes partout » (toutes les notes sur une page, Google automatique) et QR code d'avis vers la plateforme qui a le moins d'avis.
+**13/12/2026 (v0.396)** : Marketing, « Mes notes partout » (toutes les notes sur une page, Google automatique) et QR code d'avis vers la plateforme qui a le moins d'avis.
+**13/12/2026 (v0.383)** : HACCP, page Allergènes pour l'équipe (tablette comprise), plats non renseignés signalés, rubrique allergènes dans le dossier PDF.
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
 **12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.

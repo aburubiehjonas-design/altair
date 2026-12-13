@@ -19,7 +19,7 @@ const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const frInt = (n: number) => n.toLocaleString("fr-FR");
 
 /**
- * « Mes notes partout » (v0.383) : toutes les notes du restaurant sur une page. Google se met à jour tout seul ; les autres
+ * « Mes notes partout » (v0.396) : toutes les notes du restaurant sur une page. Google se met à jour tout seul ; les autres
  * plateformes n'ont pas d'API ouverte aux restaurants : deux chiffres à recopier, et un bouton qui ouvre leur espace pro.
  */
 export default async function PlatformsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -1,4 +1,4 @@
-/** « Mes notes partout » v0.383 : notes recopiées, liens, QR code équilibré (page publique), isolation entre organisations. */
+/** « Mes notes partout » v0.396 : notes recopiées, liens, QR code équilibré (page publique), isolation entre organisations. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";

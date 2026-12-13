@@ -1,4 +1,4 @@
-/** « Mes notes partout » v0.383 : saisie de la note, moyenne pondérée, tendance, choix de la plateforme du QR code. */
+/** « Mes notes partout » v0.396 : saisie de la note, moyenne pondérée, tendance, choix de la plateforme du QR code. */
 import { describe, expect, it } from "vitest";
 import { combinedRating, isStale, parseCount, parseRating, pickQrPlatform, ratingDelta, ratingFromApi, cleanUrl, RATING_PLATFORMS } from "@/lib/reputation/platforms";
 import { qrLink } from "@/lib/services/review-platforms";

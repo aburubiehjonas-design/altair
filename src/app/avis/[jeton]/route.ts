@@ -4,7 +4,7 @@ import { resolveReviewQr } from "@/lib/services/review-platforms";
 export const dynamic = "force-dynamic";
 
 /**
- * QR code d'avis « équilibré » (v0.383) : redirige le client vers la plateforme qui manque le plus d'avis au moment du scan
+ * QR code d'avis « équilibré » (v0.396) : redirige le client vers la plateforme qui manque le plus d'avis au moment du scan
  * (Google, Tripadvisor ou Facebook selon les liens enregistrés). Le QR imprimé ne change jamais.
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ jeton: string }> }) {
