@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.388.0",
+    date: "2026-12-13",
+    title: "Achats : comparer les établissements, résumé du lundi",
+    highlights: [
+      { text: "Vos établissements classés par ratio matière, pertes et écarts de stock. Le meilleur en vert, le moins bon en rouge.", href: "/achats/etablissements" },
+      { text: "Bouton « Recevoir chaque lundi » : achats de la semaine, écarts de livraison, hausses de prix et avoirs en attente, par e-mail.", href: "/achats/etablissements" },
+    ],
+  },
+  {
     version: "0.387.0",
     date: "2026-12-13",
     title: "HACCP : le personnel formé à l'hygiène et les règles signées",

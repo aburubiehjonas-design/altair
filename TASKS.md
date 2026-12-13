@@ -151,6 +151,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.388 « Comparer les établissements, résumé du lundi »)
+- [x] Lot 6 Achats : classement des établissements (ratio matière, pertes, écarts de stock) et résumé Achats du lundi par e-mail, sur demande.
+
 ## Terminé (13/12/2026, v0.387 « HACCP : personnel formé et règles signées »)
 - [x] Page HACCP › Personnel : au moins une personne formée par établissement, attestation photographiée, rappel de recyclage au choix, règles d'hygiène signées au doigt (lot D).
 - [ ] Plus tard : règles d'hygiène modifiables par établissement ; attestations et signatures dans le dossier PDF de contrôle (avec le lot C « PMS »).

@@ -486,3 +486,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 ## RH › Masse salariale (v0.386)
 - K-436 : la paie déclarée vient des charges « salaires et cotisations » saisies (une par mois, au prorata des jours) ; tant que l'import du journal de paie (lot B) n'existe pas, il faut la saisir. Le rôle RH ne la voit pas (pas d'accès aux charges). La comparaison N-1 suppose que le planning ou la pointeuse de l'an dernier sont dans ALTAIR ; sinon « Donnée manquante ». Période limitée à 93 jours (pas encore d'année entière). Le poste est celui du contrat du jour travaillé, pas l'équipe du shift.
+
+## Comparer les établissements, résumé du lundi (v0.388)
+- K-437 : le ratio matière et le CA demandent le droit Finance et des ventes importées (caisse) : sans eux, « Donnée manquante » et pas de rang. L'écart de stock porte sur les deux derniers inventaires validés, quelle que soit la période choisie (dates affichées sous le chiffre). Un établissement sans aucune perte déclarée affiche 0 € en fiabilité faible (rien déclaré ≠ rien perdu).
+- K-438 : le résumé du lundi part une fois par organisation et par semaine : une personne qui l'active après l'envoi du lundi le reçoit la semaine suivante. Sans boîte Gmail connectée, l'historique des notifications indique « indisponible ».
