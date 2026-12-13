@@ -56,7 +56,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       {usage !== "reception" && <p className="text-[11px] text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
       {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
       <details className="rounded-xl border border-border-strong bg-surface p-4 shadow-xs">
-        <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-fg after:mr-1 after:-mt-1 after:h-2 after:w-2 after:shrink-0 after:rotate-45 after:border-b-2 after:border-r-2 after:border-muted after:content-[''] [[open]>&]:after:mt-1 [[open]>&]:after:rotate-[225deg]">Fournisseur, marque, poids</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-fg after:mr-1 after:-mt-1 after:h-2 after:w-2 after:shrink-0 after:rotate-45 after:border-b-2 after:border-r-2 after:border-muted after:content-[''] [[open]>&]:after:mt-1 [[open]>&]:after:rotate-[225deg]">Fournisseur, marque, poids</summary>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div><Label htmlFor="tr-s">Fournisseur</Label><Input id="tr-s" name="supplierName" maxLength={120} list="tr-sup" className={big} /></div>
           <div><Label htmlFor="tr-b">Marque</Label><Input id="tr-b" name="brand" maxLength={80} className={big} /></div>
@@ -68,7 +68,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
         <div className="flex flex-wrap gap-2">{allergens.map((a) => {
           const on = picked.includes(a.code);
           return (
-            <label key={a.code} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full border px-3 text-xs font-medium ${on ? "border-warning bg-warning/10 text-warning" : "border-border"}`}>
+            <label key={a.code} className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 text-sm font-medium ${on ? "border-warning bg-warning/10 text-warning" : "border-border"}`}>
               <input type="checkbox" name="allergen" value={a.code} checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== a.code) : [...p, a.code]))} className="sr-only" />{a.label}
             </label>
           );

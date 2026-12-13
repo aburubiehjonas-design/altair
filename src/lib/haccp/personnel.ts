@@ -14,7 +14,7 @@ import { addMonths, daysBetween } from "@/lib/team/development";
  * titre listé par l'arrêté du 25 novembre 2011. Fiches agriculture.gouv.fr « Restauration : quelles obligations en matière
  * de formation à l'hygiène des aliments ? » et service-public F32189. Vérifié le 13/12/2026, à faire valider.
  */
-export const HYGIENE_TRAINING_SOURCE = "Décret n° 2011-731 du 24/06/2011 et arrêté du 05/10/2011 (formation de 14 h) ; dispenses : arrêté du 25/11/2011 ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189. Vérifié le 13/12/2026, à faire valider.";
+export const HYGIENE_TRAINING_SOURCE = "Code rural et de la pêche maritime, art. L233-4 (une personne formée par établissement) ; décret n° 2011-731 du 24/06/2011 et arrêté du 05/10/2011 (formation de 14 h) ; dispenses : arrêté du 25/11/2011 ou 3 ans d'expérience de gestionnaire ou d'exploitant. Sources : agriculture.gouv.fr, service-public F32189. Vérifié le 13/12/2026, à faire valider.";
 export const HYGIENE_TRAINING_VALIDITY_NOTE = "Les textes ne fixent aucune durée de validité à cette formation (à faire valider). Le rappel de recyclage est votre choix : ALTAIR vous prévient à la date que vous fixez.";
 /** Au moins une personne formée par établissement (restauration commerciale). */
 export const HYGIENE_MIN_TRAINED = 1;
@@ -104,6 +104,15 @@ export function personnelStatus(rows: readonly StaffRow[], today: string, versio
   // Aucun salarié : rien n'est prouvé non plus, c'est rouge (l'obligation porte sur l'effectif de l'établissement).
   const tone = rows.length === 0 || missingTraining ? "danger" : renewals.length || toSign.length || withoutProof ? "warning" : "success";
   return { staff: rows.length, trained: trainedRows.length, missingTraining: rows.length === 0 || missingTraining, renewals, withoutProof, signed: rows.length - toSign.length, toSign, tone };
+}
+
+/**
+ * Obligation de formation (HACCP-004, audit v0.410) : la loi demande UNE personne formée par établissement, pas tout le
+ * monde. Dès qu'une formation ou une dispense est enregistrée, l'obligation est remplie, même si un rappel de recyclage
+ * choisi par le restaurant est passé (aucune durée de validité n'est fixée par les textes).
+ */
+export function trainingObligationMet(s: Pick<PersonnelStatus, "staff" | "trained">): boolean {
+  return s.staff > 0 && s.trained >= HYGIENE_MIN_TRAINED;
 }
 
 /** Phrase simple pour l'accueil HACCP (tuile « Personnel »). */

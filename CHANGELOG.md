@@ -8,7 +8,26 @@
 - ACHATS-003 : scénario de bout en bout `tests/integration/chaine-colis-kilo.test.ts` (mercuriale au carton → prix au kilo → commande en cartons → réception au kilo → inventaire au kilo et fiche technique en grammes ; mercuriale en photo par le même aperçu). Aucun écart trouvé.
 - ACHATS-005 : tableau de bord des achats, pastille « Calculé sur les commandes reçues » toujours visible, même quand la description est coupée sur téléphone.
 - MKT-001 : Affichage sur téléphone, une famille de modèles à la fois (Événements, Menus, Infos pratiques, `?modeles=`), carte « Pour une date précise » réservée à la tablette et à l'ordinateur, textes raccourcis (574 → 165 mots, 27 → 13 éléments touchables à 390 px).
-- Sans migration. K-453. Tests : `tests/unit/price-list-text.test.ts`, `tests/integration/chaine-colis-kilo.test.ts`, étape e2e « téléphone 320 px ».
+- Sans migration. K-473. Tests : `tests/unit/price-list-text.test.ts`, `tests/integration/chaine-colis-kilo.test.ts`, étape e2e « téléphone 320 px ».
+## [0.412.0] — 13/12/2026 — Audit 360° lot 1 : photo de pointage au choix, textes juridiques, mots de passe
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° v0.410, vague P0)
+- RH-002 / REG-004 : réglage « Photo à la borne » par établissement (`clock_qr_settings.photo_mode` : `jamais`, `hasard` par défaut, `toujours` ; migration 0220). La signature reste obligatoire ; la photo n'est exigée par le serveur qu'en mode `toujours` ; en mode `hasard` la borne photographie environ 1 pointage sur 5 et propose « Continuer sans photo » si la caméra ne répond pas. Réglage dans Pointeuse › Codes PIN (`setPhotoMode`, journal `clock.photo_mode`). Source : CNIL, photographie systématique jugée excessive (mises en demeure du 27/08/2020).
+- REG-001 : page `/mentions-legales` (LCEN art. 1-1 et 6) depuis `src/lib/site/legal.ts` : éditeur AJM SAS (Annuaire des entreprises, vérifié le 13/12/2026 ; capital, téléphone et e-mail donnés par Jonas), hébergeur OVH SAS (mentions légales d'OVHcloud). Liens dans le pied du site, la connexion et les pages juridiques ; ajoutée aux chemins communs des applications.
+- REG-002 / REG-003 : CGU, politique de confidentialité et nouveau contrat de sous-traitance (`/sous-traitance`, RGPD art. 28.3) réécrits sur le service réel (gratuit, compte actif tout de suite, photo au choix, durées de conservation, bases légales, transferts) ; bandeau « Projet de texte » retiré, remplacé par la date de version. L'inscription fait accepter les trois textes et inscrit la version (`termsAccepted`) au journal. Relecture par un avocat recommandée.
+- SEC-001 / REG-005 : `validatePasswordPolicy` refuse les mots de passe les plus courants (liste locale SecLists, MIT, + mots français), un caractère répété et les suites simples ; la longueur minimale reste 6 (décision du 05/12/2026).
+- BUG-001 : conseil « adresse » du référencement vers `/administration/etablissements/<id>`.
+- BUG-002 : avis et actualités Google d'un autre établissement → « Page introuvable » (comme une autre organisation).
+- BUG-004 : sans clé de chiffrement valide, l'inscription affiche « indisponible : clé de chiffrement » au lieu de « page trop ancienne ».
+- Tests : `tests/integration/emargement.test.ts`, `tests/integration/require-mfa.test.ts`, `tests/e2e/smoke.mjs`.
+## [0.411.0] — 13/12/2026 — HACCP : points HACCP-001 à 004 de l'audit 360° (v0.410)
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° section 10)
+- HACCP-001 : accueil HACCP sur téléphone (moins de 640 px) = « À faire maintenant », les 6 tuiles, les contrôles en alerte, puis « Autres contrôles » replié (`more-links.tsx`). Onglets du haut masqués sur l'accueil téléphone seulement (`SubNav` `phoneHiddenAt`), bandeau du jour, nettoyage, alertes détaillées et tableau d'état réservés à l'ordinateur et à la tablette. Mesure iPhone 13 (démo) : 400 → 55 mots. Même principe sur l'accueil de l'appareil HACCP appairé.
+- HACCP-002 : compte neuf, « Pour démarrer » (`starter-card.tsx`, `src/lib/haccp/starter.ts`, `src/lib/services/haccp-starter.ts`) à la place de « Tout est à jour » : frigos, plan de nettoyage, attestation hygiène, tablette, premier relevé, cochés d'après les enregistrements. Affiché tant que frigos, nettoyage ou premier relevé manquent.
+- HACCP-003 : zones tactiles d'au moins 44 px sur la traçabilité (allergènes, retrait de photo, Compléter, Retrouver un lot, Fermer, détails), l'annulation HACCP, le choix d'établissement HACCP et les onglets de module sur téléphone. Mesure iPhone 13 : 16 → 0 zone trop petite sur `/haccp/tracabilite`.
+- HACCP-004 : HACCP › Personnel affiche « Formation hygiène · Obligation remplie » dès une personne formée ou dispensée (`trainingObligationMet`, Code rural art. L233-4) ; les autres salariés sont « Pas obligatoire » au lieu de « Non formé ».
+- Sans migration. Tests : `tests/unit/haccp-starter.test.ts`, `tests/integration/haccp-starter.test.ts`, étape e2e « HACCP sur téléphone » (mots, onglets).
 
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
 
