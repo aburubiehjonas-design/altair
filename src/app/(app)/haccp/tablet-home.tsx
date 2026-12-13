@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Snowflake, Tag, Thermometer, Wind } from "lucide-react";
+import { ClipboardList, Flame, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
@@ -23,6 +23,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
     { href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false },
     { href: `/haccp/thermometres${q}`, title: "Thermomètres", hint: thermoHint(th), icon: Thermometer, alert: th.due + th.unreliable > 0 },
+    { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
   ];
   return (
     <div className="space-y-5" data-tablet-home>

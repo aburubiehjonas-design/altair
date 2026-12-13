@@ -12,6 +12,7 @@ import {
   cleaningFrequencyLabel, equipmentKindLabel, formatRange, formatTemperature, oilCheckKindLabel, productTempKindLabel, receptionGoodsLabel, receptionCategoryLabel, traceUsageLabel,
 } from "@/lib/haccp/rules";
 import { allergenLabel } from "@/lib/recipes/allergens";
+import { allergenDishesUnchecked, type MatrixDish } from "./allergen-matrix";
 import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "./haccp-corrective";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
@@ -75,6 +76,8 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
       between(sql`(${K.producedAt} AT TIME ZONE 'Europe/Paris')::date`, sql`${period.from}::date`, sql`${period.to}::date`))).orderBy(ascOrder(K.producedAt)).limit(limit);
   const thermoChecks = await listThermometerChecks(ctx, ids, period, { limit }, dbx);
   if (thaws.length > maxRows || thermoChecks.length > maxRows) throw new HaccpError(`Trop d'enregistrements sur la période pour un seul dossier (décongélation ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`);
+  // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
+  const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
   const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
   const asc = <T>(rows: T[]) => [...rows].reverse();
@@ -160,6 +163,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { kind: "heading", text: "Vérification des thermomètres dans l'eau glacée (référence 0 °C, tolérance ± 1 °C)" },
     ...(thermoChecks.length ? [{ kind: "table" as const, columns: [{ label: "Date et heure", width: 2 }, { label: "Thermomètre", width: 2.6 }, { label: "Lu", width: 1, align: "right" as const }, { label: "Écart", width: 1, align: "right" as const }, { label: "Résultat, action", width: 3.4 }, { label: "Par", width: 1.4 }],
       rows: asc(thermoChecks).map((c) => [fmtDateTime(c.checkedAt), c.thermometer, t(c.measured), t(c.deviation), join(ok(c.conform), thermoActionLabel(c.action), c.comment) + cancelled(c), c.by]) }] : [none("thermomètres")]),
+    ...allergenDossierBlocks(allergens.dishes, allergens.updatedAt, now),
     { kind: "heading", text: "Lutte contre les nuisibles : passages du prestataire" },
     ...(pests.length ? [{ kind: "table" as const, columns: [{ label: "Date", width: 1.4 }, { label: "Prestataire, technicien", width: 2.6 }, { label: "Activité, nuisibles", width: 2.4 }, { label: "Constat, actions", width: 4 }, { label: "Signature", width: 1.8 }],
       rows: pests.map(({ v, provider, cert }) => [fr(v.visitOn) + (v.kind === "curatif" ? "\ncuratif" : ""), join(provider, cert ? `Certibiocide ${cert}` : null, v.technicianName) || "-",
@@ -169,7 +173,24 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
     { kind: "para", text: "Les photos d'étiquettes sont consultables dans ALTAIR (HACCP, Traçabilité).", size: 8 },
   ];
   const bytes = await renderPdf(blocks, { title: `Dossier HACCP · ${est.name}`, author: est.org, subject: `Du ${period.from} au ${period.to}`, footer: `${est.name} · Dossier HACCP du ${fr(period.from)} au ${fr(period.to)}` });
-  return { bytes, establishmentName: est.name, counts };
+  return { bytes, establishmentName: est.name, counts, allergens: { dishes: allergens.dishes.length, toComplete: allergens.dishes.filter((d) => d.undeclared.length).length } };
+}
+
+/**
+ * Rubrique « Allergènes de la carte » du dossier (v0.383) : l'information du consommateur exigée par le règlement
+ * UE 1169/2011 (et le décret 2015-447), datée, avec les plats dont la fiche est incomplète signalés en premier.
+ */
+export function allergenDossierBlocks(dishes: readonly MatrixDish[], updatedAt: Date | null, now: Date): Block[] {
+  const heading: Block = { kind: "heading", text: "Allergènes de la carte (14 allergènes, règlement UE 1169/2011)" };
+  if (!dishes.length) return [heading, { kind: "para", text: "Aucun plat vendu enregistré dans les fiches techniques : donnée manquante." }];
+  const missing = dishes.filter((d) => d.undeclared.length);
+  const intro = `État au ${fmtDateTime(now)}${updatedAt ? `, fiches techniques modifiées pour la dernière fois le ${fmtDateTime(updatedAt)}` : ""}. Calcul depuis les produits et sous-recettes de chaque fiche. `
+    + (missing.length ? `${missing.length} plat(s) sur ${dishes.length} ont des allergènes non renseignés ou non vérifiés : ils ne sont jamais annoncés sans allergène au client.` : `Les ${dishes.length} plats ont des allergènes renseignés et vérifiés.`);
+  const ordered = [...missing, ...dishes.filter((d) => !d.undeclared.length)];
+  return [heading, { kind: "para", text: intro, size: 9 },
+    { kind: "table", columns: [{ label: "Plat", width: 3 }, { label: "Contient", width: 3.4 }, { label: "Traces possibles", width: 2.4 }, { label: "État de la fiche", width: 3 }],
+      rows: ordered.map((d) => [`${d.name}\n${d.courseLabel}`, d.contains.map(allergenLabel).join(", ") || (d.undeclared.length ? "-" : "aucun"), d.traces.map(allergenLabel).join(", ") || "-",
+        d.undeclared.length ? `À COMPLÉTER : ${d.undeclared.join(", ")}` : "Complète"]), size: 8 }];
 }
 
 function fr(iso: string) { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; }
