@@ -333,3 +333,36 @@ export async function traceStats(ctx: AccessContext, establishmentId: string, no
   return { traces: { last: tl, total: Number(ts!.total), freshness: freshness(tl, now) }, productTemps: { last: pl, total: Number(ps!.total), inProgress: Number(ps!.inProgress), freshness: freshness(pl, now) },
     cooling: { inProgress: Number(ps!.cooling), late: Number(ps!.coolingLate) }, nonConform7d: Number(ps!.nc), today: parisDay(now) };
 }
+
+/* ───────────── Photos d'étiquettes gardées 6 mois (v0.410, choix de Jonas du 13/12/2026) ───────────── */
+
+/** Durée de conservation des photos d'étiquettes, en mois. Le texte de traçabilité, lui, est gardé. */
+export const TRACE_PHOTO_KEEP_MONTHS = 6;
+
+/** Date avant laquelle une photo d'étiquette est effacée (un jour de marge sur la règle de la base, « now() - 6 mois »). */
+export function tracePhotoCutoff(now: Date): Date {
+  const d = new Date(now.getTime());
+  d.setUTCMonth(d.getUTCMonth() - TRACE_PHOTO_KEEP_MONTHS);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d;
+}
+
+/**
+ * Planificateur : efface les photos d'étiquettes de plus de 6 mois, par lots de 500 (toutes organisations). Le texte de
+ * l'étiquette (produit, lot, DLC, fournisseur, qui, quand) reste au registre. Une ligne au journal par organisation.
+ */
+export async function purgeOldTracePhotos(now: Date = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const P = schema.traceLabelPhotos;
+  const cutoff = tracePhotoCutoff(now);
+  const old = await dbx.select({ id: P.id, org: P.organizationId }).from(P).where(sql`${P.createdAt} < ${cutoff}`).orderBy(asc(P.createdAt)).limit(500);
+  if (!old.length) return 0;
+  await dbx.transaction(async (tx) => {
+    await tx.delete(P).where(inArray(P.id, old.map((r) => r.id)));
+    const byOrg = new Map<string, number>();
+    for (const r of old) byOrg.set(r.org, (byOrg.get(r.org) ?? 0) + 1);
+    for (const [organizationId, count] of byOrg) {
+      await writeAudit(tx, { organizationId, userId: null, action: "haccp.trace_photos_expired", entityType: "trace_label_photo", after: { count, before: cutoff.toISOString().slice(0, 10), keepMonths: TRACE_PHOTO_KEEP_MONTHS } });
+    }
+  });
+  return old.length;
+}

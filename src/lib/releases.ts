@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.410.0",
+    date: "2026-12-13",
+    title: "HACCP : photos d'étiquettes gardées 6 mois",
+    highlights: [
+      { text: "Les photos d'étiquettes de traçabilité sont gardées 6 mois, puis effacées automatiquement.", href: "/haccp/tracabilite" },
+      { text: "Le texte reste : produit, lot, DLC, fournisseur, qui et quand." },
+    ],
+  },
+  {
     version: "0.409.0",
     date: "2026-12-13",
     title: "Affichage obligatoire rempli tout seul",

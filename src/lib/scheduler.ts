@@ -1,4 +1,5 @@
 import { runDueSchedules } from "@/lib/services/reports";
+import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
@@ -170,6 +171,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "résumé achats du lundi", run: async () => { const wd = await runWeeklyPurchasingDigest(now, publicAppUrl()); if (wd.organizations) info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
+    // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
+    { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
