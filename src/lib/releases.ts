@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.424.0",
+    date: "2026-12-13",
+    title: "Surveillance du site plus fiable",
+    highlights: [
+      { text: "Le serveur vérifie lui-même toutes les 5 minutes que altair.paris répond, et prévient Healthchecks : plus de fausses alertes « altair-site »." },
+    ],
+  },
+  {
     version: "0.423.0",
     date: "2026-12-13",
     title: "Plus simple : notifications, direction, bulles « ? »",

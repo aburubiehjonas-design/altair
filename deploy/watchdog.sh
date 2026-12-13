@@ -20,6 +20,16 @@ log() { echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
 # Déploiement ou restauration en cours : on ne s'en mêle pas.
 if pgrep -u "$(id -u)" -f "deploy.sh|restore-test.sh" >/dev/null 2>&1; then exit 0; fi
 
+# Contrôle du site public toutes les 5 minutes (ADR-281 révisé, 13/12/2026) : les tâches planifiées de GitHub ne se
+# déclenchaient pas pour ce dépôt. Le serveur ouvre l'adresse publique (Nginx, certificat, application) et prévient le
+# contrôle « altair-site » de Healthchecks ; si le serveur entier tombe, plus aucun signal n'arrive et Healthchecks alerte.
+SITE_HB=$(grep '^SITE_HEARTBEAT_URL=' .env 2>/dev/null | cut -d= -f2-)
+SITE_URL=$(grep '^APP_URL=' .env 2>/dev/null | cut -d= -f2-)
+if [[ "$SITE_HB" =~ ^https://hc-ping\.com/ ]] && [[ "$SITE_URL" =~ ^https:// ]] && [ $((10#$(date +%M) % 5)) -eq 2 ]; then
+  if curl -fsS -m 20 -o /dev/null "${SITE_URL%/}/api/health"; then sfx=""; else sfx="/fail"; fi
+  curl -fsS -m 10 --retry 2 -o /dev/null "$SITE_HB$sfx" || true
+fi
+
 FAILS=0; RESTARTS=""; LAST_APP=0
 # shellcheck disable=SC1090
 [ -f "$STATE" ] && . "$STATE"
