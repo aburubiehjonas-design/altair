@@ -1,0 +1,138 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { strFromU8, unzipSync } from "fflate";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { addDocument } from "@/lib/services/business-docs";
+import { createEmployee } from "@/lib/services/team";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { exportOrganizationData, extensionFromHeader } from "@/lib/services/organization-export";
+import { ArchiveRequiredError, hasRecentExport } from "@/lib/services/export-archive-gate";
+import { deleteEstablishment } from "@/lib/services/establishment-deletion";
+import { AccountClosureError, cancelAccountClosure, requestAccountClosure, runAccountClosures } from "@/lib/services/account-closure";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const PDF = new TextEncoder().encode("%PDF-1.4\n% document de test\n");
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let estA: string, estA2: string;
+
+async function setup(t: typeof A, name: string) {
+  const company = await createCompany(t.ctx, { legalName: `${name} SAS` });
+  const est = await createEstablishment(t.ctx, { companyId: company.id, name: `${name} Paris`, kind: "restaurant" });
+  return est.id;
+}
+
+async function unzip(t: typeof A) {
+  const out = await exportOrganizationData(t.ctx, { ip: "203.0.113.9" });
+  return { fileName: out.fileName, files: unzipSync(await collectStream(zipStream(out.entries))) };
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Exportee");
+  B = await makeTenant("Voisine");
+  estA = await setup(A, "Exportee");
+  estA2 = (await createEstablishment(A.ctx, { companyId: (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id)))[0]!.id, name: "Exportee Lyon", kind: "restaurant" })).id;
+  await setup(B, "Voisine");
+  await addDocument(A.ctx, { establishmentId: estA, category: "controle", title: "Contrôle extincteurs (fictif)" }, { fileName: "extincteurs.pdf", bytes: PDF });
+  await createEmployee(A.ctx, { establishmentId: estA, team: "Salle", firstName: "Lina", birthName: "Exemple", iban: "FR7630006000011234567890189",
+    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12.50" } });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Export complet du compte (AUTONOMIE-001)", () => {
+  it("donne un ZIP lisible : lisez-moi, membres, CSV par thème, fichiers ; rien d'une autre organisation ni aucun secret", async () => {
+    const { fileName, files } = await unzip(A);
+    expect(fileName).toMatch(/^altair-export-exportee-.*\.zip$/);
+    const names = Object.keys(files);
+    expect(names).toContain("LISEZ-MOI.txt");
+    expect(strFromU8(files["Compte/Membres.csv"]!)).toContain("exportee-");
+    const est = names.find((n) => n.endsWith("/établissements.csv"))!;
+    expect(strFromU8(files[est]!)).toContain("Exportee Paris");
+    expect(strFromU8(files[est]!)).not.toContain("Voisine");
+    // IBAN déchiffré pour le restaurant ; aucun mot de passe, jeton ni code.
+    const emp = strFromU8(files[names.find((n) => n.endsWith("/salariés.csv"))!]!);
+    expect(emp).toContain("FR7630006000011234567890189");
+    expect(emp.split("\r\n")[0]).not.toMatch(/_enc|password|token/);
+    // Montants : aucun flottant, virgule décimale.
+    expect(strFromU8(files[names.find((n) => n.endsWith("/contrats.csv"))!]!)).toContain("12,50");
+    // Fichier rangé à part, chemin noté dans le CSV.
+    const pdf = names.find((n) => n.startsWith("Fichiers/") && n.endsWith(".pdf"))!;
+    expect(strFromU8(files[pdf]!)).toContain("%PDF-1.4");
+    expect(strFromU8(files[names.find((n) => n.includes("documents (factures clients"))!]!)).toContain(pdf);
+    for (const n of names) expect(strFromU8(files[n]!)).not.toContain("Voisine Paris");
+  });
+
+  it("est tracé (audit + téléchargements) et réservé au propriétaire", async () => {
+    expect(await hasRecentExport(A.org.id)).toBe(true);
+    expect(await hasRecentExport(B.org.id)).toBe(false);
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "organization.export")));
+    expect(audit).toBeTruthy();
+    await expect(exportOrganizationData({ ...A.ctx, role: "manager" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(exportOrganizationData({ ...A.ctx, establishmentIds: [estA] })).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("reconnaît les formats de fichiers courants", () => {
+    expect(extensionFromHeader("255044462d")).toBe("pdf");
+    expect(extensionFromHeader("89504e470d0a")).toBe("png");
+    expect(extensionFromHeader("ffd8ffe0")).toBe("jpg");
+    expect(extensionFromHeader("524946462a0000005745425056")).toBe("webp");
+    expect(extensionFromHeader("00010203")).toBe("bin");
+  });
+});
+
+describe("Archive avant suppression (REG-013)", () => {
+  it("refuse de supprimer un établissement sans archive des 7 derniers jours ; rien n'est effacé", async () => {
+    await expect(deleteEstablishment(B.ctx, { establishmentId: (await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id)))[0]!.id, confirmName: "Voisine Paris" }))
+      .rejects.toBeInstanceOf(ArchiveRequiredError);
+    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length).toBe(1);
+  });
+
+  it("accepte la suppression une fois l'archive prise", async () => {
+    await deleteEstablishment(A.ctx, { establishmentId: estA2, confirmName: "Exportee Lyon" });
+    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.id, estA2))).length).toBe(0);
+  });
+});
+
+describe("Fermer mon compte (AUTONOMIE-004)", () => {
+  it("exige l'archive, le nom exact et le propriétaire", async () => {
+    await expect(requestAccountClosure(B.ctx, { confirmName: "Voisine" })).rejects.toBeInstanceOf(ArchiveRequiredError);
+    await expect(requestAccountClosure(A.ctx, { confirmName: "Autre nom" })).rejects.toBeInstanceOf(AccountClosureError);
+    await expect(requestAccountClosure({ ...A.ctx, role: "admin" }, { confirmName: "Exportee" })).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("programme la fermeture à 30 jours, annulable", async () => {
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    const r = await requestAccountClosure(A.ctx, { confirmName: "Exportee" }, undefined, t0);
+    expect(r.eraseOn.toISOString()).toBe("2027-01-12T10:00:00.000Z");
+    await expect(requestAccountClosure(A.ctx, { confirmName: "Exportee" })).rejects.toBeInstanceOf(AccountClosureError);
+    expect((await cancelAccountClosure(A.ctx)).cancelled).toBe(true);
+    const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, A.org.id));
+    expect(o!.closureRequestedAt).toBeNull();
+  });
+
+  it("le planificateur efface tout au 31e jour, pas avant ; l'autre organisation reste", async () => {
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    await requestAccountClosure(A.ctx, { confirmName: "Exportee" }, undefined, t0);
+    expect((await runAccountClosures(new Date("2027-01-10T10:00:00Z"))).closed).toBe(0);
+    expect((await runAccountClosures(new Date("2027-01-12T10:00:01Z"))).closed).toBe(1);
+    const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, A.org.id));
+    expect(o!.deletedAt).not.toBeNull();
+    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, A.org.id))).length).toBe(0);
+    expect((await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id))).length).toBe(0);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.userId));
+    expect(u!.disabledAt).not.toBeNull();
+    expect(u!.email).toMatch(/@altair\.invalid$/);
+    expect((await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, B.org.id))).length).toBe(1);
+    const [n] = (await db.execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE organization_id = ${A.org.id} AND action = 'organization.closed'`)).rows as { n: number }[];
+    expect(n!.n).toBe(1);
+  });
+
+  it("ne ferme jamais le compte de test interne", async () => {
+    const T = await makeTenant("Interne");
+    await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, T.org.id));
+    await db.insert(schema.fileDownloads).values({ organizationId: T.org.id, source: "organization_export", fileName: "t.zip", disposition: "zip" });
+    await expect(requestAccountClosure(T.ctx, { confirmName: "Interne" })).rejects.toBeInstanceOf(AccountClosureError);
+  });
+});

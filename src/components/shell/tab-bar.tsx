@@ -94,20 +94,23 @@ export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly s
   );
 }
 
+const MODULE_LABELS: Record<string, string> = { "/achats/catalogue": "Commande", "/achats/receptions": "Réception", "/stocks/inventaires": "Inventaire" };
+
 /** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Menu » au centre avec le logo. */
 function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   const current = activeTab(path, hrefs) ?? (path.startsWith("/achats/commandes") ? "/achats/catalogue" : path.startsWith("/fournisseurs") || path.startsWith("/achats") ? "/achats/accueil" : null);
-  const label = (h: string) => (h === "/stocks/inventaires" ? "Inventaires" : TAB_DEFS[h]!.label);
+  // Libellés courts (audit ACHATS-002) : entiers sur un téléphone de 320 px, sans « Récepti… ».
+  const label = (h: string) => MODULE_LABELS[h] ?? TAB_DEFS[h]!.label;
   return (
-    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-1 rounded-[32px] border border-border bg-surface/95 p-1.5 shadow-float backdrop-blur-xl lg:hidden">
+    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-[32px] border border-border bg-surface/95 p-1 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden">
       {hrefs.map((href) => {
         const active = href === current;
         const Icon = TAB_DEFS[href]!.icon;
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-[10.5px] font-semibold tracking-tighter sm:text-[13px] sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-[10px] font-semibold tracking-tighter min-[360px]:text-[10.5px] sm:text-[13px] sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
             {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
-            <span className="max-w-full truncate px-0.5">{label(href)}</span>
+            <span className="max-w-full truncate sm:px-0.5">{label(href)}</span>
           </Link>
         );
       })}

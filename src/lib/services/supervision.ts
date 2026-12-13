@@ -10,8 +10,10 @@
  *
  * Surveillance EXTÉRIEURE (gratuite, compte à ouvrir par le porteur) : un service de « signal de vie » (Healthchecks.io)
  * reçoit un appel à chaque passe du planificateur (ALTAIR_HEARTBEAT_URL), à chaque sauvegarde (BACKUP_HEARTBEAT_URL) et à
- * chaque test de restauration (RESTORE_HEARTBEAT_URL) ; il prévient par e-mail quand un signal manque. Un service de
- * surveillance de disponibilité (UptimeRobot) peut appeler /api/health toutes les 5 minutes. Rien n'est appelé sans ces réglages.
+ * chaque test de restauration (RESTORE_HEARTBEAT_URL) ; il prévient par e-mail quand un signal manque. La disponibilité du site
+ * est sondée de l'extérieur toutes les 10 minutes par GitHub (.github/workflows/surveillance.yml, contrôle « altair-site »).
+ * Les adresses sont déduites d'une seule clé (secret GitHub HEALTHCHECKS_PING_KEY, deploy.sh, TECH-003). Rien n'est appelé sans elle.
+ * Taille de la base : alerte au-delà de DB_SIZE_ALERT_GB, seuil où les fichiers sortent de la base (TECH-004, ADR-282).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -141,12 +143,44 @@ export async function systemChecks(adminUserId: string, now: Date = new Date(), 
     const bad = (conn?.failing ?? 0) + (conn?.suspended ?? 0) + (conn?.errors ?? 0);
     checks.push({ code: "connecteurs", label: "Connecteurs (toutes organisations)", status: (conn?.suspended ?? 0) > 0 ? "attention" : bad ? "attention" : "ok",
       detail: `${conn?.failing ?? 0} en reprise espacée, ${conn?.suspended ?? 0} suspendu(s), ${conn?.errors ?? 0} en erreur.` });
+    // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
+    const size = await dbSizeCheck(dbx);
+    checks.push(size);
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({ code: "exterieur", label: "Surveillance extérieure", status: hb ? "ok" : "attention",
       detail: hb ? "Signal de vie envoyé à chaque passe du planificateur." : "Aucun signal de vie configuré (ALTAIR_HEARTBEAT_URL) : une panne complète du serveur ne serait signalée par personne." });
     return checks;
   });
+}
+
+/**
+ * Seuil (Go) au-delà duquel les fichiers doivent sortir de la base vers un stockage objet (TECH-004, ADR-282) : les sauvegardes
+ * complètes deviennent lentes et lourdes (une copie par jour sur le serveur, sur le PC et hors serveur).
+ */
+export const DB_SIZE_ALERT_GB = 20;
+
+/** Ligne « Taille de la base » : taille réelle de la base courante (pg_database_size). */
+export async function dbSizeCheck(dbx: DB = defaultDb, alertGb: number = DB_SIZE_ALERT_GB): Promise<Check> {
+  const label = "Taille de la base";
+  try {
+    const r = await dbx.execute(sql`SELECT pg_database_size(current_database())::bigint AS bytes`);
+    const bytes = Number((r.rows[0] as { bytes?: unknown } | undefined)?.bytes);
+    if (!Number.isFinite(bytes)) return { code: "taille_base", label, status: "inconnu", detail: "Taille illisible." };
+    return sizeCheckFromBytes(bytes, alertGb);
+  } catch {
+    return { code: "taille_base", label, status: "inconnu", detail: "Taille illisible." };
+  }
+}
+
+/** Règle pure de la ligne « Taille de la base ». */
+export function sizeCheckFromBytes(bytes: number, alertGb: number = DB_SIZE_ALERT_GB): Check {
+  const gb = bytes / 1024 ** 3;
+  const shown = gb < 1 ? `${Math.round(bytes / 1024 ** 2)} Mo` : `${gb.toFixed(1).replace(".", ",")} Go`;
+  return gb >= alertGb
+    ? { code: "taille_base", label: "Taille de la base", status: "attention",
+        detail: `${shown} (seuil ${alertGb} Go) : sortir les photos et documents de la base vers un stockage objet (TECH-004, ADR-282).` }
+    : { code: "taille_base", label: "Taille de la base", status: "ok", detail: `${shown} (seuil d'alerte ${alertGb} Go).` };
 }
 
 /** Statut global : la pire des lignes (inconnu ne compte pas). */

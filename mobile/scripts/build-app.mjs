@@ -13,6 +13,12 @@
  *
  * Variables : BUILD_NUMBER (numéro de version interne, croissant ; 1 par défaut), APP_VERSION (version affichée ;
  * version d'ALTAIR par défaut).
+ *
+ * Notifications sur le téléphone (v0.414, APP-003 de l'audit du 13/12/2026), seulement si elles sont configurées :
+ *  - Android : ANDROID_GOOGLE_SERVICES_JSON (contenu du fichier google-services.json du projet Firebase d'ALTAIR) ;
+ *  - iPhone : ALTAIR_PUSH_IOS=oui (la capacité « Push Notifications » doit être active sur l'identifiant chez Apple,
+ *    voir mobile/scripts/apple-register.mjs --push).
+ * Sans elles, l'application est construite sans le module de notifications : le site le voit et ne propose rien.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,6 +45,15 @@ if (!Number.isInteger(build) || build < 1) throw new Error("BUILD_NUMBER doit ê
 
 const url = `${config.host}${app.startUrl}`;
 const host = new URL(config.host).hostname;
+// Anciennes adresses encore servies (altair.klencio.fr, v0.342) : un lien ou une redirection vers elles reste dans l'application.
+const hosts = [host, ...(config.legacyHosts ?? [])];
+const googleServices = (process.env.ANDROID_GOOGLE_SERVICES_JSON ?? "").trim();
+if (googleServices) JSON.parse(googleServices); // erreur claire si le secret est mal collé
+const pushAndroid = wantAndroid && !!googleServices;
+const pushIos = wantIos && /^(oui|1|true)$/i.test(process.env.ALTAIR_PUSH_IOS ?? "");
+// Le module de notifications n'est ajouté que si toutes les plateformes construites sont configurées (sinon l'appel
+// d'enregistrement planterait sur celle qui ne l'est pas).
+const push = (pushAndroid || !wantAndroid) && (pushIos || !wantIos) && (pushAndroid || pushIos);
 const IVORY = "#f4f0e6";
 const dir = path.join(mobile, "build", app.code);
 const run = (cmd, argv, opts = {}) => execFileSync(cmd, argv, { cwd: dir, stdio: "inherit", ...opts });
@@ -53,6 +68,7 @@ writeFileSync(path.join(dir, "package.json"), JSON.stringify({
   dependencies: {
     "@capacitor/core": CAP, "@capacitor/android": CAP, "@capacitor/ios": CAP,
     "@capacitor/splash-screen": "9.0.2", "@capacitor/status-bar": "9.0.2", "@capacitor/app": "9.0.2",
+    ...(push ? { "@capacitor/push-notifications": "9.0.2" } : {}),
   },
   devDependencies: { "@capacitor/cli": CAP, "@capacitor/assets": "4.0.0", sharp: "0.34.5" },
 }, null, 2));
@@ -62,12 +78,13 @@ writeFileSync(path.join(dir, "capacitor.config.json"), JSON.stringify({
   webDir: "www",
   backgroundColor: IVORY,
   appendUserAgent: `AltairApp/${app.code}`,
-  server: { url, errorPath: "offline.html", allowNavigation: [host] },
+  server: { url, errorPath: "offline.html", allowNavigation: hosts },
   android: { allowMixedContent: false, captureInput: true },
   ios: { contentInset: "never", limitsNavigationsToAppBoundDomains: false },
   plugins: {
     SplashScreen: { launchShowDuration: 600, launchAutoHide: true, backgroundColor: IVORY, showSpinner: false, androidScaleType: "CENTER_INSIDE" },
     StatusBar: { style: "LIGHT", backgroundColor: IVORY, overlaysWebView: false },
+    ...(push ? { PushNotifications: { presentationOptions: ["badge", "sound", "banner", "list"] } } : {}),
   },
 }, null, 2));
 
@@ -103,6 +120,14 @@ run("npx", ["capacitor-assets", "generate", ...platforms, "--iconBackgroundColor
 
 const edit = (file, fn) => { const p = path.join(dir, file); writeFileSync(p, fn(readFileSync(p, "utf8"))); };
 const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("'", "\\'");
+
+if (push && pushAndroid) {
+  // Le gabarit Capacitor applique le module Google Services dès que ce fichier existe (android/app/build.gradle).
+  writeFileSync(path.join(dir, "android/app/google-services.json"), googleServices);
+  edit("android/app/src/main/AndroidManifest.xml", (s) => s.includes("POST_NOTIFICATIONS") ? s : s.replace(
+    /(<uses-permission android:name="android.permission.INTERNET" \/>)/,
+    `$1\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`));
+}
 
 if (wantAndroid) {
   edit("android/app/src/main/AndroidManifest.xml", (s) => s.includes("android.permission.CAMERA") ? s : s.replace(
@@ -147,7 +172,36 @@ if (wantIos) {
   });
   edit("ios/App/App.xcodeproj/project.pbxproj", (s) => s
     .replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
-    .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`));
+    .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`)
+    // Droit « aps-environment » (notifications) : fichier d'autorisations rattaché à la cible App.
+    .replace(/(CURRENT_PROJECT_VERSION = [^;]+;)/g, push && pushIos ? "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;" : "$1"));
+}
+
+if (push && pushIos) {
+  writeFileSync(path.join(dir, "ios/App/App/App.entitlements"), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>aps-environment</key>
+\t<string>production</string>
+</dict>
+</plist>
+`);
+  // Le jeton de l'iPhone est transmis au module de notifications (documentation de @capacitor/push-notifications).
+  edit("ios/App/App/AppDelegate.swift", (s) => {
+    if (s.includes("capacitorDidRegisterForRemoteNotifications")) return s;
+    const at = s.lastIndexOf("}");
+    if (at < 0 || !s.includes("class AppDelegate")) throw new Error("AppDelegate.swift inattendu");
+    return `${s.slice(0, at)}
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+${s.slice(at)}`;
+  });
 }
 
 run("npx", ["cap", "sync", ...(wantAndroid && !wantIos ? ["android"] : !wantAndroid && wantIos ? ["ios"] : [])]);
@@ -156,3 +210,4 @@ run("npx", ["cap", "sync", ...(wantAndroid && !wantIos ? ["android"] : !wantAndr
 const listing = path.join(mobile, "store", `${app.code}.md`);
 if (existsSync(listing)) cpSync(listing, path.join(dir, "fiche-store.md"));
 console.log(`\n${app.storeName} (${app.bundleId}) ${version} (${build}) : ${dir}`);
+console.log(`Adresse : ${url} · notifications : ${push ? [pushAndroid && "Android", pushIos && "iPhone"].filter(Boolean).join(" + ") : "non"}`);

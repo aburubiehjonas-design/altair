@@ -1,5 +1,6 @@
 import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
+import { closureDate } from "@/lib/services/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
@@ -34,6 +35,7 @@ import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { listEstablishments } from "@/lib/services/structure";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
+import { AppPushBridge } from "@/components/shell/app-push";
 import { switchRestaurantAction } from "./restaurant-actions";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
@@ -136,6 +138,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           </div>
         )}
+        {/* Fermeture demandée par le propriétaire (AUTONOMIE-004) : rappel visible, annulable jusqu'au jour J. */}
+        {s.org.closureRequestedAt && s.ctx?.role === "owner" && (
+          <div role="status" data-closure-banner className="print:hidden flex items-center justify-center gap-2 bg-danger/10 px-4 py-1.5 text-center text-xs font-medium text-danger">
+            <span>Fermeture du compte le {closureDate(s.org.closureRequestedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. <Link href="/administration/fermer" className="underline underline-offset-2">Annuler</Link></span>
+          </div>
+        )}
         {s.org.isDemo && (
           <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo">
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
@@ -152,7 +160,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
         <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[72px] lg:px-6">
-          <Link href="/" className="shrink-0 lg:hidden" aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
+          <Link href="/" className={`shrink-0 lg:hidden ${storeApp ? "hidden sm:block" : ""}`} aria-label="ALTAIR, accueil"><AltairMark className="h-8 w-8" title="" /></Link>
           {storeApp ? (
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white" style={{ background: storeApp.color }} data-store-app={storeApp.code}>{storeApp.shortName}</span>
@@ -162,7 +170,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /></Suspense>{children}</main>
+          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /></Suspense>{storeApp && <AppPushBridge />}{children}</main>
           <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+3.5rem)] text-[11px] text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
         </div>
       </div>
@@ -181,7 +189,8 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   if (ests.length < 2 && !others.length) return null;
   const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ests.map((e) => e.id));
   const groups: RestaurantGroup[] = [{ label: s.org.name, options: [
-    ...(ests.length > 1 ? [{ value: "e:all", label: "Tous les restaurants" }] : []),
+    // « Tous » (audit ACHATS-002) : le bouton reste lisible sur un téléphone étroit.
+    ...(ests.length > 1 ? [{ value: "e:all", label: "Tous" }] : []),
     ...ests.map((e) => ({ value: `e:${e.id}`, label: e.name })),
   ] }];
   if (others.length) groups.push({ label: "Autres sociétés", options: others.map((o) => ({ value: `o:${o.id}`, label: o.name })) });

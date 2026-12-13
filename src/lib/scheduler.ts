@@ -13,6 +13,7 @@ import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
+import { runAccountClosures } from "@/lib/services/account-closure";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
@@ -33,6 +34,7 @@ import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
 import { pool } from "@/lib/db/pool";
+import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
 
 /** Adresse publique du site pour les liens des e-mails automatiques (aucune requête HTTP à laquelle la demander). */
@@ -55,9 +57,26 @@ export const parisIsoWeekday = (now = new Date()) => WD[new Intl.DateTimeFormat(
 
 const g = globalThis as { __altairScheduler?: NodeJS.Timeout };
 let running = false;
+let pausedLogged = false;
 
-/** Une étape de la passe : un nom (journal, supervision) et le traitement. */
-export interface SchedulerStep { name: string; run: () => Promise<unknown> }
+/**
+ * Une étape de la passe : un nom (journal, supervision) et le traitement. `module` : slug du registre dont l'étape dépend ;
+ * l'étape est suspendue tant que ce module est masqué pour tout le monde (TECH-006), et reprend seule à sa réactivation.
+ */
+export interface SchedulerStep { name: string; run: () => Promise<unknown>; module?: string }
+
+/**
+ * Étapes à exécuter : celles des modules masqués pour tout le monde (réservations, challenges, boîtes mail, réseaux sociaux,
+ * rapports, données publiques de Finance) sont retirées. Rien n'est supprimé : réactiver le côté (`SIDES` dans
+ * `src/lib/modules/packs.ts`) les relance à la passe suivante.
+ */
+export function activeSchedulerSteps(steps: SchedulerStep[], offered: (slug: string) => boolean = moduleOfferedAnywhere): { run: SchedulerStep[]; paused: string[] } {
+  const run: SchedulerStep[] = [], paused: string[] = [];
+  for (const s of steps) {
+    if (s.module && !offered(s.module)) paused.push(s.name); else run.push(s);
+  }
+  return { run, paused };
+}
 
 /**
  * Exécute les étapes dans l'ordre, chacune isolée (TEC-002) : une étape qui lève est journalisée avec son nom et sa durée,
@@ -126,12 +145,12 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Calendrier marketing (v0.402) : moments de l'année ajoutés, puis affiches, légende et actualité préparées au jour venu.
     { name: "calendrier marketing", run: async () => { const mc = await runMarketingCalendar(now); if (mc.added || mc.prepared) info(`calendrier marketing : ${mc.added} moment(s) ajouté(s), ${mc.prepared} événement(s) préparé(s)`); } },
     // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
-    { name: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },
+    { name: "challenges", module: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },
     // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
     { name: "brouillons expirés", run: async () => { const xp = await expireStaleDrafts(now); if (xp) info(`brouillons expirés : ${xp}`); } },
     // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
-    { name: "réservations des plateformes", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
-    { name: "rappels de réservation", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
+    { name: "réservations des plateformes", module: "reservations", run: async () => { const pb = await runPartnerBookingSyncs(now); if (pb.changed) info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`); } },
+    { name: "rappels de réservation", module: "reservations", run: async () => { const rr = await runReservationReminders(todayParis(now), parisHour(now)); if (rr.sent) info(`rappels de réservation : ${rr.sent}`); } },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
     // Planning à signer (v0.322) : envoi automatique chaque lundi (semaine passée) ou le 1er (mois passé), à partir de 9 h.
     { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
@@ -141,7 +160,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
-    { name: "données publiques", run: async () => {
+    { name: "données publiques", module: "benefice", run: async () => {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
     } },
@@ -152,10 +171,10 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
-    { name: "boîtes mail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
+    { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
     { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
-    { name: "réseaux sociaux", run: async () => {
+    { name: "réseaux sociaux", module: "reseaux-sociaux", run: async () => {
       const sg = await generateAutoPosts(now);
       const si = await renderPendingImages();
       if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
@@ -174,6 +193,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
     { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },
     { name: "historique des notifications", run: async () => { const pd = await purgeOldDeliveries(now); if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`); } },
+    // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.
+    { name: "fermetures de compte", run: async () => { const ac = await runAccountClosures(now); if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`); } },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.
     { name: "inscriptions non confirmées", run: async () => { const pu = await purgeUnverifiedSignups(now); if (pu) info(`inscriptions non confirmées supprimées : ${pu}`); } },
     // Salariés dont le dernier contrat est terminé : sortis des effectifs, accès ALTAIR et code PIN retirés.
@@ -186,7 +207,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       if (ca.applied) info(`heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`);
     } },
     // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
-    { name: "rapports programmés", run: async () => {
+    { name: "rapports programmés", module: "rapports", run: async () => {
       const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, { hhmm: parisHHMM(now), isoWeekday: parisIsoWeekday(now) });
       if (r.sent || r.skipped) info(`rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
     } },
@@ -207,7 +228,9 @@ export async function tick(now = new Date()) {
   try {
     lock = await acquireSchedulerLock();
     if (!lock) { skipped = true; info("passe déjà en cours dans un autre processus : ignorée"); return; }
-    const r = await runSchedulerSteps(schedulerSteps(now));
+    const { run, paused } = activeSchedulerSteps(schedulerSteps(now));
+    if (paused.length && !pausedLogged) { pausedLogged = true; info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`); }
+    const r = await runSchedulerSteps(run);
     if (r.failed.length) failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {
     failure = e;

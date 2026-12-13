@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -10,7 +10,10 @@ import {
 import { sosDossier } from "@/lib/services/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
+
+// REG-013 : archive marquée comme prise avant chaque test (organisations créées dans les tests comprises).
+beforeEach(markArchivesTaken);
 
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

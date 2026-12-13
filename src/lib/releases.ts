@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.417.0",
+    version: "0.418.0",
     date: "2026-12-13",
     title: "RH : planning plus sûr, contrats et registre complétés",
     highlights: [
@@ -28,6 +28,59 @@ export const RELEASES = [
       { text: "Contrats réécrits conformes au droit français et à la convention HCR (données personnelles, sanctions, mutuelle des extras), y compris les modèles Word." },
       { text: "Registre du personnel : les stagiaires ont leur partie à part, avec tuteur et lieu." },
       { text: "Affichage obligatoire : « Imprimer en A4 » puis « C'est au mur », avec la date de pose.", href: "/rh/affichages" },
+    ],
+  },
+  {
+    version: "0.417.0",
+    date: "2026-12-13",
+    title: "Achats : le prix du colis dans le panier",
+    highlights: [
+      { text: "Fiche produit › Offres fournisseurs : choisissez si le prix est à l'unité ou au colis, et indiquez le conditionnement (x20, x6…). ALTAIR le propose quand il est écrit dans le nom (« 50clx20 »)." },
+      { text: "Le panier, le bon de commande, les totaux et le franco prennent le prix du colis (prix à l'unité × conditionnement), jamais multiplié deux fois si le prix est déjà au colis." },
+      { text: "Une nouvelle mercuriale à l'unité garde le conditionnement que vous avez saisi." },
+      { text: "Fiche produit : une mauvaise unité de comptage se corrige même sur un produit déjà commandé (ex. bouteille → fût), sans changer les quantités." },
+    ],
+  },
+  {
+    version: "0.416.0",
+    date: "2026-12-13",
+    title: "Mes données : tout télécharger, fermer son compte",
+    highlights: [
+      { text: "Administration › Mes données : un bouton télécharge toutes vos données, photos et documents compris (ZIP).", href: "/administration" },
+      { text: "Fermer mon compte : vous le faites seul ; le compte reste ouvert 30 jours, annulable, puis tout est effacé.", href: "/administration/fermer" },
+      { text: "Avant de supprimer un établissement ou une société, ALTAIR vous fait d'abord télécharger l'archive." },
+    ],
+  },
+  {
+    version: "0.415.0",
+    date: "2026-12-13",
+    title: "Hébergement plus fiable",
+    highlights: [
+      { text: "Une nouvelle version ne part en ligne que si tous les parcours de test passent, y compris dans un vrai navigateur." },
+      { text: "Le site peut être surveillé de l'extérieur toutes les 10 minutes, avec un e-mail en cas de panne." },
+      { text: "Les tâches automatiques des modules masqués sont mises en pause ; elles reprennent quand le module revient." },
+    ],
+  },
+  {
+    version: "0.414.0",
+    date: "2026-12-13",
+    title: "Applications des stores : altair.paris et notifications sur le téléphone",
+    highlights: [
+      { text: "La prochaine version des 5 applications (HACCP, Planning, Marketing, Pointeuse, Commande) ouvre directement altair.paris. Après la mise à jour, il faut se reconnecter une fois (et réappairer une fois un appareil partagé)." },
+      { text: "Notifications sur le téléphone, même application fermée : relevé HACCP en retard, planning modifié et tous les sujets que vous choisissez. L'application les propose une fois ; touchez une notification pour ouvrir la bonne page.", href: "/notifications/preferences" },
+      { text: "La page « Pas de connexion » qui s'affichait parfois sur iPhone alors qu'internet marchait disparaît avec cette nouvelle version." },
+    ],
+  },
+  {
+    version: "0.413.0",
+    date: "2026-12-13",
+    title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",
+    highlights: [
+      { text: "Achats : une carte « Démarrer » guide vos 3 premiers pas (fournisseurs, prix, 1re commande).", href: "/achats/accueil" },
+      { text: "La mercuriale d'un fournisseur peut être une simple photo ou un PDF : ALTAIR lit les prix, vous vérifiez avant d'appliquer." },
+      { text: "Sur téléphone, l'accueil Achats tient dans l'écran et la barre du bas affiche ses libellés en entier." },
+      { text: "Tableau de bord des achats : il est indiqué qu'il est calculé sur les commandes reçues.", href: "/achats/tableau-de-bord" },
+      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte.", href: "/affichage" },
     ],
   },
   {

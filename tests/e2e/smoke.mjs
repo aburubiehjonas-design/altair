@@ -1347,7 +1347,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/accueil");
   await p.locator("[data-purchasing-home]").waitFor();
   await p.getByRole("heading", { name: "Bonjour." }).waitFor();
-  await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commandes" }).waitFor();
+  await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commande" }).waitFor();
   await shot(p, "18b-achats-accueil-tablette");
   await p.goto(BASE + "/achats/catalogue");
   if (await p.locator("[data-catalog]").count()) {
@@ -1415,14 +1415,14 @@ await step("téléphone : module Achats, onglets du bas du module, catalogue en 
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/achats/catalogue");
   const tabs = p.locator('nav[aria-label="Module Achats"]');
-  for (const name of ["Commandes", "Réceptions", "Menu", "Inventaires", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
+  for (const name of ["Commande", "Réception", "Menu", "Inventaire", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
   await shot(p, "18i-commander-telephone");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
-  await tabs.getByRole("link", { name: "Réceptions" }).click();
+  await tabs.getByRole("link", { name: "Réception" }).click();
   await p.waitForURL(/\/achats\/receptions/);
   await shot(p, "18j-receptions-telephone");
-  await tabs.getByRole("link", { name: "Inventaires" }).click();
+  await tabs.getByRole("link", { name: "Inventaire" }).click();
   await p.waitForURL(/\/stocks\/inventaires/);
   await p.locator("[data-status-tabs]").getByRole("link", { name: /Terminés/ }).waitFor();
   await shot(p, "18k-inventaires-telephone");
@@ -3792,6 +3792,36 @@ await step("mobile : navigation repliable", async () => {
   assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
   await shot(p, "09-mobile");
   await ctx.close();
+});
+
+await step("téléphone 320 px : accueil Achats sans débordement, Affichage une famille de modèles à la fois (audit ACHATS-002, MKT-001)", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await p.goto(BASE + "/achats/accueil");
+  await p.locator("[data-purchasing-home]").waitFor();
+  const w = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(w <= 320, `accueil Achats : défilement horizontal ${w}px`);
+  const tabs = p.locator('nav[aria-label="Module Achats"] a span');
+  for (const el of await tabs.all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `libellé coupé : ${await el.textContent()}`);
+  await shot(p, "09b-achats-320");
+  await ctx.close();
+  const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const q = await m.newPage();
+  await q.goto(BASE + "/login");
+  await q.fill("#email", "demo.direction@altair.local"); await q.fill("#password", PW); await q.click("button[type=submit]");
+  await q.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await q.goto(BASE + "/affichage");
+  await q.locator("[data-template-tabs]").waitFor();
+  assert.equal(await q.locator('[data-template-thumb="brunch"]').isVisible(), true);
+  assert.equal(await q.locator('[data-template-thumb="wifi"]').isVisible(), false, "une seule famille de modèles sur téléphone");
+  await q.locator("[data-template-tabs]").getByRole("link", { name: "Infos pratiques" }).click();
+  await q.waitForURL(/modeles=pratique/);
+  await q.locator('[data-template-thumb="wifi"]').waitFor({ state: "visible" });
+  await shot(q, "09c-affichage-telephone");
+  await m.close();
 });
 
 await browser.close();

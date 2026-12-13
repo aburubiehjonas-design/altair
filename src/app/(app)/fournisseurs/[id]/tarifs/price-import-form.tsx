@@ -69,20 +69,36 @@ export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = 
 /**
  * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.206).
  */
+/** Réduit une photo (2 000 px de côté, JPEG 85 %) ; un PDF ou un tableau passe tel quel. */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }
+}
+
 function DropZone() {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [name, setName] = useState<string | null>(null);
-  const take = (files: FileList | null) => {
-    const f = files?.[0];
-    if (!f || !input.current) return;
+  const take = async (files: FileList | null) => {
+    const raw = files?.[0];
+    if (!raw || !input.current) return;
+    setName(raw.name);
+    // Photo de téléphone réduite dans le navigateur (2 000 px, JPEG) : sous la limite d'envoi et lue plus vite.
+    const f = await shrinkPhoto(raw);
     const dt = new DataTransfer(); dt.items.add(f); input.current.files = dt.files;
-    setName(f.name);
     input.current.form?.requestSubmit();
   };
   return (
     <div>
-      <Label htmlFor="t-file" required>Mercuriale (Excel ou CSV)</Label>
+      <Label htmlFor="t-file" required>Mercuriale (photo, PDF ou Excel)</Label>
       <label htmlFor="t-file" data-price-drop
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
@@ -90,9 +106,9 @@ function DropZone() {
           over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong")}>
         {name ? <FileSpreadsheet className="h-7 w-7 text-accent" aria-hidden /> : <Upload className="h-7 w-7 text-muted" aria-hidden />}
         <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
-        <span className="text-xs text-muted">{name ? "Lecture du fichier…" : "ou touchez pour le choisir (.xlsx, .csv)"}</span>
+        <span className="text-xs text-muted">{name ? "Lecture du fichier…" : "ou touchez pour prendre une photo ou choisir un fichier"}</span>
       </label>
-      <Input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt" required className="sr-only" onChange={(e) => { setName(e.target.files?.[0]?.name ?? null); if (e.target.files?.length) e.target.form?.requestSubmit(); }} />
+      <Input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt,.pdf,image/*" required className="sr-only" onChange={(e) => { const f = e.target.files; if (!f?.length) return; if (f[0]!.type.startsWith("image/")) void take(f); else { setName(f[0]!.name); e.target.form?.requestSubmit(); } }} />
     </div>
   );
 }
@@ -128,7 +144,7 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
       <input type="hidden" name="create" value={createPayload} />
       {state.accounts.map((id) => <input key={id} type="hidden" name="account" value={id} />)}
       <p className="text-xs text-muted">
-        {state.fileName} · en-tête ligne {state.headerLine} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
+        {state.fileName} · {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
       </p>
       <div className="flex flex-wrap gap-2 text-xs">
         {counts.strong > 0 && <Badge tone="danger">{counts.strong} hausse(s) &gt; {t} %</Badge>}

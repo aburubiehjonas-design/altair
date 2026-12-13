@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, listEstablishments } from "@/lib/services/structure";
@@ -19,7 +19,10 @@ import { savePayrollParameters } from "@/lib/services/payroll-cost";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveRegulatoryProfile, setComplianceItem } from "@/lib/services/compliance";
 import { canDeleteStructure } from "@/lib/services/structure-deletion-rights";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
+
+// REG-013 : archive marquée comme prise avant chaque test (organisations créées dans les tests comprises).
+beforeEach(markArchivesTaken);
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let paris: string, lyon: string, estB: string, sup: string, memberUser: string;

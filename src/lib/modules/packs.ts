@@ -152,6 +152,13 @@ export function moduleVisible(slug: string, view: ModuleView): boolean {
   return side === null || view.sides[side];
 }
 
+/**
+ * Le module est-il proposé à au moins une organisation (tous packs ouverts) ? false = masqué pour tout le monde par un
+ * interrupteur (`SIDES`) : ses tâches automatiques sont alors suspendues (TECH-006, audit du 13/12/2026).
+ */
+export const moduleOfferedAnywhere = (slug: string, sides: Readonly<Record<Side, boolean>> = SIDES): boolean =>
+  moduleVisible(slug, viewFor(PACK_CODES, sides));
+
 /** Onglets « développement de l'équipe » masqués avec les outils secondaires (demande du porteur, 05/12/2026). */
 export const TEAM_DEVELOPMENT_PATHS: readonly string[] = ["/equipe/recrutement", "/equipe/integration", "/equipe/formations", "/equipe/entretiens", "/equipe/competences"];
 /** Les onglets de développement de l'équipe sont-ils affichés ? */

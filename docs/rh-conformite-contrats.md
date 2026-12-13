@@ -1,4 +1,4 @@
-# Contrats et planning RH : rédaction conforme au droit français (HCR), v0.417
+# Contrats et planning RH : rédaction conforme au droit français (HCR), v0.418
 
 Décision de Jonas (13/12/2026) : « prends ceux légal en France, pas besoin d'avocat, secteur HCR ».
 ALTAIR applique la version conforme à chaque point ; aucune relecture d'avocat n'est attendue. Sources vérifiées le 13/12/2026.

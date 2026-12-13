@@ -1,5 +1,5 @@
 {
-  "id": "e1841a77-3fd5-412a-83fb-253e554a2f53",
+  "id": "49252254-7334-4a04-8647-7cb2fb596259",
   "prevId": "5d7b0620-4c28-4198-b0a0-97ac416502ad",
   "version": "7",
   "dialect": "postgresql",
@@ -10269,24 +10269,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "part_time_schedule": {
-          "name": "part_time_schedule",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "intern_tutor": {
-          "name": "intern_tutor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "intern_place": {
-          "name": "intern_place",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "meal_benefit": {
           "name": "meal_benefit",
           "type": "text",
@@ -14543,7 +14525,7 @@
       "checkConstraints": {
         "file_downloads_source_ck": {
           "name": "file_downloads_source_ck",
-          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')"
+          "value": "\"file_downloads\".\"source\" IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export', 'organization_export')"
         },
         "file_downloads_disposition_ck": {
           "name": "file_downloads_disposition_ck",
@@ -28142,6 +28124,18 @@
         "deleted_at": {
           "name": "deleted_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closure_requested_at": {
+          "name": "closure_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closure_requested_by": {
+          "name": "closure_requested_by",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },

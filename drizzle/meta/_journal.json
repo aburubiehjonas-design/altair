@@ -1552,8 +1552,22 @@
     {
       "idx": 221,
       "version": "7",
-      "when": 1797174789749,
-      "tag": "0221_contrats_stagiaires_temps_partiel",
+      "when": 1797180585573,
+      "tag": "0221_fermeture_compte",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797182401998,
+      "tag": "0222_conditionnement_offres",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1797184066725,
+      "tag": "0223_contrats_stagiaires_temps_partiel",
       "breakpoints": true
     }
   ]

@@ -18,6 +18,8 @@ import {
 } from "@/lib/notify/catalog";
 import { activeSmsProvider } from "@/lib/notify/sms";
 import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
+import { isNativeEndpoint, nativeEndpoint, nativePushReady, parseNativeEndpoint, sendNativePush } from "@/lib/notify/native-push";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
 import { activeMailConfig, teamMailConfig, enqueueMailId, type MailConfig } from "./mail";
@@ -168,8 +170,8 @@ export async function deliverPendingPush(dbx: DB = defaultDb, now = new Date()):
     // Trop vieilles : abandonnées.
     await dbx.update(D).set({ status: "echec", error: "Non envoyée sous 24 h.", payload: null })
       .where(and(eq(D.channel, "push"), eq(D.status, "en_attente"), lt(D.createdAt, new Date(now.getTime() - PUSH_EXPIRY_MS))));
+    // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.414).
     const keys = await pushKeys(dbx);
-    if (!keys) return { sent, failed };
     const lease = new Date(now.getTime() + 2 * 60_000);
     const rows = await dbx.transaction(async (tx) => {
       const r = await tx.select({ d: D, s: S }).from(D).leftJoin(S, eq(S.id, D.pushSubscriptionId))
@@ -180,7 +182,12 @@ export async function deliverPendingPush(dbx: DB = defaultDb, now = new Date()):
     });
     for (const { d, s } of rows) {
       if (!s || !d.payload) { await dbx.update(D).set({ status: "echec", error: "Appareil retiré avant l'envoi.", payload: null }).where(eq(D.id, d.id)); failed++; continue; }
-      const out = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { title: d.title, body: d.payload.body, href: d.payload.href, tag: d.category }, keys, vapidSubject());
+      const message = { title: d.title, body: d.payload.body, href: d.payload.href, tag: d.category };
+      const native = isNativeEndpoint(s.endpoint) ? parseNativeEndpoint(s.endpoint) : null;
+      if (!isNativeEndpoint(s.endpoint) && !keys) continue; // Web Push sans clé de chiffrement : reste en attente (abandonné après 24 h).
+      const out = isNativeEndpoint(s.endpoint)
+        ? native ? await sendNativePush(native, message, pushLogTransport()) : { ok: false as const, gone: true, error: "Adresse d'appareil illisible." }
+        : await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, message, keys!, vapidSubject());
       const attempts = d.attempts + 1;
       if (out.ok) {
         await dbx.update(D).set({ status: "envoye", attempts, sentAt: new Date(), payload: null, error: null, nextAttemptAt: null }).where(eq(D.id, d.id));
@@ -235,7 +242,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       }),
     })),
     phone: me?.phone ?? null,
-    devices: subs.map(({ endpoint, ...d }) => ({ ...d, endpointHint: new URL(endpoint).hostname })),
+    devices: subs.map(({ endpoint, ...d }) => ({ ...d, endpointHint: isNativeEndpoint(endpoint) ? "application des stores" : new URL(endpoint).hostname })),
     mailActive: !!cfg,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },
@@ -288,6 +295,38 @@ export async function savePushSubscription(ctx: AccessContext, input: z.input<ty
     return row!.id;
   });
 }
+
+/**
+ * Appareil d'une application des stores (v0.414, APP-003) : jeton Firebase (Android) ou APNs (iPhone) donné par l'application
+ * native. Comme le Web Push : un appareil partagé ne prévient que la dernière personne connectée.
+ */
+export const nativePushSchema = z.object({
+  platform: z.enum(["android", "ios"]),
+  token: z.string().trim().min(64).max(4096),
+  app: z.string().max(20),
+  label: z.string().trim().max(60).optional(),
+});
+
+export async function saveNativePushSubscription(ctx: AccessContext, input: z.input<typeof nativePushSchema>, dbx: DB = defaultDb) {
+  const v = nativePushSchema.parse(input);
+  const app = STORE_APPS.find((a) => a.code === v.app);
+  if (!app) throw new NotificationError("Application inconnue.");
+  const endpoint = nativeEndpoint(v.platform, v.token, app.bundleId);
+  if (!endpoint) throw new NotificationError("Jeton de notification refusé.");
+  const label = v.label || `${app.storeName} sur ${v.platform === "ios" ? "iPhone/iPad" : "Android"}`;
+  return dbx.transaction(async (tx) => {
+    const [prev] = await tx.select({ userId: S.userId, organizationId: S.organizationId }).from(S).where(eq(S.endpoint, endpoint));
+    const [row] = await tx.insert(S).values({ organizationId: ctx.organizationId, userId: ctx.userId, endpoint, p256dh: "", auth: "", label })
+      .onConflictDoUpdate({ target: S.endpoint, set: { organizationId: ctx.organizationId, userId: ctx.userId, label } }).returning({ id: S.id });
+    // Jeton renvoyé à chaque ouverture de l'application : une trace seulement quand l'appareil change de main.
+    if (!prev || prev.userId !== ctx.userId || prev.organizationId !== ctx.organizationId)
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "notification.device_add", entityType: "push_subscription", entityId: row!.id, after: { label } });
+    return row!.id;
+  });
+}
+
+/** Les notifications des applications des stores peuvent-elles partir de ce serveur, par plateforme ? */
+export const nativePushStatus = () => nativePushReady();
 
 export async function removePushSubscription(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   await dbx.transaction(async (tx) => {
