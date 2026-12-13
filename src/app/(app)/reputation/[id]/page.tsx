@@ -13,6 +13,7 @@ import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/
 import { assignReviewAction, deleteReviewAction, noteAction, replyAction } from "../actions";
 import { ReplyBox } from "../reply-box";
 import { GoogleReplyBadge, Stars, frDay } from "../ui";
+import { platformOf } from "@/lib/reputation/platforms";
 
 export const metadata: Metadata = { title: "Avis client" };
 const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
@@ -93,6 +94,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               {!r.repliedAt && sent === "negatif" && <div className="mb-3"><Alert tone="warning" title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs." /></div>}
               <ActionForm action={replyAction} hidden={{ id: r.id }} submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"} buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
                 <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                {r.source !== "google" && platformOf(r.source) && <a href={platformOf(r.source)!.manageUrl} target="_blank" rel="noopener noreferrer" data-open-platform={r.source} className="inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9">Ouvrir {sourceLabel(r.source)}</a>}
                 <p className="text-xs text-muted" data-draft-method={g.draftMethod}>Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par ALTAIR (elle annule une publication automatique prévue). <Link href="/reputation/reponses" className="text-accent underline">Règles de réponses</Link></p>
               </ActionForm>
             </Card>

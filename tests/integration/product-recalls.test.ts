@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createProduct } from "@/lib/services/products";
 import { recordTrace } from "@/lib/services/haccp-trace";
-import { checkRecallsNow, recallOverview, runRecallWatch } from "@/lib/services/product-recalls";
+import { checkRecallsNow, openRecallAlerts, recallOverview, runRecallWatch } from "@/lib/services/product-recalls";
 import { closeCorrectiveAction } from "@/lib/services/haccp-corrective";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -67,11 +67,18 @@ describe("veille RappelConso", () => {
     expect(ob.mine).toHaveLength(0);
     await expect(recallOverview(B.ctx, est)).rejects.toThrow();
   });
+  it("bandeau de l'accueil : rappels non traités, les plus sûrs d'abord ; rien chez le voisin", async () => {
+    const alerts = await openRecallAlerts(A.ctx, est);
+    expect(alerts.map((x) => [x.label, x.strength])).toEqual([["Comté AOP 18 mois", "probable"], ["Yaourt brebis vanille", "a_verifier"]]);
+    expect(await openRecallAlerts(B.ctx, estB)).toEqual([]);
+    await expect(openRecallAlerts(B.ctx, est)).rejects.toThrow();
+  });
   it("la clôture garde l'action menée", async () => {
     const [a] = await db.select().from(schema.haccpCorrectiveActions).where(and(eq(schema.haccpCorrectiveActions.source, "rappel_produit"), eq(schema.haccpCorrectiveActions.establishmentId, est)));
     await closeCorrectiveAction(A.ctx, a!.id, "Stock vérifié : lot non présent");
     const o = await recallOverview(A.ctx, est, { days: 365 });
     expect(o.mine.find((x) => x.action?.id === a!.id)?.action?.closedAt).toBeTruthy();
+    expect((await openRecallAlerts(A.ctx, est)).map((x) => x.actionId)).not.toContain(a!.id);
   });
   it("note l'erreur sans rien casser quand la source est injoignable", async () => {
     const down = (async () => new Response("", { status: 503 })) as typeof fetch;

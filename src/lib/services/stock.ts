@@ -211,19 +211,24 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
   const inv = await loadInventory(ctx, id, dbx);
   if (!inv) return null;
   const [est] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(eq(schema.establishments.id, inv.establishmentId));
-  const lines = await dbx.select({ line: schema.inventoryLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category })
+  const lines = await dbx.select({ line: schema.inventoryLines, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, category: schema.purchaseItems.category, zone: schema.purchaseItems.storageZone })
     .from(schema.inventoryLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.inventoryLines.itemId))
     .where(and(eq(schema.inventoryLines.inventoryId, id), eq(schema.inventoryLines.organizationId, ctx.organizationId)))
     .orderBy(asc(schema.purchaseItems.category), asc(schema.purchaseItems.name));
   return { inv, establishmentName: est?.name ?? "", lines };
 }
 
-/** Enregistre les quantités comptées d'un brouillon (remplace toutes les lignes ; quantité vide = article non compté). */
-export async function saveInventoryCounts(ctx: AccessContext, id: string, counts: { itemId: string; quantity: string }[], dbx: DB = defaultDb) {
+/**
+ * Enregistre les quantités comptées d'un brouillon (quantité vide = article non compté). Par défaut, remplace toutes les
+ * lignes. `merge` (v0.393, comptage zone par zone à plusieurs) : seuls les articles envoyés changent, les comptages des
+ * autres appareils (autre zone) sont gardés.
+ */
+export async function saveInventoryCounts(ctx: AccessContext, id: string, counts: { itemId: string; quantity: string }[], dbx: DB = defaultDb, opts: { merge?: boolean } = {}) {
   assertPermission(ctx, "stock.manage");
   const inv = await loadInventory(ctx, id, dbx);
   if (!inv) throw new StockError("Inventaire introuvable.");
   if (inv.status !== "draft") throw new StockError("Inventaire déjà validé : il ne peut plus être modifié.");
+  if (opts.merge && counts.some((c) => !isUuid(c.itemId))) throw new StockError("Article inconnu dans cet inventaire.");
   const filled = counts.filter((c) => c.quantity.trim() !== "");
   const parsed = filled.map((c, i) => {
     const q = qtyStr.safeParse(c.quantity);
@@ -234,13 +239,17 @@ export async function saveInventoryCounts(ctx: AccessContext, id: string, counts
   const items = parsed.length ? await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), inArray(schema.purchaseItems.id, parsed.map((p) => p.itemId)))) : [];
   if (items.length !== parsed.length) throw new StockError("Article inconnu dans cet inventaire.");
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await lockDraftInventory(ctx, tx, id, "Inventaire déjà validé : il ne peut plus être modifié.");
-    await tx.delete(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, id));
+    if (opts.merge) {
+      const touched = [...new Set(counts.map((c) => c.itemId))];
+      if (touched.length) await tx.delete(schema.inventoryLines).where(and(eq(schema.inventoryLines.inventoryId, id), inArray(schema.inventoryLines.itemId, touched)));
+    } else await tx.delete(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, id));
     if (parsed.length) await tx.insert(schema.inventoryLines).values(parsed.map((p) => ({ organizationId: ctx.organizationId, inventoryId: id, itemId: p.itemId, quantity: p.quantity })));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.counts_saved", entityType: "inventory", entityId: id, after: { lines: parsed.length } });
+    const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "inventory.counts_saved", entityType: "inventory", entityId: id, after: { lines: n, changed: parsed.length, merge: !!opts.merge } });
+    return n;
   });
-  return parsed.length;
 }
 
 /** Valide : chaque ligne est valorisée selon la méthode de l'organisation (dernier prix, CUMP ou FIFO) à la date d'inventaire, puis l'inventaire est figé. */

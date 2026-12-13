@@ -89,3 +89,34 @@ export async function emailCreditRequest(ctx: AccessContext, id: string, orgName
     return { emailed: true as const, to: sent.join(", ") };
   });
 }
+
+/**
+ * Relance du fournisseur en un geste (lot Achats 3, page « Contrôle des commandes ») : demande envoyée restée sans
+ * réponse, renvoyée depuis la boîte d'envoi du restaurant avec « Relance » en objet ; le délai de 7 jours repart de la
+ * relance. Une demande encore « à envoyer » part pour la première fois (`emailCreditRequest`). Rien ne part sans clic.
+ */
+export async function remindCreditRequest(ctx: AccessContext, id: string, orgName: string, dbx: DB = defaultDb): Promise<CreditEmailResult> {
+  assertPermission(ctx, "purchases.manage");
+  const r = await getCreditRequest(ctx, id, dbx);
+  if (!r) throw new CreditRequestError("Demande d'avoir introuvable.");
+  if (r.req.status === "open") return emailCreditRequest(ctx, id, orgName, dbx);
+  if (r.req.status !== "sent") throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
+  const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
+  if (!to.length) return { emailed: false, reason: "sans_adresse" };
+  const cfg = await activeMailConfig(ctx.organizationId, dbx);
+  if (!cfg) return { emailed: false, reason: "sans_boite" };
+  const mail = creditRequestEmailText(r, orgName);
+  const since = (r.req.lastRemindedAt ?? r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const text = `Bonjour,\n\nSauf erreur, nous n'avons pas encore reçu de réponse à notre demande d'avoir ${r.req.number} du ${since}. Merci de nous faire parvenir l'avoir.\n\n${mail.body.replace(/^Bonjour,\n\n/, "")}\n${cfg.senderName || r.establishmentName}`;
+  return dbx.transaction(async (tx) => {
+    const sent: string[] = [];
+    for (const addr of to) if (await enqueueMail(tx, ctx.organizationId, { kind: "demande_avoir", to: addr, subject: `Relance : ${mail.subject}`, text }, cfg)) sent.push(addr);
+    if (!sent.length) return { emailed: false as const, reason: "adresse_invalide" as const };
+    const done = await tx.update(schema.creditRequests).set({ lastRemindedAt: new Date(), reminderCount: r.req.reminderCount + 1, updatedAt: new Date() })
+      .where(and(eq(schema.creditRequests.id, id), eq(schema.creditRequests.organizationId, ctx.organizationId), eq(schema.creditRequests.status, "sent"))).returning({ id: schema.creditRequests.id });
+    if (!done.length) throw new CreditRequestError("La demande d'avoir vient d'être modifiée : rechargez la page.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "credit_request.remind", entityType: "credit_request", entityId: id,
+      before: { reminderCount: r.req.reminderCount }, after: { reminderCount: r.req.reminderCount + 1, to: sent } });
+    return { emailed: true as const, to: sent.join(", ") };
+  });
+}

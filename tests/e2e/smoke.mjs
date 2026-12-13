@@ -350,7 +350,7 @@ await step("stocks : brouillon d'inventaire compté puis supprimé", async () =>
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
   await p.fill('[aria-label="Quantité Tomates E2E"]', "2,5");
   await p.getByText(/1 \/ \d+ produits comptés/).waitFor();
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/enregistré/i).first().waitFor();
   await shot(p, "11-inventaire");
   await p.click("button:has-text('Supprimer ce brouillon')");
@@ -1229,7 +1229,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await p.getByRole("button", { name: "Retirer 1 — Quantité Tomates E2E" }).click();
   assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
   await shot(p, "17-inventaire-telephone");
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
@@ -1385,7 +1385,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await shot(p, "18h-import-inventaire");
   await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
-  await p.getByText("Inventaire importé en brouillon.").waitFor();
+  await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
   await p.click("button:has-text('Supprimer ce brouillon')");
   await p.waitForURL(/\/stocks\/inventaires$/);
   await ctx.close();
@@ -3028,8 +3028,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
   await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.337).
-  for (const path of ["/stocks", "/stocks/pertes"]) {
+  // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
+  for (const path of ["/stocks", "/stocks/seuils"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
@@ -3040,7 +3040,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/achats/catalogue");
   const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
   await restoNav.getByRole("link", { name: "Demandes d'avoir" }).waitFor();
-  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
+  await restoNav.getByRole("link", { name: "Ratio matière" }).waitFor();
+  for (const label of ["Produits et stock", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
   await p.goto(BASE + "/");

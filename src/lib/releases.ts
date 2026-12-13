@@ -26,6 +26,142 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.396.0",
+    date: "2026-12-13",
+    title: "Mes notes partout",
+    highlights: [
+      { text: "Toutes vos notes sur une page : Google, Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo. Google se met à jour tout seul.", href: "/reputation/partout" },
+      { text: "Un bouton ouvre chaque plateforme pour répondre ; collez un avis reçu ailleurs, la réponse est prête à copier." },
+      { text: "Le QR code d'avis envoie le client là où vous avez le moins d'avis.", href: "/reputation/lien" },
+    ],
+  },
+  {
+    version: "0.395.0",
+    date: "2026-12-13",
+    title: "Mon planning : mes heures, ma bande d'heures, mes congés",
+    highlights: [
+      { text: "Nouvel onglet « Heures » dans l'application salarié : heures du mois en direct, compteur de bande d'heures et congés disponibles.", href: "/mon-planning/heures" },
+      { text: "En haut du planning, trois chiffres d'un coup d'œil : heures du mois, bande d'heures, congés." },
+      { text: "Horaires changés après publication : le salarié concerné est prévenu tout seul (notification et e-mail), une fois, et le jour est marqué « Modifié »." },
+    ],
+  },
+  {
+    version: "0.394.0",
+    date: "2026-12-13",
+    title: "RH : dossier prêt pour un contrôle URSSAF",
+    highlights: [
+      { text: "RH › Contrôle URSSAF : choisissez URSSAF ou Inspection du travail et la période, ALTAIR montre ce qui manque (DPAE, contrat signé, planning signé, pointages, titre de séjour, visite médicale) avec un bouton « Corriger ».", href: "/rh/controle" },
+      { text: "« Télécharger le dossier » : registre du personnel, accusés DPAE, contrats signés, feuilles de présence, titres de travail et affiches, dans un seul fichier." },
+      { text: "Lien et QR code pour le contrôleur, en lecture seule, valable 1 h à 3 jours, à couper quand vous voulez. Il ne voit jamais les bulletins de paie ni votre liste « À faire »." },
+      { text: "RH › Affichage obligatoire : les affiches pour les salariés, préremplies, à imprimer en un clic. Chaque salarié les lit aussi dans son application (Documents).", href: "/rh/affichages" },
+    ],
+  },
+  {
+    version: "0.393.0",
+    date: "2026-12-13",
+    title: "Inventaire par zone et ratio matière",
+    highlights: [
+      { text: "Inventaire zone par zone : chambre froide, congélateur, réserve, bar, cave. Une pastille par zone avec ce qui reste à compter ; un produit sans zone se range en un geste.", href: "/stocks/inventaires" },
+      { text: "Plusieurs personnes peuvent compter en même temps, chacune sa zone, sans effacer le comptage des autres." },
+      { text: "Nouvelle page « Ratio matière » : valeur du stock par zone, ce que la cuisine et le bar ont consommé, ce que les fiches prévoyaient, et le ratio sur le chiffre d'affaires. Tant que la caisse n'est pas branchée, le chiffre d'affaires reste « Donnée manquante ».", href: "/stocks/ratio-matiere" },
+      { text: "Les restaurants retrouvent les pertes (Déclarations) et l'écart théorique / réel.", href: "/stocks/pertes" },
+    ],
+  },
+  {
+    version: "0.392.0",
+    date: "2026-12-13",
+    title: "Achats : contrôle des commandes",
+    highlights: [
+      { text: "Nouvelle page Contrôle des commandes : commande, bon de livraison et facture Pennylane côte à côte, avec l'argent payé en trop.", href: "/achats/controle" },
+      { text: "Un bouton « Demander l'avoir » quand il y a un écart ; un bouton « Relancer » pour un avoir sans réponse depuis plus de 7 jours." },
+      { text: "En haut : à récupérer, avoirs en attente, argent récupéré." },
+    ],
+  },
+  {
+    version: "0.391.0",
+    date: "2026-12-13",
+    title: "HACCP : « À faire maintenant » pour l'équipe",
+    highlights: [
+      { text: "La tablette HACCP montre d'abord la tâche du moment et son heure.", href: "/haccp" },
+      { text: "Un bouton : « C'est fait », « Relever », « Remplir » ou « Contrôler »." },
+      { text: "« Pourquoi ? » et quoi faire si ça ne va pas, en deux lignes." },
+      { text: "Oubli : bandeau rouge et alerte sur le téléphone du responsable." },
+      { text: "Heures des relevés et délai de l'alerte : Heures et rappels.", href: "/haccp/heures" },
+    ],
+  },
+  {
+    version: "0.390.0",
+    date: "2026-12-13",
+    title: "HACCP : plan de maîtrise sanitaire écrit pour vous",
+    highlights: [
+      { text: "HACCP › Plan de maîtrise sanitaire : ALTAIR l'écrit seul depuis vos réglages et vos relevés.", href: "/haccp/pms" },
+      { text: "Vert : complet. Orange : à relire. Rouge : un bouton pour compléter." },
+      { text: "« Valider le plan », PDF, et le contrôleur le télécharge depuis son accès." },
+    ],
+  },
+  {
+    version: "0.389.0",
+    date: "2026-12-13",
+    title: "RH : entretiens professionnels signés à l'écran",
+    highlights: [
+      { text: "RH › Entretiens : la date de chaque entretien professionnel est calculée seule (dans l'année de l'embauche, puis tous les 4 ans).", href: "/rh/entretiens" },
+      { text: "« Commencer », 5 questions, vous signez tous les deux sur l'écran : le PDF se range seul dans le dossier du salarié." },
+    ],
+  },
+  {
+    version: "0.388.0",
+    date: "2026-12-13",
+    title: "Achats : comparer les établissements, résumé du lundi",
+    highlights: [
+      { text: "Vos établissements classés par ratio matière, pertes et écarts de stock. Le meilleur en vert, le moins bon en rouge.", href: "/achats/etablissements" },
+      { text: "Bouton « Recevoir chaque lundi » : achats de la semaine, écarts de livraison, hausses de prix et avoirs en attente, par e-mail.", href: "/achats/etablissements" },
+    ],
+  },
+  {
+    version: "0.387.0",
+    date: "2026-12-13",
+    title: "HACCP : le personnel formé à l'hygiène et les règles signées",
+    highlights: [
+      { text: "Nouvelle page Personnel et hygiène dans l'HACCP : vous voyez tout de suite qui est formé à l'hygiène et s'il manque quelqu'un (au moins une personne formée par établissement).", href: "/haccp/personnel" },
+      { text: "Photographiez l'attestation de formation hygiène (14 h) avec le téléphone ou la tablette : elle est prête à montrer au contrôleur et rangée aussi dans les documents du salarié." },
+      { text: "Rappel de recyclage : la loi ne fixe pas de durée, vous choisissez (3 ans, 5 ans ou une date) et ALTAIR vous prévient." },
+      { text: "Règles d'hygiène du personnel (tenue, lavage des mains, bijoux, maladie…) : chaque salarié touche son nom sur la tablette, lit et signe avec le doigt." },
+    ],
+  },
+  {
+    version: "0.386.0",
+    date: "2026-12-13",
+    title: "RH : la masse salariale",
+    highlights: [
+      { text: "Nouvel onglet RH › Masse salariale : coût de l'équipe prévu et réel, charges comprises, en % des ventes.", href: "/rh/masse-salariale" },
+      { text: "Comparé à l'an dernier, en vert ou en rouge.", href: "/rh/masse-salariale?p=mois-precedent" },
+      { text: "Détail par poste, par équipe et par semaine." },
+      { text: "Le bulletin du mois s'affiche à côté de l'estimation, avec l'écart." },
+      { text: "Charges patronales et primes se règlent depuis RH (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
+    version: "0.385.0",
+    date: "2026-12-13",
+    title: "HACCP : les rappels de produits sont de retour",
+    highlights: [
+      { text: "L'onglet « Rappels produits » revient dans le menu HACCP. Chaque matin, ALTAIR compare les rappels officiels (RappelConso) à ce que vous avez acheté.", href: "/haccp/rappels" },
+      { text: "Si un produit vous concerne, un bandeau rouge « ne pas servir » s'affiche en haut de l'accueil HACCP et de la tablette, pour toute l'équipe, jusqu'à ce que ce soit traité." },
+      { text: "Sur le rappel, un toucher suffit : « Pas chez nous », « Trouvé : rendu au fournisseur », « Trouvé : jeté » ou « Déjà consommé ». Tout est gardé pour le contrôle." },
+    ],
+    fixes: ["Les rappels marqués « tous les lots » sont maintenant reconnus comme concernant tout le produit."],
+  },
+  {
+    version: "0.384.0",
+    date: "2026-12-13",
+    title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
+    highlights: [
+      { text: "Nouvelle page Visite blanche : ALTAIR relit vos relevés, réceptions, nettoyages, étiquettes, huiles, nuisibles et actions correctives des 30 derniers jours, comme un inspecteur, et vous donne un niveau estimé (Très satisfaisant, Satisfaisant, À améliorer, À corriger d'urgence).", href: "/haccp/visite-blanche" },
+      { text: "Chaque point à reprendre dit simplement quoi faire et pourquoi l'inspecteur le regarde, avec un bouton qui ouvre directement la bonne page. Le plus grave est en premier." },
+      { text: "C'est une estimation d'auto-contrôle, pas la note officielle : l'inspecteur regarde aussi les locaux, les tenues et les gestes sur place." },
+    ],
+  },
+  {
     version: "0.383.0",
     date: "2026-12-13",
     title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
