@@ -138,7 +138,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       {(families.length > 1 || canEditCategories) && (
         <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
           {/* v0.356 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
-          {/* v0.421 : bouton nommé « Catégories », visible même avec une seule catégorie (ou aucune) et pour qui gère les achats. */}
+          {/* v0.419 : bouton nommé « Catégories », visible même avec une seule catégorie (ou aucune) et pour qui gère les achats. */}
           {canEditCategories && (
             <Link href="/achats/mercuriales/categories" title="Ajouter, déplacer, renommer, supprimer les catégories, changer leur icône ou image" data-edit-categories
               className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[14px] font-semibold text-fg hover:border-accent"><Pencil className="h-4 w-4 text-muted" aria-hidden />Catégories</Link>

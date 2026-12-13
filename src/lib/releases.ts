@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.422.0",
+    version: "0.419.0",
     date: "2026-12-13",
     title: "Achats : le bouton Catégories revient dans Mercuriales",
     highlights: [

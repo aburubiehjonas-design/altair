@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.422.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
+## [0.419.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
 
 ### Corrigé (Jonas, 13/12/2026 : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer et même changer les icônes »)
 - Cause : le crayon vers `/achats/mercuriales/categories` (v0.356) était dans la rangée de pastilles, affichée seulement avec au moins deux catégories parmi les lignes filtrées (un fournisseur choisi, une recherche ou des produits sans famille la faisaient disparaître), et réservé à `stock.manage` alors que l'écran Catégories accepte aussi `purchases.manage`. Aucun lot récent n'a modifié la page (dernière modification v0.367).

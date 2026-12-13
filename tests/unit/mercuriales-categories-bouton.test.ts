@@ -7,7 +7,7 @@ import { familyIconName } from "@/lib/purchasing/product-images";
  * Régression du 13/12/2026 (porteur : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer,
  * changer les icônes ») : le crayon n'apparaissait qu'avec au moins deux catégories visibles ET le droit stock.manage.
  */
-describe("bouton Catégories de Mercuriales (v0.421)", () => {
+describe("bouton Catégories de Mercuriales (v0.419)", () => {
   const page = readFileSync("src/app/(app)/achats/mercuriales/page.tsx", "utf8");
   it("toujours affiché pour qui gère les achats, même avec une seule catégorie", () => {
     expect(page).toContain("(families.length > 1 || canEditCategories)");
@@ -17,7 +17,7 @@ describe("bouton Catégories de Mercuriales (v0.421)", () => {
   });
 });
 
-describe("catégories proposées (v0.421)", () => {
+describe("catégories proposées (v0.419)", () => {
   it("Vins et champagne et Consommables sont proposés, avec leur propre icône", () => {
     expect(CATEGORY_PRESETS).toContain("Vins et champagne");
     expect(CATEGORY_PRESETS).toContain("Consommables");

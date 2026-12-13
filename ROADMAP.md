@@ -1,6 +1,6 @@
 # Feuille de route
 
-**13/12/2026 (v0.422)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
+**13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
 
 **13/12/2026 (v0.417)** : Achats, conditionnement saisi sur l'offre (prix à l'unité ou au colis) : le panier, le bon et le franco prennent le prix du colis.
 **13/12/2026 (v0.415)** : hébergement plus fiable, tests de bout en bout bloquants, surveillance extérieure gratuite prête, alerte de taille de la base, tâches des modules masqués suspendues.

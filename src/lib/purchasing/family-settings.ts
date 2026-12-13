@@ -60,7 +60,7 @@ export function cleanFamilyName(raw: string | null | undefined): string | null {
 }
 
 /**
- * Catégories proposées en un clic dans l'écran Catégories (v0.421, demande du porteur du 13/12/2026 : « ajoute vins et
+ * Catégories proposées en un clic dans l'écran Catégories (v0.419, demande du porteur du 13/12/2026 : « ajoute vins et
  * champagne dans les catégories, consommables aussi »). Chacune a son icône ; le restaurant garde la main (renommer, supprimer).
  */
 export const CATEGORY_PRESETS = [

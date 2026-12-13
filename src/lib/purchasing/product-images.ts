@@ -212,7 +212,7 @@ const FAMILY_ICON: Record<string, string> = {
   "Fruits et légumes": "carrot", "Viandes et volailles": "cut-of-meat", "Charcuterie": "bacon", "Poissons et fruits de mer": "fish",
   "Crèmerie": "cheese-wedge", "Boulangerie": "baguette-bread", "Surgelés et glaces": "ice", "Épicerie": "jar", "Boissons": "wine-glass",
   "Hygiène et entretien": "soap",
-  // v0.421 (demande du porteur) : deux catégories à part entière, avec leur propre icône.
+  // v0.419 (demande du porteur) : deux catégories à part entière, avec leur propre icône.
   "Vins et champagne": "bottle-with-popping-cork", "Vins et champagnes": "bottle-with-popping-cork", "Consommables": "roll-of-paper",
 };
 /** Clé d'une famille (sans accents, casse ni ponctuation) : sert aussi aux icônes choisies par l'administration ALTAIR (v0.308). */

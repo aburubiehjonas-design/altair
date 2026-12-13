@@ -65,7 +65,7 @@ export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[
     if (!n) return;
     start(async () => { const r = await createFamilyAction(n); if (r.ok) setAdding(""); done(r); });
   };
-  // v0.421 : catégories proposées (Vins et champagne, Consommables…) ajoutées en un clic, avec leur icône.
+  // v0.419 : catégories proposées (Vins et champagne, Consommables…) ajoutées en un clic, avec leur icône.
   const addPreset = (n: string) => start(async () => done(await createFamilyAction(n)));
   const askRemove = (r: Row) => { setRemoving(r.family); setTarget(r.count ? "" : NO_FAMILY); };
   const remove = (family: string) => {
