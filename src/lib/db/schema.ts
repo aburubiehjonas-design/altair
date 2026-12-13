@@ -2048,6 +2048,31 @@ export const employeeTrainings = pgTable("employee_trainings", {
   check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
 ]);
 
+/** Cases de la fiche d'entretien (v0.389). */
+export type ReviewChecks = { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
+/**
+ * Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la
+ * signature (preuve), une ligne par signature (jamais modifiée). La dernière signature de la version en cours fait foi.
+ */
+export const hygieneRuleSignatures = pgTable("hygiene_rule_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  rulesVersion: text("rules_version").notNull(),
+  rulesText: text("rules_text").notNull(),
+  signaturePng: bytea("signature_png").notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Compte ou tablette qui a recueilli la signature. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => [
+  index("hygiene_rule_signatures_emp_idx").on(t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_org_idx").on(t.organizationId),
+  index("hygiene_rule_signatures_est_idx").on(t.establishmentId),
+]);
+
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
 export const employeeReviews = pgTable("employee_reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2062,6 +2087,21 @@ export const employeeReviews = pgTable("employee_reviews", {
   objectives: text("objectives"),
   trainingWishes: text("training_wishes"),
   employeeComment: text("employee_comment"),
+  /**
+   * Fiche d'entretien de parcours professionnel (v0.389, C. trav. L6315-1) : les 5 points du compte rendu
+   * (compétences, parcours, besoins de formation = trainingWishes, souhaits d'évolution, information CPF/CEP = checks.cpf).
+   */
+  competences: text("competences"),
+  career: text("career"),
+  evolutionWishes: text("evolution_wishes"),
+  /** Cases cochées : cpf (informé CPF, abondements, CEP) ; état des lieux : formation, certification, progression. */
+  checks: jsonb("checks").$type<ReviewChecks>().notNull().default({}),
+  /** Signatures tracées à l'écran (PNG, 100 Ko au plus) : la fiche signée ne se modifie plus. */
+  employeeSignature: bytea("employee_signature"),
+  employeeSignedAt: timestamp("employee_signed_at", { withTimezone: true }),
+  reviewerSignature: bytea("reviewer_signature"),
+  reviewerSignedAt: timestamp("reviewer_signed_at", { withTimezone: true }),
+  reviewerSignedBy: uuid("reviewer_signed_by").references(() => users.id, { onDelete: "set null" }),
   /** Compte rendu remis au salarié (PDF rangé dans ses documents). */
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2073,6 +2113,8 @@ export const employeeReviews = pgTable("employee_reviews", {
   check("employee_reviews_status_ck", sql`${t.status} IN ('prevu', 'realise', 'annule')`),
   check("employee_reviews_done_ck", sql`${t.status} <> 'realise' OR ${t.doneOn} IS NOT NULL`),
   check("employee_reviews_planned_ck", sql`${t.status} <> 'prevu' OR ${t.scheduledOn} IS NOT NULL`),
+  check("employee_reviews_signatures_ck", sql`(${t.employeeSignature} IS NULL) = (${t.employeeSignedAt} IS NULL) AND (${t.reviewerSignature} IS NULL) = (${t.reviewerSignedAt} IS NULL)
+    AND coalesce(octet_length(${t.employeeSignature}), 0) <= 102400 AND coalesce(octet_length(${t.reviewerSignature}), 0) <= 102400`),
 ]);
 
 /** Compétence du référentiel de l'organisation (équipe vide = toutes). */
@@ -2565,6 +2607,33 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
   uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
   index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
   check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier')`),
+]);
+
+/**
+ * Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets)
+ * et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan qui change ensuite
+ * (équipement ajouté, durée modifiée…) s'affiche « modifié depuis la validation ». Historique des validations : journal d'audit.
+ */
+export const haccpPmsProfiles = pgTable("haccp_pms_profiles", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  responsibleName: text("responsible_name"),
+  onSite: boolean("on_site"),
+  takeaway: boolean("takeaway"),
+  delivery: boolean("delivery"),
+  /** reseau_public, forage, autre */
+  waterSource: text("water_source"),
+  waterNote: text("water_note"),
+  wasteNote: text("waste_note"),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
+  validatedByName: text("validated_by_name"),
+  validatedFingerprint: text("validated_fingerprint"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_pms_profiles_org_idx").on(t.organizationId),
+  check("haccp_pms_profiles_water_ck", sql`${t.waterSource} IS NULL OR ${t.waterSource} IN ('reseau_public', 'forage', 'autre')`),
 ]);
 
 /** Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. */
@@ -6939,3 +7008,15 @@ export const productPhotos = pgTable("product_photos", {
   /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
+
+/**
+ * Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer
+ * qu'une fois. Les destinataires sont les membres qui l'ont demandé (centre de notifications, sujet « resume_achats »).
+ */
+export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  weekFrom: date("week_from", { mode: "string" }).notNull(),
+  recipients: integer("recipients").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
