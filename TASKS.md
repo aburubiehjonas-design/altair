@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH lot E (regard du salarié) : onglet Heures de Mon planning (heures du mois en direct, bande d'heures, congés), tuiles sur l'accueil, alerte automatique quand ses horaires d'une semaine publiée changent (v0.395). Reste possible : alerte la veille d'un shift, SMS (prestataire à choisir).
 - [x] RH › Contrôle URSSAF : ce qui manque par salarié, dossier ZIP en un clic, lien + QR code en lecture seule pour le contrôleur ; RH › Affichage obligatoire, lisible par les salariés dans leur application (v0.394). Reste : faire valider la liste des pièces par un professionnel (K-394U).
 - [x] HACCP lot A : écran « À faire maintenant » sur la tablette (tâche du moment, « C'est fait » en un geste, pourquoi et quoi faire si ça ne va pas, bandeau rouge, rappel au responsable le jour même), page Heures et rappels (v0.391).
 - [x] HACCP : plan de maîtrise sanitaire rédigé depuis les réglages (sections renseignées, « à valider », données manquantes avec lien), validation avec empreinte (« à revalider » si un réglage change), PDF, téléchargeable depuis l'accès contrôleur (v0.390). Reste : personnel (formation, lot D), allergènes (lot E) et décongélation (lot F) à reprendre dans le plan quand ces lots sont en ligne.

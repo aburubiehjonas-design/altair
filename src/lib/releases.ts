@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.395.0",
+    date: "2026-12-13",
+    title: "Mon planning : mes heures, ma bande d'heures, mes congés",
+    highlights: [
+      { text: "Nouvel onglet « Heures » dans l'application salarié : heures du mois en direct, compteur de bande d'heures et congés disponibles.", href: "/mon-planning/heures" },
+      { text: "En haut du planning, trois chiffres d'un coup d'œil : heures du mois, bande d'heures, congés." },
+      { text: "Horaires changés après publication : le salarié concerné est prévenu tout seul (notification et e-mail), une fois, et le jour est marqué « Modifié »." },
+    ],
+  },
+  {
     version: "0.394.0",
     date: "2026-12-13",
     title: "RH : dossier prêt pour un contrôle URSSAF",

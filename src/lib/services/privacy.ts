@@ -182,6 +182,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   staff_meals: { included: true, file: "repas_personnel.csv (plat, prix payé, valeur du repas)" },
   employee_availabilities: { included: true, file: "disponibilites.csv" },
   planning_rest_prefills: { included: false, reason: "trace technique des jours déjà préremplis ; les repos posés sont dans absences.csv" },
+  planning_notices: { included: false, reason: "copie technique du planning déjà envoyé (alerte de changement, v0.395) ; les horaires sont dans planning.csv et absences.csv" },
   employee_health_coverages: { included: true, file: "mutuelle.csv (adhésion ou dispense, cotisations)" },
   employee_transport_allowances: { included: true, file: "transport.csv (indemnités de transport)" },
 };

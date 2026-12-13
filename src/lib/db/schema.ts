@@ -1798,6 +1798,26 @@ export const planningDayNotes = pgTable("planning_day_notes", {
   check("planning_day_notes_len_ck", sql`char_length(${t.text}) BETWEEN 1 AND 500`),
 ]);
 
+/**
+ * Dernière version du planning envoyée à chaque salarié pour une semaine publiée (v0.395) : ses lignes (jour : horaires ou
+ * absence) et les jours changés par rapport à l'envoi précédent. Le planificateur compare le planning du moment à ces lignes
+ * pour prévenir le salarié quand SES horaires d'une semaine publiée changent (une alerte pour une série de modifications).
+ */
+export const planningNotices = pgTable("planning_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  weekStart: date("week_start").notNull(),
+  lines: jsonb("lines").$type<{ date: string; text: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  changedDays: text("changed_days").array().notNull().default(sql`'{}'::text[]`),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_notices_uq").on(t.employeeId, t.weekStart),
+  index("planning_notices_org_idx").on(t.organizationId, t.weekStart),
+  index("planning_notices_est_idx").on(t.establishmentId, t.weekStart),
+]);
+
 /* ── Lot 4, étape 5 : espace salarié et messagerie ───────────────────────── */
 
 
