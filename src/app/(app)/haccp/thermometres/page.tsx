@@ -20,7 +20,7 @@ const TONE: Record<ThermoStatus, "success" | "warning" | "danger"> = { a_jour: "
 const CARD: Record<ThermoStatus, string> = { a_jour: "border-success/35 bg-success/[0.05]", bientot: "border-warning/40 bg-warning/[0.06]", a_verifier: "border-danger/40 bg-danger/[0.06]", non_fiable: "border-danger/50 bg-danger/[0.08]" };
 
 /**
- * Vérification mensuelle des thermomètres (v0.389) : chaque thermomètre en grande carte colorée (vert à jour, orange
+ * Vérification mensuelle des thermomètres (v0.399) : chaque thermomètre en grande carte colorée (vert à jour, orange
  * bientôt, rouge à vérifier), un bouton « Vérifier », et le registre des vérifications pour le contrôle d'hygiène.
  */
 export default async function ThermometersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

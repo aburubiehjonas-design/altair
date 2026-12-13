@@ -892,7 +892,7 @@ export const purchaseItems = pgTable("purchase_items", {
   allergensVerifiedBy: uuid("allergens_verified_by").references(() => users.id, { onDelete: "set null" }),
   /** DLC secondaire (v0.170) : jours de conservation une fois le conditionnement ouvert (J+n), choisis par l'équipe. Null = à saisir. */
   openedShelfLifeDays: smallint("opened_shelf_life_days"),
-  /** Décongélation (v0.389) : jours de conservation après la mise en décongélation au froid (J+n), choisis par l'équipe. Null = à saisir. */
+  /** Décongélation (v0.399) : jours de conservation après la mise en décongélation au froid (J+n), choisis par l'équipe. Null = à saisir. */
   thawedShelfLifeDays: smallint("thawed_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
@@ -2817,7 +2817,7 @@ export const traceLabels = pgTable("trace_labels", {
   supplierName: text("supplier_name"),
   weight: text("weight"),
   dlc: date("dlc"),
-  /** reception, ouverture, production, decongelation (v0.389) */
+  /** reception, ouverture, production, decongelation (v0.399) */
   usage: text("usage").notNull(),
   lotNumber: text("lot_number"),
   allergens: jsonb("allergens").$type<string[]>().notNull().default([]),
@@ -6814,7 +6814,7 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   dlc: date("dlc", { mode: "string" }).notNull(),
   /** Date d'origine du fabricant (entame, décongélation) : la date imprimée ne la dépasse jamais (sauf DDM déjà passée). */
   originalDlc: date("original_dlc", { mode: "string" }),
-  /** Nature de la date d'origine (v0.389) : dlc (sécurité) ou ddm (qualité) ; null = non précisée (DLC). */
+  /** Nature de la date d'origine (v0.399) : dlc (sécurité) ou ddm (qualité) ; null = non précisée (DLC). */
   originalDateKind: text("original_date_kind"),
   shelfLifeDays: smallint("shelf_life_days").notNull(),
   service: text("service"),
@@ -6913,7 +6913,7 @@ export const productPhotos = pgTable("product_photos", {
 });
 
 /**
- * Thermomètres de l'établissement (v0.389) : vérifiés chaque mois dans l'eau glacée (0 °C). Jamais supprimés : retirés
+ * Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). Jamais supprimés : retirés
  * (archived_at) en gardant leurs vérifications. `last_reminder_at` évite de renvoyer le rappel plus d'une fois par semaine.
  */
 export const haccpThermometers = pgTable("haccp_thermometers", {
@@ -6933,7 +6933,7 @@ export const haccpThermometers = pgTable("haccp_thermometers", {
 ]);
 
 /**
- * Vérification d'un thermomètre dans l'eau glacée (v0.389) : valeur lue, écart à 0 °C, conforme si |écart| ≤ 1 °C.
+ * Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si |écart| ≤ 1 °C.
  * Hors tolérance : ce que l'équipe a fait (retiré, recalé, remplacé) est obligatoire. Jamais modifiée : annulation avec motif.
  */
 export const thermometerChecks = pgTable("thermometer_checks", {

@@ -1,5 +1,5 @@
 /**
- * Vérification mensuelle des thermomètres (v0.389) : règles pures, sans base de données.
+ * Vérification mensuelle des thermomètres (v0.399) : règles pures, sans base de données.
  * Méthode du bain d'eau glacée (glace pilée + un peu d'eau, bien remuer) : la valeur de référence est 0 °C.
  * Tolérance retenue par ALTAIR : ± 1 °C (précision courante d'un thermomètre-sonde de cuisine). Au-delà, le thermomètre
  * n'est plus fiable : on le retire et on le remplace (ou on le recale s'il le permet), puis on le revérifie.

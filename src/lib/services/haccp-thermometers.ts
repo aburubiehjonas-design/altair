@@ -1,5 +1,5 @@
 /**
- * Thermomètres et vérification mensuelle dans l'eau glacée (v0.389).
+ * Thermomètres et vérification mensuelle dans l'eau glacée (v0.399).
  * - Liste des thermomètres de l'établissement (responsable HACCP) ; jamais supprimés, retirés avec leurs vérifications.
  * - Vérification par l'équipe (haccp.record) : valeur lue, écart à 0 °C, conforme si |écart| ≤ 1 °C.
  *   Hors tolérance, ce qui a été fait est obligatoire (retiré, recalé, remplacé) et une action corrective est inscrite,

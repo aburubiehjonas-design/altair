@@ -17,7 +17,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const nextDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Registre de décongélation (v0.389) : chaque produit mis à décongeler a son étiquette (lot, date limite J+n, préparateur)
+ * Registre de décongélation (v0.399) : chaque produit mis à décongeler a son étiquette (lot, date limite J+n, préparateur)
  * imprimée depuis l'étiqueteuse ; ce registre la reprend sans autre saisie. Annulation avec motif seulement.
  */
 export default async function ThawPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

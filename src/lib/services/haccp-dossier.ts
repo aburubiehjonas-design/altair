@@ -69,7 +69,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const pests = await dbx.select({ v: PV, provider: schema.pestControlContracts.providerName, cert: schema.pestControlContracts.certibiocideNumber }).from(PV)
     .leftJoin(schema.pestControlContracts, eq(schema.pestControlContracts.id, PV.contractId))
     .where(and(eq(PV.organizationId, ctx.organizationId), eq(PV.establishmentId, establishmentId), between(PV.visitOn, period.from, period.to))).orderBy(ascOrder(PV.visitOn)).limit(limit);
-  // Registre de décongélation (étiquettes « décongélation ») et vérifications des thermomètres (v0.389).
+  // Registre de décongélation (étiquettes « décongélation ») et vérifications des thermomètres (v0.399).
   const K = schema.kitchenLabels;
   const thaws = await dbx.select({ k: K, by: sql<string>`COALESCE(${K.preparedBy}, ${schema.users.displayName})` }).from(K).innerJoin(schema.users, eq(schema.users.id, K.printedBy))
     .where(and(eq(K.organizationId, ctx.organizationId), eq(K.establishmentId, establishmentId), eq(K.kind, "decongelation"),

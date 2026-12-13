@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.389.0",
+    version: "0.399.0",
     date: "2026-12-13",
     title: "HACCP : décongélation et thermomètres vérifiés chaque mois",
     highlights: [

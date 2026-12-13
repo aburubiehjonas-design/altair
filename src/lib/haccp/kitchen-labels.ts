@@ -4,9 +4,9 @@
  *   composition dans l'ordre décroissant des quantités, allergènes mis en évidence (règlement (UE) n° 1169/2011, art. 9 et 21).
  * - Produit entamé : DLC secondaire = jour d'ouverture + durée choisie, plafonnée à la DLC d'origine du fabricant.
  * - Plat témoin : échantillon gardé 5 jours au froid (usage de la restauration collective, arrêté du 21 décembre 2009).
- * - Décongélation (v0.389) : produit surgelé mis à décongeler au froid (0 à +4 °C), date limite = jour de mise en
+ * - Décongélation (v0.399) : produit surgelé mis à décongeler au froid (0 à +4 °C), date limite = jour de mise en
  *   décongélation + durée choisie par l'équipe, plafonnée à la date d'origine ; ne jamais recongeler.
- * - Date d'origine (v0.389) : DLC (« à consommer jusqu'au », sécurité) ou DDM (« à consommer de préférence avant »,
+ * - Date d'origine (v0.399) : DLC (« à consommer jusqu'au », sécurité) ou DDM (« à consommer de préférence avant »,
  *   qualité). Une DLC d'origine dépassée interdit l'étiquette ; une DDM dépassée ne l'interdit pas (produit encore
  *   consommable) et ne plafonne plus la date imprimée.
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] HACCP lot F : registre de décongélation (étiquette J+n, produit · prénom · imprimer), vérification mensuelle des thermomètres dans l'eau glacée avec rappel automatique, mention DDM distincte de la DLC secondaire sur les entamés, dossier PDF complété (v0.389).
+- [x] HACCP lot F : registre de décongélation (étiquette J+n, produit · prénom · imprimer), vérification mensuelle des thermomètres dans l'eau glacée avec rappel automatique, mention DDM distincte de la DLC secondaire sur les entamés, dossier PDF complété (v0.399).
 - [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).

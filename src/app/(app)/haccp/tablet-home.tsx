@@ -49,7 +49,7 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
   );
 }
 
-/** Rappel mensuel des thermomètres, en quelques mots (v0.389). */
+/** Rappel mensuel des thermomètres, en quelques mots (v0.399). */
 export function thermoHint(th: { total: number; due: number; unreliable: number; soon: number }): string {
   if (th.unreliable) return `${th.unreliable} non fiable(s) : revérifier`;
   if (th.due) return `${th.due} à vérifier (eau glacée)`;

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.389.0] — 13/12/2026 — HACCP : registre de décongélation, vérification mensuelle des thermomètres, DDM sur les entamés
+## [0.399.0] — 13/12/2026 — HACCP : registre de décongélation, vérification mensuelle des thermomètres, DDM sur les entamés
 
 ### Ajouté (Jonas, 13/12/2026, lot F des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
 - Décongélation : nouveau type d'étiquette cuisine `decongelation` (étiqueteuse `/haccp/etiquettes?type=decongelation`, tuile « Décongélation » sur l'accueil HACCP et la tablette). Produit de la base, préparateur, imprimer : date limite = jour de mise en décongélation + J+n réglé par produit (`purchase_items.thawed_shelf_life_days`, carte « Produits décongelés » de Durées de conservation), plafonnée à la date d'origine ; mention « Décongélation au froid (0 à +4 °C). Ne jamais recongeler. » Étiquette de traçabilité `usage = decongelation` (rappel des dates de l'accueil). Registre `/haccp/decongelation` (recherche, réimpression, annulation avec motif).

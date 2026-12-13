@@ -1,6 +1,6 @@
 /**
  * Étiquettes cuisine (v0.170) : préparation maison (DLC + composition INCO depuis la fiche technique), produit entamé
- * (DLC secondaire, ou date après ouverture d'un produit à DDM), plat témoin et décongélation (v0.389, registre de
+ * (DLC secondaire, ou date après ouverture d'un produit à DDM), plat témoin et décongélation (v0.399, registre de
  * décongélation), avec n° de lot automatique et PDF au format du rouleau Brother.
  * Production et entame enregistrent aussi l'étiquette de traçabilité (rappel des DLC, recherche de lot) : rien à ressaisir.
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
@@ -113,7 +113,7 @@ export const printLabelSchema = z.object({
   day: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
   days: optDays(90),
   originalDlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'origine invalide"),
-  /** Nature de la date d'origine (v0.389) : DLC (par défaut) ou DDM. */
+  /** Nature de la date d'origine (v0.399) : DLC (par défaut) ou DDM. */
   originalDateKind: z.string().optional().nullable().transform((v) => (v === "ddm" ? "ddm" as const : v === "dlc" ? "dlc" as const : null))
     .refine((v) => v === null || v === "dlc" || v === "ddm", "Date d'origine : DLC ou DDM"),
   supplierLot: optText(60),
@@ -308,7 +308,7 @@ export async function shelfLifeSettings(ctx: AccessContext, dbx: DB = defaultDb)
 }
 
 const shelfLifeSchema = z.object({
-  /** recipe : après fabrication ; item : après ouverture ; thaw : après mise en décongélation (v0.389). */
+  /** recipe : après fabrication ; item : après ouverture ; thaw : après mise en décongélation (v0.399). */
   target: z.enum(["recipe", "item", "thaw"]),
   id: z.string().uuid("Identifiant invalide"),
   days: optDays(90),
