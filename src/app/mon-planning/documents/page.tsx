@@ -82,7 +82,7 @@ export default async function MyDocuments() {
       <Section title="Mes fiches de paie" empty="Aucune fiche de paie pour l'instant." files={payslips} label={(f) => f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title} />
       <Section title="Autres documents" empty="Aucun autre document." files={others} label={(f) => f.title || fileCategoryLabel(f.category)} />
       {postings.length > 0 && (
-        // v0.393 : affichage obligatoire, lisible aussi sur le téléphone du salarié.
+        // v0.394 : affichage obligatoire, lisible aussi sur le téléphone du salarié.
         <section className="mb-4 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs" data-my-postings>
           <h2 className="text-[15px] font-bold text-fg">Affichage du restaurant</h2>
           <ul className="divide-y divide-border">

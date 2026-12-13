@@ -23,7 +23,7 @@ const DOT: Record<PieceStatus, string> = { ok: "bg-[#1F6B3A]", alerte: "bg-[#D98
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /**
- * RH › Contrôle URSSAF (v0.393, lot RH D, demande de Jonas du 13/12/2026) : choisir l'organisme et la période, puis un bouton
+ * RH › Contrôle URSSAF (v0.394, lot RH D, demande de Jonas du 13/12/2026) : choisir l'organisme et la période, puis un bouton
  * pour le dossier complet (ZIP) et un pour le lien en lecture seule + QR code. Ce qui manque est listé, avec le lien pour corriger.
  */
 export default async function RhControlePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

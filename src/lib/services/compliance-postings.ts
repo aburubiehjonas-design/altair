@@ -58,7 +58,7 @@ const merged = (m: PostingModel, saved: Record<string, string> | null, pre: Reco
   Object.fromEntries(m.fields.map((f) => [f.key, saved?.[f.key]?.trim() ? saved[f.key]! : f.prefill ? pre[f.prefill] ?? "" : ""]));
 
 /**
- * v0.393 (RH › Affichage obligatoire) : `rh` = affiches destinées aux salariés seulement, avec les droits RH (team.view pour
+ * v0.394 (RH › Affichage obligatoire) : `rh` = affiches destinées aux salariés seulement, avec les droits RH (team.view pour
  * lire, team.manage pour écrire), le module Conformité étant masqué. Sans `rh`, droits du module Conformité.
  */
 export type PostingScope = { rh?: boolean };
@@ -179,7 +179,7 @@ export async function postingsPdf(ctx: AccessContext, establishmentId: string, o
 }
 
 /**
- * Affichage numérique pour les salariés (v0.393) : dans « Mon espace », le salarié lit les affiches de son restaurant
+ * Affichage numérique pour les salariés (v0.394) : dans « Mon espace », le salarié lit les affiches de son restaurant
  * destinées aux salariés, telles que préparées par la direction (champs vides : non montrés). Lecture seule (self.view),
  * limitée à l'établissement de sa fiche. Ne remplace pas l'affichage physique quand il est exigé (à valider).
  */

@@ -4,7 +4,7 @@ import { zipStream } from "@/lib/files/zip";
 import { RhInspectionError, rhInspectionDossier } from "@/lib/services/rh-inspection";
 import { requestIp } from "@/lib/web/request-ip";
 
-/** Dossier de contrôle URSSAF / inspection du travail en ZIP (?e=établissement&org=urssaf|inspection_travail&du=AAAA-MM&au=AAAA-MM), v0.393. */
+/** Dossier de contrôle URSSAF / inspection du travail en ZIP (?e=établissement&org=urssaf|inspection_travail&du=AAAA-MM&au=AAAA-MM), v0.394. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

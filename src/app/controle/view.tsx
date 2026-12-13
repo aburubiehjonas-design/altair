@@ -92,7 +92,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
   );
 }
 
-/** Dossier contrôle URSSAF / inspection du travail (v0.393) : personnel de la période et pièces, ZIP demandé en POST. */
+/** Dossier contrôle URSSAF / inspection du travail (v0.394) : personnel de la période et pièces, ZIP demandé en POST. */
 function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>; token: string }) {
   return (
     <div className="space-y-5" data-testid="rh-share-view">

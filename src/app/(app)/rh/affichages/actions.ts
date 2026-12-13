@@ -9,7 +9,7 @@ import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-/** RH › Affichage obligatoire (v0.393) : affiches destinées aux salariés, avec les droits RH. */
+/** RH › Affichage obligatoire (v0.394) : affiches destinées aux salariés, avec les droits RH. */
 export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("team.manage");
   const model = postingByCode(str(f, "code"));

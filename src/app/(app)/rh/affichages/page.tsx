@@ -15,7 +15,7 @@ const small = "inline-flex h-8 items-center rounded-[10px] border border-border 
 const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
 
 /**
- * RH › Affichage obligatoire (v0.393) : les affiches destinées aux salariés, préremplies depuis ALTAIR, à imprimer en un clic
+ * RH › Affichage obligatoire (v0.394) : les affiches destinées aux salariés, préremplies depuis ALTAIR, à imprimer en un clic
  * et lisibles par chaque salarié dans « Mon espace » (Documents). Modèles du module Conformité, à valider par un professionnel.
  */
 export default async function RhAffichagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

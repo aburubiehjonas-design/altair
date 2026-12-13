@@ -6,7 +6,7 @@ import { RhInspectionError, publicRhShareDossier } from "@/lib/services/rh-inspe
 
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 
-/** Dossier ZIP du lien contrôleur RH (v0.393), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
+/** Dossier ZIP du lien contrôleur RH (v0.394), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return text("Trop de tentatives : réessayez plus tard.", 429);

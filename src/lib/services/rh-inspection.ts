@@ -1,5 +1,5 @@
 /**
- * RH › Contrôle URSSAF (v0.393, lot RH D) : dossier de contrôle en un clic, liste de ce qui manque, lien temporaire en
+ * RH › Contrôle URSSAF (v0.394, lot RH D) : dossier de contrôle en un clic, liste de ce qui manque, lien temporaire en
  * lecture seule (et QR code) pour le contrôleur de l'URSSAF ou l'inspecteur du travail.
  *
  * Règles (CLAUDE.md) :

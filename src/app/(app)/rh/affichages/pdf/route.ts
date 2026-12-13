@@ -7,7 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (body: string, status: number) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-/** Affiches destinées aux salariés en PDF (v0.393) : ?e=<établissement>&format=A4|A3, et code=<affiche> (toutes sinon). */
+/** Affiches destinées aux salariés en PDF (v0.394) : ?e=<établissement>&format=A4|A3, et code=<affiche> (toutes sinon). */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return text("Non authentifié", 401);

@@ -1,4 +1,4 @@
-/** v0.393 : RH › Contrôle URSSAF, règles pures du dossier (liste ALTAIR à valider). */
+/** v0.394 : RH › Contrôle URSSAF, règles pures du dossier (liste ALTAIR à valider). */
 import { describe, expect, it } from "vitest";
 import { employeePieces, monthEnd, packGaps, packMonths, packSummary, permitRequired, registerGaps, type PackEmployeeInput } from "@/lib/team/inspection-pack";
 

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.393.0",
+    version: "0.394.0",
     date: "2026-12-13",
     title: "RH : dossier prêt pour un contrôle URSSAF",
     highlights: [

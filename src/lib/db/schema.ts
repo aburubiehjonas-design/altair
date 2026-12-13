@@ -5456,7 +5456,7 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
-  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période) ; v0.393 : « rh » (dossier contrôle URSSAF ou inspection du travail, sur des mois entiers). */
+  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période) ; v0.394 : « rh » (dossier contrôle URSSAF ou inspection du travail, sur des mois entiers). */
   scope: text("scope").notNull().default("conformite"),
   periodFrom: date("period_from"),
   periodTo: date("period_to"),

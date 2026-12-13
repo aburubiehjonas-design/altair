@@ -22,7 +22,7 @@ export async function shareInfoAction(token: string): Promise<ShareInfo | null> 
   try {
     // Accès contrôleur HACCP (v0.263) : synthèse HACCP seulement ; sinon dossier de l'organisme (module Conformité).
     const scope = await shareScopeOf(String(token));
-    // Dossier contrôle URSSAF / inspection du travail (v0.393).
+    // Dossier contrôle URSSAF / inspection du travail (v0.394).
     if (scope === "rh") {
       const r = await publicRhShareView(String(token), ip);
       return { kind: "rh", ...r, expiresAt: r.expiresAt.toISOString() };

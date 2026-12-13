@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.393.0] — 13/12/2026 — RH : dossier contrôle URSSAF / inspection du travail, affichage obligatoire (numéro de version provisoire)
+## [0.394.0] — 13/12/2026 — RH : dossier contrôle URSSAF / inspection du travail, affichage obligatoire
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur d'URSSAF et un contrôleur des salariés » ; lot RH D)
 - `src/lib/team/inspection-pack.ts` (règles pures, testées) : pièces par salarié (registre, DPAE, contrat signé, planning signé, feuille de présence, autorisation de travail hors UE/EEE/Suisse, visite d'information et de prévention), état prêt / à vérifier / manquant / réservé / sans objet, résumé en %, liste « À faire ». Liste ALTAIR et repères d'articles « à valider par un professionnel ».

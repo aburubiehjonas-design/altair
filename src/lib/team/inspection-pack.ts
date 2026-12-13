@@ -1,5 +1,5 @@
 /**
- * Dossier contrôle URSSAF / inspection du travail (v0.393, lot RH D, demande de Jonas du 13/12/2026 : « pense comme un
+ * Dossier contrôle URSSAF / inspection du travail (v0.394, lot RH D, demande de Jonas du 13/12/2026 : « pense comme un
  * contrôleur d'URSSAF et un contrôleur des salariés »). Règles pures, testées : pour chaque salarié présent sur la période,
  * la liste des pièces qu'un contrôleur demande le plus souvent et leur état dans ALTAIR.
  *
