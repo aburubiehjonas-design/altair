@@ -46,7 +46,7 @@ for (const app of apps.filter((a) => !wanted.length || wanted.includes(a.code)))
     console.log(`${app.bundleId} : enregistré (${name})`);
   }
   if (!withPush) continue;
-  const caps = await api("GET", `/v1/bundleIds/${id}/bundleIdCapabilities?limit=200`);
+  const caps = await api("GET", `/v1/bundleIds/${id}/bundleIdCapabilities`);
   if (caps.data.some((c) => c.attributes.capabilityType === "PUSH_NOTIFICATIONS")) { console.log(`${app.bundleId} : notifications déjà actives`); continue; }
   await api("POST", "/v1/bundleIdCapabilities", { data: { type: "bundleIdCapabilities", attributes: { capabilityType: "PUSH_NOTIFICATIONS" },
     relationships: { bundleId: { data: { type: "bundleIds", id } } } } });
