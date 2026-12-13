@@ -23,6 +23,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
   ] },
   { title: "Suivi et dossier", items: [
+    { href: "/haccp/visite-blanche", label: "Visite blanche", hint: "Votre niveau estimé, comme un inspecteur, et quoi reprendre en premier." },
     { href: "/haccp/suivi", label: "Suivi par jour", hint: "Ce qui a été fait ou manqué chaque jour." },
     { href: "/haccp/historique", label: "Journal complet", hint: "Toutes les saisies HACCP, avec export." },
     { href: "/haccp/dossier", label: "Dossier PDF", hint: "Le dossier à présenter lors d'un contrôle." },

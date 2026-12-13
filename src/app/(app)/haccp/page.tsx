@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, ShieldCheck, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -144,7 +144,10 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               </table>
             </div>
           </Card>
-          <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/haccp/visite-blanche${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ShieldCheck className="h-4 w-4" aria-hidden />Visite blanche : suis-je prêt pour un contrôle ?</Link>
+            <Link href={`/haccp/dossier${q}`} className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><FileDown className="h-4 w-4" aria-hidden />Dossier HACCP en PDF pour un contrôle</Link>
+          </div>
         </div>
       )}
     </>

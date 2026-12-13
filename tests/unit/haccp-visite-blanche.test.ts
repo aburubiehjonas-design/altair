@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { levelOf, visiteBlanche, type VisiteInput } from "@/lib/haccp/visite-blanche";
+import { completionOf } from "@/lib/services/haccp-visite-blanche";
+import type { DailyGrid } from "@/lib/services/haccp-daily";
+
+/** Un établissement exemplaire : tout est tenu, rien en retard. */
+const perfect = (): VisiteInput => ({
+  windowDays: 30,
+  equipment: 4,
+  temperatures: { done: 240, expected: 240, missedDays: 0 },
+  receptionsExpected: { done: 12, expected: 12, missedDays: 0 },
+  receptionsTotal: 40, receptionLastDays: 1,
+  cleaningTasks: 10, cleaning: { done: 300, expected: 300, missedDays: 0 },
+  checklistTemplates: 2, checklists: { done: 60, expected: 60, missedDays: 0 },
+  fryers: 1, oilLastDays: 2, traceLastDays: 0,
+  openedExpired: 0, coolingLate: 0, productTempsInProgress: 0,
+  correctiveOpen: 0, correctiveOldestDays: null,
+  pest: { contract: true, contractExpired: false, late: false, lastActivity: "aucune" },
+  lab: { contract: true, late: false, nonConform12m: 0 },
+});
+
+describe("visite blanche HACCP (v0.385)", () => {
+  it("un établissement qui tient tout est « Très satisfaisant », sans écart", () => {
+    const r = visiteBlanche(perfect(), "?e=x");
+    expect(r.level).toBe("tres_satisfaisant");
+    expect(r.gaps).toEqual([]);
+    expect(r.ok.length).toBe(r.checked);
+    expect(r.checked).toBeGreaterThanOrEqual(10);
+  });
+
+  it("le niveau suit l'écart le plus grave, les conseils ne comptent pas", () => {
+    expect(levelOf([])).toBe("tres_satisfaisant");
+    expect(levelOf([{ severity: "conseil" }])).toBe("tres_satisfaisant");
+    expect(levelOf([{ severity: "mineur" }, { severity: "conseil" }])).toBe("satisfaisant");
+    expect(levelOf([{ severity: "mineur" }, { severity: "majeur" }])).toBe("a_ameliorer");
+    expect(levelOf([{ severity: "majeur" }, { severity: "urgent" }])).toBe("a_corriger_urgence");
+  });
+
+  it("un produit à DLC dépassée en cuisine est urgent et renvoie vers la traçabilité de l'établissement", () => {
+    const r = visiteBlanche({ ...perfect(), openedExpired: 2 }, "?e=abc");
+    expect(r.level).toBe("a_corriger_urgence");
+    const g = r.gaps[0]!;
+    expect(g.id).toBe("tracabilite-dlc");
+    expect(g.severity).toBe("urgent");
+    expect(g.href).toBe("/haccp/tracabilite?e=abc");
+    expect(g.title).toMatch(/^2 produits entamés/);
+  });
+
+  it("sans frigo suivi : urgent, bouton vers les équipements", () => {
+    const r = visiteBlanche({ ...perfect(), equipment: 0 });
+    expect(r.gaps.find((g) => g.id === "froid-equipements")).toMatchObject({ severity: "urgent", href: "/haccp/equipements" });
+  });
+
+  it("relevés : moins de 80 % = important, de 80 à 95 % = à reprendre, 95 % et plus = en ordre", () => {
+    const at = (done: number) => visiteBlanche({ ...perfect(), temperatures: { done, expected: 100, missedDays: 3 } }).gaps.find((g) => g.id === "froid-releves");
+    expect(at(79)?.severity).toBe("majeur");
+    expect(at(80)?.severity).toBe("mineur");
+    expect(at(94)?.title).toMatch(/94 % fait sur 30 jours \(3 jours avec un oubli\)/);
+    expect(at(95)).toBeUndefined();
+  });
+
+  it("un relevé de trop ne compense pas un oubli (plafond à 100 %)", () => {
+    expect(visiteBlanche({ ...perfect(), temperatures: { done: 500, expected: 100, missedDays: 0 } }).level).toBe("tres_satisfaisant");
+  });
+
+  it("pas de plan de nettoyage ni de lutte contre les nuisibles : « À améliorer »", () => {
+    const r = visiteBlanche({ ...perfect(), cleaningTasks: 0, pest: { contract: false, contractExpired: false, late: false, lastActivity: null } });
+    expect(r.level).toBe("a_ameliorer");
+    expect(r.gaps.map((g) => g.id)).toEqual(expect.arrayContaining(["nettoyage-plan", "nuisibles-contrat"]));
+  });
+
+  it("forte activité de nuisibles au dernier passage : urgent", () => {
+    const r = visiteBlanche({ ...perfect(), pest: { contract: true, contractExpired: false, late: false, lastActivity: "forte" } });
+    expect(r.level).toBe("a_corriger_urgence");
+  });
+
+  it("actions correctives : récentes = à reprendre, plus de 2 jours = important", () => {
+    expect(visiteBlanche({ ...perfect(), correctiveOpen: 1, correctiveOldestDays: 0 }).level).toBe("satisfaisant");
+    expect(visiteBlanche({ ...perfect(), correctiveOpen: 3, correctiveOldestDays: 5 }).level).toBe("a_ameliorer");
+  });
+
+  it("huiles : jugées seulement s'il y a une friteuse", () => {
+    expect(visiteBlanche({ ...perfect(), fryers: 0, oilLastDays: null }).gaps).toEqual([]);
+    expect(visiteBlanche({ ...perfect(), oilLastDays: null }).gaps[0]).toMatchObject({ id: "cuisson-huiles", severity: "majeur" });
+    expect(visiteBlanche({ ...perfect(), oilLastDays: 10 }).gaps[0]).toMatchObject({ id: "cuisson-huiles", severity: "mineur" });
+  });
+
+  it("sans livraison commandée, la réception est jugée sur le dernier contrôle", () => {
+    const base = { ...perfect(), receptionsExpected: null };
+    expect(visiteBlanche({ ...base, receptionsTotal: 0, receptionLastDays: null }).gaps[0]).toMatchObject({ id: "reception-controles", severity: "majeur", title: "Aucun contrôle à réception enregistré" });
+    expect(visiteBlanche({ ...base, receptionLastDays: 3 }).gaps).toEqual([]);
+  });
+
+  it("pas de laboratoire : un simple conseil, sans effet sur le niveau", () => {
+    const r = visiteBlanche({ ...perfect(), lab: { contract: false, late: false, nonConform12m: 0 } });
+    expect(r.level).toBe("tres_satisfaisant");
+    expect(r.gaps).toEqual([expect.objectContaining({ id: "autocontroles-labo", severity: "conseil" })]);
+  });
+
+  it("les écarts sont triés du plus grave au conseil", () => {
+    const r = visiteBlanche({ ...perfect(), openedExpired: 1, cleaningTasks: 0, oilLastDays: 10, lab: { contract: false, late: false, nonConform12m: 0 } });
+    expect(r.gaps.map((g) => g.severity)).toEqual(["urgent", "majeur", "mineur", "conseil"]);
+  });
+});
+
+describe("completionOf", () => {
+  const grid: DailyGrid = {
+    days: [{ day: "2026-12-01", open: true, today: false }, { day: "2026-12-02", open: false, today: false }, { day: "2026-12-03", open: true, today: false }],
+    rows: [
+      { module: "temperatures", label: "", href: "", cells: [{ done: 4, expected: 4 }, { done: 0, expected: 4 }, { done: 1, expected: 4 }] },
+      { module: "receptions", label: "", href: "", cells: [{ done: 2, expected: null }, { done: 0, expected: null }, { done: 0, expected: null }] },
+    ],
+  };
+  it("compte les jours ouverts seulement, plafonne au prévu et compte les jours avec un oubli", () => {
+    expect(completionOf(grid, "temperatures")).toEqual({ done: 5, expected: 8, missedDays: 1 });
+  });
+  it("renvoie null quand aucun jour n'avait d'objectif", () => {
+    expect(completionOf(grid, "receptions")).toBeNull();
+  });
+});
