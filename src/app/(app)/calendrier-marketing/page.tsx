@@ -18,7 +18,7 @@ const small = "inline-flex h-9 items-center rounded-lg border border-border px-3
 const smallBtn = `${small} bg-surface`;
 
 /**
- * Calendrier marketing (v0.383) : un événement daté prépare tout seul l'affiche, l'image Instagram et sa légende,
+ * Calendrier marketing (v0.384) : un événement daté prépare tout seul l'affiche, l'image Instagram et sa légende,
  * l'actualité Google, et la carte prévue. Le moins d'étapes possible : un type, une date, « Ajouter ».
  */
 export default async function CalendrierMarketingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

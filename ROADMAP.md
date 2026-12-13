@@ -1,6 +1,7 @@
 # Feuille de route
 
-**13/12/2026 (v0.383)** : Marketing › Calendrier, un événement prépare seul l'affiche, l'image Instagram avec sa légende, l'actualité Google et la carte prévue ; moments de l'année automatiques.
+**13/12/2026 (v0.384)** : Marketing › Calendrier, un événement prépare seul l'affiche, l'image Instagram avec sa légende, l'actualité Google et la carte prévue ; moments de l'année automatiques.
+**13/12/2026 (v0.383)** : HACCP, page Allergènes pour l'équipe (tablette comprise), plats non renseignés signalés, rubrique allergènes dans le dossier PDF.
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
 **12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.

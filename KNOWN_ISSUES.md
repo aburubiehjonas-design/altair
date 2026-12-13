@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-383E | Faible | Allergènes HACCP v0.383 : la page et la rubrique du dossier montrent la carte de toute la société (les fiches techniques ne sont pas rattachées à un établissement) et seulement les plats avec un prix de vente ; une préparation vendue sans prix n'y figure pas. | Donner un prix de vente aux plats servis ; archiver les fiches qui ne sont plus à la carte. |
 | K-435 | Faible | Ma carte en ligne v0.379 : la carte en ligne montre la carte telle qu'imprimée (images des pages, lisibles en zoomant), pas une liste de plats en texte ; un plat épuisé n'est barré que sur la carte en ligne. Le contrôle des mentions est une aide par mots-clés (une origine écrite en abrégé ou un menu nommé autrement peuvent échapper) : le restaurateur reste responsable de ses mentions. | Zoom du téléphone ; vérifier l'onglet Mentions après chaque grosse modification. |
 | K-434 | Faible | Affichage v0.378 : le QR code « Avis Google » et « Allergènes » reprend l'adresse connue au moment où on le choisit (enregistrée sur l'affiche) ; si le lien d'avis ou l'adresse de la page allergènes change (« nouvelle adresse »), les affiches déjà faites gardent l'ancien lien. Le QR Wi-Fi est en WPA (ou ouvert sans mot de passe) ; un réseau WEP ou caché n'est pas prévu. Aucune page publique « Ma carte » n'existe encore pour un QR « carte » : utiliser « Autre lien ». | Rechoisir la cible du QR code sur l'affiche, puis retélécharger le PDF ; toujours scanner le QR avant d'imprimer. |
 | K-433 | Faible | Pages alternatives v0.377 : prix et fonctions des concurrents relevés le 12/12/2026, en partie via des comparateurs tiers (Combo : LEPTIDIGITAL ; Yokitup : Hackceleration ; BackResto : Digital Restaurateur). Les éditeurs changent souvent leurs offres. « BlackResto » cité par le porteur a été lu comme BackResto (aucun logiciel « BlackResto » trouvé). | Revérifier chaque trimestre (`ALT_CHECKED` dans `src/lib/site/alternatives.ts`) ; corriger tout de suite si un éditeur le demande. |
@@ -479,7 +480,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Déconnexion des applications (v0.364)
 - K-428 : « Déconnexion » sur une tablette ou un téléphone appairé efface son jeton : l'appareil reste dans Tablettes et téléphones comme « non appairé » et il faut un nouveau code ou QR code d'un responsable pour le reconnecter (confirmation affichée avant). N'importe qui ayant l'appareil en main peut le déconnecter, comme il peut l'utiliser ; il ne peut rien ouvrir d'autre. Les marges d'encoche (`env(safe-area-inset-*)`) ne se vérifient que sur un vrai iPhone : le navigateur de test n'a pas d'encoche.
 
-## Calendrier marketing (v0.383)
+## Calendrier marketing (v0.384)
 - K-436 : Instagram et Facebook ne sont pas publiés par ALTAIR (application Meta pas encore validée) : l'image se télécharge depuis l'affiche (bouton PNG) et la légende se copie. L'actualité Google n'a pas d'image (l'affiche est dessinée par le navigateur, pas par le serveur) : en ajouter une depuis l'actualité si besoin. La carte prévue pendant l'événement n'est appliquée que par les cartes de l'année (`scheduledMenuCard`) : seule, elle reste une indication.
 
 ## Actualités Google : textes plus riches (v0.374)

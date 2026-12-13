@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.383.0] — 13/12/2026 — Marketing : calendrier marketing automatique
+## [0.384.0] — 13/12/2026 — Marketing : calendrier marketing automatique
 
 ### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
 - Page `/calendrier-marketing` (Marketing › Calendrier, module `calendrier-marketing` dans le pack Marketing) : un type, une date, « Ajouter » ; options repliées (heure, fin, titre, jours de préparation, carte, canaux). Moments de l'année à venir avec un bouton « Ajouter » chacun, interrupteur « Automatique ».
@@ -9,6 +9,17 @@
 - Migration `0201_calendrier_marketing` (numéro provisoire) : tables `marketing_events` et `marketing_calendar_settings`, isolation RLS.
 - Instagram et Facebook : image à télécharger et légende à copier ; rien n'est publié ni simulé tant que l'accès Meta n'est pas accordé (K-436).
 - Tests : `tests/unit/marketing-calendar.test.ts`, `tests/integration/marketing-calendar.test.ts`.
+
+## [0.383.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
+
+### Ajouté (Jonas, 13/12/2026, lot E des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/allergenes` (droit `haccp.view`, donc ouverte au salarié et à la tablette HACCP sans accès aux fiches techniques) : 14 grandes touches « Le client ne mange pas », recherche de plat, bouton « Nouveau client » ; chaque plat affiche Convient / Traces possibles / Ne pas servir / Ne pas garantir avec la phrase à dire. Liens depuis l'accueil HACCP, l'accueil tablette et « Registres et réglages ».
+- `haccpAllergens(ctx)` (`services/allergen-matrix.ts`) : même calcul que la matrice des fiches techniques, sous le droit HACCP. Logique de réponse pure dans `src/lib/haccp/allergens.ts`.
+- Dossier HACCP PDF : rubrique « Allergènes de la carte » (`allergenDossierBlocks`), plats à compléter en tête ; `haccpDossier` renvoie `allergens: { dishes, toComplete }`.
+
+### Corrigé
+- Une fiche technique vendue sans aucun ingrédient apparaissait « sans allergène » (matrice, page publique) : elle est désormais « à vérifier » (« fiche technique sans ingrédient »).
+- Tests : `tests/unit/haccp-allergens.test.ts`, `tests/integration/allergen-matrix.test.ts` complété. Pas de migration.
 
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 

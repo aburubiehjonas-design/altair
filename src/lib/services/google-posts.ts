@@ -811,7 +811,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
 }
 
 /**
- * Actualité d'un événement du calendrier marketing (v0.383) : type « Événement » avec ses dates, texte par modèle.
+ * Actualité d'un événement du calendrier marketing (v0.384) : type « Événement » avec ses dates, texte par modèle.
  * À valider comme les autres brouillons, ou planifiée directement si la publication automatique est active.
  * Jamais deux fois pour le même événement (clé `calendrier:<id>`). Retourne null si elle existe déjà.
  */

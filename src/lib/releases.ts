@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.383.0",
+    version: "0.384.0",
     date: "2026-12-13",
     title: "Marketing : le calendrier qui prépare tout seul",
     highlights: [
@@ -25,6 +25,16 @@ export const RELEASES = [
       { text: "Quelques jours avant, ALTAIR prépare l'affiche à imprimer, l'image Instagram avec sa légende prête à copier et l'actualité Google de l'événement.", href: "/calendrier-marketing" },
       { text: "Bouton « Automatique » : les moments de l'année (Noël, Saint-Valentin, fête des mères…) s'ajoutent tout seuls.", href: "/calendrier-marketing" },
       { text: "Une carte peut être choisie pour la durée de l'événement." },
+    ],
+  },
+  {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
     ],
   },
   {
