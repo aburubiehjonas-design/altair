@@ -532,3 +532,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Un poste de nettoyage hebdomadaire ou mensuel n'a pas d'heure limite propre au jour : il s'affiche « dès que possible » tant qu'il est dû.
 - K-471 (v0.406) : la page Planning reste la plus lourde (environ 200 cartes de shift pour 20 salariés, ~0,15 s de calcul) ; au-delà d'un rush ×4 sur 18 restaurants, même 2 copies saturent. Les photos d'étiquettes HACCP sont gardées 6 mois (v0.410) : ~5 Go au plus pour 18 restaurants à 12 photos par jour. Les anciennes photos d'avant la v0.249 recopiées dans `trace_labels.photo` ne sont pas effacées (peu nombreuses, ligne protégée en « annulation seule »).
 - K-472 (v0.416) : l'export complet est produit en flux ; un très gros compte (beaucoup de photos) peut prendre plusieurs minutes, et un réseau coupé oblige à recommencer. Les tables sans `organization_id` (catalogues communs de la plateforme, photothèque) ne sont pas exportées. L'extension d'un fichier Office est « zip » (docx, xlsx) : à renommer si besoin.
+
+## Conditionnement des offres (v0.417)
+- Le conditionnement saisi sur une offre (`order_pack_size`) n'est pas encore repris de la base Achats commune ni lu automatiquement à l'import de mercuriale : le nom (« 50clx20 ») sert seulement de suggestion sur la fiche produit.
+- Un ancien libellé d'import sur une offre d'une unité (« Bouteille 1L ») force toujours un colis de 1 tant qu'aucun conditionnement n'est saisi sur l'offre (règle v0.225 gardée).

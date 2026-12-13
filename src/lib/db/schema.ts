@@ -5572,6 +5572,11 @@ export const supplierOffers = pgTable("supplier_offers", {
   hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   /** Nom du conditionnement de CE fournisseur (« Colis x40pcs », « Caisse ») quand l'offre est au colis (v0.225) ; contenu = content_quantity. */
   packLabel: text("pack_label"),
+  /**
+   * Unités de stock commandées ensemble chez ce fournisseur (colis x20, x6…), saisies sur la fiche produit (v0.417). Le prix reste
+   * celui de l'offre (prix_ht pour content_quantity) : prix du colis = prix unitaire × ce nombre, jamais multiplié deux fois.
+   */
+  orderPackSize: numeric("order_pack_size", { precision: 19, scale: 4 }),
   /** Prix venu de la base Achats commune (v0.227) : suit ses mises à jour tant que le restaurant ne l'a pas changé (prix négocié). */
   platformOfferId: uuid("platform_offer_id").references(() => platformCatalogOffers.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -5584,6 +5589,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   index("supplier_offers_supplier_idx").on(t.organizationId, t.supplierId),
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+  check("supplier_offers_order_pack_ck", sql`${t.orderPackSize} IS NULL OR ${t.orderPackSize} > 0`),
   check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
   check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
 ]);

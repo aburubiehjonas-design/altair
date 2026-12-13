@@ -114,6 +114,8 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
   try {
     const input: Record<string, string> = Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")]));
     if (f.has("packLabel")) input.packLabel = String(f.get("packLabel") ?? "");
+    // Fiche produit (v0.417) : prix à l'unité ou au colis, et unités par colis.
+    if (f.has("priceMode")) { input.priceMode = String(f.get("priceMode")); input.packCount = String(f.get("packCount") ?? ""); }
     await saveOffer(s.ctx, input as never);
   } catch (e) { return formError(e, "offres fournisseurs"); }
   revalidatePath("/achats", "layout");

@@ -32,6 +32,14 @@ export const offerSchema = z.object({
   priceDate: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
   /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z.string().trim().max(60).optional().nullable().transform((v) => (v === undefined ? undefined : v || null)),
+  /**
+   * Prix indiqué (v0.417, demande du porteur) : « unite » = pour 1 unité de stock, « colis » = pour le colis entier, « autre » = pour
+   * le contenu saisi. Absent = contenu tel que saisi et conditionnement inchangé (imports, anciens formulaires).
+   */
+  priceMode: z.enum(["unite", "colis", "autre"]).optional(),
+  /** Unités de stock par colis commandé (x20, x6…) ; vide = commandé à l'unité. */
+  packCount: z.string().optional().nullable().transform((v) => (v ?? "").trim().replace(",", ".") || null)
+    .refine((v) => v === null || (/^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Unités par colis : un nombre supérieur à 0 (ex. 20)"),
 });
 export type OfferInput = z.input<typeof offerSchema>;
 
@@ -179,28 +187,53 @@ export async function offerPricesForSuppliers(ctx: AccessContext, supplierIds: s
       const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
       if (!chosen) continue;
       const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
-      // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
-      const q = new D(chosen.contentQuantity);
-      const content = chosen.contentUnit === item.unit && (chosen.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
+      const content = offerPackSize(chosen, item.unit);
       out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length,
-        packSize: content, packLabel: content ? chosen.packLabel : null });
+        packSize: content, packLabel: content ? chosen.packLabel ?? (chosen.orderPackSize ? "Colis" : null) : null });
     }
   }
   return result;
+}
+
+/**
+ * Ce que couvre le prix saisi (v0.417) : à l'unité, le prix vaut pour 1 unité de stock ; au colis, pour le colis entier (contenu =
+ * unités par colis). Dans les deux cas le colis est retenu : le panier calcule prix unitaire × colis, sans jamais multiplier deux fois.
+ */
+export function offerContent(data: { priceMode?: "unite" | "colis" | "autre"; packCount?: string | null; contentQuantity: string; contentUnit: string }, itemUnit: string):
+  { contentQuantity: string; contentUnit: string; orderPackSize: string | null | undefined } {
+  const pack = data.packCount ? new D(data.packCount).toFixed(4) : null;
+  if (!data.priceMode) return { contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, orderPackSize: undefined };
+  if (!(PURCHASE_UNITS as readonly string[]).includes(itemUnit) && data.priceMode !== "autre") throw new SupplierOfferError(`Unité du produit « ${itemUnit} » inconnue : choisissez « pour une autre quantité ».`);
+  if (data.priceMode === "unite") return { contentQuantity: "1.0000", contentUnit: itemUnit, orderPackSize: pack };
+  if (data.priceMode === "colis") {
+    if (!pack) throw new SupplierOfferError("Prix au colis : indiquez le nombre d'unités par colis (ex. 20).");
+    return { contentQuantity: pack, contentUnit: itemUnit, orderPackSize: pack };
+  }
+  return { contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, orderPackSize: pack };
+}
+
+/** Colis d'une offre en unités de stock : le conditionnement saisi (v0.417), sinon le colis venu de l'import (v0.225). */
+export function offerPackSize(o: Pick<OfferRow, "contentQuantity" | "contentUnit" | "packLabel" | "orderPackSize">, itemUnit: string): string | null {
+  if (o.orderPackSize && new D(o.orderPackSize).gt(0)) return new D(o.orderPackSize).toFixed(4);
+  // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
+  const q = new D(o.contentQuantity);
+  return o.contentUnit === itemUnit && (o.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
 export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const data = offerSchema.parse(input);
-  const [item] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  const [item] = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new SupplierOfferError("Produit introuvable.");
   const [sup] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.");
+  const content = offerContent(data, item.unit);
   const values = {
     itemId: data.itemId, supplierId: data.supplierId, supplierRef: data.supplierRef, label: data.label, priceHt: new D(data.priceHt).toFixed(6),
-    contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, priceDate: data.priceDate ?? today(),
+    contentQuantity: content.contentQuantity, contentUnit: content.contentUnit, priceDate: data.priceDate ?? today(),
     ...(data.packLabel !== undefined ? { packLabel: data.packLabel } : {}),
+    ...(content.orderPackSize !== undefined ? { orderPackSize: content.orderPackSize } : {}),
   };
   try {
     return await dbx.transaction(async (tx) => {

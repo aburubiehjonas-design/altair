@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.417.0",
+    date: "2026-12-13",
+    title: "Achats : le prix du colis dans le panier",
+    highlights: [
+      { text: "Fiche produit › Offres fournisseurs : choisissez si le prix est à l'unité ou au colis, et indiquez le conditionnement (x20, x6…). ALTAIR le propose quand il est écrit dans le nom (« 50clx20 »)." },
+      { text: "Le panier, le bon de commande, les totaux et le franco prennent le prix du colis (prix à l'unité × conditionnement), jamais multiplié deux fois si le prix est déjà au colis." },
+      { text: "Une nouvelle mercuriale à l'unité garde le conditionnement que vous avez saisi." },
+    ],
+  },
+  {
     version: "0.416.0",
     date: "2026-12-13",
     title: "Mes données : tout télécharger, fermer son compte",
