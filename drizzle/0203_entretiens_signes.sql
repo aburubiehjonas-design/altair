@@ -10,4 +10,4 @@ ALTER TABLE "employee_reviews" ADD COLUMN "reviewer_signed_at" timestamp with ti
 ALTER TABLE "employee_reviews" ADD COLUMN "reviewer_signed_by" uuid;--> statement-breakpoint
 ALTER TABLE "employee_reviews" ADD CONSTRAINT "employee_reviews_reviewer_signed_by_users_id_fk" FOREIGN KEY ("reviewer_signed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "employee_reviews" ADD CONSTRAINT "employee_reviews_signatures_ck" CHECK (("employee_reviews"."employee_signature" IS NULL) = ("employee_reviews"."employee_signed_at" IS NULL) AND ("employee_reviews"."reviewer_signature" IS NULL) = ("employee_reviews"."reviewer_signed_at" IS NULL)
-    AND coalesce(octet_length("employee_reviews"."employee_signature"), 0) <= 102400 AND coalesce(octet_length("employee_reviews"."reviewer_signature"), 0) <= 102400);--> statement-breakpoint
+    AND coalesce(octet_length("employee_reviews"."employee_signature"), 0) <= 102400 AND coalesce(octet_length("employee_reviews"."reviewer_signature"), 0) <= 102400);

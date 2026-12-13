@@ -2050,6 +2050,28 @@ export const employeeTrainings = pgTable("employee_trainings", {
 
 /** Cases de la fiche d'entretien (v0.389). */
 export type ReviewChecks = { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
+/**
+ * Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la
+ * signature (preuve), une ligne par signature (jamais modifiée). La dernière signature de la version en cours fait foi.
+ */
+export const hygieneRuleSignatures = pgTable("hygiene_rule_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  rulesVersion: text("rules_version").notNull(),
+  rulesText: text("rules_text").notNull(),
+  signaturePng: bytea("signature_png").notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Compte ou tablette qui a recueilli la signature. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => [
+  index("hygiene_rule_signatures_emp_idx").on(t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_org_idx").on(t.organizationId),
+  index("hygiene_rule_signatures_est_idx").on(t.establishmentId),
+]);
 
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
 export const employeeReviews = pgTable("employee_reviews", {
@@ -6926,3 +6948,15 @@ export const productPhotos = pgTable("product_photos", {
   /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
+
+/**
+ * Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer
+ * qu'une fois. Les destinataires sont les membres qui l'ont demandé (centre de notifications, sujet « resume_achats »).
+ */
+export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  weekFrom: date("week_from", { mode: "string" }).notNull(),
+  recipients: integer("recipients").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
