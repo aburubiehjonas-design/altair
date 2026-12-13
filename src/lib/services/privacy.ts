@@ -168,6 +168,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<string, { included: true; file: stri
   planning_signatures: { included: true, file: "signatures_planning.csv (semaines et mois signés, IP, appareil ; le tracé de signature reste chez l'employeur)" },
   employee_signatures: { included: true, file: "signatures_planning.csv (date d'enregistrement de la signature gardée ; le tracé reste chez l'employeur)" },
   planning_signature_requests: { included: true, file: "signatures_planning_envois.csv" },
+  hygiene_rule_signatures: { included: true, file: "regles_hygiene_signees.csv (version, texte signé, date, IP, appareil ; le tracé reste chez l'employeur)" },
   register_entries: { included: true, file: "registres.csv (EPI remis et autres lignes de registre au nom du salarié)" },
   clock_pins: { included: true, file: "code_pin.json (existence et date seulement, jamais l'empreinte du code)" },
   employee_files: { included: true, file: "fichiers/ et fichiers.csv" },
@@ -298,6 +299,9 @@ export async function exportEmployeeData(ctx: AccessContext, employeeId: string,
   const PR = schema.planningSignatureRequests;
   const sent = await dbx.select().from(PR).where(mine(PR)).orderBy(asc(PR.periodStart));
   entries.push(csvEntry("signatures_planning_envois.csv", ["Période", "Du", "Au", "Premier envoi", "Dernier envoi", "Envois"], sent.map((x) => [x.period, x.periodStart, x.periodEnd, iso(x.firstSentAt), iso(x.sentAt), x.sends])));
+  const HR = schema.hygieneRuleSignatures;
+  const hyg = await dbx.select({ v: HR.rulesVersion, text: HR.rulesText, at: HR.signedAt, ip: HR.ip, ua: HR.userAgent }).from(HR).where(mine(HR)).orderBy(asc(HR.signedAt));
+  entries.push(csvEntry("regles_hygiene_signees.csv", ["Version", "Texte signé", "Signé le", "Adresse IP", "Appareil"], hyg.map((x) => [x.v, x.text, iso(x.at), x.ip, x.ua])));
 
   const RE = schema.registerEntries;
   const regs = await dbx.select().from(RE).where(mine(RE)).orderBy(asc(RE.performedOn));
