@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.396.0",
+    date: "2026-12-13",
+    title: "Inventaire par zone et ratio matière",
+    highlights: [
+      { text: "Inventaire zone par zone : chambre froide, congélateur, réserve, bar, cave. Une pastille par zone avec ce qui reste à compter ; un produit sans zone se range en un geste.", href: "/stocks/inventaires" },
+      { text: "Plusieurs personnes peuvent compter en même temps, chacune sa zone, sans effacer le comptage des autres." },
+      { text: "Nouvelle page « Ratio matière » : valeur du stock par zone, ce que la cuisine et le bar ont consommé, ce que les fiches prévoyaient, et le ratio sur le chiffre d'affaires. Tant que la caisse n'est pas branchée, le chiffre d'affaires reste « Donnée manquante ».", href: "/stocks/ratio-matiere" },
+      { text: "Les restaurants retrouvent les pertes (Déclarations) et l'écart théorique / réel.", href: "/stocks/pertes" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

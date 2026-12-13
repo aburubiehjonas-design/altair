@@ -104,7 +104,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
       </section>
       <div className="grid gap-6">
         <Card>
-          <CardTitle hint="Entre deux inventaires validés du même établissement">Consommation réelle</CardTitle>
+          <CardTitle action={<Link href={`/stocks/ratio-matiere${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`} className="text-sm font-medium text-accent hover:underline" data-ratio-link>Ratio matière →</Link>}>Consommation réelle</CardTitle>
           {validated.length < 2 ? (
             <EmptyState title="Deux inventaires validés sont nécessaires">Comptez votre stock aujourd&apos;hui, puis à nouveau en fin de période : ALTAIR calcule ce que vous avez réellement consommé.</EmptyState>
           ) : (

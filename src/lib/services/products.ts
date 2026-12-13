@@ -184,6 +184,24 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
 }
 
 /**
+ * Range un produit dans une zone de stockage (v0.396) depuis l'écran d'inventaire : chambre froide, réserve, bar, cave…
+ * Vide = sans zone. La zone sert à compter zone par zone et à lire la valeur du stock par zone.
+ */
+export async function setProductZone(ctx: AccessContext, id: string, zone: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.");
+  const value = zone.trim().replace(/\s+/g, " ").slice(0, 60) || null;
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select({ storageZone: schema.purchaseItems.storageZone }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    if (!before) throw new ProductError("Produit introuvable.");
+    if ((before.storageZone ?? null) === value) return value;
+    await tx.update(schema.purchaseItems).set({ storageZone: value, updatedAt: new Date() }).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: { storageZone: value } });
+    return value;
+  });
+}
+
+/**
  * Enregistre la contenance d'une unité achetée au compte (1 bouteille = 75 cl), depuis la fiche technique (v0.327).
  * Vide = retirée (la contenance lue dans le nom reprend alors le relais).
  */

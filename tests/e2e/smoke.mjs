@@ -3025,8 +3025,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
   await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.337).
-  for (const path of ["/stocks", "/stocks/pertes"]) {
+  // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.396).
+  for (const path of ["/stocks", "/stocks/seuils"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
@@ -3037,7 +3037,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/achats/catalogue");
   const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
   await restoNav.getByRole("link", { name: "Demandes d'avoir" }).waitFor();
-  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
+  await restoNav.getByRole("link", { name: "Ratio matière" }).waitFor();
+  for (const label of ["Produits et stock", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
   await p.goto(BASE + "/");

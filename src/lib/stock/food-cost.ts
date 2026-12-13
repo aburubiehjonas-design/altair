@@ -1,0 +1,136 @@
+/**
+ * Ratio matière (v0.396, lot 4 Achats) : ce que la cuisine et le bar ont réellement consommé, rapporté au chiffre
+ * d'affaires HT de la même période, comparé à ce que les ventes × fiches techniques auraient dû consommer.
+ *
+ * - Consommation matière = alimentaire (solide alimentaire) + boissons (liquide). Le non alimentaire (entretien, emballages)
+ *   n'entre pas dans le ratio matière : c'est une charge d'exploitation, montrée à part.
+ * - Ratio réel = consommation matière réelle ÷ CA HT × 100 ; ratio théorique = consommation théorique ÷ CA HT × 100.
+ * - CA absent (aucune vente de caisse sur la période) : ratios « Donnée manquante », jamais 0 ni une valeur inventée.
+ * Estimation de gestion : Pennylane reste la comptabilité officielle, Cashpad la caisse officielle.
+ */
+import { D, Money, type DataStatus, type Figure, type Period, type Reliability } from "@/lib/finance";
+import { inventoryGroupOf, type InventoryGroup } from "./inventory-groups";
+
+export const MATIERE_GROUPS: readonly InventoryGroup[] = ["solide_alimentaire", "liquide"];
+
+export interface FoodCostRow {
+  category: string;
+  covered: boolean;
+  values: { opening: Money | null; purchased: Money | null; closing: Money | null; actual: Money | null; lost: Money | null; theoretical: Money | null; unexplained: Money | null };
+}
+
+export interface FoodCostSales {
+  /** CA HT de la période ; null = aucune vente connue. */
+  amountHt: Money | null;
+  /** Jours avec au moins une vente, sur `periodDays`. */
+  daysWithSales: number;
+  sources: string[];
+  lastSyncAt: string | null;
+}
+
+type Sum = { value: Money | null; unvalued: number; n: number };
+const sumOf = (xs: (Money | null)[]): Sum => {
+  const valued = xs.filter((x): x is Money => x !== null);
+  return { value: valued.length ? Money.sum(valued).round() : null, unvalued: xs.length - valued.length, n: xs.length };
+};
+
+export interface GroupLine {
+  group: InventoryGroup;
+  opening: Sum; purchased: Sum; closing: Sum; actual: Sum; lost: Sum;
+  /** Produits couverts par une fiche seulement. */
+  theoretical: Sum; unexplained: Sum;
+}
+
+/** Totaux par groupe d'inventaire (liquide, solide alimentaire, non alimentaire), valorisés au coût unitaire de l'inventaire final. */
+export function foodCostByGroup(rows: readonly FoodCostRow[]): GroupLine[] {
+  const groups: InventoryGroup[] = ["solide_alimentaire", "liquide", "solide_non_alimentaire"];
+  return groups.map((group) => {
+    const rs = rows.filter((r) => inventoryGroupOf(r.category) === group);
+    const cov = rs.filter((r) => r.covered);
+    return {
+      group,
+      opening: sumOf(rs.map((r) => r.values.opening)), purchased: sumOf(rs.map((r) => r.values.purchased)), closing: sumOf(rs.map((r) => r.values.closing)),
+      actual: sumOf(rs.map((r) => r.values.actual)), lost: sumOf(rs.map((r) => r.values.lost)),
+      theoretical: sumOf(cov.map((r) => r.values.theoretical)), unexplained: sumOf(cov.map((r) => r.values.unexplained)),
+    };
+  });
+}
+
+/** Pourcentage arrondi à 0,1 point (demi au-dessus) ; null si une donnée manque ou si le CA n'est pas strictement positif. */
+export function ratioPct(part: Money | null, revenue: Money | null): D | null {
+  if (part === null || revenue === null || !revenue.amount.gt(0)) return null;
+  return part.amount.div(revenue.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
+}
+
+const fig = (key: string, label: string, value: string | null, unit: Figure["unit"], period: Period, formula: string, sources: string[], reliability: Reliability, isDemo: boolean, warnings: string[], status: DataStatus = "estimated", lastSyncAt: string | null = null): Figure => ({
+  key, label, value, unit, status: value === null ? "missing" : status, reliability: value === null ? "none" : reliability,
+  formula, sources, period, lastSyncAt, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings, isDemo,
+});
+
+const RANK: Reliability[] = ["high", "medium", "low", "none"];
+const weakest = (xs: Reliability[]) => xs.reduce<Reliability>((w, r) => (RANK.indexOf(r) > RANK.indexOf(w) ? r : w), "high");
+
+/**
+ * Figures du ratio matière. `sales` = null quand l'utilisateur n'a pas le droit de voir les ventes (le chiffre d'affaires
+ * n'est alors ni lu ni affiché). `theoreticalMissing` = aucune vente associée à une fiche (théorique non mesurable).
+ */
+export function foodCostFigures(input: {
+  rows: readonly FoodCostRow[];
+  sales: FoodCostSales | null;
+  period: Period; periodDays: number;
+  stockReliability: Reliability;
+  theoreticalMissing: boolean;
+  isDemo: boolean;
+}) {
+  const { period, periodDays, isDemo } = input;
+  const groups = foodCostByGroup(input.rows);
+  const matiere = groups.filter((g) => MATIERE_GROUPS.includes(g.group));
+  const merge = (pick: (g: GroupLine) => Sum): Sum => {
+    const xs = matiere.map(pick);
+    const valued = xs.map((s) => s.value).filter((x): x is Money => x !== null);
+    return { value: valued.length ? Money.sum(valued) : null, unvalued: xs.reduce((n, s) => n + s.unvalued, 0), n: xs.reduce((n, s) => n + s.n, 0) };
+  };
+  const actual = merge((g) => g.actual), theoretical = merge((g) => g.theoretical), lost = merge((g) => g.lost);
+  const food = groups.find((g) => g.group === "solide_alimentaire")!, drinks = groups.find((g) => g.group === "liquide")!;
+  const stockSources = ["Inventaires validés (début et fin de période)", "Réceptions et factures d'achat", "Pertes déclarées"];
+  const unvaluedWarn = (s: Sum) => (s.unvalued ? [`${s.unvalued} produit(s) sans coût connu exclu(s) du total.`] : []);
+
+  const salesWarnings: string[] = [];
+  let salesReliability: Reliability = "high";
+  const revenue = input.sales?.amountHt ?? null;
+  if (input.sales && revenue === null) salesWarnings.push("Aucune vente de caisse sur la période : branchez la caisse (Cashpad) ou importez le fichier des ventes. Ratio « Donnée manquante ».");
+  if (input.sales && revenue !== null && input.sales.daysWithSales < periodDays) {
+    salesWarnings.push(`Ventes connues sur ${input.sales.daysWithSales} jour(s) sur ${periodDays} : si le restaurant était ouvert les autres jours, le chiffre d'affaires est incomplet et le ratio surestimé.`);
+    if (input.sales.daysWithSales * 2 < periodDays) salesReliability = "low";
+    else salesReliability = "medium";
+  }
+  const revenueFigure = input.sales
+    ? fig("foodcost.revenue", "Chiffre d'affaires HT", revenue?.toFixed() ?? null, "EUR", period, "Σ ventes HT de la caisse sur la période (jours après l'inventaire initial, jusqu'à l'inventaire final inclus)",
+      input.sales.sources.length ? input.sales.sources : ["Ventes de caisse (Cashpad, non branché) ou fichier de ventes importé"], salesReliability, isDemo, salesWarnings, "real_unvalidated", input.sales.lastSyncAt)
+    : null;
+
+  const rel = weakest([input.stockReliability, salesReliability]);
+  const actualRatio = input.sales ? ratioPct(actual.value, revenue) : null;
+  const theoRatio = input.sales && !input.theoreticalMissing ? ratioPct(theoretical.value, revenue) : null;
+  const gapPts = actualRatio !== null && theoRatio !== null ? actualRatio.minus(theoRatio) : null;
+  const ratioSources = [...stockSources, "Chiffre d'affaires HT de la caisse"];
+  const noSalesRight = input.sales ? [] : ["Chiffre d'affaires réservé aux personnes qui voient les ventes : ratio non calculé."];
+
+  return {
+    groups,
+    revenue: revenueFigure,
+    actual: fig("foodcost.actual", "Consommation matière réelle", actual.value?.toFixed() ?? null, "EUR", period,
+      "Σ alimentaire + boissons (stock initial + entrées − stock final) × coût unitaire de l'inventaire final", stockSources, input.stockReliability, isDemo, unvaluedWarn(actual)),
+    food: fig("foodcost.food", "Dont alimentaire", food.actual.value?.toFixed() ?? null, "EUR", period, "Σ solide alimentaire (stock initial + entrées − stock final) × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(food.actual)),
+    drinks: fig("foodcost.drinks", "Dont boissons", drinks.actual.value?.toFixed() ?? null, "EUR", period, "Σ liquide (stock initial + entrées − stock final) × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(drinks.actual)),
+    lost: fig("foodcost.lost", "Pertes déclarées (matière)", lost.value?.toFixed() ?? null, "EUR", period, "Σ pertes non annulées alimentaire + boissons × coût unitaire", stockSources, input.stockReliability, isDemo, unvaluedWarn(lost)),
+    actualRatio: fig("foodcost.ratio_actual", "Ratio matière réel", actualRatio?.toFixed(1) ?? null, "percent", period,
+      "Consommation matière réelle ÷ chiffre d'affaires HT × 100", ratioSources, rel, isDemo, [...noSalesRight, ...salesWarnings]),
+    theoreticalRatio: fig("foodcost.ratio_theoretical", "Ratio matière théorique", theoRatio?.toFixed(1) ?? null, "percent", period,
+      "Consommation théorique (ventes × fiches techniques, produits couverts) ÷ chiffre d'affaires HT × 100", [...ratioSources, "Ventes × fiches techniques"], weakest([rel, "medium"]), isDemo,
+      [...noSalesRight, ...(input.theoreticalMissing ? ["Aucune vente associée à une fiche technique : théorique non mesurable."] : []), "Les produits qui ne sont dans aucune fiche ne comptent pas dans le théorique : l'écart est alors plus grand."]),
+    gapPts: fig("foodcost.gap_pts", "Écart réel − théorique (points)", gapPts?.toFixed(1) ?? null, "percent", period,
+      "Ratio matière réel − ratio matière théorique", ratioSources, weakest([rel, "medium"]), isDemo,
+      ["Positif : la cuisine et le bar ont consommé plus que ce que les fiches prévoient (portions, gaspillage non déclaré, vol, ventes manquantes)."]),
+  };
+}
