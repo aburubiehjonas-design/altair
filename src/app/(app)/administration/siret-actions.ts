@@ -3,6 +3,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DirectoryError, lookupCompanyForForm } from "@/lib/services/company-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
+import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
+import type { AddressLookupState } from "@/app/(app)/equipe/actions";
 
 export type SiretLookupResult = { ok: true; facts: CompanyFacts } | { ok: false; error: string };
 
@@ -16,5 +18,16 @@ export async function lookupSiretAction(raw: string): Promise<SiretLookupResult>
     if (e instanceof PermissionDeniedError) return { ok: false, error: "Vous n'avez pas le droit de modifier cette fiche." };
     console.error("[siret]", e);
     return { ok: false, error: "Annuaire des entreprises indisponible pour le moment : remplissez la fiche à la main." };
+  }
+}
+
+/** Suggestions d'adresses (IGN / Base Adresse Nationale) pendant la saisie des fiches société et établissement. Seul le texte tapé est envoyé. */
+export async function lookupStructureAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
+  await requirePage("structure.manage");
+  try { return { ok: true, results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address") }; }
+  catch (e) {
+    if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
+    console.error("[structure] adresses", e);
+    return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
   }
 }

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.424.0] — 13/12/2026 — Adresses proposées dans les fiches société et établissement
+
+### Ajouté (Jonas, 13/12/2026 : « dans coordonnées fiche établissement ou société pareille recherche prédéfinie des adresses »)
+- Administration › fiche établissement (création et modification) : le champ Adresse reprend `AddressField` (Base Adresse Nationale via la Géoplateforme IGN, sans clé) et remplit code postal et ville.
+- Fiche société (création et modification) : Siège social avec suggestions, adresse complète sur une ligne (`oneLine`, `oneLineAddress` dans `src/lib/structure/address-directory.ts`).
+- Mentions employeur (fiche complète) : même recherche d'adresse.
+- Action serveur `lookupStructureAddressAction` (`structure.manage`, seul le texte tapé est envoyé). Pas de migration.
+- Tests : `tests/unit/address-directory.test.ts`.
 ## [0.423.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
 
 ### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)
