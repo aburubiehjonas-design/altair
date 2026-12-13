@@ -2,12 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP lot B, visite blanche : niveau estimé sur les 4 niveaux Alim'confiance, écarts classés (urgent, important, à reprendre, conseil) avec quoi faire, pourquoi et bouton vers la page (v0.384). Reste : partager la visite blanche dans le lien contrôleur si le porteur le souhaite.
 - [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.
 - [x] Accès refusé sans impasse (compte affiché, « Se déconnecter et changer de compte »), salarié dans l'application PLANNING envoyé sur son planning, mot de passe oublié par e-mail pour les salariés, page hors ligne des applications qui revient seule (v0.376). Reste : publier une nouvelle version des applications sur les stores pour la page hors ligne.
 - [x] Planning : cases d'objectifs de la semaine dans le panneau (ventes, heures max, productivité min, coût max €, % max) et onglet RH › Objectifs du planning avec historique (v0.375).
+- [x] HACCP : Rappels produits réaffichés (onglet, tuile), bandeau rouge « ne pas servir » sur l'accueil et la tablette, réponses en un toucher, « tous les lots » reconnu (v0.385).
 - [x] Planning : panneau Heures, coûts et productivité compact, toutes les lignes visibles d'un coup sans défiler (v0.382).
 - [x] Achats : Comparatif fournisseurs refait (chiffres clés, vue par fournisseur avec franco, livraison, heure limite, mercuriale, économies ; vue par produit) et calculs corrigés (même fournisseur, offres masquées ou archivées, contenance, établissement) (v0.370).
 - [x] Photothèque ALTAIR des produits : ZIP déposé une fois dans Admin ALTAIR, photos montrées sur les produits de même nom de tous les comptes (v0.368). Reste au porteur : déposer le ZIP des lots 01 à 12 en production.
