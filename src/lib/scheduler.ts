@@ -26,6 +26,7 @@ import { runSignatureReminders } from "@/lib/services/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
+import { runMenuGoogleSync } from "@/lib/services/menu-google";
 import { runMarketingCalendar } from "@/lib/services/marketing-calendar";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
@@ -119,6 +120,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
     } },
+    // Ma carte (v0.404) : carte du jour renvoyée au menu de la fiche Google quand elle change (envoi automatique activé).
+    { name: "menu Google", run: async () => { const mg = await runMenuGoogleSync(now); if (mg.sent || mg.failed) info(`menu Google : ${mg.sent} envoyé(s), ${mg.failed} en échec`); } },
     // Calendrier marketing (v0.402) : moments de l'année ajoutés, puis affiches, légende et actualité préparées au jour venu.
     { name: "calendrier marketing", run: async () => { const mc = await runMarketingCalendar(now); if (mc.added || mc.prepared) info(`calendrier marketing : ${mc.added} moment(s) ajouté(s), ${mc.prepared} événement(s) préparé(s)`); } },
     // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.

@@ -5,9 +5,12 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { CardUploadError, putCardChunk, startCardUpload, takeCardUpload } from "@/lib/carte/upload-staging";
 import {
-  MenuCardError, archiveMenuCard, duplicateMenuCard, menuCardPublicUrl, saveMenuCard, setMenuCardOnline, setMenuCardSoldOut, uploadMenuCard,
+  MenuCardError, archiveMenuCard, duplicateMenuCard, menuCardPublicUrl, menuLink, saveMenuCard, setMenuCardSchedule, setMenuCardOnline, setMenuCardSoldOut, uploadMenuCard,
 } from "@/lib/services/menu-cards";
 import { qrPath } from "@/lib/reputation/review-card";
+import { setMenuGoogleAuto, type MenuGoogleState } from "@/lib/services/menu-google";
+import { GoogleError } from "@/lib/google/business";
+import type { CardSchedule } from "@/lib/carte/schedule";
 import type { CardEdits } from "@/lib/carte/rules";
 import type { CardLayout } from "@/lib/carte/layout";
 import type { FormState } from "@/components/ui/action-form";
@@ -21,6 +24,7 @@ function fail(e: unknown): FormState {
 
 type UploadResult<T> = ({ ok: true } & T) | { ok: false; message: string };
 function uploadFail(e: unknown): { ok: false; message: string } {
+  if (e instanceof GoogleError) return { ok: false, message: e.message };
   if (e instanceof CardUploadError || e instanceof MenuCardError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error("[ma-carte] dépôt", e);
   return { ok: false, message: "Erreur technique : la carte n'a pas été enregistrée. Réessayez dans un instant." };
@@ -101,5 +105,36 @@ export async function setMenuCardSoldOutAction(id: string, itemId: string, on: b
     const ids = await setMenuCardSoldOut(s.ctx, id, itemId, on);
     revalidatePath("/ma-carte");
     return { ok: true, ids };
+  } catch (e) { return uploadFail(e); }
+}
+
+/** Dates de la carte (v0.404) : raccourci (« ete »…), dates tapées, ou rien (toute l'année). Enregistré tout de suite. */
+export async function setMenuCardScheduleAction(id: string, input: { preset?: string; from?: string; to?: string; yearly?: boolean }): Promise<UploadResult<{ schedule: CardSchedule | null }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const schedule = await setMenuCardSchedule(s.ctx, id, input);
+    revalidatePath("/ma-carte");
+    revalidatePath(`/ma-carte/${id}`);
+    return { ok: true, schedule };
+  } catch (e) { return uploadFail(e); }
+}
+
+/** Lien permanent de la carte du jour (v0.404), créé au premier clic ; rend l'adresse et le QR code. */
+export async function createMenuLinkAction(establishmentId: string): Promise<UploadResult<{ url: string; qr: { d: string; size: number } }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const l = await menuLink(s.ctx, establishmentId, { create: true });
+    revalidatePath("/ma-carte");
+    return { ok: true, url: l.url!, qr: qrPath(l.url!) };
+  } catch (e) { return uploadFail(e); }
+}
+
+/** Interrupteur « Sur Google » (v0.404) : activé, la carte du jour part sur la fiche Google, puis à chaque changement. */
+export async function setMenuGoogleAction(establishmentId: string, on: boolean): Promise<UploadResult<{ state: MenuGoogleState }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const state = await setMenuGoogleAuto(s.ctx, establishmentId, on);
+    revalidatePath("/ma-carte");
+    return { ok: true, state };
   } catch (e) { return uploadFail(e); }
 }

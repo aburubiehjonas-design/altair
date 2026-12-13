@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.404.0",
+    date: "2026-12-13",
+    title: "Ma carte : vos cartes de l'année, toutes seules au bon moment",
+    highlights: [
+      { text: "Donnez des dates à chaque carte (Été, Hiver, Saint-Valentin… en une touche) : la carte du jour change toute seule.", href: "/ma-carte" },
+      { text: "Un seul QR code pour vos tables, imprimé une fois : il montre toujours la carte du jour." },
+      { text: "« Sur Google » : votre carte et vos prix partent sur votre fiche Google, puis à chaque changement." },
+      { text: "Prix : hausse ou baisse sur une seule rubrique (ex. +3 % sur les desserts), et l'historique des derniers prix changés." },
+      { text: "Une carte choisie dans le calendrier marketing passe avant les dates pendant l'événement." },
+    ],
+  },
+  {
     version: "0.403.0",
     date: "2026-12-13",
     title: "RH : la fin de mois pour la comptable, au même endroit",

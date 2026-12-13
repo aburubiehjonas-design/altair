@@ -1,5 +1,7 @@
 # Feuille de route
 
+**13/12/2026 (v0.404)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
+
 **13/12/2026 (v0.403)** : RH › Fin de mois, variables de paie de chaque salarié pour la comptable, contrôle avant l'envoi, envois gardés en versions et corrections faites ensuite.
 **13/12/2026 (v0.402)** : Marketing › Calendrier, un événement prépare seul l'affiche, l'image Instagram avec sa légende, l'actualité Google et la carte prévue ; moments de l'année automatiques.
 **13/12/2026 (v0.401)** : Achats, poste sur chaque commande (cuisine, bar, salle, entretien), budget de la semaine avec jauge pendant la commande, commande à valider au-delà, validation en un clic.

@@ -265,7 +265,17 @@ export const establishments = pgTable("establishments", {
   /** Début de la dernière période envoyée automatiquement (évite un double envoi). */
   planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
-}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
+  /**
+   * Lien permanent de la carte (v0.404) : /carte/[jeton] montre la carte du jour de l'établissement (cartes datées, voir
+   * src/lib/carte/schedule.ts). Un QR imprimé une fois sert toute l'année ; null = lien pas encore créé.
+   */
+  menuToken: text("menu_token"),
+  /**
+   * Menu sur la fiche Google (v0.404) : `auto` = la carte du jour part sur Google toute seule ; dernier envoi (carte,
+   * empreinte du contenu, nombre de plats) ou dernière erreur. Null = jamais activé.
+   */
+  menuGoogle: jsonb("menu_google").$type<{ auto: boolean; cardId?: string | null; hash?: string | null; at?: string | null; dishes?: number; skipped?: number; error?: string | null; errorAt?: string | null }>(),
+}, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -5203,6 +5213,10 @@ export const menuCards = pgTable("menu_cards", {
   publicToken: text("public_token"),
   /** Plats épuisés (v0.379) : `{ day: "2026-12-12", ids: ["p1-4"] }`, montrés sur la carte en ligne ce jour-là seulement. */
   soldOut: jsonb("sold_out").$type<{ day?: string; ids?: string[] }>().notNull().default(sql`'{}'::jsonb`),
+  /** Dates de la carte (v0.404) : `{ from, to, yearly }` (AAAA-MM-JJ) ; null = sans dates (ou selon sa saison). */
+  schedule: jsonb("schedule").$type<{ from: string; to: string; yearly: boolean }>(),
+  /** Historique des prix (v0.404) : `[{ at, by, changes: [{ name, from, to }] }]`, 100 enregistrements au plus, récent d'abord. */
+  priceHistory: jsonb("price_history").$type<{ at: string; by: string | null; changes: { name: string; from: string; to: string }[] }[]>().notNull().default(sql`'[]'::jsonb`),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),

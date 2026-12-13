@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.404.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
+
+### Ajouté (Jonas, 13/12/2026 : lot Marketing 1 « Cartes de l'année » — un directeur qui change ses cartes et ses prix sur l'année, événements, cartes pré-enregistrées ; tout minimaliste et automatique)
+- Dates des cartes (`menu_cards.schedule`, `src/lib/carte/schedule.ts`) : raccourcis d'une touche (Été, Automne, Hiver, Printemps, Saint-Valentin, Fêtes), dates tapées une seule fois ou chaque année ; une carte avec une saison et sans dates suit sa saison. Onglet « Dates » de l'éditeur.
+- Carte du jour : la carte datée la plus courte du jour gagne, sinon la carte sans dates. Lien permanent par établissement (`establishments.menu_token`, même adresse /carte/[jeton]) et planche « QR des tables » (`/ma-carte/qr-tables`) : un QR imprimé une fois montre toujours la carte du jour. Les QR des cartes (v0.379) gardent leur carte.
+- « Sur Google » (`src/lib/services/menu-google.ts`, `src/lib/google/food-menus.ts`) : la carte du jour envoyée au menu de la fiche Google (rubriques, plats, prix, description, allergènes vérifiés), puis renvoyée par le planificateur seulement quand elle change ; état dans `establishments.menu_google`. Plats sans prix non envoyés.
+- Prix : hausse ou baisse limitée à une rubrique (`changePrices`) ; historique des prix changés à chaque enregistrement (`menu_cards.price_history`, 100 au plus) affiché dans l'onglet Prix.
+- Ma carte : bandeau « Aujourd'hui » (carte du jour, QR des tables, interrupteur Sur Google), badge « Aujourd'hui » et dates sur les vignettes.
+- Migration 0216_cartes_annee. ADR-275, K-449. Le calendrier marketing (v0.402) passe devant les dates : un événement qui porte une carte la met en carte du jour.
+
 ## [0.403.0] — 13/12/2026 — RH : Fin de mois pour la comptable
 
 ### Ajouté (Jonas, 13/12/2026 : « pour le module RH pense comme un comptable, pense comme un RH… », lot A choisi sur la carte avec les 5 autres en parallèle)

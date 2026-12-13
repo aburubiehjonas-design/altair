@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing lot 1, Cartes de l'année : dates des cartes (raccourcis Été/Hiver/Saint-Valentin…), carte du jour automatique sur un QR permanent, « Sur Google » (menu de la fiche), prix par rubrique et historique des prix (v0.404). Reste : vérifier le premier envoi réel du menu à Google (K-449).
+
 - [x] Marketing › Calendrier : événement → affiche, image Instagram + légende, actualité Google, carte prévue ; moments de l'année automatiques (v0.402). Reste : publication Instagram/Facebook directe quand l'application Meta sera validée ; image de l'affiche jointe à l'actualité Google (rendu serveur).
 - [x] Achats : postes cuisine, bar, salle, entretien sur chaque commande (devinés), budget de la semaine avec jauge, commande à valider au-delà et validation en un clic (v0.401). Reste possible : notification push au responsable quand une commande attend.
 - [x] RH › Bulletins de paie : un seul PDF du cabinet découpé par salarié (n° de sécu ou nom), distribution immédiate si tout est reconnu, pages à classer sinon, suivi du mois déposé / manquant / lu (v0.400). Reste : essayer avec un vrai PDF du cabinet (Silae, Sage…) et ajuster la reconnaissance si besoin.
