@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.402)** : Marketing › Calendrier, un événement prépare seul l'affiche, l'image Instagram avec sa légende, l'actualité Google et la carte prévue ; moments de l'année automatiques.
 **13/12/2026 (v0.401)** : Achats, poste sur chaque commande (cuisine, bar, salle, entretien), budget de la semaine avec jauge pendant la commande, commande à valider au-delà, validation en un clic.
 **13/12/2026 (v0.400)** : RH, bulletins de paie en un seul dépôt : le PDF du cabinet est découpé par salarié et rangé dans son application ; suivi du mois (déposé, manquant, lu).
 **13/12/2026 (v0.398)** : Marketing › Google › Partout, mêmes infos partout (Google comparé tout seul, autres sites d'un geste), page publique du restaurant indexée par Google, à faire de la semaine tiré des recherches Google.

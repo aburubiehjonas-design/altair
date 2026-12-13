@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.402.0] — 13/12/2026 — Marketing : calendrier marketing automatique
+
+### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
+- Page `/calendrier-marketing` (Marketing › Calendrier, module `calendrier-marketing` dans le pack Marketing) : un type, une date, « Ajouter » ; options repliées (heure, fin, titre, jours de préparation, carte, canaux). Moments de l'année à venir avec un bouton « Ajouter » chacun, interrupteur « Automatique ».
+- Règles pures `src/lib/marketing-calendar/rules.ts` : 5 types à date libre (match, karaoké, brunch, happy hour, soirée) et 13 moments de l'année (dates calculées : Pâques, fête des mères avec la règle de la Pentecôte, fête des pères, beaujolais…), textes Google et légende Instagram/Facebook par modèle (aucune IA), affiche remplie sans « [à remplacer] ».
+- Service `src/lib/services/marketing-calendar.ts` : `createEvent`, `prepareEvent` (affiche A4 + image 1080 × 1350 avec le fond ALTAIR du thème, légende, actualité Google « Événement » via `createCalendarGooglePost` : brouillon à valider, ou planifiée si la publication automatique Google est active), `archiveEvent`, `setAutoMoments`, `runMarketingCalendar` (étape « calendrier marketing » du planificateur, à partir de 6 h), crochet `scheduledMenuCard` pour les cartes de l'année.
+- Migration `0214_calendrier_marketing` : tables `marketing_events` et `marketing_calendar_settings`, isolation RLS.
+- Instagram et Facebook : image à télécharger et légende à copier ; rien n'est publié ni simulé tant que l'accès Meta n'est pas accordé (K-448).
+- Tests : `tests/unit/marketing-calendar.test.ts`, `tests/integration/marketing-calendar.test.ts`.
+
 ## [0.401.0] — 13/12/2026 — Achats : postes, budgets de la semaine et commandes à valider
 
 ### Ajouté (Jonas, 13/12/2026, lot 2 Achats : « pense comme un contrôleur de gestion … un chef de cuisine qui commande, un directeur qui commande pour la salle » ; minimaliste, automatisé, faisable par un serveur)

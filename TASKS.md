@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Calendrier : événement → affiche, image Instagram + légende, actualité Google, carte prévue ; moments de l'année automatiques (v0.402). Reste : publication Instagram/Facebook directe quand l'application Meta sera validée ; image de l'affiche jointe à l'actualité Google (rendu serveur).
 - [x] Achats : postes cuisine, bar, salle, entretien sur chaque commande (devinés), budget de la semaine avec jauge, commande à valider au-delà et validation en un clic (v0.401). Reste possible : notification push au responsable quand une commande attend.
 - [x] RH › Bulletins de paie : un seul PDF du cabinet découpé par salarié (n° de sécu ou nom), distribution immédiate si tout est reconnu, pages à classer sinon, suivi du mois déposé / manquant / lu (v0.400). Reste : essayer avec un vrai PDF du cabinet (Silae, Sage…) et ajuster la reconnaissance si besoin.
 - [x] HACCP lot F : registre de décongélation (étiquette J+n, produit · prénom · imprimer), vérification mensuelle des thermomètres dans l'eau glacée avec rappel automatique, mention DDM distincte de la DLC secondaire sur les entamés, dossier PDF complété (v0.399).
