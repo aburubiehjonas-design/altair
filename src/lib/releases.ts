@@ -24,6 +24,7 @@ export const RELEASES = [
       { text: "Fiche produit › Offres fournisseurs : choisissez si le prix est à l'unité ou au colis, et indiquez le conditionnement (x20, x6…). ALTAIR le propose quand il est écrit dans le nom (« 50clx20 »)." },
       { text: "Le panier, le bon de commande, les totaux et le franco prennent le prix du colis (prix à l'unité × conditionnement), jamais multiplié deux fois si le prix est déjà au colis." },
       { text: "Une nouvelle mercuriale à l'unité garde le conditionnement que vous avez saisi." },
+      { text: "Fiche produit : une mauvaise unité de comptage se corrige même sur un produit déjà commandé (ex. bouteille → fût), sans changer les quantités." },
     ],
   },
   {

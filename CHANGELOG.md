@@ -6,6 +6,7 @@
 - Cause : le champ « Conditionnement » d'une offre sur la fiche produit n'était qu'un libellé ; le nombre (x20) n'était jamais lu. Pire, un libellé sur une offre d'une unité forçait un colis de 1 et masquait le conditionnement de la fiche produit.
 - `supplier_offers.order_pack_size` (migration 0222, `0222_conditionnement_offres`) : unités de stock par colis chez ce fournisseur. `offerPackSize()` le retient en priorité, sinon la règle d'import v0.225. Le panier, le bon, les totaux et le franco utilisent déjà prix par unité de stock × colis : aucun changement de calcul, seulement la bonne taille de colis.
 - Fiche produit › Offres fournisseurs : « Ce prix est » à l'unité / au colis entier / pour une autre quantité + « Conditionnement (unités par colis) » + nom du colis, aperçu « 20 × 0,56 € = 11,20 € HT » ; suggestion lue dans le nom (`src/lib/purchasing/pack-count.ts`). Au colis, le contenu de l'offre = colis (prix unitaire = prix ÷ colis) : jamais de double multiplication. Sans mode (imports, autres formulaires) : conditionnement inchangé.
+- Jonas (13/12, 18 h 31) : unité de stock corrigible sur un produit déjà utilisé entre unités de comptage (pièce, bouteille, fût, carton, colis, lot, botte, `src/lib/purchasing/count-units.ts`) : même nombre, autre nom ; offres et historique de prix de l'offre suivent. Kg, L, heure, forfait restent figés.
 - Chaque offre affiche le prix de son colis (« Colis x20 : 11,20 € HT »).
 - Tests : `tests/unit/pack-count.test.ts`, `tests/integration/offer-pack-size.test.ts`.
 
