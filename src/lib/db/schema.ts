@@ -2066,7 +2066,8 @@ export const hygieneRuleSignatures = pgTable("hygiene_rule_signatures", {
   ip: text("ip"),
   userAgent: text("user_agent"),
 }, (t) => [
-  index("hygiene_rule_signatures_emp_idx").on(t.organizationId, t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_emp_idx").on(t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_org_idx").on(t.organizationId),
   index("hygiene_rule_signatures_est_idx").on(t.establishmentId),
 ]);
 

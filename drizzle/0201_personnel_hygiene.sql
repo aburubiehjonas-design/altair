@@ -16,6 +16,7 @@ ALTER TABLE "hygiene_rule_signatures" ADD CONSTRAINT "hygiene_rule_signatures_or
 ALTER TABLE "hygiene_rule_signatures" ADD CONSTRAINT "hygiene_rule_signatures_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "hygiene_rule_signatures" ADD CONSTRAINT "hygiene_rule_signatures_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "hygiene_rule_signatures" ADD CONSTRAINT "hygiene_rule_signatures_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "hygiene_rule_signatures_emp_idx" ON "hygiene_rule_signatures" USING btree ("organization_id","employee_id","signed_at");--> statement-breakpoint
+CREATE INDEX "hygiene_rule_signatures_emp_idx" ON "hygiene_rule_signatures" USING btree ("employee_id","signed_at");--> statement-breakpoint
+CREATE INDEX "hygiene_rule_signatures_org_idx" ON "hygiene_rule_signatures" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "hygiene_rule_signatures_est_idx" ON "hygiene_rule_signatures" USING btree ("establishment_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();
