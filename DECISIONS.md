@@ -628,3 +628,8 @@
 - Contexte : Jonas veut des affiches utiles au quotidien, sans superflu ; un restaurant affiche surtout son avis Google, son Wi-Fi, ses allergènes et son logo.
 - Décision : `style.qr` ({ cible, url }) et `style.logo` dans le JSON `marketing_posters.style` (pas de migration) ; l'adresse est copiée sur l'affiche au moment du choix (le PDF sort à l'identique plus tard) ; le Wi-Fi se calcule à partir du détail de l'affiche ; QR dessiné en vecteur (bibliothèque `qrcode` déjà présente), fond blanc forcé pour la lecture ; logo = celui de la carte d'avis, sinon de la charte (même ordre que la carte d'avis).
 - Écarté : relire le lien d'avis à chaque export (une affiche imprimée et un PDF retéléchargé ne correspondraient plus) ; service de QR en ligne (envoi de données, dépendance payante possible) ; logo séparé par affiche (doublon des logos existants).
+
+## ADR-BUDGET-POSTES — Budgets d'achat par poste et commande à valider (v0.396, 13/12/2026)
+- Contexte : lot 2 Achats (Jonas, 13/12/2026) : chaque commande liée à un poste, budget de la semaine visible en commandant, validation au-delà d'un plafond.
+- Décision : le plafond est le budget de la semaine du poste (pas de second seuil à régler). Semaine = date de commande (engagement), pas date de livraison. Le contrôle est dans `sendOrder` (serveur), donc aucun écran ne le contourne ; une commande à valider reste un brouillon marqué (`approval_requested_at`) plutôt qu'un nouveau statut, pour ne rien casser des écrans et triggers existants. Qui a `purchases.approve` envoie toujours directement (la jauge reste rouge). Commandes groupées exclues (préparées par la direction).
+- Poste deviné automatiquement par les familles de produits (règles, sans IA), modifiable d'un geste.

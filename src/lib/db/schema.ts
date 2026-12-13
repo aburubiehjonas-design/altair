@@ -1309,17 +1309,49 @@ export const purchaseOrders = pgTable("purchase_orders", {
   /** Bon envoyé par e-mail au fournisseur depuis ALTAIR (v0.196) : adresse et heure de mise en file d'envoi. */
   emailedTo: text("emailed_to"),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
+  /** Poste qui commande (v0.396) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
+  costCenter: text("cost_center"),
+  /**
+   * Commande à valider (v0.396) : brouillon qui dépasse le budget de la semaine de son poste, envoyé par quelqu'un qui n'a pas
+   * le droit de valider. Elle part chez le fournisseur seulement quand un responsable la valide (ou revient en brouillon si refusée).
+   */
+  approvalRequestedAt: timestamp("approval_requested_at", { withTimezone: true }),
+  approvalRequestedBy: uuid("approval_requested_by").references((): AnyPgColumn => users.id),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedBy: uuid("approved_by").references((): AnyPgColumn => users.id),
+  rejectedAt: timestamp("rejected_at", { withTimezone: true }),
+  rejectedBy: uuid("rejected_by").references((): AnyPgColumn => users.id),
+  rejectReason: text("reject_reason"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [
   index("purchase_orders_group_idx").on(t.groupId),
+  index("purchase_orders_approval_idx").on(t.organizationId, t.establishmentId).where(sql`${t.approvalRequestedAt} IS NOT NULL AND ${t.status} = 'draft'`),
+  check("purchase_orders_cost_center_ck", sql`${t.costCenter} IS NULL OR ${t.costCenter} IN ('cuisine', 'bar', 'salle', 'entretien')`),
   index("purchase_orders_backorder_idx").on(t.backorderOfId),
   index("purchase_orders_template_idx").on(t.templateId),
   index("purchase_orders_est_idx").on(t.organizationId, t.establishmentId, t.status),
   uniqueIndex("purchase_orders_number_uq").on(t.organizationId, t.number),
   check("purchase_orders_status_ck", sql`${t.status} IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')`),
   check("purchase_orders_time_ck", sql`${t.receivedTime} IS NULL OR ${t.receivedTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+/** Budget d'achat de la semaine par poste et par établissement (v0.396), HT. Au-delà, la commande d'un non-valideur devient « à valider ». */
+export const purchaseBudgets = pgTable("purchase_budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  costCenter: text("cost_center").notNull(),
+  weeklyHt: money("weekly_ht").notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("purchase_budgets_est_center_uq").on(t.establishmentId, t.costCenter),
+  index("purchase_budgets_org_idx").on(t.organizationId),
+  check("purchase_budgets_center_ck", sql`${t.costCenter} IN ('cuisine', 'bar', 'salle', 'entretien')`),
+  check("purchase_budgets_amount_ck", sql`${t.weeklyHt} > 0`),
 ]);
 
 export const purchaseOrderLines = pgTable("purchase_order_lines", {

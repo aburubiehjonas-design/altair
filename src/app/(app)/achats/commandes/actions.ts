@@ -11,7 +11,8 @@ import { prepareOrderFromPlan } from "@/lib/services/order-planning";
 import { autoCreditFromReception } from "@/lib/services/credit-auto";
 import { recordReceptionTemperatures } from "@/lib/services/reception-haccp";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
-import { OrderError, emailOrderToSupplier, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, sendOrder, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
+import { saveBudgets } from "@/lib/services/purchase-budgets";
+import { OrderError, approveOrder, rejectOrder, sendOrRequestApproval, emailOrderToSupplier, cancelOrder, confirmOrder, createOrder, deleteDraftOrder, receiveOrder, reorderOrder, saveOrderDraft, type OrderLinesInput, type ReceptionInput } from "@/lib/services/orders";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -38,17 +39,20 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
   let payload: OrderLinesInput;
   try { payload = JSON.parse(str(f, "payload")) as OrderLinesInput; } catch { return { status: "error", message: "Formulaire illisible : rechargez la page." }; }
   let lines: number;
-  let mail = "";
+  let mail = "", waiting = false;
   try {
     lines = (await saveOrderDraft(s.ctx, id, payload)).lines;
     if (str(f, "intent") === "send") {
-      await sendOrder(s.ctx, id);
-      if (str(f, "email") === "1") {
+      // Budget du poste dépassé (v0.396) : la commande attend la validation d'un responsable au lieu de partir.
+      const r = await sendOrRequestApproval(s.ctx, id);
+      if (!r.sent) waiting = true;
+      else if (str(f, "email") === "1") {
         const r = await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => { console.error("[commandes] e-mail", e); return { emailed: false as const, reason: "erreur" }; });
         mail = r.emailed ? "&mail=ok" : `&mail=${r.reason}`;
       }
     }
   } catch (e) { return toError(e); }
+  if (waiting) { revalidatePath("/achats", "layout"); redirect(`/achats/commandes/${id}?ok=a_valider`); }
   if (str(f, "intent") === "send") {
     // L'éditeur de brouillon disparaît : le message est affiché par la page.
     revalidatePath("/achats", "layout");
@@ -147,4 +151,33 @@ export async function prepareFromPlanAction(_p: OrderState, f: FormData): Promis
   try { id = (await prepareOrderFromPlan(s.ctx, str(f, "establishmentId"), str(f, "supplierId"))).id; } catch (e) { return toError(e); }
   revalidatePath("/achats/commandes", "layout");
   redirect(`/achats/commandes/${id}`);
+}
+
+/** Validation en un clic (v0.396) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */
+export async function approveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.approve");
+  const id = str(f, "id");
+  let number: string, mailed = false;
+  try {
+    number = await approveOrder(s.ctx, id);
+    mailed = (await emailOrderToSupplier(s.ctx, id, s.org.name).catch((e) => { console.error("[validation] e-mail", e); return { emailed: false as const }; })).emailed;
+  } catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: `${number} validée${mailed ? " et envoyée" : ""}.` };
+}
+
+export async function rejectOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.approve");
+  try { await rejectOrder(s.ctx, str(f, "id"), str(f, "reason")); } catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Refusée : la commande redevient un brouillon." };
+}
+
+/** Budgets de la semaine par poste (v0.396) : champs cuisine, bar, salle, entretien ; vide = pas de budget. */
+export async function saveBudgetsAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  const s = await requirePage("purchases.view");
+  try { await saveBudgets(s.ctx, str(f, "establishmentId"), { cuisine: str(f, "cuisine"), bar: str(f, "bar"), salle: str(f, "salle"), entretien: str(f, "entretien") }); }
+  catch (e) { return toError(e); }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Budgets enregistrés." };
 }

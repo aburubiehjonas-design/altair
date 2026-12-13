@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.396.0] — 13/12/2026 — Achats : postes, budgets de la semaine et commandes à valider
+
+### Ajouté (Jonas, 13/12/2026, lot 2 Achats : « pense comme un contrôleur de gestion … un chef de cuisine qui commande, un directeur qui commande pour la salle » ; minimaliste, automatisé, faisable par un serveur)
+- Poste sur chaque commande : `purchase_orders.cost_center` (cuisine, bar, salle, entretien ; vide = commande d'avant). Deviné d'après les familles des produits, au poids en euros (`src/lib/purchasing/cost-centers.ts`, `guessCostCenter`) : au panier (4 boutons, poste deviné présélectionné) et à l'envoi d'un brouillon sans poste.
+- Budget HT par semaine (lundi → dimanche, Paris), par poste et par établissement : table `purchase_budgets` (RLS), page `/achats/budgets` (4 montants), `saveBudgets` (droit `purchases.approve` ou `budget.manage`), audit `purchase_budget.save`.
+- Jauge (`BudgetBar`) : engagé de la semaine (commandes envoyées, confirmées, reçues ; montant reçu si connu) + panier, orange dès 80 %, rouge au-delà ; au panier, sur le côté de Commander, dans le bandeau « Voir mon panier » du téléphone et de l'appli COMMANDE, sur l'accueil Achats.
+- Commande à valider : nouvelle permission `purchases.approve` (direction, manager, achats ; propriétaire). `sendOrder` refuse (`ApprovalRequiredError`) l'envoi d'une commande qui dépasse le budget de son poste par quelqu'un sans ce droit ; `sendOrRequestApproval` la marque alors « à valider » (`approval_requested_at/by`). Panier et brouillon passent par là ; bouton « Envoyer pour validation ».
+- Validation en un clic (`approveOrder`, audit `purchase_order.approve`) : la commande part (numéro, e-mail au fournisseur s'il a une adresse). Refus avec motif (`rejectOrder`) : elle redevient un brouillon, motif affiché. Section « À valider » sur l'accueil Achats, bandeau sur la fiche commande, badge dans l'historique.
+- Migration `0201_budgets_postes` (numéro provisoire). Tests : `tests/unit/cost-centers.test.ts`, `tests/integration/purchase-budgets.test.ts`.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

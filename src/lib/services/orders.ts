@@ -21,8 +21,13 @@ import type { PriceSource } from "./stock";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { orderMailboxes } from "./purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
+import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
+import { approvalCheckUnchecked } from "./purchase-budgets";
 
 export class OrderError extends Error {}
+/** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.396). */
+export class ApprovalRequiredError extends OrderError {}
+const costCenterField = z.enum(COST_CENTERS, { message: "Poste inconnu : cuisine, bar, salle ou entretien." });
 export type OrderStatus = "draft" | "sent" | "confirmed" | "received" | "cancelled";
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { draft: "Brouillon", sent: "Envoyée", confirmed: "Confirmée", received: "Reçue", cancelled: "Annulée" };
 
@@ -65,9 +70,10 @@ async function lockOrder(tx: Tx, ctx: AccessContext, id: string, allowed: OrderS
   return row.status as OrderStatus;
 }
 
-export async function createOrder(ctx: AccessContext, input: { establishmentId: string; supplierId: string; expectedDate: string; comment?: string }, dbx: DB = defaultDb) {
+export async function createOrder(ctx: AccessContext, input: { establishmentId: string; supplierId: string; expectedDate: string; comment?: string; costCenter?: string | null }, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
-  const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), supplierId: z.string().uuid("Fournisseur obligatoire"), expectedDate: isoDate, comment: z.string().trim().max(1000).optional().transform((v) => v || null) }).parse(input);
+  const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), supplierId: z.string().uuid("Fournisseur obligatoire"), expectedDate: isoDate, comment: z.string().trim().max(1000).optional().transform((v) => v || null),
+    costCenter: z.union([costCenterField, z.literal(""), z.null()]).optional().transform((v) => v || null) }).parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [sup] = await dbx.select().from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.archivedAt)));
   if (!sup) throw new OrderError("Fournisseur introuvable.");
@@ -87,6 +93,8 @@ export const orderLinesSchema = z.object({
     amount: num("Quantité", 4),
     unitPriceHt: num("Prix unitaire HT", 6),
   })).max(300, "300 lignes au maximum"),
+  /** Poste qui commande (v0.396) ; absent = inchangé. */
+  costCenter: z.union([costCenterField, z.literal(""), z.null()]).optional().transform((v) => (v === undefined ? undefined : v || null)),
 });
 export type OrderLinesInput = z.input<typeof orderLinesSchema>;
 
@@ -123,7 +131,7 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
     await tx.delete(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
     if (lines.length) await tx.insert(schema.purchaseOrderLines).values(lines);
     // Commande groupée : la date de livraison est celle du groupe, les frais sont répartis ensuite sur tous ses bons.
-    await tx.update(schema.purchaseOrders).set({ expectedDate: o.groupId ? o.expectedDate : data.expectedDate, comment: data.comment, linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
+    await tx.update(schema.purchaseOrders).set({ expectedDate: o.groupId ? o.expectedDate : data.expectedDate, comment: data.comment, ...(data.costCenter !== undefined ? { costCenter: data.costCenter } : {}), linesHt: linesHt.toFixed(), deliveryFeeHt: fee.toFixed(), totalHt: linesHt.add(fee).toFixed(), updatedAt: new Date() })
       .where(eq(schema.purchaseOrders.id, id));
     if (o.groupId) fee = (await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, o.groupId)).get(id) ?? Money.zero();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.save", entityType: "purchase_order", entityId: id, after: { lines: lines.length, totalHt: linesHt.add(fee).toFixed() } });
@@ -162,7 +170,7 @@ export async function assertFranco(dbx: DB, supplierId: string, linesHt: string)
   throw new OrderError(`Franco non atteint chez ${sup.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`);
 }
 
-export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb, opts: { fromGroup?: boolean } = {}) {
+export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb, opts: { fromGroup?: boolean; approved?: boolean } = {}) {
   assertPermission(ctx, "purchases.manage");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (o.groupId && !opts.fromGroup) throw new OrderError("Ce bon fait partie d'une commande groupée : envoyez-la depuis la commande groupée (un seul envoi au fournisseur).");
@@ -171,6 +179,12 @@ export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaul
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
   if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt);
+  // Budget du poste (v0.396) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
+  if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
+  if (!opts.fromGroup && !opts.approved) {
+    const over = await approvalCheckUnchecked(ctx, o, new Date(), dbx);
+    if (over) throw new ApprovalRequiredError(`Budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)} (${formatEUR(over.spent.add(over.total))} pour ${formatEUR(over.budget)}) : la commande doit être validée par un responsable.`);
+  }
   const year = today().slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = await dbx.select({ max: sql<number>`coalesce(max(substring(${schema.purchaseOrders.number} from 9)::int), 0)` }).from(schema.purchaseOrders)
@@ -190,6 +204,69 @@ export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaul
     }
   }
   throw new OrderError("Numérotation impossible, réessayez.");
+}
+
+/** Poste deviné d'après les familles des produits du bon (boissons → bar…), enregistré sur le bon. Sans contrôle de droits. */
+async function assignCostCenterUnchecked(ctx: AccessContext, id: string, dbx: DB) {
+  const rows = await dbx.select({ family: schema.purchaseItems.family, ht: schema.purchaseOrderLines.lineHt }).from(schema.purchaseOrderLines)
+    .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId)).where(eq(schema.purchaseOrderLines.orderId, id));
+  const c = guessCostCenter(rows.map((r) => ({ family: r.family, amountHt: Money.of(r.ht) })));
+  await dbx.update(schema.purchaseOrders).set({ costCenter: c }).where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.organizationId, ctx.organizationId), isNull(schema.purchaseOrders.costCenter)));
+  return c;
+}
+
+/** Met une commande en attente de validation (brouillon marqué « à valider »). Sans effet si elle l'est déjà. */
+export async function requestApproval(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  if (o.approvalRequestedAt) return;
+  await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["draft"]);
+    await tx.update(schema.purchaseOrders).set({ approvalRequestedAt: new Date(), approvalRequestedBy: ctx.userId, rejectedAt: null, rejectedBy: null, rejectReason: null, updatedAt: new Date() })
+      .where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.request_approval", entityType: "purchase_order", entityId: id, after: { costCenter: o.costCenter, totalHt: o.totalHt, reason } });
+  });
+}
+
+/**
+ * Envoi demandé par l'écran (panier, brouillon, appli COMMANDE) : la commande part si elle tient dans le budget de son poste
+ * (ou si la personne peut valider) ; sinon elle devient « à valider » et ne part pas chez le fournisseur.
+ */
+export async function sendOrRequestApproval(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<{ sent: true; number: string } | { sent: false; reason: string }> {
+  try { return { sent: true, number: await sendOrder(ctx, id, dbx) }; }
+  catch (e) {
+    if (!(e instanceof ApprovalRequiredError)) throw e;
+    await requestApproval(ctx, id, e.message, dbx);
+    return { sent: false, reason: e.message };
+  }
+}
+
+/** Validation en un clic (v0.396) : la commande à valider part chez le fournisseur, comme un envoi normal. */
+export async function approveOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.approve");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
+  const number = await sendOrder(ctx, id, dbx, { approved: true });
+  await dbx.transaction(async (tx) => {
+    await tx.update(schema.purchaseOrders).set({ approvedAt: new Date(), approvedBy: ctx.userId, updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.approve", entityType: "purchase_order", entityId: id, after: { number, totalHt: o.totalHt, costCenter: o.costCenter } });
+  });
+  return number;
+}
+
+/** Refus : la commande redevient un brouillon modifiable, avec le motif affiché à la personne qui l'a passée. */
+export async function rejectOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.approve");
+  const o = await mustLoad(ctx, id, dbx, ["draft"]);
+  if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
+  const why = reason.trim();
+  if (why.length < 3) throw new OrderError("Indiquez le motif du refus.");
+  await dbx.transaction(async (tx) => {
+    await lockOrder(tx, ctx, id, ["draft"]);
+    await tx.update(schema.purchaseOrders).set({ approvalRequestedAt: null, approvalRequestedBy: null, rejectedAt: new Date(), rejectedBy: ctx.userId, rejectReason: why.slice(0, 300), updatedAt: new Date() })
+      .where(eq(schema.purchaseOrders.id, id));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.reject", entityType: "purchase_order", entityId: id, after: { reason: why } });
+  });
 }
 
 export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
