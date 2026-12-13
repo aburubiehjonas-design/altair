@@ -12,6 +12,7 @@ import {
 import { ValuationError, setValuationMethod } from "@/lib/services/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/media";
 import { RecipeCategoryError } from "@/lib/services/recipe-categories";
+import { ProductError, setProductZone } from "@/lib/services/products";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -36,7 +37,7 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
   const id = String(f.get("id") ?? "");
   const counts = [...f.entries()].filter(([k]) => k.startsWith("q:")).map(([k, v]) => ({ itemId: k.slice(2), quantity: String(v) }));
   try {
-    const n = await saveInventoryCounts(s.ctx, id, counts);
+    const n = await saveInventoryCounts(s.ctx, id, counts, undefined, { merge: true });
     if (f.get("intent") === "validate") {
       const total = await validateInventory(s.ctx, id);
       revalidatePath("/stocks", "layout");
@@ -45,6 +46,14 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     revalidatePath(`/stocks/inventaires/${id}`);
     return { status: "success", message: `Brouillon enregistré : ${n} article(s) compté(s).` };
   } catch (e) { return toError(e, "stocks"); }
+}
+
+/** Range un produit dans une zone depuis l'écran d'inventaire (v0.393) ; une erreur ne bloque pas le comptage. */
+export async function setZoneAction(f: FormData): Promise<StockState> {
+  const s = await requirePage("stock.manage");
+  try { await setProductZone(s.ctx, String(f.get("id") ?? ""), String(f.get("zone") ?? "")); }
+  catch (e) { if (e instanceof ProductError) return { status: "error", message: e.message }; return toError(e, "zone produit"); }
+  return { status: "success", message: null };
 }
 
 export async function deleteDraftAction(f: FormData): Promise<void> {

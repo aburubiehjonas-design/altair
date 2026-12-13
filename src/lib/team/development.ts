@@ -211,7 +211,7 @@ export const reviewKindLabel = (c: string) => REVIEW_KINDS.find((k) => k.code ==
 /**
  * Entretien de parcours professionnel (loi n° 2025-989 du 24/10/2025, C. trav. L6315-1) : un premier dans l'année qui suit
  * l'embauche, puis tous les 4 ans ; un état des lieux récapitulatif du parcours tous les 8 ans d'ancienneté.
- * Sources : service-public.fr F32040, code.travail.gouv.fr L6315-1. Vérifié le 01/12/2026, à faire valider
+ * Sources : service-public.fr F32040, code.travail.gouv.fr L6315-1, legisocial.fr (mise à jour du 13/02/2026). Vérifié le 13/12/2026, à faire valider
  * (un accord collectif conforme peut prévoir une autre périodicité).
  * L'entretien annuel d'évaluation n'est pas obligatoire : ALTAIR le propose 12 mois après le précédent (ou l'embauche).
  */
@@ -220,7 +220,7 @@ export const REVIEW_RULES = {
   professionalEveryMonths: 48,
   summaryEveryMonths: 96,
   annualEveryMonths: 12,
-  source: "Loi n° 2025-989 du 24/10/2025, C. trav. L6315-1 (service-public.fr F32040) : premier entretien dans l'année de l'embauche, puis tous les 4 ans ; état des lieux tous les 8 ans. Vérifié le 01/12/2026, à faire valider.",
+  source: "Loi n° 2025-989 du 24/10/2025, C. trav. L6315-1 (service-public.fr F32040) : premier entretien dans l'année de l'embauche, puis tous les 4 ans ; état des lieux tous les 8 ans. Vérifié le 13/12/2026, à faire valider.",
 } as const;
 
 export type ReviewDue = { kind: ReviewKind; dueOn: string; basis: string; late: boolean; planned: { id: string; scheduledOn: string } | null };

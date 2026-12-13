@@ -7,6 +7,8 @@ import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/components/ui/cn";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
+import { NO_ZONE, compareZones, zoneOf } from "@/lib/stock/storage-zones";
+import { setZoneAction } from "../../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -27,7 +29,6 @@ export type CountRow = {
   barcode: string | null;
 };
 type Entry = { packs: string; units: string };
-type GroupBy = "famille" | "zone";
 
 const idle: StockState = { status: "idle", message: null };
 const storageKey = (id: string) => `altair.inventaire.${id}`;
@@ -40,14 +41,24 @@ function writeBackup(id: string, v: Record<string, Entry> | null) {
 }
 
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
-export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
+export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: string; rows: CountRow[]; zones: string[] }) {
+  const [rows, setRows] = useState(initialRows);
+  // Zone choisie sur l'écran d'inventaire : enregistrée tout de suite sur la fiche produit.
+  const moveTo = (itemId: string, zone: string) => {
+    setRows((rs) => rs.map((r) => (r.itemId === itemId ? { ...r, zone: zone || null } : r)));
+    const f = new FormData(); f.set("id", itemId); f.set("zone", zone);
+    void setZoneAction(f);
+  };
   const [s, a, p] = useActionState(saveCountsAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.itemId, r.quantity ? splitPacks(normNum(r.quantity), r.packSize) : { packs: "", units: "" }])), [rows]);
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
   const [backup, setBackup] = useState<Record<string, Entry> | null>(null);
   const [cat, setCat] = useState<string>("");
-  const [groupBy, setGroupBy] = useState<GroupBy>("famille");
+  // Comptage zone par zone dès qu'un produit a une zone (chambre froide, réserve, bar, cave…).
+  const byZone = rows.some((r) => r.zone);
+  // Seuls les produits touchés sur cet appareil sont envoyés : deux personnes comptent deux zones sans s'écraser.
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
   const [q, setQ] = useState("");
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [scan, setScan] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
@@ -65,18 +76,22 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   }, [id, initial]);
   useEffect(() => { if (s.status === "success") writeBackup(id, null); }, [s, id]);
 
-  const set = (itemId: string, patch: Partial<Entry>) => setEntries((v) => {
+  const set = (itemId: string, patch: Partial<Entry>) => { setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId))); setEntries((v) => {
     const next = { ...v, [itemId]: { ...(v[itemId] ?? { packs: "", units: "" }), ...patch } };
     writeBackup(id, next);
     return next;
-  });
+  }); };
 
   const totalOf = (r: CountRow) => { const e = entries[r.itemId]; return e ? packTotal(e.packs, e.units, r.packSize) : null; };
   const invalidOf = (r: CountRow) => { const e = entries[r.itemId]; return !!e && ((e.packs.trim() !== "" && !isNum(e.packs)) || (e.units.trim() !== "" && !isNum(e.units))); };
   const counted = rows.filter((r) => totalOf(r) !== null).length;
   const invalid = rows.some(invalidOf);
 
-  const categories = useMemo(() => { const m = new Map(rows.map((r) => [r.category, r.categoryLabel])); return INVENTORY_GROUPS.filter((g) => m.has(g.code)).map((g) => [g.code, g.label] as const); }, [rows]);
+  const chipOf = (r: CountRow) => (byZone ? zoneOf(r.zone) : r.category);
+  const chips = useMemo(() => {
+    if (byZone) return [...new Set(rows.map((r) => zoneOf(r.zone)))].sort(compareZones).map((z) => [z, z] as const);
+    const m = new Map(rows.map((r) => [r.category, r.categoryLabel])); return INVENTORY_GROUPS.filter((g) => m.has(g.code)).map((g) => [g.code, g.label] as const);
+  }, [rows, byZone]);
   // Chiffrage estimé pendant le comptage (dernier prix connu) ; la valeur définitive est calculée à la validation.
   const estimate = useMemo(() => {
     const by = new Map<string, D>(); let total = new D(0); let noPrice = 0;
@@ -91,25 +106,25 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
   }, [rows, entries]);
   const eur = (d: D) => formatEUR(Money.of(d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
   const needle = q.trim().toLowerCase();
-  const shown = rows.filter((r) => (!cat || r.category === cat) && (!onlyTodo || totalOf(r) === null)
+  const shown = rows.filter((r) => (!cat || chipOf(r) === cat) && (!onlyTodo || totalOf(r) === null)
     && (!needle || r.name.toLowerCase().includes(needle) || (r.family ?? "").toLowerCase().includes(needle)));
   const groups = new Map<string, CountRow[]>();
   for (const r of shown) {
-    const key = (groupBy === "zone" ? r.zone : r.family) ?? (groupBy === "zone" ? "Sans zone de stockage" : "Sans famille");
-    const k = cat ? key : `${r.categoryLabel} · ${key}`;
+    const key = r.family ?? "Autres";
+    const k = cat ? key : `${byZone ? zoneOf(r.zone) : r.categoryLabel} · ${key}`;
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
-  const ordered = [...groups.entries()].sort(([x], [y]) => x.localeCompare(y, "fr"));
+  const ordered = [...groups.entries()].sort(([x], [y]) => (byZone && !cat ? compareZones(x.split(" · ")[0]!, y.split(" · ")[0]!) : 0) || x.localeCompare(y, "fr"));
 
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="id" value={id} />
-      {rows.map((r) => { const t = totalOf(r); return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />; })}
+      {rows.filter((r) => touched.has(r.itemId)).map((r) => { const t = totalOf(r); return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />; })}
 
       {backup && (
         <Alert tone="warning" title="Une saisie non enregistrée a été retrouvée sur cet appareil">
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setEntries(backup); setBackup(null); }}>Reprendre cette saisie</Button>
+            <Button type="button" size="sm" onClick={() => { setEntries(backup); setTouched(new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k])))); setBackup(null); }}>Reprendre cette saisie</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { writeBackup(id, null); setBackup(null); }}>L&apos;ignorer</Button>
           </div>
         </Alert>
@@ -125,21 +140,20 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
         <BarcodeScan onCode={onScan} label="Scanner" />
         </div>
         {scan && <div aria-live="polite" data-scan-result><Alert tone={scan.tone} title={scan.text} /></div>}
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Catégorie">
-          {[["", "Tout"] as const, ...categories].map(([code, label]) => (
-            <button key={code || "all"} type="button" onClick={() => setCat(code)} aria-pressed={cat === code}
-              className={cn("h-9 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold touch-manipulation", cat === code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
-              {label}
-            </button>
-          ))}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label={byZone ? "Zone" : "Catégorie"} data-count-chips={byZone ? "zone" : "categorie"}>
+          {[["", "Tout"] as const, ...chips].map(([code, label]) => {
+            const list = code ? rows.filter((r) => chipOf(r) === code) : rows;
+            const done = list.filter((r) => totalOf(r) !== null).length;
+            return (
+              <button key={code || "all"} type="button" onClick={() => setCat(code)} aria-pressed={cat === code} data-chip={code || "tout"}
+                className={cn("h-10 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold touch-manipulation", cat === code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
+                {label} <span className={cn("num ml-1 text-[11px]", done === list.length && list.length ? "text-success" : "")}>{done}/{list.length}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" /> Seulement les produits non comptés</label>
-          <span className="flex items-center gap-2 text-muted">Regrouper par
-            <select aria-label="Regrouper par" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-8 rounded-[10px] border border-border px-2 text-[13px] text-fg">
-              <option value="famille">famille</option><option value="zone">zone de stockage</option>
-            </select>
-          </span>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" /> À compter</label>
         </div>
       </div>
 
@@ -155,7 +169,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
                 <span className={cn("num text-[11px]", done === list.length ? "text-success" : "text-muted")}>{done} / {list.length}</span>
               </header>
               <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-                {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} />)}
+                {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} zones={!r.zone ? zoneChoices : null} onZone={(z) => moveTo(r.itemId, z)} />)}
               </ul>
             </section>
           );
@@ -168,9 +182,7 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
           <div key={g.code} className="rounded-xl border border-border bg-surface px-3 py-2" data-estimate={g.code}><p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</p><p className="num text-sm font-bold">{eur(estimate.by.get(g.code) ?? new D(0))} HT</p></div>
         ))}
       </div>
-      <p className="text-xs text-muted">Chiffrage estimé au dernier prix connu{estimate.noPrice ? ` (${estimate.noPrice} produit${estimate.noPrice > 1 ? "s" : ""} compté${estimate.noPrice > 1 ? "s" : ""} sans prix)` : ""} ; la valeur définitive est calculée à la validation.</p>
-
-      <p className="text-xs text-muted">Case vide = produit non compté. Saisissez 0 pour un produit absent du stock.</p>
+      <p className="text-xs text-muted">Estimation au dernier prix{estimate.noPrice ? ` · ${estimate.noPrice} sans prix` : ""}. Vide = non compté, 0 = absent.</p>
 
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -179,19 +191,18 @@ export function CountForm({ id, rows }: { id: string; rows: CountRow[] }) {
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${rows.length ? Math.round((counted / rows.length) * 100) : 0}%` }} /></div>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer le brouillon</Button>
-            <Button type="submit" name="intent" value="validate" disabled={p || invalid || !counted}>Valider l&apos;inventaire</Button>
+            <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
+            <Button type="submit" name="intent" value="validate" disabled={p || invalid || !counted}>Valider</Button>
           </div>
         </div>
         {invalid && <p className="mt-2 text-xs text-danger">Une quantité est invalide (ex. 2,5).</p>}
         <div aria-live="polite" className="empty:hidden mt-2">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
       </div>
-      <p className="text-xs text-muted">La validation valorise chaque produit selon la méthode choisie (dernier prix, CUMP ou FIFO) à la date du comptage, puis fige l&apos;inventaire.</p>
     </form>
   );
 }
 
-function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry: Entry; total: D | null; invalid: boolean; onChange: (p: Partial<Entry>) => void }) {
+function CountLine({ r, entry, total, invalid, onChange, zones, onZone }: { r: CountRow; entry: Entry; total: D | null; invalid: boolean; onChange: (p: Partial<Entry>) => void; zones: string[] | null; onZone: (z: string) => void }) {
   const ref = r.expected ?? r.theoretical;
   const gap = total !== null && ref != null ? total.minus(ref) : null;
   const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${frNum(r.packSize)} ${r.unit}` : null;
@@ -205,6 +216,13 @@ function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry:
           {gap !== null && !gap.isZero() && <span className={cn("ml-1.5 font-medium", gap.lt(0) ? "text-warning" : "text-info")}>écart {gap.gt(0) ? "+" : "−"}{frNum(gap.abs())} {r.unit}</span>}
           {r.lastPrice ? <span className="ml-1.5">· {r.lastPrice}</span> : <span className="ml-1.5 text-warning">· aucun prix</span>}
         </p>
+        {zones && (
+          <select aria-label={`Zone de ${r.name}`} defaultValue="" onChange={(e) => onZone(e.target.value)} data-zone-select
+            className="mt-1.5 h-9 rounded-[10px] border border-dashed border-border-strong bg-surface px-2 text-[13px] text-muted">
+            <option value="">{NO_ZONE} · ranger dans…</option>
+            {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+          </select>
+        )}
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {pack && (

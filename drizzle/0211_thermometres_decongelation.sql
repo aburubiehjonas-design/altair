@@ -46,9 +46,9 @@ ALTER TABLE "thermometer_checks" ADD CONSTRAINT "thermometer_checks_thermometer_
 ALTER TABLE "thermometer_checks" ADD CONSTRAINT "thermometer_checks_recorded_by_users_id_fk" FOREIGN KEY ("recorded_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "thermometer_checks" ADD CONSTRAINT "thermometer_checks_cancelled_by_users_id_fk" FOREIGN KEY ("cancelled_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "haccp_thermometers_est_idx" ON "haccp_thermometers" USING btree ("organization_id","establishment_id");--> statement-breakpoint
+CREATE INDEX "haccp_thermometers_establishment_idx" ON "haccp_thermometers" USING btree ("establishment_id");--> statement-breakpoint
 CREATE INDEX "thermometer_checks_est_idx" ON "thermometer_checks" USING btree ("organization_id","establishment_id","checked_at");--> statement-breakpoint
 CREATE INDEX "thermometer_checks_thermo_idx" ON "thermometer_checks" USING btree ("thermometer_id","checked_at");--> statement-breakpoint
-CREATE INDEX "haccp_thermometers_establishment_idx" ON "haccp_thermometers" USING btree ("establishment_id");--> statement-breakpoint
 CREATE INDEX "thermometer_checks_establishment_idx" ON "thermometer_checks" USING btree ("establishment_id");--> statement-breakpoint
 ALTER TABLE "haccp_corrective_actions" ADD CONSTRAINT "haccp_corrective_actions_source_ck" CHECK ("haccp_corrective_actions"."source" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre'));--> statement-breakpoint
 ALTER TABLE "kitchen_labels" ADD CONSTRAINT "kitchen_labels_date_kind_ck" CHECK ("kitchen_labels"."original_date_kind" IS NULL OR "kitchen_labels"."original_date_kind" IN ('dlc', 'ddm'));--> statement-breakpoint

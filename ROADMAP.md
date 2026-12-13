@@ -1,5 +1,14 @@
 # Feuille de route
 
+**13/12/2026 (v0.398)** : Marketing › Google › Partout, mêmes infos partout (Google comparé tout seul, autres sites d'un geste), page publique du restaurant indexée par Google, à faire de la semaine tiré des recherches Google.
+**13/12/2026 (v0.397)** : Achats, page « Hausses de prix » (surcoût sur un an, plats dont la marge baisse, fournisseur moins cher, brouillon d'e-mail de négociation envoyé par la personne).
+**13/12/2026 (v0.396)** : Marketing, « Mes notes partout » (toutes les notes sur une page, Google automatique) et QR code d'avis vers la plateforme qui a le moins d'avis.
+**13/12/2026 (v0.395)** : Mon planning, onglet Heures (heures du mois, bande d'heures, congés) et alerte automatique au salarié quand ses horaires publiés changent.
+**13/12/2026 (v0.392)** : Achats, contrôle des commandes (commande, bon de livraison, facture Pennylane côte à côte, écarts en €, avoirs à relancer, argent récupéré).
+**13/12/2026 (v0.390)** : HACCP, plan de maîtrise sanitaire écrit par ALTAIR depuis les réglages, à valider par le responsable, en PDF et dans l'accès contrôleur.
+**13/12/2026 (v0.389)** : RH › Entretiens, échéance de l'entretien professionnel calculée par salarié, fiche en 5 points signée à l'écran, PDF rangé dans le dossier.
+**13/12/2026 (v0.388)** : Achats, comparer les établissements (ratio matière, pertes, écarts de stock) et résumé du lundi par e-mail.
+**13/12/2026 (v0.387)** : HACCP › Personnel, qui est formé à l'hygiène, attestation en photo, rappel de recyclage choisi par le restaurant, règles d'hygiène signées sur la tablette.
 **13/12/2026 (v0.386)** : RH › Masse salariale, prévu / réel / bulletins, % des ventes, par poste, comparé à l'an dernier, coefficient de charges réglable depuis RH.
 **13/12/2026 (v0.384)** : HACCP, visite blanche : niveau estimé façon Alim'confiance calculé sur 30 jours d'enregistrements, points à reprendre avec un bouton vers la bonne page.
 **13/12/2026 (v0.383)** : HACCP, page Allergènes pour l'équipe (tablette comprise), plats non renseignés signalés, rubrique allergènes dans le dossier PDF.
@@ -145,6 +154,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Prochaines étapes recommandées (ordre)
 
+- ✓ 13/12/2026 (v0.394) : RH › Contrôle URSSAF (dossier en un clic, ce qui manque, lien + QR code contrôleur) et RH › Affichage obligatoire lisible dans l'application salarié. Reste : liste des pièces à faire valider par un professionnel (K-394U).
+- ✓ 13/12/2026 (v0.393) : inventaire de fin de mois par zone (chambre froide, réserve, bar, cave), valeur du stock, ratio matière réel et théorique ; CA « Donnée manquante » jusqu'au branchement Cashpad.
+- HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.391).
 - Référencement (v0.341 fait) : suivre Search Console altair.paris (indexation, requêtes), enrichir les pages Solutions avec les vraies questions vues dans les requêtes, obtenir des liens depuis des annuaires de logiciels gratuits.
 - ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.331.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.

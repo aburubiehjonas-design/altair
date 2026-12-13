@@ -8,6 +8,10 @@ import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { myPendingSignatures } from "@/lib/services/planning-signatures";
 import { isPlanningOnly } from "@/lib/team/access-parts";
+import { myCounters } from "@/lib/services/my-counters";
+import { daysLabel } from "@/lib/team/planning-notices";
+import { fmtDays, isNegative } from "@/lib/team/leave";
+import { signedHours } from "./heures/format";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -29,7 +33,14 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
       </EmptyState>
     );
   }
-  const [w, pending] = await Promise.all([myPlanningWeek(s.ctx, date), myPendingSignatures(s.ctx)]);
+  const [w, pending, counters] = await Promise.all([myPlanningWeek(s.ctx, date), myPendingSignatures(s.ctx), myCounters(s.ctx, { today })]);
+  const changed = new Set(w.myChange?.days ?? []);
+  const atParis = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
+  // v0.395 : compteurs du salarié en un coup d'œil (détail dans l'onglet Heures).
+  const tiles: { label: string; value: string; sub: string; tone?: "danger" }[] = [];
+  if (counters?.month) tiles.push({ label: `Heures ${counters.month.label.split(" ")[0]}`, value: fmtHours(counters.month.total), sub: counters.month.validated ? `dont ${fmtHours(counters.month.validated)} validées` : "prévues" });
+  if (counters?.bank) tiles.push({ label: "Bande d'heures", value: signedHours(counters.bank.balance), sub: `au ${shortDate(counters.bank.until)}` });
+  if (counters?.leave?.cp.eligible) tiles.push({ label: "Congés", value: fmtDays(counters.leave.cp.total), sub: "disponibles", tone: isNegative(counters.leave.cp.total) ? "danger" : undefined });
   const toSign = pending.filter((p) => !(p.upToDate && p.signedAt));
   const monday = mondayOf(date);
   const thisWeek = monday === mondayOf(today);
@@ -41,6 +52,17 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
         <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-[16px] border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
           <span>✍️ {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>
           <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
+        </Link>
+      )}
+      {tiles.length > 0 && (
+        <Link href="/mon-planning/heures" className={cn("mb-4 grid gap-2", tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1")} data-my-counters aria-label="Voir mes heures et compteurs">
+          {tiles.map((t) => (
+            <span key={t.label} className="min-w-0 rounded-[16px] border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong">
+              <span className="block truncate text-[11px] font-medium text-muted">{t.label}</span>
+              <span className={cn("num block text-lg font-bold leading-tight tracking-[-0.02em]", t.tone === "danger" ? "text-danger" : "text-fg")}>{t.value}</span>
+              <span className="block truncate text-[11px] text-muted">{t.sub}</span>
+            </span>
+          ))}
         </Link>
       )}
       <div className="mb-4 flex items-center gap-2">
@@ -56,7 +78,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
         <EmptyState title="Planning pas encore publié">Votre responsable n&apos;a pas encore publié le planning de cette semaine.</EmptyState>
       ) : (
         <>
-          {w.changedAt && <div className="mb-4"><Alert tone="warning" title="Planning modifié depuis sa publication">Vérifiez vos horaires.</Alert></div>}
+          {w.myChange && <div className="mb-4" data-my-change><Alert tone="warning" title={`Horaires modifiés le ${atParis(w.myChange.at)}`}>{daysLabel(w.myChange.days)}</Alert></div>}
           <ul className="space-y-2 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
             {w.days.map((d, i) => {
               const shifts = w.shifts.filter((x) => x.date === d);
@@ -68,6 +90,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
                   <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
                     <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
                     <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
+                    {changed.has(d) && <Badge tone="warning" className="mt-0.5 px-1.5">Modifié</Badge>}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5 self-center md:self-stretch">
                     {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">📌 {w.notes[d]}</p>}

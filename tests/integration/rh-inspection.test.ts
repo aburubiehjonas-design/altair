@@ -1,0 +1,142 @@
+/** v0.394 : RH › Contrôle URSSAF (dossier ZIP, lien contrôleur RH, affichage obligatoire salariés). Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { strFromU8, unzipSync } from "fflate";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { hashToken } from "@/lib/services/auth";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { createEmployee } from "@/lib/services/team";
+import { createShift } from "@/lib/services/planning";
+import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/employee-space";
+import { loadAccessContext } from "@/lib/services/access";
+import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance-share";
+import { listPostings, myEstablishmentPostings, savePosting } from "@/lib/services/compliance-postings";
+import { ComplianceError } from "@/lib/services/compliance";
+import { RhInspectionError, createRhShare, listRhShares, publicRhShareDossier, publicRhShareView, revokeRhShare, rhInspectionCheck, rhInspectionDossier } from "@/lib/services/rh-inspection";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { addMonths } from "@/lib/team/inspection-pack";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const CUR = T.slice(0, 7), PREV = addMonths(CUR, -1);
+const pdf = (tag: string) => new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n`);
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, ana: string, karim: string, anaCtx: AccessContext;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const unzip = async (s: ReadableStream<Uint8Array>) => unzipSync(await collectStream(s));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("ControleRh");
+  B = await makeTenant("ControleRhVoisin");
+  const co = await createCompany(A.ctx, { legalName: "Controle SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Fictif" })).id;
+  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id, name: "Voisin" })).id;
+  const contract = { kind: "cdi", startDate: `${PREV}-01`, position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  ana = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Ana", birthName: "Exemple", email: "ana-ctrl@exemple.test", gender: "F", birthDate: "1995-04-02",
+    nationality: "française", contract })).id;
+  karim = (await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Karim", birthName: "Fictif", nationality: "marocaine",
+    workPermits: [{ type: "Carte de résident", number: "FICTIF-1", validFrom: null, expiry: "2031-01-01", authorizationDate: null, pending: false }],
+    contract: { ...contract, position: "Commis" } })).id;
+  await uploadEmployeeFile(A.ctx, ana, { category: "dpae", title: "Accusé DPAE fictif", fileName: "dpae.pdf", bytes: pdf("dpae") });
+  await uploadEmployeeFile(A.ctx, ana, { category: "contrat", title: "Contrat signé fictif", fileName: "contrat.pdf", bytes: pdf("contrat") });
+  await uploadEmployeeFile(A.ctx, karim, { category: "identite", title: "Titre fictif", fileName: "titre.pdf", bytes: pdf("titre") });
+  await uploadEmployeeFile(A.ctx, ana, { category: "bulletin", title: "Bulletin fictif", period: PREV, fileName: "bulletin.pdf", bytes: pdf("bulletin") });
+  await createShift(A.ctx, { establishmentId: est, employeeId: ana, date: `${PREV}-03`, startTime: "11:00", endTime: "15:00" });
+  const g = await grantEmployeeAccess(A.ctx, ana);
+  anaCtx = (await loadAccessContext((await acceptInvite(g.token!, "MotDePasse-Ana-1", { ip: null, userAgent: null })).userId, A.org.id))!;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("dossier contrôle URSSAF", () => {
+  it("état du dossier : pièces prêtes et manquantes, droits et périmètre", async () => {
+    const c = await rhInspectionCheck(A.ctx, est, { from: PREV, to: CUR });
+    expect(c.rows.map((r) => r.name)).toEqual(["Ana EXEMPLE", "Karim FICTIF"]);
+    const ana_ = Object.fromEntries(c.rows[0]!.pieces.map((p) => [p.code, p.status]));
+    expect(ana_).toMatchObject({ registre: "ok", dpae: "ok", contrat: "ok", planning: "manquant", presence: "alerte", titre: "na" });
+    const k = Object.fromEntries(c.rows[1]!.pieces.map((p) => [p.code, p.status]));
+    expect(k).toMatchObject({ registre: "alerte", dpae: "manquant", contrat: "manquant", titre: "ok", planning: "na" });
+    expect(c.gaps.length).toBeGreaterThan(0);
+    // Sans team.sensitive : titre et visite réservés.
+    const m = await rhInspectionCheck(as("manager"), est, { from: PREV, to: CUR });
+    expect(m.rows[1]!.pieces.find((p) => p.code === "titre")!.status).toBe("reserve");
+    await expect(rhInspectionCheck(A.ctx, estB, { from: PREV, to: CUR })).rejects.toThrow(PermissionDeniedError);
+    await expect(rhInspectionCheck(as("viewer"), est, { from: PREV, to: CUR })).rejects.toThrow(PermissionDeniedError);
+    await expect(rhInspectionCheck(A.ctx, est, { from: CUR, to: addMonths(CUR, 1) })).rejects.toThrow(RhInspectionError);
+  });
+
+  it("ZIP : registre, DPAE, contrats, feuille de présence, titre ; jamais de bulletin ; tracé", async () => {
+    const out = await rhInspectionDossier(A.ctx, est, "inspection_travail", { from: PREV, to: CUR }, { author: "Dirigeant" });
+    const z = await unzip(zipStream(out.entries));
+    const names = Object.keys(z);
+    expect(names).toContain("00-sommaire.pdf");
+    expect(names.some((n) => n.startsWith("01 Registre du personnel/") && n.endsWith(".csv"))).toBe(true);
+    expect(names).toContain(`04 Feuilles de presence/feuille-de-presence-${PREV}.pdf`);
+    expect(names.some((n) => n.startsWith("02 DPAE/Ana EXEMPLE/"))).toBe(true);
+    expect(names.some((n) => n.startsWith("03 Contrats signes/Ana EXEMPLE/"))).toBe(true);
+    expect(names.some((n) => n.startsWith("05 Titres de travail/Karim FICTIF/"))).toBe(true);
+    expect(names).toContain("06 Affichage obligatoire/affiches-salaries.pdf");
+    expect(names.join(" ")).not.toMatch(/bulletin/i);
+    const csv = strFromU8(z[names.find((n) => n.endsWith(".csv"))!]!);
+    expect(csv).toContain("FICTIF-1");
+    const [audit] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "rh.inspection_dossier")));
+    expect(audit).toBeTruthy();
+    const logs = await db.select().from(schema.fileDownloads).where(and(eq(schema.fileDownloads.organizationId, A.org.id), eq(schema.fileDownloads.disposition, "zip")));
+    expect(logs.length).toBe(3);
+    // Sans team.sensitive : pas de copie de titre, titre masqué dans le registre ; URSSAF : pas d'affiches.
+    const m = await rhInspectionDossier(as("manager"), est, "urssaf", { from: PREV, to: CUR }, { author: "Gérant" });
+    const zm = await unzip(zipStream(m.entries));
+    expect(Object.keys(zm).some((n) => n.startsWith("05 "))).toBe(false);
+    expect(Object.keys(zm).some((n) => n.startsWith("06 "))).toBe(false);
+    expect(strFromU8(zm[Object.keys(zm).find((n) => n.endsWith(".csv"))!]!)).not.toContain("FICTIF-1");
+    await expect(rhInspectionDossier(as("chef"), est, "urssaf", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(PermissionDeniedError);
+    await expect(rhInspectionDossier(A.ctx, est, "police", { from: PREV, to: CUR }, { author: "x" })).rejects.toThrow(RhInspectionError);
+  });
+
+  it("lien contrôleur : empreinte seule, vue et dossier sans suivi interne, coupé, autre portée refusée", async () => {
+    const r = await createRhShare(A.ctx, { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 24, label: "Contrôle fictif", authorName: "Dirigeant" });
+    const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
+    expect(row!.tokenHash).toBe(hashToken(r.token));
+    expect(row!.scope).toBe("rh");
+    const v = await publicRhShareView(r.token, "203.0.113.9");
+    expect(v.inspector).toBe("URSSAF");
+    expect(v.employees.map((e) => e.name)).toEqual(["Ana EXEMPLE", "Karim FICTIF"]);
+    expect(JSON.stringify(v)).not.toMatch(/Manquant|daysMissing|detail/);
+    const d = await publicRhShareDossier(r.token, "203.0.113.9");
+    const z = await unzip(zipStream(d.entries));
+    expect(Object.keys(z)).toContain("00-sommaire.pdf");
+    // Le lien RH n'ouvre pas le dossier du module Conformité.
+    await expect(publicShareView(r.token, T, null)).rejects.toThrow(ShareUnavailableError);
+    const list = await listRhShares(A.ctx, est);
+    expect(list[0]!.accessCount).toBe(2);
+    await revokeRhShare(A.ctx, est, r.id);
+    await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
+    await expect(createRhShare(A.ctx, { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 999, authorName: "x" })).rejects.toThrow(RhInspectionError);
+    await expect(createRhShare(as("chef"), { establishmentId: est, inspector: "urssaf", from: PREV, to: CUR, hours: 4, authorName: "x" })).rejects.toThrow(PermissionDeniedError);
+    await expect(createRhShare(A.ctx, { establishmentId: estB, inspector: "urssaf", from: PREV, to: CUR, hours: 4, authorName: "x" })).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("lien expiré ou jeton inconnu : indisponible", async () => {
+    const past = new Date(Date.now() - 48 * 3_600_000);
+    const r = await createRhShare(A.ctx, { establishmentId: est, inspector: "inspection_travail", from: CUR, to: CUR, hours: 1, authorName: "Dirigeant" }, past);
+    await expect(publicRhShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
+    await expect(publicRhShareView("x".repeat(43), null)).rejects.toThrow(ShareUnavailableError);
+  });
+});
+
+describe("affichage obligatoire (RH) et affichage numérique pour le salarié", () => {
+  it("droits RH, affiches salariés seulement, lues dans Mon espace", async () => {
+    const l = await listPostings(as("rh"), est, undefined, { rh: true });
+    expect(l.postings.every((p) => p.model.audience === "salaries")).toBe(true);
+    await expect(listPostings(as("rh"), est)).resolves.toBeTruthy(); // le rôle RH garde compliance.view
+    await expect(savePosting(as("rh"), { establishmentId: est, code: "licence", values: {} }, undefined, { rh: true })).rejects.toThrow(ComplianceError);
+    await expect(savePosting(as("chef"), { establishmentId: est, code: "inspection_travail", values: {} }, undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
+    expect(await myEstablishmentPostings(anaCtx)).toEqual([]);
+    await savePosting(as("rh"), { establishmentId: est, code: "inspection_travail", values: { service: "Unité de contrôle fictive", telephone: "01 00 00 00 00" } }, undefined, { rh: true });
+    const mine = await myEstablishmentPostings(anaCtx);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.lines).toEqual(["Service compétent : Unité de contrôle fictive", "Téléphone : 01 00 00 00 00"]);
+  });
+});

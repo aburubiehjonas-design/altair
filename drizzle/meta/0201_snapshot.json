@@ -1,5 +1,5 @@
 {
-  "id": "9d2fc2b8-73db-41df-b4c4-54ec96435ca7",
+  "id": "f7a5f84c-76ca-4803-8891-4ed7bf9ec496",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -16352,7 +16352,7 @@
       "checkConstraints": {
         "haccp_corrective_actions_source_ck": {
           "name": "haccp_corrective_actions_source_ck",
-          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre')"
+          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage')"
         },
         "haccp_corrective_actions_close_ck": {
           "name": "haccp_corrective_actions_close_ck",
@@ -16527,158 +16527,6 @@
         "haccp_sealed_exports_kind_ck": {
           "name": "haccp_sealed_exports_kind_ck",
           "value": "\"haccp_sealed_exports\".\"kind\" IN ('dossier')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.haccp_thermometers": {
-      "name": "haccp_thermometers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sonde'"
-        },
-        "last_reminder_at": {
-          "name": "last_reminder_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "haccp_thermometers_est_idx": {
-          "name": "haccp_thermometers_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "haccp_thermometers_establishment_idx": {
-          "name": "haccp_thermometers_establishment_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "haccp_thermometers_organization_id_organizations_id_fk": {
-          "name": "haccp_thermometers_organization_id_organizations_id_fk",
-          "tableFrom": "haccp_thermometers",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "haccp_thermometers_establishment_id_establishments_id_fk": {
-          "name": "haccp_thermometers_establishment_id_establishments_id_fk",
-          "tableFrom": "haccp_thermometers",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "haccp_thermometers_created_by_users_id_fk": {
-          "name": "haccp_thermometers_created_by_users_id_fk",
-          "tableFrom": "haccp_thermometers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "haccp_thermometers_kind_ck": {
-          "name": "haccp_thermometers_kind_ck",
-          "value": "\"haccp_thermometers\".\"kind\" IN ('sonde', 'infrarouge', 'enceinte')"
         }
       },
       "isRLSEnabled": false
@@ -16898,6 +16746,192 @@
           "value": "\"hour_bank_adjustments\".\"minutes\" <> 0 AND abs(\"hour_bank_adjustments\".\"minutes\") <= 60000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.hygiene_rule_signatures": {
+      "name": "hygiene_rule_signatures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_version": {
+          "name": "rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_text": {
+          "name": "rules_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature_png": {
+          "name": "signature_png",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "hygiene_rule_signatures_emp_idx": {
+          "name": "hygiene_rule_signatures_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_est_idx": {
+          "name": "hygiene_rule_signatures_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_org_idx": {
+          "name": "hygiene_rule_signatures_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hygiene_rule_signatures_organization_id_organizations_id_fk": {
+          "name": "hygiene_rule_signatures_organization_id_organizations_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_establishment_id_establishments_id_fk": {
+          "name": "hygiene_rule_signatures_establishment_id_establishments_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_employee_id_employees_id_fk": {
+          "name": "hygiene_rule_signatures_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_user_id_users_id_fk": {
+          "name": "hygiene_rule_signatures_user_id_users_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.incidents": {
@@ -19030,12 +19064,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "original_date_kind": {
-          "name": "original_date_kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "shelf_life_days": {
           "name": "shelf_life_days",
           "type": "smallint",
@@ -19287,11 +19315,7 @@
       "checkConstraints": {
         "kitchen_labels_kind_ck": {
           "name": "kitchen_labels_kind_ck",
-          "value": "\"kitchen_labels\".\"kind\" IN ('production', 'ouverture', 'temoin', 'decongelation')"
-        },
-        "kitchen_labels_date_kind_ck": {
-          "name": "kitchen_labels_date_kind_ck",
-          "value": "\"kitchen_labels\".\"original_date_kind\" IS NULL OR \"kitchen_labels\".\"original_date_kind\" IN ('dlc', 'ddm')"
+          "value": "\"kitchen_labels\".\"kind\" IN ('production', 'ouverture', 'temoin')"
         },
         "kitchen_labels_format_ck": {
           "name": "kitchen_labels_format_ck",
@@ -34874,12 +34898,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "thawed_shelf_life_days": {
-          "name": "thawed_shelf_life_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -49261,257 +49279,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.thermometer_checks": {
-      "name": "thermometer_checks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "thermometer_id": {
-          "name": "thermometer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "measured": {
-          "name": "measured",
-          "type": "numeric(5, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deviation": {
-          "name": "deviation",
-          "type": "numeric(5, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conform": {
-          "name": "conform",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "comment": {
-          "name": "comment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "performed_by": {
-          "name": "performed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled_by": {
-          "name": "cancelled_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancel_reason": {
-          "name": "cancel_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "thermometer_checks_est_idx": {
-          "name": "thermometer_checks_est_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "checked_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "thermometer_checks_thermo_idx": {
-          "name": "thermometer_checks_thermo_idx",
-          "columns": [
-            {
-              "expression": "thermometer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "checked_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "thermometer_checks_establishment_idx": {
-          "name": "thermometer_checks_establishment_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "thermometer_checks_organization_id_organizations_id_fk": {
-          "name": "thermometer_checks_organization_id_organizations_id_fk",
-          "tableFrom": "thermometer_checks",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "thermometer_checks_establishment_id_establishments_id_fk": {
-          "name": "thermometer_checks_establishment_id_establishments_id_fk",
-          "tableFrom": "thermometer_checks",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "thermometer_checks_thermometer_id_haccp_thermometers_id_fk": {
-          "name": "thermometer_checks_thermometer_id_haccp_thermometers_id_fk",
-          "tableFrom": "thermometer_checks",
-          "tableTo": "haccp_thermometers",
-          "columnsFrom": [
-            "thermometer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "thermometer_checks_recorded_by_users_id_fk": {
-          "name": "thermometer_checks_recorded_by_users_id_fk",
-          "tableFrom": "thermometer_checks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "thermometer_checks_cancelled_by_users_id_fk": {
-          "name": "thermometer_checks_cancelled_by_users_id_fk",
-          "tableFrom": "thermometer_checks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "cancelled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "thermometer_checks_action_ck": {
-          "name": "thermometer_checks_action_ck",
-          "value": "\"thermometer_checks\".\"conform\" OR \"thermometer_checks\".\"action\" IN ('retire', 'recale', 'remplace')"
-        },
-        "thermometer_checks_action_value_ck": {
-          "name": "thermometer_checks_action_value_ck",
-          "value": "\"thermometer_checks\".\"action\" IS NULL OR \"thermometer_checks\".\"action\" IN ('retire', 'recale', 'remplace')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.trace_label_photos": {
       "name": "trace_label_photos",
       "schema": "",
@@ -49965,7 +49732,7 @@
       "checkConstraints": {
         "trace_labels_usage_ck": {
           "name": "trace_labels_usage_ck",
-          "value": "\"trace_labels\".\"usage\" IN ('reception', 'ouverture', 'production', 'decongelation')"
+          "value": "\"trace_labels\".\"usage\" IN ('reception', 'ouverture', 'production')"
         },
         "trace_labels_size_ck": {
           "name": "trace_labels_size_ck",

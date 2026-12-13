@@ -27,6 +27,7 @@ import {
 } from "./google-connection";
 import { GOOGLE_ACCOUNT_PROVIDER } from "./google-account";
 import { OPEN_PUBLICATION, forgetSyncedReviews, releaseGooglePostData } from "./google-review-cleanup";
+import { recordGoogleRating } from "./review-platforms";
 
 export { GoogleError, GOOGLE_PROVIDER };
 const C = schema.integrationConnections, V = schema.reviews;
@@ -232,6 +233,8 @@ export async function syncGoogleReviews(ctx: AccessContext, establishmentId: str
       const sch = await scheduleAutoReplies(tx, ctx, establishmentId, fresh, now);
       result.scheduled = sch.scheduled;
       result.blocked = sch.blocked;
+      // « Mes notes partout » (v0.396) : relevé du jour de la note Google, pour la tendance.
+      if (rating) await recordGoogleRating(tx, ctx.organizationId, establishmentId, rating, now);
       await tx.update(C).set({ lastSyncAt: now, lastError: null, publicConfig: { ...prevCfg, lastSync: result, insights, insightsError, backfillToken, backfillDone, backfillError, backfillFailures, ...(rating ? { rating: { ...rating, at: now.toISOString() } } : {}) } satisfies GoogleEstConfig }).where(eq(C.id, conn.id));
       if (result.added || result.updated || result.linked || result.errors || conn.lastError)
         await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "google.sync", entityType: "establishment", entityId: establishmentId, after: result });

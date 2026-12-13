@@ -166,7 +166,7 @@ export async function listAlerts(ctx: AccessContext, establishmentIds: string[],
       out.push({
         kind: "prix", severity: "danger", title: `${r.item.name} : ${pct(m.pct!)}`,
         detail: `${ests.join(", ")} · ${num(m.reference!.price)} → ${num(m.current!.price)} € HT / ${r.item.unit}, du ${day(m.reference!.date)} au ${day(m.current!.date)} (${m.current!.source === "catalogue" ? "mercuriale ou prix catalogue" : m.current!.source}, fenêtre ${r.windowDays} jours, seuil ${fmtThreshold(r.thresholdPct)} %) · ${impact}`,
-        href: `/achats/prix/${r.item.id}`, date: m.current!.date,
+        href: `/achats/prix/hausses#hausse-${r.item.id}`, date: m.current!.date,
       });
     }
   }
