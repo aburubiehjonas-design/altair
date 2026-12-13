@@ -15,7 +15,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
   if (s?.tablet) return <><ManifestSync prefix="/haccp" />{children}</>;
   return (
     <>
-      <SubNav label="Sections HACCP" items={[
+      <SubNav label="Sections HACCP" phoneHiddenAt={["/haccp"]} items={[
         ...HACCP_FIELD_TABS.filter((t) => !("record" in t) || (s?.ctx && hasPermission(s.ctx, "haccp.record"))).map((t) => ({ href: t.href, label: t.label, exact: "exact" in t ? t.exact : undefined })),
         { href: "/haccp/registres", label: "Registres et réglages", match: HACCP_REGISTER_PATHS },
       ]} />

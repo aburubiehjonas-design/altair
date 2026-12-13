@@ -4,7 +4,7 @@ import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react"
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard } from "@/lib/services/haccp-personnel";
-import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE } from "@/lib/haccp/personnel";
+import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, trainingObligationMet } from "@/lib/haccp/personnel";
 import { frDate } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -32,6 +32,8 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
   const signerId = typeof sp.signer === "string" ? sp.signer : null;
   const signer = board?.rows.find((r) => r.employeeId === signerId) ?? null;
   const st = board?.status;
+  // HACCP-004 : une seule personne formée suffit par établissement ; on le dit clairement.
+  const met = st ? trainingObligationMet(st) : false;
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Personnel et hygiène"
@@ -53,11 +55,18 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
             className={`flex items-start gap-4 rounded-2xl border p-4 shadow-xs ${st.tone === "danger" ? "border-danger/40 bg-danger/[0.06]" : st.tone === "warning" ? "border-warning/40 bg-warning/[0.06]" : "border-success/35 bg-success/[0.06]"}`}>
             {st.tone === "success" ? <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-success" aria-hidden /> : <CircleAlert className={`mt-0.5 h-7 w-7 shrink-0 ${st.tone === "danger" ? "text-danger" : "text-warning"}`} aria-hidden />}
             <div className="min-w-0 space-y-1">
-              <p className="text-lg font-semibold leading-snug">
-                {st.staff === 0 ? "Aucun salarié enregistré dans cet établissement."
-                  : st.missingTraining ? "Personne n'est formé à l'hygiène (1 personne minimum)."
-                  : `${st.trained} formé(s) à l'hygiène sur ${st.staff}.`}
-              </p>
+              {met ? (
+                <>
+                  <p className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug" data-obligation="remplie">
+                    Formation hygiène <Badge tone="success">Obligation remplie</Badge>
+                  </p>
+                  <p className="text-sm text-muted">1 personne formée suffit. {st.trained} formée(s) sur {st.staff}.</p>
+                </>
+              ) : (
+                <p className="text-lg font-semibold leading-snug" data-obligation="manquante">
+                  {st.staff === 0 ? "Aucun salarié enregistré dans cet établissement." : "Personne n'est formé à l'hygiène (1 personne minimum)."}
+                </p>
+              )}
               <p className="text-sm text-muted">Règles signées : {st.signed}/{st.staff}{st.withoutProof ? ` · ${st.withoutProof} attestation(s) à photographier` : ""}</p>
             </div>
           </section>
@@ -94,15 +103,15 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
                     <tr key={r.employeeId} data-staff-row={r.employeeId}>
                       <td><span className="font-medium">{r.name}</span><span className="block text-[11px] text-muted">{r.team}</span></td>
                       <td>{r.training ? <><Badge tone="success">Formé</Badge><span className="mt-1 block text-[11px] text-muted">{r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}</span></>
-                        : <Badge tone="neutral">Non formé</Badge>}</td>
-                      <td>{r.training?.fileTrainingId ? <a href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`} target="_blank" rel="noopener" className="text-sm text-accent hover:underline">Voir</a>
+                        : met ? <span className="text-xs text-muted">Pas obligatoire</span> : <Badge tone="neutral">Non formé</Badge>}</td>
+                      <td>{r.training?.fileTrainingId ? <a href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Voir</a>
                         : r.training ? <span className="text-xs font-semibold text-warning">À photographier</span> : <span className="text-xs text-muted">—</span>}</td>
                       <td>{r.training ? (canManage
                         ? <details><summary className="cursor-pointer text-sm">{r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}</summary><div className="mt-2"><RenewalForm establishmentId={est.id} trainingId={r.training.id} validUntil={r.training.validUntil} min={r.training.doneOn ?? today} /></div></details>
                         : <span className="text-sm">{r.training.validUntil ? frDate(r.training.validUntil) : "Aucun"}</span>) : <span className="text-xs text-muted">—</span>}</td>
                       <td>{r.signedAt && r.signedVersion === board.version
-                        ? <a href={`/haccp/personnel/signature/${r.employeeId}`} target="_blank" rel="noopener" className="text-sm text-success hover:underline">Signé {fmtSigned(r.signedAt)}</a>
-                        : canRecord ? <Link href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`} className="text-sm font-semibold text-accent hover:underline">Signer</Link>
+                        ? <a href={`/haccp/personnel/signature/${r.employeeId}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm text-success hover:underline">Signé {fmtSigned(r.signedAt)}</a>
+                        : canRecord ? <Link href={`/haccp/personnel${q}${q ? "&" : "?"}signer=${r.employeeId}#signer`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">Signer</Link>
                         : <span className="text-xs text-warning">À signer</span>}</td>
                     </tr>
                   ))}</tbody>
