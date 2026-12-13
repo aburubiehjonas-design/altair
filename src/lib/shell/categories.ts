@@ -139,6 +139,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
     // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
     ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),
     e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
+    e("Achats", "/achats/prix/hausses", "Hausses de prix", "TrendingUp"),
     // Lot 6 (13/12/2026) : établissements classés par ratio matière, pertes et écarts de stock ; résumé du lundi par e-mail.
     e("Achats", "/achats/etablissements", "Comparer les établissements", "LineChart"),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),

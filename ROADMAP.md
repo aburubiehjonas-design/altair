@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.397)** : Achats, page « Hausses de prix » (surcoût sur un an, plats dont la marge baisse, fournisseur moins cher, brouillon d'e-mail de négociation envoyé par la personne).
 **13/12/2026 (v0.396)** : Marketing, « Mes notes partout » (toutes les notes sur une page, Google automatique) et QR code d'avis vers la plateforme qui a le moins d'avis.
 **13/12/2026 (v0.395)** : Mon planning, onglet Heures (heures du mois, bande d'heures, congés) et alerte automatique au salarié quand ses horaires publiés changent.
 **13/12/2026 (v0.392)** : Achats, contrôle des commandes (commande, bon de livraison, facture Pennylane côte à côte, écarts en €, avoirs à relancer, argent récupéré).

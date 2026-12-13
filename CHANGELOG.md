@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.397.0] — 13/12/2026 — Achats : alertes de hausse de prix, impact sur les plats, brouillon de négociation
+
+### Ajouté (Jonas, 13/12/2026, lot Achats 5 : « pense comme un contrôleur de gestion, un responsable des achats… » ; règles : minimaliste, peu de texte, automatisé)
+- Page `/achats/prix/hausses` (menu Achats › « Hausses de prix », lien depuis Historique des prix et depuis le centre d'alertes) : surcoût annuel total (Figure estimée), une carte par produit en hausse au-delà du seuil réglé, triée par surcoût.
+- Par produit : fiches techniques et plats touchés, coût par portion avant/après, marge HT par portion et coût matière avant/après (coût calculé deux fois par `costRecipeGraph`, le produit remis à P0 puis à P1 ; sous-recettes comprises) ; fournisseur moins cher connu (`cheaperSupplier` : autre fournisseur, offre commandable, même base kg/L) avec économie sur 12 mois (`potentialSaving`).
+- Brouillon d'e-mail de négociation (`negotiationEmail`, + phrase « offre équivalente » sans nommer le concurrent) : modifiable, « Ouvrir ma messagerie » (mailto) ou « Copier ». ALTAIR n'envoie rien, aucune écriture (pas d'audit nécessaire).
+- Service `services/price-rise-alerts.ts` (purchases.view ; fiches seulement avec recipes.view), `offerComparisons` (comparatif de plusieurs produits), calculs purs `finance/price-rise-impact.ts`. Tests unitaires et d'intégration, étape e2e.
+- Pas de migration.
+
 ## [0.396.0] — 13/12/2026 — Marketing : mes notes partout
 
 ### Ajouté (Jonas, 13/12/2026 : « un restaurant qui veut avoir les meilleures notes partout », lier TheFork et d'autres sites que Google)
