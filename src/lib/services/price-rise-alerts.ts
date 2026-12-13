@@ -1,5 +1,5 @@
 /**
- * Alertes de hausse de prix (v0.386, lot Achats 5) : pour chaque produit en hausse au-delà du seuil réglé,
+ * Alertes de hausse de prix (v0.397, lot Achats 5) : pour chaque produit en hausse au-delà du seuil réglé,
  * le surcoût annuel, les fiches techniques et les plats dont la marge baisse, un fournisseur moins cher s'il est connu,
  * et un brouillon d'e-mail de négociation. Le brouillon n'est JAMAIS envoyé par ALTAIR : la personne le relit, le copie
  * ou l'ouvre dans sa propre messagerie et l'envoie elle-même. Lecture seule (aucune écriture, donc aucun audit).

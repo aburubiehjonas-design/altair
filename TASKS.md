@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Achats, lot 5 : alertes de hausse de prix avec surcoût annuel, fiches et plats touchés (marge avant/après), fournisseur moins cher connu et brouillon d'e-mail de négociation jamais envoyé par ALTAIR (v0.386).
+- [x] Achats, lot 5 : alertes de hausse de prix avec surcoût annuel, fiches et plats touchés (marge avant/après), fournisseur moins cher connu et brouillon d'e-mail de négociation jamais envoyé par ALTAIR (v0.397).
 - [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).

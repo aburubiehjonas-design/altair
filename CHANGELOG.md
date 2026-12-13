@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.386.0] — 13/12/2026 — Achats : alertes de hausse de prix, impact sur les plats, brouillon de négociation
+## [0.397.0] — 13/12/2026 — Achats : alertes de hausse de prix, impact sur les plats, brouillon de négociation
 
 ### Ajouté (Jonas, 13/12/2026, lot Achats 5 : « pense comme un contrôleur de gestion, un responsable des achats… » ; règles : minimaliste, peu de texte, automatisé)
 - Page `/achats/prix/hausses` (menu Achats › « Hausses de prix », lien depuis Historique des prix et depuis le centre d'alertes) : surcoût annuel total (Figure estimée), une carte par produit en hausse au-delà du seuil réglé, triée par surcoût.

@@ -32,7 +32,7 @@ export interface NegotiationInput {
   baseLabel?: string | null;
   /** Quantité achetée sur 12 mois, au format français, avec son unité. */
   yearlyQuantity?: string | null;
-  /** Hausse : offre moins chère d'un autre fournisseur, ramenée à la même base (v0.386). Le concurrent n'est jamais nommé. */
+  /** Hausse : offre moins chère d'un autre fournisseur, ramenée à la même base (v0.397). Le concurrent n'est jamais nommé. */
   competingOffer?: { price: string; baseLabel: string } | null;
   restaurant: string;
   signature: string;
