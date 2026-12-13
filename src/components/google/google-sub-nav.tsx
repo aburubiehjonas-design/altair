@@ -12,7 +12,7 @@ export function GoogleSubNav() {
       { href: "/reputation/actualites", label: "Actualités Google" },
       { href: "/reputation/photos", label: "Mes photos" },
       { href: "/referencement", label: "Référencement", exact: true },
-      { href: "/referencement/partout", label: "Partout" },
+      { href: "/referencement/partout", label: "Visible partout" },
       { href: "/reputation/google", label: "Connexion Google" },
     ]} />
   );
