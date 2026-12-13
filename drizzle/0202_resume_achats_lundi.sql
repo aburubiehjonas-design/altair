@@ -8,6 +8,5 @@ CREATE TABLE "purchasing_weekly_digests" (
 );
 --> statement-breakpoint
 ALTER TABLE "purchasing_weekly_digests" ADD CONSTRAINT "purchasing_weekly_digests_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "purchasing_weekly_digests_uq" ON "purchasing_weekly_digests" USING btree ("organization_id","week_from");
---> statement-breakpoint
+CREATE UNIQUE INDEX "purchasing_weekly_digests_uq" ON "purchasing_weekly_digests" USING btree ("organization_id","week_from");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();
