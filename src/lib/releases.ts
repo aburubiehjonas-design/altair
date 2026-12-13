@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.399.0",
+    date: "2026-12-13",
+    title: "HACCP : décongélation et thermomètres vérifiés chaque mois",
+    highlights: [
+      { text: "Décongélation : touchez le produit surgelé et votre prénom, l'étiquette sort avec sa date limite (J+n) et « ne jamais recongeler ». Le registre de décongélation se remplit tout seul.", href: "/haccp/decongelation" },
+      { text: "Thermomètres : une fois par mois, 3 minutes dans l'eau glacée, tapez la valeur lue. Entre −1 et +1 °C il est fiable ; sinon ALTAIR demande ce que vous en avez fait. Les responsables reçoivent un rappel quand un thermomètre n'a pas été vérifié depuis un mois.", href: "/haccp/thermometres" },
+      { text: "Produits entamés : si la date de l'emballage est une DDM (« de préférence avant »), l'étiquette le dit, au lieu de « DLC secondaire »." },
+      { text: "Le dossier HACCP en PDF contient maintenant les décongélations et les vérifications des thermomètres." },
+    ],
+  },
+  {
     version: "0.398.0",
     date: "2026-12-13",
     title: "Marketing : votre restaurant visible partout",

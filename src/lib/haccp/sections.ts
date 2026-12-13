@@ -22,6 +22,8 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/tracabilite", label: "Traçabilité", hint: "Lots, dates limites, origine des produits." },
     { href: "/haccp/allergenes", label: "Allergènes", hint: "Les 14 allergènes de chaque plat, pour répondre à un client." },
     { href: "/haccp/etiquettes", label: "Étiquettes DLC", hint: "Imprimer les étiquettes DLC, préparateur et allergènes." },
+    { href: "/haccp/decongelation", label: "Décongélation", hint: "Produits mis à décongeler au froid, date limite J+n." },
+    { href: "/haccp/thermometres", label: "Thermomètres", hint: "Vérification mensuelle dans l'eau glacée (0 °C)." },
     { href: "/haccp/nuisibles", label: "Nuisibles", hint: "Passages du prestataire et constats." },
     { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
     { href: "/haccp/personnel", label: "Personnel et hygiène", hint: "Formation hygiène, attestations, règles signées par l'équipe." },

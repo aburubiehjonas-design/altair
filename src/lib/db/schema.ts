@@ -892,6 +892,8 @@ export const purchaseItems = pgTable("purchase_items", {
   allergensVerifiedBy: uuid("allergens_verified_by").references(() => users.id, { onDelete: "set null" }),
   /** DLC secondaire (v0.170) : jours de conservation une fois le conditionnement ouvert (J+n), choisis par l'équipe. Null = à saisir. */
   openedShelfLifeDays: smallint("opened_shelf_life_days"),
+  /** Décongélation (v0.399) : jours de conservation après la mise en décongélation au froid (J+n), choisis par l'équipe. Null = à saisir. */
+  thawedShelfLifeDays: smallint("thawed_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   /** Produit venu de la base Achats commune (v0.226) : suit ses mises à jour tant que le restaurant ne l'a pas modifié. */
@@ -2400,7 +2402,7 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre')`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 
@@ -2907,7 +2909,7 @@ export const traceLabels = pgTable("trace_labels", {
   supplierName: text("supplier_name"),
   weight: text("weight"),
   dlc: date("dlc"),
-  /** reception, ouverture, production */
+  /** reception, ouverture, production, decongelation (v0.399) */
   usage: text("usage").notNull(),
   lotNumber: text("lot_number"),
   allergens: jsonb("allergens").$type<string[]>().notNull().default([]),
@@ -2920,7 +2922,7 @@ export const traceLabels = pgTable("trace_labels", {
   createdAt: createdAt(),
 }, (t) => [
   index("trace_labels_est_idx").on(t.organizationId, t.establishmentId, t.takenAt),
-  check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production')`),
+  check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production', 'decongelation')`),
   check("trace_labels_size_ck", sql`${t.photoSize} IS NULL OR ${t.photoSize} <= 5242880`),
 ]);
 
@@ -7002,8 +7004,10 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   supplierLot: text("supplier_lot"),
   producedAt: timestamp("produced_at", { withTimezone: true }).notNull(),
   dlc: date("dlc", { mode: "string" }).notNull(),
-  /** DLC d'origine du fabricant (entame) : la DLC secondaire ne la dépasse jamais. */
+  /** Date d'origine du fabricant (entame, décongélation) : la date imprimée ne la dépasse jamais (sauf DDM déjà passée). */
   originalDlc: date("original_dlc", { mode: "string" }),
+  /** Nature de la date d'origine (v0.399) : dlc (sécurité) ou ddm (qualité) ; null = non précisée (DLC). */
+  originalDateKind: text("original_date_kind"),
   shelfLifeDays: smallint("shelf_life_days").notNull(),
   service: text("service"),
   quantity: text("quantity"),
@@ -7024,7 +7028,8 @@ export const kitchenLabels = pgTable("kitchen_labels", {
 }, (t) => [
   index("kitchen_labels_est_idx").on(t.organizationId, t.establishmentId, t.producedAt),
   uniqueIndex("kitchen_labels_lot_uq").on(t.establishmentId, t.lotNumber),
-  check("kitchen_labels_kind_ck", sql`${t.kind} IN ('production', 'ouverture', 'temoin')`),
+  check("kitchen_labels_kind_ck", sql`${t.kind} IN ('production', 'ouverture', 'temoin', 'decongelation')`),
+  check("kitchen_labels_date_kind_ck", sql`${t.originalDateKind} IS NULL OR ${t.originalDateKind} IN ('dlc', 'ddm')`),
   check("kitchen_labels_format_ck", sql`${t.format} IN ('62x29', '62x100', '102x152')`),
   check("kitchen_labels_copies_ck", sql`${t.copies} BETWEEN 1 AND 50 AND ${t.shelfLifeDays} BETWEEN 0 AND 90`),
   check("kitchen_labels_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
@@ -7098,6 +7103,56 @@ export const productPhotos = pgTable("product_photos", {
   /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
+
+/**
+ * Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). Jamais supprimés : retirés
+ * (archived_at) en gardant leurs vérifications. `last_reminder_at` évite de renvoyer le rappel plus d'une fois par semaine.
+ */
+export const haccpThermometers = pgTable("haccp_thermometers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull().default("sonde"),
+  lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("haccp_thermometers_est_idx").on(t.organizationId, t.establishmentId),
+  index("haccp_thermometers_establishment_idx").on(t.establishmentId),
+  check("haccp_thermometers_kind_ck", sql`${t.kind} IN ('sonde', 'infrarouge', 'enceinte')`),
+]);
+
+/**
+ * Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si |écart| ≤ 1 °C.
+ * Hors tolérance : ce que l'équipe a fait (retiré, recalé, remplacé) est obligatoire. Jamais modifiée : annulation avec motif.
+ */
+export const thermometerChecks = pgTable("thermometer_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  thermometerId: uuid("thermometer_id").notNull().references(() => haccpThermometers.id, { onDelete: "restrict" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  measured: numeric("measured", { precision: 5, scale: 1 }).notNull(),
+  deviation: numeric("deviation", { precision: 5, scale: 1 }).notNull(),
+  conform: boolean("conform").notNull(),
+  action: text("action"),
+  comment: text("comment"),
+  /** Personne qui a fait la vérification (prénom et initiale) sur la tablette partagée ; vide = l'auteur connecté. */
+  performedBy: text("performed_by"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("thermometer_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  index("thermometer_checks_thermo_idx").on(t.thermometerId, t.checkedAt),
+  index("thermometer_checks_establishment_idx").on(t.establishmentId),
+  check("thermometer_checks_action_ck", sql`${t.conform} OR ${t.action} IN ('retire', 'recale', 'remplace')`),
+  check("thermometer_checks_action_value_ck", sql`${t.action} IS NULL OR ${t.action} IN ('retire', 'recale', 'remplace')`),
+]);
 
 /**
  * Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer

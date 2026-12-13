@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.399.0] — 13/12/2026 — HACCP : registre de décongélation, vérification mensuelle des thermomètres, DDM sur les entamés
+
+### Ajouté (Jonas, 13/12/2026, lot F des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
+- Décongélation : nouveau type d'étiquette cuisine `decongelation` (étiqueteuse `/haccp/etiquettes?type=decongelation`, tuile « Décongélation » sur l'accueil HACCP et la tablette). Produit de la base, préparateur, imprimer : date limite = jour de mise en décongélation + J+n réglé par produit (`purchase_items.thawed_shelf_life_days`, carte « Produits décongelés » de Durées de conservation), plafonnée à la date d'origine ; mention « Décongélation au froid (0 à +4 °C). Ne jamais recongeler. » Étiquette de traçabilité `usage = decongelation` (rappel des dates de l'accueil). Registre `/haccp/decongelation` (recherche, réimpression, annulation avec motif).
+- Thermomètres : tables `haccp_thermometers` et `thermometer_checks` (ajout seul, annulation motivée, jamais supprimées : déclencheurs `altair_haccp_cancel_only`, `altair_forbid_mutation`, `altair_forbid_truncate`). Page `/haccp/thermometres` : une carte colorée par thermomètre (à jour, bientôt, à vérifier, non fiable), bouton « Vérifier » (geste de l'eau glacée, valeur, prénom). Écart > 1 °C : action obligatoire (retiré, recalé, remplacé), action corrective `thermometre` inscrite et close avec ce geste ; « remplacé » crée le neuf à vérifier. Règles pures `src/lib/haccp/thermometers.ts`.
+- Rappel mensuel : étape « thermomètres » du planificateur (`runThermometerReminders`), notification `thermometre_a_verifier` (catégorie Hygiène) aux responsables HACCP, au plus une fois par semaine et par thermomètre.
+- Entamés : nature de la date d'origine (`kitchen_labels.original_date_kind`, DLC ou DDM). DDM : mention « Après ouverture · à consommer de préférence avant », une DDM dépassée n'interdit plus l'étiquette ni ne plafonne la date ; DLC dépassée toujours refusée. Date d'origine imprimée sur l'étiquette.
+- Dossier HACCP PDF : sections « Décongélation » et « Vérification des thermomètres », lignes dans la synthèse.
+- Migration `0211_thermometres_decongelation`. Tests : `tests/unit/haccp-thermometres.test.ts`, `tests/integration/haccp-thermometres-decongelation.test.ts`.
+
+
 ## [0.398.0] — 13/12/2026 — Marketing : visible partout (cohérence des fiches, page publique du restaurant, à faire de la semaine)
 
 ### Ajouté (Jonas, 13/12/2026 : « penser comme une société de référencement… avoir de la visibilité sur internet pour son restaurant » ; lot 4 « Visible partout »)

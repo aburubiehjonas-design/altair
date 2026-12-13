@@ -15,6 +15,7 @@ import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runEmployeeExits } from "@/lib/services/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp-corrective";
+import { runThermometerReminders } from "@/lib/services/haccp-thermometers";
 import { runHaccpLateAlerts } from "@/lib/services/haccp-now";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
@@ -105,6 +106,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // HACCP : écarts détectés (sondes muettes, relevés et nettoyage de la veille, DLC dépassées) ouverts au registre,
     // avant les automatisations pour qu'elles les signalent dans la même passe.
     { name: "HACCP", run: async () => { const h = await runHaccpAutomation(now); if (h.opened) info(`HACCP : ${h.opened} action(s) corrective(s) ouverte(s)`); } },
+    // Thermomètres (v0.399) : vérification dans l'eau glacée attendue chaque mois ; rappel hebdomadaire tant qu'elle manque.
+    { name: "thermomètres", run: async () => { const n = await runThermometerReminders(now); if (n) info(`thermomètres : ${n} rappel(s) envoyé(s)`); } },
     { name: "HACCP en retard", run: async () => { const h = await runHaccpLateAlerts(now); if (h.sent) info(`HACCP en retard : ${h.sent} rappel(s) envoyé(s), ${h.establishments} établissement(s)`); } },
     { name: "automatisations", run: async () => {
       const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
