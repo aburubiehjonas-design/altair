@@ -4,6 +4,7 @@
  * sera de la même taille que l'icône »). Fonctions pures, utilisables côté serveur comme dans le navigateur.
  */
 import { familyIcon, familyKey, iconSrc, type FamilyIconMap } from "./product-images";
+import { similarFamily } from "./families";
 
 /** Réglage d'une catégorie (sans l'image elle-même, servie à part). */
 export type FamilySetting = { id: string; family: string; position: number | null; icon: string | null; imageVersion: string | null };
@@ -56,4 +57,18 @@ export function cleanFamilyName(raw: string | null | undefined): string | null {
   const v = (raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   if (!v) return null;
   return v.charAt(0).toLocaleUpperCase("fr") + v.slice(1);
+}
+
+/**
+ * Catégories proposées en un clic dans l'écran Catégories (v0.421, demande du porteur du 13/12/2026 : « ajoute vins et
+ * champagne dans les catégories, consommables aussi »). Chacune a son icône ; le restaurant garde la main (renommer, supprimer).
+ */
+export const CATEGORY_PRESETS = [
+  "Fruits et légumes", "Viandes et volailles", "Charcuterie", "Poissons et fruits de mer", "Crèmerie", "Boulangerie",
+  "Surgelés et glaces", "Épicerie", "Desserts", "Boissons", "Vins et champagne", "Hygiène et entretien", "Consommables",
+] as const;
+
+/** Catégories proposées que le restaurant n'a pas encore (ni sous un nom proche : « Vins et champagnes », « consommable »). */
+export function missingCategoryPresets(existing: readonly string[]): string[] {
+  return CATEGORY_PRESETS.filter((p) => !existing.some((e) => familyKey(e) === familyKey(p)) && !similarFamily(p, existing));
 }

@@ -31,7 +31,7 @@ export async function toIconImage(file: File, size = FAMILY_IMAGE_SIZE): Promise
   return blob;
 }
 
-export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly string[] }) {
+export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[]; icons: readonly string[]; suggestions?: { family: string; visual: string }[] }) {
   const router = useRouter();
   const [order, setOrder] = useState(rows);
   const [editing, setEditing] = useState<string | null>(null);
@@ -65,6 +65,8 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
     if (!n) return;
     start(async () => { const r = await createFamilyAction(n); if (r.ok) setAdding(""); done(r); });
   };
+  // v0.421 : catégories proposées (Vins et champagne, Consommables…) ajoutées en un clic, avec leur icône.
+  const addPreset = (n: string) => start(async () => done(await createFamilyAction(n)));
   const askRemove = (r: Row) => { setRemoving(r.family); setTarget(r.count ? "" : NO_FAMILY); };
   const remove = (family: string) => {
     if (!target) return;
@@ -93,6 +95,19 @@ export function CategoriesEditor({ rows, icons }: { rows: Row[]; icons: readonly
         <button type="submit" disabled={pending || !adding.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50 touch-manipulation">
           <Plus className="h-4 w-4" /> Ajouter</button>
       </form>
+      {suggestions.length > 0 && (
+        <div className="mb-5" data-category-suggestions>
+          <p className="mb-2 text-xs font-medium text-muted">Catégories proposées : un clic pour l&apos;ajouter</p>
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((sg) => (
+              <button key={sg.family} type="button" disabled={pending} onClick={() => addPreset(sg.family)} data-category-suggestion={sg.family}
+                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-[13px] font-semibold hover:border-accent disabled:opacity-50 touch-manipulation">
+                <ProductThumb src={sg.visual} size="sm" /><Plus className="h-3.5 w-3.5 text-muted" aria-hidden />{sg.family}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => onFile(e.target.files?.[0])} />
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3" aria-label="Catégories, de gauche à droite">
         {order.map((r, i) => (
