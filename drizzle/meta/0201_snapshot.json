@@ -1,5 +1,5 @@
 {
-  "id": "d996f2a2-d799-4295-bf31-64aeadf8787c",
+  "id": "f7a5f84c-76ca-4803-8891-4ed7bf9ec496",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -13255,18 +13255,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "menu_token": {
-          "name": "menu_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "menu_google": {
-          "name": "menu_google",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -13281,21 +13269,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "establishments_menu_token_uq": {
-          "name": "establishments_menu_token_uq",
-          "columns": [
-            {
-              "expression": "menu_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -16773,6 +16746,192 @@
           "value": "\"hour_bank_adjustments\".\"minutes\" <> 0 AND abs(\"hour_bank_adjustments\".\"minutes\") <= 60000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.hygiene_rule_signatures": {
+      "name": "hygiene_rule_signatures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_version": {
+          "name": "rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_text": {
+          "name": "rules_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature_png": {
+          "name": "signature_png",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "hygiene_rule_signatures_emp_idx": {
+          "name": "hygiene_rule_signatures_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_est_idx": {
+          "name": "hygiene_rule_signatures_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_org_idx": {
+          "name": "hygiene_rule_signatures_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hygiene_rule_signatures_organization_id_organizations_id_fk": {
+          "name": "hygiene_rule_signatures_organization_id_organizations_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_establishment_id_establishments_id_fk": {
+          "name": "hygiene_rule_signatures_establishment_id_establishments_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_employee_id_employees_id_fk": {
+          "name": "hygiene_rule_signatures_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_user_id_users_id_fk": {
+          "name": "hygiene_rule_signatures_user_id_users_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.incidents": {
@@ -24600,19 +24759,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::jsonb"
-        },
-        "schedule": {
-          "name": "schedule",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_history": {
-          "name": "price_history",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "created_by": {
           "name": "created_by",

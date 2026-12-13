@@ -1,4 +1,4 @@
--- Cartes de l'année (v0.404) : dates des cartes, historique des prix, lien permanent de la carte du jour.
+-- Cartes de l'année (v0.404) : dates des cartes, historique des prix, lien permanent de la carte du jour, menu Google.
 ALTER TABLE "establishments" ADD COLUMN "menu_token" text;--> statement-breakpoint
 ALTER TABLE "establishments" ADD COLUMN "menu_google" jsonb;--> statement-breakpoint
 ALTER TABLE "menu_cards" ADD COLUMN "schedule" jsonb;--> statement-breakpoint

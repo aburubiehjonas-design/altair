@@ -96,6 +96,10 @@ describe("cartes de l'année", () => {
     expect((await menuLink(A.ctx, est, { create: true })).token).toBe(l.token);
     expect((await todayCardUnchecked(A.ctx.organizationId, est, new Date("2027-02-14T12:00:00Z")))?.id).toBe(valentin);
     expect((await todayCardUnchecked(A.ctx.organizationId, est, new Date("2027-05-14T12:00:00Z")))?.id).toBe(base);
+    // Un événement du calendrier marketing avec une carte passe avant les dates.
+    await db.insert(schema.marketingEvents).values({ organizationId: A.ctx.organizationId, establishmentId: est, kind: "soiree", title: "Soirée", eventDate: "2027-05-14", menuCardId: valentin, createdBy: A.ctx.userId });
+    expect((await todayCardUnchecked(A.ctx.organizationId, est, new Date("2027-05-14T12:00:00Z")))?.id).toBe(valentin);
+    expect((await todayCardUnchecked(A.ctx.organizationId, est, new Date("2027-05-15T12:00:00Z")))?.id).toBe(base);
     const pub = await publicMenuCard(l.token!);
     expect(pub?.id).toBe(base); // aujourd'hui (décembre) : la carte sans dates
     expect(Buffer.from((await menuLinkQrSheet(A.ctx, est)).subarray(0, 5)).toString()).toBe("%PDF-");

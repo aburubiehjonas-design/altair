@@ -20,6 +20,8 @@ import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { submitCartAction, type CartState } from "./actions";
+import { BudgetBar, type PosteBudgetView } from "@/components/purchasing/budget-bar";
+import { COST_CENTERS, COST_CENTER_LABELS, budgetGauge, guessCostCenter, type CostCenter } from "@/lib/purchasing/cost-centers";
 
 type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
 type CartLine = { itemId: string; supplierId: string; amount: string };
@@ -46,8 +48,8 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
 const PAGE = 50;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
-export function CatalogShop({ establishmentId, canManage, today, time, families, familyImages, items, suppliers }: {
-  establishmentId: string; canManage: boolean; today: string; time: string; families: string[]; familyImages?: Readonly<Record<string, string>>; items: CatalogItem[]; suppliers: Supplier[];
+export function CatalogShop({ establishmentId, canManage, canApprove = false, budgets = [], today, time, families, familyImages, items, suppliers }: {
+  establishmentId: string; canManage: boolean; canApprove?: boolean; budgets?: PosteBudgetView[]; today: string; time: string; families: string[]; familyImages?: Readonly<Record<string, string>>; items: CatalogItem[]; suppliers: Supplier[];
 }) {
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
@@ -89,6 +91,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
     if (s.status !== "success") return;
     const keep = keepRef.current;
     setCart(keep);
+    setPosteChoice(null);
     if (keep.length) localStorage.setItem(storeKey, JSON.stringify(keep)); else localStorage.removeItem(storeKey);
   }, [s, storeKey]);
 
@@ -167,6 +170,13 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
       .sort((a, b) => (a.s.delivery ?? "9").localeCompare(b.s.delivery ?? "9") || a.s.name.localeCompare(b.s.name, "fr"));
   }, [cart, byId, sup]);
   const total = Money.sum(groups.map((g) => g.ht));
+  // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
+  const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  const autoPoste = useMemo(() => guessCostCenter(groups.flatMap((g) => g.lines.map((x) => ({ family: x.it.family, amountHt: x.ht })))), [groups]);
+  const poste = posteChoice ?? autoPoste;
+  const posteBudget = budgets.find((b) => b.costCenter === poste && b.budget);
+  const posteGauge = posteBudget ? budgetGauge(Money.of(posteBudget.budget!), Money.of(posteBudget.spent), Money.of(posteBudget.pending), total) : null;
+  const toValidate = !canApprove && posteGauge?.state === "depasse";
   const advice = useMemo(() => minimumAdvice(groups.flatMap((g) => g.lines.map((x) => ({
     itemId: x.it.itemId, name: x.it.name, supplierId: g.s.id, amountHt: new D(x.ht.toFixed()),
     alternatives: x.it.offers.filter((o) => o.supplierId !== g.s.id).map((o) => ({ supplierId: o.supplierId, amountHt: new D(lineHt(x.it, o.supplierId, x.line.amount)!.toFixed()) })),
@@ -184,7 +194,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
     setFrancoAsk(false);
     const fd = new FormData();
     const supplierOpts = Object.fromEntries(groups.filter((g) => !skip.has(g.s.id)).map((g) => { const o = optOf(g.s.id); return [g.s.id, { expectedDate: o.date || null, comment: o.comment.trim() || null }]; }));
-    fd.set("payload", JSON.stringify({ establishmentId, lines, send, email, suppliers: supplierOpts }));
+    fd.set("payload", JSON.stringify({ establishmentId, lines, send, email, costCenter: poste, suppliers: supplierOpts }));
     action(fd);
   };
   const supplierCounts = useMemo(() => new Map(suppliers.map((x) => [x.id, items.filter((i) => i.offers.some((o) => o.supplierId === x.id)).length])), [suppliers, items]);
@@ -311,6 +321,17 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
               {groups.map((g) => <li key={g.s.id} className="flex justify-between gap-3"><span className="truncate text-accent">{g.s.name}</span><span className="num">{formatEUR(g.ht)}</span></li>)}
             </ul>
             <div className="mt-3 flex items-baseline justify-between"><span className="text-sm font-semibold">Total HT</span><span className="num text-3xl font-bold tracking-tight">{formatEUR(total)}</span></div>
+            {groups.length > 0 && (
+              <div className="mt-4 space-y-3" data-cart-poste={poste}>
+                <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Poste">
+                  {COST_CENTERS.map((c) => (
+                    <button key={c} type="button" role="radio" aria-checked={poste === c} onClick={() => setPosteChoice(c)} data-poste={c}
+                      className={cn("h-10 rounded-xl border text-[13px] font-semibold touch-manipulation", poste === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent")}>{COST_CENTER_LABELS[c]}</button>
+                  ))}
+                </div>
+                {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} />}
+              </div>
+            )}
             {canManage && groups.length > 0 && (
               <div className="mt-4 space-y-2">
                 {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
@@ -327,7 +348,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
                     <Button type="button" variant="secondary" className="w-full" onClick={() => setFrancoAsk(false)}>Compléter le panier</Button>
                   </div>
                 ) : (
-                  <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => (below.length ? setFrancoAsk(true) : submit(true))} data-cart-send>{pending ? "Envoi…" : email ? "Valider et envoyer" : "Valider les commandes"}</Button>
+                  <Button type="button" className="w-full" disabled={pending || !!badDate} onClick={() => (below.length ? setFrancoAsk(true) : submit(true))} data-cart-send>{pending ? "Envoi…" : toValidate ? "Envoyer pour validation" : email ? "Valider et envoyer" : "Valider les commandes"}</Button>
                 )}
                 <Button type="button" variant="secondary" className="w-full" disabled={pending || !!badDate} onClick={() => submit(false)}>Enregistrer en brouillon</Button>
               </div>
@@ -499,6 +520,7 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
               </ul>
             )}
             <div className="mt-4 flex items-baseline justify-between"><span className="text-sm font-semibold">Total HT</span><span className="num text-3xl font-bold tracking-tight">{formatEUR(total)}</span></div>
+            {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} className="mt-4" />}
             <Button type="button" className="mt-4 w-full" disabled={!cart.length} onClick={() => setOpen(true)} data-cart-open>Vérifier mon panier <ArrowRight className="h-4 w-4" aria-hidden /></Button>
           </div>
         </aside>
@@ -510,7 +532,8 @@ export function CatalogShop({ establishmentId, canManage, today, time, families,
           <span className="relative shrink-0"><ShoppingCart className="h-7 w-7" aria-hidden />
             <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-[11px] font-bold text-accent">{cart.length}</span></span>
           <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
-            <span className="block text-[13px] opacity-80">{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}</span></span>
+            <span className="block text-[13px] opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" ? " ⚠" : ""}</span>
+              : <>{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}</>}</span></span>
           <span className="num text-[17px] font-bold">{formatEUR(total)}</span>
           <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
         </button>
@@ -569,9 +592,9 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
       <ul className="space-y-2">
         {s.results.map((r) => (
           <li key={r.orderId}><Link href={`/achats/commandes/${r.orderId}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong">
-            <div className="min-w-0 flex-1"><p className="font-semibold">{r.supplierName}{r.number ? ` · ${r.number}` : " · brouillon"}</p>
+            <div className="min-w-0 flex-1"><p className="font-semibold">{r.supplierName}{r.number ? ` · ${r.number}` : r.pendingApproval ? "" : " · brouillon"}</p>
               <p className="text-xs text-muted">Livraison {dayLabel(r.expectedDate)} · {formatEUR(Money.of(r.totalHt))} HT</p></div>
-            {r.mail ? (r.mail.emailed ? <Badge tone="success">E-mail envoyé</Badge> : <Badge tone="warning">{r.mail.reason === "sans_boite" ? "Boîte d'envoi non reliée" : "Pas d'adresse e-mail"}</Badge>) : r.number ? <Badge tone="neutral">À transmettre</Badge> : <Badge tone="neutral">Brouillon</Badge>}
+            {r.pendingApproval ? <Badge tone="warning">À valider</Badge> : r.mail ? (r.mail.emailed ? <Badge tone="success">E-mail envoyé</Badge> : <Badge tone="warning">{r.mail.reason === "sans_boite" ? "Boîte d'envoi non reliée" : "Pas d'adresse e-mail"}</Badge>) : r.number ? <Badge tone="neutral">À transmettre</Badge> : <Badge tone="neutral">Brouillon</Badge>}
           </Link></li>
         ))}
       </ul>

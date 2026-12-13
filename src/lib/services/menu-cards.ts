@@ -24,6 +24,7 @@ import { cardLayoutSchema, cleanLayout, emptyLayout, parseLayout, type CardLayou
 import { activeCard, parseSchedule, presetSchedule, readSchedule, type CardSchedule } from "@/lib/carte/schedule";
 import { parsePriceHistory, priceDiff, pushPriceHistory, type PriceHistoryEntry } from "@/lib/carte/prices";
 import { parisDay } from "@/lib/carte/sold-out";
+import { scheduledMenuCard } from "./marketing-calendar";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -296,7 +297,11 @@ async function cardsOf(organizationId: string, establishmentId: string, dbx: DB)
 
 /** Carte du jour d'un établissement (heure de Paris), sans contrôle de droits. */
 export async function todayCardUnchecked(organizationId: string, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<MenuCardRow | null> {
-  return activeCard(await cardsOf(organizationId, establishmentId, dbx), parisDay(now));
+  const day = parisDay(now);
+  const cards = await cardsOf(organizationId, establishmentId, dbx);
+  // Un événement du calendrier marketing qui prévoit une carte passe avant les dates et les saisons.
+  const ev = await scheduledMenuCard(organizationId, establishmentId, day, dbx);
+  return (ev && cards.find((c) => c.id === ev.menuCardId)) || activeCard(cards, day);
 }
 
 /** Lien permanent de la carte du jour (créé au premier appel) et carte montrée aujourd'hui. */
