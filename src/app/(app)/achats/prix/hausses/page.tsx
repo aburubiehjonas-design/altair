@@ -6,7 +6,7 @@ import { fmtThreshold, formatEUR, formatUnitPrice, type D, type Money } from "@/
 import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { NegotiationDraft } from "@/components/purchases/negotiation-draft";
-import { FigureCard, FigureInline } from "@/components/finance/figure";
+import { FigureInline } from "@/components/finance/figure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Hausses de prix" };
@@ -27,11 +27,13 @@ export default async function PriceRiseAlertsPage() {
         description={<>Plus de {fmtThreshold(threshold)} % en {control.riseWindowDays} jours (<Link href="/achats/reglages" className="underline">régler</Link>). Estimations, pas de la comptabilité.</>}
         actions={<Link href="/achats/prix" className="text-sm text-muted hover:text-fg">← Historique des prix</Link>} />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <FigureCard figure={total} emphasis />
-        <Card><p className="text-xs font-semibold text-muted">Produits en hausse</p><p className="num mt-2 text-2xl font-semibold" data-rise-count>{alerts.length}</p></Card>
-        <Card><p className="text-xs font-semibold text-muted">Plats touchés</p><p className="num mt-2 text-2xl font-semibold">{dishes.size}</p><p className="mt-1 text-xs text-muted">{withCheaper} moins cher(s) ailleurs</p></Card>
-      </div>
+      <Card className="mb-6">
+        <dl className="grid grid-cols-3 gap-3 text-center sm:text-left">
+          <div><dt className="text-xs font-semibold text-muted">Surcoût / an</dt><dd className="mt-1 text-xl font-semibold sm:text-2xl" data-rise-total><FigureInline figure={total} prefix="+" /></dd></div>
+          <div><dt className="text-xs font-semibold text-muted">Produits</dt><dd className="num mt-1 text-xl font-semibold sm:text-2xl" data-rise-count>{alerts.length}</dd></div>
+          <div><dt className="text-xs font-semibold text-muted">Plats touchés</dt><dd className="num mt-1 text-xl font-semibold sm:text-2xl">{dishes.size}</dd>{withCheaper > 0 && <dd className="text-xs text-muted">{withCheaper} moins cher(s) ailleurs</dd>}</div>
+        </dl>
+      </Card>
 
       {!alerts.length ? (
         <Card><EmptyState title="Aucune hausse" /></Card>
@@ -45,10 +47,10 @@ export default async function PriceRiseAlertsPage() {
                   <div>
                     <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold"><Link href={`/achats/prix/${row.item.id}`} className="hover:text-accent">{row.item.name}</Link> <ChangeBadge pct={m.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></h2>
                     <p className="mt-1 text-sm text-muted">
-                      <span className="num">{formatUnitPrice(m.reference!.price)}</span> → <span className="num font-semibold text-fg">{formatUnitPrice(m.current!.price)}</span> € HT / {row.item.unit} · du {day(m.reference!.date)} au {day(m.current!.date)} · {m.current!.supplier} ({SOURCE[m.current!.source] ?? m.current!.source})
+                      <span className="num">{formatUnitPrice(m.reference!.price)}</span> → <span className="num font-semibold text-fg">{formatUnitPrice(m.current!.price)}</span> HT / {row.item.unit} · du {day(m.reference!.date)} au {day(m.current!.date)} · {m.current!.supplier} ({SOURCE[m.current!.source] ?? m.current!.source})
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <p className="text-xs text-muted">Surcoût / an</p>
                     <p className="text-lg font-semibold"><FigureInline figure={row.impact} prefix="+" /></p>
                   </div>
@@ -81,7 +83,7 @@ export default async function PriceRiseAlertsPage() {
                       <h3 className="mb-2 text-sm font-semibold">Fournisseur moins cher</h3>
                       {cheaper ? (
                         <p className="text-sm" data-rise-cheaper={cheaper.supplierName}>
-                          <span className="font-semibold">{cheaper.supplierName}</span>{cheaper.label ? ` (${cheaper.label})` : ""}  : <span className="num">{formatUnitPrice(cheaper.normalized)}</span> € HT {cheaper.baseLabel} (<span className="num text-success">{pct(cheaper.gapPct)}</span>)
+                          <span className="font-semibold">{cheaper.supplierName}</span>{cheaper.label ? ` (${cheaper.label})` : ""}  : <span className="num">{formatUnitPrice(cheaper.normalized)}</span> HT {cheaper.baseLabel} (<span className="num text-success">{pct(cheaper.gapPct)}</span>)
                           <br /><span className="text-muted">Économie / an : </span><FigureInline figure={cheaper.saving} />
                         </p>
                       ) : <p className="text-sm text-muted">Aucun connu.</p>}
