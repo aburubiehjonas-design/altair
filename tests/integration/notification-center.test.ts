@@ -7,10 +7,11 @@ import { loadAccessContext } from "@/lib/services/access";
 import { inviteMember } from "@/lib/services/members";
 import {
   NotificationError, deliverPendingPush, dispatchNotification, getPreferences, listDeliveries, listTemplates, pushKeys, removePushSubscription, resetTemplate,
-  savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, purgeOldDeliveries, membersWith,
+  saveNativePushSubscription, savePushSubscription, saveTemplate, sendTestNotification, setNotificationPhone, setPreference, purgeOldDeliveries, membersWith,
 } from "@/lib/services/notification-center";
 import { notify } from "@/lib/services/feedback";
 import { sentPushLog } from "@/lib/notify/push";
+import { sentNativeLog } from "@/lib/notify/native-push";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -110,6 +111,31 @@ describe("centre de notifications", () => {
     await dispatchNotification(db, A.org.id, [staff.userId], { category: "absences", title: "X" });
     await db.delete(schema.pushSubscriptions);
     expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 1 });
+  });
+
+  it("push des applications des stores : jeton Android et iPhone, envoi simulé, un appareil partagé suit la personne connectée", async () => {
+    const fcm = "f".repeat(20) + ":APA91b" + "x".repeat(140);
+    const apns = "ab".repeat(32);
+    await expect(saveNativePushSubscription(staff, { platform: "android", token: "trop-court".repeat(7), app: "haccp" })).rejects.toThrow(NotificationError);
+    await expect(saveNativePushSubscription(staff, { platform: "ios", token: apns, app: "inconnue" })).rejects.toThrow(NotificationError);
+    await expect(saveNativePushSubscription(staff, { platform: "ios", token: "zz".repeat(32), app: "haccp" })).rejects.toThrow(NotificationError);
+    await saveNativePushSubscription(staff, { platform: "android", token: fcm, app: "planning" });
+    await saveNativePushSubscription(staff, { platform: "ios", token: apns.toUpperCase(), app: "haccp" });
+    // Même jeton renvoyé à l'ouverture suivante : pas de doublon.
+    await saveNativePushSubscription(staff, { platform: "ios", token: apns, app: "haccp" });
+    const devices = (await getPreferences(staff)).devices;
+    expect(devices.map((d) => [d.label, d.endpointHint]).sort()).toEqual([["ALTAIR - HACCP sur iPhone/iPad", "application des stores"], ["ALTAIR - PLANNING sur Android", "application des stores"]]);
+    const ends = (await db.select({ e: schema.pushSubscriptions.endpoint }).from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, staff.userId))).map((x) => x.e).sort();
+    expect(ends).toEqual([`apns:fr.ajm.altair.haccp:${apns}`, `fcm:${fcm}`]);
+    sentNativeLog.length = 0;
+    await dispatchNotification(db, A.org.id, [staff.userId], { category: "hygiene", kind: "haccp_en_retard", title: "Relevé en retard", body: "Chambre froide", href: "/haccp" });
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    expect(sentNativeLog.map((x) => x.target).sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([{ kind: "apns", topic: "fr.ajm.altair.haccp", token: apns }, { kind: "fcm", token: fcm }]);
+    expect(sentNativeLog[0]!.payload).toMatchObject({ title: "Relevé en retard", href: "/haccp", tag: "hygiene" });
+    // Téléphone partagé : le jeton passe au gérant qui se connecte ensuite.
+    await saveNativePushSubscription(A.ctx, { platform: "android", token: fcm, app: "planning" });
+    expect((await getPreferences(staff)).devices).toHaveLength(1);
+    await db.delete(schema.pushSubscriptions);
   });
 
   it("SMS : simulé, numéro masqué dans l'historique, rien sans numéro", async () => {

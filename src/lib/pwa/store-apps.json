@@ -1,5 +1,6 @@
 {
-  "host": "https://altair.klencio.fr",
+  "host": "https://altair.paris",
+  "legacyHosts": ["altair.klencio.fr"],
   "apps": [
     {
       "code": "haccp",

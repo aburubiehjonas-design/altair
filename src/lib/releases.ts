@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.414.0",
+    date: "2026-12-13",
+    title: "Applications des stores : altair.paris et notifications sur le téléphone",
+    highlights: [
+      { text: "La prochaine version des 5 applications (HACCP, Planning, Marketing, Pointeuse, Commande) ouvre directement altair.paris. Après la mise à jour, il faut se reconnecter une fois (et réappairer une fois un appareil partagé)." },
+      { text: "Notifications sur le téléphone, même application fermée : relevé HACCP en retard, planning modifié et tous les sujets que vous choisissez. L'application les propose une fois ; touchez une notification pour ouvrir la bonne page.", href: "/notifications/preferences" },
+      { text: "La page « Pas de connexion » qui s'affichait parfois sur iPhone alors qu'internet marchait disparaît avec cette nouvelle version." },
+    ],
+  },
+  {
     version: "0.413.0",
     date: "2026-12-13",
     title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",

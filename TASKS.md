@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Applications des stores (audit APP-001 à APP-004, v0.414) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
 - [x] Audit 360° v0.410, points Achats et Marketing : carte « Démarrer » et mercuriale en photo/PDF (ACHATS-001), accueil Achats à 320 px (ACHATS-002), test colis → unité → kilo (ACHATS-003), base de calcul du tableau de bord (ACHATS-005), Affichage allégé sur téléphone (MKT-001) (v0.413). ACHATS-004 (factures électroniques) attend Pennylane.
 - [x] Audit 360° lot 1 (P0) : photo de pointage au choix (au hasard par défaut), mentions légales, CGU, confidentialité et contrat de sous-traitance finaux, mots de passe courants refusés, 3 petits bugs (v0.412). Reste : relecture par un avocat (K-472) ; autres lots de l'audit dans d'autres fils.
 - [x] Audit 360° v0.410, HACCP-001 à 004 : accueil HACCP téléphone réduit à la tâche du moment + modules (le reste replié), « Pour démarrer » en 5 étapes sur un compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » dès une personne formée (v0.411). Reste : essai sur un vrai téléphone.
