@@ -23,8 +23,9 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
           set +e
-          echo "== Journal (démarrage précédent) 18:45-19:12 UTC, hors bruit"
-          timeout 40 journalctl -b -1 --no-pager --since "2026-12-13 18:45:00" --until "2026-12-13 19:12:00" -o short-iso 2>&1 | grep -v -E "ttrpc: received message|copy stream failed" | cut -c1-260 | head -150
-          echo "== Nombre de lignes par minute"
-          timeout 40 journalctl -b -1 --no-pager --since "2026-12-13 18:45:00" --until "2026-12-13 19:40:00" -o short-iso 2>&1 | cut -c1-16 | sort | uniq -c | head -60
+          T="timeout 30"
+          echo "== Application 18:52-19:40 UTC"; $T docker logs -t --since 2026-12-13T18:52:00Z --until 2026-12-13T19:40:00Z altair-app-1 2>&1 | cut -c1-240 | grep -v "Deprecation\|trace-deprecation" | head -80
+          echo "== Base 18:52-19:40 UTC"; $T docker logs -t --since 2026-12-13T18:52:00Z --until 2026-12-13T19:40:00Z altair-db-1 2>&1 | cut -c1-240 | head -60
+          echo "== Pression disque depuis le démarrage"; cat /proc/pressure/io
+          echo "== Statistiques disque"; cat /proc/diskstats | awk '$3 ~ /^(sda|vda|nvme0n1)$/'
           SH
