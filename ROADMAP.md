@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.390)** : HACCP, plan de maîtrise sanitaire écrit par ALTAIR depuis les réglages, à valider par le responsable, en PDF et dans l'accès contrôleur.
 **13/12/2026 (v0.389)** : RH › Entretiens, échéance de l'entretien professionnel calculée par salarié, fiche en 5 points signée à l'écran, PDF rangé dans le dossier.
 **13/12/2026 (v0.388)** : Achats, comparer les établissements (ratio matière, pertes, écarts de stock) et résumé du lundi par e-mail.
 **13/12/2026 (v0.387)** : HACCP › Personnel, qui est formé à l'hygiène, attestation en photo, rappel de recyclage choisi par le restaurant, règles d'hygiène signées sur la tablette.

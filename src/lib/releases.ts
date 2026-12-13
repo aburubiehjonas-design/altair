@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.390.0",
+    date: "2026-12-13",
+    title: "HACCP : plan de maîtrise sanitaire écrit pour vous",
+    highlights: [
+      { text: "HACCP › Plan de maîtrise sanitaire : ALTAIR l'écrit seul depuis vos réglages et vos relevés.", href: "/haccp/pms" },
+      { text: "Vert : complet. Orange : à relire. Rouge : un bouton pour compléter." },
+      { text: "« Valider le plan », PDF, et le contrôleur le télécharge depuis son accès." },
+    ],
+  },
+  {
     version: "0.389.0",
     date: "2026-12-13",
     title: "RH : entretiens professionnels signés à l'écran",

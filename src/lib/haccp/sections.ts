@@ -30,6 +30,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/visite-blanche", label: "Visite blanche", hint: "Votre niveau estimé, comme un inspecteur, et quoi reprendre en premier." },
     { href: "/haccp/suivi", label: "Suivi par jour", hint: "Ce qui a été fait ou manqué chaque jour." },
     { href: "/haccp/historique", label: "Journal complet", hint: "Toutes les saisies HACCP, avec export." },
+    { href: "/haccp/pms", label: "Plan de maîtrise sanitaire", hint: "Le plan écrit par ALTAIR depuis vos réglages, à valider." },
     { href: "/haccp/dossier", label: "Dossier PDF", hint: "Le dossier à présenter lors d'un contrôle." },
     { href: "/haccp/controleur", label: "Accès contrôleur", hint: "Lien temporaire en lecture seule pour un contrôle d'hygiène." },
   ] },

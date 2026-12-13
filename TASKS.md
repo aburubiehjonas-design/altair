@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP : plan de maîtrise sanitaire rédigé depuis les réglages (sections renseignées, « à valider », données manquantes avec lien), validation avec empreinte (« à revalider » si un réglage change), PDF, téléchargeable depuis l'accès contrôleur (v0.390). Reste : personnel (formation, lot D), allergènes (lot E) et décongélation (lot F) à reprendre dans le plan quand ces lots sont en ligne.
 - [x] RH › Entretiens : échéance de l'entretien professionnel calculée par salarié (dans l'année, puis tous les 4 ans, état des lieux à 8 ans), fiche en 5 points signée à l'écran par le salarié et le responsable, PDF rangé dans son dossier (v0.389). Reste : faire valider la règle et la fiche par l'avocat ou l'expert-comptable (accord de branche HCR éventuel).
 - [x] RH › Masse salariale : prévu, réel, paie déclarée (bulletins) et écart, % des ventes, par poste / équipe / semaine, comparaison N-1, coefficient de charges et primes depuis RH (v0.386). Reste : import du journal de paie en un dépôt (lot B), masse salariale sur 12 mois glissants.
 - [x] HACCP lot B, visite blanche : niveau estimé sur les 4 niveaux Alim'confiance, écarts classés (urgent, important, à reprendre, conseil) avec quoi faire, pourquoi et bouton vers la page (v0.384). Reste : partager la visite blanche dans le lien contrôleur si le porteur le souhaite.

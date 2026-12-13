@@ -2609,6 +2609,33 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
   check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier')`),
 ]);
 
+/**
+ * Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets)
+ * et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan qui change ensuite
+ * (équipement ajouté, durée modifiée…) s'affiche « modifié depuis la validation ». Historique des validations : journal d'audit.
+ */
+export const haccpPmsProfiles = pgTable("haccp_pms_profiles", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  responsibleName: text("responsible_name"),
+  onSite: boolean("on_site"),
+  takeaway: boolean("takeaway"),
+  delivery: boolean("delivery"),
+  /** reseau_public, forage, autre */
+  waterSource: text("water_source"),
+  waterNote: text("water_note"),
+  wasteNote: text("waste_note"),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
+  validatedByName: text("validated_by_name"),
+  validatedFingerprint: text("validated_fingerprint"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_pms_profiles_org_idx").on(t.organizationId),
+  check("haccp_pms_profiles_water_ck", sql`${t.waterSource} IS NULL OR ${t.waterSource} IN ('reseau_public', 'forage', 'autre')`),
+]);
+
 /** Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. */
 export const allergenPages = pgTable("allergen_pages", {
   id: uuid("id").primaryKey().defaultRandom(),

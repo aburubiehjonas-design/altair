@@ -84,6 +84,10 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
           <input type="hidden" name="token" value={token} />
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger le dossier HACCP (PDF scellé)</button>
         </form>
+        <form method="post" action="/controle/pms" className="mt-2">
+          <input type="hidden" name="token" value={token} />
+          <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent">Télécharger le plan de maîtrise sanitaire (PDF)</button>
+        </form>
         <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
       </section>
       <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
