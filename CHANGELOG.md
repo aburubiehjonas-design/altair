@@ -9,6 +9,29 @@
 - Règles d'hygiène du personnel (8 règles, version `2026-12`) signées au doigt (`haccp.record`, tablette HACCP comprise) : table `hygiene_rule_signatures` (texte signé, PNG, IP, appareil), audit `haccp.hygiene_rules.sign`. Changer la version demande de signer à nouveau.
 - Accueil HACCP : lien « Personnel et hygiène » (rouge si personne n'est formé) ; tablette : tuile « Règles d'hygiène » avec le nombre de signatures à faire ; Registres et réglages : entrée Personnel et hygiène.
 - Migration `0201_personnel_hygiene` (RLS). Tests : `tests/unit/haccp-personnel.test.ts`, `tests/integration/haccp-personnel.test.ts`.
+## [0.386.0] — 13/12/2026 — RH › Masse salariale
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)
+- Page `/rh/masse-salariale` (onglet « Masse salariale » du sous-menu RH, visible avec `team.sensitive` ou `finance.view`) : chiffres clés (réel chargé, % des ventes, paie déclarée ou prévu, projection) avec N-1, tableau « Comparé à l'an dernier » (chargé, brut, paie déclarée, heures, CA HT, ratio en points, productivité), carte « Bulletins et estimation » (écart une fois la période terminée), puis le détail prévu / réel existant et le coefficient de charges + primes.
+- Moteur pur `src/lib/finance/rh-payroll.ts` : `minusOneYear` (29/02 → 28/02), `bookedPayroll` (charges « salaires et cotisations » au prorata des jours, « Donnée manquante » sans charge, statut le plus faible), `compareYears`, `productivity`, `bookedGap`. Service `src/lib/services/rh-payroll.ts` (`getRhPayroll`) qui réutilise `getPayrollTracking` pour N et N-1.
+- `computePayrollTracking` : regroupement `positions` (poste du contrat en vigueur le jour travaillé, « Poste non renseigné » à la fin) et totaux `plannedMinutes` / `actualMinutes`.
+
+### Modifié
+- `getPayrollTracking` accepte aussi `team.sensitive` (rôle RH sans Finance) ; ventes toujours soumises à `sales.view`.
+- Vue du suivi et réglages (coefficient versionné, primes, paramètres) extraits de la page Finance en composants partagés `src/components/finance/payroll-tracking-view.tsx` et `payroll-settings.tsx` (aucune copie) ; période commune `src/lib/web/payroll-period.ts`. La Finance gagne le tableau « Par poste ».
+- Liens « masse salariale » du planning et de la proposition de planning vers RH (la Finance est masquée dans les packs).
+- Tests : `tests/unit/rh-payroll.test.ts`, `tests/integration/rh-payroll.test.ts`. Pas de migration.
+## [0.385.0] — 13/12/2026 — HACCP : rappels de produits réaffichés, alertes claires pour l'équipe
+
+### Modifié (Jonas, 13/12/2026 : lot G des améliorations HACCP, « Commence les 7 lot en même temps »)
+- `src/lib/haccp/sections.ts` : onglet de terrain « Rappels produits » (`/haccp/rappels`) réaffiché (retiré en v0.249). Tuile « Rappels produits » sur l'accueil HACCP (ordinateur et tablette), rouge avec le nombre à traiter.
+- `RecallBanner` (nouveau) : bandeau rouge « Produit rappelé dans vos achats : ne pas servir » (orange « à vérifier » si seul un rapprochement marque + nom) en haut de l'accueil HACCP et de la tablette, tant que l'action corrective n'est pas close. Service `openRecallAlerts` (permission `haccp.view`, `requireEstablishment`, filtrage `organization_id`).
+- Page Rappels, minimaliste (règle de Jonas du 13/12 : « moins d'étapes possible », un serveur doit pouvoir le faire) : textes courts, force en pastille, 3 étapes de 5 mots, 4 boutons en un toucher (« Pas chez nous », « Trouvé : rendu au fournisseur », « Trouvé : jeté », « Déjà consommé », texte complet gardé au registre) + « Autre » replié (`closeCorrectiveActionAction`, audit inchangé).
+
+### Corrigé
+- `parseRecall` : « tous les lots » / « tous lots » / « l'ensemble des lots » n'est plus pris pour un numéro de lot (fiches réelles du 12/12/2026) ; un même code-barres donne alors « Concerné » au lieu de « Probablement concerné ». Les fiches déjà lues gardent l'ancien lot jusqu'à leur mise à jour.
+- API RappelConso revérifiée le 13/12/2026 (navigateur) : 14 244 fiches, dernière publiée le 12/12/2026. Pas de migration.
+
 ## [0.384.0] — 13/12/2026 — HACCP : visite blanche
 
 ### Ajouté (Jonas, 13/12/2026 : lot B des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP »)
