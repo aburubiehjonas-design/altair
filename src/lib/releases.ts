@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.388.0",
+    date: "2026-12-13",
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "Nouvelle page Allergènes dans le HACCP, aussi sur la tablette : un client a une allergie, on touche ce qu'il ne mange pas et chaque plat dit « Convient », « Traces possibles » ou « Ne pas servir ». Tout vient des fiches techniques, rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",
