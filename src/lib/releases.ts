@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "Mes notes partout",
+    highlights: [
+      { text: "Toutes vos notes sur une page : Google, Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo. Google se met à jour tout seul.", href: "/reputation/partout" },
+      { text: "Un bouton ouvre chaque plateforme pour répondre ; collez un avis reçu ailleurs, la réponse est prête à copier." },
+      { text: "Le QR code d'avis envoie le client là où vous avez le moins d'avis.", href: "/reputation/lien" },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

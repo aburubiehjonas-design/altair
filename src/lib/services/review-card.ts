@@ -13,6 +13,7 @@ import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
 import { requireEstablishment } from "./scope";
 import { establishmentConnection, googleReviewUri } from "./google-connection";
+import { reviewQrUrl } from "./review-platforms";
 
 export class ReviewCardError extends Error {}
 const S = schema.reputationSettings;
@@ -31,7 +32,7 @@ async function defaultsFor(ctx: AccessContext, establishmentId: string, dbx: DB)
 }
 
 /** Carte de l'établissement (valeurs de départ tant qu'elle n'a pas été modifiée), lien d'avis et présence d'un logo. */
-export async function getReviewCard(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+export async function getReviewCard(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, origin: string | null = null) {
   assertPermission(ctx, "reviews.view");
   const d = await defaultsFor(ctx, establishmentId, dbx);
   const [s] = await dbx.select({ card: S.reviewCard, reviewUrl: S.reviewUrl, logoMime: S.cardLogoMime })
@@ -39,7 +40,8 @@ export async function getReviewCard(ctx: AccessContext, establishmentId: string,
   const { studioLogo, ...defaults } = d;
   return {
     card: parseCard(s?.card ?? null, defaults), defaults, saved: !!s?.card,
-    reviewUrl: googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ?? s?.reviewUrl ?? null,
+    // QR « équilibré » (v0.383) : lien ALTAIR /avis/<jeton> dès que deux plateformes ont leur lien d'avis ; sinon Google.
+    reviewUrl: (origin ? await reviewQrUrl(ctx, establishmentId, origin, dbx) : null) ?? googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ?? s?.reviewUrl ?? null,
     logo: s?.logoMime ? ("carte" as const) : studioLogo ? ("studio" as const) : null,
   };
 }
@@ -104,9 +106,9 @@ async function pdfLogo(m: { data: Buffer; mime: string } | null): Promise<CardLo
 export type CardExport = { bleed: number; marks: boolean; sheet: boolean };
 
 /** PDF de la carte enregistrée (téléchargement seulement). */
-export async function exportReviewCardPdf(ctx: AccessContext, establishmentId: string, o: CardExport, dbx: DB = defaultDb) {
+export async function exportReviewCardPdf(ctx: AccessContext, establishmentId: string, o: CardExport, dbx: DB = defaultDb, origin: string | null = null) {
   if (!isBleed(o.bleed)) throw new ReviewCardError("Fond perdu invalide (0, 3 ou 5 mm).");
-  const r = await getReviewCard(ctx, establishmentId, dbx);
+  const r = await getReviewCard(ctx, establishmentId, dbx, origin);
   const logo = r.card.logo ? await pdfLogo(await readCardLogo(ctx, establishmentId, dbx)) : null;
   const sheet = o.sheet && !!cardSheet(cardSize(r.card));
   const bytes = await reviewCardPdf(r.card, logo, { ...o, sheet, qrUrl: r.reviewUrl, title: `Carte d'avis · ${r.card.titre || r.defaults.name}` });

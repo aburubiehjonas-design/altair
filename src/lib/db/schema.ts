@@ -4409,7 +4409,7 @@ export const reviews = pgTable("reviews", {
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
   index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
-  check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')`),
+  check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo', 'direct', 'autre')`),
   check("reviews_rule_action_ck", sql`${t.ruleAction} IS NULL OR ${t.ruleAction} IN ('remercier', 'remercier_inviter', 'demander_retour', 'transmettre', 'alerte')`),
 ]);
 
@@ -4451,9 +4451,63 @@ export const reputationSettings = pgTable("reputation_settings", {
   /** Logo de la carte d'avis (PNG, JPEG ou WebP, 2 Mo au plus) ; sans lui, le logo de la charte Studio s'il existe. */
   cardLogoMime: text("card_logo_mime"),
   cardLogo: bytea("card_logo"),
+  /** QR code d'avis (v0.383) : « equilibre » = la plateforme qui manque le plus d'avis, « google » = toujours Google. */
+  qrMode: text("qr_mode").notNull().default("equilibre"),
+  /** Adresse publique /avis/<jeton> du QR « équilibré » ; créée dès qu'une 2e plateforme a son lien d'avis. */
+  qrToken: text("qr_token"),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("reputation_settings_qr_token_uq").on(t.qrToken),
+  check("reputation_settings_qr_mode_ck", sql`${t.qrMode} IN ('equilibre', 'google')`),
+]);
+
+/** « Mes notes partout » (v0.383) : page et lien « laisser un avis » de l'établissement sur chaque plateforme. */
+export const reviewPlatforms = pgTable("review_platforms", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  pageUrl: text("page_url"),
+  reviewUrl: text("review_url"),
+  /** Plateforme proposée par le QR code « équilibré ». */
+  inQr: boolean("in_qr").notNull().default(true),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform] }),
+  check("review_platforms_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
+]);
+
+/** Relevé de note par plateforme et par jour : recopié (« saisie ») ou lu chez Google (« google »). Un relevé par jour. */
+export const reviewPlatformRatings = pgTable("review_platform_ratings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  recordedOn: date("recorded_on", { mode: "string" }).notNull(),
+  rating: numeric("rating", { precision: 2, scale: 1 }).notNull(),
+  reviewCount: integer("review_count"),
+  origin: text("origin").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("review_platform_ratings_day_uq").on(t.establishmentId, t.platform, t.recordedOn),
+  check("review_platform_ratings_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
+  check("review_platform_ratings_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
+  check("review_platform_ratings_count_ck", sql`${t.reviewCount} IS NULL OR ${t.reviewCount} >= 0`),
+  check("review_platform_ratings_origin_ck", sql`${t.origin} IN ('saisie', 'google')`),
+]);
+
+/** Scans du QR code « équilibré » par jour et plateforme de destination. */
+export const reviewQrScans = pgTable("review_qr_scans", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  platform: text("platform").notNull(),
+  scans: integer("scans").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.day, t.platform] }),
+]);
 
 /**
  * Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes.

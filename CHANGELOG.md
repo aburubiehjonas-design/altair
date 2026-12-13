@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.383.0] — 13/12/2026 — Marketing : mes notes partout
+
+### Ajouté (Jonas, 13/12/2026 : « un restaurant qui veut avoir les meilleures notes partout », lier TheFork et d'autres sites que Google)
+- Marketing › Google › **Mes notes partout** (`/reputation/partout`) : note globale pondérée par le nombre d'avis, une tuile par plateforme (Google, Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo) avec note, nombre d'avis, tendance sur une semaine, « À mettre à jour » après 7 jours, boutons « Répondre » (espace pro de la plateforme) et « Ma page ». Google : lu automatiquement (API Business Profile, relevé du jour gardé à chaque synchronisation) ; autres : deux chiffres recopiés, aucune lecture des sites.
+- « Un avis à répondre ailleurs que sur Google ? » : avis collé → page de l'avis avec la réponse de sa note prête à copier et bouton « Ouvrir TheFork / Tripadvisor… ».
+- QR code d'avis « équilibré » (par défaut) : dès que deux plateformes ont leur lien « laisser un avis », le QR (page Lien et QR code, carte d'avis imprimée) devient `/avis/<jeton>` et envoie chaque client vers la plateforme qui a le moins d'avis (TheFork, Yelp, Uber Eats et Deliveroo exclus : avis réservés à leurs clients ou sollicitation interdite). Choix « Toujours Google ». Scans comptés par plateforme (30 jours).
+- Migration `0201_notes_partout` : tables `review_platforms`, `review_platform_ratings`, `review_qr_scans` (RLS), colonnes `reputation_settings.qr_mode` / `qr_token`, sources d'avis `yelp`, `ubereats`, `deliveroo`. ADR-271, K-436.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
