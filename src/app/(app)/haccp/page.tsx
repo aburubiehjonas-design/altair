@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, Thermometer, Wind, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -16,7 +16,8 @@ import { loadScope } from "../scope-data";
 import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
-import { TabletHome } from "./tablet-home";
+import { TabletHome, thermoHint } from "./tablet-home";
+import { thermometersDue } from "@/lib/services/haccp-thermometers";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -32,11 +33,11 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
-  const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid, th]] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
     Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
     cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
-    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null] as const,
+    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 }), thermometersDue(s.ctx, cur.establishmentId)]) : [null, null, [], null, null] as const,
   ]);
   const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
@@ -57,6 +58,8 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
             {[
               { href: `/haccp/refroidissement${q}`, title: "Refroidissement rapide", hint: tr!.cooling.late ? `${tr!.cooling.late} hors délai` : tr!.cooling.inProgress ? `${tr!.cooling.inProgress} en cours` : "Courbe mesurée, 63 → 10 °C", icon: Snowflake, alert: tr!.cooling.late > 0 },
               ...(canRecord ? [{ href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Produit, vérifier, imprimer", icon: Tag, alert: false }] : []),
+              ...(canRecord ? [{ href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false }] : []),
+              ...(th ? [{ href: `/haccp/thermometres${q}`, title: "Thermomètres", hint: thermoHint(th), icon: Thermometer, alert: th.due + th.unreliable > 0 }] : []),
               { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Remise en T°, contrôle à cœur", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
@@ -76,7 +79,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               <ul className="divide-y divide-border/60 text-sm">
                 {opened.map((o) => (
                   <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span><span className="font-medium">{o.productionName ?? o.productLabel}</span><span className="ml-2 text-[11px] text-muted">{o.usage === "production" ? "préparation" : "entamé"} · DLC {o.dlc.split("-").reverse().join("/")}</span></span>
+                    <span><span className="font-medium">{o.productionName ?? o.productLabel}</span><span className="ml-2 text-[11px] text-muted">{o.usage === "production" ? "préparation" : o.usage === "decongelation" ? "décongelé" : "entamé"} · DLC {o.dlc.split("-").reverse().join("/")}</span></span>
                     <span className={`text-xs font-semibold ${o.status === "demain" ? "text-muted" : o.status === "aujourdhui" ? "text-warning" : "text-danger"}`}>{o.status === "depassee" ? "DLC dépassée" : o.status === "aujourdhui" ? "DLC aujourd'hui" : "DLC demain"}</span>
                   </li>
                 ))}

@@ -1,6 +1,7 @@
 /**
  * Étiquettes cuisine (v0.170) : préparation maison (DLC + composition INCO depuis la fiche technique), produit entamé
- * (DLC secondaire) et plat témoin, avec n° de lot automatique et PDF au format du rouleau Brother.
+ * (DLC secondaire, ou date après ouverture d'un produit à DDM), plat témoin et décongélation (v0.389, registre de
+ * décongélation), avec n° de lot automatique et PDF au format du rouleau Brother.
  * Production et entame enregistrent aussi l'étiquette de traçabilité (rappel des DLC, recherche de lot) : rien à ressaisir.
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
@@ -11,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
-  KITCHEN_LABEL_KINDS, LABEL_FORMATS, buildComposition, formatLotNumber, labelDlc, lotPrefix,
+  KITCHEN_LABEL_KINDS, LABEL_FORMATS, THAW_STORAGE, buildComposition, formatLotNumber, labelDlc, lotPrefix,
   type CompositionItem, type CompositionRecipe, type KitchenLabelKind, type LabelFormat,
 } from "@/lib/haccp/kitchen-labels";
 import type { LabelPrint } from "@/lib/haccp/label-pdf";
@@ -40,7 +41,7 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
       .from(R).where(eq(R.organizationId, ctx.organizationId)),
     dbx.select({ recipeId: RL.recipeId, itemId: RL.itemId, subRecipeId: RL.subRecipeId, quantity: RL.quantity, unit: RL.unit, position: RL.position })
       .from(RL).where(eq(RL.organizationId, ctx.organizationId)).orderBy(asc(RL.position)),
-    dbx.select({ id: I.id, name: I.name, unit: I.unit, allergens: I.allergens, traces: I.allergenTraces, openedShelfLifeDays: I.openedShelfLifeDays, archivedAt: I.archivedAt })
+    dbx.select({ id: I.id, name: I.name, unit: I.unit, allergens: I.allergens, traces: I.allergenTraces, openedShelfLifeDays: I.openedShelfLifeDays, thawedShelfLifeDays: I.thawedShelfLifeDays, archivedAt: I.archivedAt })
       .from(I).where(eq(I.organizationId, ctx.organizationId)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
@@ -73,7 +74,7 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
     .map((r) => ({ id: r.id, name: r.name, course: r.course, shelfLifeDays: r.shelfLifeDays, storageNote: r.storageNote, allergens: r.contains, traces: r.traces, lineCount: r.lines.length }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const items = [...src.items.values()].filter((i) => !i.archivedAt)
-    .map((i) => ({ id: i.id, name: i.name, openedShelfLifeDays: i.openedShelfLifeDays, allergens: i.allergens, traces: i.traces }))
+    .map((i) => ({ id: i.id, name: i.name, openedShelfLifeDays: i.openedShelfLifeDays, thawedShelfLifeDays: i.thawedShelfLifeDays, allergens: i.allergens, traces: i.traces }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return { recipes, items };
 }
@@ -111,7 +112,10 @@ export const printLabelSchema = z.object({
   /** Jour de fabrication / d'ouverture / du service (AAAA-MM-JJ) ; vide = aujourd'hui. 7 jours en arrière au plus. */
   day: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
   days: optDays(90),
-  originalDlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC d'origine invalide"),
+  originalDlc: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'origine invalide"),
+  /** Nature de la date d'origine (v0.389) : DLC (par défaut) ou DDM. */
+  originalDateKind: z.string().optional().nullable().transform((v) => (v === "ddm" ? "ddm" as const : v === "dlc" ? "dlc" as const : null))
+    .refine((v) => v === null || v === "dlc" || v === "ddm", "Date d'origine : DLC ou DDM"),
   supplierLot: optText(60),
   quantity: optText(40),
   service: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || v === "midi" || v === "soir", "Service : midi ou soir"),
@@ -153,17 +157,25 @@ export async function printKitchenLabel(ctx: AccessContext, input: PrintLabelInp
     if (!item && !data.productLabel) throw new HaccpError("Choisissez le produit entamé ou saisissez son nom.");
     productLabel = item?.name ?? data.productLabel!; savedDays = item?.openedShelfLifeDays ?? null;
     contains = [...(item?.allergens ?? [])]; traces = (item?.traces ?? []).filter((t) => !contains.includes(t));
+  } else if (data.kind === "decongelation") {
+    if (!item && !data.productLabel) throw new HaccpError("Choisissez le produit mis à décongeler ou saisissez son nom.");
+    productLabel = item?.name ?? data.productLabel!; savedDays = item?.thawedShelfLifeDays ?? null; storageNote = THAW_STORAGE;
+    contains = [...(item?.allergens ?? [])]; traces = (item?.traces ?? []).filter((t) => !contains.includes(t));
   } else {
     if (!recipe && !data.productLabel) throw new HaccpError("Choisissez le plat ou saisissez son nom.");
     productLabel = recipe?.name ?? data.productLabel!;
     contains = recipe?.contains ?? []; traces = recipe?.traces ?? [];
   }
   const days = data.days ?? savedDays;
-  const dlc = labelDlc({ kind: data.kind, day, days, originalDlc: data.originalDlc });
+  const withOrigin = data.kind === "ouverture" || data.kind === "decongelation";
+  const originalDateKind = withOrigin && data.originalDlc ? (data.originalDateKind ?? "dlc") : null;
+  const dlc = labelDlc({ kind: data.kind, day, days, originalDlc: withOrigin ? data.originalDlc : null, originalDateKind });
   if (!dlc) throw new HaccpError(data.kind === "production"
     ? `Durée de conservation de « ${productLabel} » inconnue : indiquez le nombre de jours (J+n) décidé par l'équipe.`
+    : data.kind === "decongelation" ? `Durée de conservation après décongélation de « ${productLabel} » inconnue : indiquez le nombre de jours.`
     : `Durée de conservation après ouverture de « ${productLabel} » inconnue : indiquez le nombre de jours.`);
-  if (data.kind === "ouverture" && data.originalDlc && data.originalDlc < day) throw new HaccpError("La DLC d'origine est dépassée : le produit ne doit pas être utilisé.");
+  // DLC d'origine dépassée : produit interdit. DDM dépassée : encore consommable, l'étiquette reste possible.
+  if (withOrigin && data.originalDlc && data.originalDlc < day && originalDateKind !== "ddm") throw new HaccpError("La DLC d'origine est dépassée : le produit ne doit pas être utilisé.");
   if (data.kind === "temoin" && data.days !== null && data.days !== 5) throw new HaccpError("Plat témoin : conservation fixe de 5 jours.");
   const remember = data.remember && data.days !== null && data.kind !== "temoin" && data.days !== savedDays && data.days > 0;
   if (remember) assertPermission(ctx, "haccp.manage");
@@ -186,18 +198,18 @@ export async function printKitchenLabel(ctx: AccessContext, input: PrintLabelInp
     }
     const [row] = await tx.insert(schema.kitchenLabels).values({
       organizationId: ctx.organizationId, establishmentId: data.establishmentId, kind: data.kind, recipeId: recipe?.id ?? null, itemId: item?.id ?? null,
-      productLabel, lotNumber, supplierLot: data.supplierLot, producedAt, dlc: dlc.dlc, originalDlc: data.originalDlc, shelfLifeDays: dlc.days,
+      productLabel, lotNumber, supplierLot: data.supplierLot, producedAt, dlc: dlc.dlc, originalDlc: withOrigin ? data.originalDlc : null, originalDateKind, shelfLifeDays: dlc.days,
       service: data.service, quantity: data.quantity, allergens: contains, allergenTraces: traces, ingredients,
       storageNote: data.kind === "temoin" ? null : storageNote, format: data.format, copies: data.copies, traceLabelId, printedBy: ctx.userId,
       preparedBy: data.preparedBy,
     }).returning({ id: schema.kitchenLabels.id });
     if (remember) {
       if (data.kind === "production") await tx.update(schema.recipes).set({ shelfLifeDays: data.days }).where(and(eq(schema.recipes.id, recipe!.id), eq(schema.recipes.organizationId, ctx.organizationId)));
-      else if (item) await tx.update(schema.purchaseItems).set({ openedShelfLifeDays: data.days }).where(and(eq(schema.purchaseItems.id, item.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+      else if (item) await tx.update(schema.purchaseItems).set(data.kind === "decongelation" ? { thawedShelfLifeDays: data.days } : { openedShelfLifeDays: data.days }).where(and(eq(schema.purchaseItems.id, item.id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "kitchen_label.print", entityType: "kitchen_label", entityId: row!.id,
-      after: { kind: data.kind, productLabel, lotNumber, dlc: dlc.dlc, days: dlc.days, capped: dlc.capped, copies: data.copies, format: data.format, remembered: remember, preparedBy: data.preparedBy } });
-    return { id: row!.id, lotNumber, dlc: dlc.dlc, capped: dlc.capped, copies: data.copies, format: data.format as LabelFormat };
+      after: { kind: data.kind, productLabel, lotNumber, dlc: dlc.dlc, days: dlc.days, capped: dlc.capped, originalDateKind, copies: data.copies, format: data.format, remembered: remember, preparedBy: data.preparedBy } });
+    return { id: row!.id, kind: data.kind, lotNumber, dlc: dlc.dlc, capped: dlc.capped, copies: data.copies, format: data.format as LabelFormat };
   });
 }
 
@@ -205,7 +217,7 @@ export async function printKitchenLabel(ctx: AccessContext, input: PrintLabelInp
 
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-export async function listKitchenLabels(ctx: AccessContext, establishmentId: string, opts: { search?: string | null; days?: number; limit?: number } = {}, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function listKitchenLabels(ctx: AccessContext, establishmentId: string, opts: { search?: string | null; days?: number; limit?: number; kind?: KitchenLabelKind } = {}, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const K = schema.kitchenLabels;
@@ -213,9 +225,10 @@ export async function listKitchenLabels(ctx: AccessContext, establishmentId: str
   return dbx.select({
     id: K.id, kind: K.kind, productLabel: K.productLabel, lotNumber: K.lotNumber, supplierLot: K.supplierLot, producedAt: K.producedAt, dlc: K.dlc,
     shelfLifeDays: K.shelfLifeDays, service: K.service, quantity: K.quantity, allergens: K.allergens, format: K.format, copies: K.copies,
+    originalDlc: K.originalDlc, originalDateKind: K.originalDateKind,
     cancelledAt: K.cancelledAt, cancelReason: K.cancelReason, by: sql<string>`COALESCE(${K.preparedBy}, ${schema.users.displayName})`,
   }).from(K).innerJoin(schema.users, eq(schema.users.id, K.printedBy))
-    .where(and(eq(K.organizationId, ctx.organizationId), eq(K.establishmentId, establishmentId),
+    .where(and(eq(K.organizationId, ctx.organizationId), eq(K.establishmentId, establishmentId), opts.kind ? eq(K.kind, opts.kind) : undefined,
       gte(K.producedAt, new Date(now.getTime() - (opts.days ?? (q ? 3 * 365 : 30)) * 86_400_000)),
       q ? or(ilike(K.productLabel, like(q)), ilike(K.lotNumber, like(q)), ilike(K.supplierLot, like(q))) : undefined))
     .orderBy(desc(K.producedAt), desc(K.lotNumber)).limit(opts.limit ?? 200);
@@ -253,6 +266,7 @@ async function labelsForPrintUnchecked(organizationId: string, ids: string[], op
     labels: rows.map(({ k, est, by }) => ({
       kind: k.kind, productLabel: k.productLabel, lotNumber: k.lotNumber, supplierLot: k.supplierLot, producedAt: parisDateTime(k.producedAt), dlc: k.dlc,
       service: k.service === "midi" ? "midi" : k.service === "soir" ? "soir" : null, quantity: k.quantity, allergens: k.allergens, allergenTraces: k.allergenTraces,
+      originalDlc: k.originalDlc, originalDateKind: k.originalDateKind,
       ingredients: k.ingredients, storageNote: k.storageNote, establishment: est, printedBy: by, copies: opts.copies ?? k.copies,
       qrUrl: base ? `${base}/haccp/tracabilite/lot?q=${encodeURIComponent(k.lotNumber)}` : null,
     })),
@@ -288,13 +302,14 @@ export async function shelfLifeSettings(ctx: AccessContext, dbx: DB = defaultDb)
   return {
     recipes: [...src.recipes.values()].filter((r) => !r.archived).map((r) => ({ id: r.id, name: r.name, course: r.course, shelfLifeDays: r.shelfLifeDays, storageNote: r.storageNote }))
       .sort((a, b) => a.name.localeCompare(b.name, "fr")),
-    items: [...src.items.values()].filter((i) => !i.archivedAt).map((i) => ({ id: i.id, name: i.name, unit: i.unit, openedShelfLifeDays: i.openedShelfLifeDays }))
+    items: [...src.items.values()].filter((i) => !i.archivedAt).map((i) => ({ id: i.id, name: i.name, unit: i.unit, openedShelfLifeDays: i.openedShelfLifeDays, thawedShelfLifeDays: i.thawedShelfLifeDays }))
       .sort((a, b) => a.name.localeCompare(b.name, "fr")),
   };
 }
 
 const shelfLifeSchema = z.object({
-  target: z.enum(["recipe", "item"]),
+  /** recipe : après fabrication ; item : après ouverture ; thaw : après mise en décongélation (v0.389). */
+  target: z.enum(["recipe", "item", "thaw"]),
   id: z.string().uuid("Identifiant invalide"),
   days: optDays(90),
   storageNote: optText(120),
@@ -306,13 +321,14 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
   const d = shelfLifeSchema.parse(input);
   if (d.days === 0) throw new HaccpError("Durée de conservation : 1 jour au moins (laissez vide pour la saisir à l'impression).");
   if (d.target === "item" && d.days !== null && d.days > 60) throw new HaccpError("Après ouverture : 60 jours au plus.");
+  if (d.target === "thaw" && d.days !== null && d.days > 30) throw new HaccpError("Après décongélation : 30 jours au plus.");
   return dbx.transaction(async (tx) => {
     if (d.target === "recipe") {
       const [r] = await tx.update(schema.recipes).set({ shelfLifeDays: d.days, storageNote: d.storageNote })
         .where(and(eq(schema.recipes.id, d.id), eq(schema.recipes.organizationId, ctx.organizationId))).returning({ id: schema.recipes.id, name: schema.recipes.name });
       if (!r) throw new HaccpError("Fiche technique introuvable.");
     } else {
-      const [r] = await tx.update(schema.purchaseItems).set({ openedShelfLifeDays: d.days })
+      const [r] = await tx.update(schema.purchaseItems).set(d.target === "thaw" ? { thawedShelfLifeDays: d.days } : { openedShelfLifeDays: d.days })
         .where(and(eq(schema.purchaseItems.id, d.id), eq(schema.purchaseItems.organizationId, ctx.organizationId))).returning({ id: schema.purchaseItems.id });
       if (!r) throw new HaccpError("Produit introuvable.");
     }

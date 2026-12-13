@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ClipboardList, Flame, Snowflake, Tag } from "lucide-react";
+import { ClipboardList, Flame, Snowflake, Tag, Thermometer, Wind } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
 import { traceStats } from "@/lib/services/haccp-trace";
+import { thermometersDue } from "@/lib/services/haccp-thermometers";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 
@@ -12,7 +13,7 @@ import { DayBanner, ModuleTiles } from "./module-tiles";
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId)]);
+  const [grid, ca, tr, th] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), thermometersDue(ctx, establishmentId)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -20,6 +21,8 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
     { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
+    { href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false },
+    { href: `/haccp/thermometres${q}`, title: "Thermomètres", hint: thermoHint(th), icon: Thermometer, alert: th.due + th.unreliable > 0 },
   ];
   return (
     <div className="space-y-5" data-tablet-home>
@@ -43,6 +46,14 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
       </section>
     </div>
   );
+}
+
+/** Rappel mensuel des thermomètres, en quelques mots (v0.389). */
+export function thermoHint(th: { total: number; due: number; unreliable: number; soon: number }): string {
+  if (th.unreliable) return `${th.unreliable} non fiable(s) : revérifier`;
+  if (th.due) return `${th.due} à vérifier (eau glacée)`;
+  if (!th.total) return "Vérification mensuelle à 0 °C";
+  return th.soon ? `${th.soon} à vérifier bientôt` : "Tous vérifiés ce mois-ci";
 }
 
 function Counter({ label, c }: { label: string; c: TaskCounter }) {
