@@ -24,6 +24,11 @@ export const RELEASES = [
       { text: "Nouvel onglet « Visible partout » dans Marketing › Google : la liste de la semaine pour être mieux trouvé, tirée de ce que les clients tapent sur Google.", href: "/referencement/partout" },
       { text: "Mêmes infos partout : votre fiche Google est comparée toute seule (nom, adresse, téléphone, site, horaires). Pour TheFork, Tripadvisor, Apple Plans… un bouton « Identique » ou « Différent »." },
       { text: "Ma page restaurant : une page à vous, trouvée sur Google, avec la carte en ligne, les horaires, l'itinéraire et le bouton Réserver, à jour toute seule. Un bouton pour la mettre en ligne." },
+    title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
+    highlights: [
+      { text: "HACCP › Allergènes, aussi sur la tablette : touchez ce que le client ne mange pas, chaque plat répond « Convient », « Traces possibles » ou « Ne pas servir ». Rien à saisir.", href: "/haccp/allergenes" },
+      { text: "Les plats dont les allergènes ne sont pas renseignés sont signalés en haut de la page et ne sont jamais annoncés comme convenant : « Ne pas garantir, demander au chef ». Une fiche sans aucun ingrédient est aussi signalée." },
+      { text: "Le dossier HACCP en PDF a une nouvelle rubrique « Allergènes de la carte », datée, avec les plats à compléter en premier.", href: "/haccp/dossier" },
     ],
   },
   {

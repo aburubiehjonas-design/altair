@@ -5592,10 +5592,10 @@ export const seoProfiles = pgTable("seo_profiles", {
   /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
   links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
   keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
-  /** Page publique du restaurant (v0.383) : /restaurant/[public_slug], indexée par Google quand `public_enabled`. */
+  /** Page publique du restaurant (v0.384) : /restaurant/[public_slug], indexée par Google quand `public_enabled`. */
   publicSlug: text("public_slug"),
   publicEnabled: boolean("public_enabled").notNull().default(false),
-  /** À faire de la semaine (v0.383) : `{ week: "2026-W50", done: ["post", …] }`, oublié la semaine suivante. */
+  /** À faire de la semaine (v0.384) : `{ week: "2026-W50", done: ["post", …] }`, oublié la semaine suivante. */
   weeklyDone: jsonb("weekly_done").$type<{ week?: string; done?: string[] }>().notNull().default(sql`'{}'::jsonb`),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
@@ -5619,9 +5619,9 @@ export const seoListings = pgTable("seo_listings", {
   url: text("url"),
   status: text("status").notNull(),
   napHash: text("nap_hash"),
-  /** Empreinte des horaires au moment de la vérification (v0.383) : des horaires changés depuis = fiche à revérifier. */
+  /** Empreinte des horaires au moment de la vérification (v0.384) : des horaires changés depuis = fiche à revérifier. */
   hoursHash: text("hours_hash"),
-  /** Informations trouvées différentes sur le site à la vérification (v0.383) : name, address, phone, website, hours. */
+  /** Informations trouvées différentes sur le site à la vérification (v0.384) : name, address, phone, website, hours. */
   mismatches: text("mismatches").array().notNull().default(sql`'{}'::text[]`),
   checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),

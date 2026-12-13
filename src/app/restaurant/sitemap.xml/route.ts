@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Plan des pages publiques des restaurants (v0.383) : seulement celles mises en ligne, hors démonstration et test. */
+/** Plan des pages publiques des restaurants (v0.384) : seulement celles mises en ligne, hors démonstration et test. */
 export async function GET() {
   let rows: { slug: string | null; updatedAt: Date }[] = [];
   try { rows = await publishedRestaurantSlugs(); } catch (e) { console.error("[restaurant sitemap]", e); }

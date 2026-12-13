@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.383.0] — 13/12/2026 — Marketing : visible partout (cohérence des fiches, page publique du restaurant, à faire de la semaine)
+## [0.384.0] — 13/12/2026 — Marketing : visible partout (cohérence des fiches, page publique du restaurant, à faire de la semaine)
 
 ### Ajouté (Jonas, 13/12/2026 : « penser comme une société de référencement… avoir de la visibilité sur internet pour son restaurant » ; lot 4 « Visible partout »)
 - Onglet « Visible partout » (`/referencement/partout`, sous-menu Google) : trois blocs courts, boutons explicites (consigne du porteur : faisable par un serveur).
@@ -10,6 +10,16 @@
 - Synchronisation Google : la fiche relevée garde aussi les horaires détaillés (`FicheInfo.week`).
 - Migration `0201_visible_partout` (numéro provisoire) : `seo_profiles.public_slug` (index unique), `public_enabled`, `weekly_done` ; `seo_listings.hours_hash`, `mismatches`.
 - Tests : `tests/unit/seo-visible-partout.test.ts`, `tests/integration/visible-partout.test.ts`.
+## [0.383.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
+
+### Ajouté (Jonas, 13/12/2026, lot E des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/allergenes` (droit `haccp.view`, donc ouverte au salarié et à la tablette HACCP sans accès aux fiches techniques) : 14 grandes touches « Le client ne mange pas », recherche de plat, bouton « Nouveau client » ; chaque plat affiche Convient / Traces possibles / Ne pas servir / Ne pas garantir avec la phrase à dire. Liens depuis l'accueil HACCP, l'accueil tablette et « Registres et réglages ».
+- `haccpAllergens(ctx)` (`services/allergen-matrix.ts`) : même calcul que la matrice des fiches techniques, sous le droit HACCP. Logique de réponse pure dans `src/lib/haccp/allergens.ts`.
+- Dossier HACCP PDF : rubrique « Allergènes de la carte » (`allergenDossierBlocks`), plats à compléter en tête ; `haccpDossier` renvoie `allergens: { dishes, toComplete }`.
+
+### Corrigé
+- Une fiche technique vendue sans aucun ingrédient apparaissait « sans allergène » (matrice, page publique) : elle est désormais « à vérifier » (« fiche technique sans ingrédient »).
+- Tests : `tests/unit/haccp-allergens.test.ts`, `tests/integration/allergen-matrix.test.ts` complété. Pas de migration.
 
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 

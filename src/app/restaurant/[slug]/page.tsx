@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Page publique du restaurant (v0.383) : ses infos, ses horaires, sa carte en ligne et la réservation, tenues à jour par
+ * Page publique du restaurant (v0.384) : ses infos, ses horaires, sa carte en ligne et la réservation, tenues à jour par
  * ALTAIR. Balisage schema.org « Restaurant », sans note ni avis.
  */
 export default async function RestaurantPage({ params }: Props) {

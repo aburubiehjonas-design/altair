@@ -1,5 +1,5 @@
 /**
- * Page publique du restaurant (v0.383) : /restaurant/[adresse], ouverte aux moteurs de recherche quand le restaurant la met
+ * Page publique du restaurant (v0.384) : /restaurant/[adresse], ouverte aux moteurs de recherche quand le restaurant la met
  * en ligne. Contenu = la fiche du restaurant (ses propres données), jamais de note ni d'avis (Google interdit de
  * s'attribuer ses propres avis dans le balisage).
  */
