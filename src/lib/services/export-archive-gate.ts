@@ -1,5 +1,5 @@
 /**
- * REG-013 (v0.411) : aucune suppression définitive (établissement, société, fermeture du compte) sans archive complète
+ * REG-013 (v0.416) : aucune suppression définitive (établissement, société, fermeture du compte) sans archive complète
  * téléchargée dans les 7 derniers jours (organization-export.ts, journal des téléchargements « organization_export »).
  */
 import { and, desc, eq, gt } from "drizzle-orm";

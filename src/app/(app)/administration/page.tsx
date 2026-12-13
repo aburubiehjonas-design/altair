@@ -115,7 +115,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <MembersCard members={members} packs={normalizePacks(s.org.modulePacks)} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
-        {/* AUTONOMIE-001 / 004 (v0.411) : tout télécharger, et fermer son compte seul. Propriétaire avec accès complet. */}
+        {/* AUTONOMIE-001 / 004 (v0.416) : tout télécharger, et fermer son compte seul. Propriétaire avec accès complet. */}
         {mayDelete && (
           <Card className="xl:col-span-2" data-my-data>
             <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>

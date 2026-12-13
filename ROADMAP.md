@@ -1,5 +1,9 @@
 # Feuille de route
 
+**13/12/2026 (v0.415)** : hébergement plus fiable, tests de bout en bout bloquants, surveillance extérieure gratuite prête, alerte de taille de la base, tâches des modules masqués suspendues.
+**13/12/2026 (v0.413)** : corrections de l'audit 360° pour Achats (démarrage guidé, mercuriale en photo, téléphone 320 px, test colis → kilo) et Affichage (une famille de modèles à la fois sur téléphone).
+**13/12/2026 (v0.412)** : audit 360°, points critiques : photo de pointage au choix (CNIL), mentions légales et textes juridiques finaux, mots de passe trop faciles refusés.
+
 **13/12/2026 (v0.409)** : RH › Affichage obligatoire rempli tout seul d'après la liste officielle (articles de loi, inspection et médecine du travail trouvées dans l'annuaire public, horaires depuis les shifts), un seul encadré « À compléter », PDF prêts à imprimer.
 
 **13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.
@@ -193,5 +197,10 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
 
-## Autonomie des restaurants (audit 360° du 13/12, v0.411)
+## Autonomie des restaurants (audit 360° du 13/12, v0.416)
 - ✓ Export complet du compte (ZIP), fermeture du compte seul (30 jours annulables), archive obligatoire avant toute suppression. Suite : UX-001 (notifications en une ligne), UX-002 (transférer la direction), AUTONOMIE-005 (bulles « ? » d'une phrase).
+## Applications des stores, audit APP-001 à APP-004 (v0.414)
+- Fait : applications sur altair.paris (klencio permis), notifications natives Android (Firebase) et iPhone (APNs) prêtes à activer, CI qui compile les deux variantes, grille de test sur vrais appareils.
+- À faire avec Jonas : créer le projet Firebase et la clé APNs (gratuits), les mettre dans les secrets GitHub, lancer « apple-notifications », publier la nouvelle version (accord), remplir la grille.
+## Audit 360° v0.410, points HACCP (v0.411)
+- ✓ HACCP-001 à 004 : accueil téléphone minimal, « Pour démarrer » sur compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » (une personne formée suffit). Reste : essai sur un vrai téléphone (K-453).

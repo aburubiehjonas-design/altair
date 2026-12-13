@@ -234,8 +234,12 @@ export async function punch(ctx: AccessContext, input: z.input<typeof punchSchem
   await requireEstablishment(ctx, v.establishmentId, dbx);
   const e = await loadEmployee(ctx, v.employeeId, dbx);
   if (e.establishmentId !== v.establishmentId || e.archivedAt) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  // Sans code (borne « shifts du jour », v0.176) : la photo et la signature font preuve, les deux sont obligatoires.
-  if (v.pin === undefined) { if (!shot || !sign) throw new ClockError("Photo et signature obligatoires pour pointer."); }
+  // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve. La photo dépend du réglage de l'établissement
+  // (v0.412, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
+  if (v.pin === undefined) {
+    if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
+    if (!shot && (await readPhotoMode(ctx.organizationId, v.establishmentId, dbx)) === "toujours") throw new ClockError("Photo obligatoire pour pointer dans cet établissement.");
+  }
   else await verifyEmployeePin(ctx, e.id, v.pin, now, dbx);
   const r = await record(ctx, e, v.establishmentId, v.kind, now, dbx, false, "borne", null, v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null);
   const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
@@ -316,6 +320,40 @@ export async function getQrEnabled(ctx: AccessContext, establishmentId: string, 
   assertPermission(ctx, "clock.kiosk");
   await requireEstablishment(ctx, establishmentId, dbx);
   return (await qrSettings(ctx.organizationId, establishmentId, dbx))?.enabled ?? false;
+}
+
+/* ───────────── Photo à la borne (v0.412, audit RH-002) ───────────── */
+
+/** « jamais », « hasard » (environ 1 pointage sur 5) ou « toujours ». Par défaut « hasard » (recommandation CNIL : pas de photo systématique). */
+export const PHOTO_MODES = ["jamais", "hasard", "toujours"] as const;
+export type PhotoMode = (typeof PHOTO_MODES)[number];
+export const PHOTO_MODE_LABEL: Record<PhotoMode, string> = { jamais: "Jamais", hasard: "Au hasard", toujours: "À chaque pointage" };
+/** Part des pointages photographiés en mode « hasard ». */
+export const PHOTO_RANDOM_SHARE = 0.2;
+const asPhotoMode = (v: string | null | undefined): PhotoMode => (PHOTO_MODES as readonly string[]).includes(v ?? "") ? (v as PhotoMode) : "hasard";
+
+export async function readPhotoMode(organizationId: string, establishmentId: string, dbx: DB = defaultDb): Promise<PhotoMode> {
+  return asPhotoMode((await qrSettings(organizationId, establishmentId, dbx))?.photoMode);
+}
+
+export async function getPhotoMode(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<PhotoMode> {
+  assertPermission(ctx, "clock.kiosk");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return readPhotoMode(ctx.organizationId, establishmentId, dbx);
+}
+
+/** Change le réglage de photo de la borne d'un établissement (responsable). */
+export async function setPhotoMode(ctx: AccessContext, establishmentId: string, mode: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!(PHOTO_MODES as readonly string[]).includes(mode)) throw new ClockError("Réglage de photo inconnu.");
+  const t = schema.clockQrSettings;
+  await dbx.transaction(async (tx) => {
+    const before = await readPhotoMode(ctx.organizationId, establishmentId, tx as unknown as DB);
+    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, secret: randomBytes(32).toString("base64url"), photoMode: mode, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { photoMode: mode, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.photo_mode", entityType: "establishment", entityId: establishmentId, before: { photoMode: before }, after: { photoMode: mode } });
+  });
 }
 
 /** Active ou coupe le pointage par QR code pour un établissement (clé de signature créée à la première activation). */

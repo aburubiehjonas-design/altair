@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { Download, CheckCircle2 } from "lucide-react";
 
 /**
- * Archive complète avant un effacement (REG-013, v0.411) : un bouton, puis la date de l'archive prise.
+ * Archive complète avant un effacement (REG-013, v0.416) : un bouton, puis la date de l'archive prise.
  * Après le clic, la page se recharge seule pour débloquer la confirmation (l'export est tracé dès son début).
  */
 export function ArchiveStep({ archivedAt }: { archivedAt: string | null }) {

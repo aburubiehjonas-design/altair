@@ -42,7 +42,7 @@ const step = async (name, fn) => {
   }
 };
 
-// Caméra simulée : la borne de pointage prend une photo obligatoire.
+// Caméra simulée : la borne de pointage prend une photo (réglage « À chaque pointage » choisi plus loin).
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
 
@@ -1055,6 +1055,12 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
   await qrCard.getByRole("button", { name: "Enregistrer" }).click();
   await qrCard.getByText(/QR code activé/).waitFor();
+  // Photo à la borne (v0.412, audit RH-002) : « Au hasard » par défaut ; on passe à « À chaque pointage » pour tester la photo plus loin.
+  const photoCard = p.locator("[data-photo-mode]");
+  assert.ok(await photoCard.getByRole("radio", { name: /Au hasard/ }).isChecked());
+  await photoCard.getByRole("radio", { name: "À chaque pointage" }).check();
+  await photoCard.getByRole("button", { name: "Enregistrer" }).click();
+  await photoCard.getByText("Réglage de la photo enregistré.").waitFor();
   await p.goto(BASE + "/pointeuse/borne");
   const qrUrl = await p.locator("[data-kiosk-qr]").getAttribute("data-qr-url");
   assert.match(qrUrl ?? "", /\/moi\/pointer\?b=[0-9a-f-]{36}&t=[\w-]{22}$/);
@@ -1188,10 +1194,13 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     // Aucune donnée d'une autre organisation n'est visible.
     await p.goto(BASE + "/fournisseurs");
     assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
-    await p.goto(BASE + "/cgu");
-    await p.getByText("Projet de texte à faire valider par un professionnel").waitFor();
-    await p.goto(BASE + "/confidentialite");
-    await p.locator("[data-legal-draft]").waitFor();
+    // Textes juridiques finaux (v0.412, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
+    for (const path of ["/mentions-legales", "/cgu", "/confidentialite", "/sous-traitance"]) {
+      await p.goto(BASE + path);
+      await p.locator("[data-legal-version]").waitFor();
+      assert.equal(await p.getByText("Projet de texte").count(), 0, `${path} : plus de bandeau projet`);
+      assert.ok(await p.locator('a[href="/mentions-legales"]').count(), `${path} : lien vers les mentions légales`);
+    }
   } finally {
     await sql.end();
     await ctx.close();
@@ -1338,7 +1347,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await p.goto(BASE + "/achats/accueil");
   await p.locator("[data-purchasing-home]").waitFor();
   await p.getByRole("heading", { name: "Bonjour." }).waitFor();
-  await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commandes" }).waitFor();
+  await p.locator('nav[aria-label="Module Achats"]').getByRole("link", { name: "Commande" }).waitFor();
   await shot(p, "18b-achats-accueil-tablette");
   await p.goto(BASE + "/achats/catalogue");
   if (await p.locator("[data-catalog]").count()) {
@@ -1406,14 +1415,14 @@ await step("téléphone : module Achats, onglets du bas du module, catalogue en 
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/achats/catalogue");
   const tabs = p.locator('nav[aria-label="Module Achats"]');
-  for (const name of ["Commandes", "Réceptions", "Menu", "Inventaires", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
+  for (const name of ["Commande", "Réception", "Menu", "Inventaire", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
   await shot(p, "18i-commander-telephone");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
-  await tabs.getByRole("link", { name: "Réceptions" }).click();
+  await tabs.getByRole("link", { name: "Réception" }).click();
   await p.waitForURL(/\/achats\/receptions/);
   await shot(p, "18j-receptions-telephone");
-  await tabs.getByRole("link", { name: "Inventaires" }).click();
+  await tabs.getByRole("link", { name: "Inventaire" }).click();
   await p.waitForURL(/\/stocks\/inventaires/);
   await p.locator("[data-status-tabs]").getByRole("link", { name: /Terminés/ }).waitFor();
   await shot(p, "18k-inventaires-telephone");
@@ -1479,8 +1488,14 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await shot(p, "41-haccp-reception-mobile");
   await p.goto(BASE + "/haccp/laboratoire");
   await p.getByText("Noter un passage").first().waitFor();
+  // HACCP-001 (audit v0.410) : sur téléphone, l'accueil HACCP tient en un écran (tâche du moment, modules, le reste replié).
   await p.goto(BASE + "/haccp");
-  await p.getByText("État des enregistrements").waitFor();
+  await p.locator("[data-module-tile]").first().waitFor();
+  assert.equal(await p.getByText("État des enregistrements").isVisible(), false, "accueil HACCP téléphone : tableau détaillé réservé à l'ordinateur");
+  assert.equal(await p.locator("nav[aria-label='Sections HACCP']").isVisible(), false, "accueil HACCP téléphone : pas d'onglets en haut");
+  await p.locator("[data-more-phone] summary").waitFor();
+  const words = await p.evaluate(() => document.querySelector("main").innerText.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length);
+  assert.ok(words <= 150, `accueil HACCP téléphone : ${words} mots (150 au plus)`);
   await ctx.close();
 });
 
@@ -3777,6 +3792,36 @@ await step("mobile : navigation repliable", async () => {
   assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
   await shot(p, "09-mobile");
   await ctx.close();
+});
+
+await step("téléphone 320 px : accueil Achats sans débordement, Affichage une famille de modèles à la fois (audit ACHATS-002, MKT-001)", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande" });
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/login");
+  await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+  await p.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await p.goto(BASE + "/achats/accueil");
+  await p.locator("[data-purchasing-home]").waitFor();
+  const w = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(w <= 320, `accueil Achats : défilement horizontal ${w}px`);
+  const tabs = p.locator('nav[aria-label="Module Achats"] a span');
+  for (const el of await tabs.all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `libellé coupé : ${await el.textContent()}`);
+  await shot(p, "09b-achats-320");
+  await ctx.close();
+  const m = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const q = await m.newPage();
+  await q.goto(BASE + "/login");
+  await q.fill("#email", "demo.direction@altair.local"); await q.fill("#password", PW); await q.click("button[type=submit]");
+  await q.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await q.goto(BASE + "/affichage");
+  await q.locator("[data-template-tabs]").waitFor();
+  assert.equal(await q.locator('[data-template-thumb="brunch"]').isVisible(), true);
+  assert.equal(await q.locator('[data-template-thumb="wifi"]').isVisible(), false, "une seule famille de modèles sur téléphone");
+  await q.locator("[data-template-tabs]").getByRole("link", { name: "Infos pratiques" }).click();
+  await q.waitForURL(/modeles=pratique/);
+  await q.locator('[data-template-thumb="wifi"]').waitFor({ state: "visible" });
+  await shot(q, "09c-affichage-telephone");
+  await m.close();
 });
 
 await browser.close();

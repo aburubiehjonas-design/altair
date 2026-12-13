@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.411.0",
+    version: "0.416.0",
     date: "2026-12-13",
     title: "Mes données : tout télécharger, fermer son compte",
     highlights: [
@@ -25,6 +25,64 @@ export const RELEASES = [
       { text: "Fermer mon compte : vous le faites seul ; le compte reste ouvert 30 jours, annulable, puis tout est effacé.", href: "/administration/fermer" },
       { text: "Avant de supprimer un établissement ou une société, ALTAIR vous fait d'abord télécharger l'archive." },
     ],
+  },
+  {
+    version: "0.415.0",
+    date: "2026-12-13",
+    title: "Hébergement plus fiable",
+    highlights: [
+      { text: "Une nouvelle version ne part en ligne que si tous les parcours de test passent, y compris dans un vrai navigateur." },
+      { text: "Le site peut être surveillé de l'extérieur toutes les 10 minutes, avec un e-mail en cas de panne." },
+      { text: "Les tâches automatiques des modules masqués sont mises en pause ; elles reprennent quand le module revient." },
+    ],
+  },
+  {
+    version: "0.414.0",
+    date: "2026-12-13",
+    title: "Applications des stores : altair.paris et notifications sur le téléphone",
+    highlights: [
+      { text: "La prochaine version des 5 applications (HACCP, Planning, Marketing, Pointeuse, Commande) ouvre directement altair.paris. Après la mise à jour, il faut se reconnecter une fois (et réappairer une fois un appareil partagé)." },
+      { text: "Notifications sur le téléphone, même application fermée : relevé HACCP en retard, planning modifié et tous les sujets que vous choisissez. L'application les propose une fois ; touchez une notification pour ouvrir la bonne page.", href: "/notifications/preferences" },
+      { text: "La page « Pas de connexion » qui s'affichait parfois sur iPhone alors qu'internet marchait disparaît avec cette nouvelle version." },
+    ],
+  },
+  {
+    version: "0.413.0",
+    date: "2026-12-13",
+    title: "Achats plus simple au démarrage, Affichage plus léger sur téléphone",
+    highlights: [
+      { text: "Achats : une carte « Démarrer » guide vos 3 premiers pas (fournisseurs, prix, 1re commande).", href: "/achats/accueil" },
+      { text: "La mercuriale d'un fournisseur peut être une simple photo ou un PDF : ALTAIR lit les prix, vous vérifiez avant d'appliquer." },
+      { text: "Sur téléphone, l'accueil Achats tient dans l'écran et la barre du bas affiche ses libellés en entier." },
+      { text: "Tableau de bord des achats : il est indiqué qu'il est calculé sur les commandes reçues.", href: "/achats/tableau-de-bord" },
+      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte.", href: "/affichage" },
+    ],
+  },
+  {
+    version: "0.412.0",
+    date: "2026-12-13",
+    title: "Pointeuse : photo au choix, textes juridiques finaux",
+    highlights: [
+      { text: "Pointeuse › Codes PIN : choisissez la photo à la borne (jamais, au hasard ou à chaque pointage). Par défaut « au hasard », comme le conseille la CNIL. La signature reste à chaque pointage.", href: "/pointeuse/codes" },
+      { text: "Nouvelle page Mentions légales, conditions d'utilisation et confidentialité finales, et contrat de sous-traitance des données accepté à l'inscription.", href: "/mentions-legales" },
+      { text: "Les mots de passe trop faciles (123456, azerty, motdepasse…) sont refusés." },
+    ],
+    fixes: [
+      "Référencement : le conseil « adresse » ouvre la fiche de l'établissement (au lieu d'une page introuvable).",
+      "Avis et actualités d'un autre établissement : « Page introuvable » au lieu d'une erreur.",
+      "Inscription : message clair si le serveur n'a pas de clé de chiffrement.",
+    ],
+  },
+  {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "HACCP : plus simple sur téléphone",
+    highlights: [
+      { text: "Sur téléphone, l'accueil HACCP montre la tâche du moment et les modules. Le reste est sous « Autres contrôles ».", href: "/haccp" },
+      { text: "Nouveau compte : une liste « Pour démarrer » en 5 étapes, cochées toutes seules.", href: "/haccp" },
+      { text: "Formation hygiène : « Obligation remplie » dès qu'une personne est formée.", href: "/haccp/personnel" },
+    ],
+    fixes: ["Traçabilité : boutons plus grands sur téléphone."],
   },
   {
     version: "0.410.0",

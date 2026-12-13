@@ -20,11 +20,11 @@ export function EstablishmentPicker({ action, establishments, selected }: { acti
     <form method="get" action={action} className="establishment-picker flex items-end gap-2">
       <div>
         <label htmlFor="h-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-        <select id="h-e" name="e" defaultValue={selected} className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">
+        <select id="h-e" name="e" defaultValue={selected} className="h-11 rounded-[10px] border border-border px-3 text-sm text-fg">
           {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
       </div>
-      <button type="submit" className="h-10 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Afficher</button>
+      <button type="submit" className="h-11 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Afficher</button>
     </form>
   );
 }

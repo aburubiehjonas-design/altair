@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, punch, punchOffline, punchQr, removePin, setOwnPin, setPhoneSettings, setPin, setPinPolicy, setQrEnabled } from "@/lib/services/clock";
+import { ClockError, addManualEvent, applyToPlanning, approveEvent, cancelEvent, kioskQrToken, punch, punchOffline, punchQr, removePin, setOwnPin, setPhoneSettings, setPin, setPinPolicy, setPhotoMode, setQrEnabled } from "@/lib/services/clock";
 import { headers } from "next/headers";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/emargement";
 import QRCode from "qrcode";
@@ -75,7 +75,7 @@ export type KioskResult = { ok: true; firstName: string; kind: ClockKind; time: 
 export async function kioskPunchAction(input: { establishmentId: string; employeeId: string; kind: ClockKind; photo?: string | null; signature?: string | null; mealTaken?: boolean | null }): Promise<KioskResult> {
   const s = await requirePage("clock.kiosk");
   try {
-    // Pas de code sur la borne (choix du porteur, 2026-12-01) : photo et signature obligatoires à chaque pointage.
+    // Pas de code sur la borne (choix du porteur, 2026-12-01) : signature à chaque pointage, photo selon le réglage (v0.412).
     const raw = typeof input.photo === "string" && input.photo.length <= 420_000 ? Buffer.from(input.photo, "base64") : null;
     const sign = typeof input.signature === "string" && input.signature.length <= 82_000 ? Buffer.from(input.signature, "base64") : null;
     const r = await punch(s.ctx, { establishmentId: input.establishmentId, employeeId: input.employeeId, kind: input.kind }, new Date(), undefined, raw,
@@ -101,6 +101,12 @@ export async function kioskBoardAction(establishmentId: string) {
   return kioskBoard(s.ctx, establishmentId);
 }
 
+
+/* Photo à la borne (v0.412, audit RH-002) */
+export async function setPhotoModeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const mode = str(f, "photoMode");
+  return run("clock.manage", "photo_mode", async (ctx) => { await setPhotoMode(ctx, str(f, "establishmentId"), mode); return "Réglage de la photo enregistré."; });
+}
 
 /* Pointage par QR code */
 export async function setQrAction(_p: FormState, f: FormData): Promise<FormState> {

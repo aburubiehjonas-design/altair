@@ -98,7 +98,7 @@ jobs:
           test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs) sur l'application construite, base neuve et organisation de démonstration.
-  # Job indépendant : il ne conditionne ni les images ni le déploiement (conditions inchangées, voir DECISIONS.md ADR-080).
+  # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -183,7 +183,9 @@ jobs:
           retention-days: 7
 
   images:
-    needs: verify
+    # verify (tests unitaires et d'intégration, typage, construction) ET e2e (parcours navigateur, accessibilité) : une version
+    # qui casse un parcours ne part plus en ligne (TECH-002). Quelques minutes de plus par mise en ligne.
+    needs: [verify, e2e]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -254,8 +256,17 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
           CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
+          # Notifications des applications des stores (v0.414), facultatives.
+          FCM_SERVICE_ACCOUNT: ${{ secrets.ALTAIR_FCM_SERVICE_ACCOUNT }}
+          APNS_KEY_P8: ${{ secrets.ALTAIR_APNS_KEY_P8 }}
+          APNS_KEY_ID: ${{ secrets.ALTAIR_APNS_KEY_ID }}
+          APNS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Surveillance extérieure (v0.415, TECH-003), facultative.
+          HEALTHCHECKS_PING_KEY: ${{ secrets.HEALTHCHECKS_PING_KEY }}
         run: |
-          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis applications Google et Canva facultatives) :
+          # Les secrets passent par l'entrée standard (une valeur par ligne : jeton GHCR, puis applications Google et Canva, notifications des stores et clé Healthchecks, facultatives) :
           # ils n'apparaissent ni dans la ligne de commande ni dans les journaux.
-          printf '%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "$CANVA_CLIENT_ID" "$CANVA_CLIENT_SECRET" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
+          b64() { [ -n "$1" ] && printf '%s' "$1" | base64 -w0 || true; }
+          printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s' "$GHCR_TOKEN" "$GOOGLE_OAUTH_CLIENT_ID" "$GOOGLE_OAUTH_CLIENT_SECRET" "$CANVA_CLIENT_ID" "$CANVA_CLIENT_SECRET" \
+            "$(b64 "$FCM_SERVICE_ACCOUNT")" "$(b64 "$APNS_KEY_P8")" "$APNS_KEY_ID" "$(if [ -n "$APNS_KEY_P8" ]; then printf '%s' "$APNS_TEAM_ID"; fi)" "$HEALTHCHECKS_PING_KEY" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
             "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"

@@ -66,7 +66,7 @@ export async function makeTenant(name: string, role: Role = "owner") {
 }
 
 /**
- * REG-013 (v0.411) : une suppression définitive exige une archive complète téléchargée dans les 7 jours. Les tests qui
+ * REG-013 (v0.416) : une suppression définitive exige une archive complète téléchargée dans les 7 jours. Les tests qui
  * suppriment marquent l'archive comme prise pour toutes les organisations existantes (le refus a son propre test).
  */
 export async function markArchivesTaken() {

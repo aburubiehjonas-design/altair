@@ -10,7 +10,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
     { title: "Solutions", links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
     { title: "Comparer", links: [PAGES.comparateur, PAGES.alternatives, ...ALT_LINKS, PAGES.calculateur, PAGES.pourquoi] },
-    { title: "ALTAIR", links: [PAGES.securite, PAGES.faq, { href: "/login", label: "Connexion" }, ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []), { href: "/cgu", label: "Conditions d'utilisation" }, { href: "/confidentialite", label: "Confidentialité" }] },
+    { title: "ALTAIR", links: [PAGES.securite, PAGES.faq, { href: "/login", label: "Connexion" }, ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []), { href: "/mentions-legales", label: "Mentions légales" }, { href: "/cgu", label: "Conditions d'utilisation" }, { href: "/confidentialite", label: "Confidentialité" }] },
   ];
   return (
     <footer className="ink st-night border-t border-white/10">

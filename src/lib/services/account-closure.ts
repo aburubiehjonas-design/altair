@@ -1,5 +1,5 @@
 /**
- * Fermeture du compte par le propriétaire, sans passer par ALTAIR (AUTONOMIE-004, v0.411).
+ * Fermeture du compte par le propriétaire, sans passer par ALTAIR (AUTONOMIE-004, v0.416).
  *
  * - Le propriétaire (accès à tous les établissements) télécharge l'archive complète (organization-export.ts), retape le nom
  *   du compte : la fermeture est programmée dans 30 jours. Pendant ces 30 jours, tout fonctionne et il peut annuler.

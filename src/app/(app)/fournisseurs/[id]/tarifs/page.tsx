@@ -30,14 +30,13 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
   return (
     <>
       <PageHeader eyebrow="Fournisseur" title={`Tarifs ${sup.name}`}
-        description={`Importez la mercuriale envoyée par le fournisseur (Excel ou CSV) : ALTAIR reconnaît vos produits, montre les variations et signale toute hausse de plus de ${fmtThreshold(threshold)} % (seuil réglable dans Achats › Réglages) avant d'appliquer les prix. Chaque prix appliqué devient aussi l'offre de ce fournisseur.`}
+        description={`Photo, PDF ou Excel du fournisseur : ALTAIR reconnaît vos produits et signale toute hausse de plus de ${fmtThreshold(threshold)} % avant d'appliquer les prix.`}
         actions={<Link href={`/fournisseurs/${id}`} className="text-sm text-muted hover:text-fg">← {sup.name}</Link>} />
       <div className="space-y-6">
         <Card>
-          <CardTitle hint="Colonnes attendues : Référence et/ou Désignation, Prix HT">Importer une mercuriale</CardTitle>
-          <p className="mb-3 text-sm text-muted" data-price-target={base ? "base" : "compte"}>{base
-            ? "Met à jour la Base Achats ALTAIR : pour les établissements cochés seulement, ou pour tous si aucun n'est coché. Même référence ou même désignation : le prix est mis à jour, jamais dupliqué."
-            : "Ce fournisseur n'est pas dans la Base Achats : la mercuriale met à jour ce compte seulement."}</p>
+          <CardTitle hint="Photo nette, PDF, ou tableau avec Désignation et Prix HT">Importer une mercuriale</CardTitle>
+          {/* Base Achats masquée depuis la v0.336 : la phrase « pas dans la Base Achats » n'apprenait plus rien au restaurant. */}
+          {base && <p className="mb-3 text-sm text-muted" data-price-target="base">Met à jour la Base Achats ALTAIR : pour les établissements cochés seulement, ou pour tous si aucun n&apos;est coché. Même référence ou même désignation : le prix est mis à jour, jamais dupliqué.</p>}
           <PriceImportForm supplierId={id} today={today} thresholdPct={threshold} alertsLink={!s.tablet} baseSupplierId={base} accounts={acc.accounts} usedBy={acc.usedBy} />
         </Card>
         <Card>

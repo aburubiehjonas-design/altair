@@ -40,7 +40,7 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Heures Paris" })).id;
   for (const [k, first, email] of [["eva", "Eva", "eva.h@test.local"], ["leo", "Léo", "leo.h@test.local"]] as const) {
     ids[k] = (await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: first, birthName: "Exemple", email, contract })).id;
-    await grantEmployeeAccess(A.ctx, ids[k]!, undefined, ["planning"], "soleil");
+    await grantEmployeeAccess(A.ctx, ids[k]!, undefined, ["planning"], "soleil75");
   }
   shiftIds.eva = (await createShift(A.ctx, { establishmentId: est, employeeId: ids.eva!, date: MON, startTime: "10:00", endTime: "15:00", team: "Salle" })).id;
   shiftIds.leo = (await createShift(A.ctx, { establishmentId: est, employeeId: ids.leo!, date: addDays(MON, 1), startTime: "18:00", endTime: "23:00", team: "Salle" })).id;
