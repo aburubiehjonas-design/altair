@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.411.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
+## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)
 - TECH-002 : les tests de bout en bout (parcours navigateur et accessibilité) bloquent la mise en ligne : le job `images` attend `verify` et `e2e` (ADR-280, remplace la réserve d'ADR-080). Environ 5 minutes de plus par mise en ligne.

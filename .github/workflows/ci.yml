@@ -98,7 +98,7 @@ jobs:
           test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs) sur l'application construite, base neuve et organisation de démonstration.
-  # Bloquant depuis la v0.411 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
+  # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
