@@ -42,7 +42,7 @@ const step = async (name, fn) => {
   }
 };
 
-// Caméra simulée : la borne de pointage prend une photo obligatoire.
+// Caméra simulée : la borne de pointage prend une photo (réglage « À chaque pointage » choisi plus loin).
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true }); };
 
@@ -1055,6 +1055,12 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
   await qrCard.getByRole("button", { name: "Enregistrer" }).click();
   await qrCard.getByText(/QR code activé/).waitFor();
+  // Photo à la borne (v0.412, audit RH-002) : « Au hasard » par défaut ; on passe à « À chaque pointage » pour tester la photo plus loin.
+  const photoCard = p.locator("[data-photo-mode]");
+  assert.ok(await photoCard.getByRole("radio", { name: /Au hasard/ }).isChecked());
+  await photoCard.getByRole("radio", { name: "À chaque pointage" }).check();
+  await photoCard.getByRole("button", { name: "Enregistrer" }).click();
+  await photoCard.getByText("Réglage de la photo enregistré.").waitFor();
   await p.goto(BASE + "/pointeuse/borne");
   const qrUrl = await p.locator("[data-kiosk-qr]").getAttribute("data-qr-url");
   assert.match(qrUrl ?? "", /\/moi\/pointer\?b=[0-9a-f-]{36}&t=[\w-]{22}$/);
@@ -1188,10 +1194,13 @@ await step("inscription publique d'un restaurant : compte créé et activé tout
     // Aucune donnée d'une autre organisation n'est visible.
     await p.goto(BASE + "/fournisseurs");
     assert.ok(!(await p.getByText(e2eSupplier || "Fournisseur E2E inexistant").count()), "fournisseurs isolés");
-    await p.goto(BASE + "/cgu");
-    await p.getByText("Projet de texte à faire valider par un professionnel").waitFor();
-    await p.goto(BASE + "/confidentialite");
-    await p.locator("[data-legal-draft]").waitFor();
+    // Textes juridiques finaux (v0.412, audit REG-001 à REG-003) : datés, liés entre eux, plus de « projet de texte ».
+    for (const path of ["/mentions-legales", "/cgu", "/confidentialite", "/sous-traitance"]) {
+      await p.goto(BASE + path);
+      await p.locator("[data-legal-version]").waitFor();
+      assert.equal(await p.getByText("Projet de texte").count(), 0, `${path} : plus de bandeau projet`);
+      assert.ok(await p.locator('a[href="/mentions-legales"]').count(), `${path} : lien vers les mentions légales`);
+    }
   } finally {
     await sql.end();
     await ctx.close();

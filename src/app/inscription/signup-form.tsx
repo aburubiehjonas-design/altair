@@ -148,7 +148,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[var(--accent)]" />
-        <span>J&apos;accepte les <Link href="/cgu" target="_blank" className="text-accent hover:underline">conditions générales d&apos;utilisation</Link> et la <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">politique de confidentialité</Link>.</span>
+        <span>J&apos;accepte les <Link href="/cgu" target="_blank" className="text-accent hover:underline">conditions générales d&apos;utilisation</Link> , la <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">politique de confidentialité</Link> et le <Link href="/sous-traitance" target="_blank" className="text-accent hover:underline">contrat de sous-traitance des données</Link>.</span>
       </label>
       {state.error && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>{pending ? "Création du compte…" : "Créer mon compte"}</Button>

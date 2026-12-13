@@ -122,10 +122,10 @@ export const GUIDES: Guide[] = [
   {
     slug: "pointeuse-restaurant", label: "Pointeuse restaurant", module: "rh-planning",
     metaTitle: "Pointeuse restaurant gratuite sur tablette, avec photo et signature",
-    metaDescription: "Pointeuse gratuite pour restaurant : sur la tablette de l'établissement, sans code à retenir, chaque pointage enregistre une photo, une signature et l'heure, comparés au planning.",
+    metaDescription: "Pointeuse gratuite pour restaurant : sur la tablette de l'établissement, sans code à retenir, chaque pointage enregistre une signature et l'heure (photo au choix), comparés au planning.",
     eyebrow: "Pointeuse pour restaurant",
     h1: "Une pointeuse sur tablette. Sans badge, sans abonnement.",
-    lead: "La tablette de l'établissement devient une borne de pointage : une photo, une signature, l'heure est enregistrée. ALTAIR compare aussitôt les heures pointées au planning.",
+    lead: "La tablette de l'établissement devient une borne de pointage : une signature, une photo si vous le souhaitez, l'heure est enregistrée. ALTAIR compare aussitôt les heures pointées au planning.",
     sections: [
       { h2: "Pourquoi pointer en restauration", paragraphs: [
         "Lorsque les salariés ne suivent pas tous le même horaire collectif, ce qui est le cas de la plupart des restaurants, l'employeur doit pouvoir décompter chaque jour les heures de chacun (article D3171-8 du Code du travail). Des heures pointées, plutôt que déclarées, évitent les oublis et les désaccords en fin de mois.",

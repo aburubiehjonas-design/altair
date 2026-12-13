@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { reviewAlertsEnabled, SENTIMENT_LABEL, replyActionLabel, sentimentOf, sourceLabel, themeLabel, themesOf } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/reputation-policy";
@@ -22,7 +22,7 @@ const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris",
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("reviews.view");
   const { id } = await params;
-  const g = await getReview(s.ctx, id).catch((e) => { if (e instanceof ReviewError) notFound(); throw e; });
+  const g = await getReview(s.ctx, id).catch((e) => { if (e instanceof ReviewError || e instanceof PermissionDeniedError) notFound(); throw e; }); // Autre établissement : comme une autre organisation (v0.412, BUG-002).
   const r = g.review;
   const manage = hasPermission(s.ctx, "reviews.manage");
   const sent = sentimentOf(r.rating);

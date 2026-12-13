@@ -1541,6 +1541,13 @@
       "when": 1797163984511,
       "tag": "0219_photos_etiquettes_6_mois",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797172171616,
+      "tag": "0220_pointeuse_photo_mode",
+      "breakpoints": true
     }
   ]
 }
