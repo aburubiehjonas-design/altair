@@ -2,6 +2,8 @@
 import { useActionState, useState } from "react";
 import { createCompanyAction, createEstablishmentAction, createHoldingAction, deleteHoldingAction, updateCompanyAction, updateEstablishmentAction, type AdminState } from "./actions";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
+import { AddressField } from "@/app/(app)/equipe/address-field";
+import { lookupStructureAddressAction } from "./siret-actions";
 import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -33,7 +35,8 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
         <div><Label htmlFor={`${prefix}-rep`}>Représentant légal</Label><Input id={`${prefix}-rep`} name="representativeName" placeholder="Prénom NOM" defaultValue={values.representativeName ?? ""} /></div>
         <div><Label htmlFor={`${prefix}-rep-title`}>Qualité</Label><Input id={`${prefix}-rep-title`} name="representativeTitle" placeholder="Gérant, Président…" defaultValue={values.representativeTitle ?? ""} /></div>
       </div>
-      <div><Label htmlFor={`${prefix}-seat`}>Siège social</Label><Input id={`${prefix}-seat`} name="registeredAddress" placeholder="Adresse, code postal et ville" defaultValue={values.registeredAddress ?? ""} /></div>
+      <div><Label htmlFor={`${prefix}-seat`}>Siège social</Label><AddressField id={`${prefix}-seat`} name="registeredAddress" kind="address" oneLine defaultValue={values.registeredAddress ?? ""}
+        placeholder="Tapez l'adresse du siège : choisissez-la dans la liste" lookup={lookupStructureAddressAction} /></div>
     </>
   );
 }
@@ -77,7 +80,8 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
         <div><Label htmlFor="e-name" required>Nom</Label><Input id="e-name" name="name" required /></div>
         <div><Label htmlFor="e-kind">Type</Label><Select id="e-kind" name="kind"><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
       </div>
-      <div><Label htmlFor="e-addr">Adresse</Label><Input id="e-addr" name="addressLine" /></div>
+      <div><Label htmlFor="e-addr">Adresse</Label><AddressField id="e-addr" name="addressLine" kind="address" defaultValue=""
+        fill={{ postalCode: "e-cp", city: "e-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" lookup={lookupStructureAddressAction} /></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="e-cp">Code postal</Label><Input id="e-cp" name="postalCode" /></div>
         <div><Label htmlFor="e-city">Ville</Label><Input id="e-city" name="city" /></div>
@@ -179,7 +183,8 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
         <div><Label htmlFor="ee-name" required>Nom</Label><Input id="ee-name" name="name" required defaultValue={e.name} /></div>
         <div><Label htmlFor="ee-kind">Type</Label><Select id="ee-kind" name="kind" defaultValue={e.kind}><option value="restaurant">Restaurant</option><option value="brasserie">Brasserie</option><option value="cafe">Café</option><option value="bar">Bar</option><option value="autre">Autre</option></Select></div>
       </div>
-      <div><Label htmlFor="ee-addr">Adresse</Label><Input id="ee-addr" name="addressLine" defaultValue={e.addressLine ?? ""} /></div>
+      <div><Label htmlFor="ee-addr">Adresse</Label><AddressField id="ee-addr" name="addressLine" kind="address" defaultValue={e.addressLine ?? ""}
+        fill={{ postalCode: "ee-cp", city: "ee-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" lookup={lookupStructureAddressAction} /></div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="ee-cp">Code postal</Label><Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} /></div>
         <div><Label htmlFor="ee-city">Ville</Label><Input id="ee-city" name="city" defaultValue={e.city ?? ""} /></div>

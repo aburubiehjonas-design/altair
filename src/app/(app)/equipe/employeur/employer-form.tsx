@@ -4,6 +4,7 @@ import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
+import { AddressField } from "../address-field";
 
 type V = Partial<Record<"representativeCivility" | "rcsCity" | "urssafNumber" | "mobilityArea" | "representativeName" | "representativeTitle" | "siret" | "apeCode" | "addressLine" | "postalCode" | "city" | "urssaf" | "pensionFund" | "welfareFund" | "healthInsurer" | "occupationalHealth" | "urssafCode" | "occupationalHealthCode", string | null>>;
 
@@ -43,7 +44,12 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         </div>
         {f("apeCode", "Code APE", { placeholder: "Ex. 56.10A" })}
         {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
-        <div className="sm:col-span-2">{f("addressLine", "Adresse", {}, true)}</div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="em-addressLine" required>Adresse</Label>
+          <AddressField id="em-addressLine" name="addressLine" kind="address" defaultValue={values.addressLine ?? ""} invalid={!!s.fieldErrors.addressLine}
+            fill={{ postalCode: "em-postalCode", city: "em-city" }} placeholder="Tapez l'adresse : code postal et ville se remplissent" />
+          {s.fieldErrors.addressLine && <p className="mt-1 text-xs text-danger">{s.fieldErrors.addressLine}</p>}
+        </div>
         {f("postalCode", "Code postal", { inputMode: "numeric" })}
         {f("city", "Ville")}
       </fieldset>}

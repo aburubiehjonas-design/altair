@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.416.0",
+    date: "2026-12-13",
+    title: "Adresses proposées dans les fiches société et établissement",
+    highlights: [
+      { text: "Fiche établissement : tapez le début de l'adresse, touchez la bonne, le code postal et la ville se remplissent seuls.", href: "/administration" },
+      { text: "Fiche société : le siège social se choisit de la même façon, en une ligne complète." },
+      { text: "Même recherche dans Mentions employeur. La saisie à la main reste possible." },
+    ],
+  },
+  {
     version: "0.415.0",
     date: "2026-12-13",
     title: "Hébergement plus fiable",
