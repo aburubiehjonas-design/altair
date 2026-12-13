@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "Achats : contrôle des commandes",
+    highlights: [
+      { text: "Nouvelle page Contrôle des commandes : commande, bon de livraison et facture Pennylane côte à côte, avec l'argent payé en trop.", href: "/achats/controle" },
+      { text: "Un bouton « Demander l'avoir » quand il y a un écart ; un bouton « Relancer » pour un avoir sans réponse depuis plus de 7 jours." },
+      { text: "En haut : à récupérer, avoirs en attente, argent récupéré." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

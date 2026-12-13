@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.383.0] — 13/12/2026 — Achats : contrôle des commandes (lot Achats 3, version provisoire)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un responsable des achats… » ; lot 3 choisi par carte)
+- Page `/achats/controle` (menu Achats et accueil du module, ouverte aux restaurants) : par commande envoyée, confirmée ou reçue de la période (30 derniers jours par défaut), commande (commandé / reçu HT), bon de livraison lu et facture Pennylane (lecture seule) côte à côte, sans défilement de côté sur téléphone. Onglets Écarts à réclamer / Avoir demandé / À compléter / Conformes / Traitées.
+- `src/lib/services/order-control.ts` : `orderControlBoard` réutilise `supplier-control.ts` (même rapprochement ligne à ligne) ; écart = somme des seules lignes payées en trop (`overchargedHt`, une ligne moins chère ne compense pas) ; facture Pennylane prioritaire, sinon bon de livraison ; « Donnée manquante » quand un document manque. `pendingCredits` (demandes à envoyer ou envoyées sans réponse depuis plus de 7 jours, depuis la dernière relance), `recoveredCredits` (avoirs obtenus soldés dans la période), `boardTotals`.
+- Relance en un clic : `remindCreditRequest` (`credit-auto.ts`) renvoie la demande depuis la boîte d'envoi du restaurant, objet « Relance : … », audit `credit_request.remind` ; une demande encore à envoyer part pour la première fois. Rien ne part sans clic.
+- Bouton « Demander l'avoir » (demande préremplie depuis la commande) sur chaque écart d'une commande reçue.
+- Migration `0201_avoirs_relances` (numéro provisoire) : `credit_requests.last_reminded_at`, `credit_requests.reminder_count`.
+- Tests : `tests/integration/order-control.test.ts`.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

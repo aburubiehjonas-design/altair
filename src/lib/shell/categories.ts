@@ -134,6 +134,8 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
     ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
+    // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.383 provisoire).
+    e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),
     // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
     ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),
     e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),

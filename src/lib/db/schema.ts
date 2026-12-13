@@ -1407,6 +1407,9 @@ export const creditRequests = pgTable("credit_requests", {
   totalHt: money("total_ht").notNull(),
   comment: text("comment"),
   sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** Dernière relance envoyée au fournisseur (lot Achats 3) : le délai de 7 jours repart de là. */
+  lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true }),
+  reminderCount: integer("reminder_count").notNull().default(0),
   /** Montant HT de l'avoir obtenu (renseigné quand l'avoir lié est saisi). */
   creditedHt: money("credited_ht"),
   closedAt: timestamp("closed_at", { withTimezone: true }),

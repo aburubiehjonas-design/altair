@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.383, provisoire)** : Achats, contrôle des commandes (commande, bon de livraison, facture Pennylane côte à côte, écarts en €, avoirs à relancer, argent récupéré).
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
 **12/12/2026 (v0.381)** : application COMMANDE des stores sans cloche de notifications en haut à droite.
 **12/12/2026 (v0.379)** : Ma carte, carte en ligne avec planche de QR codes pour les tables, plats épuisés du jour barrés, contrôle des mentions obligatoires, vignettes et panneau en onglets.

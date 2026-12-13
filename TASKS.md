@@ -147,6 +147,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.383 « Achats : contrôle des commandes », lot Achats 3)
+- [x] Page Contrôle des commandes, écarts en €, avoirs en attente > 7 jours avec relance en un clic, argent récupéré.
+- [ ] Plus tard si Jonas le veut : relance automatique (sans clic) des avoirs sans réponse.
+
 ## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
 - [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
 
