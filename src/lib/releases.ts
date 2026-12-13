@@ -17,6 +17,13 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.418.0",
+    date: "2026-12-13",
+    title: "Plus simple : notifications, direction, bulles « ? »",
+    highlights: [
+      { text: "Notifications : une ligne par sujet, le détail dans une bulle « ? ». Modèles : une ligne par notification, « Modifier » pour ouvrir.", href: "/notifications/preferences" },
+      { text: "Membres : « Lui transférer la direction » donne le compte à un autre membre en un clic ; vous restez administrateur.", href: "/administration" },
+      { text: "Planning et paie : une bulle « ? » explique chaque règle (48 h, repos de 11 h, pause, heures sup.) en une phrase, avec sa source officielle.", href: "/planning" },
     version: "0.416.0",
     date: "2026-12-13",
     title: "Mes données : tout télécharger, fermer son compte",

@@ -9,6 +9,7 @@
  * puis la grille se met à jour sans remonter en haut de la page.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -165,7 +166,7 @@ function ShiftFields({ v, set, idp }: { v: { startTime: string; endTime: string;
     <div className="grid grid-cols-2 gap-2">
       <div><label htmlFor={`${idp}-s`} className={small}>Début</label><input id={`${idp}-s`} type="time" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} className={field} required /></div>
       <div><label htmlFor={`${idp}-e`} className={small}>Fin</label><input id={`${idp}-e`} type="time" value={v.endTime} onChange={(e) => set("endTime", e.target.value)} className={field} required /></div>
-      <div><label htmlFor={`${idp}-b`} className={small}>Pause (min)</label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
+      <div><label htmlFor={`${idp}-b`} className={cn(small, "inline-flex items-center gap-1")}>Pause (min) <Hint rule="pause" /></label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
       <div><label htmlFor={`${idp}-t`} className={small}>Nom du shift</label>
         <input id={`${idp}-t`} list="pl-tags" value={v.tag} onChange={(e) => set("tag", e.target.value)} className={field} placeholder="Matin, Fermeture…" />
         <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>

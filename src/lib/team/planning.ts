@@ -5,6 +5,7 @@
  * 11 h par jour en cuisine et 11 h 30 pour le reste du personnel, 11 h de repos consécutives entre deux journées,
  * deux jours de repos par semaine. Ce sont des alertes d'aide : la décision reste à l'employeur.
  */
+import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
 import { paidMonthlyHours } from "./salary";
 
@@ -127,7 +128,8 @@ export const dailyMaxMinutes = (team: string) => (/cuisine|kitchen|plonge/i.test
 
 export interface PlannedShift { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number }
 export interface PlannedAbsence { employeeId: string; date: string; kind: string; part: string }
-export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string }
+/** `rule` : la bulle « ? » qui explique la règle en une phrase avec sa source (src/lib/help/rules.ts, AUTONOMIE-005). */
+export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string; rule?: RuleCode }
 
 /**
  * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
@@ -140,11 +142,11 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
     .sort((a, b) => a.start - b.start);
   const inWeek = own.filter((x) => days.includes(x.s.date));
   const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
-  if (total > HCR_WEEKLY_MAX_MIN) out.push({ employeeId, date: null, level: "danger", message: `${fmtHours(total)} planifiées : 48 h maximum par semaine` });
+  if (total > HCR_WEEKLY_MAX_MIN) out.push({ employeeId, date: null, level: "danger", message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`, rule: "semaine_max" });
   const max = dailyMaxMinutes(team);
   for (const d of days) {
     const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
-    if (m > max) out.push({ employeeId, date: d, level: "danger", message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour` });
+    if (m > max) out.push({ employeeId, date: d, level: "danger", message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour`, rule: "jour_max" });
   }
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!, cur = own[i]!;
@@ -152,11 +154,11 @@ export function checkEmployeeWeek(employeeId: string, team: string, monday: stri
     if (cur.start < prev.end) { out.push({ employeeId, date: cur.s.date, level: "danger", message: `Deux shifts se chevauchent le ${shortDate(cur.s.date)}` }); continue; }
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
     if (cur.s.date !== prev.s.date && cur.start - prev.end < HCR_DAILY_REST_MIN)
-      out.push({ employeeId, date: cur.s.date, level: "danger", message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : 11 h minimum` });
+      out.push({ employeeId, date: cur.s.date, level: "danger", message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : 11 h minimum`, rule: "repos_quotidien" });
   }
   if (inWeek.length) {
     const worked = new Set(inWeek.map((x) => x.s.date));
-    if (7 - worked.size < 2) out.push({ employeeId, date: null, level: "warning", message: `${7 - worked.size} jour de repos dans la semaine : 2 prévus par la convention HCR` });
+    if (7 - worked.size < 2) out.push({ employeeId, date: null, level: "warning", message: `${7 - worked.size} jour de repos dans la semaine : 2 prévus par la convention HCR`, rule: "repos_hebdo" });
   }
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
     if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });

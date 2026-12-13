@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.418.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
+
+### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)
+- UX-001 : Mes préférences de notification (`/notifications/preferences`) : une ligne par sujet, la description dans une bulle « ? », « Réglé ailleurs » au lieu de la phrase complète, textes raccourcis (≈ 180 mots visibles au lieu de 915). Modèles (`/notifications/modeles`) : une ligne par notification, « Modifier » ouvre les textes ; variables repliées (≈ 110 mots au lieu de 685).
+- UX-002 : Administration › Membres : « Lui transférer la direction » (propriétaire seulement, membre déjà connecté) : le membre devient propriétaire de tous les établissements, l'ancien propriétaire administrateur, les deux sont déconnectés pour reprendre leurs nouveaux droits (`transferOwnership`, audit `member.transfer_ownership`).
+- AUTONOMIE-005 : bulle « ? » (`src/components/ui/hint.tsx`) d'une phrase avec sa source officielle (`src/lib/help/rules.ts`, sources relues le 13/12/2026 : service-public F990, F2327, F18205 ; fiche HCR de la DREETS Grand Est). Posée sur les alertes HCR du planning (48 h, 11 h/11 h 30 par jour, repos de 11 h, 2 jours de repos), le champ Pause des shifts et les majorations de la paie ; les longs textes de la paie et de la bande d'heures sont repliés.
+- Sans migration. Tests : `tests/integration/transfer-ownership.test.ts`, `tests/unit/help-rules.test.ts`.
+
 ## [0.416.0] — 13/12/2026 — Mes données : export complet, fermeture du compte, archive avant suppression
 
 ### Ajouté (audit 360° du 13/12/2026 validé par Jonas : « fait tout ce que tu as proposé » ; AUTONOMIE-001, AUTONOMIE-004, REG-013)
