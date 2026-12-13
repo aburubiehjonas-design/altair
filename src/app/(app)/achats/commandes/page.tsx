@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChevronRight, Clock, Mail, Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { ORDER_STATUS_LABELS, listOrders, orderCounts, type OrderStatus } from "@/lib/services/orders";
 import { listOrderTemplates } from "@/lib/services/order-templates";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
@@ -80,7 +81,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         <SupplierAvatar id={o.supplierId} name={supplierName} logo={logos.get(o.supplierId) ?? null} />
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{supplierName}</p>
-                          <p className="truncate text-xs text-muted">{[o.number ?? "Brouillon", `${lineCount} référence${lineCount > 1 ? "s" : ""}`, scope.establishments.length > 1 ? establishmentName : null].filter(Boolean).join(" · ")}
+                          <p className="truncate text-xs text-muted">{[o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"), isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null, `${lineCount} référence${lineCount > 1 ? "s" : ""}`, scope.establishments.length > 1 ? establishmentName : null].filter(Boolean).join(" · ")}
                             {o.emailedTo && <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${o.emailedTo}`} />}</p>
                         </div>
                         <div className="hidden sm:block">
@@ -89,7 +90,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                               <Clock className="h-3.5 w-3.5" aria-hidden />{late ? "En retard, prévue le" : "Prévue le"} {short(o.expectedDate)}</span>
                           )}
                         </div>
-                        <div className="hidden sm:block"><Badge tone={late ? "danger" : tone[st]}>{late ? "En retard" : STATUS_LABEL[st]}</Badge>{st === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</div>
+                        <div className="hidden sm:block"><Badge tone={late || (st === "draft" && o.approvalRequestedAt) ? (late ? "danger" : "warning") : tone[st]}>{late ? "En retard" : st === "draft" && o.approvalRequestedAt ? "À valider" : STATUS_LABEL[st]}</Badge>{st === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</div>
                         <div className="text-right">
                           <p className="num font-semibold">{formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}</p>
                           <p className="text-[11px] text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>

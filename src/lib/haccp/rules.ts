@@ -183,6 +183,7 @@ export const TRACE_USAGES = [
   { code: "reception", label: "Réception" },
   { code: "ouverture", label: "Ouverture / entame" },
   { code: "production", label: "Utilisé en production" },
+  { code: "decongelation", label: "Mis à décongeler" },
 ] as const;
 export type TraceUsage = (typeof TRACE_USAGES)[number]["code"];
 export const traceUsageLabel = (c: string) => TRACE_USAGES.find((u) => u.code === c)?.label ?? c;

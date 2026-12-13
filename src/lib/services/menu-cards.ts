@@ -21,6 +21,10 @@ import { allItems, current } from "@/lib/carte/layout";
 import { qrSheetPdf } from "@/lib/carte/qr-sheet";
 import { siteUrl } from "@/lib/site/url";
 import { cardLayoutSchema, cleanLayout, emptyLayout, parseLayout, type CardLayout } from "@/lib/carte/layout";
+import { activeCard, parseSchedule, presetSchedule, readSchedule, type CardSchedule } from "@/lib/carte/schedule";
+import { parsePriceHistory, priceDiff, pushPriceHistory, type PriceHistoryEntry } from "@/lib/carte/prices";
+import { parisDay } from "@/lib/carte/sold-out";
+import { scheduledMenuCard } from "./marketing-calendar";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -37,12 +41,16 @@ export type MenuCardRow = {
   publicToken: string | null;
   /** Plats épuisés aujourd'hui (v0.379). */
   soldOut: string[];
+  /** Dates de la carte (v0.404), null = sans dates (ou selon sa saison). */
+  schedule: CardSchedule | null;
+  /** Derniers changements de prix (v0.404), récent d'abord. */
+  priceHistory: PriceHistoryEntry[];
 };
 export type MenuCardFull = MenuCardRow & { fileName: string; pages: CardPageMeta[]; items: CardItem[] };
 
 const cardCols = {
   id: C.id, establishmentId: C.establishmentId, sourceId: C.sourceId, title: C.title, season: C.season, edits: C.edits, layout: C.layout, createdAt: C.createdAt, updatedAt: C.updatedAt,
-  publicToken: C.publicToken, soldOut: C.soldOut,
+  publicToken: C.publicToken, soldOut: C.soldOut, schedule: C.schedule, priceHistory: C.priceHistory,
 };
 function hydrate(r: { [K in keyof typeof cardCols]: unknown }): MenuCardRow {
   const p = cardEditsSchema.safeParse(r.edits);
@@ -50,6 +58,7 @@ function hydrate(r: { [K in keyof typeof cardCols]: unknown }): MenuCardRow {
     id: String(r.id), establishmentId: String(r.establishmentId), sourceId: String(r.sourceId), title: String(r.title),
     season: isSeason(r.season) ? r.season : null, edits: p.success ? p.data : {}, layout: parseLayout(r.layout), createdAt: r.createdAt as Date, updatedAt: r.updatedAt as Date,
     publicToken: typeof r.publicToken === "string" ? r.publicToken : null, soldOut: soldOutToday(r.soldOut),
+    schedule: parseSchedule(r.schedule), priceHistory: parsePriceHistory(r.priceHistory),
   };
 }
 
@@ -243,12 +252,97 @@ export async function saveMenuCard(ctx: AccessContext, id: string, input: { edit
   const title = input.title === undefined ? before.title : cleanTitle(input.title, before.title);
   const season = input.season === undefined ? before.season : input.season || null;
   if (season && !isSeason(season)) throw new MenuCardError("Saison inconnue.");
+  const changes = priceDiff(before.items, { edits: before.edits, layout: before.layout }, { edits, layout });
+  const priceHistory = pushPriceHistory(before.priceHistory, { at: new Date().toISOString(), by: ctx.userId, changes });
   await dbx.transaction(async (tx) => {
-    await tx.update(C).set({ edits, layout, title, season, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await tx.update(C).set({ edits, layout, title, season, priceHistory, updatedBy: ctx.userId, updatedAt: new Date() }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.update", entityType: "menu_card", entityId: before.id,
       before: { title: before.title, season: before.season, edits: Object.keys(before.edits).length, moved: Object.keys(before.layout.moves).length, added: before.layout.added.length },
-      after: { title, season, edits: Object.keys(edits).length, moved: Object.keys(layout.moves).length, added: layout.added.length } });
+      after: { title, season, edits: Object.keys(edits).length, moved: Object.keys(layout.moves).length, added: layout.added.length, prices: changes.length } });
   });
+}
+
+/* ──────────────── Cartes de l'année (v0.404) ──────────────── */
+
+/**
+ * Dates de la carte : un raccourci (« ete », « saint-valentin »…, chaque année), des dates tapées, ou rien (« toute
+ * l'année »). Enregistré tout de suite.
+ */
+export async function setMenuCardSchedule(ctx: AccessContext, id: string, input: { preset?: string | null; from?: string | null; to?: string | null; yearly?: boolean }, dbx: DB = defaultDb): Promise<CardSchedule | null> {
+  assertPermission(ctx, "marketing.manage");
+  const before = await getMenuCard(ctx, id, dbx);
+  let schedule: CardSchedule | null;
+  if (input.preset) {
+    schedule = presetSchedule(input.preset, parisDay());
+    if (!schedule) throw new MenuCardError("Raccourci inconnu.");
+  } else {
+    const r = readSchedule(input);
+    if (!r.ok) throw new MenuCardError(r.message);
+    schedule = r.schedule;
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(C).set({ schedule, updatedBy: ctx.userId }).where(and(eq(C.id, before.id), eq(C.organizationId, ctx.organizationId)));
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.schedule", entityType: "menu_card", entityId: before.id,
+      before: { schedule: before.schedule }, after: { schedule } });
+  });
+  return schedule;
+}
+
+/** Cartes (non retirées) d'un établissement, sans contrôle de droits : l'appelant le fait. */
+async function cardsOf(organizationId: string, establishmentId: string, dbx: DB) {
+  const rows = await dbx.select(cardCols).from(C)
+    .where(and(eq(C.organizationId, organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)));
+  return rows.map(hydrate);
+}
+
+/** Carte du jour d'un établissement (heure de Paris), sans contrôle de droits. */
+export async function todayCardUnchecked(organizationId: string, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<MenuCardRow | null> {
+  const day = parisDay(now);
+  const cards = await cardsOf(organizationId, establishmentId, dbx);
+  // Un événement du calendrier marketing qui prévoit une carte passe avant les dates et les saisons.
+  const ev = await scheduledMenuCard(organizationId, establishmentId, day, dbx);
+  return (ev && cards.find((c) => c.id === ev.menuCardId)) || activeCard(cards, day);
+}
+
+/** Lien permanent de la carte du jour (créé au premier appel) et carte montrée aujourd'hui. */
+export async function menuLink(ctx: AccessContext, establishmentId: string, opts: { create?: boolean } = {}, dbx: DB = defaultDb): Promise<{ token: string | null; url: string | null; today: { id: string; title: string } | null }> {
+  assertPermission(ctx, opts.create ? "marketing.manage" : "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const E = schema.establishments;
+  const [e] = await dbx.select({ token: E.menuToken }).from(E).where(and(eq(E.id, establishmentId), eq(E.organizationId, ctx.organizationId)));
+  let token = e?.token ?? null;
+  if (!token && opts.create) {
+    token = randomBytes(18).toString("base64url");
+    await dbx.transaction(async (tx) => {
+      await tx.update(E).set({ menuToken: token }).where(and(eq(E.id, establishmentId), eq(E.organizationId, ctx.organizationId)));
+      await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "menu_card.link", entityType: "establishment", entityId: establishmentId, after: { link: true } });
+    });
+  }
+  const today = await todayCardUnchecked(ctx.organizationId, establishmentId, new Date(), dbx);
+  return { token, url: token ? menuCardPublicUrl(token) : null, today: today ? { id: today.id, title: today.title } : null };
+}
+
+/** Planche de QR codes du lien permanent (carte du jour). */
+export async function menuLinkQrSheet(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<Uint8Array> {
+  const link = await menuLink(ctx, establishmentId, { create: true }, dbx);
+  const [e] = await dbx.select({ name: schema.establishments.name }).from(schema.establishments).where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)));
+  const AP = schema.allergenPages;
+  const [ap] = await dbx.select({ id: AP.id }).from(AP).where(and(eq(AP.establishmentId, establishmentId), eq(AP.organizationId, ctx.organizationId), eq(AP.enabled, true)));
+  return qrSheetPdf({ name: e?.name ?? "", title: "La carte", url: link.url!, allergens: !!ap });
+}
+
+/**
+ * Jeton public → carte : jeton d'une carte (v0.379, toujours cette carte), sinon lien permanent d'un établissement
+ * (v0.404, carte du jour). Sans session.
+ */
+async function resolvePublicCard(token: string, dbx: DB): Promise<string | null> {
+  if (!tokenRe.test(token)) return null;
+  const [own] = await dbx.select({ id: C.id }).from(C).where(and(eq(C.publicToken, token), isNull(C.archivedAt)));
+  if (own) return own.id;
+  const E = schema.establishments;
+  const [e] = await dbx.select({ id: E.id, organizationId: E.organizationId }).from(E).where(eq(E.menuToken, token));
+  if (!e) return null;
+  return (await todayCardUnchecked(e.organizationId, e.id, new Date(), dbx))?.id ?? null;
 }
 
 /** Nouvelle version de la carte (ex. la carte d'hiver copiée pour faire celle d'été), sur le même PDF d'origine. */
@@ -342,10 +436,11 @@ export type PublicMenuCard = {
 
 /** Page publique de la carte (sans session) : seules les cartes mises en ligne, non retirées, répondent. */
 export async function publicMenuCard(token: string, dbx: DB = defaultDb): Promise<PublicMenuCard | null> {
-  if (!tokenRe.test(token)) return null;
+  const id = await resolvePublicCard(token, dbx);
+  if (!id) return null;
   const [r] = await dbx.select({ ...cardCols, organizationId: C.organizationId, pages: S.pages, items: S.items, name: schema.establishments.name, city: schema.establishments.city })
     .from(C).innerJoin(S, eq(S.id, C.sourceId)).innerJoin(schema.establishments, eq(schema.establishments.id, C.establishmentId))
-    .where(and(eq(C.publicToken, token), isNull(C.archivedAt)));
+    .where(and(eq(C.id, id), isNull(C.archivedAt)));
   if (!r) return null;
   const card = hydrate(r);
   const AP = schema.allergenPages;
@@ -360,9 +455,10 @@ export async function publicMenuCard(token: string, dbx: DB = defaultDb): Promis
 /** Images des pages de la carte en ligne, gardées en mémoire tant que la carte n'a pas changé (quelques cartes). */
 const publicPages = new Map<string, Promise<Buffer[]>>();
 export async function publicMenuCardPage(token: string, pageNo: number, dbx: DB = defaultDb): Promise<Buffer | null> {
-  if (!tokenRe.test(token)) return null;
+  const id = await resolvePublicCard(token, dbx);
+  if (!id) return null;
   const [r] = await dbx.select({ id: C.id, updatedAt: C.updatedAt, sourceId: C.sourceId, title: C.title, edits: C.edits, layout: C.layout, pages: S.pages, items: S.items, pdf: S.pdf })
-    .from(C).innerJoin(S, eq(S.id, C.sourceId)).where(and(eq(C.publicToken, token), isNull(C.archivedAt)));
+    .from(C).innerJoin(S, eq(S.id, C.sourceId)).where(and(eq(C.id, id), isNull(C.archivedAt)));
   if (!r) return null;
   const key = `${r.id}:${r.updatedAt.getTime()}`;
   let job = publicPages.get(key);

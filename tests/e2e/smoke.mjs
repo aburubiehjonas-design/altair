@@ -336,6 +336,9 @@ await step("achats : fournisseur, facture à 2 lignes avec totaux exacts, histor
   await p.getByRole("link", { name: "Prix depuis Pennylane" }).click();
   await p.getByRole("heading", { name: "Prix depuis Pennylane" }).waitFor();
   await p.getByText("Aucune facture fournisseur lue").waitFor();
+  // Hausses de prix (v0.397) : page ouverte depuis le menu Achats.
+  await p.goto(BASE + "/achats/prix/hausses");
+  await p.getByRole("heading", { name: "Hausses de prix" }).waitFor();
 });
 
 await step("stocks : brouillon d'inventaire compté puis supprimé", async () => {
@@ -347,7 +350,7 @@ await step("stocks : brouillon d'inventaire compté puis supprimé", async () =>
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
   await p.fill('[aria-label="Quantité Tomates E2E"]', "2,5");
   await p.getByText(/1 \/ \d+ produits comptés/).waitFor();
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/enregistré/i).first().waitFor();
   await shot(p, "11-inventaire");
   await p.click("button:has-text('Supprimer ce brouillon')");
@@ -1226,7 +1229,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await p.getByRole("button", { name: "Retirer 1 — Quantité Tomates E2E" }).click();
   assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
   await shot(p, "17-inventaire-telephone");
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
@@ -1382,7 +1385,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await shot(p, "18h-import-inventaire");
   await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
-  await p.getByText("Inventaire importé en brouillon.").waitFor();
+  await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
   await p.click("button:has-text('Supprimer ce brouillon')");
   await p.waitForURL(/\/stocks\/inventaires$/);
   await ctx.close();
@@ -2868,6 +2871,26 @@ await step("référencement : fiche reprise des données, balisage schema.org, a
   await shot(p, "44-referencement");
 });
 
+await step("visible partout : semaine, cohérence Google et page publique (démonstration jamais servie)", async () => {
+  const p = owner.page;
+  await p.goto(BASE + "/referencement/partout");
+  await p.locator("[data-weekly]").waitFor();
+  await p.locator('[data-coherence] [data-site="google"]').waitFor();
+  const first = p.locator("[data-weekly] [data-task]").first();
+  if (await first.count()) {
+    const code = await first.getAttribute("data-task");
+    await first.getByRole("button", { name: "Fait" }).click();
+    await p.locator(`[data-task-done="${code}"]`).waitFor();
+  }
+  await p.locator("[data-public-page]").getByRole("button", { name: "Mettre en ligne" }).click();
+  await p.locator("[data-public-url]").waitFor();
+  const url = new URL(await p.locator("[data-public-url]").innerText());
+  // Organisation de démonstration : la page n'est jamais servie au public.
+  const res = await p.request.get(BASE + url.pathname);
+  assert.equal(res.status(), 404);
+  await shot(p, "44b-visible-partout");
+});
+
 await step("menus prédéfinis : menu de groupe créé, proposé sur la demande, retenu puis repris dans le devis", async () => {
   const p = owner.page;
   await p.goto(BASE + "/commercial/nouveau");
@@ -3025,8 +3048,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
   await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-  // v0.235 : stock, pertes et factures restent hors du module d'un restaurant (réglages rendus en v0.337).
-  for (const path of ["/stocks", "/stocks/pertes"]) {
+  // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
+  for (const path of ["/stocks", "/stocks/seuils"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   }
@@ -3037,7 +3060,8 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.goto(BASE + "/achats/catalogue");
   const restoNav = p.getByRole("navigation", { name: "Navigation principale" });
   await restoNav.getByRole("link", { name: "Demandes d'avoir" }).waitFor();
-  for (const label of ["Produits et stock", "Déclarations", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
+  await restoNav.getByRole("link", { name: "Ratio matière" }).waitFor();
+  for (const label of ["Produits et stock", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");
   await p.goto(BASE + "/");
@@ -3051,11 +3075,13 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
 await step("studio : charte graphique, plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
+  // v0.405 : la charte du Studio est Ma charte (Marketing › Affichage).
   await g.page.goto(BASE + "/studio/charte");
+  await g.page.waitForURL(/\/affichage\/charte/);
   await g.page.getByRole("button", { name: "Bleu nuit" }).click();
   await g.page.locator("#br-handle").fill("lesoleildor");
-  await g.page.getByRole("button", { name: "Enregistrer la charte" }).click();
-  await g.page.getByText(/Charte graphique enregistrée/).waitFor();
+  await g.page.locator("[data-brand-save]").click();
+  await g.page.getByText("Charte enregistrée.").waitFor();
   await g.page.goto(BASE + "/studio");
   await g.page.locator('[data-studio-new="plat"]').click();
   await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
@@ -3082,6 +3108,31 @@ await step("studio : charte graphique, plat à la une, export PNG au format Inst
   assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => c.height), 1920);
   await g.page.goto(BASE + "/studio");
   await g.page.locator('[data-visual="Tartare de bœuf e2e"]').waitFor();
+  await g.ctx.close();
+});
+
+await step("Ma charte : affiche créée aux couleurs de la charte, tous les formats d'un clic (story au pixel près)", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/affichage");
+  await g.page.locator("[data-brand-link]").waitFor();
+  await g.page.locator('[data-template-thumb="brunch"]').click();
+  await g.page.waitForURL(/\/affichage\/[0-9a-f-]+$/);
+  await g.page.locator('[data-poster-tab="style"]').click();
+  assert.equal(await g.page.locator("#aff-police").inputValue() !== "", true);
+  // L'affiche suit déjà la charte (« Bleu nuit » enregistrée à l'étape Studio) : pas de bouton « Ma charte ».
+  assert.equal(await g.page.locator("[data-poster-apply-brand]").count(), 0, "affiche déjà à la charte");
+  assert.equal(await g.page.locator('input[type="color"]').first().inputValue(), "#14213d");
+  await g.page.locator("[data-poster-formats]").click();
+  await g.page.waitForURL(/\/formats$/);
+  await g.page.locator('[data-format-canvas="story"]').waitFor();
+  assert.equal(await g.page.locator("[data-format-card]").count(), 7);
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator('[data-format-png="story"]').click()]);
+  assert.match(dl.suggestedFilename(), /^brunch-story\.png$/);
+  const { readFileSync } = await import("node:fs");
+  const png = readFileSync(await dl.path());
+  assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
+  await shot(g.page, "68b-affiche-tous-formats");
   await g.ctx.close();
 });
 

@@ -5,11 +5,198 @@
 ### Modifié (Jonas, 13/12/2026 : « esque ALTAIR peut supporter 18 restaurants », carte « Oui, les 4 correctifs »)
 - Test de charge local (18 restaurants fictifs × 20 salariés, outils `loadtest/`, jamais en production) : vitesse correcte en plein service, cœur unique de l'application saturé en rush ×2, disque menacé par les sauvegardes et les photos d'étiquettes.
 - `deploy/backup.sh` : conservation des 3 dernières sauvegardes d'avant mise en ligne (au lieu de 14 jours), quotidiennes 7 jours (au lieu de 14), manuelles 14 jours. Mesure du 13/12 : 22 Go de sauvegardes pour une base de 0,5 Go.
-- Application sur 2 copies du serveur (`scripts/cluster-server.cjs`, copié en `cluster.cjs` dans l'image, `ALTAIR_APP_WORKERS` défaut 2, `ALTAIR_APP_WORKER_HEAP_MB` défaut 512) ; conteneur 2 vCPU / 1,5 Go (`docker-compose.shared.yml`, `deploy.sh` met à jour les anciennes valeurs 1g / 1.0 de `.env`), dans le plafond de 3 vCPU / 6 Go d'ALTAIR. Planificateur : verrou PostgreSQL inchangé, état de la passe relayé entre copies (`receiveSchedulerTick`) pour la console. ADR-271.
+- Application sur 2 copies du serveur (`scripts/cluster-server.cjs`, copié en `cluster.cjs` dans l'image, `ALTAIR_APP_WORKERS` défaut 2, `ALTAIR_APP_WORKER_HEAP_MB` défaut 512) ; conteneur 2 vCPU / 1,5 Go (`docker-compose.shared.yml`, `deploy.sh` met à jour les anciennes valeurs 1g / 1.0 de `.env`), dans le plafond de 3 vCPU / 6 Go d'ALTAIR. Planificateur : verrou PostgreSQL inchangé, état de la passe relayé entre copies (`receiveSchedulerTick`) pour la console. ADR-277.
 - Photos d'étiquettes HACCP (traçabilité, rafale) réduites à 1 200 px, qualité 70 % (`LABEL_PHOTO`, `shrinkPhoto` accepte des options) : 430 → 133 Ko mesurés.
 - Page Planning : formateurs de date de Paris créés une seule fois (`src/lib/team/clock.ts`, `src/lib/web/scope.ts`, `src/lib/services/leave.ts`).
 - Mesures (rush ×2, 126 appareils) : Planning p95 5,8 s → 0,9 s, pointage 1 s → 0,17 s, 0 erreur. Test `tests/unit/cluster-scheduler.test.ts`. Pas de migration.
 
+## [0.405.0] — 13/12/2026 — Ma charte : logo, couleurs et polices partout, un visuel en tous formats, retouche photo naturelle
+
+### Ajouté (Jonas, 13/12/2026, lot Marketing 5 : « pense comme un graphiste… », puis « minimaliste, moins d'étapes possible, un serveur peut le faire, automatisé à fond »)
+- Ma charte (`/affichage/charte`, bouton « Ma charte » d'Affichage) : logo, 3 couleurs, police des titres et des textes (polices gratuites d'Affichage), nom, Instagram, contact. Le logo ajouté sur une charte jamais réglée donne ses couleurs tout seul (`paletteFromLogo`, `src/lib/charte/rules.ts`) ; bouton « Couleurs du logo ». Aperçu story, carré et A4. `/studio/charte` renvoie ici (une seule charte). Migration `0217_charte_polices` (`studio_brands.poster_font`, `poster_font_titre`).
+- Affiches à la charte : `createPoster` pose couleurs, polices et logo de la charte dès qu'elle est enregistrée (`withBrand` : texte forcé en noir ou blanc sous 4,5 : 1, accent invisible remplacé) ; modèles de la galerie montrés aux couleurs de la charte ; bouton « Ma charte » dans l'onglet Style (affiché seulement si l'affiche s'en écarte), « Créer ma charte » sinon. Logo des affiches : celui de la charte d'abord, puis celui de la carte d'avis.
+- Tous les formats (`/affichage/[id]/formats`, bouton de l'éditeur, enregistre avant) : story 1080 × 1920, carré 1080 × 1080, portrait 1080 × 1350, Facebook 1200 × 630, Google 1200 × 900 au pixel près, A4 et A6 (PNG 150 ppp et PDF imprimeur) ; « Tout télécharger » ; « Vers Google » range l'image dans Mes photos Google (actualités).
+- Retouche photo naturelle (`src/lib/images/retouche.ts`, sans IA ni service payant) : niveaux 0,5 % plafonnés à × 1,6, balance des blancs « monde gris » ± 10 %, tons moyens relevés si sombre (gamma ≤ 1,15), vibrance douce, netteté 3 × 3. Automatique à l'ajout d'une photo d'affiche (« Photo d'origine » renvoie l'originale) et dans Google › Mes photos (case « Retouche auto » cochée).
+- Ma carte : pastilles des couleurs de la charte pour les textes et les formes.
+- Tests : `tests/unit/charte.test.ts` ; étape e2e Studio mise à jour, étape e2e « Ma charte ».
+
+## [0.404.0] — 13/12/2026 — Ma carte : cartes de l'année, carte du jour, menu sur Google
+
+### Ajouté (Jonas, 13/12/2026 : lot Marketing 1 « Cartes de l'année » — un directeur qui change ses cartes et ses prix sur l'année, événements, cartes pré-enregistrées ; tout minimaliste et automatique)
+- Dates des cartes (`menu_cards.schedule`, `src/lib/carte/schedule.ts`) : raccourcis d'une touche (Été, Automne, Hiver, Printemps, Saint-Valentin, Fêtes), dates tapées une seule fois ou chaque année ; une carte avec une saison et sans dates suit sa saison. Onglet « Dates » de l'éditeur.
+- Carte du jour : la carte datée la plus courte du jour gagne, sinon la carte sans dates. Lien permanent par établissement (`establishments.menu_token`, même adresse /carte/[jeton]) et planche « QR des tables » (`/ma-carte/qr-tables`) : un QR imprimé une fois montre toujours la carte du jour. Les QR des cartes (v0.379) gardent leur carte.
+- « Sur Google » (`src/lib/services/menu-google.ts`, `src/lib/google/food-menus.ts`) : la carte du jour envoyée au menu de la fiche Google (rubriques, plats, prix, description, allergènes vérifiés), puis renvoyée par le planificateur seulement quand elle change ; état dans `establishments.menu_google`. Plats sans prix non envoyés.
+- Prix : hausse ou baisse limitée à une rubrique (`changePrices`) ; historique des prix changés à chaque enregistrement (`menu_cards.price_history`, 100 au plus) affiché dans l'onglet Prix.
+- Ma carte : bandeau « Aujourd'hui » (carte du jour, QR des tables, interrupteur Sur Google), badge « Aujourd'hui » et dates sur les vignettes.
+- Migration 0216_cartes_annee. ADR-275, K-449. Le calendrier marketing (v0.402) passe devant les dates : un événement qui porte une carte la met en carte du jour.
+
+## [0.403.0] — 13/12/2026 — RH : Fin de mois pour la comptable
+
+### Ajouté (Jonas, 13/12/2026 : « pour le module RH pense comme un comptable, pense comme un RH… », lot A choisi sur la carte avec les 5 autres en parallèle)
+- Onglet RH › Fin de mois (`/rh/fin-de-mois`, droit `clock.manage`) : tout ce que la comptable reçoit pour établir les bulletins, au même endroit. ALTAIR ne fait pas la paie.
+- Contrôle avant l'envoi (`monthChecks`, `src/lib/team/month-close.ts`) : heures comptées d'après le planning seul, pointages hors ligne à valider, heures sans contrat, durée du contrat manquante, demandes d'acompte sans réponse, absences injustifiées, entrée sans DPAE, arrêts de travail à joindre, sorties du mois (documents de fin de contrat). Rouge, orange, bleu ; rien n'empêche l'envoi.
+- Variables de paie par salarié (`services/month-close.ts`) : contrat, entrée / avenant / sortie du mois, heures et majorations HCR (préparation de la paie existante, semaines dont le lundi tombe dans le mois), repas, absences (hors repos), absences injustifiées ; avec `team.sensitive` : acompte, saisie sur salaire, primes du mois, transport pris en charge, mutuelle (adhésion, dispense, « Non renseignée »). Excel `/rh/fin-de-mois/variables` (données du jour ou `version=N` telle qu'envoyée), liens vers le planning du mois (PDF, Excel) et la feuille de présence.
+- Bouton « C'est envoyé à la comptable » (`closeMonth`, `team.sensitive`) : nouvelle table `payroll_month_closings` (une ligne par envoi, version 1, 2…, photo des variables, points rouges ou orange encore ouverts, note), audit `payroll.month.close`. Rien n'est verrouillé : les corrections faites ensuite sont listées (« Envoyé » barré / « Aujourd'hui ») par `diffVariables`, puis un nouvel envoi crée la version suivante.
+- Migration `0215_fin_de_mois` (RLS). Tests : `tests/unit/month-close.test.ts`, `tests/integration/month-close.test.ts`.
+## [0.402.0] — 13/12/2026 — Marketing : calendrier marketing automatique
+
+### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
+- Page `/calendrier-marketing` (Marketing › Calendrier, module `calendrier-marketing` dans le pack Marketing) : un type, une date, « Ajouter » ; options repliées (heure, fin, titre, jours de préparation, carte, canaux). Moments de l'année à venir avec un bouton « Ajouter » chacun, interrupteur « Automatique ».
+- Règles pures `src/lib/marketing-calendar/rules.ts` : 5 types à date libre (match, karaoké, brunch, happy hour, soirée) et 13 moments de l'année (dates calculées : Pâques, fête des mères avec la règle de la Pentecôte, fête des pères, beaujolais…), textes Google et légende Instagram/Facebook par modèle (aucune IA), affiche remplie sans « [à remplacer] ».
+- Service `src/lib/services/marketing-calendar.ts` : `createEvent`, `prepareEvent` (affiche A4 + image 1080 × 1350 avec le fond ALTAIR du thème, légende, actualité Google « Événement » via `createCalendarGooglePost` : brouillon à valider, ou planifiée si la publication automatique Google est active), `archiveEvent`, `setAutoMoments`, `runMarketingCalendar` (étape « calendrier marketing » du planificateur, à partir de 6 h), crochet `scheduledMenuCard` pour les cartes de l'année.
+- Migration `0214_calendrier_marketing` : tables `marketing_events` et `marketing_calendar_settings`, isolation RLS.
+- Instagram et Facebook : image à télécharger et légende à copier ; rien n'est publié ni simulé tant que l'accès Meta n'est pas accordé (K-448).
+- Tests : `tests/unit/marketing-calendar.test.ts`, `tests/integration/marketing-calendar.test.ts`.
+
+## [0.401.0] — 13/12/2026 — Achats : postes, budgets de la semaine et commandes à valider
+
+### Ajouté (Jonas, 13/12/2026, lot 2 Achats : « pense comme un contrôleur de gestion … un chef de cuisine qui commande, un directeur qui commande pour la salle » ; minimaliste, automatisé, faisable par un serveur)
+- Poste sur chaque commande : `purchase_orders.cost_center` (cuisine, bar, salle, entretien ; vide = commande d'avant). Deviné d'après les familles des produits, au poids en euros (`src/lib/purchasing/cost-centers.ts`, `guessCostCenter`) : au panier (4 boutons, poste deviné présélectionné) et à l'envoi d'un brouillon sans poste.
+- Budget HT par semaine (lundi → dimanche, Paris), par poste et par établissement : table `purchase_budgets` (RLS), page `/achats/budgets` (4 montants), `saveBudgets` (droit `purchases.approve` ou `budget.manage`), audit `purchase_budget.save`.
+- Jauge (`BudgetBar`) : engagé de la semaine (commandes envoyées, confirmées, reçues ; montant reçu si connu) + panier, orange dès 80 %, rouge au-delà ; au panier, sur le côté de Commander, dans le bandeau « Voir mon panier » du téléphone et de l'appli COMMANDE, sur l'accueil Achats.
+- Commande à valider : nouvelle permission `purchases.approve` (direction, manager, achats ; propriétaire). `sendOrder` refuse (`ApprovalRequiredError`) l'envoi d'une commande qui dépasse le budget de son poste par quelqu'un sans ce droit ; `sendOrRequestApproval` la marque alors « à valider » (`approval_requested_at/by`). Panier et brouillon passent par là ; bouton « Envoyer pour validation ».
+- Validation en un clic (`approveOrder`, audit `purchase_order.approve`) : la commande part (numéro, e-mail au fournisseur s'il a une adresse). Refus avec motif (`rejectOrder`) : elle redevient un brouillon, motif affiché. Section « À valider » sur l'accueil Achats, bandeau sur la fiche commande, badge dans l'historique.
+- Migration `0213_budgets_postes`. Tests : `tests/unit/cost-centers.test.ts`, `tests/integration/purchase-budgets.test.ts`.
+
+## [0.400.0] — 13/12/2026 — Bulletins de paie en un seul dépôt (lot RH B)
+
+### Ajouté (Jonas, 13/12/2026 : penser le module RH comme comptable, RH, salarié, directeur, patron, contrôleur URSSAF ; « minimaliste, le moins d'étapes possible », « automatisé à fond »)
+- RH › Bulletins de paie (`/rh/bulletins`, team.sensitive) : dépôt d'UN PDF de paie (5 Mo, 400 pages max). `src/lib/team/payslip-split.ts` (pur, testé) reconnaît chaque page par le NIR imprimé (déchiffré en mémoire seulement), sinon prénom + nom (nom de naissance accepté) ; page sans nom après une page reconnue = « suite » à vérifier ; homonymes jamais devinés ; mois lu dans le PDF (`detectPeriod`).
+- Tout reconnu avec certitude (NIR ou nom, mois lu) : distribution immédiate, sans écran de vérification. Sinon `/rh/bulletins/[id]` montre d'abord les pages à classer (aperçu d'une page `/rh/bulletins/[id]/page/[n]`, consultation auditée).
+- Distribution (`services/payslip-batches.ts`) : un PDF par salarié (pdf-lib), `employee_files` catégorie « bulletin », visible dans Mon planning › Documents ; notification « Votre bulletin de paie de … est disponible » (nouvelle catégorie `documents_rh`, sans montant, e-mail coupé par défaut). Salariés sortis inclus. Bulletin déjà présent pour le mois : signalé, le nouveau s'ajoute.
+- Le PDF groupé est effacé à la distribution ou à l'annulation (seule l'empreinte SHA-256 reste). Audit `payslip_batch.upload|distribute|cancel|view_page`.
+- Suivi du mois : salariés sous contrat, bulletin déposé ou manquant, lu ou non par le salarié (journal `file_downloads`).
+- Migration `0212_bulletins_depot` (table `payslip_batches`, RLS). Tests `tests/unit/payslip-split.test.ts`, `tests/integration/bulletins-depot.test.ts`.
+- ALTAIR ne fait pas la paie et ne lit aucun montant.
+## [0.399.0] — 13/12/2026 — HACCP : registre de décongélation, vérification mensuelle des thermomètres, DDM sur les entamés
+
+### Ajouté (Jonas, 13/12/2026, lot F des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
+- Décongélation : nouveau type d'étiquette cuisine `decongelation` (étiqueteuse `/haccp/etiquettes?type=decongelation`, tuile « Décongélation » sur l'accueil HACCP et la tablette). Produit de la base, préparateur, imprimer : date limite = jour de mise en décongélation + J+n réglé par produit (`purchase_items.thawed_shelf_life_days`, carte « Produits décongelés » de Durées de conservation), plafonnée à la date d'origine ; mention « Décongélation au froid (0 à +4 °C). Ne jamais recongeler. » Étiquette de traçabilité `usage = decongelation` (rappel des dates de l'accueil). Registre `/haccp/decongelation` (recherche, réimpression, annulation avec motif).
+- Thermomètres : tables `haccp_thermometers` et `thermometer_checks` (ajout seul, annulation motivée, jamais supprimées : déclencheurs `altair_haccp_cancel_only`, `altair_forbid_mutation`, `altair_forbid_truncate`). Page `/haccp/thermometres` : une carte colorée par thermomètre (à jour, bientôt, à vérifier, non fiable), bouton « Vérifier » (geste de l'eau glacée, valeur, prénom). Écart > 1 °C : action obligatoire (retiré, recalé, remplacé), action corrective `thermometre` inscrite et close avec ce geste ; « remplacé » crée le neuf à vérifier. Règles pures `src/lib/haccp/thermometers.ts`.
+- Rappel mensuel : étape « thermomètres » du planificateur (`runThermometerReminders`), notification `thermometre_a_verifier` (catégorie Hygiène) aux responsables HACCP, au plus une fois par semaine et par thermomètre.
+- Entamés : nature de la date d'origine (`kitchen_labels.original_date_kind`, DLC ou DDM). DDM : mention « Après ouverture · à consommer de préférence avant », une DDM dépassée n'interdit plus l'étiquette ni ne plafonne la date ; DLC dépassée toujours refusée. Date d'origine imprimée sur l'étiquette.
+- Dossier HACCP PDF : sections « Décongélation » et « Vérification des thermomètres », lignes dans la synthèse.
+- Migration `0211_thermometres_decongelation`. Tests : `tests/unit/haccp-thermometres.test.ts`, `tests/integration/haccp-thermometres-decongelation.test.ts`.
+
+
+## [0.398.0] — 13/12/2026 — Marketing : visible partout (cohérence des fiches, page publique du restaurant, à faire de la semaine)
+
+### Ajouté (Jonas, 13/12/2026 : « penser comme une société de référencement… avoir de la visibilité sur internet pour son restaurant » ; lot 4 « Visible partout »)
+- Onglet « Visible partout » (`/referencement/partout`, sous-menu Google) : trois blocs courts, boutons explicites (consigne du porteur : faisable par un serveur).
+- Cohérence nom, adresse, téléphone, site et horaires (`src/lib/seo/consistency.ts`) : fiche Google relue en direct et comparée champ par champ (adresses normalisées, « bd » = boulevard, téléphones +33/0, sites sans www), jours d'horaires différents nommés, lien « Corriger sur Google ». Autres sites présents : « Identique » ou « Différent » (cases Nom, Adresse, Téléphone, Site, Horaires) via `checkListing` ; une fiche repasse « À vérifier » quand le nom, l'adresse, le téléphone, le site ou les horaires changent. Aucune lecture des autres sites (Apple Business Connect : API réservée aux partenaires ; Bing Places : import depuis Google ; TheFork, Tripadvisor : pas d'API propriétaire).
+- Page publique du restaurant `/restaurant/[adresse]` (indexée, `robots` ouvre `/restaurant/`, plan `/restaurant/sitemap.xml` déclaré dans robots.txt) : description, horaires (services de réservation, sinon fiche Google relevée par la synchronisation), adresse et itinéraire, appel, réservation en ligne, carte en ligne (pages + texte), allergènes, réseaux. Balisage schema.org « Restaurant » sans note ni avis. Mise en ligne d'un bouton (`setPublicPage`, adresse unique créée une fois depuis le nom et la ville). Démonstration, test, organisation suspendue ou supprimée : jamais servie.
+- À faire de la semaine (`src/lib/seo/weekly.ts`) : recherches Google du mois (hors recherches sur le nom) absentes de la description, jour cherché mais fermé, actualité Google sur le thème le plus cherché, avis sans réponse, fiches à corriger, page à mettre en ligne, site indispensable manquant ; « Fait » gardé pour la semaine ISO (`seo_profiles.weekly_done`).
+- Synchronisation Google : la fiche relevée garde aussi les horaires détaillés (`FicheInfo.week`).
+- Migration `0210_visible_partout` : `seo_profiles.public_slug` (index unique), `public_enabled`, `weekly_done` ; `seo_listings.hours_hash`, `mismatches`.
+- Tests : `tests/unit/seo-visible-partout.test.ts`, `tests/integration/visible-partout.test.ts`.
+## [0.397.0] — 13/12/2026 — Achats : alertes de hausse de prix, impact sur les plats, brouillon de négociation
+
+### Ajouté (Jonas, 13/12/2026, lot Achats 5 : « pense comme un contrôleur de gestion, un responsable des achats… » ; règles : minimaliste, peu de texte, automatisé)
+- Page `/achats/prix/hausses` (menu Achats › « Hausses de prix », lien depuis Historique des prix et depuis le centre d'alertes) : surcoût annuel total (Figure estimée), une carte par produit en hausse au-delà du seuil réglé, triée par surcoût.
+- Par produit : fiches techniques et plats touchés, coût par portion avant/après, marge HT par portion et coût matière avant/après (coût calculé deux fois par `costRecipeGraph`, le produit remis à P0 puis à P1 ; sous-recettes comprises) ; fournisseur moins cher connu (`cheaperSupplier` : autre fournisseur, offre commandable, même base kg/L) avec économie sur 12 mois (`potentialSaving`).
+- Brouillon d'e-mail de négociation (`negotiationEmail`, + phrase « offre équivalente » sans nommer le concurrent) : modifiable, « Ouvrir ma messagerie » (mailto) ou « Copier ». ALTAIR n'envoie rien, aucune écriture (pas d'audit nécessaire).
+- Service `services/price-rise-alerts.ts` (purchases.view ; fiches seulement avec recipes.view), `offerComparisons` (comparatif de plusieurs produits), calculs purs `finance/price-rise-impact.ts`. Tests unitaires et d'intégration, étape e2e.
+- Pas de migration.
+
+## [0.396.0] — 13/12/2026 — Marketing : mes notes partout
+
+### Ajouté (Jonas, 13/12/2026 : « un restaurant qui veut avoir les meilleures notes partout », lier TheFork et d'autres sites que Google)
+- Marketing › Google › **Mes notes partout** (`/reputation/partout`) : note globale pondérée par le nombre d'avis, une tuile par plateforme (Google, Tripadvisor, TheFork, Facebook, Yelp, Uber Eats, Deliveroo) avec note, nombre d'avis, tendance sur une semaine, « À mettre à jour » après 7 jours, boutons « Répondre » (espace pro de la plateforme) et « Ma page ». Google : lu automatiquement (API Business Profile, relevé du jour gardé à chaque synchronisation) ; autres : deux chiffres recopiés, aucune lecture des sites.
+- « Un avis à répondre ailleurs que sur Google ? » : avis collé → page de l'avis avec la réponse de sa note prête à copier et bouton « Ouvrir TheFork / Tripadvisor… ».
+- QR code d'avis « équilibré » (par défaut) : dès que deux plateformes ont leur lien « laisser un avis », le QR (page Lien et QR code, carte d'avis imprimée) devient `/avis/<jeton>` et envoie chaque client vers la plateforme qui a le moins d'avis (TheFork, Yelp, Uber Eats et Deliveroo exclus : avis réservés à leurs clients ou sollicitation interdite). Choix « Toujours Google ». Scans comptés par plateforme (30 jours).
+- Migration `0209_notes_partout` : tables `review_platforms`, `review_platform_ratings`, `review_qr_scans` (RLS), colonnes `reputation_settings.qr_mode` / `qr_token`, sources d'avis `yelp`, `ubereats`, `deliveroo`. ADR-272, K-445.
+
+## [0.395.0] — 13/12/2026 — Mon planning : mes heures, compteurs et alerte de planning modifié (lot RH E)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un salarié … », lot E choisi parmi les 6 lots RH ; « minimaliste, moins d'étapes, automatisé à fond »)
+- Onglet « Heures » de l'application salarié (`/mon-planning/heures`, navigation par mois) : heures du mois (validées = heures réelles, sinon prévues), jours travaillés, contrat mensualisé (base × 52 / 12) en repère, absences du mois, semaine par semaine avec écart au contrat ; compteur de bande d'heures (si activée pour l'établissement, 8 dernières semaines) ; congés payés et repos compensateur. Uniquement les semaines publiées pour l'équipe du salarié, jamais un brouillon. Service `src/lib/services/my-counters.ts` (`myMonthHours`, `myCounters`) ; `myHourBank` dans `hour-bank.ts` (sa fiche seule, sans `team.view`).
+- Accueil de l'application : trois tuiles (heures du mois, bande d'heures, congés) qui mènent à l'onglet Heures.
+- Alerte « mes horaires ont changé » : table `planning_notices` (migration `0208_mes_heures_alertes`, numéro provisoire) = version envoyée à chaque salarié par semaine. Étape du planificateur « alertes de planning modifié » (`runPlanningNotices`) : semaine publiée, pas terminée, modifiée sans nouvelle modification depuis 10 min → seuls les salariés dont les lignes ont changé sont prévenus (centre de notifications : cloche, push, e-mail selon préférences ; e-mail de la fiche sans compte si Gmail de l'organisation relié). Pas de SMS. Modifier puis revenir en arrière : aucune alerte. Semaine publiée avant cette version : sert d'abord de référence, sans alerte. Audit `planning.change_notice`.
+- Dans l'application, les jours changés sont marqués « Modifié » et l'en-tête donne la date du changement (remplace l'ancien bandeau « Planning modifié » commun à toute l'équipe).
+
+### Modifié
+- Republier une semaine déjà publiée : seuls les salariés dont les horaires ont changé reçoivent « Planning modifié » (avant : toute l'équipe). Lien des alertes vers `/mon-planning`. E-mail : jours changés suivis de « (modifié) », jour retiré = « plus de shift ».
+- Tests : `tests/integration/mes-heures-alertes.test.ts`.
+## [0.394.0] — 13/12/2026 — RH : dossier contrôle URSSAF / inspection du travail, affichage obligatoire
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur d'URSSAF et un contrôleur des salariés » ; lot RH D)
+- `src/lib/team/inspection-pack.ts` (règles pures, testées) : pièces par salarié (registre, DPAE, contrat signé, planning signé, feuille de présence, autorisation de travail hors UE/EEE/Suisse, visite d'information et de prévention), état prêt / à vérifier / manquant / réservé / sans objet, résumé en %, liste « À faire ». Liste ALTAIR et repères d'articles « à valider par un professionnel ».
+- `src/lib/services/rh-inspection.ts` : `rhInspectionCheck` (team.view, salariés sous contrat sur la période, 1 à 12 mois), `rhInspectionDossier` (team.manage, ZIP en flux : sommaire, registre PDF + CSV, accusés DPAE, contrats signés, feuilles de présence du mois, copies des titres si team.sensitive, affiches salariés et dates de visite pour l'inspection du travail ; jamais de bulletin, NIR, IBAN ni fichier de santé ; audit `rh.inspection_dossier` + `file_downloads` avant envoi).
+- Lien contrôleur RH : `inspection_shares.scope = 'rh'` (migration `0207_controle_rh`), `createRhShare` / `listRhShares` / `revokeRhShare`, page publique `/controle` (vue « Dossier du personnel ») et ZIP `/controle/rh` en POST ; sommaire sans suivi interne ; lien inopérant si l'auteur perd team.manage. Audits `rh.share_create`, `rh.share_revoke`, `rh.share_access`.
+- Pages `/rh/controle` (organisme et période en pastilles, % prêt, « À faire » avec « Corriger », tableau par salarié, lien + QR) et `/rh/affichages` (affiches salariés du générateur Conformité avec les droits RH : `listPostings` / `savePosting` / `postingsPdf` acceptent `{ rh: true }`), route `/rh/affichages/pdf`, `/rh/controle/dossier`.
+- Affichage numérique : `myEstablishmentPostings` (self.view), section « Affichage du restaurant » dans Mon espace › Documents (affiches remplies seulement).
+- Tests : `tests/unit/inspection-pack.test.ts`, `tests/integration/rh-inspection.test.ts`.
+
+## [0.393.0] — 13/12/2026 — Inventaire par zone, valeur du stock, ratio matière réel (lot 4 Achats)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion… un patron qui regarde les chiffres des achats, inventaires » ; lot 4 choisi par carte)
+- Zones de stockage (`src/lib/stock/storage-zones.ts`) : Chambre froide, Congélateur, Réserve, Bar, Cave proposées d'office, zones libres gardées ; valeur par zone (ligne sans prix exclue, zone sans valeur = Donnée manquante).
+- Comptage (`count-form.tsx`) : pastilles par zone avec « comptés / total » dès qu'un produit a une zone (sinon par catégorie) ; sélecteur « ranger dans… » sur un produit sans zone (`setProductZone`, audit `product.update`) ; textes raccourcis.
+- `saveInventoryCounts(…, { merge: true })` : seuls les produits touchés sur l'appareil sont envoyés et remplacés, deux personnes comptent deux zones sans s'écraser. Retourne le nombre total de lignes.
+- Page `/stocks/ratio-matiere` + `src/lib/services/food-cost.ts` / `src/lib/stock/food-cost.ts` : entre deux inventaires validés, stock début/fin par zone, consommation réelle par groupe (alimentaire, boissons ; non alimentaire hors ratio), théorique (ventes × fiches, `theoreticalGap`), écart inexpliqué, ratio matière réel et théorique sur le CA HT de caisse, écart en points, produits qui expliquent l'écart. Aucune vente : CA et ratios « Donnée manquante » (Cashpad pas encore branché). CA lu seulement avec `sales.view`.
+- Inventaire validé : valeur par zone et lien « Ratio matière ».
+
+### Modifié
+- `/stocks/pertes`, `/stocks/ecarts` et `/stocks/ratio-matiere` rouverts aux restaurants (`CLIENT_OPEN_PATHS`, layouts réservés supprimés) ; entrée « Ratio matière » dans le menu Achats (Opérations).
+- Tests : `tests/unit/food-cost.test.ts`, `tests/integration/food-cost.test.ts`, navigation et e2e ajustés. Pas de migration.
+
+## [0.392.0] — 13/12/2026 — Achats : contrôle des commandes (lot Achats 3)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un responsable des achats… » ; lot 3 choisi par carte)
+- Page `/achats/controle` (menu Achats et accueil du module, ouverte aux restaurants) : par commande envoyée, confirmée ou reçue de la période (30 derniers jours par défaut), commande (commandé / reçu HT), bon de livraison lu et facture Pennylane (lecture seule) côte à côte, empilés sur téléphone. Onglets Écarts à réclamer / Avoir demandé / À compléter / Conformes / Traitées.
+- `src/lib/services/order-control.ts` : `orderControlBoard` réutilise `supplier-control.ts` (même rapprochement ligne à ligne) ; écart = somme des seules lignes payées en trop (`overchargedHt`, une ligne moins chère ne compense pas) ; facture Pennylane prioritaire, sinon bon de livraison ; une même facture n'est rattachée qu'à une commande (la reçue, puis la plus proche en date) ; « Donnée manquante » quand un document manque. `pendingCredits` (demandes à envoyer ou envoyées sans réponse depuis plus de 7 jours, comptés depuis la dernière relance), `recoveredCredits` (avoirs obtenus soldés dans la période), `boardTotals`.
+- Relance en un clic : `remindCreditRequest` (`credit-auto.ts`) renvoie la demande depuis la boîte d'envoi du restaurant, objet « Relance : … », audit `credit_request.remind` ; une demande encore à envoyer part pour la première fois. Rien ne part sans clic.
+- Bouton « Demander l'avoir » (demande préremplie depuis la commande) sur chaque écart d'une commande reçue.
+- Migration `0206_avoirs_relances` : `credit_requests.last_reminded_at`, `credit_requests.reminder_count`.
+- Tests : `tests/integration/order-control.test.ts`.
+
+## [0.391.0] — 13/12/2026 — HACCP : écran « À faire maintenant » (lot A)
+
+### Ajouté (Jonas, 13/12/2026 : « on va faire module par module dans le HACCP », « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP » ; lot A choisi parmi les 7 proposés)
+- `src/lib/haccp/now.ts` (pur) : tâches du jour dans l'ordre (en retard, maintenant = dans l'heure ou sans heure, plus tard), une tournée de relevés par heure regroupant les équipements (le k-ième relevé du jour couvre la k-ième heure), postes de nettoyage dus, listes de contrôle non faites, livraisons attendues non contrôlées (jamais « en retard », pas d'heure de livraison connue). Heures par défaut selon le nombre de relevés par jour (1 : 11 h ; 2 : 11 h et 19 h ; 3 ; 4).
+- `src/lib/haccp/why.ts` : le « pourquoi » et « quoi faire si ça ne va pas » par type de tâche et d'équipement (frigo, congélateur, maintien au chaud, nettoyage, liste, réception), textes fixes sans IA.
+- `src/lib/services/haccp-now.ts` : `haccpNow`, `getHaccpDaySettings`, `saveHaccpDaySettings` (haccp.manage, audit `haccp_day_settings.save`), `runHaccpLateAlerts` (planificateur, étape « HACCP en retard », toutes les 15 min) : rappel unique par tâche, établissement et jour aux responsables HACCP de l'établissement (notification `haccp_en_retard`, sujet Hygiène : cloche, téléphone, e-mail selon préférences), rien les jours fermés d'après le planning.
+- Carte `NowCard` en haut de la tablette HACCP et de l'accueil HACCP : tâche du moment en grand, bandeau rouge si retard, « C'est fait » pour un poste de nettoyage (ou « Avec une photo »), « Ensuite » (4 suivantes).
+- Page `/haccp/heures` « Heures et rappels » (Registres et réglages › Réglages) : 4 heures de tournées, délai du rappel (15 min à 2 h, ou aucun), aperçu par équipement, liste des postes et listes sans heure limite.
+- Migration `0205_haccp_a_faire_maintenant` : tables `haccp_day_settings` et `haccp_late_alerts` (RLS).
+
+### Modifié
+- Registres et réglages : « Tablettes et téléphones » et « Heures et rappels » montrés aux seuls responsables HACCP.
+- Tests : `tests/unit/haccp-now.test.ts`, `tests/integration/haccp-now.test.ts`.
+## [0.390.0] — 13/12/2026 — HACCP : plan de maîtrise sanitaire rédigé par ALTAIR
+
+### Ajouté (Jonas, 13/12/2026 : lot C des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « pense à l'équipe qui UTILISE HACCP »)
+- `src/lib/haccp/pms.ts` (`buildPms`, fonction pure) : plan en 8 sections (présentation, personnel, locaux et équipements, nettoyage, nuisibles, eau et déchets, approvisionnement, plan HACCP, traçabilité et durées de vie, enregistrements). Chaque section est « Renseigné », « À valider » (texte type à adopter par le responsable) ou « Donnée manquante » (avec le lien vers la page où la régler). Une obligation n'est citée qu'avec son texte (règlement (CE) 852/2004 et 178/2002 art. 18, arrêté du 21/12/2009, décret 2011-731) ; le reste est « À valider ». Consignes « Pour l'équipe » dans chaque section.
+- `services/haccp-pms.ts` : données lues dans les réglages existants (équipements, sondes, plan de nettoyage, listes de contrôle, méthodes de refroidissement, durées de conservation, fournisseurs, contrats nuisibles et laboratoire) et compteurs des 30 derniers jours ; réglages du plan (responsable, activité, eau, déchets) ; validation avec empreinte SHA-256 du plan : « À revalider » dès qu'un réglage repris change ; PDF avec cadre de signature. Aucune donnée salarié.
+- Page `/haccp/pms` (Registres et réglages › Suivi et dossier) et `/haccp/pms/pdf` ; accès contrôleur : bouton « Télécharger le plan de maîtrise sanitaire » (`/controle/pms`, POST, consultation tracée `kind: pms`).
+- Migration `0204_plan_maitrise_sanitaire` : table `haccp_pms_profiles` (RLS).
+## [0.389.0] — 13/12/2026 — RH : entretiens professionnels (rappel, fiche simple, signature à l'écran, dossier)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un comptable, un RH, un salarié, un directeur, un patron, un contrôleur URSSAF » ; lot F des améliorations RH)
+- Onglet RH › Entretiens (`/rh/entretiens`, droit `team.manage`) : une ligne par salarié avec le prochain entretien de parcours professionnel (ou état des lieux à 8 ans) calculé par `reviewsDue`, retards, planifiés, dernier PDF ; boutons « Commencer » (`startReviewNow`) et « Planifier ».
+- Fiche `/rh/entretiens/[id]` : les 5 points du compte rendu (C. trav. L6315-1, loi 2025-989 : compétences, parcours, besoins de formation, souhaits d'évolution, information CPF/CEP), cases de l'état des lieux, formations déjà enregistrées rappelées. `saveReviewSheet` (brouillon) et `signReviewSheet` : points obligatoires, signatures tracées du salarié et du responsable (`parseDrawnSignature`), entretien réalisé, PDF signé (`reviewReportPdf` avec images et horodatage) rangé dans les documents du salarié (catégorie « entretien », visible dans son espace). Une fiche signée ne se modifie plus (aussi `recordReview`).
+- Migration `0203_entretiens_signes` : colonnes `competences`, `career`, `evolution_wishes`, `checks`, signatures et dates de signature sur `employee_reviews`, contrainte de cohérence et de taille.
+
+### Corrigé
+- « À surveiller » utilisait encore l'ancienne règle « tous les 2 ans » : même règle que la page Entretiens (premier dans l'année de l'embauche, puis tous les 4 ans, loi 2025-989, à faire valider), lien vers RH › Entretiens.
+- Tests : `tests/unit/review-sheet.test.ts`, `tests/unit/rh-suivi.test.ts`, `tests/integration/team-development.test.ts`.
+## [0.388.0] — 13/12/2026 — Achats : comparer les établissements et résumé du lundi
+
+### Ajouté (Jonas, 13/12/2026, lot 6 Achats : « pense comme un directeur d'exploitation »)
+- Page `/achats/etablissements` (menu Achats › Comparer les établissements, ouverte aux restaurants) : établissements classés par ratio matière (résultat estimé, droit Finance), puis pertes / CA et écart de stock ; colonnes CA HT, achats de marchandises HT (factures − avoirs, à défaut réceptions), pertes déclarées (hors retours fournisseur), pertes / CA, écart de stock inexpliqué (deux derniers inventaires validés), écarts de livraison non traités (30 jours), avoirs en attente. Meilleur en vert, moins bon en rouge (`rankFlags`). Périodes : semaine passée, ce mois, mois passé. Donnée absente = « Donnée manquante », jamais classée.
+- Résumé Achats du lundi : sujet `resume_achats` du centre de notifications, désactivé par défaut (sur demande) ; bouton « Recevoir chaque lundi » sur la page. Planificateur : à partir du lundi 8 h (rattrapé dans la semaine), une fois par organisation et par semaine (`purchasing_weekly_digests`), contenu établi avec les droits de chaque destinataire, envoyé par la boîte Gmail de l'organisation. Démonstration exclue.
+- Modules : `src/lib/purchasing/establishment-ranking.ts` (pur), `src/lib/services/establishment-comparison.ts`.
+- Migration `0202_resume_achats_lundi`, RLS. Tests : `tests/unit/establishment-ranking.test.ts`, `tests/integration/establishment-comparison.test.ts`.
+
+## [0.387.0] — 13/12/2026 — HACCP › Personnel : formation hygiène, attestations, règles signées
+
+### Ajouté (Jonas, 13/12/2026 : lot D des améliorations HACCP, « pensé comme un contrôleur d'hygiène, formateur d'hygiène », « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/personnel` : état de l'établissement (rouge si personne n'est formé, orange s'il reste des signatures, une attestation ou un rappel), tableau de l'équipe (formation, attestation, rappel, signature), liste « À signer » en grands boutons pour la tablette.
+- Attestation (photo réduite dans le navigateur ou PDF) : `addHygieneProof` (`haccp.manage`) enregistre une formation `employee_trainings` catégorie `hygiene` et le fichier dans `employee_files` (catégorie `formation`) : réutilise le module Équipe, aucun doublon. Trois preuves : formation 14 h, diplôme dispensant, 3 ans d'expérience.
+- Rappel de recyclage au choix du restaurant (aucun, 3 ans, 5 ans, date), modifiable : les textes ne fixent aucune durée de validité (« à faire valider »).
+- Règles d'hygiène du personnel (8 règles, version `2026-12`) signées au doigt (`haccp.record`, tablette HACCP comprise) : table `hygiene_rule_signatures` (texte signé, PNG, IP, appareil), audit `haccp.hygiene_rules.sign`. Changer la version demande de signer à nouveau.
+- Accueil HACCP : lien « Personnel et hygiène » (rouge si personne n'est formé) ; tablette : tuile « Règles d'hygiène » avec le nombre de signatures à faire ; Registres et réglages : entrée Personnel et hygiène.
+- Migration `0201_personnel_hygiene` (RLS). Tests : `tests/unit/haccp-personnel.test.ts`, `tests/integration/haccp-personnel.test.ts`.
 ## [0.386.0] — 13/12/2026 — RH › Masse salariale
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)

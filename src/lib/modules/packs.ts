@@ -68,7 +68,7 @@ export const PACKS: readonly PackDef[] = [
     replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
-    modules: ["affichage", "ma-carte", "reputation", "referencement"],
+    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "referencement"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
@@ -163,6 +163,8 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/canva", owner: "marketing" },
+  // Ma charte (v0.405, Marketing › Affichage) : logo de la charte et ancienne adresse de la charte du Studio.
+  { prefix: "/studio/logo", owner: "marketing" }, { prefix: "/studio/charte", owner: "marketing" },
   // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
   { prefix: "/connect/google_account", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },

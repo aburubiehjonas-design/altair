@@ -58,8 +58,10 @@ export async function saveBrandAction(_p: FormState, f: FormData): Promise<FormS
     await saveBrand(s.ctx, str(f, "establishmentId"), {
       displayName: str(f, "displayName"), handle: str(f, "handle"), contact: str(f, "contact"),
       background: str(f, "background"), primary: str(f, "primary"), text: str(f, "text"), font: str(f, "font"),
+      posterFont: str(f, "posterFont"), posterFontTitre: str(f, "posterFontTitre"),
     }, logo);
   } catch (e) { return fail(e); }
-  revalidatePath("/studio", "layout");
-  return { status: "success", message: "Charte graphique enregistrée : elle s'applique à tous les visuels." };
+  // v0.383 : la charte sert aussi aux affiches, à la carte et aux actualités Google.
+  for (const path of ["/studio", "/affichage", "/ma-carte", "/reputation"]) revalidatePath(path, "layout");
+  return { status: "success", message: "Charte enregistrée." };
 }

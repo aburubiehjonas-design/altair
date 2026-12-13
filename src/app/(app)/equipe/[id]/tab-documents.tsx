@@ -162,7 +162,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
               </tr>
             ))}</tbody>
           </table>
-          {!payslips.length && <EmptyRows title="Aucun bulletin de paie">Les bulletins viennent du logiciel de paie : déposez-les ici chaque mois, le salarié les retrouve dans son espace.</EmptyRows>}
+          {!payslips.length && <EmptyRows title="Aucun bulletin de paie">Les bulletins viennent du logiciel de paie : déposez-les ici chaque mois, le salarié les retrouve dans son espace.{canSensitive && <> Pour toute l&apos;équipe d&apos;un coup : <Link href="/rh/bulletins" className="font-semibold text-accent underline">RH › Bulletins de paie</Link>.</>}</EmptyRows>}
         </div>
       </Section>
 

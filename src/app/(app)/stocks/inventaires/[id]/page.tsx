@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableCla
 import { CountForm, type CountRow } from "./count-form";
 import { inventoryGroupLabel, inventoryGroupOf, inventoryTotals } from "@/lib/stock/inventory-groups";
 import { deleteDraftAction } from "../../actions";
+import { totalsByZone, zoneOptions } from "@/lib/stock/storage-zones";
 
 export const metadata: Metadata = { title: "Inventaire" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -26,9 +27,11 @@ export default async function InventoryPage({ params, searchParams }: { params: 
   const draft = inv.status === "draft";
   const canManage = hasPermission(s.ctx, "stock.manage");
   let rows: CountRow[] = [];
+  let zones: string[] = [];
   let late: Awaited<ReturnType<typeof lateOrders>> = [];
   if (draft && canManage) {
     const items = await listItems(s.ctx);
+    zones = zoneOptions(items.map((i) => i.storageZone));
     const [prices, levels] = await Promise.all([
       lastPrices(s.ctx, [inv.establishmentId], inv.countDate, items.map((i) => i.id)),
       stockLevels(s.ctx, inv.establishmentId, { asOf: inv.countDate, theoretical: true }),
@@ -55,17 +58,16 @@ export default async function InventoryPage({ params, searchParams }: { params: 
         actions={<div className="flex items-center gap-3">{draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}<Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">← Inventaires</Link></div>} />
       {draft && canManage ? (
         <Card>
-          <CardTitle hint="Saisissez les quantités réellement présentes ce jour-là.">Comptage</CardTitle>
+          <CardTitle>Comptage</CardTitle>
           <div className="mb-4 space-y-2">
-            {imported && <Alert tone="success" title="Inventaire importé en brouillon.">Vérifiez les quantités ci-dessous (vous pouvez les corriger), puis validez : l&apos;inventaire sera alors figé et servira de stock de départ.</Alert>}
+            {imported && <Alert tone="success" title="Inventaire importé : vérifiez puis validez." />}
             {late.length > 0 && (
-              <Alert tone="warning" title={`${late.length} commande${late.length > 1 ? "s" : ""} en retard de réception`}>
-                Si la marchandise est déjà arrivée, <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">réceptionnez-la</Link> avant de compter, sinon le stock théorique sera faux.
+              <Alert tone="warning" title={`${late.length} commande${late.length > 1 ? "s" : ""} pas encore réceptionnée${late.length > 1 ? "s" : ""}`}>
+                <Link href="/achats/commandes?statut=ouvertes" className="underline underline-offset-2">Réceptionner avant de compter</Link>
               </Alert>
             )}
-            <p className="text-xs text-muted">Comptez de préférence à la fermeture, avant les livraisons du lendemain. Le stock théorique = dernier inventaire validé + achats − pertes ; « attendu selon les ventes » retire en plus ce que les ventes de caisse ont consommé d&apos;après les fiches (estimation, produits associés à une fiche seulement).</p>
           </div>
-          {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou déposez la mercuriale d&apos;un fournisseur) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} />}
+          {!rows.length ? <EmptyState title="Aucun produit à compter" action={<Link href="/stocks/produits/nouveau" className="text-sm text-accent underline underline-offset-2">Créer un produit</Link>}>Créez vos produits (ou déposez la mercuriale d&apos;un fournisseur) pour pouvoir les compter.</EmptyState> : <CountForm id={inv.id} rows={rows} zones={zones} />}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">Supprimer ce brouillon</Button>
@@ -94,6 +96,15 @@ export default async function InventoryPage({ params, searchParams }: { params: 
                     </div>
                   ))}
                 </div>
+                {(() => {
+                  const z = totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
+                  return z.length > 1 || (z[0] && z[0].zone !== "Sans zone") ? (
+                    <div className="mb-5 flex flex-wrap gap-2" data-zone-totals>
+                      {z.map((x) => <span key={x.zone} className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px]" data-zone={x.zone}>{x.zone} <span className="num font-semibold">{x.value ? formatEUR(x.value) : "Donnée manquante"}</span></span>)}
+                    </div>
+                  ) : null;
+                })()}
+                <div className="mb-4 text-sm"><Link href={`/stocks/ratio-matiere?e=${inv.establishmentId}&fin=${inv.id}`} className="font-medium text-accent hover:underline">Ratio matière →</Link></div>
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
                     <thead><tr><th>Article</th><th>Catégorie</th><th className="text-right">Quantité</th><th className="text-right">Coût unitaire HT</th><th className="text-right">Valeur HT</th></tr></thead>
