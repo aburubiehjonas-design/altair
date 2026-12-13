@@ -16,7 +16,7 @@ const LEGAL = new Set(["professionnel", "etat_des_lieux"]);
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 /**
- * RH › Entretiens (v0.395) : entretiens de parcours professionnel, calculés seuls depuis la date d'embauche
+ * RH › Entretiens (v0.389) : entretiens de parcours professionnel, calculés seuls depuis la date d'embauche
  * (premier dans l'année, puis tous les 4 ans ; état des lieux à 8 ans). Une ligne par salarié, une action :
  * commencer l'entretien (fiche à remplir et signer à l'écran) ou le planifier.
  */

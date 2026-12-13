@@ -1,4 +1,4 @@
--- v0.395 : fiche d'entretien de parcours professionnel (5 points L6315-1, cases, signatures tracées du salarié et du responsable).
+-- v0.389 : fiche d'entretien de parcours professionnel (5 points L6315-1, cases, signatures tracées du salarié et du responsable).
 ALTER TABLE "employee_reviews" ADD COLUMN "competences" text;--> statement-breakpoint
 ALTER TABLE "employee_reviews" ADD COLUMN "career" text;--> statement-breakpoint
 ALTER TABLE "employee_reviews" ADD COLUMN "evolution_wishes" text;--> statement-breakpoint

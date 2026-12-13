@@ -1,7 +1,7 @@
 /**
  * Compte rendu d'entretien en PDF (v0.161), remis au salarié dans ses documents.
  * Pour l'entretien de parcours professionnel, une copie écrite doit être remise au salarié (C. trav. L6315-1).
- * v0.395 : fiche en 5 points (compétences, parcours, besoins de formation, souhaits d'évolution, information CPF/CEP),
+ * v0.389 : fiche en 5 points (compétences, parcours, besoins de formation, souhaits d'évolution, information CPF/CEP),
  * cases de l'état des lieux et signatures tracées à l'écran par le salarié et le responsable.
  */
 import { renderPdf, type Block } from "@/lib/documents/pdf";

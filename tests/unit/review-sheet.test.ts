@@ -4,7 +4,7 @@ import { reviewSheetMissing, reviewSheetSchema } from "@/lib/services/team-devel
 import { reviewReportPdf } from "@/lib/team/review-pdf";
 
 // Données fictives uniquement.
-describe("fiche d'entretien professionnel (v0.395)", () => {
+describe("fiche d'entretien professionnel (v0.389)", () => {
   it("les 5 points du compte rendu sont exigés avant signature", () => {
     const empty = reviewSheetSchema.parse({});
     expect(reviewSheetMissing("professionnel", empty)).toHaveLength(5);

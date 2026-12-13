@@ -170,7 +170,7 @@ export function watchItems(list: readonly WatchEmployee[], today: string, opts: 
     }
     if (e.dpaeMissing) out.push({ key: `dpae-${e.id}`, severity: "rouge", title: "DPAE non enregistrée", detail: `${e.name} · à déclarer avant l'embauche`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
     if (e.hiredOn && c) {
-      // v0.395 : même règle que la page Entretiens (REVIEW_RULES, loi 2025-989) : dans l'année de l'embauche, puis tous les 4 ans.
+      // v0.389 : même règle que la page Entretiens (REVIEW_RULES, loi 2025-989) : dans l'année de l'embauche, puis tous les 4 ans.
       const due = e.lastProfessionalReview ? addMonths(e.lastProfessionalReview, REVIEW_RULES.professionalEveryMonths) : addMonths(e.hiredOn, REVIEW_RULES.firstProfessionalMonths);
       const n = daysBetween(today, due);
       if (n <= 60) out.push({ key: `entretien-${e.id}`, severity: n < 0 ? "orange" : "bleu", title: "Entretien professionnel", date: due,

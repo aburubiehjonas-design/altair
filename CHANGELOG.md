@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.395.0] — 13/12/2026 — RH : entretiens professionnels (rappel, fiche simple, signature à l'écran, dossier)
+## [0.389.0] — 13/12/2026 — RH : entretiens professionnels (rappel, fiche simple, signature à l'écran, dossier)
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un comptable, un RH, un salarié, un directeur, un patron, un contrôleur URSSAF » ; lot F des améliorations RH)
 - Onglet RH › Entretiens (`/rh/entretiens`, droit `team.manage`) : une ligne par salarié avec le prochain entretien de parcours professionnel (ou état des lieux à 8 ans) calculé par `reviewsDue`, retards, planifiés, dernier PDF ; boutons « Commencer » (`startReviewNow`) et « Planifier ».

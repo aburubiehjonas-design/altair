@@ -10,7 +10,7 @@ import { SheetForm } from "./sheet-form";
 
 export const metadata: Metadata = { title: "RH · Fiche d'entretien" };
 
-/** Fiche d'entretien (v0.395) : 5 questions simples, signée à l'écran par le salarié et le responsable, puis rangée dans son dossier. */
+/** Fiche d'entretien (v0.389) : 5 questions simples, signée à l'écran par le salarié et le responsable, puis rangée dans son dossier. */
 export default async function InterviewSheetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.manage");
   const { id } = await params;

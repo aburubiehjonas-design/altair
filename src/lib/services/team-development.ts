@@ -642,7 +642,7 @@ export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pd
   return fileId;
 }
 
-/* ── Fiche d'entretien signée à l'écran (v0.395) ─────────────────────────────── */
+/* ── Fiche d'entretien signée à l'écran (v0.389) ─────────────────────────────── */
 
 /** Les 5 points du compte rendu de l'entretien de parcours professionnel (C. trav. L6315-1, loi 2025-989), cases à cocher. */
 export const reviewSheetSchema = z.object({

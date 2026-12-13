@@ -2048,7 +2048,7 @@ export const employeeTrainings = pgTable("employee_trainings", {
   check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
 ]);
 
-/** Cases de la fiche d'entretien (v0.395). */
+/** Cases de la fiche d'entretien (v0.389). */
 export type ReviewChecks = { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
 
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
@@ -2066,7 +2066,7 @@ export const employeeReviews = pgTable("employee_reviews", {
   trainingWishes: text("training_wishes"),
   employeeComment: text("employee_comment"),
   /**
-   * Fiche d'entretien de parcours professionnel (v0.395, C. trav. L6315-1) : les 5 points du compte rendu
+   * Fiche d'entretien de parcours professionnel (v0.389, C. trav. L6315-1) : les 5 points du compte rendu
    * (compétences, parcours, besoins de formation = trainingWishes, souhaits d'évolution, information CPF/CEP = checks.cpf).
    */
   competences: text("competences"),

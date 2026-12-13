@@ -150,7 +150,7 @@ describe("entretiens", () => {
     await expect(planReview(A.ctx, { employeeId: e.id, kind: "annuel", scheduledOn: "2026-12-20", reviewerId: B.userId })).rejects.toThrow("membre");
   });
 
-  it("fiche signée à l'écran (v0.395) : 5 points obligatoires, deux signatures, PDF rangé dans le dossier, plus modifiable", async () => {
+  it("fiche signée à l'écran (v0.389) : 5 points obligatoires, deux signatures, PDF rangé dans le dossier, plus modifiable", async () => {
     const e = await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Lina", birthName: "Fictive" });
     await addContract(A.ctx, e.id, { kind: "cdi", startDate: "2025-03-01", position: "Serveuse", weeklyHours: "35", hourlyRateGross: "12.50" });
     const id = await startReviewNow(A.ctx, e.id, "professionnel", TODAY);

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.395.0",
+    version: "0.389.0",
     date: "2026-12-13",
     title: "RH : entretiens professionnels signés à l'écran",
     highlights: [

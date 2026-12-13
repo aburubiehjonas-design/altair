@@ -14,7 +14,7 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; mana
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs du planning" },
-  // v0.395 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
+  // v0.389 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
   { key: "entretiens", href: "/rh/entretiens", label: "Entretiens", manage: true },
 ];
 
