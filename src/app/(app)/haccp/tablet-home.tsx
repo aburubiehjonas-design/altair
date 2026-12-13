@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { BellRing, ClipboardList, Flame, Snowflake, Tag, Wheat } from "lucide-react";
+import { BellRing, ClipboardList, Flame, PenLine, Snowflake, Tag, Wheat } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
 import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
 import { traceStats } from "@/lib/services/haccp-trace";
+import { personnelBoard } from "@/lib/services/haccp-personnel";
 import { openRecallAlerts } from "@/lib/services/product-recalls";
 import { cn } from "@/components/ui/cn";
 import { DayBanner, ModuleTiles } from "./module-tiles";
@@ -14,7 +15,7 @@ import { RecallBanner } from "./recall-banner";
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr, recalls] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId)]);
+  const [grid, ca, tr, recalls, staff] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status)]);
   const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
   const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
@@ -23,6 +24,8 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
     { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
     { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
     { href: `/haccp/rappels${q}`, title: "Rappels produits", hint: recalls.length ? `${recalls.length} à traiter` : "Aucun rappel pour vous", icon: BellRing, alert: recalls.length > 0 },
+    // Personnel (v0.387) : chacun touche son nom et signe les règles d'hygiène sur la tablette.
+    { href: `/haccp/personnel${q}`, title: "Règles d'hygiène", hint: staff.toSign.length ? `${staff.toSign.length} à signer` : "Signées par toute l'équipe", icon: PenLine, alert: staff.toSign.length > 0 },
     { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
   ];
   return (

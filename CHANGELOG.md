@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.387.0] — 13/12/2026 — HACCP › Personnel : formation hygiène, attestations, règles signées
+
+### Ajouté (Jonas, 13/12/2026 : lot D des améliorations HACCP, « pensé comme un contrôleur d'hygiène, formateur d'hygiène », « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/personnel` : état de l'établissement (rouge si personne n'est formé, orange s'il reste des signatures, une attestation ou un rappel), tableau de l'équipe (formation, attestation, rappel, signature), liste « À signer » en grands boutons pour la tablette.
+- Attestation (photo réduite dans le navigateur ou PDF) : `addHygieneProof` (`haccp.manage`) enregistre une formation `employee_trainings` catégorie `hygiene` et le fichier dans `employee_files` (catégorie `formation`) : réutilise le module Équipe, aucun doublon. Trois preuves : formation 14 h, diplôme dispensant, 3 ans d'expérience.
+- Rappel de recyclage au choix du restaurant (aucun, 3 ans, 5 ans, date), modifiable : les textes ne fixent aucune durée de validité (« à faire valider »).
+- Règles d'hygiène du personnel (8 règles, version `2026-12`) signées au doigt (`haccp.record`, tablette HACCP comprise) : table `hygiene_rule_signatures` (texte signé, PNG, IP, appareil), audit `haccp.hygiene_rules.sign`. Changer la version demande de signer à nouveau.
+- Accueil HACCP : lien « Personnel et hygiène » (rouge si personne n'est formé) ; tablette : tuile « Règles d'hygiène » avec le nombre de signatures à faire ; Registres et réglages : entrée Personnel et hygiène.
+- Migration `0201_personnel_hygiene` (RLS). Tests : `tests/unit/haccp-personnel.test.ts`, `tests/integration/haccp-personnel.test.ts`.
 ## [0.386.0] — 13/12/2026 — RH › Masse salariale
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un patron qui regarde les chiffres MASSE SALARIALE », lot C des lots RH)

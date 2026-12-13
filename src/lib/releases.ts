@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.387.0",
+    date: "2026-12-13",
+    title: "HACCP : le personnel formé à l'hygiène et les règles signées",
+    highlights: [
+      { text: "Nouvelle page Personnel et hygiène dans l'HACCP : vous voyez tout de suite qui est formé à l'hygiène et s'il manque quelqu'un (au moins une personne formée par établissement).", href: "/haccp/personnel" },
+      { text: "Photographiez l'attestation de formation hygiène (14 h) avec le téléphone ou la tablette : elle est prête à montrer au contrôleur et rangée aussi dans les documents du salarié." },
+      { text: "Rappel de recyclage : la loi ne fixe pas de durée, vous choisissez (3 ans, 5 ans ou une date) et ALTAIR vous prévient." },
+      { text: "Règles d'hygiène du personnel (tenue, lavage des mains, bijoux, maladie…) : chaque salarié touche son nom sur la tablette, lit et signe avec le doigt." },
+    ],
+  },
+  {
     version: "0.386.0",
     date: "2026-12-13",
     title: "RH : la masse salariale",
