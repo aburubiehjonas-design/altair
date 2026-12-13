@@ -3051,11 +3051,13 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
 await step("studio : charte graphique, plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL(BASE + "/");
+  // v0.383 : la charte du Studio est Ma charte (Marketing › Affichage).
   await g.page.goto(BASE + "/studio/charte");
+  await g.page.waitForURL(/\/affichage\/charte/);
   await g.page.getByRole("button", { name: "Bleu nuit" }).click();
   await g.page.locator("#br-handle").fill("lesoleildor");
-  await g.page.getByRole("button", { name: "Enregistrer la charte" }).click();
-  await g.page.getByText(/Charte graphique enregistrée/).waitFor();
+  await g.page.locator("[data-brand-save]").click();
+  await g.page.getByText("Charte enregistrée.").waitFor();
   await g.page.goto(BASE + "/studio");
   await g.page.locator('[data-studio-new="plat"]').click();
   await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
@@ -3082,6 +3084,31 @@ await step("studio : charte graphique, plat à la une, export PNG au format Inst
   assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => c.height), 1920);
   await g.page.goto(BASE + "/studio");
   await g.page.locator('[data-visual="Tartare de bœuf e2e"]').waitFor();
+  await g.ctx.close();
+});
+
+await step("Ma charte : affiche créée aux couleurs de la charte, tous les formats d'un clic (story au pixel près)", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL(BASE + "/");
+  await g.page.goto(BASE + "/affichage");
+  await g.page.locator("[data-brand-link]").waitFor();
+  await g.page.locator('[data-template-thumb="brunch"]').click();
+  await g.page.waitForURL(/\/affichage\/[0-9a-f-]+$/);
+  await g.page.locator('[data-poster-tab="style"]').click();
+  assert.equal(await g.page.locator("#aff-police").inputValue() !== "", true);
+  // L'affiche suit déjà la charte (« Bleu nuit » enregistrée à l'étape Studio) : pas de bouton « Ma charte ».
+  assert.equal(await g.page.locator("[data-poster-apply-brand]").count(), 0, "affiche déjà à la charte");
+  assert.equal(await g.page.locator('input[type="color"]').first().inputValue(), "#14213d");
+  await g.page.locator("[data-poster-formats]").click();
+  await g.page.waitForURL(/\/formats$/);
+  await g.page.locator('[data-format-canvas="story"]').waitFor();
+  assert.equal(await g.page.locator("[data-format-card]").count(), 7);
+  const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator('[data-format-png="story"]').click()]);
+  assert.match(dl.suggestedFilename(), /^brunch-story\.png$/);
+  const { readFileSync } = await import("node:fs");
+  const png = readFileSync(await dl.path());
+  assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
+  await shot(g.page, "68b-affiche-tous-formats");
   await g.ctx.close();
 });
 

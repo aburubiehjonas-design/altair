@@ -43,7 +43,7 @@ export default async function PosterPage({ params }: { params: Promise<{ id: str
       {linked && <CanvaVersion design={linked} />}
       <PosterEditor id={p.id} establishmentId={p.establishmentId} template={p.template} fields={p.fields} style={p.style} photoMediaId={p.photoMediaId} format={p.format} orientation={p.orientation}
         customSize={p.customSize} prompt={p.prompt} backgrounds={backgrounds} backgroundId={p.backgroundId} eventDate={p.eventDate} today={todayParis()}
-        photos={photos} links={links} logoUrl={logoUrl} brand={{ fond: brand.background, texte: brand.text, accent: brand.primary }} canManage={manage} />
+        photos={photos} links={links} logoUrl={logoUrl} brand={brand.configured ? brand.kit : null} canManage={manage} />
     </>
   );
 }

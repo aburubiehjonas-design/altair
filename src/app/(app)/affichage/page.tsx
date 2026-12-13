@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { POSTER_FORMATS, POSTER_TEMPLATES, TEMPLATE_GROUPS, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel } from "@/lib/affichage/rules";
+import { FONT_FACE_CSS, POSTER_FORMATS, POSTER_TEMPLATES, TEMPLATE_GROUPS, initialPoster, SOCIAL_FORMATS, eventLabel, formatLabel } from "@/lib/affichage/rules";
 import { listPosters, posterLogo } from "@/lib/services/posters";
+import { getBrand } from "@/lib/services/studio";
+import { withBrand } from "@/lib/charte/rules";
+import { Palette } from "lucide-react";
 import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
 import { backgroundsFor } from "@/lib/services/poster-backgrounds";
 import { CanvaPanel } from "@/components/canva/canva-panel";
@@ -37,11 +40,23 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
   const logo = est ? await posterLogo(s.ctx, est.id) : null;
   const logoUrl = est && logo ? `/affichage/logo?e=${est.id}&v=${logo.data.length}` : null;
+  // v0.383 : la charte du restaurant habille les modèles (et toute nouvelle affiche).
+  const brand = est ? await getBrand(s.ctx, est.id) : null;
   const mine = [...upcoming.sort((a, b) => (a.eventDate! < b.eventDate! ? -1 : 1)), ...others];
   return (
     <>
       <PageHeader eyebrow="Marketing" title="Affichage"
-        description="Affiches prêtes à imprimer ou à publier : choisissez un modèle, changez les textes, c'est prêt. Du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur." />
+        description="Affiches prêtes à imprimer ou à publier : choisissez un modèle, changez les textes, c'est prêt. Du chevalet A6 à l'affiche 50 × 70 cm, avec fond perdu et traits de coupe pour l'imprimeur."
+        actions={est && brand ? (
+          <Link href={`/affichage/charte?e=${est.id}`} data-brand-link
+            className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9">
+            {brand.configured
+              ? <span className="flex" aria-hidden>{[brand.background, brand.primary, brand.text].map((c, i) => <span key={i} className="-ml-1 size-4 rounded-full border border-white first:ml-0" style={{ background: c }} />)}</span>
+              : <Palette size={16} aria-hidden />}
+            Ma charte
+          </Link>
+        ) : undefined} />
+      <style>{FONT_FACE_CSS}</style>
       {manage && est && (
         <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="mb-0" data-poster-prompt-create>
@@ -107,12 +122,13 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
                 {POSTER_TEMPLATES.filter((t) => t.group === g.code).map((t) => {
                   const bgs = bgOf(t.code);
-                  const start = initialPoster(t);
+                  const first = initialPoster(t);
+                  const start = brand?.configured ? { ...first, style: withBrand(first.style, brand.kit) } : first;
                   return (
                     <ActionForm key={t.code} action={createPosterAction} hidden={{ establishmentId: est.id, template: t.code, format: "a4", backgroundId: bgs[0]?.id ?? "" }} className="space-y-0"
                       submit={<span className="flex w-full flex-col" data-template-thumb={t.code} data-template-background={bgs[0] ? "" : undefined}>
                         <span className="relative block">
-                          <PosterThumb fields={start.fields} style={t.qr ? { ...start.style, qr: { cible: t.qr, url: "https://altair.paris" } } : start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} className="block aspect-[210/297] w-full" />
+                          <PosterThumb fields={start.fields} style={t.qr ? { ...start.style, qr: { cible: t.qr, url: "https://altair.paris" } } : start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} logo={brand?.configured && start.style.logo ? logoUrl : null} className="block aspect-[210/297] w-full" />
                           {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{bgs.length} fonds</span>}
                         </span>
                         <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
