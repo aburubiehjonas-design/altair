@@ -48,6 +48,11 @@ describe("RH › Fin de mois", () => {
     expect(m.rows.find((r) => r.employeeId === eva)!.values.acompte).toBe("");
     await expect(closeMonth({ ...A.ctx, role: "manager" }, { establishmentId: est, month: "2026-11" })).rejects.toThrow(PermissionDeniedError);
     await expect(closeMonth(B.ctx, { establishmentId: est, month: "2026-11" })).rejects.toThrow();
+    // RH-007 (audit 13/12) : la comptable lit le mois et ses montants, sans enregistrer l'envoi.
+    const acc = await monthCloseView({ ...A.ctx, role: "accountant" }, est, "2026-11");
+    expect(acc.sensitive).toBe(true);
+    expect(acc.rows.find((r) => r.employeeId === eva)).toBeTruthy();
+    await expect(closeMonth({ ...A.ctx, role: "accountant" }, { establishmentId: est, month: "2026-11" })).rejects.toThrow(PermissionDeniedError);
   });
 
   it("variables de paie : heures, repas, absences, mouvements et montants", async () => {

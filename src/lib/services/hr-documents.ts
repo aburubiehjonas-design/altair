@@ -47,6 +47,7 @@ export async function loadEmployer(ctx: AccessContext, establishmentId: string, 
     urssaf: h.urssaf ?? urssafForDepartment(departmentOf(r.e.postalCode ?? null)), pensionFund: h.pensionFund ?? null,
     healthInsurer: h.healthInsurer ?? null, welfareFund: h.welfareFund ?? null, occupationalHealth: h.occupationalHealth ?? null,
     urssafCode: h.urssafCode ?? null, occupationalHealthCode: h.occupationalHealthCode ?? null,
+    videoSurveillance: h.videoSurveillance ?? null,
   };
   return { employer, establishment: r.e, company: r.c };
 }
@@ -58,6 +59,8 @@ export const employerSchema = z.object({
   // v0.338 : codes demandés par le fichier DPAE officiel (code URSSAF et code du service de santé au travail, 3 caractères chacun).
   urssafCode: z.string().trim().toUpperCase().regex(/^([0-9A-Z]{3})?$/, "Code URSSAF : 3 caractères.").optional().nullable().transform((v) => v || null),
   occupationalHealthCode: z.string().trim().regex(/^(\d{3})?$/, "Code du service de santé au travail : 3 chiffres.").optional().nullable().transform((v) => v || null),
+  /** Caméras dans l'établissement (RH-003) : « oui » écrit la clause vidéo dans les contrats, « non » la retire. */
+  videoSurveillance: z.enum(["oui", "non", ""]).optional().nullable().transform((v) => v || null),
   siret: siretField,
   apeCode: apeField,
   addressLine: opt(160), postalCode: opt(10), city: opt(80),
@@ -331,10 +334,11 @@ async function generate(ctx: AccessContext, employeeId: string, kind: HrDocKind,
     if (!chain) throw new HrDocumentError("Contrat introuvable.");
     if (NOT_GENERATED[chain.root.kind] && kind !== "certificat") throw new HrDocumentError(NOT_GENERATED[chain.root.kind]!);
     const target = chain.versions.find((v) => v.id === contractId)!;
-    const missing = missingFor(kind, employer, person, target);
+    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
+    // Trame de l'avocat : son texte est repris tel quel (clause vidéo comprise) ; la question des caméras ne la bloque pas.
+    const missing = missingFor(kind, employer, person, target).filter((m) => !(trame && m.startsWith("Caméras")));
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
     const extras = { team: e.team, mobilityArea: employer.mobilityArea };
-    const trame = kind === "contrat" ? await trameFor(toData(chain.root), dbx) : null;
     if (trame) {
       try { blocks = trameBlocks(trame.bytes, { employer, person, contract: toData(chain.root), today: t, trameTitle: trame.trameTitle }); }
       catch (err) { if (err instanceof TrameError) throw new HrDocumentError(err.message); throw err; }

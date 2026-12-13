@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { ageOn, checkEmployeeWeek, minutesInWindow, weekDates, type PlannedShift } from "@/lib/team/planning";
+
+/** RH-001 (audit 13/12/2026) : mineurs, pause de 20 min, nuit, moyenne sur 12 semaines, 1er mai. Alertes seulement. */
+const sh = (date: string, startTime: string, endTime: string, breakMinutes = 0): PlannedShift => ({ id: `${date}${startTime}`, employeeId: "e", team: "Salle", date, startTime, endTime, breakMinutes });
+const MON = "2026-12-07";
+const msgs = (a: { message: string }[]) => a.map((x) => x.message);
+
+describe("contrôles légaux du planning", () => {
+  it("âge et minutes de nuit", () => {
+    expect(ageOn("2010-12-08", MON)).toBe(15);
+    expect(ageOn("2010-12-07", MON)).toBe(16);
+    expect(minutesInWindow({ startTime: "18:00", endTime: "23:00" }, 22 * 60, 6 * 60)).toBe(60);
+    expect(minutesInWindow({ startTime: "18:00", endTime: "02:00" }, 22 * 60, 7 * 60)).toBe(240);
+    expect(minutesInWindow({ startTime: "05:00", endTime: "09:00" }, 22 * 60, 7 * 60)).toBe(120);
+    expect(minutesInWindow({ startTime: "10:00", endTime: "15:00" }, 22 * 60, 7 * 60)).toBe(0);
+  });
+
+  it("reproduction de l'audit : salarié né en 2010, shift 18 h-23 h", () => {
+    const a = checkEmployeeWeek("e", "Salle", MON, [sh(MON, "18:00", "23:00")], [], { birthDate: "2010-03-01" });
+    expect(msgs(a).some((m) => m.includes("Mineur après 22 h") && m.includes("R3163-2"))).toBe(true);
+    expect(msgs(a).some((m) => m.includes("pause de 30 min dès 4h30"))).toBe(true);
+    // Sans date de naissance : aucune règle des mineurs.
+    expect(msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "18:00", "23:00")], [])).some((m) => /mineur/i.test(m))).toBe(false);
+  });
+
+  it("mineur : nuit après 23h30 interdite, 8 h par jour, 35 h, 12 h de repos, 2 jours de repos consécutifs", () => {
+    const late = checkEmployeeWeek("e", "Salle", MON, [sh(MON, "19:00", "00:30", 30)], [], { birthDate: "2009-06-01" });
+    expect(late.find((x) => x.message.includes("Mineur la nuit"))?.level).toBe("danger");
+    const week = weekDates(MON).slice(0, 5).map((d, i) => sh(d, i === 1 ? "08:00" : "11:00", "20:30", 60)); // 8h30 par jour
+    const a = msgs(checkEmployeeWeek("e", "Salle", MON, week, [], { birthDate: "2009-06-01" }));
+    expect(a.filter((m) => m.includes("8h maximum par jour pour un mineur"))).toHaveLength(5);
+    expect(a.some((m) => m.includes("35 h maximum par semaine pour un mineur"))).toBe(true);
+    expect(a.some((m) => m.startsWith("Repos de 11h30 avant") && m.includes("12 h minimum"))).toBe(true);
+    const spread = [0, 2, 4, 6].map((i) => sh(weekDates(MON)[i]!, "11:00", "14:00"));
+    expect(msgs(checkEmployeeWeek("e", "Salle", MON, spread, [], { birthDate: "2009-06-01" }))).toContain("Mineur : 2 jours de repos consécutifs par semaine (C. trav. L3164-2)");
+    // Moins de 16 ans : 7 h par jour, nuit dès 20 h.
+    const young = msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "13:00", "21:00", 30)], [], { birthDate: "2011-01-01" }));
+    expect(young.some((m) => m.includes("7h maximum par jour"))).toBe(true);
+    expect(young.some((m) => m.includes("interdit de 20h à 6h"))).toBe(true);
+  });
+
+  it("pause de 20 min dès 6 h pour un adulte", () => {
+    expect(msgs(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:30")], []))).toContain("Shift de 6h30 le 07/12 : pause de 20 min dès 6 h (C. trav. L3121-16)");
+    expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:30", 20)], [])).toEqual([]);
+    expect(checkEmployeeWeek("e", "Salle", MON, [sh(MON, "10:00", "16:00")], [])).toEqual([]);
+  });
+
+  it("travailleur de nuit, 1er mai, moyenne sur 12 semaines", () => {
+    const night = [sh(MON, "20:00", "02:00", 30), sh(weekDates(MON)[1]!, "20:00", "02:00", 30)];
+    expect(msgs(checkEmployeeWeek("e", "Salle", MON, night, [])).some((m) => m.startsWith("Travailleur de nuit"))).toBe(true);
+    const may = checkEmployeeWeek("e", "Salle", "2026-04-27", [sh("2026-05-01", "11:00", "15:00")], []);
+    expect(may.map((x) => [x.level, x.message])).toEqual([["warning", "Travail le 1er mai : payé double (C. trav. L3133-6)"]]);
+    const week = weekDates(MON).slice(0, 5).map((d) => sh(d, "09:00", "19:00", 30)); // 47h30
+    const heavy = checkEmployeeWeek("e", "Salle", MON, week, [], { previousWeeksMinutes: Array(11).fill(47 * 60) });
+    expect(msgs(heavy).some((m) => m.includes("en moyenne sur 12 semaines : 46 h maximum"))).toBe(true);
+    const ok = checkEmployeeWeek("e", "Salle", MON, week, [], { previousWeeksMinutes: Array(11).fill(40 * 60) });
+    expect(msgs(ok).some((m) => m.includes("12 semaines"))).toBe(false);
+  });
+});

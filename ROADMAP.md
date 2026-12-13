@@ -192,3 +192,6 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
+
+## Corrections RH de l'audit 360° (v0.411)
+- ✓ Alertes légales du planning, planning sur téléphone, fin de mois comptable, stagiaires au registre, contrats (temps partiel, retraite CDD, caméras), affichage A4. Reste : relecture avocat (`docs/rh-points-avocat.md`).

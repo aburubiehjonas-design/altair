@@ -6,7 +6,7 @@
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { timesheetBlocks, monthLabel, type TimesheetDay } from "./timesheet";
-import { frDate, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
+import { frDate, monthlyPay, partTimeChanges, type ContractData, type Employer, type Person } from "./documents";
 
 /* ── Accords et identités ──────────────────────────────────────────────── */
 
@@ -192,7 +192,9 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   else if (h.eq(35)) para(`La durée mensuelle du travail est fixée à ${monthly} heures, soit 35 heures par semaine.`);
   else if (h.gt(35)) para(`La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois, majorations pour heures supplémentaires incluses, conformément aux dispositions de la convention collective nationale des Hôtels, Cafés, Restaurants (HCR) du 30 avril 1997.`);
   else {
-    para(`Le présent contrat est conclu à temps partiel. La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois. La répartition de cette durée entre les jours de la semaine figure au planning individuel communiqué au moins 7 jours à l'avance ; elle peut être modifiée dans les cas et selon les modalités prévus par la convention collective.`);
+    // RH-003 (audit 13/12/2026) : le contrat lui-même mentionne la répartition, les cas de modification et la communication des horaires (L3123-6).
+    para(`Le présent contrat est conclu à temps partiel. La durée hebdomadaire de travail est fixée à ${hrs(h)} heures, soit ${monthly} heures par mois. Elle est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}.`);
+    para(partTimeChanges(N));
     para("Des heures complémentaires pourront être demandées dans la limite d'un dixième de la durée prévue au contrat, avec les majorations légales.");
   }
   para(`La nature de l'activité entraîne la nécessité de travailler le samedi et le dimanche et en coupure, ce que ${s} accepte.`);
@@ -229,9 +231,12 @@ export function cdiDoc(em: Employer, p: Person, c: ContractData, x: ContractExtr
   art("TENUE VESTIMENTAIRE");
   para(`Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter, en toute circonstance, une tenue correcte et de bon aloi ou la tenue choisie par la direction, et à faire preuve d'une hygiène irréprochable.`);
 
-  art("CAMÉRAS DE SURVEILLANCE");
-  para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires.`);
-  para(`Pour tout renseignement, ${s} s'adressera à ${representative(em)}, auprès duquel ${il(p)} pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  // RH-003 : clause vidéo seulement si l'établissement a déclaré des caméras (Mentions employeur) ; jamais une affirmation fausse.
+  if (em.videoSurveillance === "oui") {
+    art("CAMÉRAS DE SURVEILLANCE");
+    para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires.`);
+    para(`Pour tout renseignement, ${s} s'adressera à ${representative(em)}, auprès duquel ${il(p)} pourra également exercer son droit d'accès, conformément au Règlement (UE) 2016/679 du 27 avril 2016 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  }
 
   art("COMPORTEMENT SUR LE LIEU DE TRAVAIL");
   para(`Il est rappelé à ${N} qu'${il(p)} sera ${g(p, "amené", "amenée")} à être en contact de la clientèle. Ses fonctions impliquent donc qu'${il(p)} ait une parfaite maîtrise de ${g(p, "lui", "elle", "soi")}-même et un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues.`);
@@ -325,11 +330,16 @@ export function extraDoc(em: Employer, p: Person, c: ContractData, x: ContractEx
   para(`${N} exercera ses fonctions à l'adresse suivante : ${em.address ?? em.establishmentName}.`);
   art("ÉGALITÉ DE TRAITEMENT");
   para(`Conformément à l'article L1242-14 du Code du travail, ${N} bénéficie, pendant la durée du présent contrat, des mêmes droits et avantages que les salariés en contrat à durée indéterminée de l'établissement, sous réserve des dispositions particulières propres aux contrats à durée déterminée.`);
+  // RH-003 : mention obligatoire d'un CDD (C. trav. L1242-12, 8°) : caisse de retraite complémentaire et, le cas échéant, prévoyance.
+  art("RETRAITE COMPLÉMENTAIRE ET PRÉVOYANCE");
+  para(`La caisse de retraite complémentaire dont dépendra ${N} est ${em.pensionFund ?? "____________"}.${em.welfareFund ? ` L'organisme de prévoyance est ${em.welfareFund}.` : ""}`);
   art("DISPENSE DE MUTUELLE");
   para(`Compte tenu de la durée du présent contrat, ${N} est ${g(p, "informé", "informée")} de son droit à bénéficier d'une dispense d'affiliation au régime collectif et obligatoire de complémentaire santé de l'entreprise, conformément aux dispositions légales en vigueur.`);
   para(`En signant le présent contrat, ${N} demande expressément à bénéficier de cette dispense pour toute la durée de son contrat et renonce à son affiliation au régime collectif de complémentaire santé de l'entreprise.`);
-  art("CAMÉRAS DE SURVEILLANCE");
-  para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires, conformément au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  if (em.videoSurveillance === "oui") {
+    art("CAMÉRAS DE SURVEILLANCE");
+    para(`${N} est ${g(p, "informé", "informée")} que l'établissement est placé sous vidéosurveillance pour des raisons de protection des individus et des biens, et en application du pouvoir de l'employeur de surveiller et de contrôler ses salariés. De ce fait et si nécessaire, les images pourront être utilisées contre ${s} à des fins disciplinaires, conformément au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 relative à l'informatique, aux fichiers et aux libertés, dans sa version modifiée.`);
+  }
   art("DISCIPLINE, TENUE ET CONFIDENTIALITÉ");
   para(`Compte tenu de la nature de son emploi comportant un contact possible avec la clientèle, ${N} s'engage à porter une tenue correcte et adaptée aux consignes de l'établissement et à faire preuve d'une hygiène irréprochable.`);
   para(`${N} s'engage à adopter un comportement exemplaire, tant à l'égard de la clientèle que de ses collègues. ${il(p).charAt(0).toUpperCase() + il(p).slice(1)} serait ${g(p, "considéré", "considérée")} comme ${g(p, "fautif", "fautive", "fautif(ve)")} s'${il(p)} prenait son poste sous l'effet de l'alcool ou de stupéfiants, ou en consommait pendant ses heures de travail, ce qui pourrait justifier une rupture immédiate du contrat pour faute grave.`);

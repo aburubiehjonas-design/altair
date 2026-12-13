@@ -14,6 +14,8 @@ export interface Employer {
   urssaf: string | null; pensionFund: string | null; healthInsurer: string | null; welfareFund: string | null; occupationalHealth: string | null;
   /** Codes du fichier DPAE officiel (v0.338). */
   urssafCode?: string | null; occupationalHealthCode?: string | null;
+  /** Caméras dans l'établissement (« oui » / « non », Mentions employeur, RH-003 v0.411) : la clause vidéo n'est écrite que sur « oui ». */
+  videoSurveillance?: string | null;
 }
 export interface Person {
   gender: string | null; firstName: string; lastName: string; birthName: string; birthDate: string | null; birthPlace: string | null; birthCountry: string | null;
@@ -24,6 +26,8 @@ export interface Person {
 export interface ContractData {
   id: string; kind: string; startDate: string; endDate: string | null; trialEndDate: string | null; position: string; level: string | null; step: string | null;
   category: string; weeklyHours: string | null; hourlyRateGross: string | null; monthlyGross: string | null; cddReason: string | null; replacedPerson: string | null; mealBenefit: string | null;
+  /** Temps partiel : répartition entre les jours (L3123-6). */
+  partTimeSchedule?: string | null;
 }
 export type HrDocKind = "contrat" | "avenant" | "attestation" | "certificat" | "avertissement" | "fin_essai" | "renouvellement_essai" | "acompte" | "solde_tout_compte" | "releve_heures";
 export const HR_DOC_LABELS: Record<HrDocKind, string> = {
@@ -87,6 +91,13 @@ export function contractMentionsMissing(em: Pick<Employer, "representativeName" 
   return m;
 }
 
+/** Cas de modification de la répartition et communication des horaires (C. trav. L3123-6, L3123-11), texte commun aux modèles. */
+export const partTimeChanges = (who: string) => `Cette répartition peut être modifiée en cas de surcroît temporaire d'activité, d'absence d'un salarié ou de réorganisation du service, en prévenant ${who} au moins 7 jours ouvrés à l'avance (C. trav. L3123-11). Les horaires de travail de chaque journée sont communiqués par écrit, par le planning remis dans l'application, au moins 7 jours à l'avance.`;
+
+/** Temps partiel : moins de 35 h par semaine (hors extra, stage et dirigeant). */
+export const isPartTime = (c: Pick<ContractData, "kind" | "weeklyHours">) =>
+  !!c.weeklyHours && Number(c.weeklyHours) < 35 && ["cdi", "cdd", "saisonnier"].includes(c.kind);
+
 /** Informations manquantes empêchant un document correct (affichées à l'utilisateur, jamais inventées). */
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];
@@ -99,6 +110,12 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     if (!p.address) m.push("Adresse du salarié");
     if (c && !c.weeklyHours && c.kind !== "extra") m.push("Durée hebdomadaire du contrat");
     if (c && !c.monthlyGross && !c.hourlyRateGross) m.push("Rémunération du contrat");
+  }
+  if (kind === "contrat" && c) {
+    // RH-003 (audit 13/12/2026) : mentions obligatoires vérifiées avant de générer.
+    if (isPartTime(c) && !c.partTimeSchedule?.trim()) m.push("Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats");
+    if (["cdd", "extra", "saisonnier"].includes(c.kind) && !em.pensionFund) m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Administration › établissement");
+    if ((c.kind === "cdi" || c.kind === "extra") && em.videoSurveillance !== "oui" && em.videoSurveillance !== "non") m.push("Caméras dans l'établissement, oui ou non : Administration › établissement");
   }
   return m;
 }
@@ -135,7 +152,7 @@ export function contractDoc(em: Employer, p: Person, c: ContractData): Block[] {
     const h = new D(c.weeklyHours);
     b.push({ kind: "para", text: `La durée hebdomadaire de travail est fixée à ${hoursTxt(h)} heures${pay.hours ? `, soit ${hoursTxt(pay.hours)} heures par mois` : ""}. Les horaires sont fixés par le planning communiqué par l'Employeur ; ils peuvent varier selon les besoins du service dans le respect des durées maximales et des repos prévus par la convention HCR.` });
     if (h.gt(35)) b.push({ kind: "para", text: `Les heures accomplies au-delà de 35 heures par semaine sont des heures supplémentaires, rémunérées avec les majorations prévues par la convention collective.` });
-    if (h.lt(35)) b.push({ kind: "para", text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine selon le planning remis au moins 7 jours à l'avance. Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.` });
+    if (h.lt(35)) b.push({ kind: "para", text: `Le contrat est à temps partiel. La durée du travail est répartie entre les jours de la semaine comme suit : ${c.partTimeSchedule?.trim() || "____________"}. ${partTimeChanges(salarie(p))} Des heures complémentaires peuvent être demandées dans la limite d'un dixième de la durée prévue, avec les majorations légales.` });
   } else b.push({ kind: "para", text: `Les horaires de travail sont ceux de la mission, fixés par l'Employeur et communiqués à ${salarie(p)}.` });
   art("Rémunération");
   if (c.monthlyGross) b.push({ kind: "para", text: `${Salarie(p)} percevra un salaire mensuel brut de ${eur(new D(c.monthlyGross))}${pay.hours ? ` pour ${hoursTxt(pay.hours)} heures mensuelles` : ""}.` });
