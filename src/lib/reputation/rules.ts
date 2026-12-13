@@ -12,7 +12,8 @@ export { findForbiddenWords, normalizeWord } from "./words";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" }, { code: "tripadvisor", label: "Tripadvisor" }, { code: "thefork", label: "TheFork" },
-  { code: "facebook", label: "Facebook" }, { code: "direct", label: "En direct (e-mail, livre d'or)" }, { code: "autre", label: "Autre" },
+  { code: "facebook", label: "Facebook" }, { code: "yelp", label: "Yelp" }, { code: "ubereats", label: "Uber Eats" }, { code: "deliveroo", label: "Deliveroo" },
+  { code: "direct", label: "En direct (e-mail, livre d'or)" }, { code: "autre", label: "Autre" },
 ] as const;
 export type ReviewSource = (typeof REVIEW_SOURCES)[number]["code"];
 export const sourceLabel = (c: string) => REVIEW_SOURCES.find((s) => s.code === c)?.label ?? c;

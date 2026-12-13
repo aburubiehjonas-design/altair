@@ -1,5 +1,5 @@
 {
-  "id": "699a32f7-8ce4-4d7a-b013-a98606156263",
+  "id": "f7a5f84c-76ca-4803-8891-4ed7bf9ec496",
   "prevId": "4a234d89-a614-4973-acbe-32e123d9498e",
   "version": "7",
   "dialect": "postgresql",
@@ -16746,6 +16746,192 @@
           "value": "\"hour_bank_adjustments\".\"minutes\" <> 0 AND abs(\"hour_bank_adjustments\".\"minutes\") <= 60000"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.hygiene_rule_signatures": {
+      "name": "hygiene_rule_signatures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_version": {
+          "name": "rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules_text": {
+          "name": "rules_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature_png": {
+          "name": "signature_png",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_at": {
+          "name": "signed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "hygiene_rule_signatures_emp_idx": {
+          "name": "hygiene_rule_signatures_emp_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "signed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_est_idx": {
+          "name": "hygiene_rule_signatures_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "hygiene_rule_signatures_org_idx": {
+          "name": "hygiene_rule_signatures_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "hygiene_rule_signatures_organization_id_organizations_id_fk": {
+          "name": "hygiene_rule_signatures_organization_id_organizations_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_establishment_id_establishments_id_fk": {
+          "name": "hygiene_rule_signatures_establishment_id_establishments_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_employee_id_employees_id_fk": {
+          "name": "hygiene_rule_signatures_employee_id_employees_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "hygiene_rule_signatures_user_id_users_id_fk": {
+          "name": "hygiene_rule_signatures_user_id_users_id_fk",
+          "tableFrom": "hygiene_rule_signatures",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.incidents": {
@@ -33771,156 +33957,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.purchase_budgets": {
-      "name": "purchase_budgets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cost_center": {
-          "name": "cost_center",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weekly_ht": {
-          "name": "weekly_ht",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "purchase_budgets_est_center_uq": {
-          "name": "purchase_budgets_est_center_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "cost_center",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "purchase_budgets_org_idx": {
-          "name": "purchase_budgets_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "purchase_budgets_organization_id_organizations_id_fk": {
-          "name": "purchase_budgets_organization_id_organizations_id_fk",
-          "tableFrom": "purchase_budgets",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "purchase_budgets_establishment_id_establishments_id_fk": {
-          "name": "purchase_budgets_establishment_id_establishments_id_fk",
-          "tableFrom": "purchase_budgets",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "purchase_budgets_updated_by_users_id_fk": {
-          "name": "purchase_budgets_updated_by_users_id_fk",
-          "tableFrom": "purchase_budgets",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "purchase_budgets_center_ck": {
-          "name": "purchase_budgets_center_ck",
-          "value": "\"purchase_budgets\".\"cost_center\" IN ('cuisine', 'bar', 'salle', 'entretien')"
-        },
-        "purchase_budgets_amount_ck": {
-          "name": "purchase_budgets_amount_ck",
-          "value": "\"purchase_budgets\".\"weekly_ht\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.purchase_control_settings": {
       "name": "purchase_control_settings",
       "schema": "",
@@ -35576,54 +35612,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cost_center": {
-          "name": "cost_center",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approval_requested_at": {
-          "name": "approval_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approval_requested_by": {
-          "name": "approval_requested_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_at": {
-          "name": "approved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejected_at": {
-          "name": "rejected_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rejected_by": {
-          "name": "rejected_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reject_reason": {
-          "name": "reject_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -35657,28 +35645,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "purchase_orders_approval_idx": {
-          "name": "purchase_orders_approval_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"purchase_orders\".\"approval_requested_at\" IS NOT NULL AND \"purchase_orders\".\"status\" = 'draft'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -35880,45 +35846,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "purchase_orders_approval_requested_by_users_id_fk": {
-          "name": "purchase_orders_approval_requested_by_users_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "users",
-          "columnsFrom": [
-            "approval_requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_approved_by_users_id_fk": {
-          "name": "purchase_orders_approved_by_users_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "users",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "purchase_orders_rejected_by_users_id_fk": {
-          "name": "purchase_orders_rejected_by_users_id_fk",
-          "tableFrom": "purchase_orders",
-          "tableTo": "users",
-          "columnsFrom": [
-            "rejected_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "purchase_orders_created_by_users_id_fk": {
           "name": "purchase_orders_created_by_users_id_fk",
           "tableFrom": "purchase_orders",
@@ -35937,10 +35864,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "purchase_orders_cost_center_ck": {
-          "name": "purchase_orders_cost_center_ck",
-          "value": "\"purchase_orders\".\"cost_center\" IS NULL OR \"purchase_orders\".\"cost_center\" IN ('cuisine', 'bar', 'salle', 'entretien')"
-        },
         "purchase_orders_status_ck": {
           "name": "purchase_orders_status_ck",
           "value": "\"purchase_orders\".\"status\" IN ('draft', 'sent', 'confirmed', 'received', 'cancelled')"
@@ -43332,7 +43255,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -47747,7 +47670,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'colis', 'bouteille', 'f\u00fbt', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

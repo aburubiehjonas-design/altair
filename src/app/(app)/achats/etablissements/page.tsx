@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { type Figure, type Period } from "@/lib/finance";
+import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period";
+import { compareEstablishments, digestEmailEnabled } from "@/lib/services/establishment-comparison";
+import { todayParis } from "@/lib/web/scope";
+import { formatFigure } from "@/components/finance/figure";
+import { Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { toggleDigestAction } from "./actions";
+
+export const metadata: Metadata = { title: "Comparer les établissements" };
+
+const PERIODS = [
+  { code: "semaine", label: "Semaine passée", of: (t: string) => lastWeek(t) },
+  { code: "mois", label: "Ce mois", of: (t: string) => ({ from: monthOf(t).from, to: t }) },
+  { code: "mois-precedent", label: "Mois passé", of: (t: string) => lastMonth(t) },
+] as const;
+
+const day = (d: string) => d.split("-").reverse().join("/").slice(0, 5);
+const tip = (f: Figure) => [f.formula, ...f.warnings].filter(Boolean).join(" · ");
+
+/** Une cellule : valeur ou « Donnée manquante », vert pour le meilleur, rouge pour le moins bon. */
+function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: string | null }) {
+  const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
+  return (
+    <td className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
+      {f.value === null ? <span className="text-xs text-muted">Donnée manquante</span> : <span className={tone}>{formatFigure(f)}</span>}
+      {sub && <p className="text-[11px] text-muted">{sub}</p>}
+    </td>
+  );
+}
+
+/**
+ * Comparer les établissements (lot 6 Achats) : classement par ratio matière, pertes et écarts de stock, et un bouton pour
+ * recevoir le résumé du lundi par e-mail.
+ */
+export default async function CompareEstablishmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("purchases.view");
+  const sp = await searchParams;
+  const today = todayParis();
+  const preset = PERIODS.find((p) => p.code === sp.p) ?? PERIODS[1];
+  const period: Period = preset.of(today);
+  const [c, digestOn] = await Promise.all([compareEstablishments(s.ctx, period, today), digestEmailEnabled(s.ctx)]);
+  const f = c.flags;
+  return (
+    <>
+      <PageHeader eyebrow="ALTAIR Achats" title="Comparer les établissements" description={`${periodLabel(period)} · du meilleur au moins bon ratio matière.`}
+        actions={
+          <form action={toggleDigestAction}>
+            <input type="hidden" name="on" value={digestOn ? "0" : "1"} />
+            <button className={buttonClass(digestOn ? "secondary" : "primary", "sm") + " h-9"} data-digest={digestOn ? "on" : "off"}>
+              {digestOn ? <><MailCheck className="h-4 w-4" aria-hidden /> Résumé du lundi : activé</> : <><Mail className="h-4 w-4" aria-hidden /> Recevoir chaque lundi</>}
+            </button>
+          </form>
+        } />
+      <nav aria-label="Période" className="mb-4 flex flex-wrap gap-2">
+        {PERIODS.map((p) => (
+          <Link key={p.code} href={`/achats/etablissements?p=${p.code}`} aria-current={p.code === preset.code ? "page" : undefined}
+            className={buttonClass(p.code === preset.code ? "primary" : "secondary", "sm") + " h-9"}>{p.label}</Link>
+        ))}
+      </nav>
+      <Card>
+        {!c.rows.length ? <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState> : (
+          <div className="overflow-x-auto">
+            <table className={tableClass} data-comparison>
+              <thead>
+                <tr>
+                  <th>#</th><th>Établissement</th><th className="text-right">CA HT</th>
+                  {c.kpis.map((k) => <th key={k.key} className="text-right">{k.short}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {c.rows.map((r) => (
+                  <tr key={r.establishmentId} data-establishment={r.name}>
+                    <td className="num">{r.rank === 1 && c.rows.length > 1 ? <Trophy className="h-4 w-4 text-warning" aria-label="Premier" /> : r.rank ?? "—"}</td>
+                    <td className="font-medium">{r.name}</td>
+                    <Cell f={r.revenue} />
+                    <Cell f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
+                    <Cell f={r.figures.purchases} flag={f.purchases.get(r.establishmentId)} />
+                    <Cell f={r.figures.losses} flag={f.losses.get(r.establishmentId)} />
+                    <Cell f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
+                    <Cell f={r.figures.stockGap} flag={f.stockGap.get(r.establishmentId)} sub={r.stockGapPeriod ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}` : null} />
+                    <Cell f={r.figures.supplierGaps} flag={f.supplierGaps.get(r.establishmentId)} />
+                    <Cell f={r.figures.pendingCredits} flag={f.pendingCredits.get(r.establishmentId)} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><TriangleAlert className="h-3.5 w-3.5" aria-hidden />Estimations ALTAIR, pas la comptabilité. Survolez un chiffre pour son calcul.</p>
+      </Card>
+    </>
+  );
+}

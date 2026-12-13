@@ -22,7 +22,8 @@ import { gridStyle, renderMonthPlanningPdf, type MonthGridCell, type MonthGridGr
 import { fmtCents, monthDeductions } from "./payroll-deductions";
 import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
-import { dispatchNotification } from "./notification-center";
+import { clearNotices, employeeWeek, loadWeek, saveNotice, sendWeekNotice } from "./planning-notices";
+import { changedDays } from "@/lib/team/planning-notices";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 import { assertPeriodOpen } from "./period-guard";
@@ -454,7 +455,12 @@ export async function setWeekPublished(ctx: AccessContext, establishmentId: stri
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published) emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team);
-    else if (wasPublishedForTeam) emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
+    else if (wasPublishedForTeam) {
+      emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
+      const out = team ? (await tx.select({ id: schema.employees.id }).from(schema.employees)
+        .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId), eq(schema.employees.team, team)))).map((x) => x.id) : undefined;
+      await clearNotices(tx, ctx.organizationId, establishmentId, monday, out);
+    }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: published ? "planning.publish" : "planning.unpublish", entityType: "establishment", entityId: establishmentId, after: { weekStart: monday, team, emailed } });
   });
   // Archive : PDF de ce qui est publié (toutes équipes ou équipes publiées), régénéré à chaque publication.
@@ -522,37 +528,18 @@ async function notifyWithdrawn(tx: Tx, organizationId: string, establishmentId: 
 
 async function notifyWeek(tx: Tx, organizationId: string, establishmentId: string, monday: string, changed: boolean, team: string | null = null) {
   const cfg = await teamMailConfig(organizationId, tx);
-  const sunday = addDays(monday, 6);
-  const [ss, abs, emps] = await allFor(tx, [
-    () => tx.select().from(schema.shifts).where(and(eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))).orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
-    () => tx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
-    () => tx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId)))]);
+  const { shifts, absences, emps, notices } = await loadWeek(tx, organizationId, establishmentId, monday);
   let n = 0;
   for (const e of emps) {
-    if (e.archivedAt || (!e.email && !e.userId) || (team && e.team !== team)) continue;
-    const mine = ss.filter((x) => x.employeeId === e.id), off = abs.filter((a) => a.employeeId === e.id);
-    if (!mine.length && !off.length) continue;
-    const lines: PlanningLine[] = weekDates(monday).flatMap((d) => {
-      const parts = [...mine.filter((x) => x.date === d).map((x) => `${x.startTime} – ${x.endTime}${x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""}`), ...off.filter((a) => a.date === d).map((a) => absenceLabel(a.kind))];
-      return parts.length ? [{ date: d, text: parts.join(", ") }] : [];
-    });
-    const total = fmtHours(mine.reduce((t, x) => t + workedMinutes(x), 0));
-    const mail = (link: string, sender: string) => planningMail({ firstName: e.firstName, monday, sunday, changed, lines, total, link, sender });
-    if (e.userId) {
-      // Salarié avec un accès ALTAIR : centre de notifications (cloche, push, e-mail selon ses préférences).
-      const week = `${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
-      const r = await dispatchNotification(tx, organizationId, [e.userId], {
-        category: "planning", title: changed ? `Planning modifié : semaine du ${week}` : `Planning publié : semaine du ${week}`,
-        body: `${total} prévues.`, href: `/moi?date=${monday}`,
-        email: ({ cfg: c }) => mail(`${c.appUrl}/moi?date=${monday}`, c.senderName),
-      });
-      if (r.email) { n++; continue; }
-      // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
-      const [acc] = await tx.select({ id: schema.memberships.userId }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-        .where(and(eq(schema.memberships.organizationId, organizationId), eq(schema.memberships.userId, e.userId), isNull(schema.users.disabledAt)));
-      if (acc) continue;
-    }
-    if (cfg && e.email && await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...mail(`${cfg.appUrl}/moi?date=${monday}`, cfg.senderName) }, cfg)) n++;
+    if (e.archivedAt || (team && e.team !== team)) continue;
+    const cur = employeeWeek(monday, e, shifts, absences);
+    const prev = notices.find((x) => x.employeeId === e.id);
+    // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
+    if (cur.empty && !prev?.lines.length) continue;
+    const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
+    if (changed && prev && !days.length) continue;
+    await saveNotice(tx, { organizationId, establishmentId, employeeId: e.id, monday, lines: cur.lines, changedDays: days });
+    if (await sendWeekNotice(tx, organizationId, e, { monday, lines: cur.lines, minutes: cur.minutes, changed, changedDays: days, cfg })) n++;
   }
   return n;
 }

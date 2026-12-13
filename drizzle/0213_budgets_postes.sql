@@ -29,5 +29,4 @@ ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_approval_requested
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_approved_by_users_id_fk" FOREIGN KEY ("approved_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_rejected_by_users_id_fk" FOREIGN KEY ("rejected_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "purchase_orders_approval_idx" ON "purchase_orders" USING btree ("organization_id","establishment_id") WHERE "purchase_orders"."approval_requested_at" IS NOT NULL AND "purchase_orders"."status" = 'draft';--> statement-breakpoint
-ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_cost_center_ck" CHECK ("purchase_orders"."cost_center" IS NULL OR "purchase_orders"."cost_center" IN ('cuisine', 'bar', 'salle', 'entretien'));--> statement-breakpoint
-SELECT altair_enable_tenant_rls();
+ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_cost_center_ck" CHECK ("purchase_orders"."cost_center" IS NULL OR "purchase_orders"."cost_center" IN ('cuisine', 'bar', 'salle', 'entretien'));--> statement-breakpointSELECT altair_enable_tenant_rls();

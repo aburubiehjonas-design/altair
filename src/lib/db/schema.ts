@@ -892,6 +892,8 @@ export const purchaseItems = pgTable("purchase_items", {
   allergensVerifiedBy: uuid("allergens_verified_by").references(() => users.id, { onDelete: "set null" }),
   /** DLC secondaire (v0.170) : jours de conservation une fois le conditionnement ouvert (J+n), choisis par l'équipe. Null = à saisir. */
   openedShelfLifeDays: smallint("opened_shelf_life_days"),
+  /** Décongélation (v0.399) : jours de conservation après la mise en décongélation au froid (J+n), choisis par l'équipe. Null = à saisir. */
+  thawedShelfLifeDays: smallint("thawed_shelf_life_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   /** Produit venu de la base Achats commune (v0.226) : suit ses mises à jour tant que le restaurant ne l'a pas modifié. */
@@ -1439,6 +1441,9 @@ export const creditRequests = pgTable("credit_requests", {
   totalHt: money("total_ht").notNull(),
   comment: text("comment"),
   sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** Dernière relance envoyée au fournisseur (lot Achats 3) : le délai de 7 jours repart de là. */
+  lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true }),
+  reminderCount: integer("reminder_count").notNull().default(0),
   /** Montant HT de l'avoir obtenu (renseigné quand l'avoir lié est saisi). */
   creditedHt: money("credited_ht"),
   closedAt: timestamp("closed_at", { withTimezone: true }),
@@ -1827,6 +1832,26 @@ export const planningDayNotes = pgTable("planning_day_notes", {
   check("planning_day_notes_len_ck", sql`char_length(${t.text}) BETWEEN 1 AND 500`),
 ]);
 
+/**
+ * Dernière version du planning envoyée à chaque salarié pour une semaine publiée (v0.395) : ses lignes (jour : horaires ou
+ * absence) et les jours changés par rapport à l'envoi précédent. Le planificateur compare le planning du moment à ces lignes
+ * pour prévenir le salarié quand SES horaires d'une semaine publiée changent (une alerte pour une série de modifications).
+ */
+export const planningNotices = pgTable("planning_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  weekStart: date("week_start").notNull(),
+  lines: jsonb("lines").$type<{ date: string; text: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  changedDays: text("changed_days").array().notNull().default(sql`'{}'::text[]`),
+  notifiedAt: timestamp("notified_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("planning_notices_uq").on(t.employeeId, t.weekStart),
+  index("planning_notices_org_idx").on(t.organizationId, t.weekStart),
+  index("planning_notices_est_idx").on(t.establishmentId, t.weekStart),
+]);
+
 /* ── Lot 4, étape 5 : espace salarié et messagerie ───────────────────────── */
 
 
@@ -1959,6 +1984,39 @@ export const employeeFiles = pgTable("employee_files", {
   createdAt: createdAt(),
 }, (t) => [index("employee_files_emp_idx").on(t.employeeId), index("employee_files_sha_idx").on(t.organizationId, t.sha256), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
 
+/**
+ * Bulletins en un seul dépôt (v0.400) : le PDF de paie du mois (tous les salariés) déposé par la direction ou le comptable,
+ * découpé page par page avant d'être rangé dans le dossier de chaque salarié (employee_files, catégorie « bulletin »).
+ * Le PDF d'origine est effacé dès la distribution (seule son empreinte reste) : les bulletins vivent dans chaque dossier.
+ */
+export const payslipBatches = pgTable("payslip_batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Mois de paie (AAAA-MM), proposé d'après le PDF, confirmé avant la distribution. */
+  period: text("period").notNull(),
+  fileName: text("file_name").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  pageCount: integer("page_count").notNull(),
+  /** PDF d'origine, effacé à la distribution ou à l'annulation. */
+  data: bytea("data"),
+  /** Une ligne par page : salarié retenu (ou null = non distribuée), raison de la reconnaissance, début du texte. */
+  pages: jsonb("pages").$type<{ page: number; employeeId: string | null; reason: string; excerpt: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  /** a_verifier, distribue, annule */
+  status: text("status").notNull().default("a_verifier"),
+  distributedCount: integer("distributed_count").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  distributedBy: uuid("distributed_by").references(() => users.id),
+  distributedAt: timestamp("distributed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("payslip_batches_org_idx").on(t.organizationId), index("payslip_batches_est_idx").on(t.establishmentId, t.period),
+  check("payslip_batches_status_ck", sql`${t.status} IN ('a_verifier', 'distribue', 'annule')`),
+  check("payslip_batches_period_ck", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check("payslip_batches_size_ck", sql`${t.size} <= 5242880`),
+]);
+
 /* ───────────── Développement de l'équipe (v0.160) : recrutement, intégration, formations, entretiens, compétences ───────────── */
 
 /** Poste à pourvoir (recrutement). */
@@ -2080,6 +2138,31 @@ export const employeeTrainings = pgTable("employee_trainings", {
   check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
 ]);
 
+/** Cases de la fiche d'entretien (v0.389). */
+export type ReviewChecks = { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
+/**
+ * Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la
+ * signature (preuve), une ligne par signature (jamais modifiée). La dernière signature de la version en cours fait foi.
+ */
+export const hygieneRuleSignatures = pgTable("hygiene_rule_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  rulesVersion: text("rules_version").notNull(),
+  rulesText: text("rules_text").notNull(),
+  signaturePng: bytea("signature_png").notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Compte ou tablette qui a recueilli la signature. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => [
+  index("hygiene_rule_signatures_emp_idx").on(t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_org_idx").on(t.organizationId),
+  index("hygiene_rule_signatures_est_idx").on(t.establishmentId),
+]);
+
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
 export const employeeReviews = pgTable("employee_reviews", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -2094,6 +2177,21 @@ export const employeeReviews = pgTable("employee_reviews", {
   objectives: text("objectives"),
   trainingWishes: text("training_wishes"),
   employeeComment: text("employee_comment"),
+  /**
+   * Fiche d'entretien de parcours professionnel (v0.389, C. trav. L6315-1) : les 5 points du compte rendu
+   * (compétences, parcours, besoins de formation = trainingWishes, souhaits d'évolution, information CPF/CEP = checks.cpf).
+   */
+  competences: text("competences"),
+  career: text("career"),
+  evolutionWishes: text("evolution_wishes"),
+  /** Cases cochées : cpf (informé CPF, abondements, CEP) ; état des lieux : formation, certification, progression. */
+  checks: jsonb("checks").$type<ReviewChecks>().notNull().default({}),
+  /** Signatures tracées à l'écran (PNG, 100 Ko au plus) : la fiche signée ne se modifie plus. */
+  employeeSignature: bytea("employee_signature"),
+  employeeSignedAt: timestamp("employee_signed_at", { withTimezone: true }),
+  reviewerSignature: bytea("reviewer_signature"),
+  reviewerSignedAt: timestamp("reviewer_signed_at", { withTimezone: true }),
+  reviewerSignedBy: uuid("reviewer_signed_by").references(() => users.id, { onDelete: "set null" }),
   /** Compte rendu remis au salarié (PDF rangé dans ses documents). */
   fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2105,6 +2203,8 @@ export const employeeReviews = pgTable("employee_reviews", {
   check("employee_reviews_status_ck", sql`${t.status} IN ('prevu', 'realise', 'annule')`),
   check("employee_reviews_done_ck", sql`${t.status} <> 'realise' OR ${t.doneOn} IS NOT NULL`),
   check("employee_reviews_planned_ck", sql`${t.status} <> 'prevu' OR ${t.scheduledOn} IS NOT NULL`),
+  check("employee_reviews_signatures_ck", sql`(${t.employeeSignature} IS NULL) = (${t.employeeSignedAt} IS NULL) AND (${t.reviewerSignature} IS NULL) = (${t.reviewerSignedAt} IS NULL)
+    AND coalesce(octet_length(${t.employeeSignature}), 0) <= 102400 AND coalesce(octet_length(${t.reviewerSignature}), 0) <= 102400`),
 ]);
 
 /** Compétence du référentiel de l'organisation (équipe vide = toutes). */
@@ -2367,7 +2467,7 @@ export const haccpCorrectiveActions = pgTable("haccp_corrective_actions", {
 }, (t) => [
   uniqueIndex("haccp_corrective_actions_dedup_uq").on(t.organizationId, t.dedupKey),
   index("haccp_corrective_actions_open_idx").on(t.organizationId, t.establishmentId, t.detectedAt).where(sql`${t.closedAt} IS NULL`),
-  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage')`),
+  check("haccp_corrective_actions_source_ck", sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre')`),
   check("haccp_corrective_actions_close_ck", sql`(${t.closedAt} IS NULL) = (${t.actionTaken} IS NULL) AND (${t.closedAt} IS NULL) = (${t.closedBy} IS NULL)`),
 ]);
 
@@ -2597,6 +2697,33 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
   uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
   index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
   check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier')`),
+]);
+
+/**
+ * Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets)
+ * et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan qui change ensuite
+ * (équipement ajouté, durée modifiée…) s'affiche « modifié depuis la validation ». Historique des validations : journal d'audit.
+ */
+export const haccpPmsProfiles = pgTable("haccp_pms_profiles", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  responsibleName: text("responsible_name"),
+  onSite: boolean("on_site"),
+  takeaway: boolean("takeaway"),
+  delivery: boolean("delivery"),
+  /** reseau_public, forage, autre */
+  waterSource: text("water_source"),
+  waterNote: text("water_note"),
+  wasteNote: text("waste_note"),
+  validatedAt: timestamp("validated_at", { withTimezone: true }),
+  validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
+  validatedByName: text("validated_by_name"),
+  validatedFingerprint: text("validated_fingerprint"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_pms_profiles_org_idx").on(t.organizationId),
+  check("haccp_pms_profiles_water_ck", sql`${t.waterSource} IS NULL OR ${t.waterSource} IN ('reseau_public', 'forage', 'autre')`),
 ]);
 
 /** Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. */
@@ -2847,7 +2974,7 @@ export const traceLabels = pgTable("trace_labels", {
   supplierName: text("supplier_name"),
   weight: text("weight"),
   dlc: date("dlc"),
-  /** reception, ouverture, production */
+  /** reception, ouverture, production, decongelation (v0.399) */
   usage: text("usage").notNull(),
   lotNumber: text("lot_number"),
   allergens: jsonb("allergens").$type<string[]>().notNull().default([]),
@@ -2860,7 +2987,7 @@ export const traceLabels = pgTable("trace_labels", {
   createdAt: createdAt(),
 }, (t) => [
   index("trace_labels_est_idx").on(t.organizationId, t.establishmentId, t.takenAt),
-  check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production')`),
+  check("trace_labels_usage_ck", sql`${t.usage} IN ('reception', 'ouverture', 'production', 'decongelation')`),
   check("trace_labels_size_ck", sql`${t.photoSize} IS NULL OR ${t.photoSize} <= 5242880`),
 ]);
 
@@ -2920,6 +3047,39 @@ export const coolingMethods = pgTable("cooling_methods", {
   check("cooling_methods_minutes_ck", sql`${t.maxMinutes} BETWEEN 10 AND 120`),
   check("cooling_methods_every_ck", sql`${t.checkEveryMinutes} IS NULL OR ${t.checkEveryMinutes} BETWEEN 5 AND 120`),
   check("cooling_methods_qty_ck", sql`${t.maxQuantityKg} IS NULL OR ${t.maxQuantityKg} > 0`),
+]);
+
+/**
+ * Heures du HACCP par établissement (v0.383, écran « À faire maintenant ») : heures des tournées de relevés de température
+ * et rappel le jour même au responsable quand une tâche HACCP n'est pas faite après son heure limite.
+ * Aucune ligne : heures par défaut (selon le nombre de relevés par jour de chaque équipement) et rappel 30 min après.
+ */
+export const haccpDaySettings = pgTable("haccp_day_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Heures des tournées de relevés (« HH:MM », Paris), triées, 1 à 4. */
+  readingTimes: jsonb("reading_times").$type<string[]>().notNull().default([]),
+  /** Rappel au responsable N minutes après l'heure limite (null : pas de rappel). */
+  alertAfterMinutes: integer("alert_after_minutes").default(30),
+  updatedBy: uuid("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("haccp_day_settings_org_idx").on(t.organizationId),
+  check("haccp_day_settings_alert_ck", sql`${t.alertAfterMinutes} IS NULL OR ${t.alertAfterMinutes} BETWEEN 0 AND 240`),
+]);
+
+/** Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). Jamais modifiés. */
+export const haccpLateAlerts = pgTable("haccp_late_alerts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  taskKey: text("task_key").notNull(),
+  title: text("title").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("haccp_late_alerts_uq").on(t.establishmentId, t.day, t.taskKey),
+  index("haccp_late_alerts_org_idx").on(t.organizationId, t.day),
 ]);
 
 /** Points intermédiaires d'un refroidissement rapide (v0.325) : heure serveur, T°, étape. Ajout seul ; annulation motivée seulement. */
@@ -4441,7 +4601,7 @@ export const reviews = pgTable("reviews", {
   index("reviews_est_day_idx").on(t.establishmentId, t.reviewedOn),
   index("reviews_assigned_idx").on(t.organizationId, t.assignedTo).where(sql`${t.assignedTo} IS NOT NULL`),
   check("reviews_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
-  check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'direct', 'autre')`),
+  check("reviews_source_ck", sql`${t.source} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo', 'direct', 'autre')`),
   check("reviews_rule_action_ck", sql`${t.ruleAction} IS NULL OR ${t.ruleAction} IN ('remercier', 'remercier_inviter', 'demander_retour', 'transmettre', 'alerte')`),
 ]);
 
@@ -4483,9 +4643,66 @@ export const reputationSettings = pgTable("reputation_settings", {
   /** Logo de la carte d'avis (PNG, JPEG ou WebP, 2 Mo au plus) ; sans lui, le logo de la charte Studio s'il existe. */
   cardLogoMime: text("card_logo_mime"),
   cardLogo: bytea("card_logo"),
+  /** QR code d'avis (v0.383) : « equilibre » = la plateforme qui manque le plus d'avis, « google » = toujours Google. */
+  qrMode: text("qr_mode").notNull().default("equilibre"),
+  /** Adresse publique /avis/<jeton> du QR « équilibré » ; créée dès qu'une 2e plateforme a son lien d'avis. */
+  qrToken: text("qr_token"),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("reputation_settings_qr_token_uq").on(t.qrToken),
+  check("reputation_settings_qr_mode_ck", sql`${t.qrMode} IN ('equilibre', 'google')`),
+]);
+
+/** « Mes notes partout » (v0.383) : page et lien « laisser un avis » de l'établissement sur chaque plateforme. */
+export const reviewPlatforms = pgTable("review_platforms", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  pageUrl: text("page_url"),
+  reviewUrl: text("review_url"),
+  /** Plateforme proposée par le QR code « équilibré ». */
+  inQr: boolean("in_qr").notNull().default(true),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.platform] }),
+  index("review_platforms_org_idx").on(t.organizationId),
+  check("review_platforms_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
+]);
+
+/** Relevé de note par plateforme et par jour : recopié (« saisie ») ou lu chez Google (« google »). Un relevé par jour. */
+export const reviewPlatformRatings = pgTable("review_platform_ratings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(),
+  recordedOn: date("recorded_on", { mode: "string" }).notNull(),
+  rating: numeric("rating", { precision: 2, scale: 1 }).notNull(),
+  reviewCount: integer("review_count"),
+  origin: text("origin").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("review_platform_ratings_day_uq").on(t.establishmentId, t.platform, t.recordedOn),
+  index("review_platform_ratings_org_idx").on(t.organizationId),
+  check("review_platform_ratings_platform_ck", sql`${t.platform} IN ('google', 'tripadvisor', 'thefork', 'facebook', 'yelp', 'ubereats', 'deliveroo')`),
+  check("review_platform_ratings_rating_ck", sql`${t.rating} BETWEEN 1 AND 5`),
+  check("review_platform_ratings_count_ck", sql`${t.reviewCount} IS NULL OR ${t.reviewCount} >= 0`),
+  check("review_platform_ratings_origin_ck", sql`${t.origin} IN ('saisie', 'google')`),
+]);
+
+/** Scans du QR code « équilibré » par jour et plateforme de destination. */
+export const reviewQrScans = pgTable("review_qr_scans", {
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  platform: text("platform").notNull(),
+  scans: integer("scans").notNull().default(0),
+}, (t) => [
+  primaryKey({ columns: [t.establishmentId, t.day, t.platform] }),
+  index("review_qr_scans_org_idx").on(t.organizationId),
+]);
 
 /**
  * Bouton « Réserver » par emplacement (Instagram, Google, site) : canal choisi et liens des pages du restaurant chez les plateformes.
@@ -5488,7 +5705,7 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
-  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période). */
+  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période) ; v0.394 : « rh » (dossier contrôle URSSAF ou inspection du travail, sur des mois entiers). */
   scope: text("scope").notNull().default("conformite"),
   periodFrom: date("period_from"),
   periodTo: date("period_to"),
@@ -5496,7 +5713,7 @@ export const inspectionShares = pgTable("inspection_shares", {
 }, (t) => [
   uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),
   index("inspection_shares_est_idx").on(t.organizationId, t.establishmentId),
-  check("inspection_shares_scope_ck", sql`${t.scope} IN ('conformite', 'haccp') AND (${t.scope} = 'conformite' OR (${t.periodFrom} IS NOT NULL AND ${t.periodTo} IS NOT NULL AND ${t.periodFrom} <= ${t.periodTo}))`),
+  check("inspection_shares_scope_ck", sql`${t.scope} IN ('conformite', 'haccp', 'rh') AND (${t.scope} = 'conformite' OR (${t.periodFrom} IS NOT NULL AND ${t.periodTo} IS NOT NULL AND ${t.periodFrom} <= ${t.periodTo}))`),
 ]);
 
 /** Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. */
@@ -5624,11 +5841,17 @@ export const seoProfiles = pgTable("seo_profiles", {
   /** Liens publics : instagram, facebook, tiktok, tripadvisor, thefork, google (lien Maps). */
   links: jsonb("links").$type<Partial<Record<string, string>>>().notNull().default({}),
   keywords: text("keywords").array().notNull().default(sql`'{}'::text[]`),
+  /** Page publique du restaurant (v0.398) : /restaurant/[public_slug], indexée par Google quand `public_enabled`. */
+  publicSlug: text("public_slug"),
+  publicEnabled: boolean("public_enabled").notNull().default(false),
+  /** À faire de la semaine (v0.398) : `{ week: "2026-W50", done: ["post", …] }`, oublié la semaine suivante. */
+  weeklyDone: jsonb("weekly_done").$type<{ week?: string; done?: string[] }>().notNull().default(sql`'{}'::jsonb`),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("seo_profiles_est_uq").on(t.establishmentId),
+  uniqueIndex("seo_profiles_public_slug_uq").on(t.publicSlug),
   index("seo_profiles_org_idx").on(t.organizationId),
   check("seo_profiles_price_ck", sql`${t.priceRange} IS NULL OR ${t.priceRange} IN ('€', '€€', '€€€', '€€€€')`),
 ]);
@@ -5645,6 +5868,10 @@ export const seoListings = pgTable("seo_listings", {
   url: text("url"),
   status: text("status").notNull(),
   napHash: text("nap_hash"),
+  /** Empreinte des horaires au moment de la vérification (v0.398) : des horaires changés depuis = fiche à revérifier. */
+  hoursHash: text("hours_hash"),
+  /** Informations trouvées différentes sur le site à la vérification (v0.398) : name, address, phone, website, hours. */
+  mismatches: text("mismatches").array().notNull().default(sql`'{}'::text[]`),
   checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6842,8 +7069,10 @@ export const kitchenLabels = pgTable("kitchen_labels", {
   supplierLot: text("supplier_lot"),
   producedAt: timestamp("produced_at", { withTimezone: true }).notNull(),
   dlc: date("dlc", { mode: "string" }).notNull(),
-  /** DLC d'origine du fabricant (entame) : la DLC secondaire ne la dépasse jamais. */
+  /** Date d'origine du fabricant (entame, décongélation) : la date imprimée ne la dépasse jamais (sauf DDM déjà passée). */
   originalDlc: date("original_dlc", { mode: "string" }),
+  /** Nature de la date d'origine (v0.399) : dlc (sécurité) ou ddm (qualité) ; null = non précisée (DLC). */
+  originalDateKind: text("original_date_kind"),
   shelfLifeDays: smallint("shelf_life_days").notNull(),
   service: text("service"),
   quantity: text("quantity"),
@@ -6864,7 +7093,8 @@ export const kitchenLabels = pgTable("kitchen_labels", {
 }, (t) => [
   index("kitchen_labels_est_idx").on(t.organizationId, t.establishmentId, t.producedAt),
   uniqueIndex("kitchen_labels_lot_uq").on(t.establishmentId, t.lotNumber),
-  check("kitchen_labels_kind_ck", sql`${t.kind} IN ('production', 'ouverture', 'temoin')`),
+  check("kitchen_labels_kind_ck", sql`${t.kind} IN ('production', 'ouverture', 'temoin', 'decongelation')`),
+  check("kitchen_labels_date_kind_ck", sql`${t.originalDateKind} IS NULL OR ${t.originalDateKind} IN ('dlc', 'ddm')`),
   check("kitchen_labels_format_ck", sql`${t.format} IN ('62x29', '62x100', '102x152')`),
   check("kitchen_labels_copies_ck", sql`${t.copies} BETWEEN 1 AND 50 AND ${t.shelfLifeDays} BETWEEN 0 AND 90`),
   check("kitchen_labels_service_ck", sql`${t.service} IS NULL OR ${t.service} IN ('midi', 'soir')`),
@@ -6938,3 +7168,65 @@ export const productPhotos = pgTable("product_photos", {
   /** Détourage tenté : avec `cutout` null, la photo s'y prêtait mal (originale gardée). */
   cutoutAt: timestamp("cutout_at", { withTimezone: true }),
 });
+
+/**
+ * Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). Jamais supprimés : retirés
+ * (archived_at) en gardant leurs vérifications. `last_reminder_at` évite de renvoyer le rappel plus d'une fois par semaine.
+ */
+export const haccpThermometers = pgTable("haccp_thermometers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull().default("sonde"),
+  lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("haccp_thermometers_est_idx").on(t.organizationId, t.establishmentId),
+  index("haccp_thermometers_establishment_idx").on(t.establishmentId),
+  check("haccp_thermometers_kind_ck", sql`${t.kind} IN ('sonde', 'infrarouge', 'enceinte')`),
+]);
+
+/**
+ * Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si |écart| ≤ 1 °C.
+ * Hors tolérance : ce que l'équipe a fait (retiré, recalé, remplacé) est obligatoire. Jamais modifiée : annulation avec motif.
+ */
+export const thermometerChecks = pgTable("thermometer_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
+  thermometerId: uuid("thermometer_id").notNull().references(() => haccpThermometers.id, { onDelete: "restrict" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  measured: numeric("measured", { precision: 5, scale: 1 }).notNull(),
+  deviation: numeric("deviation", { precision: 5, scale: 1 }).notNull(),
+  conform: boolean("conform").notNull(),
+  action: text("action"),
+  comment: text("comment"),
+  /** Personne qui a fait la vérification (prénom et initiale) sur la tablette partagée ; vide = l'auteur connecté. */
+  performedBy: text("performed_by"),
+  recordedBy: uuid("recorded_by").notNull().references(() => users.id),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: uuid("cancelled_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  createdAt: createdAt(),
+}, (t) => [
+  index("thermometer_checks_est_idx").on(t.organizationId, t.establishmentId, t.checkedAt),
+  index("thermometer_checks_thermo_idx").on(t.thermometerId, t.checkedAt),
+  index("thermometer_checks_establishment_idx").on(t.establishmentId),
+  check("thermometer_checks_action_ck", sql`${t.conform} OR ${t.action} IN ('retire', 'recale', 'remplace')`),
+  check("thermometer_checks_action_value_ck", sql`${t.action} IS NULL OR ${t.action} IN ('retire', 'recale', 'remplace')`),
+]);
+
+/**
+ * Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer
+ * qu'une fois. Les destinataires sont les membres qui l'ont demandé (centre de notifications, sujet « resume_achats »).
+ */
+export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  weekFrom: date("week_from", { mode: "string" }).notNull(),
+  recipients: integer("recipients").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);

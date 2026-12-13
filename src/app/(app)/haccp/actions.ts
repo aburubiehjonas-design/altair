@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/haccp-routines";
 import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
+import { saveHaccpDaySettings } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
@@ -325,4 +326,13 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
 }
 export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => { await cancelProductTemperature(ctx, str(f, "id"), str(f, "reason")); return "Contrôle annulé (il reste visible avec le motif)."; });
+}
+
+/** Heures des tournées de relevés et rappel des tâches en retard (v0.383, « À faire maintenant »). */
+export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const alert = str(f, "alertAfterMinutes");
+    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert) });
+    return "Enregistré.";
+  });
 }
