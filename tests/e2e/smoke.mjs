@@ -1795,8 +1795,13 @@ await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi
   await p.waitForURL(/mode=rafale/);
   await p.waitForLoadState("networkidle");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
-  await p.setInputFiles("#tr-burst", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]);
-  await p.getByText("2 étiquette(s) enregistrée(s) dans cette série.").waitFor();
+  // v0.419 : chaque photo prise s'affiche en vignette, on retire une ratée, puis on enregistre la série.
+  for (const n of ["a", "b", "c"]) await p.setInputFiles("#tr-burst", [{ name: `${n}.png`, mimeType: "image/png", buffer: png }]);
+  await p.getByText("3 photos à enregistrer").waitFor();
+  await p.getByRole("button", { name: "Retirer la photo 2" }).click();
+  await p.getByText("2 photos à enregistrer").waitFor();
+  await p.click("button:has-text('Enregistrer les 2 étiquettes')");
+  await p.getByText("2 étiquettes enregistrées.").waitFor();
   await p.reload();
   await p.locator("a:has-text('Compléter')").first().click();
   await p.waitForURL(/completer=/);

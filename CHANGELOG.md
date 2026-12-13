@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.419.0] — 13/12/2026 — HACCP : rafale de photos visible et modifiable avant l'enregistrement
+
+### Modifié (Jonas, 13/12/2026 : « quand je mets rafale de photos […] ça met les photos prises et ensuite je peux supprimer ou pas »)
+- Traçabilité en rafale (`src/app/(app)/haccp/tracabilite/burst-form.tsx`) : les photos ne sont plus enregistrées une à une dès la prise. Chaque photo (réduite dans le navigateur, `LABEL_PHOTO`) s'ajoute à une bande de vignettes 96 px avec une croix de 44 px ; bouton « Tout retirer » ; bouton « Enregistrer les N étiquettes » qui appelle `recordTraceQuickAction` photo par photo (en cas d'erreur, les photos non enregistrées restent). Tuile « Galerie » pour en choisir plusieurs. 40 photos au plus par série. Avertissement en quittant la page avec des photos en attente. Les enregistrements HACCP restent non supprimables une fois enregistrés (annulation seulement).
+- Seule saisie « en rafale » du site ; la saisie détaillée (`photo-picker.tsx`) avait déjà ce fonctionnement. Nettoyage : croix de retrait de la photo portée à 44 px.
+- Sans migration.
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)
