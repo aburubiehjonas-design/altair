@@ -1,7 +1,7 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { BookOpen, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, LayoutDashboard, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
@@ -55,6 +55,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     ] : []),
  ].filter((t) => central || !isCentralPurchasingPath(t.href));
   const admin: { href: string; title: string; hint: string; icon: LucideIcon }[] = [
+    { href: "/achats/tableau-de-bord", title: "Tableau de bord", hint: "dépenses de la semaine et du mois, N-1", icon: LayoutDashboard },
     { href: "/achats/commandes", title: "Historique des commandes", hint: `${Object.values(counts).reduce((a, b) => a + b, 0)} commandes`, icon: BookOpen },
     { href: "/achats/controle", title: "Contrôle des commandes", hint: "commande, bon de livraison et facture côte à côte", icon: ShieldCheck },
     { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
