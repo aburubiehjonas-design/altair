@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.411.0] — 13/12/2026 — Audit 360° lot 1 : photo de pointage au choix, textes juridiques, mots de passe
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit 360° v0.410, vague P0)
+- RH-002 / REG-004 : réglage « Photo à la borne » par établissement (`clock_qr_settings.photo_mode` : `jamais`, `hasard` par défaut, `toujours` ; migration 0220). La signature reste obligatoire ; la photo n'est exigée par le serveur qu'en mode `toujours` ; en mode `hasard` la borne photographie environ 1 pointage sur 5 et propose « Continuer sans photo » si la caméra ne répond pas. Réglage dans Pointeuse › Codes PIN (`setPhotoMode`, journal `clock.photo_mode`). Source : CNIL, photographie systématique jugée excessive (mises en demeure du 27/08/2020).
+- REG-001 : page `/mentions-legales` (LCEN art. 1-1 et 6) depuis `src/lib/site/legal.ts` : éditeur AJM SAS (Annuaire des entreprises, vérifié le 13/12/2026 ; capital, téléphone et e-mail donnés par Jonas), hébergeur OVH SAS (mentions légales d'OVHcloud). Liens dans le pied du site, la connexion et les pages juridiques ; ajoutée aux chemins communs des applications.
+- REG-002 / REG-003 : CGU, politique de confidentialité et nouveau contrat de sous-traitance (`/sous-traitance`, RGPD art. 28.3) réécrits sur le service réel (gratuit, compte actif tout de suite, photo au choix, durées de conservation, bases légales, transferts) ; bandeau « Projet de texte » retiré, remplacé par la date de version. L'inscription fait accepter les trois textes et inscrit la version (`termsAccepted`) au journal. Relecture par un avocat recommandée.
+- SEC-001 / REG-005 : `validatePasswordPolicy` refuse les mots de passe les plus courants (liste locale SecLists, MIT, + mots français), un caractère répété et les suites simples ; la longueur minimale reste 6 (décision du 05/12/2026).
+- BUG-001 : conseil « adresse » du référencement vers `/administration/etablissements/<id>`.
+- BUG-002 : avis et actualités Google d'un autre établissement → « Page introuvable » (comme une autre organisation).
+- BUG-004 : sans clé de chiffrement valide, l'inscription affiche « indisponible : clé de chiffrement » au lieu de « page trop ancienne ».
+- Tests : `tests/integration/emargement.test.ts`, `tests/integration/require-mfa.test.ts`, `tests/e2e/smoke.mjs`.
+
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
 
 ### Modifié (Jonas, 13/12/2026 : « donc 6 mois ensuite supprimé », suite du test de charge 18 restaurants)

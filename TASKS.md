@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° lot 1 (P0) : photo de pointage au choix (au hasard par défaut), mentions légales, CGU, confidentialité et contrat de sous-traitance finaux, mots de passe courants refusés, 3 petits bugs (v0.411). Reste : relecture par un avocat (K-472) ; autres lots de l'audit dans d'autres fils.
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 

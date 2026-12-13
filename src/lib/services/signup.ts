@@ -28,6 +28,7 @@ import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
 import { lookupCompanyFacts, type CompanyFacts } from "@/lib/structure/company-facts";
 import { DirectoryError, type DirectoryFetcher } from "@/lib/structure/company-directory";
 import { writeAudit } from "./audit";
+import { LEGAL_VERSION } from "@/lib/site/legal";
 import { countRecent, hashPassword, hashToken, isThrottled, recordFailure, validatePasswordPolicy, verifyPassword } from "./auth";
 import { enqueueMail, type MailConfig } from "./mail";
 import { getPlatformSettings, platformMail } from "./platform-settings";
@@ -74,7 +75,7 @@ export const signupSchema = z.object({
   lastName: text("Nom", 1, 60),
   email: z.string({ error: "Adresse e-mail obligatoire" }).trim().toLowerCase().max(200, "Adresse e-mail trop longue").email("Adresse e-mail invalide"),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
-  acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation et la politique de confidentialité pour continuer." }),
+  acceptTerms: z.literal(true, { error: "Acceptez les conditions d'utilisation, la politique de confidentialité et le contrat de sous-traitance pour continuer." }),
   /*
    * Fiche remplie depuis le SIRET (v0.348) : tout est facultatif (l'annuaire public peut être injoignable, ou la personne
    * remplit à la main) et modifiable. Les modules ne se choisissent plus ici mais à la première connexion.
@@ -100,13 +101,15 @@ export const signupSchema = z.object({
 });
 export type SignupInput = z.input<typeof signupSchema>;
 
-export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" };
+export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" | "config" };
 
 /**
  * Inscription possible ? Seulement fermée par la plateforme : depuis v0.201 (décision du porteur), le compte est créé et activé
  * tout de suite, sans e-mail de confirmation, donc sans boîte d'envoi nécessaire.
  */
 export async function signupAvailability(dbx: DB = defaultDb): Promise<SignupAvailability> {
+  // Sans clé de chiffrement valide, le jeton anti-robot ne peut pas être scellé : on le dit clairement (v0.411, BUG-004).
+  if (!encryptionAvailable()) return { open: false, reason: "config" };
   const settings = await getPlatformSettings(dbx);
   return settings.signupOpen ? { open: true } : { open: false, reason: "closed" };
 }
@@ -115,6 +118,7 @@ export const UNAVAILABLE_MESSAGE = {
   closed: "Les inscriptions de nouveaux restaurants sont fermées pour le moment. Revenez un peu plus tard.",
   mail: "L'inscription est temporairement indisponible : l'envoi des e-mails de confirmation n'est pas encore en place. Revenez un peu plus tard.",
   busy: "Trop d'inscriptions en ce moment : l'envoi des e-mails de confirmation est suspendu pour quelques heures. Revenez un peu plus tard.",
+  config: "L'inscription est indisponible : le serveur n'a pas de clé de chiffrement valide (ALTAIR_ENCRYPTION_KEY, 64 caractères hexadécimaux).",
 } as const;
 
 const PLATFORM_KINDS = [SIGNUP_MAIL_KIND, SIGNUP_NOTICE_KIND];
@@ -283,7 +287,7 @@ export async function registerRestaurant(input: Record<string, unknown>, meta: M
       const [user] = await tx.insert(schema.users).values({ email: v.email, displayName, passwordHash, emailVerificationPending: false, createdByOrganizationId: organizationId }).returning();
       await tx.insert(schema.memberships).values({ userId: user!.id, organizationId, role: "owner", allEstablishments: true });
       const base = { organizationId, userId: user!.id, ip: meta.ip };
-      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", modules: "à choisir à la première connexion" } });
+      await writeAudit(tx, { ...base, action: "organization.create", entityType: "organization", entityId: organizationId, after: { name: v.companyName, via: "inscription", modules: "à choisir à la première connexion", termsAccepted: LEGAL_VERSION } });
       await writeAudit(tx, { ...base, action: "company.create", entityType: "company", entityId: company!.id, after: { ...companyFrom(v), source: v.siret ? "SIRET (annuaire public des entreprises), vérifié par la personne" : "saisie" } });
       await writeAudit(tx, { ...base, action: "establishment.create", entityType: "establishment", entityId: est!.id, after: establishmentFrom(v) });
       await writeAudit(tx, { ...base, action: "auth.signup", entityType: "user", entityId: user!.id, after: { role: "owner", activated: true } });

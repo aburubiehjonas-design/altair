@@ -5,6 +5,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "./audit";
 import { blockedBySuspension } from "./platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
+import { COMMON_PASSWORDS } from "@/lib/auth/common-passwords";
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCK_MINUTES = 15;
@@ -17,7 +18,22 @@ const ARGON = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
 export function validatePasswordPolicy(pw: string): string | null {
   if (pw.length < MIN_PASSWORD_LENGTH) return `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
   if (pw.length > 256) return "Mot de passe trop long.";
+  if (isTooCommon(pw)) return "Mot de passe trop facile à deviner. Ajoutez un mot ou quelques chiffres de plus.";
   return null;
+}
+
+/**
+ * Refuse les mots de passe trop courants (v0.411, audit SEC-001, CNIL délibération 2022-100) : liste des plus utilisés,
+ * un seul caractère répété (« aaaaaa ») et les suites simples (« 123456789 », « abcdef », « 987654 »). La longueur minimale
+ * reste celle choisie par le porteur (6 caractères).
+ */
+export function isTooCommon(pw: string): boolean {
+  const p = pw.toLowerCase();
+  if (COMMON_PASSWORDS.has(p)) return true;
+  if (/^(.)\1+$/.test(p)) return true;
+  const codes = [...p].map((c) => c.codePointAt(0)!);
+  const steps = new Set(codes.slice(1).map((c, i) => c - codes[i]!));
+  return steps.size === 1 && (steps.has(1) || steps.has(-1));
 }
 
 export const hashPassword = (pw: string) => hash(pw, ARGON);

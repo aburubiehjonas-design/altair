@@ -7,7 +7,10 @@ import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPunchAction } from "../actions";
 
-type Board = { cards: KioskCard[]; late: number; syncedAt: string };
+type PhotoMode = "jamais" | "hasard" | "toujours";
+type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: PhotoMode };
+/** Part des pointages photographiés en mode « hasard » (même valeur que PHOTO_RANDOM_SHARE côté serveur). */
+const RANDOM_SHARE = 0.2;
 type Queued = { establishmentId: string; employeeId: string; kind: ClockKind; at: string };
 type Step = "detail" | "photo" | "signature";
 type Flow = { card: KioskCard; step: Step; kind: ClockKind | null; photo: string | null; signature: string | null; mealTaken: boolean };
@@ -35,7 +38,8 @@ function writeQueue(q: Queued[]) {
 /**
  * Borne « shifts du jour » (v0.176) : à gauche l'heure, qui n'est pas encore arrivé et l'état de la connexion ;
  * à droite un shift par carte (tous / en retard), avec index alphabétique. Toucher sa carte ouvre le détail du shift,
- * puis : photo automatique (3, 2, 1) et signature au doigt, toutes deux obligatoires, et c'est pointé (pas de code, v0.176).
+ * puis : photo automatique (3, 2, 1) selon le réglage de l'établissement (jamais, au hasard ou à chaque pointage, v0.411)
+ * et signature au doigt, et c'est pointé (pas de code, v0.176).
  */
 export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   establishmentId: string; establishmentName: string; initial: Board;
@@ -56,7 +60,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
 
   const refresh = useCallback(async () => {
     setSyncing(true);
-    try { const b = await kioskBoardAction(establishmentId); setBoard({ cards: b.cards, late: b.late, syncedAt: b.syncedAt }); setOnline(true); } catch { setOnline(false); }
+    try { const b = await kioskBoardAction(establishmentId); setBoard({ cards: b.cards, late: b.late, syncedAt: b.syncedAt, photoMode: b.photoMode }); setOnline(true); } catch { setOnline(false); }
     setSyncing(false);
   }, [establishmentId]);
 
@@ -116,12 +120,14 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const choose = (kind: ClockKind) => {
     if (!flow) return;
     if (!online) { keepOffline(flow.card, kind); return; }
-    setFlow({ ...flow, kind, step: "photo" });
+    // Photo selon le réglage : jamais, environ 1 pointage sur 5, ou à chaque fois (audit RH-002, CNIL).
+    const photo = board.photoMode === "toujours" || (board.photoMode === "hasard" && Math.random() < RANDOM_SHARE);
+    setFlow({ ...flow, kind, step: photo ? "photo" : "signature" });
   };
 
-  /** Pas de code : la photo puis la signature valident le pointage. */
+  /** Pas de code : la signature (et la photo quand elle est demandée) valide le pointage. */
   const submit = async (signature: string) => {
-    if (!flow?.kind || !flow.photo) return;
+    if (!flow?.kind) return;
     setBusy(true);
     const { card, kind } = flow;
     try {
@@ -182,7 +188,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
         </div>
         <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Vous serez pris en photo pour vérification.
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />{board.photoMode === "toujours" ? "Photo et signature à chaque pointage." : board.photoMode === "hasard" ? "Signature à chaque pointage, photo de temps en temps." : "Signature à chaque pointage."}
         </p>
         <section aria-label="Pas encore arrivés" className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border bg-surface p-3">
           {notArrived.length ? (
@@ -259,7 +265,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
               <button type="button" onClick={() => setFlow(null)} aria-label="Fermer" className="grid h-11 w-11 place-items-center rounded-full hover:bg-surface-2"><X className="h-6 w-6" aria-hidden /></button>
             </div>
             {flow.step === "detail" && <Detail flow={flow} now={now} onMeal={(v) => setFlow({ ...flow, mealTaken: v })} onChoose={choose} />}
-            {flow.step === "photo" && <PhotoStep onDone={(img) => setFlow({ ...flow, photo: img, step: "signature" })} />}
+            {flow.step === "photo" && <PhotoStep required={board.photoMode === "toujours"} onDone={(img) => setFlow({ ...flow, photo: img, step: "signature" })} onSkip={() => setFlow({ ...flow, photo: null, step: "signature" })} />}
             {flow.step === "signature" && <SignatureStep name={flow.card.name} busy={busy} onDone={(img) => void submit(img)} />}
           </div>
         </div>
@@ -333,8 +339,8 @@ function pauseKioskCamera() { sharedCamera?.getTracks().forEach((t) => { t.enabl
 function closeKioskCamera() { sharedCamera?.getTracks().forEach((t) => t.stop()); sharedCamera = null; }
 if (typeof window !== "undefined") window.addEventListener("pagehide", closeKioskCamera);
 
-/** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). Obligatoire : sans caméra, pas de pointage. */
-function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
+/** Photo automatique : compte à rebours 3, 2, 1 puis prise de vue (caméra frontale, JPEG 320 px). En mode « à chaque pointage », sans caméra pas de pointage ; sinon on passe à la signature. */
+function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (jpegBase64: string) => void; onSkip: () => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -382,7 +388,8 @@ function PhotoStep({ onDone }: { onDone: (jpegBase64: string) => void }) {
         <video ref={video} muted playsInline className={`aspect-[4/3] w-full -scale-x-100 object-cover ${failed ? "hidden" : ""}`} aria-label="Aperçu de la caméra" />
         {failed && (
           <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">
-            <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />La photo est obligatoire pour pointer et la caméra ne répond pas.
+            <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />{required ? "La photo est obligatoire pour pointer et la caméra ne répond pas." : "La caméra ne répond pas."}
+              {!required && <button type="button" onClick={onSkip} className="mt-3 block w-full rounded-xl bg-white px-4 py-3 font-semibold text-[#1d1a1b] touch-manipulation">Continuer sans photo</button>}
               <button type="button" onClick={() => { closeKioskCamera(); setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
               <span className="mt-2 block text-xs text-white/60">Pour ne plus avoir à autoriser la caméra : sur iPad, Réglages › Safari › Caméra › Autoriser ; sur Android (Chrome), cadenas de la barre d&apos;adresse › Caméra › Autoriser. Toujours rien ? Prévenez votre responsable.</span></div>
           </div>

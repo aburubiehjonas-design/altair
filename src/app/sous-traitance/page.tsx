@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { LegalPage, Value } from "@/components/legal/legal-page";
+import { EDITOR, HOST } from "@/lib/site/legal";
+
+export const metadata: Metadata = { title: "Contrat de sous-traitance des données" };
+
+/** Contrat de sous-traitance (RGPD art. 28.3) accepté à l'inscription (v0.411, audit REG-002). */
+export default function SousTraitancePage() {
+  return (
+    <LegalPage title="Contrat de sous-traitance des données personnelles">
+      <section>
+        <h2>1. Parties et objet</h2>
+        <p>Le restaurant client (« responsable de traitement ») confie à {EDITOR.name}, éditeur d&apos;ALTAIR (« sous-traitant »), l&apos;hébergement et le traitement des données personnelles qu&apos;il enregistre dans ALTAIR. Ce contrat applique l&apos;article 28 du RGPD et fait partie des <a href="/cgu" className="text-accent hover:underline">conditions d&apos;utilisation</a>, acceptées à l&apos;inscription.</p>
+      </section>
+      <section>
+        <h2>2. Traitement</h2>
+        <ul>
+          <li><strong>Nature et finalité</strong> : hébergement, calcul et affichage pour la gestion du restaurant (hygiène, personnel, planning, pointage, achats, communication).</li>
+          <li><strong>Personnes concernées</strong> : salariés et candidats, clients, contacts des fournisseurs.</li>
+          <li><strong>Données</strong> : identité, coordonnées, données de contrat et de temps de travail, numéro de sécurité sociale et IBAN (chiffrés), signatures et photos de pointage si activées, avis clients.</li>
+          <li><strong>Durée</strong> : celle de l&apos;utilisation d&apos;ALTAIR, puis 30 jours.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>3. Engagements de l&apos;éditeur</h2>
+        <ul>
+          <li>Ne traiter les données que sur instruction du restaurant, donnée par son usage d&apos;ALTAIR ; prévenir s&apos;il pense qu&apos;une instruction est illégale.</li>
+          <li>Garder les données confidentielles ; seules les personnes qui en ont besoin y accèdent, tenues au secret.</li>
+          <li>Sécurité (article 32) : chiffrement des échanges et des données sensibles, isolement de chaque restaurant, journal des actions, sauvegardes, droits par rôle.</li>
+          <li>Sous-traitants ultérieurs autorisés : {HOST.name} (hébergement, France) et Google (envoi des e-mails). Tout ajout ou remplacement est annoncé dans ALTAIR 30 jours avant ; le restaurant peut s&apos;y opposer en fermant son compte.</li>
+          <li>Aider le restaurant à répondre aux demandes des personnes (accès, correction, suppression…) : la plupart se font directement dans ALTAIR.</li>
+          <li>Prévenir le restaurant d&apos;une violation de données dans les 48 heures après l&apos;avoir constatée, avec les informations utiles.</li>
+          <li>Aider le restaurant pour une analyse d&apos;impact ou une consultation de la CNIL, si besoin.</li>
+          <li>En fin de contrat : laisser le restaurant télécharger ses données, puis les supprimer dans les 30 jours (copies de sauvegarde comprises, au fil de leur rotation), sauf obligation légale.</li>
+          <li>Fournir les informations nécessaires pour démontrer le respect de ce contrat et permettre un audit raisonnable, prévenu 30 jours avant.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>4. Engagements du restaurant</h2>
+        <ul>
+          <li>Avoir une base légale pour les données qu&apos;il enregistre et informer ses salariés et clients (par exemple de la pointeuse).</li>
+          <li>N&apos;enregistrer que les données utiles et gérer les accès de son équipe.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>5. Contact</h2>
+        <p><Value v={EDITOR.email} what="e-mail de contact" /></p>
+      </section>
+    </LegalPage>
+  );
+}
