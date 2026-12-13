@@ -41,8 +41,10 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
 # 2 copies de l'application (test de charge 18 restaurants, 2026-12-13) : les anciennes valeurs d'installation (1 Go, 1 vCPU)
-# passent à 1,5 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
-grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 1536m && echo "Mémoire de l'application : 1,5 Go (2 copies)"
+# passent à 2 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
+grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go (2 copies)"
+# Panne du 13/12/2026 (ADR-283) : 1,5 Go laissait trop peu de marge hors du tas JavaScript (photos, rendu) ; passage à 2 Go.
+grep -q '^ALTAIR_APP_MEM=1536m$' .env && set_var ALTAIR_APP_MEM 2g && echo "Mémoire de l'application : 2 Go"
 grep -q '^ALTAIR_APP_CPUS=1.0$' .env && set_var ALTAIR_APP_CPUS 2.0 && echo "Processeur de l'application : 2 vCPU (2 copies)"
 
 # Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
@@ -123,13 +125,13 @@ fi
 ensure_cron() {
   command -v crontab >/dev/null || return 0
   local cur; cur=$(crontab -l 2>/dev/null || true)
-  local want=("0 3 * * * $PWD/backup.sh daily >> $PWD/backups/backup.log 2>&1" "30 4 * * 0 $PWD/restore-test.sh >> $PWD/backups/restore-test.log 2>&1")
+  local want=("0 3 * * * $PWD/backup.sh daily >> $PWD/backups/backup.log 2>&1" "30 4 * * 0 $PWD/restore-test.sh >> $PWD/backups/restore-test.log 2>&1" "* * * * * $PWD/watchdog.sh >/dev/null 2>&1")
   local changed=0 line
   for line in "${want[@]}"; do
     local script; script=$(awk '{print $6}' <<< "$line")
     if ! grep -qF "$script" <<< "$cur"; then cur=$(printf '%s\n%s' "$cur" "$line"); changed=1; fi
   done
-  [ "$changed" = 1 ] && printf '%s\n' "$cur" | sed '/^$/d' | crontab - && echo "Tâches planifiées d'ALTAIR à jour (sauvegarde, test de restauration)"
+  [ "$changed" = 1 ] && printf '%s\n' "$cur" | sed '/^$/d' | crontab - && echo "Tâches planifiées d'ALTAIR à jour (sauvegarde, test de restauration, relance automatique)"
   return 0
 }
 docker pull -q "$APP_IMAGE"; docker pull -q "$TOOLS_IMAGE"
