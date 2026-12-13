@@ -40,7 +40,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
   const logo = est ? await posterLogo(s.ctx, est.id) : null;
   const logoUrl = est && logo ? `/affichage/logo?e=${est.id}&v=${logo.data.length}` : null;
-  // v0.383 : la charte du restaurant habille les modèles (et toute nouvelle affiche).
+  // v0.405 : la charte du restaurant habille les modèles (et toute nouvelle affiche).
   const brand = est ? await getBrand(s.ctx, est.id) : null;
   const mine = [...upcoming.sort((a, b) => (a.eventDate! < b.eventDate! ? -1 : 1)), ...others];
   return (

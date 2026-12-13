@@ -101,7 +101,7 @@ export async function createPoster(ctx: AccessContext, input: { establishmentId:
   const brand = await getBrand(ctx, e.id, dbx);
   const footer = [brand.name, brand.contact].filter(Boolean).join(" · ");
   const start = initialPoster(t, { date, time, footer });
-  // v0.383 : charte du restaurant (couleurs, polices) posée d'office dès qu'elle est enregistrée.
+  // v0.405 : charte du restaurant (couleurs, polices) posée d'office dès qu'elle est enregistrée.
   if (brand.configured) start.style = withBrand(start.style, brand.kit);
   // v0.378 : logo du restaurant posé d'office s'il existe ; QR code du modèle (avis, allergènes) s'il a une adresse.
   if (await logoBytes(ctx, e.id, dbx)) start.style.logo = true;
@@ -256,7 +256,7 @@ export async function exportPosterPdf(ctx: AccessContext, id: string, o: PosterE
 
 /* ──────────────── QR code et logo (v0.378) ──────────────── */
 
-/** Logo de l'affiche : celui de la charte (v0.383 : la charte d'abord), sinon celui de la carte d'avis. */
+/** Logo de l'affiche : celui de la charte (v0.405 : la charte d'abord), sinon celui de la carte d'avis. */
 async function logoBytes(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<{ data: Buffer; mime: string } | null> {
   const S = schema.reputationSettings, B = schema.studioBrands;
   const [b] = await dbx.select({ data: B.logo, mime: B.logoMime }).from(B).where(and(eq(B.establishmentId, establishmentId), eq(B.organizationId, ctx.organizationId)));

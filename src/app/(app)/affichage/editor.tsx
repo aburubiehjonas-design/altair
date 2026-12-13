@@ -21,7 +21,7 @@ export type PosterEditorProps = {
   id: string; establishmentId: string; template: string; fields: PosterFields; style: PosterStyle; photoMediaId: string | null; format: PosterFormat; orientation: Orientation;
   customSize: CustomSize | null; prompt: string; eventDate: string | null; today: string;
   photos: Photo[]; canManage: boolean;
-  /** v0.383 : charte du restaurant (null : pas encore réglée). */
+  /** v0.405 : charte du restaurant (null : pas encore réglée). */
   brand: BrandKit | null;
   /** Fonds d'affiche proposés par ALTAIR à cet établissement (tous événements), et celui posé sur l'affiche. */
   backgrounds: BackgroundChoice[]; backgroundId: string | null;
@@ -326,10 +326,10 @@ export function PosterEditor(p: PosterEditorProps) {
   }
 
   const [uploading, setUploading] = useState(false);
-  /** Photo d'origine de la dernière photo retouchée (v0.383) : « Photo d'origine » la remet en un clic. */
+  /** Photo d'origine de la dernière photo retouchée (v0.405) : « Photo d'origine » la remet en un clic. */
   const [original, setOriginal] = useState<File | null>(null);
   /**
-   * v0.383 : photo retouchée automatiquement (lumière, couleurs, netteté, sans effet filtre) ; « Photo d'origine » renvoie
+   * v0.405 : photo retouchée automatiquement (lumière, couleurs, netteté, sans effet filtre) ; « Photo d'origine » renvoie
    * l'originale. Une photo d'origine est envoyée telle quelle (nette à l'impression), réduite à 4 000 px au-delà de 4,8 Mo.
    */
   async function upload(file: File, retouch = true) {

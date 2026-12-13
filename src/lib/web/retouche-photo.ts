@@ -1,5 +1,5 @@
 /**
- * Retouche naturelle dans le navigateur (v0.383) : la photo est retouchée avant l'envoi (`src/lib/images/retouche.ts`),
+ * Retouche naturelle dans le navigateur (v0.405) : la photo est retouchée avant l'envoi (`src/lib/images/retouche.ts`),
  * 3 000 px au plus, en JPEG de qualité. Une photo PNG transparente (logo) ou illisible est envoyée telle quelle.
  */
 import { retouche } from "@/lib/images/retouche";

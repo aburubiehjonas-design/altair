@@ -4,7 +4,7 @@ import { useState } from "react";
 import { retouchePhoto } from "@/lib/web/retouche-photo";
 import { uploadGooglePhotoAction } from "./actions";
 
-/** Envoi de plusieurs photos d'un coup : une à une (5 Mo au plus chacune), avec l'avancement ; retouche naturelle automatique (v0.383), décochable. */
+/** Envoi de plusieurs photos d'un coup : une à une (5 Mo au plus chacune), avec l'avancement ; retouche naturelle automatique (v0.405), décochable. */
 export function GooglePhotoUpload({ establishmentId }: { establishmentId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

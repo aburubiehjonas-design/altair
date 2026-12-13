@@ -10,7 +10,7 @@ import { FormatsBoard } from "./board";
 
 export const metadata: Metadata = { title: "Tous les formats" };
 
-/** Un visuel, tous les formats (v0.383) : story, carré, portrait, Facebook, Google, A4 et A6, d'un clic. */
+/** Un visuel, tous les formats (v0.405) : story, carré, portrait, Facebook, Google, A4 et A6, d'un clic. */
 export default async function PosterFormatsPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
   const { id } = await params;

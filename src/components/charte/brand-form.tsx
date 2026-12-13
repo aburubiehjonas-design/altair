@@ -1,6 +1,6 @@
 "use client";
 /**
- * Ma charte (v0.383) : logo, couleurs, polices et coordonnées, enregistrés une fois pour tout le marketing.
+ * Ma charte (v0.405) : logo, couleurs, polices et coordonnées, enregistrés une fois pour tout le marketing.
  * Le logo propose ses couleurs tout seul ; l'aperçu montre la même affiche en story, carré et A4.
  */
 import { startTransition, useActionState, useEffect, useMemo, useState } from "react";

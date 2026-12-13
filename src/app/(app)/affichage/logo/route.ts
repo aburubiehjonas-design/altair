@@ -2,7 +2,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { posterLogo } from "@/lib/services/posters";
 
-/** Logo du restaurant posé sur les affiches (v0.378) : celui de la charte (v0.383), sinon celui de la carte d'avis. `?e=` : l'établissement. */
+/** Logo du restaurant posé sur les affiches (v0.378) : celui de la charte (v0.405), sinon celui de la carte d'avis. `?e=` : l'établissement. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });

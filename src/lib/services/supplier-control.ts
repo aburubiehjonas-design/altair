@@ -187,7 +187,7 @@ async function latestScan(ctx: AccessContext, orderId: string, dbx: DB) {
   return s ?? null;
 }
 
-async function deliveryNoteControlUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
+export async function deliveryNoteControlUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
   const scan = await latestScan(ctx, o.id, dbx);
   if (!scan) return { scan: null, match: null, prefill: null };
   if (scan.status !== "lu" || !scan.extracted) return { scan, match: null, prefill: null };

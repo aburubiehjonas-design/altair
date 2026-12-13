@@ -1,6 +1,6 @@
 "use client";
 /**
- * Un visuel, tous les formats (v0.383) : la même affiche remise en page pour la story, le carré, le portrait,
+ * Un visuel, tous les formats (v0.405) : la même affiche remise en page pour la story, le carré, le portrait,
  * Facebook, Google et l'impression (A4, A6). Les textes se recalent seuls ; chaque image sort au pixel près.
  * « Vers Google » range l'image dans Mes photos Google (elle partira avec une actualité).
  */

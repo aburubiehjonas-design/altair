@@ -26,6 +26,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "purchases.view", label: "Voir les achats et fournisseurs" },
     { code: "purchases.manage", label: "Commander, réceptionner, gérer les fournisseurs" },
     { code: "purchases.cancel", label: "Annuler un achat" },
+    { code: "purchases.approve", label: "Valider les commandes au-delà du budget et régler les budgets par poste" },
     { code: "stock.view", label: "Voir les stocks" },
     { code: "stock.manage", label: "Inventaires et mouvements de stock" },
     { code: "recipes.view", label: "Voir les fiches techniques" },

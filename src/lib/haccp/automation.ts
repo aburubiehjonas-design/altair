@@ -95,6 +95,7 @@ export const CORRECTIVE_SOURCES = [
   { code: "releve_hors_plage", label: "Relevé de température hors plage" },
   { code: "rappel_produit", label: "Rappel de produit (RappelConso)" },
   { code: "nuisibles", label: "Nuisibles constatés" },
+  { code: "thermometre", label: "Thermomètre non fiable (eau glacée)" },
 ] as const;
 export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;

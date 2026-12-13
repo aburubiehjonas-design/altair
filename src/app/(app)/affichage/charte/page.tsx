@@ -10,7 +10,7 @@ import { saveBrandAction } from "../../studio/actions";
 
 export const metadata: Metadata = { title: "Ma charte" };
 
-/** Ma charte (v0.383) : logo, couleurs et polices du restaurant, appliqués aux affiches, formats réseaux, Google et carte. */
+/** Ma charte (v0.405) : logo, couleurs et polices du restaurant, appliqués aux affiches, formats réseaux, Google et carte. */
 export default async function CharteRestaurantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
   const sp = await searchParams;

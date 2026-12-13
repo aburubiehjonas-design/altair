@@ -21,7 +21,8 @@ import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
-import { OrderError, assertFranco, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrder, type OrderEmailResult } from "./orders";
+import { OrderError, assertFranco, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrRequestApproval, type OrderEmailResult } from "./orders";
+import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "./audit";
 
 export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
@@ -179,6 +180,8 @@ export const cartSchema = z.object({
     amount: z.string().trim().transform((v) => v.replace(",", ".")).refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide"),
   })).min(1, "Le panier est vide.").max(300, "300 lignes au maximum"),
   send: z.boolean().default(false),
+  /** Poste qui commande (v0.401) : cuisine, bar, salle ou entretien. */
+  costCenter: z.enum(COST_CENTERS, { message: "Choisissez le poste : cuisine, bar, salle ou entretien." }).optional(),
   email: z.boolean().default(true),
   /** Par fournisseur (v0.208) : date de livraison choisie au panier et commentaire du bon. */
   suppliers: z.record(z.string().uuid("Fournisseur invalide"), z.object({
@@ -188,7 +191,9 @@ export const cartSchema = z.object({
 });
 export type CartInput = z.input<typeof cartSchema>;
 
-export interface CartResult { orderId: string; supplierId: string; supplierName: string; number: string | null; expectedDate: string; totalHt: string; mail: OrderEmailResult | null }
+export interface CartResult { orderId: string; supplierId: string; supplierName: string; number: string | null; expectedDate: string; totalHt: string; mail: OrderEmailResult | null;
+  /** Dépasse le budget de la semaine du poste : en attente de validation, pas encore partie chez le fournisseur (v0.401). */
+  pendingApproval?: string }
 
 /**
  * Panier → un bon par fournisseur, au prix du catalogue (recalculé ici, jamais celui envoyé par le navigateur), livraison à la
@@ -227,7 +232,7 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
         throw new OrderError(`${s.name} ne peut pas livrer le ${frDay(opt.expectedDate)}${first ? ` : première livraison possible le ${frDay(first)}` : ""}.`);
       }
       const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
-      const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate }, t);
+      const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate, costCenter: data.costCenter ?? null }, t);
       await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
       // Franco : tout ou rien, aucune commande n'est créée si l'une de celles à envoyer est sous le minimum.
       if (data.send) { const [d] = await tx.select({ ht: schema.purchaseOrders.linesHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, o.id)); await assertFranco(t, sid, d!.ht); }
@@ -239,13 +244,15 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
   });
   const results: CartResult[] = [];
   for (const c of created) {
-    let number: string | null = null, mail: OrderEmailResult | null = null;
+    let number: string | null = null, mail: OrderEmailResult | null = null, pendingApproval: string | undefined;
     if (data.send) {
-      number = await sendOrder(ctx, c.id, dbx);
-      if (data.email) mail = await emailOrderToSupplier(ctx, c.id, orgName, dbx).catch((e) => { console.error("[panier] e-mail", e); return { emailed: false as const, reason: "adresse_invalide" as const }; });
+      // Budget du poste (v0.401) : les bons sont envoyés un par un, chacun compte dans l'engagé du suivant.
+      const r = await sendOrRequestApproval(ctx, c.id, dbx);
+      if (r.sent) number = r.number; else pendingApproval = r.reason;
+      if (r.sent && data.email) mail = await emailOrderToSupplier(ctx, c.id, orgName, dbx).catch((e) => { console.error("[panier] e-mail", e); return { emailed: false as const, reason: "adresse_invalide" as const }; });
     }
     const [o] = await dbx.select({ totalHt: schema.purchaseOrders.totalHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, c.id));
-    results.push({ orderId: c.id, supplierId: c.supplierId, supplierName: sups.get(c.supplierId)!.name, number, expectedDate: c.expectedDate, totalHt: o?.totalHt ?? "0", mail });
+    results.push({ orderId: c.id, supplierId: c.supplierId, supplierName: sups.get(c.supplierId)!.name, number, expectedDate: c.expectedDate, totalHt: o?.totalHt ?? "0", mail, ...(pendingApproval ? { pendingApproval } : {}) });
   }
   return results;
 }

@@ -4,12 +4,15 @@ import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { MAX_CARD_BYTES, MAX_CARD_PAGES, SEASONS, frMegabytes } from "@/lib/carte/rules";
-import { listMenuCards } from "@/lib/services/menu-cards";
+import { listMenuCards, menuLink } from "@/lib/services/menu-cards";
+import { getMenuGoogle } from "@/lib/services/menu-google";
+import { effectiveSchedule, scheduleLabel } from "@/lib/carte/schedule";
 import { canvaStatus, listCanvaDesigns } from "@/lib/services/canva";
 import { CanvaPanel } from "@/components/canva/canva-panel";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { CardUploadForm } from "./upload-form";
+import { TodayStrip } from "./today-strip";
 
 export const metadata: Metadata = { title: "Ma carte" };
 const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
@@ -22,6 +25,8 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const rows = await listMenuCards(s.ctx, scope.establishmentIds);
   const canva = est ? await canvaStatus(s.ctx, est.id) : null;
+  const estRows = est ? rows.filter((r) => r.establishmentId === est.id) : [];
+  const [link, google] = est && estRows.length ? await Promise.all([menuLink(s.ctx, est.id), getMenuGoogle(s.ctx, est.id)]) : [null, null];
   const canvaDrafts = (await listCanvaDesigns(s.ctx, scope.establishmentIds, "carte")).filter((d) => !d.menuCardId);
   const uploadHint = `PDF exporté depuis votre logiciel (Canva, Word, InDesign…), ${MAX_CARD_PAGES} pages et ${frMegabytes(MAX_CARD_BYTES)} au plus. Une carte scannée ou photographiée n'a pas de texte lisible : elle n'est pas encore prise en charge.`;
   const one = (k: string) => { const v = sp[k]; return typeof v === "string" ? v.slice(0, 300) : null; };
@@ -46,6 +51,7 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
           </div>
         </details>
       ))}
+      {est && link && google && <TodayStrip establishmentId={est.id} manage={manage} today={link.today} url={link.url} google={google} />}
       {est && canva && (
         <CanvaPanel status={canva} establishmentId={est.id} establishmentName={scope.establishments.length > 1 ? est.name : undefined} back="/ma-carte" kind="carte"
           manage={manage} notice={one("canva_relie")} error={one("canva_erreur")} />
@@ -73,11 +79,13 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
                   <img src={`/ma-carte/${r.id}/page/1`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]" />
                   <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                     {r.publicToken && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-success shadow-xs" data-card-online-badge><span className="size-1.5 rounded-full bg-success" />En ligne</span>}
+                    {link?.today?.id === r.id && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs" data-card-today-badge>Aujourd&apos;hui</span>}
                     {r.soldOut.length > 0 && <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs">{r.soldOut.length} épuisé{r.soldOut.length > 1 ? "s" : ""}</span>}
                   </div>
                 </div>
                 <div className="space-y-1 p-3">
                   <p className="flex items-center gap-1.5"><span className="min-w-0 flex-1 truncate text-sm font-semibold">{r.title}</span>{r.season && <Badge tone="info">{SEASONS[r.season]}</Badge>}</p>
+                  {(() => { const sc = effectiveSchedule(r); return sc ? <p className="truncate text-xs font-medium text-accent" data-card-dates-label>{scheduleLabel(sc).replace(" · chaque année", "")}</p> : null; })()}
                   <p className="truncate text-xs text-muted">
                     {r.editCount ? `${r.editCount} modif.` : "Telle que déposée"} · {frDate(r.updatedAt)}{scope.selection === "all" ? ` · ${r.establishmentName}` : ""}
                   </p>

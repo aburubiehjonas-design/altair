@@ -4,6 +4,9 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getSettings } from "@/lib/services/reputation";
 import { getReviewCard } from "@/lib/services/review-card";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { publicOrigin } from "@/lib/http/public-origin";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -20,9 +23,12 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const cfg = await getSettings(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "reviews.manage");
-  const rc = await getReviewCard(s.ctx, est.id);
+  const rc = await getReviewCard(s.ctx, est.id, undefined, publicOrigin(await headers()));
   const logoUrl = rc.logo ? `/reputation/lien/logo?establishmentId=${est.id}&v=${rc.logo}` : null;
-  const qr = cfg.reviewUrl ? await QRCode.toString(cfg.reviewUrl, { type: "svg", margin: 1 }) : null;
+  // QR « équilibré » (v0.396) : le même lien que la carte d'avis imprimée.
+  const qrUrl = rc.reviewUrl;
+  const balanced = !!qrUrl && qrUrl !== cfg.reviewUrl && qrUrl.includes("/avis/");
+  const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;
   return (
     <>
       <PageHeader eyebrow={`Marketing · Google · ${est.name}`} title="Lien et QR code d'avis" description="Le lien « laisser un avis » de votre fiche Google, repris automatiquement : ALTAIR en fait un QR code à imprimer pour la salle, l'addition ou le comptoir." />
@@ -49,7 +55,8 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
           {qr ? (
             <div className="space-y-3">
               <div className="mx-auto w-56 rounded-xl bg-white p-3" aria-label="QR code vers la page d'avis" role="img" dangerouslySetInnerHTML={{ __html: qr }} />
-              <p className="break-all text-center text-xs text-muted">{cfg.reviewUrl}</p>
+              <p className="break-all text-center text-xs text-muted">{qrUrl}</p>
+              {balanced && <p className="text-center text-xs text-muted" data-qr-balanced>Envoie vers la plateforme qui a le moins d&apos;avis. <Link href={`/reputation/partout?e=${est.id}`} className="text-accent underline">Mes notes partout</Link></p>}
               <p className="text-center text-sm">Votre avis compte ! Scannez pour nous laisser un mot.</p>
             </div>
           ) : <p className="text-sm text-muted">Renseignez le lien pour obtenir le QR code.</p>}

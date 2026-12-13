@@ -1,5 +1,5 @@
 /**
- * Retouche photo naturelle (v0.383), par règles simples, sans IA ni service payant : ce qu'un photographe ferait en
+ * Retouche photo naturelle (v0.405), par règles simples, sans IA ni service payant : ce qu'un photographe ferait en
  * trente secondes, sans « effet filtre ».
  * 1. Niveaux : les 0,5 % les plus sombres et les plus clairs servent de noir et de blanc (étirement plafonné à × 1,6).
  * 2. Balance des blancs « monde gris » : une dominante (jaune de cuisine, bleu de néon) est corrigée de 10 % au plus.

@@ -18,6 +18,8 @@ import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "./google-review-clea
 /** Fournisseur de la connexion Meta (Réseaux sociaux, social.ts). */
 const META_PROVIDER = "meta";
 import { requireEstablishment } from "./scope";
+import { hasHours, hoursHash, weekFromServices } from "@/lib/seo/consistency";
+import type { GoogleInsights } from "@/lib/google/insights";
 
 export class SeoError extends Error {}
 
@@ -90,13 +92,17 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     hours: openingHours(services), bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
   };
   const hash = napHash(input);
-  return { est, profile: profile ?? null, input, hash, listings, detected, reviewUrl: repS?.reviewUrl ?? null, recentReviews: reviews?.n ?? 0, repliedRecentReviews: reviews?.replied ?? 0, since };
+  // Horaires de référence (v0.398) : services de réservation, sinon horaires de la fiche Google relevés par la synchronisation.
+  const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
+  const servicesWeek = weekFromServices(input.hours);
+  const refWeek = hasHours(servicesWeek) ? servicesWeek : insights?.info?.week ?? null;
+  return { est, profile: profile ?? null, input, hash, refWeek, hoursHash: hoursHash(refWeek), insights, listings, detected, reviewUrl: repS?.reviewUrl ?? null, recentReviews: reviews?.n ?? 0, repliedRecentReviews: reviews?.replied ?? 0, since };
 }
 
 export async function getSeo(ctx: AccessContext, establishmentId: string, today: string, origin: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const d = await collect(ctx, establishmentId, today, origin, dbx);
-  const listings = d.listings.map((l) => ({ ...l, stale: l.status === "en_ligne" && l.napHash !== d.hash }));
+  const listings = d.listings.map((l) => ({ ...l, stale: l.status === "en_ligne" && (l.napHash !== d.hash || l.mismatches.length > 0) }));
   const directories = DIRECTORY_CATALOG.map((def) => {
     const row = listings.find((l) => l.directory === def.code);
     const det = d.detected[def.code] ?? null;
@@ -114,7 +120,7 @@ export async function getSeo(ctx: AccessContext, establishmentId: string, today:
     warnings: ["Contrôle de complétude de la fiche : ce n'est pas une position dans Google (Search Console et Google Business Profile ne sont pas reliés)."],
   });
   return {
-    establishment: d.est, profile: d.profile, input: d.input, napHash: d.hash, listings, directories, checks, score,
+    establishment: d.est, profile: d.profile, input: d.input, napHash: d.hash, refWeek: d.refWeek, hoursHash: d.hoursHash, insights: d.insights, listings, directories, checks, score,
     jsonLd: restaurantJsonLd(d.input), plain: plainProfile(d.input),
     suggestions: { keywords: suggestKeywords(d.input.city, d.input.cuisines).filter((k) => !d.input.keywords.includes(k)), description: d.input.description ? null : draftDescription(d.input) },
   };
@@ -126,7 +132,7 @@ export async function markListing(ctx: AccessContext, input: { establishmentId: 
   const v = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), directory: z.string().refine(isDirectory, "Annuaire inconnu"), status: z.enum(["en_ligne", "absent", "non_concerne"], { message: "État invalide" }), url: url.optional().nullable() }).parse(input);
   const d = await collect(ctx, v.establishmentId, today, origin, dbx);
   const sl = schema.seoListings;
-  const values = { status: v.status, url: v.url ? v.url : null, napHash: v.status === "en_ligne" ? d.hash : null, checkedBy: ctx.userId, checkedAt: new Date() };
+  const values = { status: v.status, url: v.url ? v.url : null, napHash: v.status === "en_ligne" ? d.hash : null, hoursHash: v.status === "en_ligne" ? d.hoursHash : null, mismatches: [] as string[], checkedBy: ctx.userId, checkedAt: new Date() };
   const [row] = await dbx.insert(sl).values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, directory: v.directory, ...values })
     .onConflictDoUpdate({ target: [sl.establishmentId, sl.directory], set: values }).returning();
   await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "seo.listing.check", entityType: "seo_listing", entityId: row!.id, after: { directory: v.directory, status: v.status } });

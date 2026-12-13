@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SEASONS } from "@/lib/carte/rules";
-import { MenuCardError, getMenuCard, menuCardFontStacks, menuCardPublicUrl, siblingCards } from "@/lib/services/menu-cards";
+import { MenuCardError, getMenuCard, menuCardFontStacks, menuCardPublicUrl, siblingCards, todayCardUnchecked } from "@/lib/services/menu-cards";
 import { qrPath } from "@/lib/reputation/review-card";
 import { getBrand } from "@/lib/services/studio";
 import { brandSwatches } from "@/lib/charte/rules";
@@ -24,9 +24,9 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const c = await getMenuCard(s.ctx, id).catch((e) => { if (e instanceof MenuCardError) notFound(); throw e; });
   const manage = hasPermission(s.ctx, "marketing.manage");
-  const [versions, fontStacks] = await Promise.all([siblingCards(s.ctx, c.sourceId), menuCardFontStacks(s.ctx, c).catch(() => ({}))]);
+  const [versions, fontStacks, today] = await Promise.all([siblingCards(s.ctx, c.sourceId), menuCardFontStacks(s.ctx, c).catch(() => ({})), todayCardUnchecked(s.ctx.organizationId, c.establishmentId)]);
   const publicUrl = c.publicToken ? menuCardPublicUrl(c.publicToken) : null;
-  // v0.383 : couleurs de Ma charte en pastilles dans l'éditeur (si la charte est réglée).
+  // v0.405 : couleurs de Ma charte en pastilles dans l'éditeur (si la charte est réglée).
   const brand = await getBrand(s.ctx, c.establishmentId);
   const brandColors = brand.configured ? brandSwatches(brand) : undefined;
   const [canva, linked] = manage ? await Promise.all([canvaStatus(s.ctx, c.establishmentId), canvaDesignFor(s.ctx, { menuCardId: c.id })]) : [null, null];
@@ -63,7 +63,8 @@ export default async function MenuCardPage({ params }: { params: Promise<{ id: s
         </nav>
       )}
       <CardEditor id={c.id} title={c.title} season={c.season ?? ""} edits={c.edits} layout={c.layout} items={c.items} pages={c.pages.map(({ n, w, h, rotate }) => ({ n, w, h, rotate }))} canManage={manage} fontStacks={fontStacks} brandColors={brandColors}
-        publicUrl={publicUrl} qr={publicUrl ? qrPath(publicUrl) : null} soldOut={c.soldOut} />
+        publicUrl={publicUrl} qr={publicUrl ? qrPath(publicUrl) : null} soldOut={c.soldOut}
+        schedule={c.schedule} isToday={today?.id === c.id} priceHistory={c.priceHistory} />
     </>
   );
 }

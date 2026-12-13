@@ -33,14 +33,14 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
   try {
     const r = await printKitchenLabel(s.ctx, {
       establishmentId: str(f, "establishmentId"), kind: str(f, "kind") as "production", recipeId: str(f, "recipeId"), itemId: str(f, "itemId"),
-      productLabel: str(f, "productLabel"), day: str(f, "day"), days: str(f, "days"), originalDlc: str(f, "originalDlc"), supplierLot: str(f, "supplierLot"),
+      productLabel: str(f, "productLabel"), day: str(f, "day"), days: str(f, "days"), originalDlc: str(f, "originalDlc"), originalDateKind: str(f, "originalDateKind"), supplierLot: str(f, "supplierLot"),
       quantity: str(f, "quantity"), service: str(f, "service"), format: str(f, "format"), copies: str(f, "copies"), remember: f.get("remember") === "on",
       preparedBy: str(f, "preparedBy"),
     });
     revalidatePath("/haccp", "layout");
     const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });
     return {
-      status: "success", message: `Lot ${r.lotNumber} · DLC ${frDay(r.dlc)}${r.capped ? " (DLC d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}`,
+      status: "success", message: `Lot ${r.lotNumber} · ${r.kind === "decongelation" ? "à consommer jusqu'au" : "DLC"} ${frDay(r.dlc)}${r.capped ? " (date d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}`,
       link: `/haccp/etiquettes/pdf?ids=${r.id}`, linkLabel: r.id, pdf: `/haccp/etiquettes/pdf?ids=${r.id}`,
       direct: `${publicOrigin(await headers())}/api/haccp/etiquettes/brother/${token}/etiquette.pdf`, format: r.format, lot: r.lotNumber, dlc: r.dlc,
     };

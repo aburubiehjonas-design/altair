@@ -1,5 +1,5 @@
 /**
- * Charte graphique du restaurant (v0.383) : logo, couleurs et polices enregistrés une fois, appliqués partout
+ * Charte graphique du restaurant (v0.405) : logo, couleurs et polices enregistrés une fois, appliqués partout
  * (affiches, formats réseaux et Google, carte). Fonctions pures, sans base de données.
  */
 import { CUSTOM_FONTS } from "@/lib/affichage/fonts";

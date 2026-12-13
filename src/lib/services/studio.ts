@@ -42,7 +42,7 @@ export const brandSchema = z.object({
   primary: z.string().trim().toLowerCase().refine(isHexColor, "Couleur principale invalide"),
   text: z.string().trim().toLowerCase().refine(isHexColor, "Couleur du texte invalide"),
   font: z.string().refine(isFont, "Police invalide"),
-  /** v0.383 : polices des affiches (textes, titre) ; absentes = déduites de `font`. */
+  /** v0.405 : polices des affiches (textes, titre) ; absentes = déduites de `font`. */
   posterFont: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isPosterFont(v), "Police invalide"),
   posterFontTitre: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || isPosterFont(v), "Police du titre invalide"),
 });
