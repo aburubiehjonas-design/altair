@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.386)** : RH › Masse salariale, prévu / réel / bulletins, % des ventes, par poste, comparé à l'an dernier, coefficient de charges réglable depuis RH.
 **13/12/2026 (v0.384)** : HACCP, visite blanche : niveau estimé façon Alim'confiance calculé sur 30 jours d'enregistrements, points à reprendre avec un bouton vers la bonne page.
 **13/12/2026 (v0.383)** : HACCP, page Allergènes pour l'équipe (tablette comprise), plats non renseignés signalés, rubrique allergènes dans le dossier PDF.
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.

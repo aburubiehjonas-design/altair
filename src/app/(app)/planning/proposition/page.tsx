@@ -56,8 +56,8 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
         </CardTitle>
         <p className="mb-3 text-sm" data-auto-productivity>
           Productivité visée : {p.productivity.value === null ? <span className="text-warning">inconnue</span> : <strong>{formatEUR(Money.of(p.productivity.value))} HT par heure planifiée</strong>}
-          {p.productivity.source === "parametre" && <span className="text-muted"> (paramètre « productivité minimale » de la <Link className="text-accent hover:underline" href="/finance/masse-salariale">masse salariale</Link>)</span>}
-          {p.productivity.source === "habituelle" && <span className="text-muted"> (votre productivité des 8 dernières semaines ; fixez un objectif dans la <Link className="text-accent hover:underline" href="/finance/masse-salariale">masse salariale</Link>)</span>}
+          {p.productivity.source === "parametre" && <span className="text-muted"> (paramètre « productivité minimale » de la <Link className="text-accent hover:underline" href="/rh/masse-salariale">masse salariale</Link>)</span>}
+          {p.productivity.source === "habituelle" && <span className="text-muted"> (votre productivité des 8 dernières semaines ; fixez un objectif dans la <Link className="text-accent hover:underline" href="/rh/masse-salariale">masse salariale</Link>)</span>}
         </p>
         {p.warnings.map((w) => <div key={w} className="mb-2"><Alert tone="warning" title={w} /></div>)}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Planning proposé (défilement horizontal)">

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.386.0",
+    date: "2026-12-13",
+    title: "RH : la masse salariale",
+    highlights: [
+      { text: "Nouvel onglet RH › Masse salariale : coût de l'équipe prévu et réel, charges comprises, en % des ventes.", href: "/rh/masse-salariale" },
+      { text: "Comparé à l'an dernier, en vert ou en rouge.", href: "/rh/masse-salariale?p=mois-precedent" },
+      { text: "Détail par poste, par équipe et par semaine." },
+      { text: "Le bulletin du mois s'affiche à côté de l'estimation, avec l'écart." },
+      { text: "Charges patronales et primes se règlent depuis RH (à valider par votre expert-comptable)." },
+    ],
+  },
+  {
     version: "0.385.0",
     date: "2026-12-13",
     title: "HACCP : les rappels de produits sont de retour",

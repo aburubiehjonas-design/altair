@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH › Masse salariale : prévu, réel, paie déclarée (bulletins) et écart, % des ventes, par poste / équipe / semaine, comparaison N-1, coefficient de charges et primes depuis RH (v0.386). Reste : import du journal de paie en un dépôt (lot B), masse salariale sur 12 mois glissants.
 - [x] HACCP lot B, visite blanche : niveau estimé sur les 4 niveaux Alim'confiance, écarts classés (urgent, important, à reprendre, conseil) avec quoi faire, pourquoi et bouton vers la page (v0.384). Reste : partager la visite blanche dans le lien contrôleur si le porteur le souhaite.
 - [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
