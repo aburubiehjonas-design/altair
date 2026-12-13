@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Allergènes" };
 const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 /**
- * Allergènes pour l'équipe (v0.388) : un client demande « il y a du gluten ? », le serveur ou le cuisinier
+ * Allergènes pour l'équipe (v0.383) : un client demande « il y a du gluten ? », le serveur ou le cuisinier
  * touche l'allergène sur la tablette et lit la réponse plat par plat. Données des fiches techniques, jamais saisies ici.
  */
 export default async function HaccpAllergensPage() {

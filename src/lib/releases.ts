@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.388.0",
+    version: "0.383.0",
     date: "2026-12-13",
     title: "HACCP : les allergènes de chaque plat pour toute l'équipe",
     highlights: [

@@ -1,5 +1,5 @@
 /**
- * Allergènes côté HACCP (v0.388) : ce que l'équipe en salle ou en cuisine répond à un client, plat par plat,
+ * Allergènes côté HACCP (v0.383) : ce que l'équipe en salle ou en cuisine répond à un client, plat par plat,
  * d'après la matrice calculée depuis les fiches techniques (src/lib/services/allergen-matrix.ts).
  * Règle de sécurité : un plat dont la fiche est incomplète n'est jamais annoncé « Convient ».
  */

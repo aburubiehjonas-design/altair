@@ -73,7 +73,7 @@ describe("matrice des allergènes", () => {
     expect((await allergenMatrix(B.ctx)).dishes).toHaveLength(0);
     void estB;
   });
-  it("HACCP (v0.388) : l'équipe voit les allergènes sans accès aux fiches techniques", async () => {
+  it("HACCP (v0.383) : l'équipe voit les allergènes sans accès aux fiches techniques", async () => {
     const staff = { ...A.ctx, role: "staff" as const };
     await expect(allergenMatrix(staff)).rejects.toBeInstanceOf(PermissionDeniedError);
     const { dishes } = await haccpAllergens(staff);

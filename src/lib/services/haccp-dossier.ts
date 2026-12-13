@@ -67,7 +67,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   const pests = await dbx.select({ v: PV, provider: schema.pestControlContracts.providerName, cert: schema.pestControlContracts.certibiocideNumber }).from(PV)
     .leftJoin(schema.pestControlContracts, eq(schema.pestControlContracts.id, PV.contractId))
     .where(and(eq(PV.organizationId, ctx.organizationId), eq(PV.establishmentId, establishmentId), between(PV.visitOn, period.from, period.to))).orderBy(ascOrder(PV.visitOn)).limit(limit);
-  // Allergènes de la carte (v0.388) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
+  // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
   const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
   const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
@@ -159,7 +159,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
 }
 
 /**
- * Rubrique « Allergènes de la carte » du dossier (v0.388) : l'information du consommateur exigée par le règlement
+ * Rubrique « Allergènes de la carte » du dossier (v0.383) : l'information du consommateur exigée par le règlement
  * UE 1169/2011 (et le décret 2015-447), datée, avec les plats dont la fiche est incomplète signalés en premier.
  */
 export function allergenDossierBlocks(dishes: readonly MatrixDish[], updatedAt: Date | null, now: Date): Block[] {

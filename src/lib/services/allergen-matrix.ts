@@ -40,7 +40,7 @@ export async function allergenDishesUnchecked(organizationId: string, dbx: DB = 
     if (!g || seen.has(rid)) return { contains: [], traces: [], undeclared: new Set([g ? `${g.recipe.name} (composition en boucle)` : "Sous-recette introuvable"]) };
     const next = new Set(seen).add(rid);
     const undeclared = new Set<string>();
-    // Fiche sans aucun ingrédient (v0.388) : rien ne prouve que le plat est sans allergène, il reste « à vérifier ».
+    // Fiche sans aucun ingrédient (v0.383) : rien ne prouve que le plat est sans allergène, il reste « à vérifier ».
     if (!g.lines.length) undeclared.add(`${g.recipe.name} (fiche technique sans ingrédient)`);
     const parts = g.lines.map((l) => {
       if (l.itemId) {
@@ -119,7 +119,7 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
 export const ALL_ALLERGENS: readonly AllergenCode[] = ALLERGEN_CODES;
 
 /**
- * Allergènes vus depuis le HACCP (v0.388) : même calcul que la matrice des fiches techniques, ouvert à l'équipe HACCP
+ * Allergènes vus depuis le HACCP (v0.383) : même calcul que la matrice des fiches techniques, ouvert à l'équipe HACCP
  * (tablette de l'établissement comprise) pour répondre à un client. Lecture seule, carte de la société.
  */
 export async function haccpAllergens(ctx: AccessContext, dbx: DB = defaultDb) {

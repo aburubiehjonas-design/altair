@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.388.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
+## [0.383.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
 
 ### Ajouté (Jonas, 13/12/2026, lot E des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP »)
 - Page `/haccp/allergenes` (droit `haccp.view`, donc ouverte au salarié et à la tablette HACCP sans accès aux fiches techniques) : 14 grandes touches « Le client ne mange pas », recherche de plat, bouton « Nouveau client » ; chaque plat affiche Convient / Traces possibles / Ne pas servir / Ne pas garantir avec la phrase à dire. Liens depuis l'accueil HACCP, l'accueil tablette et « Registres et réglages ».
