@@ -1,13 +1,15 @@
 /**
  * Navigation HACCP (UX-005) : cinq entrées de terrain dans les onglets, le reste regroupé dans « Registres et réglages »
  * (/haccp/registres). Une seule source pour les onglets et la page de regroupement.
- * Retirés à la demande du porteur (v0.249) : Actions correctives, Rappels produits, Qualité des plats (pages et données gardées, sans lien).
+ * Retirés à la demande du porteur (v0.249) : Actions correctives, Qualité des plats (pages et données gardées, sans lien).
+ * Rappels produits réaffichés à sa demande (v0.384) : onglet de terrain, l'équipe doit le voir.
  */
 export const HACCP_FIELD_TABS = [
   { href: "/haccp", label: "Aujourd'hui", exact: true },
   { href: "/haccp/releves", label: "Relevés", record: true },
   { href: "/haccp/receptions", label: "Réceptions" },
   { href: "/haccp/nettoyage", label: "Nettoyage" },
+  { href: "/haccp/rappels", label: "Rappels produits" },
 ] as const;
 
 export const HACCP_REGISTER_GROUPS = [

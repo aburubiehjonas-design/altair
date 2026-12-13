@@ -9,7 +9,7 @@
 import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { RAPPELCONSO_API, STRENGTH_LABEL, keywords, matchRecall, parseRecall, type ParsedRecall, type RawRecall, type RecallMatch, type RecallProduct } from "@/lib/haccp/recalls";
+import { RAPPELCONSO_API, STRENGTH_LABEL, keywords, strengthOfTitle, matchRecall, parseRecall, type ParsedRecall, type RawRecall, type RecallMatch, type RecallProduct } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openCorrectiveActionTx } from "./haccp-corrective";
 import { dispatchNotification, membersWith } from "./notification-center";
@@ -182,3 +182,24 @@ export async function checkRecallsNow(ctx: AccessContext, establishmentId: strin
 
 /** Mots d'un produit, exposés pour l'aide à la recherche (tests). */
 export const productKeywords = (name: string) => [...keywords(name)];
+
+
+export { strengthOfTitle };
+
+export type OpenRecallAlert = { actionId: string; label: string; brand: string | null; publishedAt: Date; strength: RecallMatch["strength"] };
+
+/**
+ * Rappels non traités d'un établissement (v0.384), pour le bandeau rouge de l'accueil HACCP et de la tablette :
+ * l'équipe voit tout de suite qu'un produit acheté est rappelé, sans attendre la notification d'un responsable.
+ */
+export async function openRecallAlerts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<OpenRecallAlert[]> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx.select({ actionId: CA.id, title: CA.title, label: RC.label, brand: RC.brand, publishedAt: RC.publishedAt })
+    .from(CA).innerJoin(RC, eq(RC.id, CA.sourceId))
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId), eq(CA.source, "rappel_produit"), isNull(CA.closedAt)))
+    .orderBy(desc(CA.detectedAt)).limit(20);
+  const rank = { certain: 0, probable: 1, a_verifier: 2 } as const;
+  return rows.map((r) => ({ actionId: r.actionId, label: r.label, brand: r.brand, publishedAt: r.publishedAt, strength: strengthOfTitle(r.title) }))
+    .sort((a, b) => rank[a.strength] - rank[b.strength]);
+}

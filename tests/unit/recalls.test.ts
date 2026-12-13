@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keywords, matchRecall, normalizeGtin, normalizeLot, parseRecall, type RecallProduct } from "@/lib/haccp/recalls";
+import { keywords, matchRecall, normalizeGtin, normalizeLot, parseRecall, strengthOfTitle, type RecallProduct } from "@/lib/haccp/recalls";
 
 const raw = {
   id: 24226, numero_fiche: "2026-12-0001", numero_version: 1, date_publication: "2026-12-01T15:51:28+00:00",
@@ -58,5 +58,22 @@ describe("RappelConso : croisement avec les produits", () => {
   it("rien en commun : aucune alerte", () => {
     expect(matchRecall(r, [{ kind: "etiquette", id: "3", name: "Pizza montagnarde", brand: "Autre marque" }])).toBeNull();
     expect(matchRecall(r, [{ kind: "produit", id: "4", name: "Beurre", barcode: "3017620422003" }])).toBeNull();
+  });
+});
+
+describe("RappelConso : force relue dans le titre de l'action (bandeau v0.384)", () => {
+  it("distingue concerné, probablement concerné et à vérifier", () => {
+    expect(strengthOfTitle("Rappel produit (concerné) : Comté")).toBe("certain");
+    expect(strengthOfTitle("Rappel produit (probablement concerné) : Comté")).toBe("probable");
+    expect(strengthOfTitle("Rappel produit (à vérifier) : Yaourt")).toBe("a_verifier");
+  });
+});
+
+describe("RappelConso : « tous les lots » (fiche réelle du 12/12/2026)", () => {
+  it("n'en fait pas un numéro de lot : même code-barres = concerné", () => {
+    const r = parseRecall({ ...raw, id: 24389, identification_produits: ["4335619209497$tous les lots$non concerné$$", "4335619209480$Tous lots$non concerné$$"] })!;
+    expect(r.lots).toEqual([]);
+    const m = matchRecall(r, [{ kind: "produit", id: "p1", name: "Tortilla", barcode: "4335619209497" }]);
+    expect(m?.strength).toBe("certain");
   });
 });

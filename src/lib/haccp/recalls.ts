@@ -46,6 +46,9 @@ export function normalizeLot(v: string | null | undefined): string | null {
   return t.length >= 3 ? t : null;
 }
 
+/** Mention « tous les lots », « tous lots », « l'ensemble des lots » : pas un numéro de lot. */
+const ALL_LOTS = /^\s*(tous\s+(les\s+)?lots?|toutes?|tous|l['’]?\s*ensemble\s+des\s+lots|ensemble\s+des\s+lots|lots?\s+concern[ée]s?\s*:?\s*tous)\s*$/i;
+
 /** Transforme une fiche brute ; renvoie null si elle est inutilisable (sans identifiant, date ou libellé) ou hors alimentation. */
 export function parseRecall(r: RawRecall): ParsedRecall | null {
   if (typeof r.id !== "number" || !Number.isInteger(r.id)) return null;
@@ -62,7 +65,8 @@ export function parseRecall(r: RawRecall): ParsedRecall | null {
     const g = normalizeGtin(gtin);
     if (g) gtins.add(g);
     // Un même champ peut porter plusieurs lots séparés par des espaces, virgules ou points-virgules.
-    for (const part of (lot ?? "").split(/[;,]| et /i)) { const l = normalizeLot(part); if (l) lots.add(l); }
+    // « tous les lots » (fréquent depuis fin 2026) n'est pas un numéro : tout le produit est rappelé, le code-barres suffit (v0.384).
+    for (const part of (lot ?? "").split(/[;,]| et /i)) { if (ALL_LOTS.test(part)) continue; const l = normalizeLot(part); if (l) lots.add(l); }
   }
   const endsOn = clean(r.date_de_fin_de_la_procedure_de_rappel, 30);
   return {
@@ -133,3 +137,11 @@ export function matchRecall(recall: Pick<ParsedRecall, "gtins" | "lots" | "brand
 }
 
 export const STRENGTH_LABEL: Record<RecallMatch["strength"], string> = { certain: "Concerné", probable: "Probablement concerné", a_verifier: "À vérifier" };
+
+/** Force du rapprochement, relue dans le titre de l'action corrective (« Rappel produit (à vérifier) : … »). */
+export function strengthOfTitle(title: string): RecallMatch["strength"] {
+  const t = title.toLowerCase();
+  if (t.includes(`(${STRENGTH_LABEL.a_verifier.toLowerCase()})`)) return "a_verifier";
+  if (t.includes(`(${STRENGTH_LABEL.probable.toLowerCase()})`)) return "probable";
+  return "certain";
+}
