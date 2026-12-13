@@ -3,6 +3,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listNotifications, markNotificationsRead } from "@/lib/services/feedback";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { clearNotificationsAction } from "./actions";
 import { frDateTime } from "../idees/ui";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -15,6 +17,9 @@ export default async function NotificationsPage() {
   return (
     <>
       <PageHeader eyebrow="Mon espace" title="Notifications" description="Tout ce qu'ALTAIR vous signale : planning, absences, alertes, réservations, avis, idées. Réglez les canaux dans « Mes préférences »." />
+      {list.length > 0 && (
+        <ActionForm action={clearNotificationsAction} submit="Tout supprimer" pending="Suppression…" confirm="Supprimer toutes vos notifications ?" className="mb-4 flex justify-end" buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-medium text-danger hover:border-danger disabled:opacity-50" />
+      )}
       {!list.length ? <EmptyState title="Aucune notification">Vous serez prévenu ici dès qu'un module a quelque chose à vous signaler.</EmptyState> : (
         <ul className="space-y-3">{list.map((n) => {
           const inner = (

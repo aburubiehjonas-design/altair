@@ -416,6 +416,16 @@ export async function markNotificationsRead(ctx: AccessContext, dbx: DB = defaul
   await dbx.update(N).set({ readAt: new Date() }).where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
 }
 
+/** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */
+export async function clearNotifications(ctx: AccessContext, dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  return dbx.transaction(async (tx) => {
+    const gone = await tx.delete(N).where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId))).returning({ id: N.id });
+    if (gone.length) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "notification.clear_all", entityType: "notification", entityId: ctx.userId, after: { count: gone.length } });
+    return gone.length;
+  });
+}
+
 
 
 /* ──────────────── Feuille de route ──────────────── */
