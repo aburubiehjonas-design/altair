@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.419.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
+
+### Corrigé (Jonas, 13/12/2026 : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer et même changer les icônes »)
+- Cause : le crayon vers `/achats/mercuriales/categories` (v0.356) était dans la rangée de pastilles, affichée seulement avec au moins deux catégories parmi les lignes filtrées (un fournisseur choisi, une recherche ou des produits sans famille la faisaient disparaître), et réservé à `stock.manage` alors que l'écran Catégories accepte aussi `purchases.manage`. Aucun lot récent n'a modifié la page (dernière modification v0.367).
+- Le bouton devient « Catégories » (crayon + texte), toujours affiché pour qui a `stock.manage` ou `purchases.manage`. Test `tests/unit/mercuriales-categories-bouton.test.ts`.
+
+### Ajouté (Jonas, 13/12/2026 : « ajoute vins et champagne dans les catégories, consommables aussi »)
+- `CATEGORY_PRESETS` / `missingCategoryPresets` (`src/lib/purchasing/family-settings.ts`) : catégories proposées en un clic dans l'écran Catégories (celles déjà présentes, même écrites autrement, ne sont pas reproposées). « Vins et champagne » → icône bouteille de champagne ; « Consommables » → rouleau de papier (n'emprunte plus l'image Hygiène et entretien). Aucune migration : une catégorie vide = une ligne `purchase_families` (v0.366).
+
 ## [0.418.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit v0.410)

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.419.0",
+    date: "2026-12-13",
+    title: "Achats : le bouton Catégories revient dans Mercuriales",
+    highlights: [
+      { text: "Mercuriales : un bouton « Catégories » en tête des pastilles, toujours visible, même avec une seule catégorie ou un fournisseur choisi : ajouter, déplacer, renommer, supprimer, changer l'icône ou l'image.", href: "/achats/mercuriales/categories" },
+      { text: "Nouvelles catégories proposées en un clic : « Vins et champagne » et « Consommables », chacune avec son icône.", href: "/achats/mercuriales/categories" },
+    ],
+  },
+  {
     version: "0.418.0",
     date: "2026-12-13",
     title: "RH : planning plus sûr, contrats et registre complétés",
