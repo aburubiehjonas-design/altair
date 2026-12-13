@@ -347,7 +347,7 @@ await step("stocks : brouillon d'inventaire compté puis supprimé", async () =>
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}/);
   await p.fill('[aria-label="Quantité Tomates E2E"]', "2,5");
   await p.getByText(/1 \/ \d+ produits comptés/).waitFor();
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/enregistré/i).first().waitFor();
   await shot(p, "11-inventaire");
   await p.click("button:has-text('Supprimer ce brouillon')");
@@ -1226,7 +1226,7 @@ await step("téléphone : installation, barre d'onglets, inventaire avec boutons
   await p.getByRole("button", { name: "Retirer 1 — Quantité Tomates E2E" }).click();
   assert.equal(await p.inputValue('[aria-label="Quantité Tomates E2E"]'), "1");
   await shot(p, "17-inventaire-telephone");
-  await p.click("button:has-text('Enregistrer le brouillon')");
+  await p.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await p.getByText(/Brouillon enregistré : 1 article/).waitFor();
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
@@ -1382,7 +1382,7 @@ await step("tablette : module Achats (accueil, catalogue et panier, historique, 
   await shot(p, "18h-import-inventaire");
   await p.getByRole("button", { name: /Créer l.inventaire en brouillon/ }).click();
   await p.waitForURL(/\/stocks\/inventaires\/[0-9a-f-]{36}\?import=1/);
-  await p.getByText("Inventaire importé en brouillon.").waitFor();
+  await p.getByText("Inventaire importé : vérifiez puis validez.").waitFor();
   await p.click("button:has-text('Supprimer ce brouillon')");
   await p.waitForURL(/\/stocks\/inventaires$/);
   await ctx.close();
