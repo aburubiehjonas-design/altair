@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.413.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
+## [0.417.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit v0.410)
 - RH-001 Planning : contrôles légaux en alertes (jamais bloquants) dans `checkEmployeeWeek` (`src/lib/team/planning.ts`) : mineurs 16-17 ans (8 h/jour, 35 h/semaine, 12 h de repos, 2 jours consécutifs, pause 30 min dès 4 h 30, nuit 22 h-6 h interdite sauf 22 h-23 h 30 avec dérogation HCR, C. trav. L3162-1, L3164-1/2, L3163-2, R3163-2) et moins de 16 ans (7 h, 14 h de repos, nuit 20 h-6 h) ; adulte : pause 20 min dès 6 h (L3121-16) ; 1er mai payé double (L3133-6) ; travailleur de nuit HCR art. 12 ; 46 h en moyenne sur 12 semaines (HCR avenant 19 art. 4) à partir des 11 semaines précédentes (`getWeek`). Sources vérifiées le 13/12/2026 (service-public F2216, A18232, code.travail.gouv.fr). Test `tests/unit/planning-legal.test.ts` (dont la reproduction de l'audit : né en 2010, 18 h-23 h).

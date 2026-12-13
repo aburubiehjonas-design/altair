@@ -173,13 +173,13 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (13/12/2026, v0.413 « RH : corrections de l'audit 360° »)
+## Terminé (13/12/2026, v0.417 « RH : corrections de l'audit 360° »)
 - [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».
 - [ ] Faire relire par l'avocat les points de `docs/rh-points-avocat.md` (un contrat de chaque type).
 
 ## Terminé (13/12/2026, v0.403 « RH : Fin de mois pour la comptable »)
 - [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
-- [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.413, RH-007).
+- [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.417, RH-007).
 - [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
