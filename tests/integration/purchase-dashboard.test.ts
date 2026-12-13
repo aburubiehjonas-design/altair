@@ -66,10 +66,13 @@ describe("Tableau de bord des achats", () => {
     expect(d.previousWeek.value).toBe("150.00");
     expect(d.month.value).toBe("228.50");
     expect(d.monthLastYear.value).toBe("100.00");
+    expect(d.weekLastYear.value).toBe("0.00"); // 08 au 14/12/2025 : ALTAIR recevait déjà, rien reçu
+    expect(d.year.value).toBe("228.50");
+    expect([d.yearLastYear.value, d.yearLastYear.status]).toEqual([null, "missing"]); // 1er janvier 2025 non couvert
     expect([d.pending.ht.toFixed(), d.pending.count]).toEqual(["60.00", 1]);
-    expect(d.bySupplier.map((r) => [r.label, r.ht.toFixed()])).toEqual([["Boucherie Test", "150.00"], ["Primeur Test", "78.50"]]);
+    expect(d.bySupplier.map((r) => [r.label, r.ht.toFixed(), r.previous?.toFixed(), r.change?.toFixed(1) ?? null])).toEqual([["Boucherie Test", "150.00", "0.00", null], ["Primeur Test", "78.50", "100.00", "-21.5"]]);
     expect(d.byFamily.map((r) => [r.label, r.ht.toFixed()])).toEqual([["Viandes", "180.00"], ["Légumes", "36.00"]]);
-    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity.toString()])).toEqual([["Paleron", "180.00", "12"], ["Tomate ronde", "36.00", "18"]]);
+    expect(d.top.map((t) => [t.name, t.ht.toFixed(), t.quantity.toString(), t.change?.toFixed(1) ?? null])).toEqual([["Paleron", "180.00", "12", null], ["Tomate ronde", "36.00", "18", "-64.0"]]);
     expect(d.months.at(-1)!.ht!.toFixed()).toBe("228.50");
     expect(d.months[0]!.ht!.toFixed()).toBe("0.00"); // janvier 2026 : ALTAIR recevait déjà, rien reçu
   });
@@ -83,6 +86,7 @@ describe("Tableau de bord des achats", () => {
     expect(d.firstReception).toBe("2026-12-09");
     expect([d.previousWeek.value, d.previousWeek.status]).toEqual([null, "missing"]);
     expect(d.monthLastYear.value).toBeNull();
+    expect(d.bySupplier.every((r) => r.previous === null)).toBe(true);
     expect(d.week.warnings[0]).toMatch(/Période incomplète/);
     expect(d.months[0]!.ht).toBeNull();
     const co = await createCompany(A.ctx, { legalName: "Vide SAS" });

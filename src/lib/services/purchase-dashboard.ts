@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure, type Period } from "@/lib/finance";
 import {
-  byFamily, bySupplier, dashboardPeriods, periodCovered, topProducts, totalIn, type DashboardPeriods, type ReceivedFee, type ReceivedLine,
+  byFamily, bySupplier, dashboardPeriods, periodCovered, topProducts, totalIn, withPrevious, type DashboardPeriods, type ReceivedFee, type ReceivedLine,
 } from "@/lib/purchasing/dashboard";
 import { requireEstablishment } from "./scope";
 
@@ -67,16 +67,21 @@ function build(periods: DashboardPeriods, lines: ReceivedLine[], fees: ReceivedF
   const formula = "Σ HT des lignes reçues (quantité livrée × prix livré) + frais de livraison HT des bons réceptionnés sur la période";
   // Une comparaison n'a de sens que sur une période entièrement couverte : sinon « Donnée manquante » (jamais un faux 0).
   const previous = (f: Figure) => (periodCovered(f.period, firstReception) ? f : { ...f, value: null, status: "missing" as const, reliability: "none" as const });
+  // Comparaison du mois par fournisseur, famille et produit : seulement si le même mois N-1 est entièrement couvert.
+  const n1 = periodCovered(periods.monthLastYear, firstReception);
   return {
     periods, firstReception, isDemo,
     week: fig("purchases_week", "Achats de la semaine", periods.week, formula),
     previousWeek: previous(fig("purchases_previous_week", "Mêmes jours la semaine d'avant", periods.previousWeek, formula)),
+    weekLastYear: previous(fig("purchases_week_n1", "Mêmes jours 52 semaines avant", periods.weekLastYear, formula)),
     month: fig("purchases_month", "Achats du mois", periods.month, formula),
     monthLastYear: previous(fig("purchases_month_n1", "Mêmes jours du même mois N-1", periods.monthLastYear, formula)),
+    year: fig("purchases_year", "Achats depuis le 1er janvier", periods.year, formula),
+    yearLastYear: previous(fig("purchases_year_n1", "Même période N-1", periods.yearLastYear, formula)),
     pending: { ht: pendingHt, count: pendingCount },
-    bySupplier: bySupplier(lines, fees, periods.month),
-    byFamily: byFamily(lines, periods.month),
-    top: topProducts(lines, periods.month, 10),
+    bySupplier: withPrevious(bySupplier(lines, fees, periods.month), (r) => r.key, n1 ? new Map(bySupplier(lines, fees, periods.monthLastYear).map((r) => [r.key, r.ht])) : null),
+    byFamily: withPrevious(byFamily(lines, periods.month), (r) => r.key, n1 ? new Map(byFamily(lines, periods.monthLastYear).map((r) => [r.key, r.ht])) : null),
+    top: withPrevious(topProducts(lines, periods.month, 10), (r) => r.itemId, n1 ? new Map(topProducts(lines, periods.monthLastYear, Number.MAX_SAFE_INTEGER).map((r) => [r.itemId, r.ht])) : null),
     months: periods.months.map((p) => ({ period: p, ht: firstReception && firstReception <= p.to ? totalIn(lines, fees, p) : null })),
   };
 }

@@ -56,9 +56,10 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         </div>
       )}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-purchase-kpis>
-        <FigureCard emphasis figure={d.week} previous={d.previousWeek} previousLabel="Semaine d'avant" lowerIsBetter />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-purchase-kpis>
+        <FigureCard emphasis figure={d.week} previous={d.previousWeek} previousLabel="Semaine d'avant" previous2={d.weekLastYear} previous2Label="N-1" lowerIsBetter />
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />
+        <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
         <Link href="/achats/receptions" className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-pending-orders>
           <span className="flex items-center gap-2 text-[13px] font-medium text-muted"><Truck className="h-4 w-4" aria-hidden />En commande, pas encore reçu</span>
           <span className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{formatEUR(d.pending.ht)}</span>
@@ -104,6 +105,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
                 <span className="min-w-0 flex-1">
                   <Link href={`/stocks/produits/${t.itemId}`} className="block font-medium hover:text-accent">{t.name}</Link>
                   <span className="block text-xs text-muted">{qty(t.quantity)} {t.unit} · {t.supplierNames.join(", ")}</span>
+                  <Change previous={t.previous} change={t.change} />
                 </span>
                 <span className="shrink-0 text-right"><span className="num block font-semibold">{formatEUR(t.ht)}</span><span className="num block text-xs text-muted">{pct(monthShare(t.ht, d.month))}</span></span>
               </li>
@@ -111,7 +113,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
           </ol>
           <div className="hidden overflow-x-auto sm:block">
             <table className={tableClass} data-top-products>
-              <thead><tr><th>#</th><th>Produit</th><th>Fournisseur</th><th className="text-right">Quantité reçue</th><th className="text-right">HT</th><th className="text-right">Part du mois</th></tr></thead>
+              <thead><tr><th>#</th><th>Produit</th><th>Fournisseur</th><th className="text-right">Quantité reçue</th><th className="text-right">HT</th><th className="text-right">Part du mois</th><th className="text-right">N-1</th></tr></thead>
               <tbody>
                 {d.top.map((t, i) => (
                   <tr key={t.itemId}>
@@ -121,6 +123,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
                     <td className="num text-right">{qty(t.quantity)} {t.unit}</td>
                     <td className="num text-right">{formatEUR(t.ht)}</td>
                     <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
+                    <td className="text-right"><Change previous={t.previous} change={t.change} compact /></td>
                   </tr>
                 ))}
               </tbody>
@@ -150,9 +153,23 @@ function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Break
             {hrefFor ? <Link href={hrefFor(r)} className="min-w-0 truncate font-medium hover:text-accent">{r.label}</Link> : <span className="min-w-0 truncate font-medium">{r.label}</span>}
             <span className="num shrink-0">{formatEUR(r.ht)} <span className="text-xs text-muted">· {pct(r.share)}</span></span>
           </div>
+          <Change previous={r.previous} change={r.change} />
           <div className="mt-1 h-2 rounded-full bg-surface-2"><div className="h-2 rounded-full bg-accent" style={{ width: `${width(r.ht, max)}%` }} /></div>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** « N-1 : 812,00 € · +12,4 % » : une hausse d'achat en rouge, une baisse en vert ; sans N-1 couvert, « Donnée manquante ». */
+function Change({ previous, change, compact = false }: { previous?: Money | null; change?: { isZero: () => boolean; isPositive: () => boolean; toFixed: (n: number) => string } | null; compact?: boolean }) {
+  if (previous === undefined) return null;
+  const tone = !change || change.isZero() ? "text-muted" : change.isPositive() ? "text-danger" : "text-success";
+  const pctText = change ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",")} %` : null;
+  if (compact) return <span className="num whitespace-nowrap text-xs" data-n1>{previous === null ? <span className="text-muted">Donnée manquante</span> : <>{formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}</>}</span>;
+  return (
+    <span className="num mt-0.5 block text-[11px] text-muted" data-n1>
+      N-1 : {previous === null ? "Donnée manquante" : formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}
+    </span>
   );
 }

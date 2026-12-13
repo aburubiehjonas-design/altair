@@ -14,9 +14,14 @@ export interface DashboardPeriods {
   /** Du lundi de la semaine en cours à aujourd'hui, et les mêmes jours de la semaine d'avant. */
   week: Period;
   previousWeek: Period;
+  /** Mêmes jours de la semaine, 52 semaines avant (N-1). */
+  weekLastYear: Period;
   /** Du 1er du mois à aujourd'hui, et les mêmes jours du même mois un an avant (N-1). */
   month: Period;
   monthLastYear: Period;
+  /** Du 1er janvier à aujourd'hui, et la même période un an avant. */
+  year: Period;
+  yearLastYear: Period;
   /** Douze mois civils, du plus ancien au mois en cours (le dernier s'arrête à aujourd'hui). */
   months: Period[];
   /** Première date utile (pour une seule requête). */
@@ -35,9 +40,12 @@ export function dashboardPeriods(today: string): DashboardPeriods {
     const to = k === 0 ? today : addDays(addMonthsClamped(from, 1), -1);
     months.push({ from, to });
   }
+  const weekLastYear = { from: addDays(monday, -364), to: addDays(today, -364) };
+  const yearLastYear = { from: `${Number(today.slice(0, 4)) - 1}-01-01`, to: addMonthsClamped(today, -12) };
+  const from = [monthLastYear.from, months[0]!.from, weekLastYear.from, yearLastYear.from].sort()[0]!;
   return {
-    today, week: { from: monday, to: today }, previousWeek: { from: addDays(monday, -7), to: addDays(today, -7) },
-    month: { from: monthStart, to: today }, monthLastYear, months, from: monthLastYear.from < months[0]!.from ? monthLastYear.from : months[0]!.from,
+    today, week: { from: monday, to: today }, previousWeek: { from: addDays(monday, -7), to: addDays(today, -7) }, weekLastYear,
+    month: { from: monthStart, to: today }, monthLastYear, year: { from: `${today.slice(0, 4)}-01-01`, to: today }, yearLastYear, months, from,
   };
 }
 
@@ -48,8 +56,8 @@ export const inPeriod = (date: string, p: Period) => date >= p.from && date <= p
 
 export const NO_FAMILY = "Sans famille";
 
-export interface Breakdown { key: string; label: string; ht: Money; share: D | null }
-export interface TopProduct { itemId: string; name: string; unit: string; quantity: D; ht: Money; supplierNames: string[] }
+export interface Breakdown { key: string; label: string; ht: Money; share: D | null; previous?: Money | null; change?: D | null }
+export interface TopProduct { itemId: string; name: string; unit: string; quantity: D; ht: Money; supplierNames: string[]; previous?: Money | null; change?: D | null }
 
 /** Total HT (marchandises + frais de livraison) reçu sur la période. */
 export function totalIn(lines: readonly ReceivedLine[], fees: readonly ReceivedFee[], p: Period): Money {
@@ -111,3 +119,21 @@ export function topProducts(lines: readonly ReceivedLine[], p: Period, limit = 1
 
 /** Une période n'est comparable que si ALTAIR recevait déjà des commandes à son premier jour (sinon le total serait incomplet). */
 export const periodCovered = (p: Period, firstReception: string | null) => !!firstReception && firstReception <= p.from;
+
+/** Évolution en % (1 décimale) ; null si la référence est nulle ou absente (jamais de pourcentage inventé). */
+export function changePct(current: Money, previous: Money | null | undefined): D | null {
+  if (!previous || previous.isZero()) return null;
+  return current.amount.minus(previous.amount).div(previous.amount.abs()).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP);
+}
+
+/**
+ * Ajoute à chaque ligne son montant de la période de comparaison (N-1) et l'évolution. `previous` null = période non
+ * couverte : comparaison « Donnée manquante ». Une ligne absente de N-1 sur une période couverte vaut 0 (rien acheté).
+ */
+export function withPrevious<T extends { ht: Money; previous?: Money | null; change?: D | null }>(rows: T[], keyOf: (r: T) => string, previous: Map<string, Money> | null): T[] {
+  return rows.map((r) => {
+    if (!previous) return { ...r, previous: null, change: null };
+    const p = previous.get(keyOf(r)) ?? Money.zero();
+    return { ...r, previous: p, change: changePct(r.ht, p) };
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_FAMILY, byFamily, bySupplier, dashboardPeriods, periodCovered, sharePct, topProducts, totalIn, type ReceivedFee, type ReceivedLine } from "@/lib/purchasing/dashboard";
+import { NO_FAMILY, byFamily, changePct, withPrevious, bySupplier, dashboardPeriods, periodCovered, sharePct, topProducts, totalIn, type ReceivedFee, type ReceivedLine } from "@/lib/purchasing/dashboard";
 import { Money } from "@/lib/finance";
 
 const L = (date: string, sup: string, item: string, family: string | null, lineHt: string, quantity = "1"): ReceivedLine =>
@@ -16,7 +16,10 @@ describe("Périodes du tableau de bord des achats", () => {
     expect(p.months[0]).toEqual({ from: "2026-01-01", to: "2026-01-31" });
     expect(p.months[1]).toEqual({ from: "2026-02-01", to: "2026-02-28" });
     expect(p.months[11]).toEqual({ from: "2026-12-01", to: "2026-12-13" });
-    expect(p.from).toBe("2025-12-01");
+    expect(p.weekLastYear).toEqual({ from: "2025-12-08", to: "2025-12-14" }); // mêmes jours de la semaine, 52 semaines avant
+    expect(p.year).toEqual({ from: "2026-01-01", to: "2026-12-13" });
+    expect(p.yearLastYear).toEqual({ from: "2025-01-01", to: "2025-12-13" });
+    expect(p.from).toBe("2025-01-01");
   });
   it("un lundi : la semaine se réduit au jour même ; 29 février ramené au 28 en N-1", () => {
     expect(dashboardPeriods("2026-12-07").week).toEqual({ from: "2026-12-07", to: "2026-12-07" });
@@ -56,6 +59,14 @@ describe("Agrégation des réceptions (décimal exact)", () => {
   it("top produits : quantités et fournisseurs cumulés, limité", () => {
     const t = topProducts(lines, month, 2);
     expect(t.map((x) => [x.name, x.ht.toFixed(), x.quantity.toString(), x.supplierNames])).toEqual([["Bœuf", "120.00", "6", ["B"]], ["Tomate", "15.30", "6.6", ["A", "B"]]]);
+  });
+  it("évolution N-1 par ligne : 0 si rien acheté en N-1 couvert, manquante si N-1 non couvert", () => {
+    expect(changePct(Money.of("78.50"), Money.of("100"))!.toFixed(1)).toBe("-21.5");
+    expect(changePct(Money.of("5"), Money.zero())).toBeNull();
+    const rows = bySupplier(lines, fees, month);
+    const prev = withPrevious(rows, (r) => r.key, new Map([["a", Money.of("20")]]));
+    expect(prev.map((r) => [r.key, r.previous?.toFixed(), r.change?.toFixed(1) ?? null])).toEqual([["b", "0.00", null], ["a", "20.00", "26.5"]]);
+    expect(withPrevious(rows, (r) => r.key, null).every((r) => r.previous === null && r.change === null)).toBe(true);
   });
   it("part nulle si le total est nul", () => {
     expect(sharePct(Money.of("5"), Money.zero())).toBeNull();
