@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.386.0] — 13/12/2026 — HACCP : plan de maîtrise sanitaire rédigé par ALTAIR
+
+### Ajouté (Jonas, 13/12/2026 : lot C des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « pense à l'équipe qui UTILISE HACCP »)
+- `src/lib/haccp/pms.ts` (`buildPms`, fonction pure) : plan en 8 sections (présentation, personnel, locaux et équipements, nettoyage, nuisibles, eau et déchets, approvisionnement, plan HACCP, traçabilité et durées de vie, enregistrements). Chaque section est « Renseigné », « À valider » (texte type à adopter par le responsable) ou « Donnée manquante » (avec le lien vers la page où la régler). Une obligation n'est citée qu'avec son texte (règlement (CE) 852/2004 et 178/2002 art. 18, arrêté du 21/12/2009, décret 2011-731) ; le reste est « À valider ». Consignes « Pour l'équipe » dans chaque section.
+- `services/haccp-pms.ts` : données lues dans les réglages existants (équipements, sondes, plan de nettoyage, listes de contrôle, méthodes de refroidissement, durées de conservation, fournisseurs, contrats nuisibles et laboratoire) et compteurs des 30 derniers jours ; réglages du plan (responsable, activité, eau, déchets) ; validation avec empreinte SHA-256 du plan : « À revalider » dès qu'un réglage repris change ; PDF avec cadre de signature. Aucune donnée salarié.
+- Page `/haccp/pms` (Registres et réglages › Suivi et dossier) et `/haccp/pms/pdf` ; accès contrôleur : bouton « Télécharger le plan de maîtrise sanitaire » (`/controle/pms`, POST, consultation tracée `kind: pms`).
+- Migration `0201_plan_maitrise_sanitaire` : table `haccp_pms_profiles` (RLS). Numéro de version et de migration provisoires, renumérotés à la fusion.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

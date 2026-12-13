@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.386.0",
+    date: "2026-12-13",
+    title: "HACCP : votre plan de maîtrise sanitaire écrit pour vous",
+    highlights: [
+      { text: "ALTAIR rédige le plan de maîtrise sanitaire de votre restaurant, le premier classeur demandé lors d'un contrôle d'hygiène, à partir de vos équipements, de votre plan de nettoyage, de vos durées de conservation, de vos fournisseurs et de vos relevés.", href: "/haccp/pms" },
+      { text: "Chaque partie dit clairement si elle est complète, à relire (« À valider ») ou s'il manque une information, avec le bouton pour la compléter." },
+      { text: "Vous validez le plan en un clic ; s'il change ensuite (nouveau frigo, nouvelle durée), il vous demande de le revalider. Il se télécharge en PDF et le contrôleur peut le télécharger depuis son accès." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",
