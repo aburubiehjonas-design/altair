@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.385.0",
+    date: "2026-12-13",
+    title: "HACCP : les rappels de produits sont de retour",
+    highlights: [
+      { text: "L'onglet « Rappels produits » revient dans le menu HACCP. Chaque matin, ALTAIR compare les rappels officiels (RappelConso) à ce que vous avez acheté.", href: "/haccp/rappels" },
+      { text: "Si un produit vous concerne, un bandeau rouge « ne pas servir » s'affiche en haut de l'accueil HACCP et de la tablette, pour toute l'équipe, jusqu'à ce que ce soit traité." },
+      { text: "Sur le rappel, un toucher suffit : « Pas chez nous », « Trouvé : rendu au fournisseur », « Trouvé : jeté » ou « Déjà consommé ». Tout est gardé pour le contrôle." },
+    ],
+    fixes: ["Les rappels marqués « tous les lots » sont maintenant reconnus comme concernant tout le produit."],
+  },
+  {
     version: "0.384.0",
     date: "2026-12-13",
     title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",

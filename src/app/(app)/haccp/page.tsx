@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, ShieldCheck, Snowflake, TabletSmartphone, Tag, Wheat, Wrench } from "lucide-react";
+import { BellRing, CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, ShieldCheck, Snowflake, TabletSmartphone, Tag, Wheat, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -17,6 +17,8 @@ import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
 import { TabletHome } from "./tablet-home";
+import { RecallBanner } from "./recall-banner";
+import { openRecallAlerts } from "@/lib/services/product-recalls";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -32,11 +34,11 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
-  const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid, recalls]] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
     Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
     cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
-    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null] as const,
+    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 }), openRecallAlerts(s.ctx, cur.establishmentId)]) : [null, null, [], null, []] as const,
   ]);
   const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
@@ -51,6 +53,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
         actions={<EstablishmentPicker action="/haccp" establishments={scope.establishments} selected={scope.selection} />} />
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
+          <RecallBanner alerts={recalls} query={q} />
           <DayBanner counter={dayCounter!} establishment={cur.name} />
           <ModuleTiles grid={grid!} query={q} />
           <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
@@ -60,6 +63,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Remise en T°, contrôle à cœur", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
+              { href: `/haccp/rappels${q}`, title: "Rappels produits", hint: recalls.length ? `${recalls.length} à traiter` : "Veille RappelConso chaque matin", icon: BellRing, alert: recalls.length > 0 },
               { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Réponse au client, plat par plat", icon: Wheat, alert: false },
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
               { href: `/haccp/historique${q}`, title: "Historique", hint: "Recherche et export Excel", icon: History, alert: false },
