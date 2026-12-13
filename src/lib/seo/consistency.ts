@@ -1,0 +1,106 @@
+/**
+ * Visible partout (v0.383) : cohérence nom, adresse, téléphone, site et horaires (« NAP ») entre la fiche de référence
+ * d'ALTAIR et chaque site où le restaurant apparaît. Règles pures, sans réseau.
+ *
+ * - Google : comparé tout seul (API Business Profile, fiche relue en direct).
+ * - Autres sites : aucune API ouverte aux restaurants (Apple Business Connect réservée aux partenaires, Bing Places sans API
+ *   de gestion, TheFork et Tripadvisor sans API propriétaire ; vérifié le 13/12/2026). La personne ouvre la fiche avec le lien
+ *   et touche « Identique » ou coche ce qui diffère ; ALTAIR ne lit pas ces sites (pas d'aspiration).
+ */
+import { createHash } from "node:crypto";
+import { DAYS, type Day, type WeekHours, emptyWeek } from "@/lib/google/fiche-edit";
+
+export const NAP_FIELDS = ["name", "address", "phone", "website", "hours"] as const;
+export type NapField = (typeof NAP_FIELDS)[number];
+export const NAP_LABELS: Record<NapField, string> = { name: "Nom", address: "Adresse", phone: "Téléphone", website: "Site", hours: "Horaires" };
+export const isNapField = (v: string): v is NapField => (NAP_FIELDS as readonly string[]).includes(v);
+
+export interface NapRecord { name: string | null; address: string | null; phone: string | null; website: string | null; hours: WeekHours | null }
+
+const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr-FR");
+
+export function normName(s: string | null | undefined): string {
+  return plain(s ?? "").replace(/[’'`]/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const ABBR: Record<string, string> = {
+  bd: "boulevard", bld: "boulevard", blvd: "boulevard", av: "avenue", ave: "avenue", r: "rue", pl: "place", fg: "faubourg", fbg: "faubourg",
+  st: "saint", ste: "sainte", qu: "quai", imp: "impasse", all: "allee", che: "chemin", chem: "chemin", rte: "route", sq: "square", crs: "cours", pass: "passage",
+};
+/** Adresse comparable : sans accents ni ponctuation, abréviations développées (« bd » → boulevard), sans « France ». */
+export function normAddress(s: string | null | undefined): string {
+  return plain(s ?? "").replace(/[’'`]/g, " ").replace(/[^a-z0-9]+/g, " ").trim().split(" ")
+    .filter((w) => w && w !== "france").map((w) => ABBR[w] ?? w).join(" ");
+}
+
+/** Téléphone comparable : chiffres seuls, +33 / 0033 ramenés à 0. */
+export function normPhone(s: string | null | undefined): string {
+  let d = (s ?? "").replace(/\D/g, "");
+  if (d.startsWith("0033")) d = `0${d.slice(4)}`;
+  else if (d.startsWith("33") && d.length === 11) d = `0${d.slice(2)}`;
+  return d;
+}
+
+/** Site comparable : sans http(s), www, barre finale ni paramètres de suivi. */
+export function normWebsite(s: string | null | undefined): string {
+  const v = (s ?? "").trim().toLocaleLowerCase("fr-FR");
+  if (!v) return "";
+  return v.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+}
+
+/** Semaine comparable (plages triées) ; null = horaires inconnus. */
+export function normHours(h: WeekHours | null): string {
+  if (!h) return "";
+  return DAYS.map((d) => `${d}:${[...h[d]].sort((a, b) => a.open.localeCompare(b.open)).map((s) => `${s.open}-${s.close}`).join(",")}`).join("|");
+}
+export const hasHours = (h: WeekHours | null) => !!h && DAYS.some((d) => h[d].length > 0);
+
+/** Empreinte des horaires gardée avec chaque vérification. */
+export const hoursHash = (h: WeekHours | null) => createHash("sha256").update(normHours(h)).digest("hex").slice(0, 32);
+
+/** Horaires des services de réservation (jour 1 = lundi) → semaine Google. */
+export function weekFromServices(hours: readonly { day: number; opens: string; closes: string }[]): WeekHours {
+  const w = emptyWeek();
+  for (const x of hours) { const d = DAYS[x.day - 1]; if (d) w[d].push({ open: x.opens, close: x.closes }); }
+  for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
+  return w;
+}
+
+/** Jours où les horaires diffèrent. */
+export function hoursDiff(a: WeekHours, b: WeekHours): Day[] {
+  const one = (h: WeekHours, d: Day) => [...h[d]].sort((x, y) => x.open.localeCompare(y.open)).map((s) => `${s.open}-${s.close}`).join(",");
+  return DAYS.filter((d) => one(a, d) !== one(b, d));
+}
+
+export type FieldState = "identique" | "different" | "absent_site" | "absent_reference";
+export interface FieldCompare { field: NapField; state: FieldState; reference: string | null; site: string | null; days?: Day[] }
+
+const FMT_DAY: Record<Day, string> = { MONDAY: "lun.", TUESDAY: "mar.", WEDNESDAY: "mer.", THURSDAY: "jeu.", FRIDAY: "ven.", SATURDAY: "sam.", SUNDAY: "dim." };
+/** Horaires en une ligne courte (« lun. 12:00-14:30, 19:00-22:30 · mar. fermé »). */
+export function hoursLine(h: WeekHours | null): string | null {
+  if (!hasHours(h)) return null;
+  return DAYS.map((d) => `${FMT_DAY[d]} ${h![d].length ? h![d].map((s) => `${s.open}-${s.close}`).join(", ") : "fermé"}`).join(" · ");
+}
+
+/** Comparaison champ par champ de la fiche de référence avec la fiche lue sur un site (Google). */
+export function compareNap(ref: NapRecord, site: NapRecord): FieldCompare[] {
+  const cmp = (field: NapField, r: string | null, s: string | null, norm: (v: string | null) => string): FieldCompare => {
+    const nr = norm(r), ns = norm(s);
+    const state: FieldState = !nr && !ns ? "identique" : !ns ? "absent_site" : !nr ? "absent_reference" : nr === ns ? "identique" : "different";
+    return { field, state, reference: r, site: s };
+  };
+  const out = [
+    cmp("name", ref.name, site.name, normName),
+    // Google rend « 12 rue X, 75001 Paris » : on compare l'adresse entière normalisée.
+    cmp("address", ref.address, site.address, normAddress),
+    cmp("phone", ref.phone, site.phone, normPhone),
+    cmp("website", ref.website, site.website, normWebsite),
+  ];
+  const rh = hasHours(ref.hours), sh = hasHours(site.hours);
+  const days = rh && sh ? hoursDiff(ref.hours!, site.hours!) : [];
+  out.push({ field: "hours", state: !rh && !sh ? "identique" : !sh ? "absent_site" : !rh ? "absent_reference" : days.length ? "different" : "identique",
+    reference: hoursLine(ref.hours), site: hoursLine(site.hours), ...(days.length ? { days } : {}) });
+  return out;
+}
+
+export const DAY_SHORT = FMT_DAY;

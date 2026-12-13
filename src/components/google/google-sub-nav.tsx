@@ -11,7 +11,8 @@ export function GoogleSubNav() {
       { href: "/reputation/lien", label: "Lien et QR code" },
       { href: "/reputation/actualites", label: "Actualités Google" },
       { href: "/reputation/photos", label: "Mes photos" },
-      { href: "/referencement", label: "Référencement" },
+      { href: "/referencement", label: "Référencement", exact: true },
+      { href: "/referencement/partout", label: "Partout" },
       { href: "/reputation/google", label: "Connexion Google" },
     ]} />
   );
