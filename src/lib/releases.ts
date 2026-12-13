@@ -17,13 +17,114 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.419.0",
+    version: "0.426.0",
     date: "2026-12-13",
     title: "HACCP : photos en rafale, on voit et on retire avant d'enregistrer",
     highlights: [
       { text: "Traçabilité en rafale : chaque photo prise s'affiche aussitôt en vignette. Touchez la croix pour retirer une photo ratée, puis « Enregistrer » crée une étiquette par photo.", href: "/haccp/tracabilite?mode=rafale" },
       { text: "Rien n'est enregistré avant d'appuyer sur « Enregistrer » : quitter la page avec des photos en attente demande confirmation." },
       { text: "Nettoyage : la croix pour retirer la photo d'une tâche est plus facile à toucher." },
+    ],
+  },
+  {
+    version: "0.425.0",
+    date: "2026-12-13",
+    title: "Achats : cocher plusieurs références fournisseurs et agir en une fois",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : bouton « Sélectionner », puis cochez les lignes (ou « Tout cocher », sur la page ou sur toutes les pages).", href: "/achats/mercuriales?vue=references" },
+      { text: "Une barre en bas : masquer ou réafficher dans Commandes, changer de catégorie, changer de type (boissons, alimentaire, ménager, autre) ou supprimer, avec confirmation. Les commandes et factures passées restent intactes." },
+    ],
+  },
+  {
+    version: "0.424.0",
+    date: "2026-12-13",
+    title: "Adresses proposées dans les fiches société et établissement",
+    highlights: [
+      { text: "Fiche établissement : tapez le début de l'adresse, touchez la bonne, le code postal et la ville se remplissent seuls.", href: "/administration" },
+      { text: "Fiche société : le siège social se choisit de la même façon, en une ligne complète." },
+      { text: "Même recherche dans Mentions employeur. La saisie à la main reste possible." },
+    ],
+  },
+  {
+    version: "0.423.0",
+    date: "2026-12-13",
+    title: "Plus simple : notifications, direction, bulles « ? »",
+    highlights: [
+      { text: "Notifications : une ligne par sujet, le détail dans une bulle « ? ». Modèles : une ligne par notification, « Modifier » pour ouvrir.", href: "/notifications/preferences" },
+      { text: "Notifications : « Tout supprimer » vide la liste en un clic.", href: "/notifications" },
+      { text: "Membres : « Lui transférer la direction » donne le compte à un autre membre en un clic ; vous restez administrateur.", href: "/administration" },
+      { text: "Planning et paie : une bulle « ? » explique chaque règle (48 h, repos de 11 h, pause, heures sup.) en une phrase, avec sa source officielle.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.422.0",
+    date: "2026-12-13",
+    title: "Planning : valider un shift en un clic",
+    highlights: [
+      { text: "Grille de la semaine : dans la petite fenêtre d'un shift, un bouton vert « Valider le shift » à côté d'Enregistrer. Plus besoin de passer par « Plus d'options » : le shift est validé avec ses horaires (et les repas cochés), la coche verte apparaît.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.421.0",
+    date: "2026-12-13",
+    title: "Site plus robuste : relance automatique en cas de blocage",
+    highlights: [
+      { text: "Correction de la mise en ligne qui avait bloqué le serveur le 13 décembre au soir (contrôle de la clé des notifications des applis)." },
+      { text: "Si ALTAIR se bloque malgré tout, le serveur le relance tout seul en 3 à 5 minutes, sans redémarrage depuis OVH." },
+      { text: "L'application dispose de plus de mémoire, et le contrôle du site toutes les 10 minutes tourne maintenant tout seul." },
+    ],
+  },
+  {
+    version: "0.420.0",
+    date: "2026-12-13",
+    title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",
+    highlights: [
+      { text: "Commander : un produit dont le colis était déjà réglé sur la fiche (ex. Caisse de 20) affiche bien le prix du colis, même si l'offre portait un nom comme « x20 »." },
+      { text: "Commander : la recherche garde seulement les produits dont un mot commence par ce que vous tapez (B → Beurre, Benedetto…), ceux qui commencent par vos lettres en premier." },
+    ],
+  },
+  {
+    version: "0.419.0",
+    date: "2026-12-13",
+    title: "Achats : le bouton Catégories revient dans Mercuriales",
+    highlights: [
+      { text: "Mercuriales : un bouton « Catégories » en tête des pastilles, toujours visible, même avec une seule catégorie ou un fournisseur choisi : ajouter, déplacer, renommer, supprimer, changer l'icône ou l'image.", href: "/achats/mercuriales/categories" },
+      { text: "Nouvelles catégories proposées en un clic : « Vins et champagne » et « Consommables », chacune avec son icône.", href: "/achats/mercuriales/categories" },
+    ],
+  },
+  {
+    version: "0.418.0",
+    date: "2026-12-13",
+    title: "RH : planning plus sûr, contrats et registre complétés",
+    highlights: [
+      { text: "Le planning signale les règles de loi : mineurs (horaires, nuit, pauses, repos), pause de 20 min dès 6 h, 1er mai payé double, 46 h en moyenne sur 12 semaines, travail de nuit. Ce sont des alertes, rien n'est bloqué.", href: "/planning" },
+      { text: "Sur téléphone, le planning s'ouvre sur la journée, en cartes simples par équipe.", href: "/planning" },
+      { text: "Le comptable voit la fin de mois (lecture seule).", href: "/rh/fin-de-mois" },
+      { text: "Contrats : répartition des heures pour un temps partiel, retraite complémentaire dans les CDD, clause caméras retirée si vous n'en avez pas." },
+      { text: "Contrats réécrits conformes au droit français et à la convention HCR (données personnelles, sanctions, mutuelle des extras), y compris les modèles Word." },
+      { text: "Registre du personnel : les stagiaires ont leur partie à part, avec tuteur et lieu." },
+      { text: "Affichage obligatoire : « Imprimer en A4 » puis « C'est au mur », avec la date de pose.", href: "/rh/affichages" },
+    ],
+  },
+  {
+    version: "0.417.0",
+    date: "2026-12-13",
+    title: "Achats : le prix du colis dans le panier",
+    highlights: [
+      { text: "Fiche produit › Offres fournisseurs : choisissez si le prix est à l'unité ou au colis, et indiquez le conditionnement (x20, x6…). ALTAIR le propose quand il est écrit dans le nom (« 50clx20 »)." },
+      { text: "Le panier, le bon de commande, les totaux et le franco prennent le prix du colis (prix à l'unité × conditionnement), jamais multiplié deux fois si le prix est déjà au colis." },
+      { text: "Une nouvelle mercuriale à l'unité garde le conditionnement que vous avez saisi." },
+      { text: "Fiche produit : une mauvaise unité de comptage se corrige même sur un produit déjà commandé (ex. bouteille → fût), sans changer les quantités." },
+    ],
+  },
+  {
+    version: "0.416.0",
+    date: "2026-12-13",
+    title: "Mes données : tout télécharger, fermer son compte",
+    highlights: [
+      { text: "Administration › Mes données : un bouton télécharge toutes vos données, photos et documents compris (ZIP).", href: "/administration" },
+      { text: "Fermer mon compte : vous le faites seul ; le compte reste ouvert 30 jours, annulable, puis tout est effacé.", href: "/administration/fermer" },
+      { text: "Avant de supprimer un établissement ou une société, ALTAIR vous fait d'abord télécharger l'archive." },
     ],
   },
   {

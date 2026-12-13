@@ -6,10 +6,10 @@ import { Alert, Input, Label } from "@/components/ui/primitives";
 const init: DeleteCompanyState = { status: "idle", message: null };
 
 /** Confirmation forte : le bouton ne s'active qu'une fois le nom exact de la société retapé. */
-export function DeleteCompanyForm({ id, name, establishments }: { id: string; name: string; establishments: number }) {
+export function DeleteCompanyForm({ id, name, archived, establishments }: { id: string; name: string; archived: boolean; establishments: number }) {
   const [s, a, p] = useActionState(deleteCompanyAction, init);
   const [typed, setTyped] = useState("");
-  const ok = typed.trim() === name.trim();
+  const ok = archived && typed.trim() === name.trim();
   return (
     <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok || !window.confirm(establishments === 0 ? `Supprimer définitivement la société « ${name} » et toutes ses données ?` : `Supprimer définitivement la société « ${name} », ses ${establishments} établissement(s) et toutes leurs données ?`)) e.preventDefault(); }}>
       <input type="hidden" name="companyId" value={id} />
@@ -20,6 +20,7 @@ export function DeleteCompanyForm({ id, name, establishments }: { id: string; na
       <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
         {p ? "Suppression…" : "Supprimer définitivement la société"}
       </button>
+      {!archived && <p className="text-xs text-muted" data-archive-needed>Téléchargez d&apos;abord l&apos;archive (étape 1).</p>}
       <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
     </form>
   );

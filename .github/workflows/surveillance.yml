@@ -6,7 +6,9 @@
 name: surveillance
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Minutes décalées (7, 17, 27…) : GitHub saute souvent les tâches calées sur 0, 10, 20… aux heures chargées (aucune
+    # exécution automatique constatée le 13/12/2026 avec « */10 »).
+    - cron: "7-59/10 * * * *"
   workflow_dispatch:
 permissions: {}
 concurrency:

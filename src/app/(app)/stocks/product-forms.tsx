@@ -8,6 +8,7 @@ import { ALLERGENS } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
+import { COUNT_UNITS, isCountUnit } from "@/lib/purchasing/count-units";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -26,6 +27,8 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   const [s, a, p] = useActionState(saveProductAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const [unit, setUnit] = useState(initial.unit);
+  // Produit déjà utilisé : une unité de comptage se corrige encore (bouteille → fût), une mesure (kg, L) reste figée.
+  const relabelOnly = unitLocked && isCountUnit(initial.unit), frozen = unitLocked && !relabelOnly;
   const detected = contentFromName(initial.name, unit);
   // Envoi sans remise à zéro du formulaire : une erreur (code-barres, nom en double…) ne fait pas perdre la saisie.
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => a(fd)); };
@@ -37,9 +40,9 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
         <div className="sm:col-span-2"><Label htmlFor="p-name" required>Nom</Label><Input id="p-name" name="name" defaultValue={initial.name} required placeholder="Ex. Beurre doux AOP" /></div>
         <div>
           <Label htmlFor="p-unit" required>Unité de stock</Label>
-          <Select id="p-unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={unitLocked} aria-describedby="p-unit-hint">{units.map((u) => <option key={u}>{u}</option>)}</Select>
-          {unitLocked && <input type="hidden" name="unit" value={unit} />}
-          <p id="p-unit-hint" className="mt-1 text-xs text-muted">{unitLocked ? "Figée : produit déjà utilisé." : "Unité de comptage et de prix."}</p>
+          <Select id="p-unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} disabled={frozen} aria-describedby="p-unit-hint">{(relabelOnly ? COUNT_UNITS : units).map((u) => <option key={u}>{u}</option>)}</Select>
+          {frozen && <input type="hidden" name="unit" value={unit} />}
+          <p id="p-unit-hint" className="mt-1 text-xs text-muted">{frozen ? "Figée : produit déjà utilisé." : relabelOnly ? "Mauvaise unité ? Changez-la (ex. fût) : les quantités ne bougent pas." : "Unité de comptage et de prix."}</p>
         </div>
         <div><Label htmlFor="p-cat" required>Catégorie</Label><Select id="p-cat" name="category" defaultValue={initial.category}>{categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
         <div><Label htmlFor="p-family">Famille</Label><FamilySelect id="p-family" families={families} defaultValue={initial.family} /></div>

@@ -1,5 +1,5 @@
 import { routeSession } from "@/lib/auth/session";
-import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { closingSnapshot, monthVariables } from "@/lib/services/month-close";
 import { logGeneratedDownload } from "@/lib/services/file-downloads";
 import { xlsxDoc } from "@/lib/reports/xlsx";
@@ -15,7 +15,7 @@ const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
-  if (!hasPermission(s.ctx, "clock.manage")) return new Response("Accès refusé", { status: 403 });
+  if (!canReadPayroll(s.ctx)) return new Response("Accès refusé", { status: 403 });
   const q = new URL(req.url).searchParams;
   const est = q.get("e") ?? "", month = q.get("mois") ?? "", version = q.get("version");
   if (!/^[0-9a-f-]{36}$/i.test(est) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || (version !== null && !/^\d{1,4}$/.test(version))) return new Response("Paramètres invalides", { status: 400 });

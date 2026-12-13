@@ -6,10 +6,13 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { previewEstablishmentDeletion, type DeletionPreview } from "@/lib/services/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
+import { ArchiveStep } from "@/components/admin/archive-step";
+import { recentExportAt } from "@/lib/services/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Supprimer un établissement" };
 
+const fr = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DeleteEstablishmentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +31,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
   }
   let p: DeletionPreview;
   try { p = await previewEstablishmentDeletion(s.ctx, id); } catch (e) { if (e instanceof PermissionDeniedError) notFound(); throw e; }
-  const e = encodeURIComponent(p.establishment.id);
+  const archivedAt = await recentExportAt(s.ctx.organizationId);
   return (
     <>
       <PageHeader eyebrow="Administration" title={`Supprimer « ${p.establishment.name} »`} description="La suppression est définitive : rien ne pourra être récupéré ensuite." />
@@ -53,25 +56,16 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
             {" "}Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <Card>
-          <CardTitle>Avant de supprimer : exportez ce qui doit être gardé</CardTitle>
-          <Alert tone="warning" title="Il peut exister des durées de conservation légales ; vérifiez avec votre expert-comptable.">
-            Certaines pièces (paie, factures, relevés d&apos;hygiène) peuvent devoir être conservées même si le restaurant ferme ou est vendu.
-          </Alert>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
-            <li><Link className="underline" href={`/pointeuse/paie?e=${e}`}>Paie : export des heures pour la paie</Link></li>
-            <li><a className="underline" href={`/equipe/registre?e=${e}`}>Registre unique du personnel (fichier CSV)</a></li>
-            <li><Link className="underline" href={`/achats?e=${e}`}>Factures d&apos;achat</Link> et <Link className="underline" href={`/documents?e=${e}`}>documents commerciaux</Link></li>
-            <li><Link className="underline" href={`/haccp/dossier?e=${e}`}>Dossier HACCP (PDF)</Link></li>
-            <li><Link className="underline" href={`/rapports?e=${e}`}>Rapports</Link></li>
-          </ul>
+        <Card data-archive-card>
+          <CardTitle>1. Gardez une archive</CardTitle>
+          <ArchiveStep archivedAt={fr(archivedAt)} />
         </Card>
         <Card className="xl:col-span-2">
-          <CardTitle>Confirmer la suppression</CardTitle>
+          <CardTitle>2. Confirmer la suppression</CardTitle>
           {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title="C'est le dernier établissement de votre compte : après la suppression, votre compte n'aura plus aucun établissement.">Vos accès et vos membres restent. Vous pourrez créer un nouvel établissement depuis l&apos;administration (« Nouvel établissement »).</Alert></div>}
           {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.</Alert>
-          ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} />}
+          ) : <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />}
           <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>
         </Card>
       </div>

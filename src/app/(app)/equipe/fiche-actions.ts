@@ -47,6 +47,7 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
     await rectifyContract(s.ctx, str(f, "contractId"), {
       position: str(f, "position"), level: str(f, "level"), step: str(f, "step"), category: str(f, "category"), mealBenefit: str(f, "mealBenefit"),
       timeMeasure: str(f, "timeMeasure") === "jours" ? "jours" : "heures", cddReason: str(f, "cddReason"), replacedPerson: str(f, "replacedPerson"), reason: str(f, "reason"),
+      ...Object.fromEntries((["partTimeSchedule", "internTutor", "internPlace"] as const).filter((k) => f.has(k)).map((k) => [k, str(f, k)])),
     });
   } catch (e) { return fail(e); }
   revalidatePath(`/equipe/${id}`);

@@ -5,6 +5,7 @@
  * 11 h par jour en cuisine et 11 h 30 pour le reste du personnel, 11 h de repos consécutives entre deux journées,
  * deux jours de repos par semaine. Ce sont des alertes d'aide : la décision reste à l'employeur.
  */
+import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
 import { paidMonthlyHours } from "./salary";
 
@@ -127,39 +128,124 @@ export const dailyMaxMinutes = (team: string) => (/cuisine|kitchen|plonge/i.test
 
 export interface PlannedShift { id: string; employeeId: string | null; team: string; date: string; startTime: string; endTime: string; breakMinutes: number }
 export interface PlannedAbsence { employeeId: string; date: string; kind: string; part: string }
-export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string }
+/** `rule` : la bulle « ? » qui explique la règle en une phrase avec sa source (src/lib/help/rules.ts, AUTONOMIE-005). */
+export interface ComplianceAlert { employeeId: string; date: string | null; level: "danger" | "warning"; message: string; rule?: RuleCode }
 
 /**
  * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
  */
-export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[]): ComplianceAlert[] {
+export function checkEmployeeWeek(employeeId: string, team: string, monday: string, shifts: PlannedShift[], absences: PlannedAbsence[], opts: WeekCheckOptions = {}): ComplianceAlert[] {
   const out: ComplianceAlert[] = [];
+  const minorAge = opts.birthDate ? ageOn(opts.birthDate, monday) : null;
+  const minor = minorAge !== null && minorAge < 18 ? (minorAge < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
   const days = weekDates(monday);
   const own = shifts.filter((s) => s.employeeId === employeeId)
     .map((s) => { const sp = span(s); const base = (Date.parse(`${s.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000; return { s, start: base + sp.start, end: base + sp.end }; })
     .sort((a, b) => a.start - b.start);
   const inWeek = own.filter((x) => days.includes(x.s.date));
   const total = inWeek.reduce((n, x) => n + workedMinutes(x.s), 0);
-  if (total > HCR_WEEKLY_MAX_MIN) out.push({ employeeId, date: null, level: "danger", message: `${fmtHours(total)} planifiées : 48 h maximum par semaine` });
-  const max = dailyMaxMinutes(team);
+  if (total > HCR_WEEKLY_MAX_MIN) out.push({ employeeId, date: null, level: "danger", message: `${fmtHours(total)} planifiées : 48 h maximum par semaine`, rule: "semaine_max" });
+  const max = minor ? minor.dailyMax : dailyMaxMinutes(team);
   for (const d of days) {
     const m = inWeek.filter((x) => x.s.date === d).reduce((n, x) => n + workedMinutes(x.s), 0);
-    if (m > max) out.push({ employeeId, date: d, level: "danger", message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour` });
+    if (m > max) out.push({ employeeId, date: d, level: "danger", message: `${fmtHours(m)} le ${shortDate(d)} : ${fmtHours(max)} maximum par jour${minor ? ` pour un mineur (${minor.ref})` : ""}`, ...(minor ? {} : { rule: "jour_max" as const }) });
   }
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!, cur = own[i]!;
     if (!days.includes(cur.s.date)) continue;
     if (cur.start < prev.end) { out.push({ employeeId, date: cur.s.date, level: "danger", message: `Deux shifts se chevauchent le ${shortDate(cur.s.date)}` }); continue; }
     // Repos quotidien : entre deux journées de travail (pas entre les deux services d'une coupure).
-    if (cur.s.date !== prev.s.date && cur.start - prev.end < HCR_DAILY_REST_MIN)
-      out.push({ employeeId, date: cur.s.date, level: "danger", message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : 11 h minimum` });
+    const rest = minor ? minor.dailyRest : HCR_DAILY_REST_MIN;
+    if (cur.s.date !== prev.s.date && cur.start - prev.end < rest)
+      out.push({ employeeId, date: cur.s.date, level: "danger", message: `Repos de ${fmtHours(cur.start - prev.end)} avant le ${shortDate(cur.s.date)} : ${rest / 60} h minimum${minor ? ` pour un mineur (C. trav. L3164-1)` : ""}`, ...(minor ? {} : { rule: "repos_quotidien" as const }) });
   }
   if (inWeek.length) {
     const worked = new Set(inWeek.map((x) => x.s.date));
-    if (7 - worked.size < 2) out.push({ employeeId, date: null, level: "warning", message: `${7 - worked.size} jour de repos dans la semaine : 2 prévus par la convention HCR` });
+    if (7 - worked.size < 2) out.push({ employeeId, date: null, level: "warning", message: `${7 - worked.size} jour de repos dans la semaine : 2 prévus par la convention HCR`, rule: "repos_hebdo" });
   }
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date))) {
     if (inWeek.some((x) => x.s.date === a.date)) out.push({ employeeId, date: a.date, level: "danger", message: `Shift planifié le ${shortDate(a.date)} malgré : ${absenceLabel(a.kind)}` });
+  }
+  out.push(...legalChecks(employeeId, inWeek.map((x) => x.s), total, days, minor, opts.previousWeeksMinutes ?? null));
+  return out;
+}
+
+/* ── Contrôles légaux complémentaires (RH-001, v0.411) ─────────────────────
+ * Alertes d'aide seulement, jamais de blocage (règle du porteur : il planifie librement).
+ * Sources vérifiées le 13/12/2026 : service-public.gouv.fr F2216 (jeunes de moins de 18 ans), code.travail.gouv.fr
+ * (L3121-16 pause, R3163-2 nuit des mineurs en HCR, L3133-6 1er mai), convention HCR (avenant n° 19 art. 4 : 46 h
+ * en moyenne sur 12 semaines ; art. 12 : nuit de 22 h à 7 h, travailleur de nuit, 44 h en moyenne sur 12 semaines). */
+
+export interface WeekCheckOptions {
+  /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */
+  birthDate?: string | null;
+  /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */
+  previousWeeksMinutes?: number[] | null;
+}
+interface MinorRules { label: string; dailyMax: number; weeklyMax: number; dailyRest: number; nightStart: number; nightEnd: number; ref: string }
+const MINOR_16_17: MinorRules = { label: "16-17 ans", dailyMax: 8 * 60, weeklyMax: 35 * 60, dailyRest: 12 * 60, nightStart: 22 * 60, nightEnd: 6 * 60, ref: "C. trav. L3162-1" };
+const MINOR_UNDER_16: MinorRules = { label: "moins de 16 ans", dailyMax: 7 * 60, weeklyMax: 35 * 60, dailyRest: 14 * 60, nightStart: 20 * 60, nightEnd: 6 * 60, ref: "C. trav. L3162-1" };
+/** Pause : 20 min dès 6 h de travail (L3121-16) ; 30 min dès 4 h 30 pour un mineur (L3162-3). */
+export const PAUSE_AFTER_MIN = 6 * 60, PAUSE_MIN = 20, MINOR_PAUSE_AFTER_MIN = 4 * 60 + 30, MINOR_PAUSE_MIN = 30;
+/** Nuit HCR 22 h – 7 h ; travailleur de nuit = au moins 3 h de nuit, au moins 2 fois dans la semaine. */
+export const HCR_NIGHT_START = 22 * 60, HCR_NIGHT_END = 7 * 60;
+/** Moyenne HCR sur 12 semaines consécutives. */
+export const HCR_12_WEEKS_AVG_MIN = 46 * 60;
+
+/** Âge révolu à une date (dates ISO). */
+export function ageOn(birthDate: string, iso: string): number {
+  const [by, bm, bd] = birthDate.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number) as [number, number, number];
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+
+/** Minutes d'un shift tombant dans une plage horaire de nuit (début ≥ fin = plage sur deux jours). */
+export function minutesInWindow(s: { startTime: string; endTime: string }, from: number, to: number): number {
+  const { start, end } = span(s);
+  const len = to > from ? to - from : 1440 - from + to;
+  let n = 0;
+  for (let k = -1; k <= 1; k++) {
+    const a = k * 1440 + from, b = a + len;
+    n += Math.max(0, Math.min(end, b) - Math.max(start, a));
+  }
+  return n;
+}
+
+function legalChecks(employeeId: string, week: PlannedShift[], total: number, days: string[], minor: MinorRules | null, previous: number[] | null): ComplianceAlert[] {
+  const out: ComplianceAlert[] = [];
+  const add = (date: string | null, level: ComplianceAlert["level"], message: string) => out.push({ employeeId, date, level, message });
+  for (const s of week) {
+    const { start, end } = span(s);
+    const length = end - start;
+    if (minor) {
+      if (length > MINOR_PAUSE_AFTER_MIN && s.breakMinutes < MINOR_PAUSE_MIN)
+        add(s.date, "danger", `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 30 min dès 4h30 pour un mineur (C. trav. L3162-3)`);
+      const night = minutesInWindow(s, minor.nightStart, minor.nightEnd);
+      if (night > 0) {
+        // Hôtellerie-restauration : 22 h – 23 h 30 possible pour les 16-17 ans sur dérogation de l'inspection du travail (R3163-2).
+        const hcrOk = minor === MINOR_16_17 && minutesInWindow(s, 23 * 60 + 30, 6 * 60) === 0;
+        add(s.date, hcrOk ? "warning" : "danger", hcrOk
+          ? `Mineur après 22 h le ${shortDate(s.date)} : jusqu'à 23h30 seulement avec dérogation de l'inspection du travail (C. trav. R3163-2)`
+          : `Mineur la nuit le ${shortDate(s.date)} : interdit de ${fmtHours(minor.nightStart)} à ${fmtHours(minor.nightEnd)} (C. trav. L3163-2)`);
+      }
+    } else if (length > PAUSE_AFTER_MIN && s.breakMinutes < PAUSE_MIN) {
+      add(s.date, "warning", `Shift de ${fmtHours(length)} le ${shortDate(s.date)} : pause de 20 min dès 6 h (C. trav. L3121-16)`);
+    }
+    if (s.date.slice(5) === "05-01") add(s.date, "warning", "Travail le 1er mai : payé double (C. trav. L3133-6)");
+  }
+  if (minor) {
+    if (total > minor.weeklyMax) add(null, "danger", `${fmtHours(total)} planifiées : 35 h maximum par semaine pour un mineur (${minor.ref})`);
+    if (week.length) {
+      const worked = new Set(week.map((s) => s.date));
+      const twoOff = days.some((d, i) => i < 6 && !worked.has(d) && !worked.has(days[i + 1]!));
+      if (!twoOff) add(null, "danger", "Mineur : 2 jours de repos consécutifs par semaine (C. trav. L3164-2)");
+    }
+  }
+  const nightShifts = week.filter((s) => minutesInWindow(s, HCR_NIGHT_START, HCR_NIGHT_END) >= 180).length;
+  if (!minor && nightShifts >= 2) add(null, "warning", "Travailleur de nuit (3 h entre 22 h et 7 h, 2 fois) : 44 h en moyenne sur 12 semaines et suivi médical (HCR art. 12)");
+  if (previous && previous.length >= 11 && total > 0) {
+    const avg = Math.round((previous.slice(-11).reduce((n, m) => n + m, 0) + total) / 12);
+    if (avg > HCR_12_WEEKS_AVG_MIN) add(null, "danger", `${fmtHours(avg)} en moyenne sur 12 semaines : 46 h maximum (HCR avenant 19 art. 4)`);
   }
   return out;
 }

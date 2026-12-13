@@ -12,7 +12,7 @@ type Shot = { blob: Blob; url: string };
 const camera = <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
 
 /**
- * Traçabilité en rafale (v0.159, revue v0.419) : on photographie les étiquettes à la suite, sans choisir le produit.
+ * Traçabilité en rafale (v0.159, revue v0.426) : on photographie les étiquettes à la suite, sans choisir le produit.
  * Chaque photo prise s'affiche aussitôt en vignette ; on retire celles qui sont ratées, puis « Enregistrer » crée une
  * étiquette par photo (heure et auteur automatiques). Rien n'est enregistré avant : un enregistrement HACCP ne se supprime
  * plus ensuite, il s'annule seulement. Une étiquette « à identifier » se complète plus tard depuis la liste.

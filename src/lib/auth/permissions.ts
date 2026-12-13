@@ -220,6 +220,17 @@ export function assertPermission(ctx: AccessContext, permission: Permission): vo
   if (!hasPermission(ctx, permission)) throw new PermissionDeniedError(permission);
 }
 
+/**
+ * Lecture de la paie du mois (RH › Fin de mois, préparation de paie) : ceux qui gèrent la pointeuse, ou ceux qui voient
+ * la pointeuse et les données sensibles (rôle Comptable, RH-007 / K-436). Lecture seule : l'envoi reste à clock.manage.
+ */
+export function canReadPayroll(ctx: AccessContext): boolean {
+  return hasPermission(ctx, "clock.manage") || (hasPermission(ctx, "clock.view") && hasPermission(ctx, "team.sensitive"));
+}
+export function assertPayrollRead(ctx: AccessContext): void {
+  if (!canReadPayroll(ctx)) throw new PermissionDeniedError("clock.manage");
+}
+
 export function canAccessEstablishment(ctx: AccessContext, establishmentId: string): boolean {
   return ctx.establishmentIds === null || ctx.establishmentIds.includes(establishmentId);
 }

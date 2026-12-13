@@ -10,7 +10,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { HCR_POSITIONS } from "./hr";
-import { frDate, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
+import { frDate, legalWording, monthlyPay, type ContractData, type Employer, type Person } from "./documents";
 
 const RED = "FF0000";
 /** Durées hebdomadaires prévues par les trames (base 42 h, adaptables à 35 h et 39 h). */
@@ -208,6 +208,14 @@ function fillBlack(text: string, ctx: FillContext): string {
 const dropAt35 = (text: string, ctx: FillContext) => ctx.hours === "35" && /^Ce salaire brut inclut (les|la) majorations?\b/.test(text.trim());
 
 function fillParagraph(p: TrameParagraph, ctx: FillContext): string[] {
+  const parts = fillRuns(p, ctx);
+  // Rédaction conforme (legalWording) : un paragraphe réécrit va entier dans le premier run, les suivants sont vidés.
+  const joined = parts.join("");
+  const fixed = legalWording(joined, ctx.em);
+  return fixed === joined ? parts : parts.map((_, i) => (i === 0 ? fixed : ""));
+}
+
+function fillRuns(p: TrameParagraph, ctx: FillContext): string[] {
   const paraText = plain(p);
   return p.runs.map((r, i) => {
     if (r.red) return fillRed(r.text, ctx, paraText);

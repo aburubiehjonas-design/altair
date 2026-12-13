@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { monthCloseView } from "@/lib/services/month-close";
 import { defaultCloseMonth, monthLabel, visibleFields } from "@/lib/team/month-close";
 import { todayParis } from "@/lib/web/scope";
@@ -26,7 +28,10 @@ const fr = (d: string) => d.split("-").reverse().join("/");
  * l'envoi, variables par salarié, fichiers, envoi enregistré en version et corrections faites depuis. Rien n'est bloqué.
  */
 export default async function RhMonthClosePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const s = await requirePage("clock.manage");
+  const s = await requirePage();
+  if (!canReadPayroll(s.ctx)) redirect("/acces-refuse?permission=clock.manage");
+  // Rôle Comptable (RH-007) : lecture et fichiers ; l'envoi reste à ceux qui gèrent la pointeuse.
+  const canSend = hasPermission(s.ctx, "clock.manage");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
@@ -99,13 +104,13 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
       <section className="mb-6" aria-labelledby="fm-send">
         <h2 id="fm-send" className="mb-2 text-[15px] font-semibold">3. Envoi</h2>
         <Card>
-          {v.sensitive ? (
+          {v.sensitive && canSend ? (
             <>
               
               <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé (version corrigée)" : "C'est envoyé à la comptable"}
                 confirm={red ? `Il reste ${red} point(s) rouge(s) au contrôle. Enregistrer l'envoi quand même ?` : undefined} />
             </>
-          ) : <p className="text-sm text-muted">Réservé à la direction.</p>}
+          ) : <p className="text-sm text-muted">{v.sensitive ? "Lecture seule : l'envoi est fait par le restaurant." : "Réservé à la direction."}</p>}
         </Card>
       </section>
 

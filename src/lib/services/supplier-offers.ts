@@ -6,11 +6,13 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, addDays, compareOffers, comparisonBase, comparisonBaseForItem, normalizeStockPrice, normalizedOfferPrice, offerUnitPrice, potentialSaving, quantityInBase, supplierPriceStats, type Figure } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { PURCHASE_UNITS } from "./purchases";
-import { purchasedQuantities } from "./products";
+import { packCountFromName } from "@/lib/purchasing/pack-count";
+import { orgFamily, purchasedQuantities } from "./products";
+import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { lastPrices } from "./stock";
 import { listEstablishments } from "./structure";
 
@@ -32,6 +34,14 @@ export const offerSchema = z.object({
   priceDate: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
   /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z.string().trim().max(60).optional().nullable().transform((v) => (v === undefined ? undefined : v || null)),
+  /**
+   * Prix indiqué (v0.417, demande du porteur) : « unite » = pour 1 unité de stock, « colis » = pour le colis entier, « autre » = pour
+   * le contenu saisi. Absent = contenu tel que saisi et conditionnement inchangé (imports, anciens formulaires).
+   */
+  priceMode: z.enum(["unite", "colis", "autre"]).optional(),
+  /** Unités de stock par colis commandé (x20, x6…) ; vide = commandé à l'unité. */
+  packCount: z.string().optional().nullable().transform((v) => (v ?? "").trim().replace(",", ".") || null)
+    .refine((v) => v === null || (/^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Unités par colis : un nombre supérieur à 0 (ex. 20)"),
 });
 export type OfferInput = z.input<typeof offerSchema>;
 
@@ -179,28 +189,58 @@ export async function offerPricesForSuppliers(ctx: AccessContext, supplierIds: s
       const chosen = pickOffer(visible.length ? visible : mine, item.supplierRef);
       if (!chosen) continue;
       const price = offerUnitPrice({ priceHt: chosen.priceHt, contentQuantity: chosen.contentQuantity, contentUnit: chosen.contentUnit }, item.unit);
-      // Colis propre au fournisseur : nommé à l'import (même d'une seule unité, « Bouteille 1L »), ou ancien colis de plus d'une unité.
-      const q = new D(chosen.contentQuantity);
-      const content = chosen.contentUnit === item.unit && (chosen.packLabel ? q.gt(0) : q.gt(1)) ? q.toFixed(4) : null;
+      const content = offerPackSize(chosen, item.unit);
       out.set(item.id, { price: price?.toFixed(6) ?? null, offerId: chosen.id, label: chosen.label, supplierRef: chosen.supplierRef, priceDate: chosen.priceDate, count: mine.length, hidden: !visible.length,
-        packSize: content, packLabel: content ? chosen.packLabel : null });
+        packSize: content, packLabel: content ? chosen.packLabel ?? (chosen.orderPackSize ? "Colis" : null) : null });
     }
   }
   return result;
+}
+
+/**
+ * Ce que couvre le prix saisi (v0.417) : à l'unité, le prix vaut pour 1 unité de stock ; au colis, pour le colis entier (contenu =
+ * unités par colis). Dans les deux cas le colis est retenu : le panier calcule prix unitaire × colis, sans jamais multiplier deux fois.
+ */
+export function offerContent(data: { priceMode?: "unite" | "colis" | "autre"; packCount?: string | null; contentQuantity: string; contentUnit: string }, itemUnit: string):
+  { contentQuantity: string; contentUnit: string; orderPackSize: string | null | undefined } {
+  const pack = data.packCount ? new D(data.packCount).toFixed(4) : null;
+  if (!data.priceMode) return { contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, orderPackSize: undefined };
+  if (!(PURCHASE_UNITS as readonly string[]).includes(itemUnit) && data.priceMode !== "autre") throw new SupplierOfferError(`Unité du produit « ${itemUnit} » inconnue : choisissez « pour une autre quantité ».`);
+  if (data.priceMode === "unite") return { contentQuantity: "1.0000", contentUnit: itemUnit, orderPackSize: pack };
+  if (data.priceMode === "colis") {
+    if (!pack) throw new SupplierOfferError("Prix au colis : indiquez le nombre d'unités par colis (ex. 20).");
+    return { contentQuantity: pack, contentUnit: itemUnit, orderPackSize: pack };
+  }
+  return { contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, orderPackSize: pack };
+}
+
+/** Colis d'une offre en unités de stock : le conditionnement saisi (v0.417), sinon le colis venu de l'import (v0.225). */
+export function offerPackSize(o: Pick<OfferRow, "contentQuantity" | "contentUnit" | "packLabel" | "orderPackSize">, itemUnit: string): string | null {
+  if (o.orderPackSize && new D(o.orderPackSize).gt(0)) return new D(o.orderPackSize).toFixed(4);
+  if (o.contentUnit !== itemUnit) return null;
+  const q = new D(o.contentQuantity);
+  // Ancien colis de plus d'une unité (prix au colis).
+  if (q.gt(1)) return q.toFixed(4);
+  // Prix à l'unité avec un nom de colis (v0.420, bug porteur) : « x20 » ou « Caisse de 20 » donne le colis ; sans nombre, c'est le
+  // conditionnement de la fiche produit qui compte (avant, un libellé forçait un colis de 1 : 0,56 € « / x20 » au lieu de 11,20 €).
+  const n = packCountFromName(o.packLabel);
+  return n ? new D(n).toFixed(4) : null;
 }
 
 /** Crée ou met à jour une offre (produit et fournisseur de l'organisation). Une seule offre active par produit, fournisseur et référence. */
 export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const data = offerSchema.parse(input);
-  const [item] = await dbx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
+  const [item] = await dbx.select({ id: schema.purchaseItems.id, unit: schema.purchaseItems.unit }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new SupplierOfferError("Produit introuvable.");
   const [sup] = await dbx.select({ id: schema.suppliers.id }).from(schema.suppliers).where(and(eq(schema.suppliers.id, data.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
   if (!sup) throw new SupplierOfferError("Fournisseur introuvable.");
+  const content = offerContent(data, item.unit);
   const values = {
     itemId: data.itemId, supplierId: data.supplierId, supplierRef: data.supplierRef, label: data.label, priceHt: new D(data.priceHt).toFixed(6),
-    contentQuantity: new D(data.contentQuantity).toFixed(4), contentUnit: data.contentUnit, priceDate: data.priceDate ?? today(),
+    contentQuantity: content.contentQuantity, contentUnit: content.contentUnit, priceDate: data.priceDate ?? today(),
     ...(data.packLabel !== undefined ? { packLabel: data.packLabel } : {}),
+    ...(content.orderPackSize !== undefined ? { orderPackSize: content.orderPackSize } : {}),
   };
   try {
     return await dbx.transaction(async (tx) => {
@@ -262,6 +302,62 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
     if (!r.length) throw new SupplierOfferError("Offre introuvable ou déjà archivée.");
     const released = await releaseDefaultSupplier(tx, ctx, r[0]!.supplierId, [r[0]!.itemId]);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "supplier_offer.archive", entityType: "supplier_offer", entityId: id, after: { itemId: r[0]!.itemId, defaultSupplierCleared: released } });
+  });
+}
+
+/**
+ * Actions en lot sur les références cochées (v0.425, demande du porteur du 13/12/2026, Mercuriales › Références fournisseurs) :
+ * masquer ou réafficher dans Commandes, supprimer (offres archivées, commandes et factures passées intactes), changer la catégorie
+ * (famille des pastilles) ou le type de produit (boissons, alimentaire, ménager, autre). La catégorie et le type appartiennent au
+ * produit : toutes ses références suivent. Une seule transaction, un seul journal d'audit pour le lot.
+ * Droits : masquer et supprimer = `purchases.manage` ; catégorie et type = `stock.manage` ou `purchases.manage` (comme l'écran Catégories).
+ */
+export type OfferBulkOp = { kind: "hide" } | { kind: "show" } | { kind: "delete" } | { kind: "family"; family: string } | { kind: "category"; category: string };
+export const OFFER_BULK_MAX = 5000;
+export async function bulkOffers(ctx: AccessContext, ids: string[], op: OfferBulkOp, dbx: DB = defaultDb): Promise<{ offers: number; products: number; value: string | null }> {
+  if (op.kind === "family" || op.kind === "category") { if (!hasPermission(ctx, "stock.manage") && !hasPermission(ctx, "purchases.manage")) throw new PermissionDeniedError("purchases.manage"); }
+  else assertPermission(ctx, "purchases.manage");
+  const list = [...new Set(ids)].filter(isUuid);
+  if (!list.length) throw new SupplierOfferError("Cochez au moins une référence.");
+  if (list.length > OFFER_BULK_MAX) throw new SupplierOfferError(`Trop de références d'un coup (${OFFER_BULK_MAX} au plus).`);
+  if (op.kind === "category" && !PRODUCT_CATEGORIES.some((c) => c.code === op.category)) throw new SupplierOfferError("Type de produit inconnu.");
+  const family = op.kind === "family" ? await orgFamily(ctx, op.family, dbx) : null;
+  return dbx.transaction(async (tx) => {
+    const O = schema.supplierOffers, I = schema.purchaseItems;
+    const mine = and(eq(O.organizationId, ctx.organizationId), inArray(O.id, list), isNull(O.archivedAt));
+    const now = new Date();
+    let offers = 0, products = 0;
+    let after: Record<string, unknown> = {};
+    if (op.kind === "hide" || op.kind === "show") {
+      const r = await tx.update(O).set({ hiddenAt: op.kind === "hide" ? now : null, updatedBy: ctx.userId, updatedAt: now })
+        .where(and(mine, op.kind === "hide" ? isNull(O.hiddenAt) : sql`${O.hiddenAt} IS NOT NULL`)).returning({ id: O.id });
+      offers = r.length;
+      after = { ids: r.map((x) => x.id) };
+    } else if (op.kind === "delete") {
+      const r = await tx.update(O).set({ archivedAt: now, updatedBy: ctx.userId, updatedAt: now }).where(mine)
+        .returning({ id: O.id, itemId: O.itemId, supplierId: O.supplierId });
+      if (!r.length) throw new SupplierOfferError("Références introuvables ou déjà supprimées.");
+      const bySupplier = new Map<string, Set<string>>();
+      for (const x of r) { const set = bySupplier.get(x.supplierId) ?? new Set<string>(); set.add(x.itemId); bySupplier.set(x.supplierId, set); }
+      let released = 0;
+      for (const [supplierId, items] of bySupplier) released += await releaseDefaultSupplier(tx, ctx, supplierId, [...items]);
+      offers = r.length;
+      products = new Set(r.map((x) => x.itemId)).size;
+      after = { ids: r.map((x) => x.id), defaultSupplierCleared: released };
+    } else {
+      const rows = await tx.selectDistinct({ itemId: O.itemId }).from(O).where(mine);
+      const itemIds = rows.map((x) => x.itemId);
+      offers = itemIds.length ? (await tx.select({ n: sql<number>`count(*)::int` }).from(O).where(mine))[0]!.n : 0;
+      if (!itemIds.length) throw new SupplierOfferError("Références introuvables ou supprimées.");
+      const where = and(eq(I.organizationId, ctx.organizationId), inArray(I.id, itemIds));
+      const r = op.kind === "family"
+        ? await tx.update(I).set({ family, updatedAt: now }).where(and(where, sql`${I.family} IS DISTINCT FROM ${family}`)).returning({ id: I.id })
+        : await tx.update(I).set({ category: op.category, updatedAt: now }).where(and(where, sql`${I.category} <> ${op.category}`)).returning({ id: I.id });
+      products = r.length;
+      after = op.kind === "family" ? { family, items: r.map((x) => x.id) } : { category: op.category, items: r.map((x) => x.id) };
+    }
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: `supplier_offer.bulk_${op.kind}`, entityType: "supplier_offer", entityId: null, after: { ...after, offers, products } });
+    return { offers, products, value: op.kind === "family" ? family : op.kind === "category" ? op.category : null };
   });
 }
 

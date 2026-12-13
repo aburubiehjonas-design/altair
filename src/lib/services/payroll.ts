@@ -6,7 +6,7 @@
  */
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { EMPTY_SPLIT, addSplits, mondaysOfMonth, splitWeek, splitWeekAcross, type WeekSplit } from "@/lib/team/payroll";
@@ -40,7 +40,7 @@ export type PayrollRow = {
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
 export async function payrollMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
+  assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
   const mondays = mondaysOfMonth(month);
