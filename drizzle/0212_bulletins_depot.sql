@@ -1,4 +1,4 @@
--- v0.391 : bulletins en un seul dépôt (PDF de paie du mois découpé par salarié). Le PDF d'origine est effacé à la distribution.
+-- v0.400 : bulletins en un seul dépôt (PDF de paie du mois découpé par salarié). Le PDF d'origine est effacé à la distribution.
 CREATE TABLE "payslip_batches" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,

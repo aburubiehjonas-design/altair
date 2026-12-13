@@ -1,0 +1,150 @@
+/**
+ * Comparaison des établissements côté Achats (lot 6, 13/12/2026) : classement par ratio matière, pertes et écarts de stock,
+ * pour le directeur d'exploitation, et texte du résumé Achats du lundi. Module pur (sans base) : testé seul.
+ * Chaque chiffre vient du moteur de son module (résultat estimé, écart théorique, pertes, avoirs) ; ici on ne fait que
+ * classer et mettre en mots. Une valeur absente n'est jamais classée ni remplacée par 0 (CLAUDE.md).
+ */
+import { D, Money, formatEUR, type Figure, type Period } from "@/lib/finance";
+import { rankFlags, type Rank } from "@/lib/group/consolidation";
+
+/** Indicateurs comparés, dans l'ordre des colonnes. `lowerIsBetter` : un coût ou une perte (le plus bas est le meilleur). */
+export const COMPARISON_KPIS = [
+  { key: "foodCost", short: "Ratio matière", lowerIsBetter: true },
+  { key: "purchases", short: "Achats HT", lowerIsBetter: true },
+  { key: "losses", short: "Pertes", lowerIsBetter: true },
+  { key: "lossRate", short: "Pertes / CA", lowerIsBetter: true },
+  { key: "stockGap", short: "Écart de stock", lowerIsBetter: true },
+  { key: "supplierGaps", short: "Écarts livraison", lowerIsBetter: true },
+  { key: "pendingCredits", short: "Avoirs en attente", lowerIsBetter: true },
+] as const;
+export type ComparisonKpi = (typeof COMPARISON_KPIS)[number]["key"];
+
+export interface ComparisonRow {
+  establishmentId: string;
+  name: string;
+  revenue: Figure;
+  figures: Record<ComparisonKpi, Figure>;
+  /** Inventaires qui encadrent l'écart de stock (null : moins de deux inventaires validés). */
+  stockGapPeriod: Period | null;
+}
+
+/** Valeur décimale d'une Figure présente, sinon null. */
+const val = (f: Figure | null | undefined) => (f && f.value !== null ? new D(f.value) : null);
+
+/**
+ * Classement : ratio matière croissant (le plus bas d'abord), puis pertes rapportées au CA, puis écart de stock (valeur
+ * absolue), puis nom. Un établissement sans ratio matière connu passe après ceux qui en ont un : il n'est ni premier ni dernier.
+ */
+export function rankEstablishments<T extends ComparisonRow>(rows: readonly T[]): (T & { rank: number | null })[] {
+  const cmp = (a: D | null, b: D | null) => (a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a.comparedTo(b));
+  const sorted = [...rows].sort((x, y) =>
+    cmp(val(x.figures.foodCost), val(y.figures.foodCost))
+    || cmp(val(x.figures.lossRate), val(y.figures.lossRate))
+    || cmp(val(x.figures.stockGap)?.abs() ?? null, val(y.figures.stockGap)?.abs() ?? null)
+    || x.name.localeCompare(y.name, "fr"));
+  let n = 0;
+  return sorted.map((r) => ({ ...r, rank: val(r.figures.foodCost) === null ? null : ++n }));
+}
+
+/** Meilleur et moins bon établissement par indicateur (au moins deux valeurs connues et différentes). */
+export function comparisonFlags(rows: readonly ComparisonRow[]): Record<ComparisonKpi, Map<string, Rank>> {
+  const out = {} as Record<ComparisonKpi, Map<string, Rank>>;
+  for (const k of COMPARISON_KPIS) {
+    // L'écart de stock se compare en valeur absolue : un écart négatif (moins consommé qu'attendu) n'est pas « meilleur ».
+    const entries = rows.map((r) => {
+      const f = r.figures[k.key];
+      return { id: r.establishmentId, figure: k.key === "stockGap" && f.value !== null ? { ...f, value: new D(f.value).abs().toFixed() } : f };
+    });
+    out[k.key] = rankFlags(entries, k.lowerIsBetter);
+  }
+  return out;
+}
+
+/**
+ * Part d'un montant dans le CA HT (1 décimale, décimal exact). CA absent ou nul, ou montant absent : « Donnée manquante »,
+ * jamais 0 %.
+ */
+export function shareOfRevenue(key: string, label: string, amount: Figure, revenue: Figure): Figure {
+  const a = val(amount), r = val(revenue);
+  const ok = a !== null && r !== null && r.gt(0);
+  const warnings = ok ? [] : [r === null || !r.gt(0) ? "Chiffre d'affaires de la période inconnu (caisse non reliée ou ventes non importées)." : `${amount.label} : donnée manquante.`];
+  return {
+    key, label, value: ok ? a!.times(100).div(r!).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1) : null, unit: "percent",
+    status: ok ? "estimated" : "missing", reliability: ok ? (amount.reliability === "low" || revenue.reliability === "low" ? "low" : "medium") : "none",
+    formula: `${amount.label} ÷ chiffre d'affaires HT × 100`, sources: [...new Set([...amount.sources, ...revenue.sources])], period: amount.period,
+    lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], warnings, isDemo: amount.isDemo || revenue.isDemo,
+  };
+}
+
+/* ───────────── Résumé du lundi ───────────── */
+
+export interface DigestEstablishment {
+  name: string;
+  purchases: Figure;
+  previousPurchases: Figure;
+  foodCost: Figure | null;
+  losses: Figure | null;
+  stockGap: Figure | null;
+  stockGapPeriod: Period | null;
+}
+export interface DigestInput {
+  organizationName: string;
+  week: Period;
+  establishments: DigestEstablishment[];
+  supplierGaps: { establishmentName: string; supplierName: string; summary: string; impactHt: string }[];
+  priceRises: { establishmentName: string; itemName: string; pct: string; supplier: string | null }[];
+  credits: { count: number; totalHt: string; waitingOver7Days: number } | null;
+  link: string | null;
+}
+
+const day = (iso: string) => iso.split("-").reverse().join("/");
+const pct = (s: string) => `${s.replace(".", ",")} %`;
+/** Montant ou ratio d'une Figure pour l'e-mail ; absente : « Donnée manquante ». */
+export function figureText(f: Figure | null): string {
+  if (!f || f.value === null) return "Donnée manquante";
+  if (f.unit === "percent") return pct(f.value);
+  if (f.unit === "EUR") return formatEUR(Money.of(f.value));
+  return f.value;
+}
+
+/** Évolution d'un montant par rapport à la semaine précédente (« +12 % »), ou rien si l'une des deux manque. */
+export function weekChange(cur: Figure, prev: Figure): string {
+  const a = val(cur), b = val(prev);
+  if (a === null || b === null || b.isZero()) return "";
+  const c = a.minus(b).times(100).div(b.abs()).toDecimalPlaces(0, D.ROUND_HALF_UP);
+  return ` (${c.gt(0) ? "+" : ""}${c.toFixed(0)} % sur une semaine)`;
+}
+
+/**
+ * Texte du résumé Achats du lundi : semaine écoulée, par établissement, puis ce qui demande une action (écarts de
+ * livraison, hausses de prix, avoirs). Chiffres estimés, jamais présentés comme la comptabilité.
+ */
+export function weeklyDigestText(d: DigestInput, firstName: string): { subject: string; text: string } {
+  const lines: string[] = [];
+  lines.push(`Bonjour ${firstName},`, "", `Voici le résumé Achats de la semaine du ${day(d.week.from)} au ${day(d.week.to)} (${d.organizationName}). Chiffres estimés à partir des données d'ALTAIR, hors comptabilité officielle (Pennylane).`);
+  lines.push("", "ACHATS DE LA SEMAINE");
+  for (const e of d.establishments) {
+    lines.push(`- ${e.name} : ${figureText(e.purchases)} HT${weekChange(e.purchases, e.previousPurchases)}`);
+    const extra = [
+      e.foodCost ? `ratio matière ${figureText(e.foodCost)}` : null,
+      e.losses ? `pertes déclarées ${figureText(e.losses)}` : null,
+      e.stockGap ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)})` : ""}` : null,
+    ].filter(Boolean);
+    if (extra.length) lines.push(`  ${extra.join(" · ")}`);
+  }
+  lines.push("", "ÉCARTS DE LIVRAISON À TRAITER");
+  if (!d.supplierGaps.length) lines.push("- Aucun écart non traité cette semaine.");
+  for (const g of d.supplierGaps.slice(0, 8)) lines.push(`- ${g.establishmentName} · ${g.supplierName} : ${g.summary} (${formatEUR(Money.of(g.impactHt))} HT)`);
+  if (d.supplierGaps.length > 8) lines.push(`- et ${d.supplierGaps.length - 8} autre(s).`);
+  lines.push("", "HAUSSES DE PRIX AU-DESSUS DE VOTRE SEUIL");
+  if (!d.priceRises.length) lines.push("- Aucune hausse au-dessus du seuil.");
+  for (const r of d.priceRises.slice(0, 8)) lines.push(`- ${r.itemName} : +${pct(r.pct)}${r.supplier ? ` chez ${r.supplier}` : ""} (${r.establishmentName})`);
+  if (d.priceRises.length > 8) lines.push(`- et ${d.priceRises.length - 8} autre(s).`);
+  lines.push("", "AVOIRS EN ATTENTE");
+  if (!d.credits) lines.push("- Donnée manquante.");
+  else if (!d.credits.count) lines.push("- Aucune demande d'avoir en attente.");
+  else lines.push(`- ${d.credits.count} demande${d.credits.count > 1 ? "s" : ""} en attente pour ${formatEUR(Money.of(d.credits.totalHt))} HT${d.credits.waitingOver7Days ? `, dont ${d.credits.waitingOver7Days} sans réponse depuis plus de 7 jours` : ""}.`);
+  lines.push("", `Le détail et la comparaison des établissements : ${d.link ?? "ALTAIR › Achats › Comparer les établissements"}`);
+  lines.push("", "Vous recevez ce résumé parce que vous l'avez demandé. Pour l'arrêter : ALTAIR › Notifications › Préférences › Résumé Achats du lundi.");
+  return { subject: `Résumé Achats : semaine du ${day(d.week.from)}`, text: lines.join("\n") };
+}

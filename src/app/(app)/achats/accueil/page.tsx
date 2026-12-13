@@ -1,7 +1,7 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { BookOpen, ChefHat, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
@@ -45,6 +45,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
  ].filter((t) => central || !isCentralPurchasingPath(t.href));
   const admin: { href: string; title: string; hint: string; icon: LucideIcon }[] = [
     { href: "/achats/commandes", title: "Historique des commandes", hint: `${Object.values(counts).reduce((a, b) => a + b, 0)} commandes`, icon: BookOpen },
+    { href: "/achats/controle", title: "Contrôle des commandes", hint: "commande, bon de livraison et facture côte à côte", icon: ShieldCheck },
     { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
     { href: "/achats/mercuriales", title: "Mercuriales", hint: `${refTotal} référence${refTotal > 1 ? "s" : ""} fournisseurs`, icon: FileSpreadsheet },
     { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },

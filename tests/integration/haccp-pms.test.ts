@@ -1,0 +1,89 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { saveEquipment } from "@/lib/services/haccp";
+import { createCleaningPreset } from "@/lib/services/haccp-routines";
+import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp-pms";
+import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp-inspector-share";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, cook: AccessContext;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("PlanSanitaire");
+  B = await makeTenant("PlanVoisin");
+  const co = await createCompany(A.ctx, { legalName: "Plan SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie du Plan" })).id;
+  cook = { ...A.ctx, role: "staff" };
+});
+afterAll(async () => { await pool.end(); });
+
+describe("plan de maîtrise sanitaire (v0.390)", () => {
+  it("se rédige depuis les réglages, avec les manques signalés", async () => {
+    let p = await haccpPms(A.ctx, est);
+    expect(p.todo.some((t) => t.href === "/haccp/equipements")).toBe(true);
+    await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo cuisine", kind: "refrigerateur", tempMin: "0", tempMax: "4" });
+    await createCleaningPreset(A.ctx, est);
+    p = await haccpPms(A.ctx, est);
+    expect(JSON.stringify(p.sections)).toContain("Frigo cuisine");
+    expect(p.todo.some((t) => t.href === "/haccp/equipements")).toBe(false);
+    expect(p.validation).toBeNull();
+  });
+
+  it("réglages : responsable, activité, eau, déchets ; tracés au journal ; réservés à la direction", async () => {
+    await savePmsSettings(A.ctx, { establishmentId: est, responsibleName: "Chef de cuisine", onSite: "oui", takeaway: "non", delivery: "", waterSource: "reseau_public", waterNote: "", wasteNote: "Collecte chaque soir." });
+    const p = await haccpPms(A.ctx, est);
+    expect(p.settings).toMatchObject({ responsibleName: "Chef de cuisine", onSite: true, takeaway: false, delivery: null, waterSource: "reseau_public", wasteNote: "Collecte chaque soir." });
+    expect(p.todo.some((t) => t.href === "/haccp/pms#reglages")).toBe(false);
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "haccp.pms_settings")));
+    expect(audit.length).toBe(1);
+    await expect(savePmsSettings(cook, { establishmentId: est, responsibleName: "x" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(savePmsSettings(A.ctx, { establishmentId: est, waterSource: "citerne" as never })).rejects.toThrow();
+    // Le cuisinier lit le plan.
+    expect((await haccpPms(cook, est)).establishmentName).toBe("Brasserie du Plan");
+  });
+
+  it("validation : à jour tant que les réglages ne changent pas, « à revalider » ensuite", async () => {
+    await validatePms(A.ctx, est, "Jonas Test");
+    let p = await haccpPms(A.ctx, est);
+    expect(p.validation).toMatchObject({ by: "Jonas Test", upToDate: true });
+    await saveEquipment(A.ctx, null, { establishmentId: est, name: "Congélateur", kind: "congelateur", tempMax: "-18" });
+    p = await haccpPms(A.ctx, est);
+    expect(p.validation?.upToDate).toBe(false);
+    await expect(validatePms(cook, est, "x")).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("PDF et isolement : un autre restaurant ne lit ni ne règle ce plan", async () => {
+    const pdf = await haccpPmsPdf(A.ctx, est);
+    expect(Buffer.from(pdf.bytes).subarray(0, 5).toString()).toBe("%PDF-");
+    await expect(haccpPms(B.ctx, est)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(savePmsSettings(B.ctx, { establishmentId: est, responsibleName: "Intrus" })).rejects.toBeInstanceOf(PermissionDeniedError);
+    const rows = await db.select().from(schema.haccpPmsProfiles).where(eq(schema.haccpPmsProfiles.establishmentId, est));
+    expect(rows[0]!.responsibleName).toBe("Chef de cuisine");
+  });
+
+  it("accès contrôleur : le plan se télécharge avec le lien, et la consultation est tracée", async () => {
+    const share = await createHaccpShare(A.ctx, { establishmentId: est, from: T, to: T, hours: 4, authorName: "Direction" }, T);
+    const d = await publicHaccpSharePms(share.token, "203.0.113.9");
+    expect(d.establishmentName).toBe("Brasserie du Plan");
+    const audit = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "haccp.share_access")));
+    expect(audit.some((a) => (a.after as { kind?: string }).kind === "pms")).toBe(true);
+    await expect(publicHaccpSharePms("x".repeat(43), null)).rejects.toThrow();
+  });
+});
+
+describe("validation sans responsable (v0.390)", () => {
+  it("celui qui valide devient le responsable, et le plan reste « validé »", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Plan Deux SAS" });
+    const e2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Café du Plan" })).id;
+    await validatePms(A.ctx, e2, "Gérante Test");
+    const p = await haccpPms(A.ctx, e2);
+    expect(p.settings.responsibleName).toBe("Gérante Test");
+    expect(p.validation?.upToDate).toBe(true);
+  });
+});

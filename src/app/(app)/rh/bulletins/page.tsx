@@ -16,7 +16,7 @@ const frDateTime = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Pa
 const STATUS: Record<string, string> = { a_verifier: "À vérifier", distribue: "Distribué", annule: "Annulé" };
 
 /**
- * RH › Bulletins de paie (v0.391) : le PDF du cabinet déposé une seule fois, découpé par salarié ; suivi du mois
+ * RH › Bulletins de paie (v0.400) : le PDF du cabinet déposé une seule fois, découpé par salarié ; suivi du mois
  * (déposé, manquant, ouvert par le salarié). Réservé aux rôles qui voient les données sensibles.
  */
 export default async function RhPayslipsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

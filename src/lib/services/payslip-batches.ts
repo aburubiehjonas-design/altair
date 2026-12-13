@@ -1,5 +1,5 @@
 /**
- * Bulletins en un seul dépôt (v0.391). Le cabinet comptable (ou la direction) dépose UN PDF avec tous les bulletins du mois :
+ * Bulletins en un seul dépôt (v0.400). Le cabinet comptable (ou la direction) dépose UN PDF avec tous les bulletins du mois :
  * ALTAIR reconnaît chaque page (NIR puis prénom et nom), la personne vérifie et corrige les pages à classer, puis chaque
  * salarié reçoit son bulletin dans son dossier (catégorie « bulletin ») et dans Mon planning › Documents.
  *

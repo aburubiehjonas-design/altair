@@ -1,9 +1,9 @@
 "use client";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChefHat, Package, Printer, Search, Soup, X } from "lucide-react";
+import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { KITCHEN_LABEL_KINDS, LABEL_FORMATS, SERVICES, labelDlc, type KitchenLabelKind, type LabelFormat } from "@/lib/haccp/kitchen-labels";
+import { KITCHEN_LABEL_KINDS, LABEL_FORMATS, ORIGINAL_DATE_KINDS, SERVICES, THAW_STORAGE, labelDateTitle, labelDlc, labelStartTitle, type KitchenLabelKind, type LabelFormat, type OriginalDateKind } from "@/lib/haccp/kitchen-labels";
 import { smoothPrintUrl } from "@/lib/haccp/brother";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { printLabelAction, type LabelPrintState } from "./actions";
@@ -17,12 +17,15 @@ const frDayLong = (iso: string) => `${WEEKDAY[new Date(`${iso}T12:00:00Z`).getUT
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export interface LabelRecipe { id: string; name: string; course: string; shelfLifeDays: number | null; storageNote: string | null; allergens: string[]; traces: string[] }
-export interface LabelItem { id: string; name: string; openedShelfLifeDays: number | null; allergens: string[]; traces: string[] }
+export interface LabelItem { id: string; name: string; openedShelfLifeDays: number | null; thawedShelfLifeDays: number | null; allergens: string[]; traces: string[] }
 export interface LabelPreparer { id: string; name: string; today: boolean }
 
 type Choice = { key: string; id: string; name: string; days: number | null; allergens: string[]; traces: string[]; storageNote: string | null; group: string };
 
-const KIND_ICON = { production: ChefHat, ouverture: Package, temoin: Soup } as const;
+const KIND_ICON = { production: ChefHat, ouverture: Package, temoin: Soup, decongelation: Snowflake } as const;
+const KIND_BUTTON = { production: "Préparations", ouverture: "Produits entamés", temoin: "Plat témoin", decongelation: "Décongélation" } as const;
+/** Types d'étiquette faits à partir d'un produit de la base (et non d'une fiche technique). */
+const fromItems = (k: KitchenLabelKind) => k === "ouverture" || k === "decongelation";
 
 /** Lance l'impression selon le réglage de l'appareil : Smooth Print (un geste) ou PDF au format du rouleau (AirPrint). */
 export function launchPrint(p: PrinterSettings, links: { pdf: string; direct?: string | null; format: LabelFormat }) {
@@ -49,6 +52,7 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
 
   const choices = useMemo<Choice[]>(() => {
     if (kind === "ouverture") return items.map((i) => ({ key: `i:${i.id}`, id: i.id, name: i.name, days: i.openedShelfLifeDays, allergens: i.allergens, traces: i.traces, storageNote: null, group: "Produits" }));
+    if (kind === "decongelation") return items.map((i) => ({ key: `i:${i.id}`, id: i.id, name: i.name, days: i.thawedShelfLifeDays, allergens: i.allergens, traces: i.traces, storageNote: THAW_STORAGE, group: "Produits" }));
     const list = kind === "production" ? recipes : [...recipes.filter((r) => r.course !== "preparation"), ...recipes.filter((r) => r.course === "preparation")];
     return list.map((r) => ({ key: `r:${r.id}`, id: r.id, name: r.name, days: kind === "temoin" ? 5 : r.shelfLifeDays, allergens: r.allergens, traces: r.traces, storageNote: r.storageNote,
       group: r.course === "preparation" ? "Préparations" : r.course.charAt(0).toUpperCase() + r.course.slice(1) }));
@@ -81,14 +85,14 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Type d'étiquette">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Type d'étiquette">
         {KITCHEN_LABEL_KINDS.map((k) => {
           const Icon = KIND_ICON[k.code];
           return (
             <button key={k.code} type="button" onClick={() => { setKind(k.code); setQ(""); }} aria-pressed={kind === k.code}
               className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-semibold touch-manipulation sm:flex-row sm:gap-2",
                 kind === k.code ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg")}>
-              <Icon className="h-5 w-5" aria-hidden />{k.code === "production" ? "Préparations" : k.code === "ouverture" ? "Produits entamés" : "Plat témoin"}
+              <Icon className="h-5 w-5" aria-hidden />{KIND_BUTTON[k.code]}
             </button>
           );
         })}
@@ -98,7 +102,7 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Chercher un produit</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === "ouverture" ? "Chercher un produit…" : "Chercher une fiche…"} type="search"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={fromItems(kind) ? "Chercher un produit…" : "Chercher une fiche…"} type="search"
             className="h-12 w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-base text-fg" />
         </label>
         <PrinterPanel printer={printer} onChange={setPrinter} />
@@ -118,7 +122,7 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
 
       {!choices.length ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">
-          {kind === "ouverture" ? "Aucun produit dans la base : ils arrivent avec les factures et les commandes." : "Aucune fiche technique : créez-la dans Menus pour imprimer sa composition."}
+          {fromItems(kind) ? "Aucun produit dans la base : ils arrivent avec les factures et les commandes." : "Aucune fiche technique : créez-la dans Menus pour imprimer sa composition."}
         </p>
       ) : !shown.length ? (
         <p className="p-6 text-center text-sm text-muted">Aucun résultat pour « {q} ».</p>
@@ -172,6 +176,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
   const [copies, setCopies] = useState(1);
   const [service, setService] = useState<"midi" | "soir">(defaultService);
   const [originalDlc, setOriginalDlc] = useState("");
+  const [dateKind, setDateKind] = useState<OriginalDateKind>("dlc");
   const [more, setMore] = useState(false);
   useEffect(() => {
     // Préparateur pré-rempli : le dernier choisi sur cet appareil s'il fait partie de l'équipe, sinon la personne connectée.
@@ -179,7 +184,8 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
     if (last && preparers.some((p) => p.name === last)) setPreparer(last);
   }, [preparers]);
   const n = kind === "temoin" ? 5 : days.trim() === "" ? null : Number(days);
-  const preview = labelDlc({ kind, day: today, days: n === null || Number.isNaN(n) ? null : n, originalDlc: originalDlc || null });
+  const preview = labelDlc({ kind, day: today, days: n === null || Number.isNaN(n) ? null : n, originalDlc: originalDlc || null, originalDateKind: originalDlc ? dateKind : null });
+  const originPassed = !!originalDlc && originalDlc < today;
   const listed = allPreparers ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
   const big = "h-12 text-base";
@@ -188,7 +194,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
     <form action={(f) => { if (preparer) saveLastPreparer(preparer); dispatch(f); }} data-label-sheet>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      {choice.id && <input type="hidden" name={kind === "ouverture" ? "itemId" : "recipeId"} value={choice.id} />}
+      {choice.id && <input type="hidden" name={fromItems(kind) ? "itemId" : "recipeId"} value={choice.id} />}
       <input type="hidden" name="preparedBy" value={preparer} />
       <input type="hidden" name="copies" value={copies} />
       <input type="hidden" name="format" value={format} />
@@ -204,23 +210,24 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
 
       <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
         <div className={cn("rounded-2xl border-2 p-4", preview ? "border-fg/80" : "border-warning/60 bg-warning/[0.06]")} aria-live="polite">
-          <p className="text-xs text-muted">{kind === "temoin" ? "À garder jusqu'au" : kind === "ouverture" ? "DLC secondaire" : "À consommer jusqu'au"}</p>
+          <p className="text-xs text-muted" data-label-date-title>{labelDateTitle(kind, originalDlc ? dateKind : null)}</p>
           {preview ? (
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
               <strong className="num text-3xl font-bold tracking-tight" data-label-dlc>{frDayLong(preview.dlc)}</strong>
-              <span className="text-sm text-muted">{kind === "temoin" ? "5 jours, entre 0 et 3 °C" : `J+${preview.days}`}{preview.capped && " · DLC d'origine, plus courte"}</span>
+              <span className="text-sm text-muted">{kind === "temoin" ? "5 jours, entre 0 et 3 °C" : `J+${preview.days}`}{preview.capped && ` · ${dateKind === "ddm" ? "DDM" : "DLC"} d'origine, plus courte`}</span>
             </p>
           ) : <p className="mt-1 text-sm font-semibold text-warning">Indiquez la durée de conservation ci-dessous.</p>}
           {kind !== "temoin" && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label htmlFor="lb-days" className="text-[13px] font-medium">{kind === "ouverture" ? "Jours après ouverture" : "Jours de conservation"}</label>
+              <label htmlFor="lb-days" className="text-[13px] font-medium">{kind === "ouverture" ? "Jours après ouverture" : kind === "decongelation" ? "Jours après mise en décongélation" : "Jours de conservation"}</label>
               <Input id="lb-days" name="days" inputMode="numeric" pattern="[0-9]*" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))}
                 placeholder="ex. 3" className="h-11 w-20 text-center text-base" />
               {canManage && choice.days === null && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="remember" defaultChecked className="h-4 w-4" /> Mémoriser pour la prochaine fois</label>}
             </div>
           )}
-          {choice.storageNote && kind !== "temoin" && <p className="mt-2 text-xs text-muted">{choice.storageNote}</p>}
+          {choice.storageNote && kind !== "temoin" && <p className={cn("mt-2 text-xs", kind === "decongelation" ? "font-semibold text-fg" : "text-muted")}>{choice.storageNote}</p>}
         </div>
+
 
         <div>
           <p className="mb-2 text-sm font-semibold">Préparé par</p>
@@ -243,7 +250,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
         <div>
           <p className="mb-1 text-sm font-semibold">Allergènes</p>
           {choice.allergens.length ? <p className="text-base font-bold uppercase">{choice.allergens.map(allergenLabel).join(", ")}</p>
-            : <p className="text-sm text-muted">{kind === "ouverture" ? "Aucun déclaré dans la base produit : voir l'emballage d'origine." : "Aucun déclaré sur la fiche."}</p>}
+            : <p className="text-sm text-muted">{fromItems(kind) ? "Aucun déclaré dans la base produit : voir l'emballage d'origine." : "Aucun déclaré sur la fiche."}</p>}
           {choice.traces.length > 0 && <p className="text-xs text-muted">Traces possibles : <strong>{choice.traces.map(allergenLabel).join(", ")}</strong></p>}
         </div>
 
@@ -269,20 +276,36 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
         </div>
 
         <details open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)} className="text-sm">
-          <summary className="cursor-pointer text-[13px] font-medium text-muted">Plus d&apos;options (date, {kind === "ouverture" ? "DLC d'origine, lot fournisseur" : "quantité"})</summary>
+          <summary className="cursor-pointer text-[13px] font-medium text-muted">Plus d&apos;options (date, {kind === "ouverture" ? "DLC ou DDM d'origine, lot fournisseur" : kind === "decongelation" ? "quantité, date d'origine, lot" : "quantité"})</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="lb-day">{kind === "ouverture" ? "Ouvert le" : kind === "temoin" ? "Service du" : "Fabriqué le"}</Label>
+              <Label htmlFor="lb-day">{labelStartTitle(kind)}</Label>
               <Input id="lb-day" name="day" type="date" defaultValue={today} max={today} className={big} />
             </div>
-            {kind === "ouverture" ? (
+            {fromItems(kind) ? (
               <>
-                <div><Label htmlFor="lb-odlc">DLC d&apos;origine</Label><Input id="lb-odlc" name="originalDlc" type="date" value={originalDlc} onChange={(e) => setOriginalDlc(e.target.value)} className={big} /></div>
+                {kind === "decongelation" && <div><Label htmlFor="lb-qty">Quantité</Label><Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="ex. 2 kg" /></div>}
                 <div className="col-span-2"><Label htmlFor="lb-slot">Lot fournisseur</Label><Input id="lb-slot" name="supplierLot" maxLength={60} className={big} placeholder="facultatif" /></div>
               </>
             ) : kind === "production" ? (
               <div><Label htmlFor="lb-qty">Quantité</Label><Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="ex. 2 L" /></div>
             ) : null}
+            {fromItems(kind) && (
+          <div data-label-origin className="col-span-2">
+            <p className="mb-1 text-sm font-medium">Date sur l&apos;emballage d&apos;origine</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface-2 p-1" role="group" aria-label="Nature de la date d'origine">
+                {ORIGINAL_DATE_KINDS.map((d) => (
+                  <button key={d.code} type="button" onClick={() => setDateKind(d.code)} aria-pressed={dateKind === d.code} title={d.long}
+                    className={cn("min-h-10 min-w-16 rounded-lg px-3 text-sm font-bold touch-manipulation", dateKind === d.code ? "bg-surface text-fg shadow-xs" : "text-muted")}>{d.label}</button>
+                ))}
+              </div>
+              <input type="hidden" name="originalDateKind" value={dateKind} />
+              <Input aria-label={dateKind === "ddm" ? "DDM d'origine" : "DLC d'origine"} name="originalDlc" type="date" value={originalDlc} onChange={(e) => setOriginalDlc(e.target.value)} className="h-11 w-auto text-base" />
+            </div>
+            {originPassed && <p className="mt-1 text-xs font-semibold text-danger">{dateKind === "ddm" ? "DDM passée : vérifier l'aspect" : "DLC passée : ne pas utiliser"}</p>}
+          </div>
+        )}
           </div>
         </details>
 
@@ -290,7 +313,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
       </div>
 
       <div className="border-t border-border px-5 py-4">
-        <button type="submit" disabled={pending || !preview || needPreparer} data-label-print
+        <button type="submit" disabled={pending || !preview || needPreparer || (originPassed && dateKind === "dlc")} data-label-print
           className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-lg font-bold text-white shadow-sm touch-manipulation disabled:opacity-50">
           <Printer className="h-6 w-6" aria-hidden />{pending ? "Impression…" : needPreparer ? "Touchez le préparateur" : copies > 1 ? `Imprimer ${copies} étiquettes` : "Imprimer"}
         </button>

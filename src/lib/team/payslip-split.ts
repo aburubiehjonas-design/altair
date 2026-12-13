@@ -1,5 +1,5 @@
 /**
- * Bulletins en un seul dépôt (v0.391) : reconnaître, page par page, à quel salarié appartient chaque page du PDF
+ * Bulletins en un seul dépôt (v0.400) : reconnaître, page par page, à quel salarié appartient chaque page du PDF
  * de paie envoyé par le cabinet comptable. Fonctions pures et testées (aucune base, aucun PDF ici).
  *
  * Ordre de confiance : le numéro de sécurité sociale (NIR) imprimé sur le bulletin, puis le prénom et le nom.

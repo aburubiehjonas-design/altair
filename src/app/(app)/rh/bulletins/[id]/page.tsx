@@ -15,7 +15,7 @@ const TONE: Record<PageMatchReason, string> = {
   nir: "text-[#1F6B3A]", nom: "text-[#1F6B3A]", suite: "text-[#8A5300]", homonymes: "text-[#A3242A]", recap: "text-muted", aucun: "text-[#A3242A]", illisible: "text-[#A3242A]",
 };
 
-/** Vérification d'un dépôt (v0.391) : une ligne par page, salarié proposé modifiable, puis distribution. */
+/** Vérification d'un dépôt (v0.400) : une ligne par page, salarié proposé modifiable, puis distribution. */
 export default async function PayslipBatchPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("team.sensitive");
   const { id } = await params;
