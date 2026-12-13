@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.394.0] — 13/12/2026 — RH : dossier contrôle URSSAF / inspection du travail, affichage obligatoire
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur d'URSSAF et un contrôleur des salariés » ; lot RH D)
+- `src/lib/team/inspection-pack.ts` (règles pures, testées) : pièces par salarié (registre, DPAE, contrat signé, planning signé, feuille de présence, autorisation de travail hors UE/EEE/Suisse, visite d'information et de prévention), état prêt / à vérifier / manquant / réservé / sans objet, résumé en %, liste « À faire ». Liste ALTAIR et repères d'articles « à valider par un professionnel ».
+- `src/lib/services/rh-inspection.ts` : `rhInspectionCheck` (team.view, salariés sous contrat sur la période, 1 à 12 mois), `rhInspectionDossier` (team.manage, ZIP en flux : sommaire, registre PDF + CSV, accusés DPAE, contrats signés, feuilles de présence du mois, copies des titres si team.sensitive, affiches salariés et dates de visite pour l'inspection du travail ; jamais de bulletin, NIR, IBAN ni fichier de santé ; audit `rh.inspection_dossier` + `file_downloads` avant envoi).
+- Lien contrôleur RH : `inspection_shares.scope = 'rh'` (migration `0207_controle_rh`), `createRhShare` / `listRhShares` / `revokeRhShare`, page publique `/controle` (vue « Dossier du personnel ») et ZIP `/controle/rh` en POST ; sommaire sans suivi interne ; lien inopérant si l'auteur perd team.manage. Audits `rh.share_create`, `rh.share_revoke`, `rh.share_access`.
+- Pages `/rh/controle` (organisme et période en pastilles, % prêt, « À faire » avec « Corriger », tableau par salarié, lien + QR) et `/rh/affichages` (affiches salariés du générateur Conformité avec les droits RH : `listPostings` / `savePosting` / `postingsPdf` acceptent `{ rh: true }`), route `/rh/affichages/pdf`, `/rh/controle/dossier`.
+- Affichage numérique : `myEstablishmentPostings` (self.view), section « Affichage du restaurant » dans Mon espace › Documents (affiches remplies seulement).
+- Tests : `tests/unit/inspection-pack.test.ts`, `tests/integration/rh-inspection.test.ts`.
+
 ## [0.393.0] — 13/12/2026 — Inventaire par zone, valeur du stock, ratio matière réel (lot 4 Achats)
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion… un patron qui regarde les chiffres des achats, inventaires » ; lot 4 choisi par carte)

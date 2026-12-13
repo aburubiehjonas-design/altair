@@ -5561,7 +5561,7 @@ export const inspectionShares = pgTable("inspection_shares", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   accessCount: integer("access_count").notNull().default(0),
   lastAccessAt: timestamp("last_access_at", { withTimezone: true }),
-  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période). */
+  /** v0.263 : « conformite » (dossier de l'organisme, module Conformité) ou « haccp » (accès contrôleur limité au HACCP, sur une période) ; v0.394 : « rh » (dossier contrôle URSSAF ou inspection du travail, sur des mois entiers). */
   scope: text("scope").notNull().default("conformite"),
   periodFrom: date("period_from"),
   periodTo: date("period_to"),
@@ -5569,7 +5569,7 @@ export const inspectionShares = pgTable("inspection_shares", {
 }, (t) => [
   uniqueIndex("inspection_shares_token_uq").on(t.tokenHash),
   index("inspection_shares_est_idx").on(t.organizationId, t.establishmentId),
-  check("inspection_shares_scope_ck", sql`${t.scope} IN ('conformite', 'haccp') AND (${t.scope} = 'conformite' OR (${t.periodFrom} IS NOT NULL AND ${t.periodTo} IS NOT NULL AND ${t.periodFrom} <= ${t.periodTo}))`),
+  check("inspection_shares_scope_ck", sql`${t.scope} IN ('conformite', 'haccp', 'rh') AND (${t.scope} = 'conformite' OR (${t.periodFrom} IS NOT NULL AND ${t.periodTo} IS NOT NULL AND ${t.periodFrom} <= ${t.periodTo}))`),
 ]);
 
 /** Version publiée du DUERP : instantané figé (ajout seul, trigger altair_forbid_mutation), numérotée par établissement. */

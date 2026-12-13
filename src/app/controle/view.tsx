@@ -20,6 +20,7 @@ export function InspectionShareView() {
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
   if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
   if (info.kind === "haccp") return <HaccpShareView info={info} token={token} />;
+  if (info.kind === "rh") return <RhShareView info={info} token={token} />;
   return (
     <div className="space-y-5" data-testid="share-view">
       <header className="text-center">
@@ -89,6 +90,41 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent">Télécharger le plan de maîtrise sanitaire (PDF)</button>
         </form>
         <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
+      </section>
+      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+    </div>
+  );
+}
+
+/** Dossier contrôle URSSAF / inspection du travail (v0.394) : personnel de la période et pièces, ZIP demandé en POST. */
+function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>; token: string }) {
+  return (
+    <div className="space-y-5" data-testid="rh-share-view">
+      <header className="text-center">
+        <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.inspector} · lecture seule</p>
+        <h1 className="mt-2 text-2xl font-semibold">Dossier du personnel · {info.establishment}</h1>
+        <p className="mt-1 text-sm text-muted">Période : {info.period} · transmis par {info.createdByName}{info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}</p>
+      </header>
+      <form method="post" action="/controle/rh">
+        <input type="hidden" name="token" value={token} />
+        <button type="submit" className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong">Télécharger tout le dossier (ZIP)</button>
+      </form>
+      <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
+        <h2 className="font-semibold">Pièces du dossier</h2>
+        <ul className="mt-2 divide-y divide-border">
+          {info.pieces.map((p) => <li key={p.label} className="flex justify-between gap-3 py-2"><span>{p.label}</span><span className="shrink-0 text-muted">{p.ready} salarié{p.ready > 1 ? "s" : ""}</span></li>)}
+        </ul>
+      </section>
+      <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
+        <h2 className="font-semibold">Personnel présent sur la période ({info.employees.length})</h2>
+        {info.employees.length === 0 ? <p className="mt-2 text-muted">Aucun salarié sous contrat sur la période.</p> : (
+          <ul className="mt-2 divide-y divide-border">
+            {info.employees.map((e, i) => (
+              <li key={i} className="py-2"><span className="font-medium">{e.name}</span>
+                <span className="block text-xs text-muted">{e.position} · {e.contract} · entré le {day(e.hiredOn)}{e.leftOn ? ` · sorti le ${day(e.leftOn)}` : ""}</span></li>
+            ))}
+          </ul>
+        )}
       </section>
       <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>

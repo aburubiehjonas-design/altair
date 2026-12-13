@@ -150,6 +150,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Prochaines étapes recommandées (ordre)
 
+- ✓ 13/12/2026 (v0.394) : RH › Contrôle URSSAF (dossier en un clic, ce qui manque, lien + QR code contrôleur) et RH › Affichage obligatoire lisible dans l'application salarié. Reste : liste des pièces à faire valider par un professionnel (K-394U).
 - ✓ 13/12/2026 (v0.393) : inventaire de fin de mois par zone (chambre froide, réserve, bar, cave), valeur du stock, ratio matière réel et théorique ; CA « Donnée manquante » jusqu'au branchement Cashpad.
 - HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.391).
 - Référencement (v0.341 fait) : suivre Search Console altair.paris (indexation, requêtes), enrichir les pages Solutions avec les vraies questions vues dans les requêtes, obtenir des liens depuis des annuaires de logiciels gratuits.

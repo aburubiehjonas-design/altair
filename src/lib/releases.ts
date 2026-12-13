@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.394.0",
+    date: "2026-12-13",
+    title: "RH : dossier prêt pour un contrôle URSSAF",
+    highlights: [
+      { text: "RH › Contrôle URSSAF : choisissez URSSAF ou Inspection du travail et la période, ALTAIR montre ce qui manque (DPAE, contrat signé, planning signé, pointages, titre de séjour, visite médicale) avec un bouton « Corriger ».", href: "/rh/controle" },
+      { text: "« Télécharger le dossier » : registre du personnel, accusés DPAE, contrats signés, feuilles de présence, titres de travail et affiches, dans un seul fichier." },
+      { text: "Lien et QR code pour le contrôleur, en lecture seule, valable 1 h à 3 jours, à couper quand vous voulez. Il ne voit jamais les bulletins de paie ni votre liste « À faire »." },
+      { text: "RH › Affichage obligatoire : les affiches pour les salariés, préremplies, à imprimer en un clic. Chaque salarié les lit aussi dans son application (Documents).", href: "/rh/affichages" },
+    ],
+  },
+  {
     version: "0.393.0",
     date: "2026-12-13",
     title: "Inventaire par zone et ratio matière",
