@@ -23,14 +23,8 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
           set +e
-          T="timeout 20"
-          echo "== Heure / démarrage / charge"; date -u; uptime -s; cat /proc/loadavg
-          echo "== Mémoire"; free -m | sed -n 1,2p
-          echo "== Top (CPU)"; timeout 15 top -bn1 -w 200 -o %CPU 2>&1 | sed -n 7,20p
-          echo "== Conteneurs"; $T docker ps -a --filter label=com.docker.compose.project=altair --format '{{.Names}} | {{.Status}} | {{.Image}}'
-          echo "== Image en ligne"; grep '^ALTAIR_IMAGE=' /opt/altair/.env | sed 's/.*://'
-          echo "== Santé locale"; P=$(grep '^ALTAIR_PORT=' /opt/altair/.env | cut -d= -f2-); curl -s -m 8 -o /dev/null -w "app %{http_code} %{time_total}s\n" "http://127.0.0.1:${P:-3100}/api/health"
-          echo "== Démarrage précédent : fin du journal noyau (OOM, blocages)"; timeout 20 journalctl -k -b -1 --no-pager 2>&1 | grep -i -E "oom|killed|hung|blocked for more|soft lockup|out of memory" | tail -15
-          echo "== Démarrage précédent : dernières lignes système"; timeout 20 journalctl -b -1 --no-pager -n 25 2>&1 | cut -c1-220
-          echo "== Journal application (après redémarrage)"; $T docker logs --tail 15 altair-app-1 2>&1 | cut -c1-200
+          echo "== Journal (démarrage précédent) 18:45-19:12 UTC, hors bruit"
+          timeout 40 journalctl -b -1 --no-pager --since "2026-12-13 18:45:00" --until "2026-12-13 19:12:00" -o short-iso 2>&1 | grep -v -E "ttrpc: received message|copy stream failed" | cut -c1-260 | head -150
+          echo "== Nombre de lignes par minute"
+          timeout 40 journalctl -b -1 --no-pager --since "2026-12-13 18:45:00" --until "2026-12-13 19:40:00" -o short-iso 2>&1 | cut -c1-16 | sort | uniq -c | head -60
           SH
