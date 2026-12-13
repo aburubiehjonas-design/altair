@@ -13,7 +13,7 @@ export const SELF_MANAGED_PURCHASING_PATHS = ["/fournisseurs", "/achats/mercuria
  */
 export const CLIENT_HIDDEN_PATHS = ["/achats/factures", "/stocks"] as const;
 /**
- * Pages ouvertes aux restaurants sous un préfixe masqué. Ratio matière, théorique / réel et pertes rouverts en v0.396
+ * Pages ouvertes aux restaurants sous un préfixe masqué. Ratio matière, théorique / réel et pertes rouverts en v0.393
  * (lot 4 Achats, choisi par le porteur le 13/12/2026 : inventaire de fin de mois, ratio matière réel, écarts).
  */
 const CLIENT_OPEN_PATHS = ["/stocks/inventaires", "/stocks/ratio-matiere", "/stocks/ecarts", "/stocks/pertes"] as const;

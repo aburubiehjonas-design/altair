@@ -184,7 +184,7 @@ export async function setProductFamily(ctx: AccessContext, id: string, family: s
 }
 
 /**
- * Range un produit dans une zone de stockage (v0.396) depuis l'écran d'inventaire : chambre froide, réserve, bar, cave…
+ * Range un produit dans une zone de stockage (v0.393) depuis l'écran d'inventaire : chambre froide, réserve, bar, cave…
  * Vide = sans zone. La zone sert à compter zone par zone et à lire la valeur du stock par zone.
  */
 export async function setProductZone(ctx: AccessContext, id: string, zone: string, dbx: DB = defaultDb) {

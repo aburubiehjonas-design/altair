@@ -17,7 +17,7 @@ const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 const eur = (m: Money | null) => (m === null ? missing : formatEUR(m));
 
 /**
- * Ratio matière (v0.396, lot 4 Achats) : pour le patron, le directeur d'exploitation et le contrôleur de gestion.
+ * Ratio matière (v0.393, lot 4 Achats) : pour le patron, le directeur d'exploitation et le contrôleur de gestion.
  * Entre deux inventaires validés : valeur du stock (par zone), consommation réelle, théorique, écart, ratio sur le CA HT.
  */
 export default async function FoodCostPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

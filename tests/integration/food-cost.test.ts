@@ -34,7 +34,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await pool.end(); });
 
-describe("Inventaire par zone (v0.396)", () => {
+describe("Inventaire par zone (v0.393)", () => {
   it("range un produit dans une zone (audit), refuse un autre restaurant", async () => {
     expect(await setProductZone(A.ctx, farine, "  Réserve ")).toBe("Réserve");
     expect(await setProductZone(A.ctx, vin, "Cave")).toBe("Cave");
@@ -55,7 +55,7 @@ describe("Inventaire par zone (v0.396)", () => {
   });
 });
 
-describe("Ratio matière (v0.396)", () => {
+describe("Ratio matière (v0.393)", () => {
   it("sans ventes : consommation réelle juste, chiffre d'affaires et ratio « Donnée manquante » (jamais 0)", async () => {
     await validateInventory(A.ctx, invB);
     const r = await foodCostReport(A.ctx, invA, invB);

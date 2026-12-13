@@ -48,7 +48,7 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
   } catch (e) { return toError(e, "stocks"); }
 }
 
-/** Range un produit dans une zone depuis l'écran d'inventaire (v0.396) ; une erreur ne bloque pas le comptage. */
+/** Range un produit dans une zone depuis l'écran d'inventaire (v0.393) ; une erreur ne bloque pas le comptage. */
 export async function setZoneAction(f: FormData): Promise<StockState> {
   const s = await requirePage("stock.manage");
   try { await setProductZone(s.ctx, String(f.get("id") ?? ""), String(f.get("zone") ?? "")); }

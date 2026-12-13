@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.396.0] — 13/12/2026 — Inventaire par zone, valeur du stock, ratio matière réel (lot 4 Achats, numéro provisoire)
+## [0.393.0] — 13/12/2026 — Inventaire par zone, valeur du stock, ratio matière réel (lot 4 Achats)
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion… un patron qui regarde les chiffres des achats, inventaires » ; lot 4 choisi par carte)
 - Zones de stockage (`src/lib/stock/storage-zones.ts`) : Chambre froide, Congélateur, Réserve, Bar, Cave proposées d'office, zones libres gardées ; valeur par zone (ligne sans prix exclue, zone sans valeur = Donnée manquante).

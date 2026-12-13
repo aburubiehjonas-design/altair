@@ -1,5 +1,5 @@
 /**
- * Inventaire de fin de mois et ratio matière (v0.396, lot 4 Achats).
+ * Inventaire de fin de mois et ratio matière (v0.393, lot 4 Achats).
  * Entre deux inventaires validés d'un établissement : valeur du stock par zone, consommation réelle par groupe,
  * théorique (ventes × fiches, src/lib/services/theoretical-stock.ts), écart, et ratio matière rapporté au CA HT de caisse.
  * Lecture seule : permission stock.view (+ sales.view pour le chiffre d'affaires), filtrage organization_id, contrôle

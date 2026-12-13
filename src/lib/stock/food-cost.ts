@@ -1,5 +1,5 @@
 /**
- * Ratio matière (v0.396, lot 4 Achats) : ce que la cuisine et le bar ont réellement consommé, rapporté au chiffre
+ * Ratio matière (v0.393, lot 4 Achats) : ce que la cuisine et le bar ont réellement consommé, rapporté au chiffre
  * d'affaires HT de la même période, comparé à ce que les ventes × fiches techniques auraient dû consommer.
  *
  * - Consommation matière = alimentaire (solide alimentaire) + boissons (liquide). Le non alimentaire (entretien, emballages)

@@ -1,5 +1,5 @@
 /**
- * Zones de stockage de l'inventaire (v0.396, lot 4 Achats) : l'équipe compte zone par zone (chambre froide, réserve, bar,
+ * Zones de stockage de l'inventaire (v0.393, lot 4 Achats) : l'équipe compte zone par zone (chambre froide, réserve, bar,
  * cave…) et la valeur du stock se lit par zone. La zone vient de la fiche produit (texte libre, modifiable) ; ces zones
  * sont proposées d'office, le restaurant peut en ajouter d'autres.
  */

@@ -3025,7 +3025,7 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();
   await p.goto(BASE + "/achats/mercuriales");
   await p.getByRole("heading", { name: "Mercuriales" }).first().waitFor();
-  // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.396).
+  // v0.235 : stock et factures restent hors du module d'un restaurant (réglages rendus en v0.337 ; pertes, écarts et ratio matière en v0.393).
   for (const path of ["/stocks", "/stocks/seuils"]) {
     await p.goto(BASE + path);
     await p.getByRole("heading", { name: "Page introuvable" }).waitFor();

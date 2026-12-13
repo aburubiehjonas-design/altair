@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.396.0",
+    version: "0.393.0",
     date: "2026-12-13",
     title: "Inventaire par zone et ratio matière",
     highlights: [

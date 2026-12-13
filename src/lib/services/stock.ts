@@ -220,7 +220,7 @@ export async function getInventory(ctx: AccessContext, id: string, dbx: DB = def
 
 /**
  * Enregistre les quantités comptées d'un brouillon (quantité vide = article non compté). Par défaut, remplace toutes les
- * lignes. `merge` (v0.396, comptage zone par zone à plusieurs) : seuls les articles envoyés changent, les comptages des
+ * lignes. `merge` (v0.393, comptage zone par zone à plusieurs) : seuls les articles envoyés changent, les comptages des
  * autres appareils (autre zone) sont gardés.
  */
 export async function saveInventoryCounts(ctx: AccessContext, id: string, counts: { itemId: string; quantity: string }[], dbx: DB = defaultDb, opts: { merge?: boolean } = {}) {
