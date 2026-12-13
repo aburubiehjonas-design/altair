@@ -3,7 +3,7 @@
 ## [0.421.0] — 13/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
 
 ### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)
-- Migration `0222_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
+- Migration `0223_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
 - `src/lib/purchasing/franco.ts` : `francoOf`, `lineFrancoQuantity` (bouteilles : produit à la bouteille, ou pièce/fût avec contenance liquide ; litres : produit en L/cl, sinon contenance × quantité), `francoStatus`, libellés. Décimal uniquement.
 - Fiche fournisseur et planning : unité du franco (€ HT, bouteilles, litres) à côté du montant ; `setSupplierPlanningTerms` et `supplierSchema` acceptent `minOrderUnit`.
 - Panier (Commander), bon de commande (brouillon) et envoi : franco compté dans l'unité du fournisseur (barre, « encore 2 bouteilles », produits sans contenance signalés non comptés) ; `assertFranco` refuse l'envoi sous le franco en bouteilles/litres comme en euros. `getOrder` renvoie `franco` et `francoReached`.
@@ -15,6 +15,16 @@
 - `setSupplierPlanningTerms` accepte `orderNote` (espaces resserrés, vide = aucun cas particulier), audit `supplier.planning_terms` avec l'ancienne valeur ; `savePlanningTermsAction` accepte le champ `orderNote`.
 - Lecture seule inchangée pour les membres sans droit de gestion des achats.
 - Test : `tests/integration/purchases.test.ts` (cas particulier : enregistrement, vidage, longueur, isolation, audit).
+
+## [0.417.0] — 13/12/2026 — Achats : prix du colis au panier (conditionnement saisi sur l'offre)
+
+### Ajouté (Jonas, 13/12/2026 : « Eau gazeuse 50clx20, prix à la bouteille 0,56 €… quand j'ajoute au panier faut le vrai prix x20 »)
+- Cause : le champ « Conditionnement » d'une offre sur la fiche produit n'était qu'un libellé ; le nombre (x20) n'était jamais lu. Pire, un libellé sur une offre d'une unité forçait un colis de 1 et masquait le conditionnement de la fiche produit.
+- `supplier_offers.order_pack_size` (migration 0222, `0222_conditionnement_offres`) : unités de stock par colis chez ce fournisseur. `offerPackSize()` le retient en priorité, sinon la règle d'import v0.225. Le panier, le bon, les totaux et le franco utilisent déjà prix par unité de stock × colis : aucun changement de calcul, seulement la bonne taille de colis.
+- Fiche produit › Offres fournisseurs : « Ce prix est » à l'unité / au colis entier / pour une autre quantité + « Conditionnement (unités par colis) » + nom du colis, aperçu « 20 × 0,56 € = 11,20 € HT » ; suggestion lue dans le nom (`src/lib/purchasing/pack-count.ts`). Au colis, le contenu de l'offre = colis (prix unitaire = prix ÷ colis) : jamais de double multiplication. Sans mode (imports, autres formulaires) : conditionnement inchangé.
+- Jonas (13/12, 18 h 31) : unité de stock corrigible sur un produit déjà utilisé entre unités de comptage (pièce, bouteille, fût, carton, colis, lot, botte, `src/lib/purchasing/count-units.ts`) : même nombre, autre nom ; offres et historique de prix de l'offre suivent. Kg, L, heure, forfait restent figés.
+- Chaque offre affiche le prix de son colis (« Colis x20 : 11,20 € HT »).
+- Tests : `tests/unit/pack-count.test.ts`, `tests/integration/offer-pack-size.test.ts`.
 
 ## [0.416.0] — 13/12/2026 — Mes données : export complet, fermeture du compte, archive avant suppression
 

@@ -1,5 +1,5 @@
 {
-  "id": "4e971cf6-de1a-4963-b697-7643ef701522",
+  "id": "046a5360-1d1a-4175-b8c2-83b99c572c90",
   "prevId": "49252254-7334-4a04-8647-7cb2fb596259",
   "version": "7",
   "dialect": "postgresql",
@@ -50226,6 +50226,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "order_pack_size": {
+          "name": "order_pack_size",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "platform_offer_id": {
           "name": "platform_offer_id",
           "type": "uuid",
@@ -50433,6 +50439,10 @@
         "supplier_offers_price_ck": {
           "name": "supplier_offers_price_ck",
           "value": "\"supplier_offers\".\"price_ht\" >= 0 AND \"supplier_offers\".\"content_quantity\" > 0"
+        },
+        "supplier_offers_order_pack_ck": {
+          "name": "supplier_offers_order_pack_ck",
+          "value": "\"supplier_offers\".\"order_pack_size\" IS NULL OR \"supplier_offers\".\"order_pack_size\" > 0"
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
@@ -50671,18 +50681,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_order_quantity": {
-          "name": "min_order_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "min_order_unit": {
-          "name": "min_order_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "order_cutoff": {
           "name": "order_cutoff",
           "type": "text",
@@ -50862,10 +50860,6 @@
         "suppliers_cutoff_ck": {
           "name": "suppliers_cutoff_ck",
           "value": "\"suppliers\".\"order_cutoff\" IS NULL OR \"suppliers\".\"order_cutoff\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
-        },
-        "suppliers_min_order_qty_ck": {
-          "name": "suppliers_min_order_qty_ck",
-          "value": "(\"suppliers\".\"min_order_quantity\" IS NULL AND \"suppliers\".\"min_order_unit\" IS NULL) OR (\"suppliers\".\"min_order_quantity\" > 0 AND \"suppliers\".\"min_order_unit\" IN ('bouteille', 'L'))"
         },
         "suppliers_siret_ck": {
           "name": "suppliers_siret_ck",

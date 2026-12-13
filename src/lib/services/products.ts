@@ -1,6 +1,7 @@
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { familyKey } from "@/lib/purchasing/product-images";
+import { canRelabelUnit } from "@/lib/purchasing/count-units";
 /**
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
@@ -143,7 +144,9 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   data.family = await orgFamily(ctx, data.family, dbx);
   const [before] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!before) throw new ProductError("Produit introuvable.");
-  if (data.unit !== before.unit && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
+  // Unité de comptage corrigée (bouteille → fût, v0.417) : même nombre, autre nom ; les offres fournisseurs suivent.
+  const relabel = data.unit !== before.unit && canRelabelUnit(before.unit, data.unit);
+  if (data.unit !== before.unit && !relabel && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const allergensChanged = !sameSet(data.allergens, before.allergens) || !sameSet(data.allergenTraces, before.allergenTraces);
@@ -157,6 +160,13 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
         ...data, ...verification, updatedAt: new Date(),
         catalogPriceDate: data.catalogPriceHt === null ? null : priceChanged ? today() : before.catalogPriceDate,
       }).where(eq(schema.purchaseItems.id, id)).returning();
+      if (relabel) {
+        const O = schema.supplierOffers;
+        const moved = await tx.update(O).set({ contentUnit: data.unit, updatedBy: ctx.userId, updatedAt: new Date() })
+          .where(and(eq(O.organizationId, ctx.organizationId), eq(O.itemId, id), eq(O.contentUnit, before.unit))).returning({ id: O.id });
+        if (moved.length) await tx.update(schema.supplierOfferPrices).set({ contentUnit: data.unit })
+          .where(and(inArray(schema.supplierOfferPrices.offerId, moved.map((m) => m.id)), eq(schema.supplierOfferPrices.contentUnit, before.unit)));
+      }
       if (priceChanged) await tx.insert(schema.catalogPriceChanges).values({ organizationId: ctx.organizationId, itemId: id, supplierId: row!.defaultSupplierId, oldPriceHt: before.catalogPriceHt, newPriceHt: data.catalogPriceHt!, effectiveDate: today(), source: "manual", createdBy: ctx.userId });
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "product.update", entityType: "purchase_item", entityId: id, before, after: row });
       return row!;

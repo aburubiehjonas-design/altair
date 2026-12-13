@@ -81,7 +81,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               allergens: item.allergens, allergenTraces: item.allergenTraces, allergensVerified: !!item.allergensVerifiedAt }} />
         </Card>}
       </div>
-      {canPurchases && <div className="mt-6"><ProductOffers itemId={id} unit={item.unit} cmp={cmp} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} logos={logos} canManage={canOffers} open={openOffer} /></div>}
+      {canPurchases && <div className="mt-6"><ProductOffers itemId={id} itemName={item.name} unit={item.unit} cmp={cmp} suppliers={suppliers.map((x) => ({ id: x.id, name: x.name }))} logos={logos} canManage={canOffers} open={openOffer} /></div>}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
         <Card>
           <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
