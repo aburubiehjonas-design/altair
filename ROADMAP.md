@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.413)** : corrections de l'audit 360° pour Achats (démarrage guidé, mercuriale en photo, téléphone 320 px, test colis → kilo) et Affichage (une famille de modèles à la fois sur téléphone).
 **13/12/2026 (v0.412)** : audit 360°, points critiques : photo de pointage au choix (CNIL), mentions légales et textes juridiques finaux, mots de passe trop faciles refusés.
 
 **13/12/2026 (v0.409)** : RH › Affichage obligatoire rempli tout seul d'après la liste officielle (articles de loi, inspection et médecine du travail trouvées dans l'annuaire public, horaires depuis les shifts), un seul encadré « À compléter », PDF prêts à imprimer.
