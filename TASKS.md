@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] RH › Bulletins de paie : un seul PDF du cabinet découpé par salarié (n° de sécu ou nom), distribution immédiate si tout est reconnu, pages à classer sinon, suivi du mois déposé / manquant / lu (v0.400). Reste : essayer avec un vrai PDF du cabinet (Silae, Sage…) et ajuster la reconnaissance si besoin.
 - [x] HACCP lot F : registre de décongélation (étiquette J+n, produit · prénom · imprimer), vérification mensuelle des thermomètres dans l'eau glacée avec rappel automatique, mention DDM distincte de la DLC secondaire sur les entamés, dossier PDF complété (v0.399).
 - [x] Marketing, visible partout : cohérence nom/adresse/téléphone/site/horaires (Google automatique, autres sites « Identique » / « Différent »), page publique /restaurant/[adresse] indexée avec carte et horaires, à faire de la semaine depuis les recherches Google (v0.398). Reste possible : photos sur la page publique ; Apple Business Connect si Apple ouvre son API.
 - [x] Achats, lot 5 : alertes de hausse de prix avec surcoût annuel, fiches et plats touchés (marge avant/après), fournisseur moins cher connu et brouillon d'e-mail de négociation jamais envoyé par ALTAIR (v0.397).

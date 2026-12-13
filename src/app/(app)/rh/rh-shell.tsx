@@ -5,7 +5,7 @@ import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
-export type RhTab = "surveiller" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "absences" | "masse" | "objectifs" | "entretiens";
+export type RhTab = "surveiller" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean }[] = [
   { key: "surveiller", href: "/rh", label: "À surveiller" },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
@@ -14,6 +14,7 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payr
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },
+  { key: "bulletins", href: "/rh/bulletins", label: "Bulletins de paie", sensitive: true },
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs du planning" },

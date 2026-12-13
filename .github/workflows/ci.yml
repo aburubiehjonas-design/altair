@@ -49,6 +49,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Base neuve : toutes les migrations passent dans une seule transaction (drizzle) et chaque table de plus prend des verrous ;
+      # la limite par défaut (64 par connexion) ne suffit plus depuis ~212 migrations (« out of shared memory », v0.400).
+      - name: Postgres, plus de verrous par transaction
+        run: |
+          PG=$(docker ps -q --filter ancestor=postgres:16-alpine)
+          docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          docker restart "$PG"
+          for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       # Modèle de détourage des photos (v0.239), testé pour de vrai : téléchargé depuis GitHub, empreinte vérifiée.
       - run: node scripts/fetch-cutout-model.mjs
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
@@ -128,6 +136,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Base neuve : toutes les migrations passent dans une seule transaction (drizzle) et chaque table de plus prend des verrous ;
+      # la limite par défaut (64 par connexion) ne suffit plus depuis ~212 migrations (« out of shared memory », v0.400).
+      - name: Postgres, plus de verrous par transaction
+        run: |
+          PG=$(docker ps -q --filter ancestor=postgres:16-alpine)
+          docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          docker restart "$PG"
+          for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright

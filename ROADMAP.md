@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.400)** : RH, bulletins de paie en un seul dépôt : le PDF du cabinet est découpé par salarié et rangé dans son application ; suivi du mois (déposé, manquant, lu).
 **13/12/2026 (v0.398)** : Marketing › Google › Partout, mêmes infos partout (Google comparé tout seul, autres sites d'un geste), page publique du restaurant indexée par Google, à faire de la semaine tiré des recherches Google.
 **13/12/2026 (v0.397)** : Achats, page « Hausses de prix » (surcoût sur un an, plats dont la marge baisse, fournisseur moins cher, brouillon d'e-mail de négociation envoyé par la personne).
 **13/12/2026 (v0.396)** : Marketing, « Mes notes partout » (toutes les notes sur une page, Google automatique) et QR code d'avis vers la plateforme qui a le moins d'avis.
