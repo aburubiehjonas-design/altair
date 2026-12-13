@@ -1548,6 +1548,13 @@
       "when": 1797172171616,
       "tag": "0220_pointeuse_photo_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797180585573,
+      "tag": "0221_fermeture_compte",
+      "breakpoints": true
     }
   ]
 }
