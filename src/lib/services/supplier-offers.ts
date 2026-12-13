@@ -306,7 +306,7 @@ export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = def
 }
 
 /**
- * Actions en lot sur les références cochées (v0.422, demande du porteur du 13/12/2026, Mercuriales › Références fournisseurs) :
+ * Actions en lot sur les références cochées (v0.425, demande du porteur du 13/12/2026, Mercuriales › Références fournisseurs) :
  * masquer ou réafficher dans Commandes, supprimer (offres archivées, commandes et factures passées intactes), changer la catégorie
  * (famille des pastilles) ou le type de produit (boissons, alimentaire, ménager, autre). La catégorie et le type appartiennent au
  * produit : toutes ses références suivent. Une seule transaction, un seul journal d'audit pour le lot.

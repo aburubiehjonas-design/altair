@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Achats : références fournisseurs en lot dans Mercuriales (cocher, masquer/afficher, catégorie, type, supprimer) (v0.422).
+- [x] Achats : références fournisseurs en lot dans Mercuriales (cocher, masquer/afficher, catégorie, type, supprimer) (v0.425).
+- [x] Audit 360° (simplicité) : notifications en une ligne, « Lui transférer la direction », bulles « ? » d'une phrase avec source sur les règles du planning et de la paie (v0.423). Reste possible : bulles sur les règles HACCP (températures) avec source officielle.
 - [x] Achats : colis des anciennes saisies repris (offre « x20 » ou fiche produit), recherche Commander par début de mot (v0.420).
 - [x] Achats : bouton « Catégories » de Mercuriales toujours visible (régression signalée le 13/12), catégories proposées dont Vins et champagne et Consommables (v0.419).
 - [x] Achats : conditionnement saisi sur l'offre (x20, x6…), prix à l'unité ou au colis, prix du colis au panier, au bon et au franco (v0.417).
@@ -180,6 +181,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (13/12/2026, v0.422 « Planning : valider un shift en un clic »)
+- [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).
 
 ## Terminé (13/12/2026, v0.418 « RH : corrections de l'audit 360° »)
 - [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».

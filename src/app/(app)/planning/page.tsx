@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { AlertTriangle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
@@ -337,7 +338,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <ul className="space-y-1 text-[13px]">
             {w.alerts.map((a, i) => {
               const r = w.rows.find((x) => x.employee.id === a.employeeId);
-              return <li key={i} className="flex items-start gap-2"><AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-danger" : "text-warning")} /><span><span className="font-medium">{r?.employee.firstName} {r?.employee.lastName}</span> : {a.message}</span></li>;
+              return <li key={i} className="flex items-start gap-2"><AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", a.level === "danger" ? "text-danger" : "text-warning")} /><span><span className="font-medium">{r?.employee.firstName} {r?.employee.lastName}</span> : {a.message}{a.rule && <Hint rule={a.rule} className="ml-1.5" />}</span></li>;
             })}
           </ul>
         </section>

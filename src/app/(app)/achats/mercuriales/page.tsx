@@ -91,7 +91,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
     return `/achats/mercuriales${qs ? `?${qs}` : ""}`;
   };
   const href = (v: string) => link({ vue: v, famille: null });
-  // Actions en lot (v0.422) : onglet Références, pour qui peut masquer/supprimer ou ranger les produits.
+  // Actions en lot (v0.425) : onglet Références, pour qui peut masquer/supprimer ou ranger les produits.
   const bulk = view === "references" && (canDelete || canEditCategories);
   const famByKey = new Map<string, string>();
   for (const f of [...Object.values(familySettings).map((x) => x.family), ...offers.map((o) => o.family)]) if (f && !famByKey.has(familyKey(f))) famByKey.set(familyKey(f), f);

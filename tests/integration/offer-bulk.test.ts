@@ -30,7 +30,7 @@ const offers = () => db.select({ id: O.id, hiddenAt: O.hiddenAt, archivedAt: O.a
 const items = (ids: string[]) => db.select({ id: schema.purchaseItems.id, family: schema.purchaseItems.family, category: schema.purchaseItems.category, defaultSupplierId: schema.purchaseItems.defaultSupplierId })
   .from(schema.purchaseItems).where(inArray(schema.purchaseItems.id, ids));
 
-describe("Références fournisseurs en lot (v0.422)", () => {
+describe("Références fournisseurs en lot (v0.425)", () => {
   it("masque puis réaffiche plusieurs références d'un coup, audité", async () => {
     expect((await bulkOffers(A.ctx, [o1, o2], { kind: "hide" })).offers).toBe(2);
     // Déjà masquées : rien ne change.

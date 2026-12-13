@@ -1,10 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MemberError, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
+import { MemberError, transferOwnership, inviteMember, memberResetLink, removeMember, resendInvite, resetMemberPermissions, applyJobProfile, setMemberPermissions, updateMember } from "@/lib/services/members";
 import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/audit-chain";
@@ -65,6 +66,13 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   try { await removeMember(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/administration");
   return { status: "success", message: "Membre supprimé." };
+}
+
+/** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
+export async function transferOwnershipAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("members.manage");
+  try { await transferOwnership(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
+  redirect("/login");
 }
 
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {

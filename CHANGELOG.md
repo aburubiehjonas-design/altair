@@ -1,11 +1,44 @@
 # Journal des modifications
 
-## [0.422.0] — 13/12/2026 — Achats : références fournisseurs en lot
+## [0.425.0] — 13/12/2026 — Achats : références fournisseurs en lot
 
 ### Ajouté (Jonas, 13/12/2026 : « dans Références fournisseurs, la possibilité de cocher des produits et de supprimer, changer de familles, changer de catégories… ou de masquer »)
 - Mercuriales › Références fournisseurs : mode « Sélectionner » (cases par ligne, Tout cocher / Tout décocher sur la page, cocher toutes les références du filtre sur toutes les pages) et barre d'actions : Masquer, Afficher, Catégorie (famille des pastilles), Type (catégorie de la fiche produit : boissons, alimentaire, ménager, autre), Supprimer (confirmation).
 - Service `bulkOffers()` (`src/lib/services/supplier-offers.ts`) : une transaction, filtrage `organization_id`, un audit `supplier_offer.bulk_*` par lot ; masquer/supprimer = `purchases.manage`, catégorie/type = `stock.manage` ou `purchases.manage`. Suppression = offres archivées + fournisseur habituel retiré comme `archiveOffer`. Catégorie ramenée à une catégorie existante (`orgFamily`, exportée de `products.ts`). Au plus 5 000 références par lot.
 - Composant `src/components/purchasing/offer-bulk.tsx`, action `src/app/(app)/achats/mercuriales/actions.ts`, test `tests/integration/offer-bulk.test.ts`. Pas de migration.
+
+## [0.424.0] — 13/12/2026 — Adresses proposées dans les fiches société et établissement
+
+### Ajouté (Jonas, 13/12/2026 : « dans coordonnées fiche établissement ou société pareille recherche prédéfinie des adresses »)
+- Administration › fiche établissement (création et modification) : le champ Adresse reprend `AddressField` (Base Adresse Nationale via la Géoplateforme IGN, sans clé) et remplit code postal et ville.
+- Fiche société (création et modification) : Siège social avec suggestions, adresse complète sur une ligne (`oneLine`, `oneLineAddress` dans `src/lib/structure/address-directory.ts`).
+- Mentions employeur (fiche complète) : même recherche d'adresse.
+- Action serveur `lookupStructureAddressAction` (`structure.manage`, seul le texte tapé est envoyé). Pas de migration.
+- Tests : `tests/unit/address-directory.test.ts`.
+## [0.423.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
+
+### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)
+- UX-001 : Mes préférences de notification (`/notifications/preferences`) : une ligne par sujet, la description dans une bulle « ? », « Réglé ailleurs » au lieu de la phrase complète, textes raccourcis (≈ 180 mots visibles au lieu de 915). Modèles (`/notifications/modeles`) : une ligne par notification, « Modifier » ouvre les textes ; variables repliées (≈ 110 mots au lieu de 685).
+- UX-002 : Administration › Membres : « Lui transférer la direction » (propriétaire seulement, membre déjà connecté) : le membre devient propriétaire de tous les établissements, l'ancien propriétaire administrateur, les deux sont déconnectés pour reprendre leurs nouveaux droits (`transferOwnership`, audit `member.transfer_ownership`).
+- AUTONOMIE-005 : bulle « ? » (`src/components/ui/hint.tsx`) d'une phrase avec sa source officielle (`src/lib/help/rules.ts`, sources relues le 13/12/2026 : service-public F990, F2327, F18205 ; fiche HCR de la DREETS Grand Est). Posée sur les alertes HCR du planning (48 h, 11 h/11 h 30 par jour, repos de 11 h, 2 jours de repos), le champ Pause des shifts et les majorations de la paie ; les longs textes de la paie et de la bande d'heures sont repliés.
+- Notifications (`/notifications`) : bouton « Tout supprimer » (confirmation, efface seulement mes notifications, audit `notification.clear_all`), demandé par Jonas le 13/12.
+- Sans migration. Tests : `tests/integration/transfer-ownership.test.ts`, `tests/integration/notifications-clear.test.ts`, `tests/unit/help-rules.test.ts`.
+
+## [0.422.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
+
+### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
+- Fenêtre rapide d'un shift (`ShiftPopover`, `src/app/(app)/planning/grid.tsx`) : bouton « ✓ Valider le shift » entre Enregistrer et Supprimer, affiché seulement pour un shift affecté, du jour ou passé, pas encore validé (mêmes conditions que « Plus d'options »).
+- Action `quickValidateShift` (`src/app/(app)/planning/actions.ts`) : si les horaires, la pause, le nom ou les repas ont été changés dans la fenêtre, ils sont d'abord enregistrés (`updateShift`), puis le shift est validé par le même service que « Plus d'options » (`validateShift` : `team.manage`, journal `shift.validate`), heures réelles = horaires du shift, repas de la fenêtre. Pour corriger des heures réelles différentes du prévu ou « N'est pas venu(e) », « Plus d'options » reste là. Aucune migration.
+- Parcours e2e : validation du shift du 24/11 depuis la petite fenêtre.
+
+## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
+
+### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)
+- Panne 20 h 09-20 h 39 puis 20 h 50 : chaque déploiement se figeait dans `deploy.sh` au contrôle de la clé Firebase (`[[ =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]`, première clé réelle), saturant le VPS ; deux redémarrages depuis OVH (K-482). Contrôle remplacé par `b64_ok` (longueur bash + `tr`, linéaire) pour Firebase et APNs.
+- `deploy/watchdog.sh` (ADR-283) : chaque minute, relance l'application après 3 échecs de `/api/health`, puis la base si besoin ;
+  au plus 3 relances par heure, rien pendant un déploiement. Posé dans la crontab altair par `deploy.sh`, copié par la CI.
+- Mémoire du conteneur application 1,5 → 2 Go (`ALTAIR_APP_MEM`, plafond ALTAIR de 6 Go inchangé).
+- Sonde `surveillance.yml` : minutes décalées (`7-59/10`), aucune exécution automatique n'avait eu lieu avec `*/10`.
 
 ## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
 
@@ -54,6 +87,7 @@
 - REG-013 : suppression d'un établissement ou d'une société refusée sans archive complète téléchargée dans les 7 derniers jours (`src/lib/services/export-archive-gate.ts`) ; l'écran de suppression devient « 1. Gardez une archive · 2. Confirmer ».
 - Migration 0221 (`0221_fermeture_compte`) : `organizations.closure_requested_at` / `closure_requested_by`, source `organization_export` dans `file_downloads`.
 - Tests : `tests/integration/organization-export.test.ts` ; les tests de suppression marquent l'archive comme prise (`markArchivesTaken`).
+
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)

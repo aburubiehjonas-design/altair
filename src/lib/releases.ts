@@ -17,12 +17,51 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.422.0",
+    version: "0.425.0",
     date: "2026-12-13",
     title: "Achats : cocher plusieurs références fournisseurs et agir en une fois",
     highlights: [
       { text: "Mercuriales › Références fournisseurs : bouton « Sélectionner », puis cochez les lignes (ou « Tout cocher », sur la page ou sur toutes les pages).", href: "/achats/mercuriales?vue=references" },
       { text: "Une barre en bas : masquer ou réafficher dans Commandes, changer de catégorie, changer de type (boissons, alimentaire, ménager, autre) ou supprimer, avec confirmation. Les commandes et factures passées restent intactes." },
+    ],
+  },
+  {
+    version: "0.424.0",
+    date: "2026-12-13",
+    title: "Adresses proposées dans les fiches société et établissement",
+    highlights: [
+      { text: "Fiche établissement : tapez le début de l'adresse, touchez la bonne, le code postal et la ville se remplissent seuls.", href: "/administration" },
+      { text: "Fiche société : le siège social se choisit de la même façon, en une ligne complète." },
+      { text: "Même recherche dans Mentions employeur. La saisie à la main reste possible." },
+    ],
+  },
+  {
+    version: "0.423.0",
+    date: "2026-12-13",
+    title: "Plus simple : notifications, direction, bulles « ? »",
+    highlights: [
+      { text: "Notifications : une ligne par sujet, le détail dans une bulle « ? ». Modèles : une ligne par notification, « Modifier » pour ouvrir.", href: "/notifications/preferences" },
+      { text: "Notifications : « Tout supprimer » vide la liste en un clic.", href: "/notifications" },
+      { text: "Membres : « Lui transférer la direction » donne le compte à un autre membre en un clic ; vous restez administrateur.", href: "/administration" },
+      { text: "Planning et paie : une bulle « ? » explique chaque règle (48 h, repos de 11 h, pause, heures sup.) en une phrase, avec sa source officielle.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.422.0",
+    date: "2026-12-13",
+    title: "Planning : valider un shift en un clic",
+    highlights: [
+      { text: "Grille de la semaine : dans la petite fenêtre d'un shift, un bouton vert « Valider le shift » à côté d'Enregistrer. Plus besoin de passer par « Plus d'options » : le shift est validé avec ses horaires (et les repas cochés), la coche verte apparaît.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.421.0",
+    date: "2026-12-13",
+    title: "Site plus robuste : relance automatique en cas de blocage",
+    highlights: [
+      { text: "Correction de la mise en ligne qui avait bloqué le serveur le 13 décembre au soir (contrôle de la clé des notifications des applis)." },
+      { text: "Si ALTAIR se bloque malgré tout, le serveur le relance tout seul en 3 à 5 minutes, sans redémarrage depuis OVH." },
+      { text: "L'application dispose de plus de mémoire, et le contrôle du site toutes les 10 minutes tourne maintenant tout seul." },
     ],
   },
   {

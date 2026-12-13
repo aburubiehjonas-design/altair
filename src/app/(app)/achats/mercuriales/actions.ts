@@ -8,7 +8,7 @@ import { SupplierOfferError, bulkOffers, type OfferBulkOp } from "@/lib/services
 export type OfferBulkState = { ok: true; message: string } | { ok: false; error: string };
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 
-/** Références cochées dans Mercuriales (v0.422) : masquer, afficher, supprimer, changer de catégorie ou de type, en un clic. */
+/** Références cochées dans Mercuriales (v0.425) : masquer, afficher, supprimer, changer de catégorie ou de type, en un clic. */
 export async function bulkOffersAction(ids: string[], kind: OfferBulkOp["kind"], value?: string): Promise<OfferBulkState> {
   const s = await requirePage("purchases.view");
   const op: OfferBulkOp | null = kind === "hide" || kind === "show" || kind === "delete" ? { kind }

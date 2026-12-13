@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { bulkOffersAction } from "@/app/(app)/achats/mercuriales/actions";
 
 /**
- * Références fournisseurs à cocher (v0.422, demande du porteur du 13/12/2026) : « Sélectionner », cocher des lignes
+ * Références fournisseurs à cocher (v0.425, demande du porteur du 13/12/2026) : « Sélectionner », cocher des lignes
  * (ou tout cocher, sur la page ou sur toutes les pages du filtre), puis une barre d'actions en bas : masquer ou afficher
  * dans Commandes, changer de catégorie, changer de type, supprimer (avec confirmation).
  */
