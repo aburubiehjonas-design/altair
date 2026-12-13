@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -106,8 +107,18 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
 export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: DB = defaultDb) {
   const w = await publishedWeek(ctx, anyDate, dbx);
   const mine = w.people.find((p) => p.isMe);
-  return { firstName: w.me.firstName, monday: w.monday, days: w.days, published: w.published, changedAt: w.changedAt, notes: w.notes,
-    shifts: mine?.shifts ?? [], absences: mine?.absences ?? [], minutes: mine?.minutes ?? 0 };
+  const shifts = mine?.shifts ?? [], absences = mine?.absences ?? [];
+  // v0.394 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
+  let myChange: { at: Date; days: string[] } | null = null;
+  if (w.published) {
+    const [n] = await dbx.select().from(schema.planningNotices).where(and(eq(schema.planningNotices.organizationId, ctx.organizationId),
+      eq(schema.planningNotices.employeeId, w.me.id), eq(schema.planningNotices.weekStart, w.monday)));
+    const live = n ? changedDays(n.lines, weekLines(w.monday, shifts, absences)) : [];
+    const days = [...new Set([...(n?.changedDays ?? []), ...live])].sort();
+    if (days.length) myChange = { at: live.length && w.changedAt ? w.changedAt : n!.notifiedAt, days };
+  }
+  return { firstName: w.me.firstName, monday: w.monday, days: w.days, published: w.published, changedAt: w.changedAt, myChange, notes: w.notes,
+    shifts, absences, minutes: mine?.minutes ?? 0 };
 }
 
 /* ── Annuaire ──────────────────────────────────────────────────────────── */

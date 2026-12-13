@@ -1,0 +1,119 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { myCounters, shiftMonth } from "@/lib/services/my-counters";
+import { asBankDays, hourBankYearEndAlert } from "@/lib/services/hour-bank";
+import { addDays, fmtHours, shortDate } from "@/lib/team/planning";
+import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { todayParis } from "@/lib/web/scope";
+import { Alert, EmptyState } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { signedHours } from "./format";
+
+export const metadata = { title: "Mes heures" };
+const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const diffTone = (m: number) => (m > 0 ? "text-accent" : m < 0 ? "text-danger" : "text-muted");
+
+/**
+ * « Mon espace », onglet Heures (v0.394, lot RH E) : heures du mois en direct (semaines publiées), compteur de bande
+ * d'heures et congés. Tout est calculé à partir du planning et des heures validées ; le bulletin de paie fait foi.
+ */
+export default async function MyHoursPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await requirePage("self.view");
+  const sp = await searchParams;
+  const today = todayParis();
+  const month = sp.mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
+  const c = await myCounters(s.ctx, { month, today });
+  if (!c?.month) return <EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState>;
+  const m = c.month, bank = c.bank, leave = c.leave;
+  const current = month === today.slice(0, 7);
+  const gap = m.contractMonth === null ? null : m.total - m.contractMonth;
+  return (
+    <>
+      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
+      <div className="mb-4 flex items-center gap-2">
+        <Link href={`/mon-planning/heures?mois=${shiftMonth(month, -1)}`} className={navBtn} aria-label="Mois précédent"><ChevronLeft className="h-4 w-4" /></Link>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="text-sm font-semibold capitalize text-fg">{m.label}</p>
+          {current ? <p className="text-xs text-muted">En direct</p> : <Link href="/mon-planning/heures" className="text-xs font-medium text-accent">Revenir à ce mois</Link>}
+        </div>
+        <Link href={`/mon-planning/heures?mois=${shiftMonth(month, 1)}`} className={navBtn} aria-label="Mois suivant"><ChevronRight className="h-4 w-4" /></Link>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+        <section className={card} data-my-month>
+          <p className="text-xs font-medium text-muted">Heures du mois</p>
+          <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.total)}</p>
+          <dl className="mt-3 divide-y divide-border text-sm">
+            <div className="flex justify-between py-1.5"><dt>Validées</dt><dd className="num font-semibold">{fmtHours(m.validated)}</dd></div>
+            <div className="flex justify-between py-1.5"><dt>Prévues</dt><dd className="num font-semibold">{fmtHours(m.planned)}</dd></div>
+            <div className="flex justify-between py-1.5"><dt>Jours travaillés</dt><dd className="num font-semibold">{m.workedDays}</dd></div>
+            {m.contractMonth !== null && (
+              <div className="flex justify-between py-1.5"><dt>Contrat ({String(Number(m.weeklyHours)).replace(".", ",")} h/sem.)</dt><dd className="num font-semibold">{fmtHours(m.contractMonth)}</dd></div>
+            )}
+            {gap !== null && <div className="flex justify-between py-1.5"><dt>Écart avec le contrat</dt><dd className={cn("num font-semibold", diffTone(gap))}>{signedHours(gap)}</dd></div>}
+            {m.absences.map((a) => <div key={a.kind} className="flex justify-between py-1.5"><dt>{a.label}</dt><dd className="num font-semibold">{String(a.days).replace(".", ",")} j</dd></div>)}
+          </dl>
+          {m.unpublished > 0 && <p className="mt-2 text-xs text-muted">{m.unpublished === 1 ? "1 semaine pas encore publiée, non comptée." : `${m.unpublished} semaines pas encore publiées, non comptées.`}</p>}
+          <h2 className="mb-1 mt-4 text-sm font-bold text-fg">Semaine par semaine</h2>
+          <ul className="divide-y divide-border text-sm" data-my-weeks>
+            {m.weeks.map((w) => (
+              <li key={w.monday}>
+                <Link href={`/mon-planning?date=${w.monday}`} className="flex items-center justify-between gap-2 py-2 hover:text-accent">
+                  <span>{w.label} <span className="text-xs text-muted">du {shortDate(w.monday)} au {shortDate(addDays(w.monday, 6))}</span></span>
+                  {w.published ? (
+                    <span className="num font-semibold">{fmtHours(w.minutes)}{w.contract !== null && <span className={cn("ml-2 text-xs", diffTone(w.minutes - w.contract))}>{signedHours(w.minutes - w.contract)}</span>}</span>
+                  ) : <span className="text-xs text-muted">Pas encore publiée</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11px] text-muted">Semaine entière, comparée au contrat.</p>
+        </section>
+
+        <div className="space-y-4">
+          {bank && (
+            <section className={card} data-my-bank>
+              <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>
+              <p className={cn("num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em]", bank.balance < 0 ? "text-danger" : "text-fg")}>{signedHours(bank.balance)}</p>
+              {bank.balance !== 0 && (() => { const d = asBankDays(bank.balance); return <p className="mt-1 text-xs text-muted">Soit {d.days ? `${d.days} jour${d.days > 1 ? "s" : ""} de 8 h${d.minutes ? ` et ${fmtHours(d.minutes)}` : ""}` : fmtHours(d.minutes)} {bank.balance > 0 ? "à récupérer" : "à rattraper"}.</p>; })()}
+              {bank.daysToPost > 0 && hourBankYearEndAlert(today) && <div className="mt-3"><Alert tone="warning" title="À ramener à 0 avant le 1er janvier" /></div>}
+              {bank.weeks.length > 0 && (
+                <table className="mt-3 w-full text-sm">
+                  <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-medium">Semaine</th><th className="py-1 text-right font-medium">Fait</th><th className="py-1 text-right font-medium">Contrat</th><th className="py-1 text-right font-medium">Écart</th><th className="py-1 text-right font-medium">Solde</th></tr></thead>
+                  <tbody className="divide-y divide-border">
+                    {bank.weeks.map((w) => (
+                      <tr key={w.monday}><td className="py-1.5">{w.label}</td><td className="num py-1.5 text-right">{fmtHours(w.done)}</td><td className="num py-1.5 text-right text-muted">{fmtHours(w.base)}</td>
+                        <td className={cn("num py-1.5 text-right", diffTone(w.diff))}>{signedHours(w.diff)}</td><td className="num py-1.5 text-right font-semibold">{signedHours(w.balance)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p className="mt-2 text-[11px] text-muted">Remis à 0 au 1er janvier.</p>
+            </section>
+          )}
+
+          {leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+            <section className={card} data-my-leave-counters>
+              {leave.cp.eligible && (
+                <>
+                  <p className="text-xs font-medium text-muted">Congés payés disponibles</p>
+                  <p className={cn("num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em]", isNegative(leave.cp.total) ? "text-danger" : "text-fg")}>{fmtDays(leave.cp.total)}</p>
+                  <dl className="mt-3 divide-y divide-border text-sm">
+                    <div className="flex justify-between py-1.5"><dt>Solde N-1</dt><dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt>Solde N (en cours)</dt><dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd></div>
+                    <div className="flex justify-between py-1.5"><dt>Après les congés déjà posés</dt><dd className="num font-semibold">{fmtDays(leave.cp.projected)}</dd></div>
+                  </dl>
+                </>
+              )}
+              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-2 flex justify-between text-sm"><span>Repos compensateur</span><strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
+              <p className="mt-2 text-[11px] text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}. <Link href="/mon-planning/absences" className="font-medium text-accent">Demander une absence</Link></p>
+            </section>
+          )}
+          <p className="text-center text-[11px] text-muted">Indicatif : le bulletin de paie fait foi.</p>
+        </div>
+      </div>
+    </>
+  );
+}

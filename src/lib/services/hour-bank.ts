@@ -96,6 +96,23 @@ export async function setHourBank(ctx: AccessContext, establishmentId: string, o
 export async function hourBankBalances(ctx: AccessContext, establishmentId: string, asOf: string, opts: { includePlanned?: boolean; employeeId?: string } = {}, dbx: DB = defaultDb): Promise<HourBankEmployee[]> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
+  return computeHourBank(ctx, establishmentId, asOf, opts, dbx);
+}
+
+/**
+ * Compteur du salarié connecté (v0.394, appli « Mon planning ») : sa fiche seulement, sans le droit de voir l'équipe.
+ * Null si la bande d'heures n'est pas activée pour son établissement.
+ */
+export async function myHourBank(ctx: AccessContext, me: { id: string; establishmentId: string }, asOf: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  await requireEstablishment(ctx, me.establishmentId, dbx);
+  if (!(await hourBankEnabled(ctx, me.establishmentId, dbx))) return null;
+  const [row] = await computeHourBank(ctx, me.establishmentId, asOf, { employeeId: me.id }, dbx);
+  return row ?? null;
+}
+
+/** Calcul commun (droits vérifiés par l'appelant). */
+async function computeHourBank(ctx: AccessContext, establishmentId: string, asOf: string, opts: { includePlanned?: boolean; employeeId?: string }, dbx: DB): Promise<HourBankEmployee[]> {
   const year = asOf.slice(0, 4), yearStart = `${year}-01-01`, yearEnd = `${year}-12-31`;
   const emps = (await dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.establishmentId, establishmentId))))
     .filter((e) => !opts.employeeId || e.id === opts.employeeId);

@@ -1,0 +1,129 @@
+/**
+ * Alerte « mon planning a changé » (v0.394, lot RH E, regard du salarié).
+ *
+ * À chaque publication, la version envoyée à chaque salarié est gardée (`planning_notices`). Quand le responsable modifie
+ * ensuite une semaine déjà publiée sans la republier, le planificateur compare, au plus tôt 10 minutes après la dernière
+ * modification, le planning du moment à cette version : chaque salarié dont LES horaires ont changé (jour ajouté, retiré ou
+ * modifié) reçoit une seule alerte (cloche, push, e-mail selon ses préférences ; e-mail de la fiche s'il n'a pas de compte et
+ * que la boîte de l'organisation est reliée). Pas de SMS, pas de messagerie entre membres. Seules les semaines publiées pour
+ * son équipe et pas encore terminées sont suivies.
+ */
+import { and, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
+import { planningMail } from "@/lib/mail/messages";
+import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
+import { dispatchNotification } from "./notification-center";
+import { enqueueMail, teamMailConfig, type MailConfig } from "./mail";
+import { writeAudit } from "./audit";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Employee = typeof schema.employees.$inferSelect;
+type Shift = typeof schema.shifts.$inferSelect;
+type Absence = typeof schema.planningAbsences.$inferSelect;
+const NT = schema.planningNotices;
+
+/** Version envoyée (ou de référence) du planning d'un salarié pour une semaine. */
+export async function saveNotice(dbx: DB | Tx, o: { organizationId: string; establishmentId: string; employeeId: string; monday: string; lines: NoticeLine[]; changedDays: string[] }) {
+  const set = { lines: o.lines, changedDays: o.changedDays, notifiedAt: new Date(), establishmentId: o.establishmentId };
+  await dbx.insert(NT).values({ organizationId: o.organizationId, employeeId: o.employeeId, weekStart: o.monday, ...set })
+    .onConflictDoUpdate({ target: [NT.employeeId, NT.weekStart], set });
+}
+
+/** Semaine retirée : plus de version de référence pour ces salariés (la prochaine publication repart de zéro). */
+export async function clearNotices(dbx: DB | Tx, organizationId: string, establishmentId: string, monday: string, employeeIds?: string[]) {
+  if (employeeIds && !employeeIds.length) return;
+  await dbx.delete(NT).where(and(eq(NT.organizationId, organizationId), eq(NT.establishmentId, establishmentId), eq(NT.weekStart, monday),
+    ...(employeeIds ? [inArray(NT.employeeId, employeeIds)] : [])));
+}
+
+/** Notices d'une semaine (tous les salariés de l'établissement). */
+export async function weekNotices(dbx: DB | Tx, organizationId: string, establishmentId: string, monday: string) {
+  return dbx.select().from(NT).where(and(eq(NT.organizationId, organizationId), eq(NT.establishmentId, establishmentId), eq(NT.weekStart, monday)));
+}
+
+/**
+ * Prévient un salarié de son planning de la semaine (publié ou modifié). Salarié avec un accès : centre de notifications
+ * (ses préférences) ; sinon e-mail à l'adresse de la fiche si la boîte de l'organisation est reliée. Renvoie true si un
+ * e-mail est parti (compteur affiché au responsable).
+ */
+export async function sendWeekNotice(dbx: DB | Tx, organizationId: string, e: Employee, o: { monday: string; lines: NoticeLine[]; minutes: number; changed: boolean; changedDays: string[]; cfg: MailConfig | null }) {
+  if (!e.email && !e.userId) return false;
+  const sunday = addDays(o.monday, 6), total = fmtHours(o.minutes), href = `/mon-planning?date=${o.monday}`;
+  const mail = (link: string, sender: string) => planningMail({ firstName: e.firstName, monday: o.monday, sunday, changed: o.changed, lines: o.lines, total, link, sender, changedDays: o.changedDays });
+  if (e.userId) {
+    const week = `${o.monday.slice(8, 10)}/${o.monday.slice(5, 7)}`;
+    const r = await dispatchNotification(dbx, organizationId, [e.userId], {
+      category: "planning", title: o.changed ? `Planning modifié : semaine du ${week}` : `Planning publié : semaine du ${week}`,
+      body: o.changedDays.length ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.` : `${total} prévues.`, href,
+      email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
+    });
+    if (r.email) return true;
+    // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
+    const [acc] = await dbx.select({ id: schema.memberships.userId }).from(schema.memberships).innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+      .where(and(eq(schema.memberships.organizationId, organizationId), eq(schema.memberships.userId, e.userId), isNull(schema.users.disabledAt)));
+    if (acc) return false;
+  }
+  return !!(o.cfg && e.email && await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(`${o.cfg.appUrl}${href}`, o.cfg.senderName) }, o.cfg));
+}
+
+/** Ce que le planning d'une semaine contient pour chaque salarié (minutes prévues et lignes). */
+export function employeeWeek(monday: string, e: Employee, shifts: Shift[], absences: Absence[]) {
+  const mine = shifts.filter((x) => x.employeeId === e.id), off = absences.filter((a) => a.employeeId === e.id);
+  return { lines: weekLines(monday, mine, off), minutes: mine.reduce((t, x) => t + workedMinutes(x), 0), empty: !mine.length && !off.length };
+}
+
+/** Données d'une semaine d'un établissement (shifts, absences, salariés, versions envoyées). */
+export async function loadWeek(dbx: DB | Tx, organizationId: string, establishmentId: string, monday: string) {
+  const sunday = addDays(monday, 6);
+  const [shifts, absences, emps, notices] = await allFor(dbx, [
+    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, organizationId), eq(schema.shifts.establishmentId, establishmentId), gte(schema.shifts.date, monday), lte(schema.shifts.date, sunday))),
+    () => dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, organizationId), gte(schema.planningAbsences.date, monday), lte(schema.planningAbsences.date, sunday))),
+    () => dbx.select().from(schema.employees).where(and(eq(schema.employees.organizationId, organizationId), eq(schema.employees.establishmentId, establishmentId))),
+    () => weekNotices(dbx, organizationId, establishmentId, monday)]);
+  return { shifts, absences, emps, notices };
+}
+
+/**
+ * Passe du planificateur : semaines publiées, pas terminées, modifiées depuis la publication et sans nouvelle modification
+ * depuis 10 minutes. Une semaine publiée avant la v0.394 (aucune version gardée) sert d'abord de référence, sans alerte.
+ */
+export async function runPlanningNotices(now = new Date(), dbx: DB = defaultDb): Promise<{ notified: number; weeks: number }> {
+  const today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const quiet = new Date(now.getTime() - NOTICE_QUIET_MINUTES * 60_000);
+  const W = schema.planningWeeks;
+  const weeks = await dbx.select({ organizationId: W.organizationId, establishmentId: W.establishmentId, weekStart: W.weekStart, publishedAt: W.publishedAt, teams: W.publishedTeams, changedAt: W.changedAt })
+    .from(W).innerJoin(schema.organizations, eq(schema.organizations.id, W.organizationId))
+    .where(and(eq(schema.organizations.isDemo, false), isNotNull(W.publishedAt), isNotNull(W.changedAt), lte(W.changedAt, quiet), gte(W.weekStart, mondayOf(today))));
+  let notified = 0, seen = 0;
+  for (const w of weeks) {
+    const sent = await dbx.transaction(async (tx) => {
+      const { shifts, absences, emps, notices } = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
+      const baseline = notices.length === 0;
+      const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
+      let n = 0;
+      const told: string[] = [];
+      for (const e of emps) {
+        if (e.archivedAt || (w.teams && !w.teams.includes(e.team))) continue;
+        const cur = employeeWeek(w.weekStart, e, shifts, absences);
+        const prev = notices.find((x) => x.employeeId === e.id);
+        if (!prev && cur.empty) continue;
+        const days = changedDays(prev?.lines ?? [], cur.lines);
+        if (!days.length && prev) continue;
+        if (baseline) { await saveNotice(tx, { organizationId: w.organizationId, establishmentId: w.establishmentId, employeeId: e.id, monday: w.weekStart, lines: cur.lines, changedDays: [] }); continue; }
+        await saveNotice(tx, { organizationId: w.organizationId, establishmentId: w.establishmentId, employeeId: e.id, monday: w.weekStart, lines: cur.lines, changedDays: days });
+        // Un salarié qui n'avait rien cette semaine et reçoit un shift est prévenu comme d'une modification.
+        await sendWeekNotice(tx, w.organizationId, e, { monday: w.weekStart, lines: cur.lines, minutes: cur.minutes, changed: true, changedDays: days, cfg });
+        told.push(e.id);
+        n++;
+      }
+      if (n) await writeAudit(tx, { organizationId: w.organizationId, userId: null, action: "planning.change_notice", entityType: "establishment", entityId: w.establishmentId,
+        after: { weekStart: w.weekStart, employees: told } });
+      return n;
+    });
+    notified += sent;
+    seen++;
+  }
+  return { notified, weeks: seen };
+}

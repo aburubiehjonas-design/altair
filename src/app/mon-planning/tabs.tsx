@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FileText, LayoutGrid, Sun, UserRound } from "lucide-react";
+import { CalendarDays, Clock3, FileText, LayoutGrid, Sun, UserRound } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 /** Onglets de « Mon espace » (v0.276) : Espace salarié et Mon planning réunis en une seule application. */
 const TABS = [
   { href: "/mon-planning", label: "Planning", icon: CalendarDays, match: ["/mon-planning"] },
+  // v0.394 : heures du mois, bande d'heures et congés en direct.
+  { href: "/mon-planning/heures", label: "Heures", icon: Clock3, match: ["/mon-planning/heures"] },
   { href: "/mon-planning/absences", label: "Absences", icon: Sun, match: ["/mon-planning/absences", "/mon-planning/acompte"] },
   { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },
   { href: "/mon-planning/moi", label: "Moi", icon: UserRound, match: ["/mon-planning/moi", "/mon-planning/signature"] },

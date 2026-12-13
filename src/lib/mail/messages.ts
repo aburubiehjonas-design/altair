@@ -58,8 +58,12 @@ export function signupExistingMail(o: { loginLink: string; forgotLink: string; s
 }
 
 export interface PlanningLine { date: string; text: string }
-export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string }) {
-  const days = o.lines.length ? o.lines.map((l) => `- ${frDate(l.date)} : ${l.text}`).join("\n") : "- Aucun shift cette semaine.";
+export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string; changedDays?: string[] }) {
+  // v0.394 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
+  const mark = new Set(o.changedDays ?? []);
+  const off = [...mark].filter((d) => !o.lines.some((l) => l.date === d)).map((date) => ({ date, text: "plus de shift" }));
+  const all = [...o.lines, ...off].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const days = all.length ? all.map((l) => `- ${frDate(l.date)} : ${l.text}${mark.has(l.date) ? " (modifié)" : ""}`).join("\n") : "- Aucun shift cette semaine.";
   return {
     subject: o.changed ? `Planning modifié : semaine du ${frDate(o.monday)}` : `Votre planning de la semaine du ${frDate(o.monday)}`,
     text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
