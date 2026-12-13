@@ -20,10 +20,10 @@ export type GapSeverity = "urgent" | "majeur" | "mineur" | "conseil";
 export type VisiteDomain = "froid" | "reception" | "nettoyage" | "tracabilite" | "cuisson" | "nuisibles" | "autocontroles";
 
 export const LEVELS: readonly { code: VisiteLevel; label: string; hint: string }[] = [
-  { code: "tres_satisfaisant", label: "Très satisfaisant", hint: "Rien à reprendre : continuez comme ça." },
-  { code: "satisfaisant", label: "Satisfaisant", hint: "Quelques détails à reprendre, sans danger pour les clients." },
-  { code: "a_ameliorer", label: "À améliorer", hint: "Un inspecteur demanderait des corrections par écrit." },
-  { code: "a_corriger_urgence", label: "À corriger d'urgence", hint: "Un risque pour les clients aujourd'hui : à traiter avant le prochain service." },
+  { code: "tres_satisfaisant", label: "Très satisfaisant", hint: "Rien à reprendre." },
+  { code: "satisfaisant", label: "Satisfaisant", hint: "Quelques détails." },
+  { code: "a_ameliorer", label: "À améliorer", hint: "Des points à corriger." },
+  { code: "a_corriger_urgence", label: "À corriger d'urgence", hint: "À traiter avant le prochain service." },
 ];
 export const levelLabel = (c: VisiteLevel) => LEVELS.find((l) => l.code === c)!.label;
 
