@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, FileDown, Flame, History, ShieldAlert, Snowflake, TabletSmartphone, Tag, UserCheck, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -17,6 +17,8 @@ import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
 import { TabletHome } from "./tablet-home";
+import { personnelBoard } from "@/lib/services/haccp-personnel";
+import { personnelHint } from "@/lib/haccp/personnel";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -32,11 +34,13 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
-  const [routineList, traceList, tasksToday, [ca, service, opened, grid]] = await Promise.all([
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid], staff] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
     Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
     cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
     cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 })]) : [null, null, [], null] as const,
+    // Personnel (v0.387) : au moins une personne formée, règles d'hygiène signées.
+    cur ? personnelBoard(s.ctx, cur.establishmentId).then((b) => b.status) : null,
   ]);
   const routines = new Map(routineList), traces = new Map(traceList);
   const q = cur ? `?e=${cur.establishmentId}` : "";
@@ -60,6 +64,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
               { href: `/haccp/temperatures-produit${q}`, title: "Températures produit", hint: tr!.productTemps.inProgress ? `${tr!.productTemps.inProgress} en cours à terminer` : "Remise en T°, contrôle à cœur", icon: Flame, alert: tr!.productTemps.inProgress > 0 },
               ...(tasksToday ? [{ href: `/taches${q}`, title: "Tâches du jour", hint: tasksToday.tasks.length ? `${tasksToday.done}/${tasksToday.tasks.length} faites${tasksToday.late ? `, ${tasksToday.late} en retard` : ""}` : "Aucune tâche prévue", icon: ClipboardCheck, alert: tasksToday.late > 0 }] : []),
               ...(canReport ? [{ href: `/maintenance/panne${q}`, title: "Signaler une panne", hint: "Équipement, gravité, photo", icon: Wrench, alert: false }] : []),
+              ...(staff ? [{ href: `/haccp/personnel${q}`, title: "Personnel et hygiène", hint: personnelHint(staff), icon: UserCheck, alert: staff.tone === "danger" }] : []),
               { href: `/haccp/suivi${q}`, title: "Suivi par jour", hint: "Fait / prévu sur 7 jours", icon: CalendarCheck, alert: false },
               { href: `/haccp/historique${q}`, title: "Historique", hint: "Recherche et export Excel", icon: History, alert: false },
               ...(canManage ? [{ href: `/haccp/appareils${q}`, title: "Tablettes et téléphones", hint: "Accès HACCP avec un code", icon: TabletSmartphone, alert: false }] : []),

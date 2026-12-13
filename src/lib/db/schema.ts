@@ -2048,6 +2048,28 @@ export const employeeTrainings = pgTable("employee_trainings", {
   check("employee_trainings_amounts_ck", sql`(${t.hours} IS NULL OR ${t.hours} > 0) AND (${t.cost} IS NULL OR ${t.cost} >= 0)`),
 ]);
 
+/**
+ * Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la
+ * signature (preuve), une ligne par signature (jamais modifiée). La dernière signature de la version en cours fait foi.
+ */
+export const hygieneRuleSignatures = pgTable("hygiene_rule_signatures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  rulesVersion: text("rules_version").notNull(),
+  rulesText: text("rules_text").notNull(),
+  signaturePng: bytea("signature_png").notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Compte ou tablette qui a recueilli la signature. */
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+}, (t) => [
+  index("hygiene_rule_signatures_emp_idx").on(t.organizationId, t.employeeId, t.signedAt),
+  index("hygiene_rule_signatures_est_idx").on(t.establishmentId),
+]);
+
 /** Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'essai) : prévu puis réalisé avec son compte rendu. */
 export const employeeReviews = pgTable("employee_reviews", {
   id: uuid("id").primaryKey().defaultRandom(),

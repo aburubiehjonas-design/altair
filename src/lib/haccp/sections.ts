@@ -21,6 +21,7 @@ export const HACCP_REGISTER_GROUPS = [
     { href: "/haccp/etiquettes", label: "Étiquettes DLC", hint: "Imprimer les étiquettes DLC, préparateur et allergènes." },
     { href: "/haccp/nuisibles", label: "Nuisibles", hint: "Passages du prestataire et constats." },
     { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", hint: "Passages du laboratoire, rapports et contrat." },
+    { href: "/haccp/personnel", label: "Personnel et hygiène", hint: "Formation hygiène, attestations, règles signées par l'équipe." },
   ] },
   { title: "Suivi et dossier", items: [
     { href: "/haccp/suivi", label: "Suivi par jour", hint: "Ce qui a été fait ou manqué chaque jour." },
