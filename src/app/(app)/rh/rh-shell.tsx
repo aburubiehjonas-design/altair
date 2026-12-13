@@ -5,8 +5,8 @@ import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
-export type RhTab = "surveiller" | "presence" | "conges" | "bande" | "acomptes" | "absences" | "masse" | "objectifs";
-const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean }[] = [
+export type RhTab = "surveiller" | "presence" | "conges" | "bande" | "acomptes" | "absences" | "masse" | "objectifs" | "entretiens";
+const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean }[] = [
   { key: "surveiller", href: "/rh", label: "À surveiller" },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
@@ -15,6 +15,8 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payr
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs du planning" },
+  // v0.389 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
+  { key: "entretiens", href: "/rh/entretiens", label: "Entretiens", manage: true },
 ];
 
 /**
@@ -25,7 +27,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
   ctx: AccessContext; est: { id: string; name: string }; ests: { id: string; name: string }[]; active: RhTab; title: string; description: string;
   watchCount?: number; children: ReactNode;
 }) {
-  const sensitive = hasPermission(ctx, "team.sensitive");
+  const sensitive = hasPermission(ctx, "team.sensitive"), manage = hasPermission(ctx, "team.manage");
   const pending = sensitive ? await pendingAdvanceCount(ctx, est.id) : 0;
   const q = `?e=${est.id}`;
   const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-[11px] font-bold text-white" data-badge>{n}</span> : null);
@@ -38,7 +40,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
           ))}</div>
         ) : undefined} />
       <nav aria-label="Sections RH" className="mb-6 flex flex-wrap gap-2 print:hidden" data-rh-tabs>
-        {TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx))).map((t) => (
+        {TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx)) && (!t.manage || manage)).map((t) => (
           <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
             className={cn("inline-flex h-9 items-center rounded-full border px-4 text-sm font-semibold transition-colors", t.key === active ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2")}>
             {t.label}{t.key === "surveiller" ? badge(watchCount) : t.key === "acomptes" ? badge(pending) : null}

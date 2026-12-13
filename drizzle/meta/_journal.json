@@ -1422,6 +1422,13 @@
       "when": 1797129960060,
       "tag": "0202_resume_achats_lundi",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797131505536,
+      "tag": "0203_entretiens_signes",
+      "breakpoints": true
     }
   ]
 }

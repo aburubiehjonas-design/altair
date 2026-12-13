@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.389.0",
+    date: "2026-12-13",
+    title: "RH : entretiens professionnels signés à l'écran",
+    highlights: [
+      { text: "RH › Entretiens : la date de chaque entretien professionnel est calculée seule (dans l'année de l'embauche, puis tous les 4 ans).", href: "/rh/entretiens" },
+      { text: "« Commencer », 5 questions, vous signez tous les deux sur l'écran : le PDF se range seul dans le dossier du salarié." },
+    ],
+  },
+  {
     version: "0.388.0",
     date: "2026-12-13",
     title: "Achats : comparer les établissements, résumé du lundi",
