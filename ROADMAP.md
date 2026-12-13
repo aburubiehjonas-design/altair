@@ -1,5 +1,6 @@
 # Feuille de route
 
+**13/12/2026 (v0.403)** : RH › Fin de mois, variables de paie de chaque salarié pour la comptable, contrôle avant l'envoi, envois gardés en versions et corrections faites ensuite.
 **13/12/2026 (v0.402)** : Marketing › Calendrier, un événement prépare seul l'affiche, l'image Instagram avec sa légende, l'actualité Google et la carte prévue ; moments de l'année automatiques.
 **13/12/2026 (v0.401)** : Achats, poste sur chaque commande (cuisine, bar, salle, entretien), budget de la semaine avec jauge pendant la commande, commande à valider au-delà, validation en un clic.
 **13/12/2026 (v0.400)** : RH, bulletins de paie en un seul dépôt : le PDF du cabinet est découpé par salarié et rangé dans son application ; suivi du mois (déposé, manquant, lu).

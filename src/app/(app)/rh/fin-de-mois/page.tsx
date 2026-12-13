@@ -1,0 +1,148 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { monthCloseView } from "@/lib/services/month-close";
+import { defaultCloseMonth, monthLabel, visibleFields } from "@/lib/team/month-close";
+import { todayParis } from "@/lib/web/scope";
+import { ActionForm } from "@/components/ui/action-form";
+import { Card, EmptyState, Input, buttonClass, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../../scope-data";
+import { RhShell, pickEstablishment } from "../rh-shell";
+import { closeMonthAction } from "../actions";
+
+export const metadata: Metadata = { title: "RH · Fin de mois" };
+
+const TONE = {
+  rouge: { row: "bg-[#FCE9E9]", dot: "bg-[#C0262D]" },
+  orange: { row: "bg-[#FFF6E3]", dot: "bg-[#D9930D]" },
+  bleu: { row: "bg-[#EAF0FA]", dot: "bg-[#0C2D5E]" },
+} as const;
+const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d).replace(" ", " à ");
+const fr = (d: string) => d.split("-").reverse().join("/");
+
+/**
+ * RH › Fin de mois (v0.390) : tout ce que la comptable reçoit pour faire les bulletins, au même endroit. Contrôle avant
+ * l'envoi, variables par salarié, fichiers, envoi enregistré en version et corrections faites depuis. Rien n'est bloqué.
+ */
+export default async function RhMonthClosePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("clock.manage");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = pickEstablishment(scope.establishments, scope.selection);
+  if (!est) return <EmptyState title="Aucun établissement" />;
+  const raw = typeof sp.mois === "string" ? sp.mois : "";
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
+  const v = await monthCloseView(s.ctx, est.id, month);
+  const fields = visibleFields(v.sensitive);
+  const last = v.versions[0] ?? null;
+  const red = v.checks.filter((c) => c.severity === "rouge").length;
+  const q = `e=${est.id}&mois=${month}`;
+  return (
+    <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="fin" title="Fin de mois"
+      description="Ce que la comptable reçoit pour faire les bulletins.">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <form method="get" action="/rh/fin-de-mois" className="flex items-end gap-2">
+          <input type="hidden" name="e" value={est.id} />
+          <div><label htmlFor="fm-mois" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
+          <button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
+        </form>
+        <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-[#FFF6E3] text-[#8A5A00]" : "bg-[#D9EEDD] text-[#1F6B3A]")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
+          {!last ? `${monthLabel(month)} : pas encore envoyé`
+            : v.changes.length ? `Envoyé le ${when(last.sentAt)} · ${v.changes.length} correction(s) depuis`
+            : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
+        </div>
+      </div>
+      <p className="mb-4 text-xs text-muted">Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.{v.extras.hourBank ? " Bande d'heures activée." : ""}</p>
+
+      <section className="mb-6" aria-labelledby="fm-checks">
+        <h2 id="fm-checks" className="mb-2 text-[15px] font-semibold">1. À vérifier</h2>
+        {!v.checks.length ? <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>Tout est complet.</p> : (
+          <ul className="space-y-2" data-checks>
+            {v.checks.map((c) => (
+              <li key={c.key} data-check={c.key} className={cn("flex items-center gap-3 rounded-[12px] px-4 py-3 text-sm", TONE[c.severity].row)}>
+                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
+                <span className="min-w-0 flex-1"><b>{c.title}</b> · {c.detail}</span>
+                <Link href={c.href} className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2">{c.action}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mb-6" aria-labelledby="fm-vars">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="fm-vars" className="text-[15px] font-semibold">2. Variables du mois</h2>
+          <div className="flex flex-wrap gap-2">
+            <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("primary", "sm")} data-variables-xlsx>Télécharger pour la comptable (Excel)</a>
+            <a href={`/planning/export-mois?e=${est.id}&mois=${month}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>Planning du mois (PDF)</a>
+          </div>
+        </div>
+        {!v.rows.length ? <EmptyState title="Rien ce mois-ci" /> : (
+          <Card className="!p-0">
+            <div className="overflow-x-auto">
+              <table className={cn(tableClass, "text-xs")} data-variables>
+                <thead><tr><th>Salarié</th>{fields.map((f) => <th key={f.key} className="whitespace-nowrap">{f.label}</th>)}</tr></thead>
+                <tbody>{v.rows.map((r) => (
+                  <tr key={r.employeeId} data-variable-row={r.name}>
+                    <td className="whitespace-nowrap"><Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">{r.name}</Link><span className="block text-[11px] text-muted">{r.team}</span></td>
+                    {fields.map((f) => <td key={f.key} className={cn(f.key === "mutuelle" && r.values[f.key] === "Non renseignée" && "text-warning", "align-top")} data-field={f.key}>{r.values[f.key] || "—"}</td>)}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+        <p className="mt-2 text-[11px] text-muted">7,50 = 7 h 30. Majorations HCR à valider par la comptable.</p>
+      </section>
+
+      <section className="mb-6" aria-labelledby="fm-send">
+        <h2 id="fm-send" className="mb-2 text-[15px] font-semibold">3. Envoi</h2>
+        <Card>
+          {v.sensitive ? (
+            <>
+              
+              <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé (version corrigée)" : "C'est envoyé à la comptable"}
+                confirm={red ? `Il reste ${red} point(s) rouge(s) au contrôle. Enregistrer l'envoi quand même ?` : undefined} />
+            </>
+          ) : <p className="text-sm text-muted">Réservé à la direction.</p>}
+        </Card>
+      </section>
+
+      {last && (
+        <section className="mb-6" aria-labelledby="fm-changes">
+          <h2 id="fm-changes" className="mb-2 text-[15px] font-semibold">4. Modifié depuis l&apos;envoi</h2>
+          {!v.changes.length ? <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted" data-changes-empty>Rien.</p> : (
+            <Card className="!p-0">
+              <div className="overflow-x-auto">
+                <table className={cn(tableClass, "text-xs")} data-changes>
+                  <thead><tr><th>Salarié</th><th>Variable</th><th>Envoyé</th><th>Aujourd&apos;hui</th></tr></thead>
+                  <tbody>{v.changes.map((c) => (
+                    <tr key={`${c.employeeId}-${c.field}`} data-change={`${c.name}:${c.field}`}>
+                      <td className="whitespace-nowrap font-medium">{c.name}</td><td>{c.label}</td>
+                      <td className="text-muted line-through">{c.before || "—"}</td><td className="font-semibold">{c.after || "—"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </section>
+      )}
+
+      {v.versions.length > 0 && (
+        <section aria-labelledby="fm-history">
+          <h2 id="fm-history" className="mb-2 text-[15px] font-semibold">Envois</h2>
+          <Card>
+            <ul className="divide-y divide-border text-sm" data-versions>{v.versions.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-version={x.version}>
+                <span><b>Version {x.version}</b> · {when(x.sentAt)} par {x.by}{x.note ? ` · ${x.note}` : ""}{x.openChecks.length ? <span className="text-warning"> · envoyé avec : {x.openChecks.join(", ")}</span> : null}</span>
+                {v.sensitive && <a href={`/rh/fin-de-mois/variables?${q}&version=${x.version}`} className="text-xs font-semibold text-accent hover:underline">Excel envoyé</a>}
+              </li>
+            ))}</ul>
+          </Card>
+        </section>
+      )}
+    </RhShell>
+  );
+}
