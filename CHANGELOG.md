@@ -3,7 +3,7 @@
 ## [0.421.0] — 13/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
 
 ### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)
-- Migration `0221_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
+- Migration `0222_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
 - `src/lib/purchasing/franco.ts` : `francoOf`, `lineFrancoQuantity` (bouteilles : produit à la bouteille, ou pièce/fût avec contenance liquide ; litres : produit en L/cl, sinon contenance × quantité), `francoStatus`, libellés. Décimal uniquement.
 - Fiche fournisseur et planning : unité du franco (€ HT, bouteilles, litres) à côté du montant ; `setSupplierPlanningTerms` et `supplierSchema` acceptent `minOrderUnit`.
 - Panier (Commander), bon de commande (brouillon) et envoi : franco compté dans l'unité du fournisseur (barre, « encore 2 bouteilles », produits sans contenance signalés non comptés) ; `assertFranco` refuse l'envoi sous le franco en bouteilles/litres comme en euros. `getOrder` renvoie `franco` et `francoReached`.
@@ -16,6 +16,14 @@
 - Lecture seule inchangée pour les membres sans droit de gestion des achats.
 - Test : `tests/integration/purchases.test.ts` (cas particulier : enregistrement, vidage, longueur, isolation, audit).
 
+## [0.416.0] — 13/12/2026 — Mes données : export complet, fermeture du compte, archive avant suppression
+
+### Ajouté (audit 360° du 13/12/2026 validé par Jonas : « fait tout ce que tu as proposé » ; AUTONOMIE-001, AUTONOMIE-004, REG-013)
+- Administration › Mes données : « Tout télécharger (ZIP) » (`/administration/donnees/export`, `src/lib/services/organization-export.ts`). Un CSV par table qui porte `organization_id` (lue dans le catalogue PostgreSQL : une table future est exportée sans changer le code), rangé par thème avec les libellés de la suppression d'établissement, plus Compte/Organisation.csv, Compte/Membres.csv et LISEZ-MOI.txt. Fichiers (colonnes bytea) dans « Fichiers/… », extension devinée des premiers octets, chemin noté dans le CSV. Valeurs en texte PostgreSQL (aucun flottant), décimales à virgule. Jamais exportés : sessions, invitations, abonnements push, colonnes de secret (mot de passe, jeton, code, clé chiffrée) ; IBAN et n° de sécurité sociale des salariés déchiffrés. Propriétaire avec accès complet seulement ; export tracé (audit `organization.export` + `file_downloads` source `organization_export`).
+- Fermer mon compte (`/administration/fermer`, `src/lib/services/account-closure.ts`) : archive des 7 derniers jours + nom du compte retapé ; effacement programmé à 30 jours, annulable ; bandeau rouge pour le propriétaire ; étape du planificateur « fermetures de compte » qui efface comme la suppression par la plateforme (`eraseOrganization`, extrait de `platform-admin.ts`). Refusée pour la société de test interne et si un administrateur ALTAIR est membre.
+- REG-013 : suppression d'un établissement ou d'une société refusée sans archive complète téléchargée dans les 7 derniers jours (`src/lib/services/export-archive-gate.ts`) ; l'écran de suppression devient « 1. Gardez une archive · 2. Confirmer ».
+- Migration 0221 (`0221_fermeture_compte`) : `organizations.closure_requested_at` / `closure_requested_by`, source `organization_export` dans `file_downloads`.
+- Tests : `tests/integration/organization-export.test.ts` ; les tests de suppression marquent l'archive comme prise (`markArchivesTaken`).
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)

@@ -6,11 +6,15 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LAST_COMPANY_MESSAGE, previewCompanyDeletion, type CompanyDeletionPreview } from "@/lib/services/company-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
+import { ArchiveStep } from "@/components/admin/archive-step";
+import { recentExportAt } from "@/lib/services/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Supprimer une société" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const fr = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : null);
 
 export default async function DeleteCompanyPage({ params }: { params: Promise<{ id: string }> }) {
   // Pas de permission de rôle ici : le super-administrateur de la plateforme peut supprimer quel que soit son rôle, dans une organisation de test seulement (canDeleteStructure).
@@ -28,6 +32,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   }
   let p: CompanyDeletionPreview;
   try { p = await previewCompanyDeletion(s.ctx, id); } catch (e) { if (e instanceof PermissionDeniedError) notFound(); throw e; }
+  const archivedAt = await recentExportAt(s.ctx.organizationId);
   return (
     <>
       <PageHeader eyebrow="Administration" title={`Supprimer la société « ${p.company.legalName} »`}
@@ -65,33 +70,16 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
             {" "}Le journal d&apos;audit est conservé.
           </p>
         </Card>
-        <Card>
-          <CardTitle>Avant de supprimer : exportez ce qui doit être gardé</CardTitle>
-          <Alert tone="warning" title="Il peut exister des durées de conservation légales ; vérifiez avec votre expert-comptable.">
-            Certaines pièces (paie, factures, relevés d&apos;hygiène) peuvent devoir être conservées même si la société est dissoute ou vendue.
-          </Alert>
-          {p.establishments.length === 0 ? <p className="mt-3 text-sm text-muted">Aucun établissement : rien à exporter.</p> : p.establishments.map((est) => {
-            const e = encodeURIComponent(est.id);
-            return (
-              <div key={est.id} className="mt-3">
-                <p className="text-sm font-medium">{est.name}</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
-                  <li><Link className="underline" href={`/pointeuse/paie?e=${e}`}>Paie : export des heures pour la paie</Link></li>
-                  <li><a className="underline" href={`/equipe/registre?e=${e}`}>Registre unique du personnel (fichier CSV)</a></li>
-                  <li><Link className="underline" href={`/achats?e=${e}`}>Factures d&apos;achat</Link> et <Link className="underline" href={`/documents?e=${e}`}>documents commerciaux</Link></li>
-                  <li><Link className="underline" href={`/haccp/dossier?e=${e}`}>Dossier HACCP (PDF)</Link></li>
-                  <li><Link className="underline" href={`/rapports?e=${e}`}>Rapports</Link></li>
-                </ul>
-              </div>
-            );
-          })}
+        <Card data-archive-card>
+          <CardTitle>1. Gardez une archive</CardTitle>
+          <ArchiveStep archivedAt={fr(archivedAt)} />
         </Card>
         <Card className="xl:col-span-2">
-          <CardTitle>Confirmer la suppression</CardTitle>
+          <CardTitle>2. Confirmer la suppression</CardTitle>
           {p.isLast && <div className="mb-3" data-deletion-last><Alert tone="warning" title={LAST_COMPANY_MESSAGE} /></div>}
           {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.</Alert>
-          ) : <DeleteCompanyForm id={p.company.id} name={p.company.legalName} establishments={p.establishments.length} />}
+          ) : <DeleteCompanyForm id={p.company.id} name={p.company.legalName} establishments={p.establishments.length} archived={!!archivedAt} />}
           <p className="mt-4 text-sm"><Link href="/administration" className="underline">Annuler et revenir à l&apos;administration</Link></p>
         </Card>
       </div>

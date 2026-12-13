@@ -1552,8 +1552,15 @@
     {
       "idx": 221,
       "version": "7",
-      "when": 1797180820408,
-      "tag": "0221_franco_bouteilles_litres",
+      "when": 1797180585573,
+      "tag": "0221_fermeture_compte",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1797182566521,
+      "tag": "0222_franco_bouteilles_litres",
       "breakpoints": true
     }
   ]

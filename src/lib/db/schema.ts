@@ -56,6 +56,12 @@ export const organizations = pgTable("organizations", {
    * société anonymisés ; seule cette ligne reste, pour que le journal d'audit (ajout seul, chaîné) garde sa référence.
    */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  /**
+   * Fermeture demandée par le propriétaire (Administration › Mes données, v0.416, AUTONOMIE-004) : le compte reste ouvert
+   * 30 jours (annulable), puis le planificateur efface toutes les données comme une suppression par la plateforme.
+   */
+  closureRequestedAt: timestamp("closure_requested_at", { withTimezone: true }),
+  closureRequestedBy: uuid("closure_requested_by"),
   createdAt: createdAt(),
 }, (t) => [
   check("organizations_stock_valuation_ck", sql`${t.stockValuation} IN ('dernier_prix', 'cump', 'fifo')`),
@@ -4011,7 +4017,7 @@ export const fileDownloads = pgTable("file_downloads", {
 }, (t) => [
   index("file_downloads_entity_idx").on(t.organizationId, t.entityId, t.createdAt),
   // Fichiers générés à la demande (v0.99, ADR-110) : rapports PDF, documents RH, exports de données confidentiels.
-  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export')`),
+  check("file_downloads_source_ck", sql`${t.source} IN ('business_document', 'business_document_version', 'employee_file', 'vault_zip', 'privacy_export', 'signature_request', 'sos_zip', 'generated_report', 'generated_hr_document', 'data_export', 'organization_export')`),
   check("file_downloads_disposition_ck", sql`${t.disposition} IN ('inline', 'attachment', 'zip')`),
 ]);
 

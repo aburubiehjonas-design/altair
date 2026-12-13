@@ -15,6 +15,7 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
+import { assertRecentExport } from "./export-archive-gate";
 import { assertCanDeleteStructure } from "./structure-deletion-rights";
 import { INTERNAL, previewScope, purgeScope, summarize, type Conn, type DeletionGroup, type PurgeRoot } from "./establishment-deletion";
 
@@ -109,6 +110,7 @@ export async function deleteCompany(ctx: AccessContext, input: { companyId: stri
     const first = await guard(ctx, input.companyId, tx);
     const legalName = first.company.legalName;
     if (input.confirmName.trim() !== legalName.trim()) throw new CompanyDeletionError(`Pour confirmer, retapez exactement le nom de la société : « ${legalName} ».`);
+    await assertRecentExport(ctx.organizationId, tx as unknown as DB); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     // La ligne de la société est aussi verrouillée (FOR UPDATE) : la création d'un établissement prend un verrou
     // FOR KEY SHARE sur la société (contrôle de clé étrangère), elle attend donc la fin de la suppression puis échoue.
