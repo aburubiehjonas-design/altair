@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.393.0] — 13/12/2026 — Inventaire par zone, valeur du stock, ratio matière réel (lot 4 Achats)
+
+### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion… un patron qui regarde les chiffres des achats, inventaires » ; lot 4 choisi par carte)
+- Zones de stockage (`src/lib/stock/storage-zones.ts`) : Chambre froide, Congélateur, Réserve, Bar, Cave proposées d'office, zones libres gardées ; valeur par zone (ligne sans prix exclue, zone sans valeur = Donnée manquante).
+- Comptage (`count-form.tsx`) : pastilles par zone avec « comptés / total » dès qu'un produit a une zone (sinon par catégorie) ; sélecteur « ranger dans… » sur un produit sans zone (`setProductZone`, audit `product.update`) ; textes raccourcis.
+- `saveInventoryCounts(…, { merge: true })` : seuls les produits touchés sur l'appareil sont envoyés et remplacés, deux personnes comptent deux zones sans s'écraser. Retourne le nombre total de lignes.
+- Page `/stocks/ratio-matiere` + `src/lib/services/food-cost.ts` / `src/lib/stock/food-cost.ts` : entre deux inventaires validés, stock début/fin par zone, consommation réelle par groupe (alimentaire, boissons ; non alimentaire hors ratio), théorique (ventes × fiches, `theoreticalGap`), écart inexpliqué, ratio matière réel et théorique sur le CA HT de caisse, écart en points, produits qui expliquent l'écart. Aucune vente : CA et ratios « Donnée manquante » (Cashpad pas encore branché). CA lu seulement avec `sales.view`.
+- Inventaire validé : valeur par zone et lien « Ratio matière ».
+
+### Modifié
+- `/stocks/pertes`, `/stocks/ecarts` et `/stocks/ratio-matiere` rouverts aux restaurants (`CLIENT_OPEN_PATHS`, layouts réservés supprimés) ; entrée « Ratio matière » dans le menu Achats (Opérations).
+- Tests : `tests/unit/food-cost.test.ts`, `tests/integration/food-cost.test.ts`, navigation et e2e ajustés. Pas de migration.
+
 ## [0.392.0] — 13/12/2026 — Achats : contrôle des commandes (lot Achats 3)
 
 ### Ajouté (Jonas, 13/12/2026 : « pense comme un contrôleur de gestion, un contrôleur de commande, un responsable des achats… » ; lot 3 choisi par carte)

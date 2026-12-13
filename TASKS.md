@@ -154,6 +154,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
+- [x] Comptage zone par zone à plusieurs, valeur du stock par zone, ratio matière réel et théorique, pertes et écarts rouverts aux restaurants.
+- [ ] Ratio cuisine et bar séparés quand les ventes Cashpad seront réparties par famille (K-442).
 ## Terminé (13/12/2026, v0.392 « Achats : contrôle des commandes », lot Achats 3)
 - [x] Page Contrôle des commandes, écarts en €, avoirs en attente > 7 jours avec relance en un clic, argent récupéré.
 - [ ] Plus tard si Jonas le veut : relance automatique (sans clic) des avoirs sans réponse.
