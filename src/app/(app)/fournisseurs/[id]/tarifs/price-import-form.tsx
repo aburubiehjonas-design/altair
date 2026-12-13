@@ -162,6 +162,11 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
         <Badge tone="success">{counts.down} baisse(s)</Badge>
         {counts.unknown > 0 && <Badge>{counts.unknown} ligne(s) non applicable(s)</Badge>}
       </div>
+      {/* Tout cocher / Tout décocher (Jonas, 13/12/2026) : prix et nouveaux produits ensemble. */}
+      <div className="flex gap-2" data-price-check-all>
+        <button type="button" onClick={() => { setChecked(new Set(state.rows.filter(applicable).map((x) => x.line))); setCreating(new Set(state.rows.filter((x) => x.proposal).map((x) => x.line))); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong">Tout cocher</button>
+        <button type="button" onClick={() => { setChecked(new Set()); setCreating(new Set()); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong" data-price-uncheck-all>Tout décocher</button>
+      </div>
       {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted">

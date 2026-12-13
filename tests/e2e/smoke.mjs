@@ -3824,7 +3824,7 @@ await step("téléphone 320 px : accueil Achats sans débordement, Affichage une
   await m.close();
 });
 
-await step("Mercuriales › Importer : fournisseur reconnu tout seul par le nom du fichier, même aperçu", async () => {
+await step("Mercuriales › Importer : fournisseur reconnu tout seul par le nom du fichier, même aperçu, tout décocher", async () => {
   const g = await loginAs("demo.direction@altair.local");
   await g.page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await g.page.goto(BASE + "/achats/mercuriales");
@@ -3834,6 +3834,10 @@ await step("Mercuriales › Importer : fournisseur reconnu tout seul par le nom 
   await g.page.setInputFiles("#t-file", { name: "tarifs grossiste fictif demo.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Prix HT\nProduit import E2E;4,20\n") });
   await g.page.locator("[data-price-recognized]").getByText("Grossiste fictif").waitFor();
   await g.page.locator("[data-price-apply]").waitFor();
+  await g.page.locator("[data-price-uncheck-all]").click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), true, "rien de coché");
+  await g.page.locator("[data-price-check-all]").getByRole("button", { name: "Tout cocher" }).click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), false);
   await g.ctx.close();
 });
 

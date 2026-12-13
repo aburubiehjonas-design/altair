@@ -22,6 +22,7 @@ export const RELEASES = [
     title: "Importer une mercuriale depuis Mercuriales",
     highlights: [
       { text: "Mercuriales › Importer : Excel, photo ou PDF, le fournisseur est reconnu tout seul (ou choisi dans la liste), puis vous vérifiez avant d'appliquer.", href: "/achats/mercuriales/importer" },
+      { text: "Import d'une mercuriale ou de fournisseurs : boutons « Tout cocher » et « Tout décocher »." },
     ],
   },
   {
