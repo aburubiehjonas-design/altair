@@ -25,3 +25,36 @@ describe("planificateur : étapes isolées", () => {
     expect(names).toEqual(expect.arrayContaining(["HACCP", "file d'e-mails", "rapports programmés", "sorties de salariés"]));
   });
 });
+
+// TECH-006 (audit du 13/12/2026) : les tâches des modules masqués pour tout le monde sont suspendues, pas supprimées.
+describe("planificateur : modules masqués", () => {
+  it("les étapes des modules masqués sont suspendues, les autres tournent", async () => {
+    const { schedulerSteps, activeSchedulerSteps } = await import("@/lib/scheduler");
+    const { run, paused } = activeSchedulerSteps(schedulerSteps(new Date()));
+    const names = run.map((s) => s.name);
+    expect(paused).toEqual(expect.arrayContaining(["réservations des plateformes", "rappels de réservation", "challenges", "boîtes mail", "réseaux sociaux", "rapports programmés", "données publiques"]));
+    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "calendrier marketing", "actualités Google", "commandes du jour", "automatisations"]));
+    expect(names.some((n) => paused.includes(n))).toBe(false);
+  });
+
+  it("une étape reprend dès que son module est de nouveau proposé", async () => {
+    const { activeSchedulerSteps } = await import("@/lib/scheduler");
+    const steps = [{ name: "a", module: "reservations", run: async () => {} }, { name: "b", run: async () => {} }];
+    expect(activeSchedulerSteps(steps, () => false)).toMatchObject({ paused: ["a"], run: [{ name: "b" }] });
+    expect(activeSchedulerSteps(steps, () => true).paused).toEqual([]);
+  });
+
+  it("chaque module cité par une étape existe dans le registre", async () => {
+    const { schedulerSteps } = await import("@/lib/scheduler");
+    const { findModule } = await import("@/lib/modules/registry");
+    for (const s of schedulerSteps(new Date())) if (s.module) expect(findModule(s.module), s.module).toBeTruthy();
+  });
+
+  it("réactiver un côté rend ses modules à nouveau proposés", async () => {
+    const { moduleOfferedAnywhere } = await import("@/lib/modules/packs");
+    const all = { "finance-pilotage": true, "autres-modules": true, "outils-secondaires": true } as const;
+    expect(moduleOfferedAnywhere("reservations", all)).toBe(true);
+    expect(moduleOfferedAnywhere("rapports", all)).toBe(true);
+    expect(moduleOfferedAnywhere("haccp")).toBe(true);
+  });
+});

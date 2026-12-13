@@ -34,6 +34,11 @@ pnpm db:seed-demo                   # organisation de DÉMONSTRATION (données f
 pnpm dev                            # http://localhost:3000
 ```
 
+Base neuve : toutes les migrations passent dans une seule transaction et dépassent les 64 verrous par défaut de PostgreSQL
+(« out of shared memory »). `docker-compose.yml` et `deploy/docker-compose.prod.yml` démarrent PostgreSQL avec
+`max_locks_per_transaction=512` ; avec un PostgreSQL installé à la main, l'ajouter une fois :
+`ALTER SYSTEM SET max_locks_per_transaction = 512;` puis redémarrer PostgreSQL (TECH-001).
+
 Le seed affiche une seule fois le mot de passe généré des comptes de démonstration
 (ou utilise `DEMO_PASSWORD` de `.env.local`). Pour créer un compte réel et son organisation :
 `pnpm db:create-admin` (mot de passe saisi dans le terminal, jamais écrit dans un fichier).

@@ -90,8 +90,13 @@ Une seule application Google sert à tous les restaurants. Ses identifiants se d
 dépôt › Settings › Secrets and variables › Actions › New repository secret, deux secrets `GOOGLE_OAUTH_CLIENT_ID` (forme `123…-xxx.apps.googleusercontent.com`) et `GOOGLE_OAUTH_CLIENT_SECRET`.
 Au déploiement suivant, `deploy.sh` les reçoit par l'entrée standard (jamais en argument ni dans les journaux), contrôle leur forme et les écrit dans `/opt/altair/.env` ; l'application les lit avec `ALTAIR_DOMAIN`, qui fixe l'adresse de retour `https://<domaine>/connect/oauth/google/retour` à déclarer dans la console Google. Sans ces secrets, rien ne change (bouton « en attente »).
 
+## Surveillance extérieure (secret `HEALTHCHECKS_PING_KEY`)
+Une seule clé de ping d'un projet Healthchecks.io (gratuit), déposée comme secret GitHub comme celles de Google et Canva. `deploy.sh`
+la reçoit par l'entrée standard, contrôle sa forme et en déduit les trois signaux de vie du serveur ; la sonde
+`.github/workflows/surveillance.yml` l'utilise pour le contrôle du site. Étapes et périodes : RUNBOOK.md, « Supervision ».
+
 ## Sauvegardes
-- Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`), conservation 14 jours, fichiers chiffrables à copier hors serveur.
+- Automatique avant chaque déploiement et chaque nuit à 3 h (cron de l'utilisateur `altair`) : 7 quotidiennes et les 3 dernières d'avant mise en ligne (v0.406). Copie chiffrée quotidienne tirée par le PC de Jonas (`backup-export.sh`, 10/12/2026) ; copie hors serveur sur stockage objet prête, inactive sans accord (TECH-007).
 - Restauration : toujours dans une base **neuve et vide**, jamais par-dessus la base en service. Créer la base (`… exec -T db createdb -U altair altair_restore`), puis `docker compose -f docker-compose.prod.yml --env-file .env exec -T db pg_restore --no-owner --exit-on-error -U altair -d altair_restore < backups/<fichier>.dump` (ancien format : `gunzip -c backups/<fichier>.sql.gz | … psql -v ON_ERROR_STOP=1 -U altair -d altair_restore`). Vérifier l'application sur cette base, puis basculer en réglant `POSTGRES_DB=altair_restore` dans `.env` et en relançant `docker compose -f docker-compose.prod.yml --env-file .env up -d` (l'adresse de connexion de l'application en est déduite) ; l'ancienne base est gardée intacte comme retour arrière (remettre `POSTGRES_DB=altair_prod`). Ne jamais utiliser `--clean` sur `altair_prod`.
   (sur une base vide ; tester régulièrement sur une copie).
 

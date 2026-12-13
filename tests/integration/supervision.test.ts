@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { coreChecks, expectedMigrations, noteSchedulerTick, overall, pingHeartbeat, systemChecks } from "@/lib/services/supervision";
+import { coreChecks, dbSizeCheck, expectedMigrations, noteSchedulerTick, overall, pingHeartbeat, sizeCheckFromBytes, systemChecks } from "@/lib/services/supervision";
 import { withTenant } from "@/lib/db/tenant";
 import { PlatformAccessError } from "@/lib/services/platform";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -50,6 +50,17 @@ describe("supervision", () => {
     const ok = await systemChecks(A.userId, now, { ...PROD, ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" });
     expect(ok.find((x) => x.code === "planificateur")!.status).toBe("ok");
     expect(ok.find((x) => x.code === "exterieur")!.status).toBe("ok");
+  });
+
+  it("taille de la base : lue en base, alerte au-delà du seuil de sortie des fichiers (TECH-004)", async () => {
+    const real = await dbSizeCheck();
+    expect(real).toMatchObject({ code: "taille_base", status: "ok" });
+    expect(real.detail).toMatch(/Mo|Go/);
+    expect(await dbSizeCheck(db, 0)).toMatchObject({ status: "attention" });
+    expect(sizeCheckFromBytes(5 * 1024 ** 3).detail).toBe("5,0 Go (seuil d'alerte 20 Go).");
+    expect(sizeCheckFromBytes(21 * 1024 ** 3)).toMatchObject({ status: "attention" });
+    const c = await systemChecks(A.userId, new Date(), PROD);
+    expect(c.find((x) => x.code === "taille_base")).toBeTruthy();
   });
 
   it("console réservée aux administrateurs de la plateforme, lisible même depuis une organisation liée", async () => {

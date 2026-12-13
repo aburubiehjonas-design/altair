@@ -52,6 +52,20 @@ Légende vérification : **V** vérifiée par un appel réel · **D** documenté
 | Calendrier scolaire (zones A, B, C) et jours fériés | 3 | 5 | Jeu de données « Calendrier scolaire » de data.education.gouv.fr (Opendatasoft, sans clé) ; jours fériés calculés (Code du travail L3133-1) | D | Aucune | Événements saisis dans Prévisions | **Table intégrée (v0.166)** : périodes 2024-2025 à 2027-2028 recopiées des arrêtés (2027-2028 ajouté le 07/12/2026 ; 2028-2029 et suivants non publiés) ; API jamais appelée (proxy, 01/12/2026 et 07/12/2026), à recouper avant chaque rentrée (K-289) |
 | RappelConso (rappels de produits alimentaires) | 2 | 5 | API Opendatasoft Explore v2.1 de data.economie.gouv.fr, jeu `rappelconso-v2-gtin-espaces`, Licence Ouverte, sans clé ; filtre `categorie_produit="alimentation"` | D, structure relevée sur un appel réel le 01/12/2026, revérifiée le 13/12/2026 (navigateur ; « tous les lots » relevé comme mention, pas un numéro ; jamais appelée depuis la production ; des champs et du champ `identification_produits` relevée) | Aucune | Recherche manuelle dans HACCP › Rappels produits | **Lecture automatique v0.172** (au plus toutes les 20 h, 3 h après une erreur), croisement avec traçabilité, stock et codes-barres du catalogue ; premier passage en production à surveiller |
 
+## Exploitation du serveur : surveillance et copie hors serveur (v0.411, 13/12/2026)
+Services techniques d'ALTAIR (pas des connecteurs de restaurant, absents de `/connect`).
+- **Healthchecks.io** (surveillance, TECH-003) : offre gratuite « Hobbyist », 20 contrôles, alertes par e-mail
+  ([healthchecks.io/pricing](https://healthchecks.io/pricing), lu le 13/12/2026). Contrôles créés au premier appel avec une clé de
+  ping de projet, adresse `https://hc-ping.com/<clé>/<slug>?create=1`, période par défaut 1 jour et grâce 1 heure, à régler dans le
+  tableau de bord ([blog.healthchecks.io, auto-provisioning](https://blog.healthchecks.io/2023/07/new-feature-check-auto-provisioning), lu le 13/12/2026).
+  **Jamais appelé réellement** tant que le secret GitHub `HEALTHCHECKS_PING_KEY` n'existe pas. UptimeRobot (gratuit, usage commercial
+  permis selon son centre d'aide lu le 13/12/2026) n'est pas utilisé : la sonde GitHub suffit et évite un second compte.
+- **Stockage objet compatible S3** (copie chiffrée hors serveur, TECH-007) : rien n'est ouvert ni acheté. Prix relevés le
+  13/12/2026 : Scaleway Object Storage Standard ~0,0146 €/Go/mois HT, 75 Go de sortie gratuits par mois
+  ([scaleway.com/fr/tarifs/storage](https://www.scaleway.com/fr/tarifs/storage)) ; Backblaze B2 6,95 $/To/mois, 10 Go gratuits
+  ([backblaze.com/cloud-storage/pricing](https://www.backblaze.com/cloud-storage/pricing)) ; OVHcloud Object Storage Standard à partir de
+  0,0095 $/Go/mois, sans frais de trafic ni de requêtes ([ovhcloud](https://www.ovhcloud.com/fr/public-cloud/object-storage/classes/)).
+
 ## Avis hors Google : « Mes notes partout » (v0.396, 13/12/2026)
 Vérifié le 13/12/2026 (recherches web, documentation éditeurs) : Tripadvisor Content API = lecture/affichage seulement, pas de réponse du propriétaire ; TheFork = pas d'API publique (intégrations réservées à des partenaires choisis) ; Yelp Fusion payant et interdit de solliciter des avis ; Uber Eats, Deliveroo = API partenaires. **Aucun appel, aucune lecture de page** : note et nombre d'avis recopiés par le restaurant, bouton vers l'espace pro (adresses dans `src/lib/reputation/platforms.ts`). Avis TheFork laissés seulement après une réservation TheFork (règle annoncée par TheFork, non relue dans un document officiel ce jour) : jamais proposé par le QR code.
 

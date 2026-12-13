@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.411.0",
+    date: "2026-12-13",
+    title: "Hébergement plus fiable",
+    highlights: [
+      { text: "Une nouvelle version ne part en ligne que si tous les parcours de test passent, y compris dans un vrai navigateur." },
+      { text: "Le site peut être surveillé de l'extérieur toutes les 10 minutes, avec un e-mail en cas de panne." },
+      { text: "Les tâches automatiques des modules masqués sont mises en pause ; elles reprennent quand le module revient." },
+    ],
+  },
+  {
     version: "0.410.0",
     date: "2026-12-13",
     title: "HACCP : photos d'étiquettes gardées 6 mois",

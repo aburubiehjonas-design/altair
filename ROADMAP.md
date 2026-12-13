@@ -1,5 +1,7 @@
 # Feuille de route
 
+**13/12/2026 (v0.411)** : hébergement plus fiable, tests de bout en bout bloquants, surveillance extérieure gratuite prête, alerte de taille de la base, tâches des modules masqués suspendues.
+
 **13/12/2026 (v0.409)** : RH › Affichage obligatoire rempli tout seul d'après la liste officielle (articles de loi, inspection et médecine du travail trouvées dans l'annuaire public, horaires depuis les shifts), un seul encadré « À compléter », PDF prêts à imprimer.
 
 **13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.

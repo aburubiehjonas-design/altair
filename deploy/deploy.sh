@@ -12,8 +12,8 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
-# Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env.
-GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""
+# Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR, puis clé de ping Healthchecks (secrets GitHub), écrits dans .env.
+GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; HC_KEY=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -21,6 +21,7 @@ if [ ! -t 0 ]; then
   GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
   CANVA_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 4p)
   CANVA_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 5p)
+  HC_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 6p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -53,6 +54,23 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
   echo "Application Canva : identifiants ignorés (forme inattendue)" >&2
 fi
 unset CANVA_ID CANVA_SECRET
+
+# Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
+# Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans
+# .env ; chaque contrôle est créé chez Healthchecks au premier appel (?create=1). Une adresse réglée à la main est remplacée.
+if [[ "$HC_KEY" =~ ^[A-Za-z0-9_-]{16,64}$ ]]; then
+  for pair in ALTAIR_HEARTBEAT_URL:altair-planificateur BACKUP_HEARTBEAT_URL:altair-sauvegarde RESTORE_HEARTBEAT_URL:altair-restauration; do
+    url="https://hc-ping.com/$HC_KEY/${pair#*:}"
+    if [ "$(grep "^${pair%%:*}=" .env | cut -d= -f2- || true)" != "$url" ]; then
+      set_var "${pair%%:*}" "$url"
+      curl -fsS -m 10 --retry 2 -o /dev/null "$url?create=1" || echo "Surveillance : contrôle ${pair#*:} non créé (réessayé au prochain déploiement)" >&2
+    fi
+  done
+  echo "Surveillance extérieure : signaux de vie réglés"
+elif [ -n "$HC_KEY" ]; then
+  echo "Surveillance extérieure : clé ignorée (forme inattendue)" >&2
+fi
+unset HC_KEY
 
 # Clé de chiffrement des secrets applicatifs (double authentification…) : créée une seule fois, jamais remplacée.
 if ! grep -q '^ALTAIR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env; then
