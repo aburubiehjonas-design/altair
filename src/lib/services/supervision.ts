@@ -33,6 +33,26 @@ export function noteSchedulerTick(at: Date, durationMs: number, error: unknown) 
   const s = state();
   s.lastTickAt = at; s.durationMs = durationMs;
   s.lastError = error ? (error instanceof Error ? error.message : String(error)).slice(0, 300) : null;
+  // Plusieurs copies de l'application (scripts/cluster-server.cjs) : la passe est relayée aux autres copies.
+  if (typeof process.send === "function") process.send({ altairSchedulerTick: { at: at.toISOString(), durationMs, error: s.lastError } }, undefined, {}, () => undefined);
+}
+
+/** Passe faite par une autre copie de l'application, relayée par le processus parent. */
+export function receiveSchedulerTick(m: unknown): boolean {
+  const t = (m as { altairSchedulerTick?: { at?: unknown; durationMs?: unknown; error?: unknown } } | null)?.altairSchedulerTick;
+  if (!t || typeof t.at !== "string") return false;
+  const at = new Date(t.at);
+  if (Number.isNaN(at.getTime())) return false;
+  const s = state();
+  if (s.lastTickAt && s.lastTickAt >= at) return false;
+  s.lastTickAt = at; s.durationMs = typeof t.durationMs === "number" ? t.durationMs : null;
+  s.lastError = typeof t.error === "string" ? t.error.slice(0, 300) : null;
+  return true;
+}
+const gl = globalThis as { __altairTickListener?: boolean };
+if (typeof process.send === "function" && typeof process.on === "function" && !gl.__altairTickListener) {
+  gl.__altairTickListener = true;
+  process.on("message", (m) => { receiveSchedulerTick(m); });
 }
 
 /** Signal de vie vers un service extérieur (Healthchecks.io ou équivalent) : jamais bloquant, jamais d'erreur levée. */

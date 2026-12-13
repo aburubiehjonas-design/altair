@@ -33,6 +33,10 @@ PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
 # Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
+# 2 copies de l'application (test de charge 18 restaurants, 2026-12-13) : les anciennes valeurs d'installation (1 Go, 1 vCPU)
+# passent à 1,5 Go et 2 vCPU ; une valeur choisie à la main est gardée. Reste dans le plafond de 3 vCPU / 6 Go d'ALTAIR.
+grep -q '^ALTAIR_APP_MEM=1g$' .env && set_var ALTAIR_APP_MEM 1536m && echo "Mémoire de l'application : 1,5 Go (2 copies)"
+grep -q '^ALTAIR_APP_CPUS=1.0$' .env && set_var ALTAIR_APP_CPUS 2.0 && echo "Processeur de l'application : 2 vCPU (2 copies)"
 
 # Application Google d'ALTAIR (connexion en un clic) : écrite seulement si les deux valeurs ont la forme attendue.
 if [[ "$GOOGLE_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] && [[ "$GOOGLE_SECRET" =~ ^[A-Za-z0-9_-]{10,100}$ ]]; then

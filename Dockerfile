@@ -41,8 +41,10 @@ COPY --from=build --chown=node:node /app/models ./models
 COPY --from=build --chown=node:node /app/trames ./trames
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
+# Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).
+COPY --from=build --chown=node:node /app/scripts/cluster-server.cjs ./cluster.cjs
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "server.js"]
+CMD ["node", "cluster.cjs"]
