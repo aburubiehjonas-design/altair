@@ -2,7 +2,7 @@
 import { useActionState, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
 import { applyPriceListAction, previewPriceListAction, type ApplyState, type PreviewRow, type PriceImportState } from "./actions";
-import { Alert, Badge, Button, Input, Label } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
@@ -32,13 +32,22 @@ const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 /** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
 /** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
-export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null, accounts = [], usedBy = [] }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null; accounts?: { id: string; name: string }[]; usedBy?: string[] }) {
+/** `suppliers` (v0.4xx, Mercuriales › Importer) : choix du fournisseur dans le formulaire, « Reconnaître tout seul » par défaut. */
+export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = true, baseSupplierId = null, accounts = [], usedBy = [], suppliers = null }: { supplierId: string; today: string; thresholdPct: string; alertsLink?: boolean; baseSupplierId?: string | null; accounts?: { id: string; name: string }[]; usedBy?: string[]; suppliers?: { id: string; name: string }[] | null }) {
   const [s, a, p] = useActionState(previewPriceListAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-5">
-      <form action={a} onSubmit={aSubmit} className="space-y-3" encType="multipart/form-data">
-        <input type="hidden" name="supplierId" value={supplierId} />
+      <form action={a} onSubmit={aSubmit}  className="space-y-3">
+        {suppliers ? (
+          <div data-price-supplier>
+            <Label htmlFor="t-supplier">Fournisseur</Label>
+            <Select id="t-supplier" name="supplierId" defaultValue={supplierId} className="sm:max-w-sm">
+              <option value="">Reconnaître tout seul</option>
+              {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </Select>
+          </div>
+        ) : <input type="hidden" name="supplierId" value={supplierId} />}
         {baseSupplierId && <input type="hidden" name="baseSupplierId" value={baseSupplierId} />}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
           <DropZone />
@@ -61,7 +70,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = 
         <Button type="submit" size="sm" disabled={p} data-price-read>{p ? "Lecture…" : "Lire le fichier"}</Button>
         {s.status === "error" && <Alert tone="danger" title={s.message} />}
       </form>
-      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={supplierId} baseSupplierId={baseSupplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
+      {s.status === "preview" && <Preview key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`} supplierId={s.supplierId} baseSupplierId={baseSupplierId} state={s} thresholdPct={thresholdPct} alertsLink={alertsLink} />}
     </div>
   );
 }
@@ -144,6 +153,7 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
       <input type="hidden" name="create" value={createPayload} />
       {state.accounts.map((id) => <input key={id} type="hidden" name="account" value={id} />)}
       <p className="text-xs text-muted">
+        {state.supplierName && <span className="mr-1 font-semibold text-fg" data-price-recognized>Fournisseur reconnu : {state.supplierName} ·</span>}
         {state.fileName} · {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
       </p>
       <div className="flex flex-wrap gap-2 text-xs">

@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.419.0",
+    date: "2026-12-13",
+    title: "Importer une mercuriale depuis Mercuriales",
+    highlights: [
+      { text: "Mercuriales › Importer : Excel, photo ou PDF, le fournisseur est reconnu tout seul (ou choisi dans la liste), puis vous vérifiez avant d'appliquer.", href: "/achats/mercuriales/importer" },
+    ],
+  },
+  {
     version: "0.415.0",
     date: "2026-12-13",
     title: "Hébergement plus fiable",

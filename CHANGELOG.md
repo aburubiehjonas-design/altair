@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.419.0] — 13/12/2026 — Achats : importer une mercuriale depuis Mercuriales
+
+### Ajouté (Jonas, 13/12/2026 : « Dans mercuriale la possibilité d'ajouter une mercuriale par import »)
+- Mercuriales : bouton « Importer » (remplace la liste « Fournisseur… » + « Déposer une mercuriale ») vers `/achats/mercuriales/importer` : Excel, CSV, photo ou PDF, fournisseur choisi dans la liste ou « Reconnaître tout seul » (le fournisseur filtré est présélectionné). L'ancienne adresse `/achats/mercuriales/deposer` y renvoie.
+- Reconnaissance du fournisseur (`recognizeSupplier`, `src/lib/imports/price-list-text.ts`) : son nom, sans accents ni majuscules, en mots entiers dans le nom du fichier ou dans le document (40 premières lignes d'un tableau, texte lu sur une photo ou un PDF) ; le nom le plus long l'emporte, égalité ou rien trouvé : « Fournisseur non reconnu : choisissez-le dans la liste. ». L'aperçu affiche « Fournisseur reconnu : … » et applique au fournisseur reconnu.
+- Même aperçu et même application que Fournisseurs › Tarifs (`PriceImportForm`, option `suppliers`). Retrait de l'`encType` du formulaire (avertissement React).
+- Sans migration. K-490. Tests : `tests/unit/price-list-text.test.ts`, étape e2e « Mercuriales › Importer ».
+
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)

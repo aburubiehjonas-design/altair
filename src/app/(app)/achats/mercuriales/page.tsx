@@ -100,11 +100,9 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             <Link href="/stocks/produits/nouveau" className={buttonClass("secondary", "sm") + " h-10"} data-new-product>Nouveau produit</Link>
             {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
             <Link href="/achats/mercuriales/photos" className={buttonClass("secondary", "sm") + " h-10"} data-photo-lot-link>Photos en lot</Link>
+            {/* Importer (Jonas, 13/12/2026) : Excel, photo ou PDF, fournisseur choisi ou reconnu tout seul. */}
             {suppliers.length ? (
-              <form action="/achats/mercuriales/deposer" method="get" className="flex items-center gap-2">
-                <Select name="fournisseur" aria-label="Fournisseur de la mercuriale" className="h-10 max-w-52 text-[13px]" required defaultValue="">{[<option key="" value="" disabled>Fournisseur…</option>, ...suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)]}</Select>
-                <button className={buttonClass("primary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Déposer une mercuriale</button>
-              </form>
+              <Link href={`/achats/mercuriales/importer${chosen ? `?fournisseur=${chosen.id}` : ""}`} className={buttonClass("primary", "sm") + " h-10"} data-mercuriale-import><Upload className="h-4 w-4" /> Importer</Link>
             ) : <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}>Créer un fournisseur</Link>}
             </>}
           </div>
