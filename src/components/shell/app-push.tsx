@@ -5,7 +5,7 @@ import { saveNativePushAction } from "@/app/(app)/notifications/actions";
 import { safeNotificationHref } from "@/lib/notify/notification-href";
 
 /**
- * Notifications des applications des stores (v0.411, APP-003 de l'audit du 13/12/2026).
+ * Notifications des applications des stores (v0.414, APP-003 de l'audit du 13/12/2026).
  *
  * L'application native expose le module @capacitor/push-notifications à la page (pont Capacitor, `window.Capacitor`) quand
  * elle a été construite avec les notifications. Ce composant, monté seulement dans une application des stores et pour un

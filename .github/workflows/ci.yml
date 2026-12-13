@@ -254,7 +254,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
           CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
-          # Notifications des applications des stores (v0.411), facultatives.
+          # Notifications des applications des stores (v0.414), facultatives.
           FCM_SERVICE_ACCOUNT: ${{ secrets.ALTAIR_FCM_SERVICE_ACCOUNT }}
           APNS_KEY_P8: ${{ secrets.ALTAIR_APNS_KEY_P8 }}
           APNS_KEY_ID: ${{ secrets.ALTAIR_APNS_KEY_ID }}

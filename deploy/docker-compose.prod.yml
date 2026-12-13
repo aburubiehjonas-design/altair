@@ -100,7 +100,7 @@ services:
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       CANVA_CLIENT_ID: ${CANVA_CLIENT_ID:-}
       CANVA_CLIENT_SECRET: ${CANVA_CLIENT_SECRET:-}
-      # Notifications des applications des stores (v0.411) : Firebase (Android) et APNs (iPhone), en base64.
+      # Notifications des applications des stores (v0.414) : Firebase (Android) et APNs (iPhone), en base64.
       ALTAIR_FCM_SERVICE_ACCOUNT: ${ALTAIR_FCM_SERVICE_ACCOUNT:-}
       ALTAIR_APNS_KEY_P8: ${ALTAIR_APNS_KEY_P8:-}
       ALTAIR_APNS_KEY_ID: ${ALTAIR_APNS_KEY_ID:-}

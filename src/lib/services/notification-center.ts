@@ -170,7 +170,7 @@ export async function deliverPendingPush(dbx: DB = defaultDb, now = new Date()):
     // Trop vieilles : abandonnées.
     await dbx.update(D).set({ status: "echec", error: "Non envoyée sous 24 h.", payload: null })
       .where(and(eq(D.channel, "push"), eq(D.status, "en_attente"), lt(D.createdAt, new Date(now.getTime() - PUSH_EXPIRY_MS))));
-    // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.411).
+    // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.414).
     const keys = await pushKeys(dbx);
     const lease = new Date(now.getTime() + 2 * 60_000);
     const rows = await dbx.transaction(async (tx) => {
@@ -297,7 +297,7 @@ export async function savePushSubscription(ctx: AccessContext, input: z.input<ty
 }
 
 /**
- * Appareil d'une application des stores (v0.411, APP-003) : jeton Firebase (Android) ou APNs (iPhone) donné par l'application
+ * Appareil d'une application des stores (v0.414, APP-003) : jeton Firebase (Android) ou APNs (iPhone) donné par l'application
  * native. Comme le Web Push : un appareil partagé ne prévient que la dernière personne connectée.
  */
 export const nativePushSchema = z.object({

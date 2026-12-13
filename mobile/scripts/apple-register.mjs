@@ -5,7 +5,7 @@
  * Variables (secrets GitHub, jamais dans le dépôt) : APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_API_KEY_P8.
  *   node mobile/scripts/apple-register.mjs [--push] [code…]
  *
- * --push (v0.411, notifications sur le téléphone) : active aussi la capacité « Push Notifications » sur chaque identifiant
+ * --push (v0.414, notifications sur le téléphone) : active aussi la capacité « Push Notifications » sur chaque identifiant
  * (sans effet si elle l'est déjà). Nécessaire avant une version construite avec ALTAIR_PUSH_IOS=oui.
  */
 import { createPrivateKey, sign } from "node:crypto";

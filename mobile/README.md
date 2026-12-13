@@ -62,12 +62,12 @@ Onglet Actions › « Publier les applications » › Run workflow (`.github/wor
 Les mises à jour du site arrivent seules dans les applications ; une nouvelle version store n'est utile que si l'icône,
 le nom, l'adresse, une autorisation ou un module natif change.
 
-## Adresse (v0.411, APP-001)
+## Adresse (v0.414, APP-001)
 
 Les applications ouvrent `https://altair.paris` ; `altair.klencio.fr` reste permise (`legacyHosts`). Après la mise à jour,
 chacun se reconnecte une fois et un appareil partagé se réappaire une fois (témoins liés à l'adresse, K-453).
 
-## Notifications sur le téléphone (v0.411, APP-003)
+## Notifications sur le téléphone (v0.414, APP-003)
 
 Le Web Push du navigateur ne fonctionne pas dans une application : les notifications passent par Firebase (Android) et
 par le service d'Apple (iPhone), gratuits. Mise en route, une seule fois, par le porteur (aucun mot de passe à donner) :

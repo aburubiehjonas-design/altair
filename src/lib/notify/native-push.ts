@@ -3,7 +3,7 @@ import { connect, type ClientHttp2Session } from "node:http2";
 import type { PushOutcome, PushPayload } from "./push";
 
 /**
- * Notifications des applications des stores (v0.411, APP-003 de l'audit du 13/12/2026).
+ * Notifications des applications des stores (v0.414, APP-003 de l'audit du 13/12/2026).
  *
  * Une application des stores est une vue web : le Web Push du navigateur n'y fonctionne pas (ni dans WKWebView sur iPhone,
  * ni dans WebView sur Android). L'application native donne donc un jeton d'appareil (module @capacitor/push-notifications),

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.411.0] — 13/12/2026 — Applications des stores : altair.paris, notifications natives, nouvelle version iOS
+## [0.414.0] — 13/12/2026 — Applications des stores : altair.paris, notifications natives, nouvelle version iOS
 
 ### Modifié (audit 360° du 13/12/2026, propositions APP-001 à APP-004 validées par Jonas : « fait tout ce que tu as proposé »)
 - APP-001 : `src/lib/pwa/store-apps.json` → `host` = `https://altair.paris`, `legacyHosts` = `["altair.klencio.fr"]` ; `mobile/scripts/build-app.mjs` met les deux adresses dans `server.allowNavigation` (une ancienne adresse reste dans l'application). Témoins liés à l'adresse : reconnexion (et réappairage d'un appareil partagé) une fois après la mise à jour (K-453). K-414 soldé côté applications à la publication.

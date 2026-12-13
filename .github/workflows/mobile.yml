@@ -80,7 +80,7 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator
           -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 40
 
-  # Notifications sur le téléphone (v0.411) : même génération avec le module de notifications, pour vérifier qu'il compile
+  # Notifications sur le téléphone (v0.414) : même génération avec le module de notifications, pour vérifier qu'il compile
   # et que l'archive iPhone garde le droit aps-environment. Configuration Firebase factice : rien n'est envoyé.
   android-notifications:
     name: Android avec notifications (haccp)

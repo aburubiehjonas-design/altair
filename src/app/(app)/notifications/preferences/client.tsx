@@ -39,7 +39,7 @@ export function PushActivate() {
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   useEffect(() => {
-    // Application des stores (v0.411) : notifications du téléphone par l'application elle-même, pas par le navigateur.
+    // Application des stores (v0.414) : notifications du téléphone par l'application elle-même, pas par le navigateur.
     if (/\bAltairApp\//.test(navigator.userAgent)) { setState(nativePushAvailable() ? "native" : "app-old"); return; }
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setState("unsupported"); return; }
     if (Notification.permission === "denied") { setState("denied"); return; }

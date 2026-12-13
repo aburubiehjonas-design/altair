@@ -52,7 +52,7 @@ export async function savePushAction(sub: { endpoint: string; keys: { p256dh: st
 }
 
 /**
- * Jeton de notification d'une application des stores (v0.411) : envoyé par l'application à chaque ouverture (le jeton
+ * Jeton de notification d'une application des stores (v0.414) : envoyé par l'application à chaque ouverture (le jeton
  * peut changer). L'application est lue dans l'identité du navigateur, jamais dans ce que la page envoie.
  */
 export async function saveNativePushAction(input: { platform: string; token: string }): Promise<FormState> {

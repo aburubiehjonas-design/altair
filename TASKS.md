@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Applications des stores (audit APP-001 à APP-004, v0.411) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
+- [x] Applications des stores (audit APP-001 à APP-004, v0.414) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 

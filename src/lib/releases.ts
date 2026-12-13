@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.411.0",
+    version: "0.414.0",
     date: "2026-12-13",
     title: "Applications des stores : altair.paris et notifications sur le téléphone",
     highlights: [

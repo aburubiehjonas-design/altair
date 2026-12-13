@@ -13,7 +13,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
 # Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env,
-# puis clés des notifications des applications des stores (v0.411) : compte de service Firebase et clé APNs (base64 sur une
+# puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple.
 GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""
 if [ ! -t 0 ]; then
@@ -60,7 +60,7 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
 fi
 unset CANVA_ID CANVA_SECRET
 
-# Notifications des applications des stores (v0.411, APP-003) : Firebase (Android) et APNs (iPhone), même règle.
+# Notifications des applications des stores (v0.414, APP-003) : Firebase (Android) et APNs (iPhone), même règle.
 if [[ "$FCM_SA" =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]; then
   set_var ALTAIR_FCM_SERVICE_ACCOUNT "$FCM_SA"; echo "Notifications Android (Firebase) : clé à jour dans .env"
 elif [ -n "$FCM_SA" ]; then echo "Notifications Android : clé ignorée (forme inattendue)" >&2; fi

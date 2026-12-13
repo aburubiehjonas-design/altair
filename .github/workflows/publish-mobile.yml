@@ -9,7 +9,7 @@ name: Publier les applications
 #    première version iPhone construite avec « notifications : oui »).
 # Secrets (Settings › Secrets › Actions) : APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_API_KEY_P8, APPLE_TEAM_ID ;
 # ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD ; pour les notifications Android : ANDROID_GOOGLE_SERVICES_JSON
-# (contenu du google-services.json du projet Firebase, v0.411).
+# (contenu du google-services.json du projet Firebase, v0.414).
 
 on:
   workflow_dispatch:

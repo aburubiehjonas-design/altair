@@ -8,7 +8,7 @@ import data from "@/lib/pwa/store-apps.json";
 const fcm = "c".repeat(22) + ":APA91b" + "Z".repeat(140);
 const apns = "0f".repeat(32);
 
-describe("notifications des applications des stores (v0.411)", () => {
+describe("notifications des applications des stores (v0.414)", () => {
   it("adresses d'appareil : Firebase (Android) et APNs (iPhone, identifiant de l'application)", () => {
     expect(nativeEndpoint("android", fcm, "fr.ajm.altair.haccp")).toBe(`fcm:${fcm}`);
     expect(nativeEndpoint("ios", apns.toUpperCase(), "fr.ajm.altair.haccp")).toBe(`apns:fr.ajm.altair.haccp:${apns}`);

@@ -14,7 +14,7 @@
  * Variables : BUILD_NUMBER (numéro de version interne, croissant ; 1 par défaut), APP_VERSION (version affichée ;
  * version d'ALTAIR par défaut).
  *
- * Notifications sur le téléphone (v0.411, APP-003 de l'audit du 13/12/2026), seulement si elles sont configurées :
+ * Notifications sur le téléphone (v0.414, APP-003 de l'audit du 13/12/2026), seulement si elles sont configurées :
  *  - Android : ANDROID_GOOGLE_SERVICES_JSON (contenu du fichier google-services.json du projet Firebase d'ALTAIR) ;
  *  - iPhone : ALTAIR_PUSH_IOS=oui (la capacité « Push Notifications » doit être active sur l'identifiant chez Apple,
  *    voir mobile/scripts/apple-register.mjs --push).
