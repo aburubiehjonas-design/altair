@@ -25,6 +25,9 @@ export const RELEASES = [
       { text: "Photographiez l'attestation de formation hygiène (14 h) avec le téléphone ou la tablette : elle est prête à montrer au contrôleur et rangée aussi dans les documents du salarié." },
       { text: "Rappel de recyclage : la loi ne fixe pas de durée, vous choisissez (3 ans, 5 ans ou une date) et ALTAIR vous prévient." },
       { text: "Règles d'hygiène du personnel (tenue, lavage des mains, bijoux, maladie…) : chaque salarié touche son nom sur la tablette, lit, coche et signe avec le doigt." },
+    ],
+  },
+  {
     version: "0.384.0",
     date: "2026-12-13",
     title: "HACCP : la visite blanche, votre contrôle d'hygiène avant le vrai",
