@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
 - [x] Affichage : galerie par usage et affiches en vignettes, 6 modèles de tous les jours (horaires, recrutement, Wi-Fi, avis, allergènes, à emporter), QR code et logo sur l'affiche, éditeur en onglets (v0.378).
 - [x] Site public : pages « alternative gratuite à … » (Combo, Skello, Traqfood, Yokitup, BackResto) et index /decouvrir/alternatives (v0.377). Reste : revérifier les prix chaque trimestre ; fiches annuaires (Capterra, GetApp, Appvizer, La Fabrique du Net) à déposer par le porteur.

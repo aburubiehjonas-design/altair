@@ -13,6 +13,17 @@
 - `/stocks/pertes`, `/stocks/ecarts` et `/stocks/ratio-matiere` rouverts aux restaurants (`CLIENT_OPEN_PATHS`, layouts réservés supprimés) ; entrée « Ratio matière » dans le menu Achats (Opérations).
 - Tests : `tests/unit/food-cost.test.ts`, `tests/integration/food-cost.test.ts`, navigation et e2e ajustés. Pas de migration.
 
+## [0.383.0] — 13/12/2026 — HACCP : allergènes pour l'équipe et dans le dossier
+
+### Ajouté (Jonas, 13/12/2026, lot E des améliorations HACCP : « pense à l'équipe qui UTILISE HACCP »)
+- Page `/haccp/allergenes` (droit `haccp.view`, donc ouverte au salarié et à la tablette HACCP sans accès aux fiches techniques) : 14 grandes touches « Le client ne mange pas », recherche de plat, bouton « Nouveau client » ; chaque plat affiche Convient / Traces possibles / Ne pas servir / Ne pas garantir avec la phrase à dire. Liens depuis l'accueil HACCP, l'accueil tablette et « Registres et réglages ».
+- `haccpAllergens(ctx)` (`services/allergen-matrix.ts`) : même calcul que la matrice des fiches techniques, sous le droit HACCP. Logique de réponse pure dans `src/lib/haccp/allergens.ts`.
+- Dossier HACCP PDF : rubrique « Allergènes de la carte » (`allergenDossierBlocks`), plats à compléter en tête ; `haccpDossier` renvoie `allergens: { dishes, toComplete }`.
+
+### Corrigé
+- Une fiche technique vendue sans aucun ingrédient apparaissait « sans allergène » (matrice, page publique) : elle est désormais « à vérifier » (« fiche technique sans ingrédient »).
+- Tests : `tests/unit/haccp-allergens.test.ts`, `tests/integration/allergen-matrix.test.ts` complété. Pas de migration.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)
