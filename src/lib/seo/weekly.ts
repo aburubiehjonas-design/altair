@@ -1,5 +1,5 @@
 /**
- * À faire cette semaine pour être mieux trouvé (v0.384) : courte liste tirée des recherches Google qui ont fait apparaître
+ * À faire cette semaine pour être mieux trouvé (v0.398) : courte liste tirée des recherches Google qui ont fait apparaître
  * la fiche (API Performance, relevées par la synchronisation Google) et de l'état réel des autres modules. Règles pures,
  * sans IA payante. Chaque tâche a un code stable pour la semaine : « Fait » la range jusqu'au lundi suivant.
  */

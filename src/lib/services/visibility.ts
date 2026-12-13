@@ -1,5 +1,5 @@
 /**
- * Visible partout (v0.384, Marketing › Google › Partout) :
+ * Visible partout (v0.398, Marketing › Google › Partout) :
  * 1. Cohérence : fiche de référence (établissement + fiche Référencement + horaires) comparée toute seule à la fiche Google
  *    (API Business Profile, relue en direct) ; autres sites vérifiés d'un geste (« Identique » ou ce qui diffère).
  * 2. Page publique du restaurant /restaurant/[adresse], indexée par Google une fois mise en ligne.

@@ -92,7 +92,7 @@ async function collect(ctx: AccessContext, establishmentId: string, today: strin
     hours: openingHours(services), bookingUrl: booking?.enabled && booking.token && origin ? `${origin}/reserver/${booking.token}` : null,
   };
   const hash = napHash(input);
-  // Horaires de référence (v0.384) : services de réservation, sinon horaires de la fiche Google relevés par la synchronisation.
+  // Horaires de référence (v0.398) : services de réservation, sinon horaires de la fiche Google relevés par la synchronisation.
   const insights = ((google?.publicConfig ?? {}) as { insights?: GoogleInsights | null }).insights ?? null;
   const servicesWeek = weekFromServices(input.hours);
   const refWeek = hasHours(servicesWeek) ? servicesWeek : insights?.info?.week ?? null;

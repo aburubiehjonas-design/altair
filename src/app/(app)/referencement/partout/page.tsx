@@ -21,7 +21,7 @@ const primary = `${btn} bg-accent text-white shadow-accent hover:bg-accent-stron
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
 
 /**
- * Marketing › Google › Partout (v0.384) : la semaine à faire, les mêmes infos partout (Google comparé tout seul, autres
+ * Marketing › Google › Partout (v0.398) : la semaine à faire, les mêmes infos partout (Google comparé tout seul, autres
  * sites d'un geste) et la page publique du restaurant. Écran court, boutons explicites (demande du porteur : un serveur
  * doit pouvoir s'en occuper).
  */

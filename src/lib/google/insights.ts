@@ -31,7 +31,7 @@ export interface FicheInfo {
   description: string | null; hours: string | null; openStatus: string | null; hasSpecialHours: boolean;
   /** Lien « laisser un avis » et lien Google Maps de la fiche (metadata, v0.303). */
   reviewUri?: string | null; mapsUri?: string | null;
-  /** Horaires détaillés (v0.384) : repris par la page publique du restaurant sans appel à Google. */
+  /** Horaires détaillés (v0.398) : repris par la page publique du restaurant sans appel à Google. */
   week?: WeekHours | null;
 }
 export interface GoogleInsights {

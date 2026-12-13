@@ -32,6 +32,8 @@ export interface NegotiationInput {
   baseLabel?: string | null;
   /** Quantité achetée sur 12 mois, au format français, avec son unité. */
   yearlyQuantity?: string | null;
+  /** Hausse : offre moins chère d'un autre fournisseur, ramenée à la même base (v0.397). Le concurrent n'est jamais nommé. */
+  competingOffer?: { price: string; baseLabel: string } | null;
   restaurant: string;
   signature: string;
 }
@@ -47,6 +49,7 @@ export function negotiationEmail(i: NegotiationInput): { subject: string; text: 
       ? `Nous constatons que le prix de « ${i.itemName} » est passé de ${i.previousPrice} € HT / ${i.unit} (${fr(i.previousDate)}) à ${i.currentPrice} € HT / ${i.unit} (${fr(i.currentDate)})${i.risePct ? `, soit une hausse de ${i.risePct} %` : ""}.`
       : `Nous constatons une hausse du prix de « ${i.itemName} », facturé ${i.currentPrice} € HT / ${i.unit} le ${fr(i.currentDate)}.`);
     if (i.yearlyQuantity) lines.push(`Nous vous en achetons environ ${i.yearlyQuantity} par an.`);
+    if (i.competingOffer) lines.push(`Nous disposons par ailleurs d'une offre équivalente à ${i.competingOffer.price} € HT ${i.competingOffer.baseLabel}.`);
     lines.push("", "Pourriez-vous nous indiquer ce qui justifie cette évolution, et nous proposer un retour à l'ancien tarif ou une remise sur nos volumes ?");
   } else {
     lines.push(`Nous vous achetons « ${i.itemName} » à ${i.currentPrice} € HT / ${i.unit} (dernière facture du ${fr(i.currentDate)}).`);

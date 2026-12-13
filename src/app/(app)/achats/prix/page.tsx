@@ -26,7 +26,7 @@ export default async function PricesPage() {
         actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Prix depuis Pennylane</Link><Link href={isCentralPurchasing(s.user) ? "/achats" : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Achats" : "Mercuriales"}</Link></div>} />
       {rising.length > 0 && (
         <Card className="mb-6 border-danger/25">
-          <CardTitle hint={hint}>{rising.length} article(s) en hausse</CardTitle>
+          <CardTitle hint={hint} action={<Link href="/achats/prix/hausses" className="text-sm font-semibold text-accent hover:underline">Impact et négociation →</Link>}>{rising.length} article(s) en hausse</CardTitle>
           <ul className="flex flex-wrap gap-2">{rising.map((r) => <li key={r.item.id}><Link href={`/achats/prix/${r.item.id}`} className="inline-flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm shadow-xs hover:border-border-strong hover:bg-surface-2">{r.item.name} <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></Link></li>)}</ul>
         </Card>
       )}

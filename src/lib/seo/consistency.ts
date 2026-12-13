@@ -1,5 +1,5 @@
 /**
- * Visible partout (v0.384) : cohérence nom, adresse, téléphone, site et horaires (« NAP ») entre la fiche de référence
+ * Visible partout (v0.398) : cohérence nom, adresse, téléphone, site et horaires (« NAP ») entre la fiche de référence
  * d'ALTAIR et chaque site où le restaurant apparaît. Règles pures, sans réseau.
  *
  * - Google : comparé tout seul (API Business Profile, fiche relue en direct).
