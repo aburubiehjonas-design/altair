@@ -4,6 +4,11 @@
  *   composition dans l'ordre décroissant des quantités, allergènes mis en évidence (règlement (UE) n° 1169/2011, art. 9 et 21).
  * - Produit entamé : DLC secondaire = jour d'ouverture + durée choisie, plafonnée à la DLC d'origine du fabricant.
  * - Plat témoin : échantillon gardé 5 jours au froid (usage de la restauration collective, arrêté du 21 décembre 2009).
+ * - Décongélation (v0.399) : produit surgelé mis à décongeler au froid (0 à +4 °C), date limite = jour de mise en
+ *   décongélation + durée choisie par l'équipe, plafonnée à la date d'origine ; ne jamais recongeler.
+ * - Date d'origine (v0.399) : DLC (« à consommer jusqu'au », sécurité) ou DDM (« à consommer de préférence avant »,
+ *   qualité). Une DLC d'origine dépassée interdit l'étiquette ; une DDM dépassée ne l'interdit pas (produit encore
+ *   consommable) et ne plafonne plus la date imprimée.
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.
  */
 import { D } from "@/lib/finance";
@@ -16,6 +21,7 @@ export const KITCHEN_LABEL_KINDS = [
   { code: "production", label: "Préparation maison", short: "Préparation", hint: "DLC après fabrication, composition et allergènes (INCO)" },
   { code: "ouverture", label: "Produit entamé", short: "Entamé", hint: "DLC secondaire après ouverture du conditionnement" },
   { code: "temoin", label: "Plat témoin", short: "Plat témoin", hint: "Échantillon du service gardé 5 jours entre 0 et 3 °C" },
+  { code: "decongelation", label: "Décongélation", short: "Décongélation", hint: "Produit surgelé mis à décongeler au froid, date limite J+n" },
 ] as const;
 export type KitchenLabelKind = (typeof KITCHEN_LABEL_KINDS)[number]["code"];
 export const kitchenLabelKindLabel = (k: string) => KITCHEN_LABEL_KINDS.find((x) => x.code === k)?.label ?? k;
@@ -29,6 +35,33 @@ export const LABEL_FORMATS = [
 export type LabelFormat = (typeof LABEL_FORMATS)[number]["code"];
 export const isLabelFormat = (v: string): v is LabelFormat => LABEL_FORMATS.some((f) => f.code === v);
 export const labelFormat = (code: string) => LABEL_FORMATS.find((f) => f.code === code) ?? LABEL_FORMATS[1];
+
+/** Nature de la date d'origine du fabricant : DLC (sécurité) ou DDM (qualité). */
+export const ORIGINAL_DATE_KINDS = [
+  { code: "dlc", label: "DLC", long: "DLC d'origine (à consommer jusqu'au)" },
+  { code: "ddm", label: "DDM", long: "DDM d'origine (à consommer de préférence avant)" },
+] as const;
+export type OriginalDateKind = (typeof ORIGINAL_DATE_KINDS)[number]["code"];
+
+/** Mention imprimée au-dessus de la date d'une étiquette (différente pour un entamé à DDM et à DLC). */
+export function labelDateTitle(kind: string, originalDateKind?: string | null): string {
+  if (kind === "temoin") return "À garder jusqu'au";
+  if (kind === "decongelation") return "Décongelé · à consommer jusqu'au";
+  if (kind === "ouverture") return originalDateKind === "ddm" ? "Après ouverture · à consommer de préférence avant" : "DLC secondaire · à consommer jusqu'au";
+  return "À consommer jusqu'au";
+}
+/** Mention courte (petite étiquette 62 × 29 mm, listes). */
+export function labelDateShort(kind: string, originalDateKind?: string | null): string {
+  if (kind === "temoin") return "Garder";
+  if (kind === "ouverture") return originalDateKind === "ddm" ? "DDM sec." : "DLC sec.";
+  return "DLC";
+}
+/** Libellé de la date de départ (ouverture, fabrication, mise en décongélation). */
+export function labelStartTitle(kind: string): string {
+  return kind === "temoin" ? "Service du" : kind === "ouverture" ? "Ouvert le" : kind === "decongelation" ? "Mis à décongeler le" : "Fabriqué le";
+}
+/** Mention de conservation imprimée sur une étiquette de décongélation. */
+export const THAW_STORAGE = "Décongélation au froid (0 à +4 °C). Ne jamais recongeler.";
 
 /** Durée de conservation d'un plat témoin (jours). */
 export const WITNESS_KEEP_DAYS = 5;
@@ -44,11 +77,14 @@ export function addDaysIso(day: string, n: number): string {
  * DLC imprimée. Entame : jamais au-delà de la DLC d'origine (`capped` = la DLC d'origine l'emporte).
  * Plat témoin : toujours 5 jours. Retourne null si la durée manque (rien n'est inventé).
  */
-export function labelDlc(input: { kind: KitchenLabelKind; day: string; days: number | null; originalDlc?: string | null }): { dlc: string; days: number; capped: boolean } | null {
+export function labelDlc(input: { kind: KitchenLabelKind; day: string; days: number | null; originalDlc?: string | null; originalDateKind?: OriginalDateKind | null }): { dlc: string; days: number; capped: boolean } | null {
   if (input.kind === "temoin") return { dlc: addDaysIso(input.day, WITNESS_KEEP_DAYS), days: WITNESS_KEEP_DAYS, capped: false };
   if (input.days === null || !Number.isInteger(input.days) || input.days < 0 || input.days > 90) return null;
   const dlc = addDaysIso(input.day, input.days);
-  if (input.kind === "ouverture" && input.originalDlc && input.originalDlc < dlc) return { dlc: input.originalDlc, days: input.days, capped: true };
+  // Plafond : date d'origine (entamé, décongélation). Une DDM déjà dépassée ne plafonne plus (le produit reste consommable).
+  const cap = (input.kind === "ouverture" || input.kind === "decongelation") && input.originalDlc
+    && !(input.originalDateKind === "ddm" && input.originalDlc < input.day);
+  if (cap && input.originalDlc! < dlc) return { dlc: input.originalDlc!, days: input.days, capped: true };
   return { dlc, days: input.days, capped: false };
 }
 

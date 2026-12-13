@@ -1,4 +1,4 @@
--- v0.390 : Fin de mois pour la comptable (RH › Fin de mois). Une ligne par envoi (version), jamais modifiée.
+-- v0.403 : Fin de mois pour la comptable (RH › Fin de mois). Une ligne par envoi (version), jamais modifiée.
 CREATE TABLE "payroll_month_closings" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,

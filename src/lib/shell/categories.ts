@@ -30,7 +30,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
   { code: "finance", label: "Finance", icon: "LineChart", modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
   { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "clientele", "commercial", "devis", "gmail"] },
-  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "marketing", "studio", "reseaux-sociaux", "reputation", "referencement"] },
+  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "marketing", "studio", "reseaux-sociaux", "reputation", "referencement"] },
   { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
 ];
 
@@ -132,11 +132,16 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
   return [
     ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),
-    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2")] : []),
+    ...(stock ? [e("Opérations", "/stocks/inventaires", "Inventaires", "ClipboardCheck"), e("Opérations", "/stocks/pertes", "Déclarations", "Trash2"), e("Opérations", "/stocks/ratio-matiere", "Ratio matière", "LineChart", ["/stocks/ecarts"])] : []),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
+    // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.392).
+    e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),
     // Restaurants (v0.235) : les demandes d'avoir ont leur entrée, puisque « Factures et avoirs » est réservé à l'administration.
     ...(central ? [] : [e("Achats", "/achats/avoirs", "Demandes d'avoir", "FileMinus")]),
     e("Achats", "/achats/mercuriales", "Mercuriales", "FileBarChart", ["/achats/prix"]),
+    e("Achats", "/achats/prix/hausses", "Hausses de prix", "TrendingUp"),
+    // Lot 6 (13/12/2026) : établissements classés par ratio matière, pertes et écarts de stock ; résumé du lundi par e-mail.
+    e("Achats", "/achats/etablissements", "Comparer les établissements", "LineChart"),
     e("Achats", "/fournisseurs", "Fournisseurs", "Store"),
     ...(recipes ? [e("Recettes", "/menus", "Fiches techniques", "ChefHat")] : []),
     ...(central ? [e("Paramètres", "/achats/accueil", "Accueil du module", "LayoutGrid")] : []),

@@ -4,7 +4,7 @@ import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/kitchen-labels";
-import { KITCHEN_LABEL_KINDS, isLabelFormat, kitchenLabelKindLabel, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
+import { KITCHEN_LABEL_KINDS, isLabelFormat, kitchenLabelKindLabel, labelDateShort, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -61,14 +61,14 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
             </form>
             {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée"}>{q ? "Essayez un autre nom ou n° de lot." : "La première étiquette apparaîtra ici avec son lot et sa DLC."}</EmptyState> : (
               <ul className="divide-y divide-border">{rows.map((r) => {
-                const expired = !r.cancelledAt && r.dlc < today;
+                const expired = !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
                 return (
                   <li key={r.id} className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-medium text-fg">{r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>{expired && <Badge tone="danger" className="ml-1">DLC dépassée</Badge>}</p>
                       <p className="text-xs text-muted">
-                        <span className="font-mono">{r.lotNumber}</span> · {r.kind === "temoin" ? "garder jusqu'au" : "DLC"} <strong className="text-fg">{frDay(r.dlc)}</strong>
-                        {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}{r.service && ` · ${r.service}`}{r.quantity && ` · ${r.quantity}`}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
+                        <span className="font-mono">{r.lotNumber}</span> · {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)} <strong className="text-fg">{frDay(r.dlc)}</strong>
+                        {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}{r.service && ` · ${r.service}`}{r.quantity && ` · ${r.quantity}`}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}{r.originalDlc && ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
                       </p>
                       {r.allergens.length > 0 && <p className="text-xs"><span className="text-muted">Allergènes </span><strong>{r.allergens.map(allergenLabel).join(", ")}</strong></p>}
                       <p className="text-[11px] text-muted">{fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} × {r.copies}</p>
