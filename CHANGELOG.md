@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.391.0] — 13/12/2026 — Bulletins de paie en un seul dépôt (lot RH B, numéro provisoire)
+
+### Ajouté (Jonas, 13/12/2026 : penser le module RH comme comptable, RH, salarié, directeur, patron, contrôleur URSSAF ; « minimaliste, le moins d'étapes possible », « automatisé à fond »)
+- RH › Bulletins de paie (`/rh/bulletins`, team.sensitive) : dépôt d'UN PDF de paie (5 Mo, 400 pages max). `src/lib/team/payslip-split.ts` (pur, testé) reconnaît chaque page par le NIR imprimé (déchiffré en mémoire seulement), sinon prénom + nom (nom de naissance accepté) ; page sans nom après une page reconnue = « suite » à vérifier ; homonymes jamais devinés ; mois lu dans le PDF (`detectPeriod`).
+- Tout reconnu avec certitude (NIR ou nom, mois lu) : distribution immédiate, sans écran de vérification. Sinon `/rh/bulletins/[id]` montre d'abord les pages à classer (aperçu d'une page `/rh/bulletins/[id]/page/[n]`, consultation auditée).
+- Distribution (`services/payslip-batches.ts`) : un PDF par salarié (pdf-lib), `employee_files` catégorie « bulletin », visible dans Mon planning › Documents ; notification « Votre bulletin de paie de … est disponible » (nouvelle catégorie `documents_rh`, sans montant, e-mail coupé par défaut). Salariés sortis inclus. Bulletin déjà présent pour le mois : signalé, le nouveau s'ajoute.
+- Le PDF groupé est effacé à la distribution ou à l'annulation (seule l'empreinte SHA-256 reste). Audit `payslip_batch.upload|distribute|cancel|view_page`.
+- Suivi du mois : salariés sous contrat, bulletin déposé ou manquant, lu ou non par le salarié (journal `file_downloads`).
+- Migration `0201_bulletins_depot` (table `payslip_batches`, RLS ; numéro provisoire). Tests `tests/unit/payslip-split.test.ts`, `tests/integration/bulletins-depot.test.ts`.
+- ALTAIR ne fait pas la paie et ne lit aucun montant.
+
 ## [0.382.0] — 12/12/2026 — Planning : panneau heures et coûts sans défilement
 
 ### Modifié (Jonas, 12/12/2026 : « heures et coût sur une même page, enlève que je dois descendre avec la souris »)

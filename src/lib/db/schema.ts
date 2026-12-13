@@ -1927,6 +1927,39 @@ export const employeeFiles = pgTable("employee_files", {
   createdAt: createdAt(),
 }, (t) => [index("employee_files_emp_idx").on(t.employeeId), index("employee_files_sha_idx").on(t.organizationId, t.sha256), check("employee_files_size_ck", sql`${t.size} <= 5242880`)]);
 
+/**
+ * Bulletins en un seul dépôt (v0.391) : le PDF de paie du mois (tous les salariés) déposé par la direction ou le comptable,
+ * découpé page par page avant d'être rangé dans le dossier de chaque salarié (employee_files, catégorie « bulletin »).
+ * Le PDF d'origine est effacé dès la distribution (seule son empreinte reste) : les bulletins vivent dans chaque dossier.
+ */
+export const payslipBatches = pgTable("payslip_batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Mois de paie (AAAA-MM), proposé d'après le PDF, confirmé avant la distribution. */
+  period: text("period").notNull(),
+  fileName: text("file_name").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  pageCount: integer("page_count").notNull(),
+  /** PDF d'origine, effacé à la distribution ou à l'annulation. */
+  data: bytea("data"),
+  /** Une ligne par page : salarié retenu (ou null = non distribuée), raison de la reconnaissance, début du texte. */
+  pages: jsonb("pages").$type<{ page: number; employeeId: string | null; reason: string; excerpt: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  /** a_verifier, distribue, annule */
+  status: text("status").notNull().default("a_verifier"),
+  distributedCount: integer("distributed_count").notNull().default(0),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  distributedBy: uuid("distributed_by").references(() => users.id),
+  distributedAt: timestamp("distributed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [
+  index("payslip_batches_org_idx").on(t.organizationId, t.establishmentId, t.period),
+  check("payslip_batches_status_ck", sql`${t.status} IN ('a_verifier', 'distribue', 'annule')`),
+  check("payslip_batches_period_ck", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check("payslip_batches_size_ck", sql`${t.size} <= 5242880`),
+]);
+
 /* ───────────── Développement de l'équipe (v0.160) : recrutement, intégration, formations, entretiens, compétences ───────────── */
 
 /** Poste à pourvoir (recrutement). */

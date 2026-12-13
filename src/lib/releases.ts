@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.391.0",
+    date: "2026-12-13",
+    title: "Bulletins de paie : un seul dépôt pour toute l'équipe",
+    highlights: [
+      { text: "RH › Bulletins de paie : déposez le PDF du cabinet, chaque salarié reçoit le sien dans son application.", href: "/rh/bulletins" },
+      { text: "Pages non reconnues : choisissez le salarié dans la liste." },
+      { text: "Suivi du mois : bulletin déposé, manquant, lu par le salarié." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

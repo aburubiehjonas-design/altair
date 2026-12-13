@@ -5,13 +5,14 @@ import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
-export type RhTab = "surveiller" | "presence" | "conges" | "bande" | "acomptes" | "absences" | "objectifs";
+export type RhTab = "surveiller" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "objectifs";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean }[] = [
   { key: "surveiller", href: "/rh", label: "À surveiller" },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },
+  { key: "bulletins", href: "/rh/bulletins", label: "Bulletins de paie", sensitive: true },
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs du planning" },
 ];
