@@ -1,5 +1,5 @@
 {
-  "id": "adedbdf6-8989-456b-8c13-32a63c779612",
+  "id": "b8136ec8-9c7f-4b1b-9860-7fba6e9df774",
   "prevId": "f7a5f84c-76ca-4803-8891-4ed7bf9ec496",
   "version": "7",
   "dialect": "postgresql",
@@ -17347,7 +17347,7 @@
       "checkConstraints": {
         "inspection_shares_scope_ck": {
           "name": "inspection_shares_scope_ck",
-          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp', 'rh') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
+          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
         }
       },
       "isRLSEnabled": false
@@ -35871,6 +35871,93 @@
         "purchase_orders_time_ck": {
           "name": "purchase_orders_time_ck",
           "value": "\"purchase_orders\".\"received_time\" IS NULL OR \"purchase_orders\".\"received_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.purchasing_weekly_digests": {
+      "name": "purchasing_weekly_digests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "week_from": {
+          "name": "week_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipients": {
+          "name": "recipients",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "purchasing_weekly_digests_uq": {
+          "name": "purchasing_weekly_digests_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "week_from",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "purchasing_weekly_digests_organization_id_organizations_id_fk": {
+          "name": "purchasing_weekly_digests_organization_id_organizations_id_fk",
+          "tableFrom": "purchasing_weekly_digests",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "purchasing_weekly_digests_recipients_ck": {
+          "name": "purchasing_weekly_digests_recipients_ck",
+          "value": "\"purchasing_weekly_digests\".\"recipients\" >= 0"
         }
       },
       "isRLSEnabled": false

@@ -28,6 +28,67 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.393.0",
+    date: "2026-12-13",
+    title: "Inventaire par zone et ratio matière",
+    highlights: [
+      { text: "Inventaire zone par zone : chambre froide, congélateur, réserve, bar, cave. Une pastille par zone avec ce qui reste à compter ; un produit sans zone se range en un geste.", href: "/stocks/inventaires" },
+      { text: "Plusieurs personnes peuvent compter en même temps, chacune sa zone, sans effacer le comptage des autres." },
+      { text: "Nouvelle page « Ratio matière » : valeur du stock par zone, ce que la cuisine et le bar ont consommé, ce que les fiches prévoyaient, et le ratio sur le chiffre d'affaires. Tant que la caisse n'est pas branchée, le chiffre d'affaires reste « Donnée manquante ».", href: "/stocks/ratio-matiere" },
+      { text: "Les restaurants retrouvent les pertes (Déclarations) et l'écart théorique / réel.", href: "/stocks/pertes" },
+    ],
+  },
+  {
+    version: "0.392.0",
+    date: "2026-12-13",
+    title: "Achats : contrôle des commandes",
+    highlights: [
+      { text: "Nouvelle page Contrôle des commandes : commande, bon de livraison et facture Pennylane côte à côte, avec l'argent payé en trop.", href: "/achats/controle" },
+      { text: "Un bouton « Demander l'avoir » quand il y a un écart ; un bouton « Relancer » pour un avoir sans réponse depuis plus de 7 jours." },
+      { text: "En haut : à récupérer, avoirs en attente, argent récupéré." },
+    ],
+  },
+  {
+    version: "0.391.0",
+    date: "2026-12-13",
+    title: "HACCP : « À faire maintenant » pour l'équipe",
+    highlights: [
+      { text: "La tablette HACCP montre d'abord la tâche du moment et son heure.", href: "/haccp" },
+      { text: "Un bouton : « C'est fait », « Relever », « Remplir » ou « Contrôler »." },
+      { text: "« Pourquoi ? » et quoi faire si ça ne va pas, en deux lignes." },
+      { text: "Oubli : bandeau rouge et alerte sur le téléphone du responsable." },
+      { text: "Heures des relevés et délai de l'alerte : Heures et rappels.", href: "/haccp/heures" },
+    ],
+  },
+  {
+    version: "0.390.0",
+    date: "2026-12-13",
+    title: "HACCP : plan de maîtrise sanitaire écrit pour vous",
+    highlights: [
+      { text: "HACCP › Plan de maîtrise sanitaire : ALTAIR l'écrit seul depuis vos réglages et vos relevés.", href: "/haccp/pms" },
+      { text: "Vert : complet. Orange : à relire. Rouge : un bouton pour compléter." },
+      { text: "« Valider le plan », PDF, et le contrôleur le télécharge depuis son accès." },
+    ],
+  },
+  {
+    version: "0.389.0",
+    date: "2026-12-13",
+    title: "RH : entretiens professionnels signés à l'écran",
+    highlights: [
+      { text: "RH › Entretiens : la date de chaque entretien professionnel est calculée seule (dans l'année de l'embauche, puis tous les 4 ans).", href: "/rh/entretiens" },
+      { text: "« Commencer », 5 questions, vous signez tous les deux sur l'écran : le PDF se range seul dans le dossier du salarié." },
+    ],
+  },
+  {
+    version: "0.388.0",
+    date: "2026-12-13",
+    title: "Achats : comparer les établissements, résumé du lundi",
+    highlights: [
+      { text: "Vos établissements classés par ratio matière, pertes et écarts de stock. Le meilleur en vert, le moins bon en rouge.", href: "/achats/etablissements" },
+      { text: "Bouton « Recevoir chaque lundi » : achats de la semaine, écarts de livraison, hausses de prix et avoirs en attente, par e-mail.", href: "/achats/etablissements" },
+    ],
+  },
+  {
     version: "0.387.0",
     date: "2026-12-13",
     title: "HACCP : le personnel formé à l'hygiène et les règles signées",
