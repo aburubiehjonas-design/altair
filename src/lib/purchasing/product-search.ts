@@ -1,5 +1,5 @@
 /**
- * Recherche de produits au fil de la frappe (v0.419, demande du porteur) : « B » ne garde que les produits dont un mot commence
+ * Recherche de produits au fil de la frappe (v0.420, demande du porteur) : « B » ne garde que les produits dont un mot commence
  * par B (« Beurre », « Eau San Benedetto »), « eau ga » ceux qui ont un mot en « eau » ET un mot en « ga ». Accents et majuscules
  * ignorés. Ceux dont le NOM commence par la saisie passent en premier.
  */

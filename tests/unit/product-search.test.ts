@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { searchRank } from "@/lib/purchasing/product-search";
 
-describe("recherche de produits au fil de la frappe (v0.419)", () => {
+describe("recherche de produits au fil de la frappe (v0.420)", () => {
   it("garde seulement les mots qui commencent par la saisie", () => {
     expect(searchRank("Beurre doux", null, "b")).toBe(0);
     expect(searchRank("Eau San Benedetto gazeuse 50clx20", null, "b")).toBe(1);

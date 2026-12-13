@@ -17,12 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.419.0",
+    version: "0.420.0",
     date: "2026-12-13",
     title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",
     highlights: [
       { text: "Commander : un produit dont le colis était déjà réglé sur la fiche (ex. Caisse de 20) affiche bien le prix du colis, même si l'offre portait un nom comme « x20 »." },
       { text: "Commander : la recherche garde seulement les produits dont un mot commence par ce que vous tapez (B → Beurre, Benedetto…), ceux qui commencent par vos lettres en premier." },
+    ],
+  },
+  {
+    version: "0.419.0",
+    date: "2026-12-13",
+    title: "Achats : le bouton Catégories revient dans Mercuriales",
+    highlights: [
+      { text: "Mercuriales : un bouton « Catégories » en tête des pastilles, toujours visible, même avec une seule catégorie ou un fournisseur choisi : ajouter, déplacer, renommer, supprimer, changer l'icône ou l'image.", href: "/achats/mercuriales/categories" },
+      { text: "Nouvelles catégories proposées en un clic : « Vins et champagne » et « Consommables », chacune avec son icône.", href: "/achats/mercuriales/categories" },
     ],
   },
   {

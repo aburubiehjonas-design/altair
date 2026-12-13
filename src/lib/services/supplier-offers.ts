@@ -220,7 +220,7 @@ export function offerPackSize(o: Pick<OfferRow, "contentQuantity" | "contentUnit
   const q = new D(o.contentQuantity);
   // Ancien colis de plus d'une unité (prix au colis).
   if (q.gt(1)) return q.toFixed(4);
-  // Prix à l'unité avec un nom de colis (v0.419, bug porteur) : « x20 » ou « Caisse de 20 » donne le colis ; sans nombre, c'est le
+  // Prix à l'unité avec un nom de colis (v0.420, bug porteur) : « x20 » ou « Caisse de 20 » donne le colis ; sans nombre, c'est le
   // conditionnement de la fiche produit qui compte (avant, un libellé forçait un colis de 1 : 0,56 € « / x20 » au lieu de 11,20 €).
   const n = packCountFromName(o.packLabel);
   return n ? new D(n).toFixed(4) : null;

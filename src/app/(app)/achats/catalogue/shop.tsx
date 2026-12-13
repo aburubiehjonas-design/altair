@@ -108,7 +108,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   // (plus à chaque « + »), et seuls les premiers produits sont dessinés, la suite arrive en faisant défiler.
   const dq = useDeferredValue(q);
   const favSet = useMemo(() => new Set(favs), [favs]);
-  // Recherche au fil de la frappe (v0.419) : seuls les produits dont un mot commence par la saisie restent, le nom qui commence par elle d'abord.
+  // Recherche au fil de la frappe (v0.420) : seuls les produits dont un mot commence par la saisie restent, le nom qui commence par elle d'abord.
   const base = useMemo(() => {
     const t = dq.trim();
     const kept = items.map((it) => ({ it, r: t ? searchRank(it.name, it.family, t) : 0 }))

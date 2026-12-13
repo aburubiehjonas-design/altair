@@ -77,7 +77,7 @@ describe("Conditionnement saisi sur l'offre (v0.417)", () => {
     await expect(updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "L", category: "beverage" })).rejects.toThrow(/ne peut plus changer/);
   });
 
-  it("ancienne saisie (v0.419, bug porteur) : colis sur la fiche produit, offre à l'unité nommée « x20 » ou sans nombre", async () => {
+  it("ancienne saisie (v0.420, bug porteur) : colis sur la fiche produit, offre à l'unité nommée « x20 » ou sans nombre", async () => {
     const gaz = (await createProduct(A.ctx, { name: "Eau gazeuse test 50clx20", unit: "bouteille", category: "beverage", packLabel: "Caisse", packSize: "20" })).id;
     const plate = (await createProduct(A.ctx, { name: "Eau plate test 50clx20", unit: "bouteille", category: "beverage", packLabel: "Caisse", packSize: "20" })).id;
     // Anciennes offres : prix à la bouteille, libellé de conditionnement libre (avant v0.417), aucun colis saisi.

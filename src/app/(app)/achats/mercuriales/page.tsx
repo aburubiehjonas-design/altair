@@ -45,6 +45,8 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
+  // Même droit que l'écran Catégories (stock.manage ou purchases.manage) : le crayon n'était montré qu'avec stock.manage.
+  const canEditCategories = canImport || canDelete;
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
   const matching = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
@@ -133,12 +135,13 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             confirm={`Supprimer toute la mercuriale de ${chosen.name} (${chosenCount} ligne${chosenCount > 1 ? "s" : ""}) ? Les commandes, réceptions et factures passées restent intactes.`} className="space-y-0" />
         </div>
       )}
-      {families.length > 1 && (
+      {(families.length > 1 || canEditCategories) && (
         <nav aria-label="Catégories" className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" data-mercuriale-families>
           {/* v0.356 : en tête de la rangée, toujours visible même avec beaucoup de catégories. */}
-          {canImport && (
-            <Link href="/achats/mercuriales/categories" title="Modifier les catégories" aria-label="Modifier les catégories" data-edit-categories
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted hover:border-accent hover:text-fg"><Pencil className="h-4 w-4" /></Link>
+          {/* v0.419 : bouton nommé « Catégories », visible même avec une seule catégorie (ou aucune) et pour qui gère les achats. */}
+          {canEditCategories && (
+            <Link href="/achats/mercuriales/categories" title="Ajouter, déplacer, renommer, supprimer les catégories, changer leur icône ou image" data-edit-categories
+              className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[14px] font-semibold text-fg hover:border-accent"><Pencil className="h-4 w-4 text-muted" aria-hidden />Catégories</Link>
           )}
           {[{ key: null as string | null, label: "Toutes", count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length },
             ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
