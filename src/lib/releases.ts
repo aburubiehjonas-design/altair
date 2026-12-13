@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.383.0",
+    date: "2026-12-13",
+    title: "Marketing : le calendrier qui prépare tout seul",
+    highlights: [
+      { text: "Nouveau : Marketing › Calendrier. Choisissez un type (match, karaoké, brunch, Saint-Valentin, fête des mères…) et une date, c'est tout.", href: "/calendrier-marketing" },
+      { text: "Quelques jours avant, ALTAIR prépare l'affiche à imprimer, l'image Instagram avec sa légende prête à copier et l'actualité Google de l'événement.", href: "/calendrier-marketing" },
+      { text: "Bouton « Automatique » : les moments de l'année (Noël, Saint-Valentin, fête des mères…) s'ajoutent tout seuls.", href: "/calendrier-marketing" },
+      { text: "Une carte peut être choisie pour la durée de l'événement." },
+    ],
+  },
+  {
     version: "0.382.0",
     date: "2026-12-12",
     title: "Planning : heures et coûts d'un seul coup d'œil",

@@ -4835,6 +4835,72 @@ export const marketingPosters = pgTable("marketing_posters", {
 ]);
 
 /**
+ * Calendrier marketing (v0.383) : un événement daté prépare tout seul, `lead_days` jours avant, l'affiche à imprimer
+ * (`poster_id`), l'image Instagram et Facebook (`social_poster_id`) avec sa légende (`caption`), et l'actualité Google
+ * (`google_post_id`, à valider sauf publication automatique). `menu_card_id` : carte prévue pendant l'événement, lue par
+ * les cartes de l'année (`scheduledMenuCard`). `kind` : type d'événement (src/lib/marketing-calendar/rules.ts).
+ */
+export const marketingEvents = pgTable("marketing_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  eventDate: date("event_date", { mode: "string" }).notNull(),
+  endDate: date("end_date", { mode: "string" }),
+  eventTime: text("event_time"),
+  detail: text("detail"),
+  offer: text("offer"),
+  leadDays: integer("lead_days").notNull().default(7),
+  wantPoster: boolean("want_poster").notNull().default(true),
+  wantSocial: boolean("want_social").notNull().default(true),
+  wantGoogle: boolean("want_google").notNull().default(true),
+  menuCardId: uuid("menu_card_id").references(() => menuCards.id, { onDelete: "set null" }),
+  /** a_venir (préparé au jour venu), pret (tout est préparé). */
+  status: text("status").notNull().default("a_venir"),
+  /** Ajouté tout seul par les moments de l'année (jamais rajouté une fois retiré). */
+  auto: boolean("auto").notNull().default(false),
+  posterId: uuid("poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
+  socialPosterId: uuid("social_poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
+  googlePostId: uuid("google_post_id").references(() => googlePosts.id, { onDelete: "set null" }),
+  caption: text("caption"),
+  /** Ce qui n'a pas pu être préparé, en clair (droit manquant, Google non relié…). */
+  notes: jsonb("notes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  preparedAt: timestamp("prepared_at", { withTimezone: true }),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_events_est_idx").on(t.establishmentId, t.eventDate),
+  index("marketing_events_org_idx").on(t.organizationId),
+  index("marketing_events_due_idx").on(t.status, t.eventDate),
+  index("marketing_events_card_idx").on(t.menuCardId),
+  index("marketing_events_poster_idx").on(t.posterId),
+  index("marketing_events_social_poster_idx").on(t.socialPosterId),
+  index("marketing_events_google_idx").on(t.googlePostId),
+  index("marketing_events_created_by_idx").on(t.createdBy),
+  index("marketing_events_updated_by_idx").on(t.updatedBy),
+  uniqueIndex("marketing_events_moment_uq").on(t.establishmentId, t.kind, t.eventDate).where(sql`${t.auto}`),
+  check("marketing_events_status_ck", sql`${t.status} IN ('a_venir', 'pret')`),
+  check("marketing_events_lead_ck", sql`${t.leadDays} BETWEEN 0 AND 60`),
+  check("marketing_events_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.eventDate}`),
+]);
+
+/** Calendrier marketing (v0.383) : moments de l'année ajoutés tout seuls, par établissement. */
+export const marketingCalendarSettings = pgTable("marketing_calendar_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  autoMoments: boolean("auto_moments").notNull().default(false),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("marketing_calendar_settings_org_idx").on(t.organizationId),
+  index("marketing_calendar_settings_updated_by_idx").on(t.updatedBy),
+]);
+
+/**
  * Ma carte (module Marketing, v0.274) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
  * (l'export réécrit seulement les textes modifiés par-dessus) ; `items` = textes lus avec position, taille, police et couleurs ;
  * `pages` = taille et origine de chaque page (points PDF) pour replacer les textes à l'export.

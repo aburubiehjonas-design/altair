@@ -22,6 +22,7 @@ import { runSignatureReminders } from "@/lib/services/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team";
 import { runGoogleReviews } from "@/lib/services/google-business";
 import { runGooglePosts } from "@/lib/services/google-posts";
+import { runMarketingCalendar } from "@/lib/services/marketing-calendar";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
@@ -111,6 +112,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const gp = await runGooglePosts(now, publicAppUrl());
       if (gp.generated || gp.published || gp.failed || gp.expired) info(`actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`);
     } },
+    // Calendrier marketing (v0.383) : moments de l'année ajoutés, puis affiches, légende et actualité préparées au jour venu.
+    { name: "calendrier marketing", run: async () => { const mc = await runMarketingCalendar(now); if (mc.added || mc.prepared) info(`calendrier marketing : ${mc.added} moment(s) ajouté(s), ${mc.prepared} événement(s) préparé(s)`); } },
     // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
     { name: "challenges", run: async () => { const ch = await runChallengeClosing(todayParis(now)); if (ch.closed) info(`challenges clôturés : ${ch.closed}`); } },
     // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
