@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Hébergement (audit 13/12, TECH-001 à 006) : e2e bloquants, sonde extérieure + signaux de vie Healthchecks d'une seule clé, alerte de taille de la base, tâches des modules masqués suspendues, verrous PostgreSQL pour une base neuve, registre 90/100 à jour (v0.411). Reste : Jonas crée le compte Healthchecks et le secret `HEALTHCHECKS_PING_KEY` ; TECH-007 copie hors serveur selon son accord.
+- [x] Hébergement (audit 13/12, TECH-001 à 006) : e2e bloquants, sonde extérieure + signaux de vie Healthchecks d'une seule clé, alerte de taille de la base, tâches des modules masqués suspendues, verrous PostgreSQL pour une base neuve, registre 90/100 à jour (v0.411). Reste : Jonas crée le compte Healthchecks et le secret `HEALTHCHECKS_PING_KEY` ; TECH-007 : Jonas garde seulement la copie sur son PC (13/12).
 - [x] RH › Affichage obligatoire rempli tout seul : liste officielle service-public avec articles, inspection et santé au travail trouvées dans l'annuaire public, horaires depuis les shifts, textes du Code du travail mot pour mot, Code pénal par QR code, un seul « À compléter », PDF sur plusieurs pages (v0.409)
 - [x] RH › Objectifs : CA HT visé (semaine, mois) + masse salariale max en % remplissent coût max, heures max et productivité (coût horaire moyen chargé) ; CA visé = ventes budgétées du planning à défaut (v0.408).
 

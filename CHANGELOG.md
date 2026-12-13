@@ -9,7 +9,7 @@
 - TECH-006 : les étapes du planificateur des modules masqués pour tout le monde sont suspendues, pas supprimées : réservations des plateformes, rappels de réservation, challenges, boîtes mail, réseaux sociaux, rapports programmés, données publiques de Finance (`SchedulerStep.module`, `activeSchedulerSteps`, `moduleOfferedAnywhere` dans `src/lib/modules/packs.ts`). Réactiver le côté les relance.
 - TECH-001 : PostgreSQL démarre avec `max_locks_per_transaction=512` (production et développement) : une base neuve accepte toutes les migrations d'un coup. Le déploiement qui l'apporte redémarre le conteneur de la base quelques secondes. README, RUNBOOK.
 - TECH-005 : `ALTAIR_ROADMAP_90.md` à jour (71 lignes vérifiées passées « en production », note 68/100, correspondance avec l'audit du 13/12).
-- TECH-007 : coût de la copie hors serveur chiffré (INTEGRATION_REGISTRY.md), activation en attente de l'accord de Jonas (K-481).
+- TECH-007 : coût de la copie hors serveur chiffré (INTEGRATION_REGISTRY.md) ; Jonas a choisi le 13/12/2026 de garder seulement la copie chiffrée quotidienne sur son PC (K-481, justifié par sa décision).
 - Tests : `tests/unit/scheduler-steps.test.ts`, `tests/integration/supervision.test.ts`.
 
 ## [0.410.0] — 13/12/2026 — HACCP : photos d'étiquettes gardées 6 mois
