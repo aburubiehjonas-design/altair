@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats : conditionnement saisi sur l'offre (x20, x6…), prix à l'unité ou au colis, prix du colis au panier, au bon et au franco (v0.417).
 - [x] Audit 360° (autonomie) : export complet du compte en ZIP, fermeture du compte seul en 30 jours annulables, archive obligatoire avant toute suppression (v0.416).
 - [x] Hébergement (audit 13/12, TECH-001 à 006) : e2e bloquants, sonde extérieure + signaux de vie Healthchecks d'une seule clé, alerte de taille de la base, tâches des modules masqués suspendues, verrous PostgreSQL pour une base neuve, registre 90/100 à jour (v0.415). Reste : Jonas crée le compte Healthchecks et le secret `HEALTHCHECKS_PING_KEY` ; TECH-007 : Jonas garde seulement la copie sur son PC (13/12).
 - [x] Applications des stores (audit APP-001 à APP-004, v0.414) : altair.paris, notifications natives (Firebase/APNs, prêtes à activer), nouvelle version iOS préparée, grille de test. Reste (Jonas) : projet Firebase + clé APNs + secrets, accord de publication, grille remplie.
