@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.422.0",
+    date: "2026-12-13",
+    title: "Achats : cocher plusieurs références fournisseurs et agir en une fois",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : bouton « Sélectionner », puis cochez les lignes (ou « Tout cocher », sur la page ou sur toutes les pages).", href: "/achats/mercuriales?vue=references" },
+      { text: "Une barre en bas : masquer ou réafficher dans Commandes, changer de catégorie, changer de type (boissons, alimentaire, ménager, autre) ou supprimer, avec confirmation. Les commandes et factures passées restent intactes." },
+    ],
+  },
+  {
     version: "0.420.0",
     date: "2026-12-13",
     title: "Achats : bon prix du colis pour les anciens produits, recherche plus rapide",

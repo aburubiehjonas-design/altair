@@ -82,7 +82,7 @@ const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 /** Famille ramenée à une famille déjà utilisée par le compte si elle lui ressemble (v0.259 : ni faute ni doublon). */
-async function orgFamily(ctx: AccessContext, family: string | null | undefined, dbx: DB): Promise<string | null> {
+export async function orgFamily(ctx: AccessContext, family: string | null | undefined, dbx: DB): Promise<string | null> {
   if (!family?.trim()) return null;
   const rows = await dbx.selectDistinct({ f: schema.purchaseItems.family }).from(schema.purchaseItems).where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt)));
   // Catégories ajoutées sans produit (v0.366, Mercuriales › Catégories) : un produit peut y être rangé.
