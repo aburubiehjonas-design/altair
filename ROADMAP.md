@@ -1,5 +1,11 @@
 # Feuille de route
 
+**13/12/2026 (v0.392)** : Achats, contrôle des commandes (commande, bon de livraison, facture Pennylane côte à côte, écarts en €, avoirs à relancer, argent récupéré).
+**13/12/2026 (v0.390)** : HACCP, plan de maîtrise sanitaire écrit par ALTAIR depuis les réglages, à valider par le responsable, en PDF et dans l'accès contrôleur.
+**13/12/2026 (v0.389)** : RH › Entretiens, échéance de l'entretien professionnel calculée par salarié, fiche en 5 points signée à l'écran, PDF rangé dans le dossier.
+**13/12/2026 (v0.388)** : Achats, comparer les établissements (ratio matière, pertes, écarts de stock) et résumé du lundi par e-mail.
+**13/12/2026 (v0.387)** : HACCP › Personnel, qui est formé à l'hygiène, attestation en photo, rappel de recyclage choisi par le restaurant, règles d'hygiène signées sur la tablette.
+**13/12/2026 (v0.386)** : RH › Masse salariale, prévu / réel / bulletins, % des ventes, par poste, comparé à l'an dernier, coefficient de charges réglable depuis RH.
 **13/12/2026 (v0.384)** : HACCP, visite blanche : niveau estimé façon Alim'confiance calculé sur 30 jours d'enregistrements, points à reprendre avec un bouton vers la bonne page.
 **13/12/2026 (v0.383)** : HACCP, page Allergènes pour l'équipe (tablette comprise), plats non renseignés signalés, rubrique allergènes dans le dossier PDF.
 **12/12/2026 (v0.382)** : Planning, panneau heures et coûts compact, tout visible sans défiler.
@@ -145,6 +151,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Prochaines étapes recommandées (ordre)
 
 - ✓ 13/12/2026 (v0.393) : inventaire de fin de mois par zone (chambre froide, réserve, bar, cave), valeur du stock, ratio matière réel et théorique ; CA « Donnée manquante » jusqu'au branchement Cashpad.
+- HACCP module par module (13/12/2026, vu comme un contrôleur et un formateur d'hygiène, et d'abord pour l'équipe) : ✓ lot A « À faire maintenant » (v0.391).
 - Référencement (v0.341 fait) : suivre Search Console altair.paris (indexation, requêtes), enrichir les pages Solutions avec les vraies questions vues dans les requêtes, obtenir des liens depuis des annuaires de logiciels gratuits.
 - ✓ 11/12/2026 (v0.327) : fiches techniques dosées en L, cl, ml, kg ou g, contenance des bouteilles lue dans le nom ou saisie une fois. Import des fiches depuis Excel ou CSV : v0.331.
 - ✓ 08/12/2026 (v0.282) : société, établissement et mentions employeur remplis au SIRET depuis l'annuaire public (gratuit). Reste : capital et RCS via l'API RNE de l'INPI si le porteur crée le compte.

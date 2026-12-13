@@ -2,6 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] HACCP lot A : écran « À faire maintenant » sur la tablette (tâche du moment, « C'est fait » en un geste, pourquoi et quoi faire si ça ne va pas, bandeau rouge, rappel au responsable le jour même), page Heures et rappels (v0.391).
+- [x] HACCP : plan de maîtrise sanitaire rédigé depuis les réglages (sections renseignées, « à valider », données manquantes avec lien), validation avec empreinte (« à revalider » si un réglage change), PDF, téléchargeable depuis l'accès contrôleur (v0.390). Reste : personnel (formation, lot D), allergènes (lot E) et décongélation (lot F) à reprendre dans le plan quand ces lots sont en ligne.
+- [x] RH › Entretiens : échéance de l'entretien professionnel calculée par salarié (dans l'année, puis tous les 4 ans, état des lieux à 8 ans), fiche en 5 points signée à l'écran par le salarié et le responsable, PDF rangé dans son dossier (v0.389). Reste : faire valider la règle et la fiche par l'avocat ou l'expert-comptable (accord de branche HCR éventuel).
+- [x] RH › Masse salariale : prévu, réel, paie déclarée (bulletins) et écart, % des ventes, par poste / équipe / semaine, comparaison N-1, coefficient de charges et primes depuis RH (v0.386). Reste : import du journal de paie en un dépôt (lot B), masse salariale sur 12 mois glissants.
 - [x] HACCP lot B, visite blanche : niveau estimé sur les 4 niveaux Alim'confiance, écarts classés (urgent, important, à reprendre, conseil) avec quoi faire, pourquoi et bouton vers la page (v0.384). Reste : partager la visite blanche dans le lien contrôleur si le porteur le souhaite.
 - [x] HACCP lot E : allergènes de chaque plat dans le HACCP et sur la tablette (réponse au client), plats non renseignés signalés, rubrique du dossier PDF (v0.383).
 - [x] Ma carte : carte en ligne + QR code à imprimer, plats épuisés du jour, mentions obligatoires (service compris, origine des viandes, boisson, allergènes), nouveau visuel (v0.379). Écarté : traduction automatique sans IA (qualité insuffisante).
@@ -152,7 +156,17 @@
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
 - [x] Comptage zone par zone à plusieurs, valeur du stock par zone, ratio matière réel et théorique, pertes et écarts rouverts aux restaurants.
-- [ ] Ratio cuisine et bar séparés quand les ventes Cashpad seront réparties par famille (K-436).
+- [ ] Ratio cuisine et bar séparés quand les ventes Cashpad seront réparties par famille (K-442).
+## Terminé (13/12/2026, v0.392 « Achats : contrôle des commandes », lot Achats 3)
+- [x] Page Contrôle des commandes, écarts en €, avoirs en attente > 7 jours avec relance en un clic, argent récupéré.
+- [ ] Plus tard si Jonas le veut : relance automatique (sans clic) des avoirs sans réponse.
+
+## Terminé (13/12/2026, v0.388 « Comparer les établissements, résumé du lundi »)
+- [x] Lot 6 Achats : classement des établissements (ratio matière, pertes, écarts de stock) et résumé Achats du lundi par e-mail, sur demande.
+
+## Terminé (13/12/2026, v0.387 « HACCP : personnel formé et règles signées »)
+- [x] Page HACCP › Personnel : au moins une personne formée par établissement, attestation photographiée, rappel de recyclage au choix, règles d'hygiène signées au doigt (lot D).
+- [ ] Plus tard : règles d'hygiène modifiables par établissement ; attestations et signatures dans le dossier PDF de contrôle (avec le lot C « PMS »).
 
 ## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
 - [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
