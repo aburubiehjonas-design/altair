@@ -1,5 +1,5 @@
 /**
- * Calendrier marketing (v0.384) : un événement daté (match, Saint-Valentin, fête des mères…) prépare tout seul
+ * Calendrier marketing (v0.402) : un événement daté (match, Saint-Valentin, fête des mères…) prépare tout seul
  * l'affiche à imprimer, l'image Instagram et Facebook avec sa légende, l'actualité Google, et indique la carte à mettre.
  *
  * Règles pures, sans base : types d'événements, dates des moments de l'année, textes par modèle (aucune IA payante),

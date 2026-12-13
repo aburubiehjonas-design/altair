@@ -480,7 +480,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Déconnexion des applications (v0.364)
 - K-428 : « Déconnexion » sur une tablette ou un téléphone appairé efface son jeton : l'appareil reste dans Tablettes et téléphones comme « non appairé » et il faut un nouveau code ou QR code d'un responsable pour le reconnecter (confirmation affichée avant). N'importe qui ayant l'appareil en main peut le déconnecter, comme il peut l'utiliser ; il ne peut rien ouvrir d'autre. Les marges d'encoche (`env(safe-area-inset-*)`) ne se vérifient que sur un vrai iPhone : le navigateur de test n'a pas d'encoche.
 
-## Calendrier marketing (v0.384)
+## Calendrier marketing (v0.402)
 - K-436 : Instagram et Facebook ne sont pas publiés par ALTAIR (application Meta pas encore validée) : l'image se télécharge depuis l'affiche (bouton PNG) et la légende se copie. L'actualité Google n'a pas d'image (l'affiche est dessinée par le navigateur, pas par le serveur) : en ajouter une depuis l'actualité si besoin. La carte prévue pendant l'événement n'est appliquée que par les cartes de l'année (`scheduledMenuCard`) : seule, elle reste une indication.
 
 ## Actualités Google : textes plus riches (v0.374)

@@ -7,7 +7,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Calendrier marketing (v0.384). Données fictives uniquement.
+// Calendrier marketing (v0.402). Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });

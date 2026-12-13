@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.384.0",
+    version: "0.402.0",
     date: "2026-12-13",
     title: "Marketing : le calendrier qui prépare tout seul",
     highlights: [

@@ -1,5 +1,5 @@
 /**
- * Calendrier marketing (v0.384) : un événement daté prépare tout seul, quelques jours avant :
+ * Calendrier marketing (v0.402) : un événement daté prépare tout seul, quelques jours avant :
  * - l'affiche à imprimer (A4, module Affichage), avec le fond ALTAIR du thème s'il y en a un ;
  * - l'image Instagram et Facebook (1080 × 1350) et sa légende prête à copier : la publication directe attend l'accès Meta,
  *   rien n'est publié ni simulé ;

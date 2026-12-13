@@ -4835,7 +4835,7 @@ export const marketingPosters = pgTable("marketing_posters", {
 ]);
 
 /**
- * Calendrier marketing (v0.384) : un événement daté prépare tout seul, `lead_days` jours avant, l'affiche à imprimer
+ * Calendrier marketing (v0.402) : un événement daté prépare tout seul, `lead_days` jours avant, l'affiche à imprimer
  * (`poster_id`), l'image Instagram et Facebook (`social_poster_id`) avec sa légende (`caption`), et l'actualité Google
  * (`google_post_id`, à valider sauf publication automatique). `menu_card_id` : carte prévue pendant l'événement, lue par
  * les cartes de l'année (`scheduledMenuCard`). `kind` : type d'événement (src/lib/marketing-calendar/rules.ts).
@@ -4888,7 +4888,7 @@ export const marketingEvents = pgTable("marketing_events", {
   check("marketing_events_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.eventDate}`),
 ]);
 
-/** Calendrier marketing (v0.384) : moments de l'année ajoutés tout seuls, par établissement. */
+/** Calendrier marketing (v0.402) : moments de l'année ajoutés tout seuls, par établissement. */
 export const marketingCalendarSettings = pgTable("marketing_calendar_settings", {
   establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

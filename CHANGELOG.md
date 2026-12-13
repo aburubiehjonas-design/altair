@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.384.0] — 13/12/2026 — Marketing : calendrier marketing automatique
+## [0.402.0] — 13/12/2026 — Marketing : calendrier marketing automatique
 
 ### Ajouté (Jonas, 13/12/2026 : lot 3 « calendrier marketing auto » ; « automatise à fond », « minimaliste, le moins d'étapes possible, même un serveur peut le faire »)
 - Page `/calendrier-marketing` (Marketing › Calendrier, module `calendrier-marketing` dans le pack Marketing) : un type, une date, « Ajouter » ; options repliées (heure, fin, titre, jours de préparation, carte, canaux). Moments de l'année à venir avec un bouton « Ajouter » chacun, interrupteur « Automatique ».
