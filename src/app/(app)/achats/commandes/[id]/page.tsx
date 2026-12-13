@@ -18,6 +18,8 @@ import { CancelOrderForm, OrderEditor, ReceptionForm, ReorderForm, type CatalogR
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
 import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
 import { SupplierControlCard } from "./supplier-control-card";
+import { ApprovalActions } from "@/components/purchasing/approval-actions";
+import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
 
 export const metadata: Metadata = { title: "Bon de commande" };
@@ -59,14 +61,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title={o.number ? `Commande ${o.number}` : "Bon de commande (brouillon)"}
-        description={`${supplier.name} · ${data.establishmentName} · livraison souhaitée le ${day(o.expectedDate)}`}
+        description={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" ? "neutral" : "warning"}>{ORDER_STATUS_LABELS[status]}</Badge>
+          <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" && !o.approvalRequestedAt ? "neutral" : "warning"}>{status === "draft" && o.approvalRequestedAt ? "À valider" : ORDER_STATUS_LABELS[status]}</Badge>
           {status !== "draft" && <a href={`/achats/commandes/${id}/pdf`} target="_blank" rel="noopener" data-order-pdf className={buttonClass("secondary", "sm")}>Bon de commande PDF</a>}
           {status !== "draft" && <Link href={`/achats/commandes/${id}/bon`} className={buttonClass("ghost", "sm")}>Bon imprimable</Link>}
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
+      {status === "draft" && o.approvalRequestedAt && (
+        <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
+          <p className="font-semibold">{ok === "a_valider" ? "Budget dépassé : envoyée pour validation." : "À valider : budget de la semaine dépassé."}</p>
+          {hasPermission(s.ctx, "purchases.approve") ? <div className="mt-3 max-w-md"><ApprovalActions orderId={id} /></div> : <p className="text-[13px] text-muted">Elle partira chez le fournisseur dès qu&apos;un responsable la valide.</p>}
+        </div>
+      )}
+      {status === "draft" && !o.approvalRequestedAt && o.rejectedAt && <div className="mb-4" data-order-rejected><Alert tone="danger" title={`Refusée${o.rejectReason ? ` : ${o.rejectReason}` : ""}`}>Modifiez-la puis renvoyez-la.</Alert></div>}
       {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
       {ok === "envoyee" && o.number && status !== "draft" && (mailResult === "ok" && o.emailedTo
         ? <div className="mb-4" data-order-emailed><Alert tone="success" title={`Commande ${o.number} envoyée à ${o.emailedTo}.`}>Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.</Alert></div>

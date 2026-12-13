@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.401.0",
+    date: "2026-12-13",
+    title: "Achats : budgets cuisine, bar, salle et entretien",
+    highlights: [
+      { text: "Chaque commande a son poste (cuisine, bar, salle, entretien), trouvé tout seul d'après les produits. Un geste pour le changer.", href: "/achats/catalogue" },
+      { text: "Budget de la semaine par poste : la jauge s'affiche pendant la commande, dans le panier et l'appli COMMANDE.", href: "/achats/budgets" },
+      { text: "Budget dépassé : la commande attend un responsable. « Valider » l'envoie au fournisseur, « Refuser » la renvoie en brouillon.", href: "/achats/accueil" },
+    ],
+  },
+  {
     version: "0.400.0",
     date: "2026-12-13",
     title: "Bulletins de paie : un seul dépôt pour toute l'équipe",

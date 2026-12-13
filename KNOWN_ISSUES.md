@@ -495,6 +495,8 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Actualités Google : textes plus riches (v0.374)
 - K-430 : le sujet d'une photo vient seulement de son titre (ALTAIR ne reconnaît pas ce que montre l'image) : une photo sans vrai titre reçoit un texte général. Les mots-dièse de recherche n'apparaissent qu'après une synchronisation Google réussie (recherches du mois relevées par la fiche) ; l'arrondissement n'est déduit que pour Paris, Lyon et Marseille.
 
+## Budgets par poste (v0.401)
+- K-BUDGET-POSTES : une commande porte un seul poste ; un bon mélangeant boissons et cuisine est rangé dans le poste qui pèse le plus. Les commandes d'avant v0.401 restent « non affectées » (hors jauges). Le rôle par module « Achats, modification » n'a pas le droit de valider : ses commandes au-delà du budget attendent le propriétaire ou un responsable (droit ajoutable à la main). Pas encore de notification push au responsable : la commande à valider apparaît sur l'accueil Achats.
 ## Décongélation et thermomètres (v0.389)
 - Tolérance des thermomètres fixée à ± 1 °C autour de 0 °C (eau glacée) : règle de routine retenue par ALTAIR, pas un seuil réglementaire ni un étalonnage métrologique. Un thermomètre infrarouge se vérifie mal dans l'eau glacée (surface) : accepté tel quel.
 - Durées après décongélation : choisies par l'équipe (J+n par produit), aucune valeur proposée par défaut.
