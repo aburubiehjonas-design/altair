@@ -25,6 +25,9 @@ export const RELEASES = [
       { text: "Le planning s'affiche plus vite, même en plein rush." },
       { text: "Les photos d'étiquettes HACCP sont 3 fois plus légères, toujours lisibles." },
       { text: "Sauvegardes mieux rangées : le serveur ne se remplit plus." },
+    ],
+  },
+  {
     version: "0.405.0",
     date: "2026-12-13",
     title: "Ma charte : votre logo, vos couleurs, vos polices partout",
