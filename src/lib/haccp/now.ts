@@ -1,0 +1,141 @@
+/**
+ * Écran « À faire maintenant » de la tablette HACCP (v0.383, lot A) : la liste des tâches HACCP du jour, dans l'ordre
+ * où l'équipe doit les faire, calculée à partir du paramétrage (heures des relevés, plan de nettoyage, listes de contrôle,
+ * livraisons attendues) et de ce qui est déjà enregistré. Fonctions pures : aucune lecture de base ici.
+ */
+import { whyFor, type WhyText } from "./why";
+
+export type NowKind = "releve" | "nettoyage" | "liste" | "reception";
+/** en_retard : l'heure limite est passée · maintenant : à faire dans l'heure (ou sans heure) · plus_tard : plus tard dans la journée. */
+export type NowState = "en_retard" | "maintenant" | "plus_tard";
+
+export type NowTask = {
+  /** Clé stable dans la journée (rappel envoyé une seule fois par tâche). */
+  key: string;
+  kind: NowKind;
+  title: string;
+  detail: string | null;
+  dueBy: string | null;
+  state: NowState;
+  href: string;
+  /** Poste de nettoyage : validable en un geste depuis l'écran. */
+  cleaningTaskId?: string;
+  why: WhyText;
+};
+
+/** Minutes avant l'heure limite à partir desquelles une tâche passe « maintenant ». */
+export const SOON_MINUTES = 60;
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const isHHMM = (s: string) => HHMM.test(s);
+export const toMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+export const fromMinutes = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** Heures des tournées par défaut, selon le nombre de relevés par jour : avant le service de midi, puis du soir. */
+export const DEFAULT_READING_TIMES: Record<number, string[]> = {
+  1: ["11:00"],
+  2: ["11:00", "19:00"],
+  3: ["09:00", "14:00", "19:00"],
+  4: ["09:00", "12:00", "16:00", "20:00"],
+};
+
+/** Nettoie une saisie d'heures : format HH:MM, sans doublon, triées, 4 au plus. */
+export function normalizeTimes(times: readonly string[]): string[] {
+  return [...new Set(times.map((t) => t.trim()).filter(isHHMM))].sort().slice(0, 4);
+}
+
+/**
+ * Heures des relevés d'un équipement : les heures réglées pour l'établissement si elles suffisent
+ * (les N premières pour N relevés par jour), sinon les heures par défaut.
+ */
+export function readingSlots(configured: readonly string[], perDay: number): string[] {
+  const n = Math.min(Math.max(Math.round(perDay), 1), 4);
+  const t = normalizeTimes(configured);
+  if (t.length >= n) return n === t.length ? t : spread(t, n);
+  return DEFAULT_READING_TIMES[n]!;
+}
+
+/** Choisit n heures réparties dans la liste (la première et la dernière d'abord). */
+function spread(t: string[], n: number): string[] {
+  if (n === 1) return [t[0]!];
+  return Array.from({ length: n }, (_, i) => t[Math.round((i * (t.length - 1)) / (n - 1))]!);
+}
+
+export function taskState(dueBy: string | null, nowHHMM: string, soon = SOON_MINUTES): NowState {
+  if (!dueBy) return "maintenant";
+  const d = toMinutes(dueBy), n = toMinutes(nowHHMM);
+  if (n >= d) return "en_retard";
+  return d - n <= soon ? "maintenant" : "plus_tard";
+}
+
+export type NowEquipment = { id: string; name: string; kind: string; perDay: number; todayCount: number };
+export type NowCleaning = { id: string; name: string; zone: string; dueBy: string | null; method: string | null };
+export type NowChecklist = { id: string; name: string; dueBy: string | null; doneToday: boolean };
+export type NowInput = {
+  nowHHMM: string;
+  query: string;
+  readingTimes: readonly string[];
+  equipment: readonly NowEquipment[];
+  /** Postes de nettoyage dus aujourd'hui et pas encore faits. */
+  cleaning: readonly NowCleaning[];
+  checklists: readonly NowChecklist[];
+  deliveries: { expected: number; controlled: number };
+};
+
+/**
+ * Tâches du jour restant à faire, dans l'ordre : en retard d'abord (la plus ancienne en premier), puis maintenant,
+ * puis plus tard, chacune par heure limite. Une tournée de relevés regroupe tous les équipements de la même heure :
+ * le k-ième relevé du jour d'un équipement couvre sa k-ième heure.
+ */
+export function buildNowList(i: NowInput): NowTask[] {
+  const out: NowTask[] = [];
+  const slots = new Map<string, NowEquipment[]>();
+  for (const e of i.equipment) {
+    readingSlots(i.readingTimes, e.perDay).forEach((t, k) => {
+      if (e.todayCount > k) return;
+      slots.set(t, [...(slots.get(t) ?? []), e]);
+    });
+  }
+  for (const [t, list] of slots) {
+    out.push({
+      key: `releve:${t}`, kind: "releve", title: `Températures ${t.replace(":", " h ")}`,
+      detail: list.map((e) => e.name).join(", "), dueBy: t, state: taskState(t, i.nowHHMM), href: `/haccp/releves${i.query}`,
+      why: whyFor("releve", list.map((e) => e.kind)),
+    });
+  }
+  for (const c of i.cleaning) {
+    out.push({
+      key: `nettoyage:${c.id}`, kind: "nettoyage", title: c.name, detail: c.zone || null,
+      dueBy: c.dueBy && isHHMM(c.dueBy) ? c.dueBy : null, state: taskState(c.dueBy && isHHMM(c.dueBy) ? c.dueBy : null, i.nowHHMM),
+      href: `/haccp/nettoyage${i.query}`, cleaningTaskId: c.id, why: whyFor("nettoyage"),
+    });
+  }
+  for (const l of i.checklists) {
+    if (l.doneToday) continue;
+    const due = l.dueBy && isHHMM(l.dueBy) ? l.dueBy : null;
+    out.push({ key: `liste:${l.id}`, kind: "liste", title: l.name, detail: null, dueBy: due, state: taskState(due, i.nowHHMM), href: `/haccp/checklists/${l.id}${i.query}`, why: whyFor("liste") });
+  }
+  const left = i.deliveries.expected - i.deliveries.controlled;
+  if (left > 0) {
+    // Pas d'heure de livraison connue : à faire à l'arrivée du livreur, jamais « en retard ».
+    out.push({ key: "reception", kind: "reception", title: left > 1 ? `${left} livraisons à contrôler` : "Livraison à contrôler", detail: null, dueBy: null, state: "maintenant", href: `/haccp/receptions/nouvelle${i.query}`, why: whyFor("reception") });
+  }
+  const rank: Record<NowState, number> = { en_retard: 0, maintenant: 1, plus_tard: 2 };
+  return out.sort((a, b) => rank[a.state] - rank[b.state] || (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") || a.title.localeCompare(b.title, "fr"));
+}
+
+/** Tâches à rappeler au responsable : heure limite dépassée d'au moins `afterMinutes`. */
+export function tasksToAlert(tasks: readonly NowTask[], nowHHMM: string, afterMinutes: number | null): NowTask[] {
+  if (afterMinutes === null) return [];
+  const n = toMinutes(nowHHMM);
+  return tasks.filter((t) => t.state === "en_retard" && t.dueBy && n - toMinutes(t.dueBy) >= afterMinutes);
+}
+
+/** « 11 h 00 » → texte de l'heure limite affiché à l'équipe. */
+export function dueLabel(t: Pick<NowTask, "dueBy" | "state">, nowHHMM: string): string {
+  if (!t.dueBy) return t.state === "maintenant" ? "Dès que possible" : "";
+  const h = t.dueBy.replace(":", " h ");
+  if (t.state !== "en_retard") return `Avant ${h}`;
+  const late = toMinutes(nowHHMM) - toMinutes(t.dueBy);
+  return late < 60 ? `${h} · retard ${late} min` : `${h} · en retard`;
+}

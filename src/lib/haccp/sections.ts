@@ -37,6 +37,7 @@ export const HACCP_REGISTER_GROUPS = [
   { title: "Réglages", items: [
     { href: "/haccp/equipements", label: "Équipements", hint: "Frigos, congélateurs et plages de température." },
     { href: "/haccp/etiquettes/conservation", label: "Durées de conservation", hint: "J+n des préparations et des produits entamés." },
+    { href: "/haccp/heures", label: "Heures et rappels", hint: "Heures des relevés, rappel si oublié." },
     { href: "/haccp/sondes", label: "Sondes", hint: "Sondes de température connectées." },
     { href: "/haccp/appareils", label: "Tablettes et téléphones", hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP." },
   ] },

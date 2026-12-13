@@ -17,6 +17,8 @@ import { EstablishmentPicker, FreshBadge, fmtDateTime } from "./ui";
 import { DayBanner, ModuleTiles } from "./module-tiles";
 import { haccpDailyGrid, taskCounters } from "@/lib/services/haccp-daily";
 import { TabletHome } from "./tablet-home";
+import { NowCard } from "./now-card";
+import { haccpNow } from "@/lib/services/haccp-now";
 import { personnelBoard } from "@/lib/services/haccp-personnel";
 import { personnelHint } from "@/lib/haccp/personnel";
 import { RecallBanner } from "./recall-banner";
@@ -36,11 +38,11 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
   const cur = board.find((b) => b.establishmentId === scope.selection) ?? board[0];
   const canTasks = hasPermission(s.ctx, "tasks.view"), canReport = hasPermission(s.ctx, "maintenance.report") && moduleVisible("maintenance", viewOf(s.org));
   // Toutes les lectures en même temps (v0.232) : la page attendait chaque bloc l'un après l'autre.
-  const [routineList, traceList, tasksToday, [ca, service, opened, grid, recalls], staff] = await Promise.all([
+  const [routineList, traceList, tasksToday, [ca, service, opened, grid, recalls, now], staff] = await Promise.all([
     Promise.all(board.map(async (b) => [b.establishmentId, await routineStats(s.ctx, b.establishmentId)] as const)),
     Promise.all(board.map(async (b) => [b.establishmentId, await traceStats(s.ctx, b.establishmentId)] as const)),
     cur && canTasks ? dayTasks(s.ctx, cur.establishmentId) : null,
-    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 }), openRecallAlerts(s.ctx, cur.establishmentId)]) : [null, null, [], null, []] as const,
+    cur ? Promise.all([openCorrectiveCount(s.ctx, cur.establishmentId), todayServicePlan(s.ctx, cur.establishmentId), openedProductsWatch(s.ctx, cur.establishmentId), haccpDailyGrid(s.ctx, cur.establishmentId, { days: 1 }), openRecallAlerts(s.ctx, cur.establishmentId), haccpNow(s.ctx, cur.establishmentId)]) : [null, null, [], null, [], null] as const,
     // Personnel (v0.387) : au moins une personne formée, règles d'hygiène signées.
     cur ? personnelBoard(s.ctx, cur.establishmentId).then((b) => b.status) : null,
   ]);
@@ -58,6 +60,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
       {!cur ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
           <RecallBanner alerts={recalls} query={q} />
+          {now && <NowCard now={now} establishmentId={cur.establishmentId} canRecord={canRecord} />}
           <DayBanner counter={dayCounter!} establishment={cur.name} />
           <ModuleTiles grid={grid!} query={q} />
           <nav aria-label="Autres contrôles et suivi" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">

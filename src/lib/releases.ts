@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.391.0",
+    date: "2026-12-13",
+    title: "HACCP : « À faire maintenant » pour l'équipe",
+    highlights: [
+      { text: "La tablette HACCP montre d'abord la tâche du moment et son heure.", href: "/haccp" },
+      { text: "Un bouton : « C'est fait », « Relever », « Remplir » ou « Contrôler »." },
+      { text: "« Pourquoi ? » et quoi faire si ça ne va pas, en deux lignes." },
+      { text: "Oubli : bandeau rouge et alerte sur le téléphone du responsable." },
+      { text: "Heures des relevés et délai de l'alerte : Heures et rappels.", href: "/haccp/heures" },
+    ],
+  },
+  {
     version: "0.390.0",
     date: "2026-12-13",
     title: "HACCP : plan de maîtrise sanitaire écrit pour vous",

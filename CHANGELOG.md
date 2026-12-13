@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.391.0] — 13/12/2026 — HACCP : écran « À faire maintenant » (lot A)
+
+### Ajouté (Jonas, 13/12/2026 : « on va faire module par module dans le HACCP », « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « surtout pense à l'équipe qui UTILISE HACCP » ; lot A choisi parmi les 7 proposés)
+- `src/lib/haccp/now.ts` (pur) : tâches du jour dans l'ordre (en retard, maintenant = dans l'heure ou sans heure, plus tard), une tournée de relevés par heure regroupant les équipements (le k-ième relevé du jour couvre la k-ième heure), postes de nettoyage dus, listes de contrôle non faites, livraisons attendues non contrôlées (jamais « en retard », pas d'heure de livraison connue). Heures par défaut selon le nombre de relevés par jour (1 : 11 h ; 2 : 11 h et 19 h ; 3 ; 4).
+- `src/lib/haccp/why.ts` : le « pourquoi » et « quoi faire si ça ne va pas » par type de tâche et d'équipement (frigo, congélateur, maintien au chaud, nettoyage, liste, réception), textes fixes sans IA.
+- `src/lib/services/haccp-now.ts` : `haccpNow`, `getHaccpDaySettings`, `saveHaccpDaySettings` (haccp.manage, audit `haccp_day_settings.save`), `runHaccpLateAlerts` (planificateur, étape « HACCP en retard », toutes les 15 min) : rappel unique par tâche, établissement et jour aux responsables HACCP de l'établissement (notification `haccp_en_retard`, sujet Hygiène : cloche, téléphone, e-mail selon préférences), rien les jours fermés d'après le planning.
+- Carte `NowCard` en haut de la tablette HACCP et de l'accueil HACCP : tâche du moment en grand, bandeau rouge si retard, « C'est fait » pour un poste de nettoyage (ou « Avec une photo »), « Ensuite » (4 suivantes).
+- Page `/haccp/heures` « Heures et rappels » (Registres et réglages › Réglages) : 4 heures de tournées, délai du rappel (15 min à 2 h, ou aucun), aperçu par équipement, liste des postes et listes sans heure limite.
+- Migration `0205_haccp_a_faire_maintenant` : tables `haccp_day_settings` et `haccp_late_alerts` (RLS).
+
+### Modifié
+- Registres et réglages : « Tablettes et téléphones » et « Heures et rappels » montrés aux seuls responsables HACCP.
+- Tests : `tests/unit/haccp-now.test.ts`, `tests/integration/haccp-now.test.ts`.
 ## [0.390.0] — 13/12/2026 — HACCP : plan de maîtrise sanitaire rédigé par ALTAIR
 
 ### Ajouté (Jonas, 13/12/2026 : lot C des améliorations HACCP, « pensé comme un contrôleur d'hygiène / formateur d'hygiène », « pense à l'équipe qui UTILISE HACCP »)

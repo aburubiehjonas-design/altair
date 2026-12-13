@@ -492,3 +492,9 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Comparer les établissements, résumé du lundi (v0.388)
 - K-437 : le ratio matière et le CA demandent le droit Finance et des ventes importées (caisse) : sans eux, « Donnée manquante » et pas de rang. L'écart de stock porte sur les deux derniers inventaires validés, quelle que soit la période choisie (dates affichées sous le chiffre). Un établissement sans aucune perte déclarée affiche 0 € en fiabilité faible (rien déclaré ≠ rien perdu).
 - K-438 : le résumé du lundi part une fois par organisation et par semaine : une personne qui l'active après l'envoi du lundi le reçoit la semaine suivante. Sans boîte Gmail connectée, l'historique des notifications indique « indisponible ».
+
+## HACCP « À faire maintenant » (v0.391)
+- Pas d'heure de livraison connue : la livraison attendue s'affiche « à l'arrivée du livreur » et n'est jamais rappelée en retard.
+- Un relevé fait en avance couvre la première tournée du jour, quelle que soit son heure (on compte les relevés, pas leur heure exacte).
+- Le rappel part toutes les 15 minutes au plus tôt (rythme du planificateur) : jusqu'à 15 minutes après le délai choisi.
+- Un poste de nettoyage hebdomadaire ou mensuel n'a pas d'heure limite propre au jour : il s'affiche « dès que possible » tant qu'il est dû.
