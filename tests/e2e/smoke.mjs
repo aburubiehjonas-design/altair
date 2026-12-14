@@ -3222,7 +3222,8 @@ await step("réseaux sociaux : programmer un visuel du Studio, image dessinée, 
   assert.equal(await card.getAttribute("data-post-status"), "planifie");
   // L'image est dessinée par le navigateur puis enregistrée : la carte affiche alors la miniature.
   await card.locator("img").waitFor({ timeout: 20_000 });
-  await card.locator("a").first().click();
+  // v0.449 : la carte entière est le lien vers la publication.
+  await card.click();
   await g.page.waitForURL(/\/reseaux-sociaux\/[0-9a-f-]+$/);
   const size = await g.page.locator("[data-post-image]").evaluate(async (img) => { await img.decode(); return `${img.naturalWidth}x${img.naturalHeight}`; });
   assert.equal(size, "1080x1080");
