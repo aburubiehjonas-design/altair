@@ -9,7 +9,27 @@
 - Autres noms (`product_photo_library.aliases`) : rapprochés comme le nom (tous les mots dans le nom du produit) ; un nom déjà porté par une autre photo est refusé. Deux entrées de la même photo ne comptent jamais comme une égalité.
 - « Produits sans photo » : produits des comptes réels (hors démonstration) sans photo du restaurant ni de la photothèque, groupés par nom, triés par nombre de restaurants (`missingLibraryPhotos`, `withoutTenant`, seuls des noms de produits et des nombres sortent).
 - Liaison automatique : inchangée et déjà active depuis la v0.368 (à l'affichage, rien copié chez les restaurants) ; les mercuriales déjà importées en profitent sans rattrapage ; la photo du restaurant passe toujours avant et « Revenir à la photo automatique » reste sur la fiche produit.
-- Tests : `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts`. Limites : K-498.
+- Tests : `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts`. Limites : K-499.
+## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
+
+- Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).
+- Ajouté : `StoreBadges` / `StoreAppsPanel` (`src/components/site/stores.tsx`) sur l'accueil (accroche + section Applications), le pied de page et une question de la FAQ (texte calculé depuis le réglage).
+- Tests : `tests/unit/site-stores.test.ts`.
+
+## [0.438.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
+
+### Ajouté (audit RH & Planning v0.430, lot 3 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
+- R-20 RH › Fin de mois : quand il ne reste aucun point rouge ou orange ni journée pointée à valider, grand bandeau vert « Le mois est prêt » avec « Télécharger l'Excel » et « C'est envoyé » (enregistre l'envoi, comme avant). Rien ne part tout seul à la comptable.
+- R-22 Équipe › Importer (`/equipe/importer`) : toute l'équipe depuis un fichier CSV ou Excel, aperçu puis import tout ou rien, modèle téléchargeable (`/equipe/importer/modele`, ligne d'exemple fictive). Nouvelles colonnes reconnues : Poste, Type de contrat, Date d'entrée, Date de fin, Motif du CDD, Heures par semaine, Taux horaire brut. Avec poste, type et entrée, le contrat est créé (validé par `contractSchema`, poste de la liste HCR reconnu sans accents ni casse, classification imposée) et l'équipe suit le poste ; sans ces colonnes, fiche seule comme avant. Lien aussi depuis Nouveau salarié.
+- R-21 Planning › Jour : ligne « Présents par heure » de 6 h à 2 h (couverte au moins 30 min, équipes affichées), plus foncée quand il y a plus de monde, détail par équipe au survol, « +N » pour les shifts à pourvoir ; version courte sur téléphone (`staffByHour`, `src/lib/team/planning.ts`).
+- R-19 Notifications : une demande de signature d'un document RH (contrat, avenant…) prévient aussi le salarié qui a Mon planning (cloche et téléphone, sujet « Bulletins de paie et documents », sans second e-mail). Planning publié ou modifié, planning à signer et oubli de pointage passaient déjà par la cloche et le téléphone. L'envoi sur le téléphone attend toujours le projet Firebase et la clé Apple (K-496).
+
+## [0.437.0] — 14/12/2026 — Recherche au fil de la frappe dans Mercuriales et Fournisseurs
+
+### Modifié (Jonas, 14/12/2026 : « dans Mercuriales et fournisseur sur la barre recherche même chose que commande »)
+- `LiveSearchInput` (`src/components/purchasing/live-search.tsx`) : la case de recherche met à jour `?q=` à chaque lettre (150 ms, `router.replace`, sans défilement, page remise à 1) ; elle suit l'adresse quand un lien change la recherche.
+- Mercuriales et Fournisseurs filtrent avec `searchRank` (début de mot, accents ignorés, tous les mots tapés), comme Commander (v0.420) ; les noms qui commencent par la saisie passent en premier.
+- Test : `tests/e2e/smoke.mjs` (Fournisseurs : « cav » garde la cave, « cavx » la retire, sans Entrée).
 
 ## [0.436.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie
 

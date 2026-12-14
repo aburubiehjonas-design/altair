@@ -701,4 +701,9 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 ## ADR-PHOTOTHEQUE-GESTION — Photothèque gérée sans copie chez les restaurants (v0.440, 14/12/2026)
 - Contexte : Jonas veut ranger la photothèque (déplacer, créer, supprimer produits et catégories) et que tout produit sans photo, même d'une mercuriale déjà importée, prenne sa photo d'office, le restaurant pouvant la changer.
 - Décision : garder le rapprochement à l'affichage (v0.368) plutôt qu'un rattrapage qui copierait les photos dans chaque compte : aucune donnée dupliquée, un ajout ou un renommage s'applique partout aussitôt, la photo du restaurant passe toujours avant. Pour lier plus de produits sans risque, des « autres noms » par photo (même règle stricte) plutôt qu'un rapprochement approximatif. Catégories vides dans une table de plateforme `product_photo_folders` (clé = dossier).
-- Conséquences : migration 0229 ; la liste « Produits sans photo » traverse les comptes par `withoutTenant` (noms et nombres seulement) ; limites K-498.
+- Conséquences : migration 0229 ; la liste « Produits sans photo » traverse les comptes par `withoutTenant` (noms et nombres seulement) ; limites K-499.
+
+## ADR-RH-LOT3 — Le mois prêt sans envoi automatique, import d'équipe avec contrat facultatif (v0.438, 14/12/2026)
+- « Le mois est prêt » n'envoie rien tout seul : ALTAIR ne fait pas la paie et n'écrit pas à la comptable à la place du restaurant ; le bouton enregistre l'envoi fait avec l'Excel (comme « C'est envoyé à la comptable »).
+- Import d'équipe : le contrat n'est créé que si poste, type et date d'entrée sont présents, et il passe par la même validation que la saisie (`contractSchema`) ; une ligne incomplète est en erreur et l'import reste tout ou rien. L'équipe suit le pôle du poste (même règle que `syncTeamsFromContracts`).
+- Présents par heure : seuil de 30 minutes dans l'heure, pause non retirée (elle n'a pas d'heure fixe) ; pas de comparaison au CA tant que la caisse ne donne pas les ventes par heure (pas de chiffre inventé).

@@ -1343,6 +1343,14 @@ await step("ordinateur : importer fournisseurs et articles (aperçu, import), bo
   await shot(p, "18b-import-fournisseurs");
   await p.goto(BASE + "/fournisseurs?vue=planning");
   await p.locator('[data-planning-section="boisson"] [data-planning-row="Cave e2e"]').getByText("Commande le samedi pour le lundi e2e").waitFor();
+  // v0.437 (Jonas 14/12) : recherche au fil de la frappe dans Fournisseurs, comme Commander (sans Entrée, par début de mot).
+  await p.goto(BASE + "/fournisseurs");
+  await p.locator("main [data-live-search]").pressSequentially("cav");
+  await p.waitForURL(/q=cav/);
+  await p.locator("main").getByText("Cave e2e").first().waitFor();
+  await p.locator("main [data-live-search]").pressSequentially("x");
+  await p.waitForURL(/q=cavx/);
+  assert.equal(await p.locator("main").getByText("Cave e2e").count(), 0, "« cavx » ne garde plus la cave");
   await p.goto(BASE + "/achats/commandes");
   const first = p.locator('a[href^="/achats/commandes/"]').filter({ hasNotText: "Nouvelle" });
   if (await first.count()) {
