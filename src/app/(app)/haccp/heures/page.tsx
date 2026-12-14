@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp-routines";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp-now";
-import { DEFAULT_READING_TIMES, readingSlots } from "@/lib/haccp/now";
+import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -28,8 +28,13 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
     ? await Promise.all([getHaccpDaySettings(s.ctx, est.id), listEquipment(s.ctx, [est.id]), cleaningPlan(s.ctx, est.id), listChecklistTemplates(s.ctx, est.id)])
     : [null, [], [], []];
   const tracked = equipment.filter((e) => e.tempTracked && !e.archivedAt);
-  const noTimeCleaning = plan.flatMap((z) => z.tasks.filter((t) => !t.dueBy && (t.frequency === "jour" || t.frequency === "service")).map((t) => `${z.zone.name} › ${t.name}`));
-  const noTimeLists = lists.filter((l) => !l.template.dueBy).map((l) => l.template.name);
+  // H-20 : les tâches sans heure prennent une heure automatique (ouverture 11 h, fermeture 23 h 30, le reste à l'heure ci-dessous).
+  const fallback = settings?.defaultDueBy ?? DEFAULT_DUE_BY;
+  const auto = [
+    ...plan.flatMap((z) => z.tasks.filter((t) => !t.dueBy).map((t) => ({ name: t.name, due: effectiveDueBy(null, t.name, fallback) }))),
+    ...lists.filter((l) => !l.template.dueBy).map((l) => ({ name: l.template.name, due: effectiveDueBy(null, l.template.name, fallback) })),
+  ];
+  const autoOther = auto.filter((a) => a.due !== fallback);
   const times = settings?.readingTimes.length ? settings.readingTimes : DEFAULT_READING_TIMES[Math.max(1, ...tracked.map((e) => e.readingsPerDay))]!;
   const alert = settings?.alertAfterMinutes === null ? "off" : String(settings?.alertAfterMinutes ?? 30);
   return (
@@ -57,6 +62,14 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
                   <option value="off">Jamais</option>
                 </Select>
                 <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
+              </div>
+              <div className="max-w-xs" data-default-due>
+                <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure : avant</Label>
+                <Input id="defaultDueBy" name="defaultDueBy" type="time" step={300} defaultValue={fallback} className="h-12" />
+                <p className="mt-1 text-xs text-muted">
+                  {auto.length ? `${auto.length - autoOther.length} tâche(s) à cette heure.` : "Toutes les tâches ont leur heure."}
+                  {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
+                </p>
               </div>
             </ActionForm>
           </Card>
@@ -94,13 +107,6 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
               </ul>
             ) : <p className="text-sm text-muted">Aucun équipement suivi. <Link href={`/haccp/equipements?e=${est.id}`} className="text-accent underline underline-offset-2">Ajouter un équipement</Link></p>}
           </Card>
-          {(noTimeCleaning.length > 0 || noTimeLists.length > 0) && (
-            <Card>
-              <CardTitle hint="Sans heure, pas de rappel.">Sans heure limite</CardTitle>
-              {noTimeCleaning.length > 0 && <p className="text-sm"><span className="font-semibold">Nettoyage : </span>{noTimeCleaning.join(", ")}. <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className="text-accent underline underline-offset-2">Régler</Link></p>}
-              {noTimeLists.length > 0 && <p className="mt-2 text-sm"><span className="font-semibold">Listes de contrôle : </span>{noTimeLists.join(", ")}. <Link href={`/haccp/checklists/modeles?e=${est.id}`} className="text-accent underline underline-offset-2">Régler</Link></p>}
-            </Card>
-          )}
         </div>
       )}
     </>
