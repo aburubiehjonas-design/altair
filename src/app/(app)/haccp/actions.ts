@@ -13,10 +13,11 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
 } from "@/lib/services/haccp-routines";
-import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
+import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 
 function toError(e: unknown): FormState {
@@ -284,6 +285,16 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
     }, photo);
     return photo.length > 1 ? `Étiquette enregistrée avec ${photo.length} photos.` : photo.length ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
   });
+}
+/** H-11 : lot et DLC lus sur les photos de l'étiquette, pour pré-remplir le formulaire (rien n'est enregistré). */
+export async function readTraceLabelAction(f: FormData): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
+  const s = await requirePage("haccp.record");
+  try {
+    return await readTraceLabel(s.ctx, { photos: await photosOf(f), photoIds: f.getAll("photoId").map(String) }, todayParis());
+  } catch (e) {
+    if (!(e instanceof HaccpError || e instanceof PermissionDeniedError)) console.error("[haccp] lecture d'étiquette", e);
+    return { lot: null, dlc: null, dateKind: null };
+  }
 }
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
