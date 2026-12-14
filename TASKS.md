@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.434). Reste H-13 (Firebase + clé Apple de Jonas).
+- [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.435). Reste H-13 (Firebase + clé Apple de Jonas).
 - [x] Audit Achats lot 1 (A-01 à A-13) : menu en 6 entrées, accueil « À faire maintenant », réception en un geste, fiche technique en lecture, inventaire « Je compte dans… », planning téléphone (v0.433).
 - [ ] Audit Achats lot 2 : quantités proposées depuis l'historique, « Comme d'habitude », panier partagé, hors ligne, lecteur code-barres Safari (A-14 à A-18).
 - [ ] Audit Achats lot 3 : notifications push, écran « Tout est commandé », inventaire express (A-19 à A-21).

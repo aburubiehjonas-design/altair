@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.434.0] — 14/12/2026 — HACCP lot 3 : la référence (audit v0.429)
+## [0.435.0] — 14/12/2026 — HACCP lot 3 : la référence (audit v0.429)
 
 ### Ajouté (Jonas, 14/12/2026 : « Les 3 lots, un par un » ; lot 3 de l'audit HACCP, H-15, H-16, H-17, H-23)
 - H-23 « Tout est fait » : quand rien n'est en retard ni à faire dans l'heure, À faire maintenant devient un grand écran vert (coche, « Rien à faire maintenant », « Prochaine : … à 15 h 00 » ; « Tout est fait » quand plus rien n'est attendu dans la journée), lisible de loin sur la tablette ; les tâches suivantes restent en dessous (« Plus tard »). En fin de journée : nombre d'enregistrements du jour. `HaccpNow.doneToday`.
