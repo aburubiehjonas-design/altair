@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.437.0",
+    version: "0.439.0",
     date: "2026-12-14",
     title: "Site : les applications bientôt sur l'App Store et Google Play",
     highlights: [

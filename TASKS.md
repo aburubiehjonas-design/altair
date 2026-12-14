@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site public : applications « Bientôt sur l'App Store et Google Play » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.437 provisoire).
+- [x] Site public : applications « Bientôt sur l'App Store et Google Play » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).
 - [ ] Le jour de la publication des applications : renseigner les adresses dans `src/lib/site/stores.ts` et déposer les badges officiels français dans `public/stores/`.
 - [x] Audit RH & Planning, lot 2 « moins de saisie » : embauche en 8 champs + fiche complétée par le salarié, fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne, Mes heures avant publication (v0.436). Suit le lot 3 (notifications, « Le mois est prêt », besoins par heure, import d'équipe), avec l'accord de Jonas.
 - [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.435). Reste H-13 (Firebase + clé Apple de Jonas).
