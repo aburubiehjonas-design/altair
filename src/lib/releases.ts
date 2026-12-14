@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.445.0",
+    date: "2026-12-14",
+    title: "Le module Finance revient, avec Pennylane",
+    highlights: [
+      { text: "Nouveau module Finance à cocher dans Mes modules : Pennylane, trésorerie, bénéfice et ventes, sans rien saisir.", href: "/" },
+      { text: "Pennylane › « Ce que Pennylane envoie » : ALTAIR vérifie chaque donnée de votre Pennylane et vous dit en couleur ce qui arrive, ce qui manque et la case à cocher.", href: "/banque/pennylane" },
+    ],
+  },
+  {
     version: "0.440.0",
     date: "2026-12-14",
     title: "Photothèque produits : ranger et lier plus de produits",

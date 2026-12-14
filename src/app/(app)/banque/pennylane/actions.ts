@@ -5,6 +5,9 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PennylaneError, disconnectPennylane, savePennylaneToken, syncPennylane, testPennylane, type KindSync } from "@/lib/services/pennylane";
 import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
+import { diagnosePennylane } from "@/lib/services/pennylane-diagnostic";
+import { summarize } from "@/lib/pennylane/diagnostic";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -26,6 +29,8 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
     const r = await savePennylaneToken(s.ctx, str(f, "establishmentId"), str(f, "token"));
     refresh();
     if (!r.ok) return { status: "error", message: `Jeton enregistré, mais Pennylane le refuse : ${r.error}` };
+    // Vérification complète lancée seule (lot 0) : la page montre ce qui arrive et ce qui manque.
+    try { await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis()); refresh(); } catch (e) { console.error("[pennylane] diagnostic", e); }
     return r.synced ? { ...summary(r.synced), message: `Connecté à ${r.companyName ?? "Pennylane"}. ${summary(r.synced).message}` } : { status: "success", message: "Connecté." };
   } catch (e) { return fail(e); }
 }
@@ -41,6 +46,16 @@ export async function testAction(_p: FormState, f: FormData): Promise<FormState>
     const r = await testPennylane(s.ctx, str(f, "establishmentId"));
     refresh();
     return r.ok ? { status: "success", message: `Accès vérifié : ${r.companyName ?? "société Pennylane"}.` } : { status: "error", message: r.error ?? "Échec du test." };
+  } catch (e) { return fail(e); }
+}
+
+export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("connect.manage");
+  try {
+    const d = await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());
+    refresh();
+    const x = summarize(d);
+    return { status: x.blocking ? "error" : "success", message: `${x.ok} donnée(s) sur ${x.total} reçue(s).` };
   } catch (e) { return fail(e); }
 }
 

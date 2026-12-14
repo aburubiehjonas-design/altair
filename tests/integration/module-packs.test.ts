@@ -18,7 +18,9 @@ describe("packs de modules (v0.194)", () => {
     expect(await setModulePacks(T.ctx, ["achats", "haccp"])).toEqual(["haccp", "achats"]);
     expect(await getModulePacks(T.ctx)).toEqual(["haccp", "achats"]);
     await expect(setModulePacks(T.ctx, [])).rejects.toBeInstanceOf(ModulePacksError);
-    await expect(setModulePacks(T.ctx, ["finance"])).rejects.toBeInstanceOf(ModulePacksError);
+    await expect(setModulePacks(T.ctx, ["pilotage"])).rejects.toBeInstanceOf(ModulePacksError);
+    expect(await setModulePacks(T.ctx, ["finance", "haccp"])).toEqual(["haccp", "finance"]);
+    await setModulePacks(T.ctx, ["achats", "haccp"]);
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, T.ctx.organizationId), eq(schema.auditLog.action, "organization.module_packs")));
     expect(a).toMatchObject({ before: { packs: ["haccp", "rh", "achats"] }, after: { packs: ["haccp", "achats"] } });
   });

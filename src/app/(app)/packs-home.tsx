@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, CalendarRange, Check, ChevronRight, Lock, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, Boxes, CalendarRange, Check, ChevronRight, Lock, LineChart, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 import type { ReactNode } from "react";
 
-const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone };
+const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
 /** Couleur du module (jetons --mod-* de globals.css), transmise aux enfants par variables CSS. */
 const toneStyle = (c: PackCode) => ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
 

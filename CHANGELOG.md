@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.445.0] — 14/12/2026 — Finance avec Pennylane, lot 0 : brancher le vrai Pennylane
+
+### Ajouté (Jonas, carte du 14/12/2026 : « Tous les lots 0 à 6 » ; Finance réactivée avec Pennylane comme seule source)
+- Module **Finance** à cocher dans Mes modules (5e pack, `src/lib/modules/packs.ts`) : Pennylane, Trésorerie, Bénéfice, Ventes, Résultat. Le Pilotage (centre de commande, rapports, groupe) reste masqué. Entrée `/finance` : Pennylane tant qu'il n'est pas branché, sinon le bénéfice. Rôle par module « Finance » à l'invitation (lecture : finances, banque, ventes).
+- Menu Finance réduit à 5 entrées (Bénéfice, Résultat, Trésorerie, Ventes, Pennylane) ; Budget, Charges et Clôtures restent dans les onglets de la Finance.
+- **Ce que Pennylane envoie** (`/banque/pennylane`) : vérification complète du jeton, lancée seule après la connexion puis au bouton « Vérifier » ; 14 données demandées une fois (une pièce), pastille verte, orange, rouge ou grise, et le droit à cocher quand Pennylane refuse (`src/lib/pennylane/diagnostic.ts`, `src/lib/services/pennylane-diagnostic.ts`). Seuls l'état et les noms des champs reçus sont gardés, jamais les valeurs. GET uniquement.
+- Liste des droits à cocher à la création du jeton affichée sur la page (lecture seule).
+- Tests : `tests/unit/pennylane-diagnostic.test.ts`, `tests/integration/pennylane-diagnostic.test.ts`, packs et rôles par module mis à jour. Limites : K-500.
+
 ## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms
 
 ### Ajouté (Jonas, 14/12/2026 : déplacer un ou plusieurs produits vers une autre catégorie, créer ou supprimer produits et catégories, photo liée automatiquement aux produits sans photo)
