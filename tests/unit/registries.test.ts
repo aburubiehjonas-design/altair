@@ -96,7 +96,7 @@ describe("registre des intégrations", () => {
 });
 
 describe("Menu", () => {
-  it("« Intelligence » et « Tâches » retirées du menu (v0.152), mais toujours connues pour les pages et les retours ; « Marketing » revenue en « Newsletter » (v0.444)", () => {
+  it("« Intelligence » et « Tâches » retirées du menu (v0.152), mais toujours connues pour les pages et les retours ; « Marketing » revenue en « Newsletter » (v0.445)", () => {
     const shown = visibleModules().map((m) => m.slug);
     for (const slug of ["intelligence", "taches"]) expect(shown).not.toContain(slug);
     expect(shown).toContain("marketing");

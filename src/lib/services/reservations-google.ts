@@ -1,5 +1,5 @@
 /**
- * Marketing › Réservations Google (v0.444) : réservations à venir jour par jour (couverts) et clients récupérés.
+ * Marketing › Réservations Google (v0.445) : réservations à venir jour par jour (couverts) et clients récupérés.
  * Lecture seule ; droits `reservations.view` (réservations) et `customers.view` (chiffres clients) ; établissement vérifié.
  */
 import { and, asc, between, eq, isNull, sql } from "drizzle-orm";

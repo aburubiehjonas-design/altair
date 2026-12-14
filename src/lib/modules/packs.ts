@@ -68,7 +68,7 @@ export const PACKS: readonly PackDef[] = [
     replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
-    // Réservations Google, Clients, Newsletter et WhatsApp (v0.444, demande du porteur du 14/12/2026).
+    // Réservations Google, Clients, Newsletter et WhatsApp (v0.445, demande du porteur du 14/12/2026).
     modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "referencement", "reservations-google", "clientele", "marketing", "whatsapp"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },

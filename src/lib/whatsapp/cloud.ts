@@ -1,5 +1,5 @@
 /**
- * WhatsApp Business Platform, API Cloud de Meta (v0.444). Documentation officielle relue le 14/12/2026 :
+ * WhatsApp Business Platform, API Cloud de Meta (v0.445). Documentation officielle relue le 14/12/2026 :
  * - modèles : GET https://graph.facebook.com/v23.0/{WABA_ID}/message_templates?fields=name,language,status,category,components,parameter_format
  *   (pagination paging.next) ;
  * - envoi : POST https://graph.facebook.com/v23.0/{PHONE_NUMBER_ID}/messages, en-tête Authorization: Bearer <jeton>, corps

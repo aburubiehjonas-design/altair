@@ -1,5 +1,5 @@
 /**
- * Marketing › Réservations Google + WhatsApp (v0.444) : accords pris en réservant, bouton « Réserver » posé sur la fiche
+ * Marketing › Réservations Google + WhatsApp (v0.445) : accords pris en réservant, bouton « Réserver » posé sur la fiche
  * Google (faux Google), réservations à venir, WhatsApp (numéro, connexion, file plafonnée, envoi, déconnexion), droits et
  * isolation. Ni Google ni Meta ne sont JAMAIS appelés : faux serveurs injectés.
  */

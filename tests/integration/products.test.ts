@@ -45,10 +45,12 @@ describe("Fiche produit", () => {
     expect(got.lines[0]!.price!.source).toBe("catalogue");
   });
 
-  it("fige l'unité dès qu'un produit est utilisé, isole les organisations", async () => {
+  it("unité jamais figée (porteur 14/12) même produit utilisé, isole les organisations", async () => {
     await updateProduct(A.ctx, creme, { name: "Crème 35 %", unit: "cl", category: "food" }); // pas encore utilisé
     await updateProduct(A.ctx, creme, { name: "Crème liquide 35 %", unit: "L", category: "food" });
-    await expect(updateProduct(A.ctx, farine, { name: "Farine T55", unit: "g", category: "food" })).rejects.toThrow(/ne peut plus changer/);
+    // Produit déjà utilisé : l'unité change quand même (même nombre), puis revient.
+    expect((await updateProduct(A.ctx, farine, { name: "Farine T55", unit: "g", category: "food" })).unit).toBe("g");
+    expect((await updateProduct(A.ctx, farine, { name: "Farine T55", unit: "kg", category: "food" })).unit).toBe("kg");
     expect((await getProduct(A.ctx, farine))?.used).toBe(true);
     expect(await getProduct(B.ctx, farine)).toBeNull();
     await expect(updateProduct(B.ctx, farine, { name: "Vol", unit: "kg", category: "food" })).rejects.toThrow(/introuvable/);
@@ -122,23 +124,25 @@ describe("Stock en continu", () => {
   });
 });
 
-describe("Unité figée et prix catalogue datés", () => {
-  it("fige l'unité d'un produit seulement commandé, ou doté de seuils de stock ou d'un historique de prix", async () => {
+describe("Unité jamais figée et prix catalogue datés", () => {
+  it("change l'unité d'un produit commandé, doté de seuils ou d'un historique de prix, sans toucher aux nombres", async () => {
     const commande = (await createProduct(A.ctx, { name: "Beurre commandé", unit: "kg", category: "food" })).id;
     const po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).id;
     await saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [{ itemId: commande, amount: "5", unitPriceHt: "8.00" }] });
-    await expect(updateProduct(A.ctx, commande, { name: "Beurre commandé", unit: "g", category: "food" })).rejects.toThrow(/ne peut plus changer/);
+    expect((await updateProduct(A.ctx, commande, { name: "Beurre commandé", unit: "g", category: "food" })).unit).toBe("g");
+    const [line] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, po));
+    expect(line!.quantity).toBe("5.0000"); // même nombre, nouvelle unité
     expect((await getProduct(A.ctx, commande))?.used).toBe(true);
 
     const seuil = (await createProduct(A.ctx, { name: "Sel seuil", unit: "kg", category: "food" })).id;
     await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "", targetStock: "" }]); // seuils vides : pas d'usage
     await updateProduct(A.ctx, seuil, { name: "Sel seuil", unit: "g", category: "food" });
     await saveStockSettings(A.ctx, est, [{ itemId: seuil, minStock: "500", targetStock: "" }]);
-    await expect(updateProduct(A.ctx, seuil, { name: "Sel seuil", unit: "kg", category: "food" })).rejects.toThrow(/ne peut plus changer/);
+    expect((await updateProduct(A.ctx, seuil, { name: "Sel seuil", unit: "kg", category: "food" })).unit).toBe("kg");
 
     const prix = (await createProduct(A.ctx, { name: "Poivre prix", unit: "kg", category: "food", catalogPriceHt: "20" })).id;
     await updateProduct(A.ctx, prix, { name: "Poivre prix", unit: "kg", category: "food", catalogPriceHt: "22" }); // historique en €/kg
-    await expect(updateProduct(A.ctx, prix, { name: "Poivre prix", unit: "g", category: "food", catalogPriceHt: "0,022" })).rejects.toThrow(/ne peut plus changer/);
+    expect((await updateProduct(A.ctx, prix, { name: "Poivre prix", unit: "g", category: "food", catalogPriceHt: "0,022" })).unit).toBe("g");
   });
 
   it("valorise à une date passée au prix catalogue alors en vigueur, d'après l'historique", async () => {

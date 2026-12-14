@@ -3510,7 +3510,7 @@ export const customers = pgTable("customers", {
   /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
   consentEmail: boolean("consent_email").notNull().default(false),
   consentSms: boolean("consent_sms").notNull().default(false),
-  /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.444), coché par le client à la réservation en ligne ou noté par l'équipe. */
+  /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.445), coché par le client à la réservation en ligne ou noté par l'équipe. */
   consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source"),
@@ -4768,7 +4768,7 @@ export const bookingChannels = pgTable("booking_channels", {
   theforkUrl: text("thefork_url"),
   opentableUrl: text("opentable_url"),
   zenchefUrl: text("zenchef_url"),
-  /** Lien « Réserver une table » posé par ALTAIR sur la fiche Google (Place Actions, v0.444) : nom de la ressource Google et date. */
+  /** Lien « Réserver une table » posé par ALTAIR sur la fiche Google (Place Actions, v0.445) : nom de la ressource Google et date. */
   googleLinkName: text("google_link_name"),
   googleLinkAt: timestamp("google_link_at", { withTimezone: true }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
@@ -5639,7 +5639,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   uniqueIndex("supplier_offers_active_uq").on(t.itemId, t.supplierId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("supplier_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
   check("supplier_offers_order_pack_ck", sql`${t.orderPackSize} IS NULL OR ${t.orderPackSize} > 0`),
-  check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')`),
+  check("supplier_offers_unit_ck", sql`${t.contentUnit} IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')`),
   check("supplier_offers_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
 ]);
 
@@ -7413,7 +7413,7 @@ export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
 }, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
 
 /**
- * WhatsApp d'un établissement (v0.444, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et,
+ * WhatsApp d'un établissement (v0.445, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et,
  * en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois automatiques. Le jeton
  * est chiffré (secret-box) ; chaque message promotionnel est facturé au restaurant par Meta : plafond mensuel obligatoire.
  */

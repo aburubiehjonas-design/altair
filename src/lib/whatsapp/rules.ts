@@ -1,5 +1,5 @@
 /**
- * WhatsApp (v0.444, Marketing › WhatsApp) : règles pures, sans base ni réseau.
+ * WhatsApp (v0.445, Marketing › WhatsApp) : règles pures, sans base ni réseau.
  * - Gratuit : liens officiels « click to chat » https://wa.me/<numéro> et https://wa.me/?text=<message> (partage).
  * - Payant (Meta) : messages « modèle » validés par Meta, envoyés par l'API Cloud du restaurant ; plafond mensuel.
  */

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing : Réservations Google (bouton de la fiche, couverts par jour), accords cochés en réservant, Newsletter, WhatsApp sans frais et automatique plafonné (v0.444).
+- [x] Marketing : Réservations Google (bouton de la fiche, couverts par jour), accords cochés en réservant, Newsletter, WhatsApp sans frais et automatique plafonné (v0.445).
 - [ ] Réservations Google : activer « My Business Place Actions API » dans Google Cloud puis poser le bouton (K-502).
 - [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).

@@ -67,14 +67,18 @@ describe("Conditionnement saisi sur l'offre (v0.417)", () => {
     expect(o.orderPackSize).toBe("20.0000");
   });
 
-  it("unité de comptage corrigée sur un produit déjà commandé (bouteille → fût) : offres suivies, kg reste figé", async () => {
+  it("unité corrigée sur un produit déjà commandé (bouteille → fût, puis L et BIB) : offres suivies, jamais figée", async () => {
     const u = await updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "fût", category: "beverage" });
     expect(u.unit).toBe("fût");
     const [o] = await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, eau));
     expect(o!.contentUnit).toBe("fût");
     const p = (await offerPricesFor(A.ctx, sup, [{ id: eau, unit: "fût", supplierRef: null }])).get(eau)!;
     expect([p.price, p.packSize]).toEqual(["0.610000", "20.0000"]);
-    await expect(updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "L", category: "beverage" })).rejects.toThrow(/ne peut plus changer/);
+    expect((await updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "L", category: "beverage" })).unit).toBe("L");
+    expect((await updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "BIB", category: "beverage" })).unit).toBe("BIB");
+    const [o2] = await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, eau));
+    expect(o2!.contentUnit).toBe("BIB"); // nouvelle unité acceptée en base (migration 0230)
+    await updateProduct(A.ctx, eau, { name: "Eau gazeuse 50clx20", unit: "fût", category: "beverage" });
   });
 
   it("ancienne saisie (v0.420, bug porteur) : colis sur la fiche produit, offre à l'unité nommée « x20 » ou sans nombre", async () => {
