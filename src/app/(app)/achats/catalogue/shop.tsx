@@ -481,8 +481,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   ) : (
                     <li key={it.itemId} className="py-3.5 [contain-intrinsic-size:auto_132px] [content-visibility:auto] sm:py-5" data-catalog-item={it.name}>
                       <div className="flex gap-3 sm:gap-4">
-                        <span className="sm:hidden"><ProductThumb src={it.image} fallback={productIllustration(it.name, it.family)} /></span>
-                        <span className="hidden sm:block"><ProductThumb src={it.image} size="xl" fallback={productIllustration(it.name, it.family)} /></span>
+                        {/* Une seule vignette (64 px sur téléphone, 96 px sur tablette) : une seule image chargée par produit. */}
+                        <ProductThumb src={it.image} size="row" fallback={productIllustration(it.name, it.family)} />
                         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
