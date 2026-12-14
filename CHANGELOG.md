@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
+
+### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
+- `updateProduct` : l'unité d'un produit déjà utilisé change toujours (plus d'erreur « ne peut plus changer ») ; les nombres enregistrés (stock, commandes, prix, seuils) restent les mêmes et les offres fournisseurs suivent la nouvelle unité.
+- Fiche produit : liste complète des unités, avertissement `unitChangeWarning` quand une mesure change (« 2 kg deviennent 2 g ») ; plus de « Figée : produit déjà utilisé ».
+- `PURCHASE_UNITS` et `COUNT_UNITS` : + `caisse`, `pack`, `BIB` (BIB dosable en L/cl comme un fût) ; import d'inventaire reconnaît caisse(s), pack(s), BIB.
+- Migration `0230_unite_stock_bib_caisse_pack` : contrainte `supplier_offers_unit_ck` élargie.
+- Tests : `tests/unit/count-units.test.ts`, `tests/integration/products.test.ts`, `tests/integration/offer-pack-size.test.ts` (changement d'unité accepté, nombres inchangés, offre en BIB).
 ## [0.443.0] — 14/12/2026 — Site public : icônes des applications, slogan en haut de l'inscription
 
 - Modifié (Jonas, 14/12/2026 : « Met le texte en haut ! ») : panneau marine des pages d'inscription et de connexion (`src/app/inscription/shell.tsx`), slogan et 3 points juste sous le logo au lieu du bas, panneau fixe à la hauteur de l'écran pendant le défilement du formulaire.

@@ -50,7 +50,8 @@ export function stockUnitOf(raw: string | null): string | null {
   const u = normalizeLabel(raw).replace(/ /g, "");
   const map: Record<string, string> = { kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", g: "g", gr: "g", gramme: "g", grammes: "g", l: "L", lt: "L", litre: "L", litres: "L", cl: "cl",
     piece: "pièce", pieces: "pièce", pce: "pièce", pces: "pièce", pc: "pièce", u: "pièce", unite: "pièce", unites: "pièce", botte: "botte", bottes: "botte",
-    bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", fut: "fût", futs: "fût", colis: "colis", carton: "carton", cartons: "carton", lot: "lot", lots: "lot" };
+    bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", fut: "fût", futs: "fût", colis: "colis", carton: "carton", cartons: "carton", lot: "lot", lots: "lot",
+    caisse: "caisse", caisses: "caisse", pack: "pack", packs: "pack", bib: "BIB", bibs: "BIB" };
   const v = map[u] ?? null;
   return v && (PURCHASE_UNITS_FOR_IMPORT as readonly string[]).includes(v) ? v : null;
 }

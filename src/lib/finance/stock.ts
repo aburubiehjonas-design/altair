@@ -40,7 +40,7 @@ export function convertQuantity(quantity: DecimalInput, from: string, to: string
  */
 export interface ItemContent { quantity: string; unit: string; detected?: boolean }
 
-const PER_PIECE_UNITS = new Set(["pièce", "bouteille", "fût", "botte"]);
+const PER_PIECE_UNITS = new Set(["pièce", "bouteille", "fût", "BIB", "botte"]);
 const NAME_UNIT: Record<string, string> = { kg: "kg", g: "g", l: "L", cl: "cl", ml: "ml", litre: "L", litres: "L" };
 
 /**
