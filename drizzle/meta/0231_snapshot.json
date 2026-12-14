@@ -1,5 +1,5 @@
 {
-  "id": "f49d7373-6e41-4b3e-94b7-9cece963b14f",
+  "id": "32f83cc1-9ba2-4ee4-96e3-1bdcde4d5a52",
   "prevId": "2d819fc0-5750-4bbe-84c6-7b02b1b9ebb0",
   "version": "7",
   "dialect": "postgresql",
@@ -3349,18 +3349,6 @@
         "zenchef_url": {
           "name": "zenchef_url",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "google_link_name": {
-          "name": "google_link_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "google_link_at": {
-          "name": "google_link_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -8696,13 +8684,6 @@
           "notNull": true,
           "default": false
         },
-        "consent_whatsapp": {
-          "name": "consent_whatsapp",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "consent_at": {
           "name": "consent_at",
           "type": "timestamp with time zone",
@@ -13456,6 +13437,18 @@
         "menu_google": {
           "name": "menu_google",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weather_place": {
+          "name": "weather_place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weather_address": {
+          "name": "weather_address",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -53505,382 +53498,178 @@
       },
       "isRLSEnabled": false
     },
-    "public.whatsapp_sends": {
-      "name": "whatsapp_sends",
+    "public.weather_days": {
+      "name": "weather_days",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
+        "place": {
+          "name": "place",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
+        "day": {
+          "name": "day",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "batch_id": {
-          "name": "batch_id",
-          "type": "uuid",
+        "kind": {
+          "name": "kind",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
+        "t_min": {
+          "name": "t_min",
+          "type": "numeric(5, 1)",
           "primaryKey": false,
           "notNull": false
         },
-        "phone": {
-          "name": "phone",
-          "type": "text",
+        "t_max": {
+          "name": "t_max",
+          "type": "numeric(5, 1)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "template": {
-          "name": "template",
-          "type": "text",
+        "rain_mm": {
+          "name": "rain_mm",
+          "type": "numeric(6, 1)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "language": {
-          "name": "language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "params": {
-          "name": "params",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en_attente'"
-        },
-        "message_id": {
-          "name": "message_id",
+        "symbol": {
+          "name": "symbol",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
+        "fetched_at": {
+          "name": "fetched_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "whatsapp_sends_est_idx": {
-          "name": "whatsapp_sends_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "whatsapp_sends_pending_idx": {
-          "name": "whatsapp_sends_pending_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "whatsapp_sends_org_idx": {
-          "name": "whatsapp_sends_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "whatsapp_sends_customer_idx": {
-          "name": "whatsapp_sends_customer_idx",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "whatsapp_sends_organization_id_organizations_id_fk": {
-          "name": "whatsapp_sends_organization_id_organizations_id_fk",
-          "tableFrom": "whatsapp_sends",
-          "tableTo": "organizations",
+        "weather_days_place_weather_places_place_fk": {
+          "name": "weather_days_place_weather_places_place_fk",
+          "tableFrom": "weather_days",
+          "tableTo": "weather_places",
           "columnsFrom": [
-            "organization_id"
+            "place"
           ],
           "columnsTo": [
-            "id"
+            "place"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "whatsapp_sends_establishment_id_establishments_id_fk": {
-          "name": "whatsapp_sends_establishment_id_establishments_id_fk",
-          "tableFrom": "whatsapp_sends",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "whatsapp_sends_customer_id_customers_id_fk": {
-          "name": "whatsapp_sends_customer_id_customers_id_fk",
-          "tableFrom": "whatsapp_sends",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "whatsapp_sends_created_by_users_id_fk": {
-          "name": "whatsapp_sends_created_by_users_id_fk",
-          "tableFrom": "whatsapp_sends",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "weather_days_place_day_pk": {
+          "name": "weather_days_place_day_pk",
+          "columns": [
+            "place",
+            "day"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "whatsapp_sends_status_ck": {
-          "name": "whatsapp_sends_status_ck",
-          "value": "\"whatsapp_sends\".\"status\" IN ('en_attente', 'envoye', 'echec', 'annule')"
+        "weather_days_kind_ck": {
+          "name": "weather_days_kind_ck",
+          "value": "\"weather_days\".\"kind\" IN ('prevision', 'observe')"
         }
       },
       "isRLSEnabled": false
     },
-    "public.whatsapp_settings": {
-      "name": "whatsapp_settings",
+    "public.weather_places": {
+      "name": "weather_places",
       "schema": "",
       "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
+        "place": {
+          "name": "place",
+          "type": "text",
           "primaryKey": true,
           "notNull": true
         },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
+        "lat": {
+          "name": "lat",
+          "type": "numeric(8, 4)",
           "primaryKey": false,
           "notNull": true
         },
-        "contact_phone": {
-          "name": "contact_phone",
+        "lng": {
+          "name": "lng",
+          "type": "numeric(8, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "department": {
+          "name": "department",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "waba_id": {
-          "name": "waba_id",
+        "station": {
+          "name": "station",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "phone_number_id": {
-          "name": "phone_number_id",
+        "station_name": {
+          "name": "station_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "token_enc": {
-          "name": "token_enc",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "connected_at": {
-          "name": "connected_at",
+        "forecast_fetched_at": {
+          "name": "forecast_fetched_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "monthly_cap": {
-          "name": "monthly_cap",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 500
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
+        "forecast_expires_at": {
+          "name": "forecast_expires_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
+        "forecast_last_modified": {
+          "name": "forecast_last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_fetched_at": {
+          "name": "observed_fetched_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "whatsapp_settings_org_idx": {
-          "name": "whatsapp_settings_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "whatsapp_settings_establishment_id_establishments_id_fk": {
-          "name": "whatsapp_settings_establishment_id_establishments_id_fk",
-          "tableFrom": "whatsapp_settings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "notNull": false
         },
-        "whatsapp_settings_organization_id_organizations_id_fk": {
-          "name": "whatsapp_settings_organization_id_organizations_id_fk",
-          "tableFrom": "whatsapp_settings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+        "last_attempt_at": {
+          "name": "last_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
-        "whatsapp_settings_updated_by_users_id_fk": {
-          "name": "whatsapp_settings_updated_by_users_id_fk",
-          "tableFrom": "whatsapp_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "whatsapp_settings_cap_ck": {
-          "name": "whatsapp_settings_cap_ck",
-          "value": "\"whatsapp_settings\".\"monthly_cap\" BETWEEN 1 AND 10000"
-        },
-        "whatsapp_settings_phone_ck": {
-          "name": "whatsapp_settings_phone_ck",
-          "value": "\"whatsapp_settings\".\"contact_phone\" IS NULL OR \"whatsapp_settings\".\"contact_phone\" ~ '^[1-9][0-9]{7,14}$'"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

@@ -1,10 +1,10 @@
-import { Boxes, CalendarRange, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarRange, LineChart, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
 import { PACKS, type PackCode } from "@/lib/modules/packs";
 import { Alert, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 
-const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone };
+const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
 
 export type ChooserSummary = { companyName: string; establishmentName: string | null; address: string | null; filled: string[] };
 

@@ -51,6 +51,11 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
     read: ["marketing.view", "reservations.view", "customers.view"],
     edit: ["marketing.view", "marketing.manage", "reservations.view", "reservations.manage", "reservations.settings", "customers.view", "customers.manage"],
   },
+  {
+    code: "finance", label: "Finance", hint: "Pennylane, trésorerie, bénéfice", tone: "info",
+    read: ["finance.view", "bank.view", "sales.view"],
+    edit: ["finance.view", "bank.view", "bank.manage", "sales.view", "budget.manage"],
+  },
 ];
 
 export type ModuleRoles = Partial<Record<PackCode, ModuleRoleLevel>>;

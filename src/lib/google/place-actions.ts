@@ -1,5 +1,5 @@
 /**
- * Bouton « Réserver une table » de la fiche Google (v0.445, demande du porteur du 14/12/2026) : ALTAIR pose sur la fiche le lien
+ * Bouton « Réserver une table » de la fiche Google (v0.447, demande du porteur du 14/12/2026) : ALTAIR pose sur la fiche le lien
  * de sa page de réservation, sans passer par le programme « Réserver avec Google » (réservé aux plateformes agréées).
  *
  * Google Business Profile, Place Actions API v1, documentation officielle relue le 14/12/2026 :

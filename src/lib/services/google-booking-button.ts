@@ -1,5 +1,5 @@
 /**
- * Marketing › Réservations Google (v0.445) : bouton « Réserver une table » de la fiche Google posé par ALTAIR.
+ * Marketing › Réservations Google (v0.447) : bouton « Réserver une table » de la fiche Google posé par ALTAIR.
  * Le lien posé est celui du bouton Google d'ALTAIR (/reserver/<jeton>/bouton/google) : chaque clic est compté, mène à la
  * page de réservation ALTAIR (ou au canal choisi) et la réservation arrive avec l'origine « google ».
  * Droits : lecture `marketing.view` + `reservations.view`, pose `marketing.manage` + `reservations.settings` ; établissement

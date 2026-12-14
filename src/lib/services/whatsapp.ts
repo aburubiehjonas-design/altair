@@ -1,5 +1,5 @@
 /**
- * Marketing › WhatsApp (v0.445, demande du porteur du 14/12/2026 : annoncer une soirée jazz, faire réserver le menu de la
+ * Marketing › WhatsApp (v0.447, demande du porteur du 14/12/2026 : annoncer une soirée jazz, faire réserver le menu de la
  * Saint-Valentin…).
  * - Gratuit : numéro du restaurant pour le bouton « Écrire sur WhatsApp » et annonce prête à partager (lien wa.me).
  * - Payant chez Meta, en option : envoi automatique d'un modèle validé par Meta aux seuls clients d'accord WhatsApp, par le compte

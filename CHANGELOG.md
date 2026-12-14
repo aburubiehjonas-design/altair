@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.445.0] — 14/12/2026 — Marketing : réservations Google, newsletter et WhatsApp
+## [0.447.0] — 14/12/2026 — Marketing : réservations Google, newsletter et WhatsApp
 
 ### Ajouté (Jonas, 14/12/2026 : « met Google, bouton « Réserver » de la fiche, Onglet Newsletter, Envoi des e-mails, WhatsApp : annonces sans frais, WhatsApp : envois automatiques depuis ALTAIR je vais pas depasser 500 par mois »)
 - Marketing › Réservations Google (`/reservations-google`) : page de réservation en ligne ouverte en un clic (services Midi et Soir créés si besoin, horaires modifiables), bouton « Poser le bouton sur Google » qui crée ou remet le lien préféré « Réserver une table » de la fiche (API Place Actions v1, `src/lib/google/place-actions.ts`, service `google-booking-button.ts`), liens des autres plateformes affichés, couverts réservés par jour sur 14 jours avec Confirmer/Refuser, nombre de clients d'accord.
@@ -8,9 +8,28 @@
 - Marketing › Newsletter : les envois d'e-mails (module « marketing », masqué depuis le 05/12) reviennent sous ce nom, aux clients d'accord pour l'e-mail ; environ 500 e-mails par jour avec un Gmail personnel.
 - Marketing › WhatsApp (`/whatsapp`) : annonce sans frais (texte préparé, repris d'un événement du calendrier marketing, ouvert dans l'application WhatsApp par lien wa.me) ; envoi automatique optionnel par l'API WhatsApp Cloud avec le compte Meta du restaurant (modèle validé par Meta, prénom de chaque client, plafond mensuel réglable, 500 par défaut), file envoyée par le planificateur (`deliverWhatsappPending`), déconnexion qui annule la file. Jeton chiffré.
 - Calendrier marketing : bouton « WhatsApp » sur les événements à venir.
-- Migration `0231_reservations_google_whatsapp` (customers.consent_whatsapp, booking_channels.google_link_name/at, tables whatsapp_settings et whatsapp_sends avec RLS). ADR-286. Limites : K-502 à K-504.
+- Migration `0232_reservations_google_whatsapp` (customers.consent_whatsapp, booking_channels.google_link_name/at, tables whatsapp_settings et whatsapp_sends avec RLS). ADR-286. Limites : K-504 à K-506.
 - Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/unit/google-place-actions.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
 
+## [0.446.0] — 14/12/2026 — Planning : la météo de chaque jour
+
+### Ajouté (Jonas, 14/12/2026 : « dans module RH & Planning, Planning avoir la météo de chaque jour réel », maquette validée par carte)
+- Vue Semaine : pictogramme, maxi (gras) et mini (gris) sous chaque jour, pluie en mm à partir de 1 mm ; vue Jour (ordinateur et téléphone) : même ligne à droite du titre. Prévision légèrement atténuée ; source au survol. Jour inconnu : rien (jamais de valeur inventée). `src/components/planning/day-weather.tsx`.
+- Planificateur, étape « météo du planning » (`src/lib/services/weather.ts`, `runWeatherSync`), sans clé ni compte : position de chaque établissement depuis son adresse (Géoplateforme IGN, une fois par adresse, relancée si l'adresse change) ; prévisions MET Norway Locationforecast 2.0 (CC BY 4.0, usage commercial permis, User-Agent identifié, Expires et If-Modified-Since respectés, 4 décimales) ; chaque jour à partir de 8 h, observation de la station Météo-France la plus proche (40 km au plus) qui remplace la prévision des jours passés en gardant son pictogramme. Lecture pure : `src/lib/weather/parse.ts`.
+- Tables `weather_places` et `weather_days` (données publiques, sans organization_id), colonnes `establishments.weather_place` / `weather_address`, migration 0231_meteo_planning.
+- Constat : l'ancienne lecture météo (v0.143, Finance › Bénéfice) est suspendue en production depuis que Finance est masqué (étape du planificateur liée au module « benefice ») et n'a jamais été confirmée ; Paris seulement. La météo du planning est indépendante.
+- Open-Meteo écarté : offre gratuite réservée au non commercial (une application gratuite éditée par une société n'y entre pas, conditions lues le 14/12/2026).
+- Tests : `tests/unit/weather-parse.test.ts`, `tests/integration/weather.test.ts`. Limites : K-503.
+
+## [0.445.0] — 14/12/2026 — Finance avec Pennylane, lot 0 : brancher le vrai Pennylane
+
+### Ajouté (Jonas, carte du 14/12/2026 : « Tous les lots 0 à 6 » ; Finance réactivée avec Pennylane comme seule source)
+- Module **Finance** à cocher dans Mes modules (5e pack, `src/lib/modules/packs.ts`) : Pennylane, Trésorerie, Bénéfice, Ventes, Résultat. Le Pilotage (centre de commande, rapports, groupe) reste masqué. Entrée `/finance` : Pennylane tant qu'il n'est pas branché, sinon le bénéfice. Rôle par module « Finance » à l'invitation (lecture : finances, banque, ventes).
+- Menu Finance réduit à 5 entrées (Bénéfice, Résultat, Trésorerie, Ventes, Pennylane) ; Budget, Charges et Clôtures restent dans les onglets de la Finance.
+- **Ce que Pennylane envoie** (`/banque/pennylane`) : vérification complète du jeton, lancée seule après la connexion puis au bouton « Vérifier » ; 14 données demandées une fois (une pièce), pastille verte, orange, rouge ou grise, et le droit à cocher quand Pennylane refuse (`src/lib/pennylane/diagnostic.ts`, `src/lib/services/pennylane-diagnostic.ts`). Seuls l'état et les noms des champs reçus sont gardés, jamais les valeurs. GET uniquement.
+- Liste des droits à cocher à la création du jeton affichée sur la page (lecture seule).
+- Retours de Jonas sur les captures (14/12) : Mes modules sur une ligne de 5 cartes compactes (bouton « Ouvrir »), note « Finance et pilotage masqués » retirée. Bénéfice : en-tête court ; cartes avec deux lignes année N-1 et N-2 et évolution en couleur ; « Comparer avec » déplacé dans le filtre des dates (les pastilles disparaissent) ; « En clair » devient « En bref », 4 phrases courtes (`explainProfit`). Toutes les cartes chiffrées (`FigureCard`) : statut, fiabilité et avertissements rangés dans « D'où vient ce chiffre ? ».
+- Tests : `tests/unit/pennylane-diagnostic.test.ts`, `tests/integration/pennylane-diagnostic.test.ts`, packs et rôles par module mis à jour. Limites : K-502.
 ## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
 
 ### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
