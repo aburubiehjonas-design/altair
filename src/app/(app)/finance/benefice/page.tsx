@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
-  Money, PROFIT_COMPARE_MODES, explainProfit, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
+  Money, PROFIT_COMPARE_MODES, comparisonPeriod, explainProfit, PROFIT_DISCLAIMER, PROFIT_GRANULARITIES, fmtRate, formatEUR, isProfitCompareMode, isProfitGranularity, profitDelta,
   type Figure, type ProfitLine,
 } from "@/lib/finance";
 import { contextSummary, weatherLabel } from "@/lib/context/parsers";
@@ -87,38 +87,44 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
     catch (e) { if (e instanceof ProfitError) error = e.message; else throw e; }
   }
 
+  // Cartes (demande du porteur 14/12) : deux lignes par carte, l'an dernier et l'année d'avant, avec l'évolution en couleur.
+  const yearMode = compare === "same_weekday" ? "same_weekday" : "same_date";
+  const sideCall = async (p: { from: string; to: string }) => {
+    try { return await getProfitBreakdown(s.ctx, scope.establishmentIds, p, { granularity: "month", compare: yearMode }); }
+    catch (e) { if (e instanceof ProfitError) return null; throw e; }
+  };
+  const y1 = data ? (compare === yearMode ? data : await sideCall(data.period)) : null;
+  const p1 = data ? comparisonPeriod(data.period, yearMode) : null;
+  const y2 = p1 ? await sideCall(p1) : null;
+  const yearOf = (p: { from: string; to: string } | null | undefined) => (!p ? undefined : p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`);
+  const n1 = y1?.total.compare?.line, n2 = y2?.total.compare?.line;
+  const n1Label = yearOf(y1?.comparePeriod), n2Label = yearOf(y2?.comparePeriod);
+
   const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
   const context = data ? await readContext(s.ctx, [data.period, ...(data.comparePeriod ? [data.comparePeriod] : []), ...data.rows.flatMap((r) => (r.compare ? [r.compare.period] : []))]) : null;
   const explained = data ? explainProfit({
     total: data.total.line,
-    compare: data.total.compare && data.comparePeriod ? { line: data.total.compare.line, label: `la période comparée (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` } : null,
+    compare: data.total.compare && data.comparePeriod ? { line: data.total.compare.line, label: PROFIT_COMPARE_MODES.find((m) => m.code === compare)!.label.toLowerCase() } : null,
     rows: data.hourly ? [] : data.rows,
     dishes,
   }) : [];
   const q = (over: Record<string, string>) => `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
-  const prevLabel = data?.comparePeriod ? `${cmpLabel.label} (${frDate(data.comparePeriod.from)}${data.comparePeriod.to !== data.comparePeriod.from ? ` → ${frDate(data.comparePeriod.to)}` : ""})` : undefined;
   const t = data?.total;
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Finance" title="Bénéfice avant et après impôt"
-        description="Combien le restaurant gagne, à l'heure, au jour, à la semaine et au mois, calculé tout seul à partir des ventes de la caisse, des achats et inventaires, du planning, des pointages et contrats, et des charges. Estimation de gestion : la comptabilité officielle reste Pennylane."
-        actions={<ScopeFilter action="/finance/benefice" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
+      <PageHeader eyebrow="Finance" title="Bénéfice avant et après impôt"
+        description="Estimation de gestion. La comptabilité officielle reste Pennylane."
+        actions={<ScopeFilter action="/finance/benefice" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to}
+          hidden={{ maille: granularity, ...(hourDate ? { jour: hourDate } : {}) }} compare={{ name: "cmp", value: compare, options: PROFIT_COMPARE_MODES }} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
-      <nav className="mb-4 flex flex-wrap items-center gap-4" aria-label="Maille et comparaison">
+      <nav className="mb-4 flex flex-wrap items-center gap-4" aria-label="Maille">
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Maille">
           {PROFIT_GRANULARITIES.map((g) => (
             <Link key={g.code} href={q({ maille: g.code })} role="tab" aria-selected={g.code === granularity}
               className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{g.label}</Link>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1" aria-label="Comparer avec">
-          <span className="text-xs text-muted">Comparer avec :</span>
-          {PROFIT_COMPARE_MODES.map((m) => (
-            <Link key={m.code} href={q({ cmp: m.code })} title={m.hint} aria-current={m.code === compare ? "true" : undefined}
-              className={`rounded-full border px-2.5 py-1 text-xs ${m.code === compare ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}>{m.label}</Link>
           ))}
         </div>
         {granularity === "hour" && (
@@ -135,17 +141,17 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
       {data && t && (
         <>
           <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="profit-cards">
-            <FigureCard figure={t.line.revenueHt} previous={t.compare?.line.revenueHt} previousLabel={prevLabel} />
-            <FigureCard figure={t.line.profitBeforeTax} previous={t.compare?.line.profitBeforeTax} previousLabel={prevLabel} />
-            <FigureCard figure={t.line.tax} previous={t.compare?.line.tax} previousLabel={prevLabel} lowerIsBetter />
-            <FigureCard figure={t.line.profitAfterTax} previous={t.compare?.line.profitAfterTax} previousLabel={prevLabel} emphasis />
+            <FigureCard figure={t.line.revenueHt} previous={n1?.revenueHt} previousLabel={n1Label} previous2={n2?.revenueHt} previous2Label={n2Label} />
+            <FigureCard figure={t.line.profitBeforeTax} previous={n1?.profitBeforeTax} previousLabel={n1Label} previous2={n2?.profitBeforeTax} previous2Label={n2Label} />
+            <FigureCard figure={t.line.tax} previous={n1?.tax} previousLabel={n1Label} previous2={n2?.tax} previous2Label={n2Label} lowerIsBetter />
+            <FigureCard figure={t.line.profitAfterTax} previous={n1?.profitAfterTax} previousLabel={n1Label} previous2={n2?.profitAfterTax} previous2Label={n2Label} emphasis />
           </div>
 
           {explained.length > 0 && (
             <Card className="mt-6" data-section="profit-explained">
-              <CardTitle hint="Phrases calculées par ALTAIR à partir des chiffres ci-dessus, sans intelligence artificielle payante. Repères usuels de la restauration, pas des normes.">En clair</CardTitle>
+              <CardTitle>En bref</CardTitle>
               <ul className="space-y-1.5 text-sm">
-                {explained.map((x) => (
+                {explained.slice(0, 4).map((x) => (
                   <li key={x.text} data-tone={x.tone} className="flex gap-2">
                     <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${x.tone === "good" ? "bg-success" : x.tone === "bad" ? "bg-danger" : x.tone === "warning" ? "bg-warning" : "bg-muted"}`} />
                     <span>{x.text}</span>

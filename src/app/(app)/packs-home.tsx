@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, CalendarRange, Check, ChevronRight, Euro, Lock, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarRange, Check, ChevronRight, LineChart, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
@@ -9,7 +9,7 @@ import type { HomeTodo } from "@/lib/services/home-todo";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 
-const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone };
+const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
 /** Couleur du module (jetons --mod-* de globals.css), transmise aux enfants par variables CSS. */
 const toneStyle = (c: PackCode | TodoModule) => ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
 
@@ -19,7 +19,7 @@ const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
   semaine: { text: "text-warning", dot: "bg-[#D9930D]" },
   temps: { text: "text-accent", dot: "bg-[#6b8fc4]" },
 };
-const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: Euro };
+const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 
 /**
@@ -133,10 +133,10 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
       </div>
       {canManage && manageOpen && (
         <Card className="mt-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
-          <CardTitle hint="Réservé à la direction. Cochez les modules à afficher sur ce compte.">Modules de votre compte</CardTitle>
+          <CardTitle hint="Cochez les modules à afficher.">Modules de votre compte</CardTitle>
           <ActionForm action={saveModulePacksAction} submit="Enregistrer les modules" buttonClass={buttonClass("primary", "md")}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full">
-            <div className="grid w-full basis-full gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid w-full basis-full gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {PACK_CODES.map((c) => {
                 const p = PACKS.find((x) => x.code === c)!;
                 const I = PACK_ICON[c];
@@ -157,12 +157,8 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
                 );
               })}
             </div>
-            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">Retirer un module le masque seulement : ses données sont gardées et reviennent si vous le cochez à nouveau.</p>
+            <p className="min-w-0 flex-1 basis-64 text-xs leading-relaxed text-muted">Un module retiré garde ses données.</p>
           </ActionForm>
-          <p className="mt-3 flex items-start gap-2 border-t border-border pt-4 text-xs leading-relaxed text-muted">
-            <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span><span className="font-semibold text-fg/80">Finance et pilotage</span> : résultat, bénéfice, trésorerie et tableaux de pilotage sont masqués pour l&apos;instant.</span>
-          </p>
         </Card>
       )}
     </>

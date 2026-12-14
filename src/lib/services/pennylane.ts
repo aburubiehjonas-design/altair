@@ -13,6 +13,7 @@ import { Money, type Figure } from "@/lib/finance";
 import { PENNYLANE_KINDS, PennylaneError, mapLines, mapRecord, parseMe, pennylaneGet, pennylaneList, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
+import { parseDiagnostic } from "@/lib/pennylane/diagnostic";
 import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "./pennylane-prices";
 import { autoLinkInvoices } from "./maintenance-repairs";
@@ -24,7 +25,7 @@ export const PENNYLANE_PROVIDER = "pennylane";
 
 export interface KindSync { count: number; error: string | null; truncated: boolean }
 export interface LineSync { read: number; pending: number; error: string | null }
-export interface PennylaneConfig { companyId: string | null; companyName: string | null; tokenHint: string | null; lastSync?: Partial<Record<PennylaneKind, KindSync>>; lastLineSync?: LineSync; lastCategorySync?: LineSync }
+export interface PennylaneConfig { companyId: string | null; companyName: string | null; tokenHint: string | null; lastDiagnostic?: unknown; lastSync?: Partial<Record<PennylaneKind, KindSync>>; lastLineSync?: LineSync; lastCategorySync?: LineSync }
 
 /** Factures fournisseurs dont les catégories sont lues (jours) : 13 mois, pour la comparaison avec l'an dernier. */
 export const CATEGORY_SYNC_DAYS = 400;
@@ -85,7 +86,8 @@ async function syncInvoiceCategories(organizationId: string, establishmentId: st
   return { read, pending: todo.length - read, error: null };
 }
 
-async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {
+/** Connexion Pennylane d'un établissement (établissement contrôlé, filtrée par organisation). */
+export async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
   const [c] = await dbx.select().from(schema.integrationConnections).where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId),
     eq(schema.integrationConnections.provider, PENNYLANE_PROVIDER), eq(schema.integrationConnections.establishmentId, establishmentId)));
@@ -98,7 +100,7 @@ export async function getPennylaneSettings(ctx: AccessContext, establishmentId: 
   const c = await connection(ctx, establishmentId, dbx);
   const cfg = (c?.publicConfig ?? {}) as Partial<PennylaneConfig>;
   return { status: c?.status ?? "not_configured", hasToken: !!c?.secretEnc, companyName: cfg.companyName ?? null, tokenHint: cfg.tokenHint ?? null,
-    lastSyncAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null, lastSync: cfg.lastSync ?? {} };
+    lastSyncAt: c?.lastSyncAt ?? null, lastError: c?.lastError ?? null, lastSync: cfg.lastSync ?? {}, diagnostic: parseDiagnostic(cfg.lastDiagnostic) };
 }
 
 /** Enregistre le jeton (chiffré), puis vérifie l'accès avec GET /me et lance une première lecture. */

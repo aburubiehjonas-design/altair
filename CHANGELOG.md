@@ -9,6 +9,15 @@
 - Factures à payer : branchées quand le lot Finance « À payer » sera en ligne.
 - Test : `tests/unit/home-todo.test.ts`.
 
+## [0.445.0] — 14/12/2026 — Finance avec Pennylane, lot 0 : brancher le vrai Pennylane
+
+### Ajouté (Jonas, carte du 14/12/2026 : « Tous les lots 0 à 6 » ; Finance réactivée avec Pennylane comme seule source)
+- Module **Finance** à cocher dans Mes modules (5e pack, `src/lib/modules/packs.ts`) : Pennylane, Trésorerie, Bénéfice, Ventes, Résultat. Le Pilotage (centre de commande, rapports, groupe) reste masqué. Entrée `/finance` : Pennylane tant qu'il n'est pas branché, sinon le bénéfice. Rôle par module « Finance » à l'invitation (lecture : finances, banque, ventes).
+- Menu Finance réduit à 5 entrées (Bénéfice, Résultat, Trésorerie, Ventes, Pennylane) ; Budget, Charges et Clôtures restent dans les onglets de la Finance.
+- **Ce que Pennylane envoie** (`/banque/pennylane`) : vérification complète du jeton, lancée seule après la connexion puis au bouton « Vérifier » ; 14 données demandées une fois (une pièce), pastille verte, orange, rouge ou grise, et le droit à cocher quand Pennylane refuse (`src/lib/pennylane/diagnostic.ts`, `src/lib/services/pennylane-diagnostic.ts`). Seuls l'état et les noms des champs reçus sont gardés, jamais les valeurs. GET uniquement.
+- Liste des droits à cocher à la création du jeton affichée sur la page (lecture seule).
+- Retours de Jonas sur les captures (14/12) : Mes modules sur une ligne de 5 cartes compactes (bouton « Ouvrir »), note « Finance et pilotage masqués » retirée. Bénéfice : en-tête court ; cartes avec deux lignes année N-1 et N-2 et évolution en couleur ; « Comparer avec » déplacé dans le filtre des dates (les pastilles disparaissent) ; « En clair » devient « En bref », 4 phrases courtes (`explainProfit`). Toutes les cartes chiffrées (`FigureCard`) : statut, fiabilité et avertissements rangés dans « D'où vient ce chiffre ? ».
+- Tests : `tests/unit/pennylane-diagnostic.test.ts`, `tests/integration/pennylane-diagnostic.test.ts`, packs et rôles par module mis à jour. Limites : K-502.
 ## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
 
 ### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
