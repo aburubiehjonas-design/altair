@@ -12,6 +12,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { cleaningDue } from "@/lib/haccp/rules";
 import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
+import { openFromSettings } from "@/lib/haccp/opening";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
@@ -96,10 +97,21 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
 /* ──────────────── Détection automatique (planificateur) ──────────────── */
 
 /**
+ * Ouvert ou fermé d'après les réglages HACCP (H-06, audit v0.429), sans lire le planning : true / false, ou null si rien
+ * n'est réglé (le planning décide). Jours : 0 = lundi … 6 = dimanche, comme le planning ALTAIR.
+ */
+export { openFromSettings };
+
+/**
  * Jours « ouverts » d'après le planning : si l'établissement a au moins un créneau dans les 14 jours autour du jour,
  * le jour est ouvert seulement s'il porte un créneau. Sans aucun planning, tous les jours sont réputés ouverts.
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
+  // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les jours de fermeture habituels ; sinon le planning.
+  const HS = schema.haccpDaySettings;
+  const [st] = await dbx.select({ closed: HS.closedWeekdays, openOn: HS.openOn }).from(HS).where(eq(HS.establishmentId, establishmentId));
+  const rule = openFromSettings(st ?? null, day);
+  if (rule !== null) return rule;
   const sh = schema.shifts;
   const [r] = await dbx.select({
     around: sql<number>`count(*) filter (where ${sh.date} between (${day}::date - 7) and (${day}::date + 7))::int`,

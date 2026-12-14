@@ -15,7 +15,7 @@ import {
 } from "@/lib/services/haccp-routines";
 import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
-import { saveHaccpDaySettings } from "@/lib/services/haccp-now";
+import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 
 function toError(e: unknown): FormState {
@@ -334,5 +334,22 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     const alert = str(f, "alertAfterMinutes");
     await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert) });
     return "Enregistré.";
+  });
+}
+
+/** Jours de fermeture habituels (H-06) : « planning » rend la décision au planning. */
+export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const planning = str(f, "mode") !== "fixe";
+    await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
+    return "Enregistré.";
+  });
+}
+
+/** « On est ouvert » (H-06) : la journée compte comme ouverte, les tâches du jour reviennent. */
+export async function markOpenTodayAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    await markOpenToday(ctx, str(f, "establishmentId"));
+    return "Journée ouverte.";
   });
 }

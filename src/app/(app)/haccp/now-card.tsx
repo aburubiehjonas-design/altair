@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp-now";
-import { recordCleaningAction } from "./actions";
+import { markOpenTodayAction, recordCleaningAction } from "./actions";
 
 /**
  * « À faire maintenant » (v0.383, lot A) : en haut de la tablette et de l'accueil HACCP, la seule tâche à faire
@@ -24,8 +24,11 @@ const BIG = "inline-flex h-14 w-full items-center justify-center gap-2 rounded-2
 export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; establishmentId: string; canRecord: boolean }) {
   if (!now.open) {
     return (
-      <section aria-label="À faire maintenant" data-now-card="ferme" className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted shadow-xs">
-        Fermé aujourd&apos;hui.
+      <section aria-label="À faire maintenant" data-now-card="ferme" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
+        <p className="font-semibold">Fermé aujourd&apos;hui</p>
+        {/* H-06 : le planning ou les jours de fermeture disent fermé, mais on travaille : un geste rouvre la journée. */}
+        {canRecord && <ActionForm action={markOpenTodayAction} submit="On est ouvert" pending="…" hidden={{ establishmentId }}
+          buttonClass="inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong touch-manipulation" />}
       </section>
     );
   }

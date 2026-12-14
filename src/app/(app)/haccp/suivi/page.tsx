@@ -3,9 +3,12 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp-daily";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { haccpDashboard } from "@/lib/services/haccp";
+import { routineStats } from "@/lib/services/haccp-routines";
+import { traceStats } from "@/lib/services/haccp-trace";
+import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { EstablishmentPicker } from "../ui";
+import { EstablishmentPicker, FreshBadge, fmtDateTime } from "../ui";
 
 export const metadata: Metadata = { title: "Suivi HACCP par jour" };
 
@@ -25,13 +28,20 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const fin = typeof sp.fin === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fin) ? sp.fin : undefined;
-  const grid = est ? await haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }) : null;
+  // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
+  const all = scope.establishments.map((e) => e.id);
+  const [grid, board, routines, traces] = est ? await Promise.all([
+    haccpDailyGrid(s.ctx, est.id, { days: 7, endDay: fin }),
+    haccpDashboard(s.ctx, all),
+    Promise.all(all.map(async (id) => [id, await routineStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+    Promise.all(all.map(async (id) => [id, await traceStats(s.ctx, id)] as const)).then((l) => new Map(l)),
+  ]) : [null, [], new Map(), new Map()] as const;
   const last = grid?.days.at(-1);
   const link = (d: string) => `/haccp/suivi?e=${est?.id}&fin=${d}`;
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Suivi par jour"
-        description="Ce qui a été fait sur ce qui était prévu, jour par jour, calculé à partir des enregistrements et de votre paramétrage. Les jours sans personne au planning sont marqués fermés."
+        description="Fait sur prévu, jour par jour. Les jours fermés suivent Heures et jours."
         actions={<EstablishmentPicker action="/haccp/suivi" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !grid ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
@@ -59,7 +69,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
                       const d = grid.days[i]!, st = dailyStatus(c, d.open);
                       return (
                         <td key={d.day} className={`h-12 rounded-lg text-center font-semibold tabular-nums ${tone[st]}`}
-                          title={st === "ferme" ? "Fermé (personne au planning)" : c.expected ? `${c.done} fait(s) sur ${c.expected} prévu(s)` : `${c.done} enregistrement(s)`}>
+                          title={st === "ferme" ? "Fermé" : c.expected ? `${c.done} fait(s) sur ${c.expected} prévu(s)` : `${c.done} enregistrement(s)`}>
                           {st === "ferme" ? <span className="text-xs font-normal">fermé</span> : c.expected ? `${c.done}/${c.expected}` : c.done}
                         </td>
                       );
@@ -70,6 +80,29 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
             </table>
           </div>
           <p className="mt-3 text-[11px] text-muted">Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif paramétré).</p>
+        </Card>
+      )}
+      {board.length > 0 && (
+        <Card className="mt-6" data-haccp-freshness>
+          <CardTitle hint="Vert : moins de 2 jours · orange : moins de 4 jours · rouge : plus de 4 jours">État des enregistrements</CardTitle>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="État des enregistrements HACCP (défilement horizontal)">
+            <table className={tableClass}>
+              <thead><tr><th>Établissement</th><th>Températures</th><th>Livraisons</th><th>Nettoyage</th><th>Contrôles</th><th>Huiles</th><th>T° plats</th><th>Traçabilité</th><th>Relevés du jour</th></tr></thead>
+              <tbody>
+                {board.map((b) => {
+                  const r = routines.get(b.establishmentId), t = traces.get(b.establishmentId);
+                  const cells = [b.temperatures, b.receptions, ...(r && t ? [r.cleaning, r.checklists, r.oils, t.productTemps, t.traces] : [])];
+                  return (
+                    <tr key={b.establishmentId}>
+                      <td className="font-medium">{b.name}</td>
+                      {cells.map((m, i) => <td key={i}><FreshBadge f={m.freshness} />{m.last && <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.last)} · total {m.total}</p>}</td>)}
+                      <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </>

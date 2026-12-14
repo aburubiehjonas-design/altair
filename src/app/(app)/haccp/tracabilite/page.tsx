@@ -30,7 +30,8 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
   const today = todayParis();
   const period = { from: minus(today, q ? 3 * 365 : 30), to: today };
   const [rows, choices] = est ? await Promise.all([listTraces(s.ctx, [est.id], period, { search: q || null }), canRecord ? receptionChoices(s.ctx) : null]) : [[], null];
-  const mode = sp.mode === "detaillee" ? "detaillee" : sp.mode === "rafale" ? "rafale" : "detaillee";
+  // H-08 (audit v0.429) : la rafale d'abord, la photo tout de suite ; le détail se complète plus tard.
+  const mode = sp.mode === "detaillee" ? "detaillee" : "rafale";
   const completerId = typeof sp.completer === "string" ? sp.completer : null;
   const toComplete = completerId ? rows.find((t) => t.id === completerId && t.productLabel === UNIDENTIFIED_TRACE_LABEL) ?? null : null;
   const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
@@ -41,7 +42,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Traçabilité"
-        description="Photo de l'étiquette, lot, DLC et allergènes à chaque réception, entame ou utilisation : en cas d'alerte sanitaire, retrouvez en quelques secondes ce qui a été reçu et utilisé (règlement (CE) n° 178/2002, art. 18)."
+        description="Photo de chaque étiquette : en cas d'alerte, le lot se retrouve en quelques secondes (règlement (CE) n° 178/2002, art. 18)."
         actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="order-last inline-flex h-11 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -53,8 +54,8 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
               </>
             ) : (
               <>
-                <CardTitle>Nouvelle étiquette</CardTitle>
-                <div className="mb-4 flex gap-2" role="group" aria-label="Mode de saisie">{tab("rafale", "Rafale (photos à la suite)")}{tab("detaillee", "Détaillée (avec le produit)")}</div>
+                <CardTitle>Photo étiquette</CardTitle>
+                <div className="mb-4 flex gap-2" role="group" aria-label="Mode de saisie">{tab("rafale", "Rafale")}{tab("detaillee", "Avec le produit")}</div>
                 {mode === "rafale" ? <BurstForm establishmentId={est.id} usages={TRACE_USAGES} />
                   : <TraceForm establishmentId={est.id} usages={TRACE_USAGES} allergens={ALLERGENS} items={choices.items.map((i) => i.name)} suppliers={choices.suppliers.map((x) => x.name)} />}
               </>

@@ -1,5 +1,23 @@
 # Journal des modifications
 
+## [0.431.0] — 14/12/2026 — HACCP lot 1 : plus court, plus clair (audit v0.429)
+
+### Modifié (Jonas, 14/12/2026 : « minimalist… rapide simple et complet… racourcire, et le visuel aussi » ; lot 1 de l'audit HACCP, H-01 à H-10, H-18, H-19, H-21, H-22)
+- Accueil HACCP (ordinateur, téléphone, tablette) : en-tête sans description, « À faire maintenant » ou « Pour démarrer », 6 tuiles, un repli « Plus ». Retirés de l'accueil : bandeau du jour, liste de nettoyage, alerte relevés, tableau d'état (déplacé dans Suivi, `data-haccp-freshness`), boutons du bas. Ordinateur : 504 → 145 mots ; tablette 122 mots ; téléphone 104 mots.
+- Tuiles : titres courts (Températures, Livraisons, Nettoyage, Traçabilité, Contrôles, Huiles), une seule pastille HACCP, couleurs franches (bord 2 px vert/orange/rouge, pastille pleine). Huiles cachée sans friteuse ni relevé, Contrôles cachée sans liste (`unusedTiles`).
+- Nettoyage : la tuile compte les tâches dues aujourd'hui, hebdomadaires et mensuelles comprises (`cleaningDueOn`) : même total que la page (avant 0/10 contre 14). Plus de « Jamais fait : donnée manquante » sur chaque ligne ; deux colonnes sur grand écran.
+- Choix de l'établissement : liste qui s'applique toute seule (plus de bouton « Afficher », gardé sans JavaScript), 44 px.
+- Traçabilité : « Rafale » par défaut, photo en haut. Registres renommé « Tout le HACCP », une ligne par lien ; onglet « Réceptions » → « Livraisons » ; libellés raccourcis.
+- Tablette : onglets Accueil / Historique / Suivi / Plus ; page Plus avec liens terrain, réglage de l'appareil en bas ; plus de « Tablette Tablette cuisine ».
+- Descriptions de page sur une ligne (cachées sur téléphone et tablette) ; zones tactiles de 44 px minimum sous `[data-haccp]` sur écran tactile.
+
+### Ajouté
+- HACCP › Heures et jours : jours de fermeture fixes (ou « Selon le planning », par défaut) et bouton « On est ouvert » sur la carte « Fermé aujourd'hui » (responsable ou tablette). Migration `0225_haccp_jours_ouverture` (`haccp_day_settings.closed_weekdays`, `open_on`). Règle pure `src/lib/haccp/opening.ts` ; `openOnDay` lit d'abord ces réglages, puis le planning. Audits `haccp_day_settings.closed_days` et `haccp_day_settings.open_today`. Corrige « Fermé aujourd'hui » affiché alors que la page demandait des relevés.
+- Tests : `tests/unit/haccp-opening.test.ts`, `tests/integration/haccp-now.test.ts` (jours fermés, « On est ouvert », isolation). E2E : `pickBrasserie` (choix par `?e=`).
+
+### Limites
+- H-09 en partie : « Tâches du jour » reste dans « Plus » (affiché seulement s'il y en a), pas encore fondu dans « À faire maintenant ». Heures par défaut des tâches (H-20) au lot 2.
+
 ## [0.430.0] — 14/12/2026 — Mes notes partout : pages retrouvées toutes seules
 
 ### Ajouté (Jonas, 14/12/2026 : « la possibilité de retrouver la page de tout et note car fiche google lié […] avec le nom et adresse ? pour éviter de mettre les infos »)

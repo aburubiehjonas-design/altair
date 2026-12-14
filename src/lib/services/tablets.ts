@@ -251,7 +251,7 @@ export async function loadTabletSession(token: string | null, operatorToken: str
   const serviceUserId = d.serviceUserId ?? await withoutTenant(() => ensureDeviceUser({ id: d.id, name: d.name, organizationId: d.organizationId, serviceUserId: null, label }, dbx));
   return {
     device, ctx: { ...base, userId: serviceUserId, permissions: new Set(TABLET_PERMISSIONS[mode]) }, user: { id: serviceUserId, displayName: label, email: "" },
-    operator: { employeeId: null, name: `Tablette ${d.name}`, until: new Date(now.getTime() + OPERATOR_MINUTES * 60_000) },
+    operator: { employeeId: null, name: /^tablette\b/i.test(d.name) ? d.name : `Tablette ${d.name}`, until: new Date(now.getTime() + OPERATOR_MINUTES * 60_000) },
   };
 }
 

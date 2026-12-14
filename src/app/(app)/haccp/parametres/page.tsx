@@ -11,36 +11,45 @@ export const metadata: Metadata = { title: "Paramètres HACCP" };
 export default async function HaccpSettingsPage() {
   const s = await requirePage("haccp.view");
   const t = s.tablet;
-  const links = [
+  // Tablette (H-18, audit v0.429) : l'onglet « Plus » donne tous les registres de terrain ; l'appareil en bas.
+  const links = t ? [
+    { href: "/haccp/receptions", label: "Livraisons", hint: "Contrôles déjà faits" },
+    { href: "/haccp/checklists", label: "Contrôles", hint: "Listes d'ouverture, de fermeture" },
+    { href: "/haccp/huiles", label: "Huiles", hint: "Contrôle et changement d'huile" },
+    { href: "/haccp/tracabilite", label: "Traçabilité", hint: "Étiquettes photographiées" },
+    { href: "/haccp/temperatures", label: "Températures (historique)", hint: "Hors plage en premier" },
+    { href: "/haccp/equipements", label: "Équipements", hint: "Plages de température" },
+    { href: "/haccp/rappels", label: "Rappels produits", hint: "Veille RappelConso" },
+  ] : [
     { href: "/haccp/equipements", label: "Équipements et températures attendues", hint: "Frigos, chambres froides, congélateurs suivis" },
-    { href: "/haccp/temperatures-produit", label: "Températures produit", hint: "Remise en température, contrôle à cœur" },
-    ...(!t && hasPermission(s.ctx, "haccp.manage") ? [{ href: "/haccp/refroidissement/methodes", label: "Méthodes de refroidissement", hint: "Cellule, bain glacé, paliers, volumes et rappel de mesure" }] : []),
-    { href: "/haccp/receptions", label: "Réceptions", hint: "Livraisons contrôlées" },
-    ...(!t && hasPermission(s.ctx, "haccp.manage") ? [{ href: "/haccp/appareils", label: "Tablettes et téléphones HACCP", hint: "Code de l'établissement, ajouter ou retirer un appareil" }] : []),
+    { href: "/haccp/temperatures-produit", label: "T° plats", hint: "Remise en température, contrôle à cœur" },
+    ...(hasPermission(s.ctx, "haccp.manage") ? [{ href: "/haccp/refroidissement/methodes", label: "Méthodes de refroidissement", hint: "Cellule, bain glacé, paliers, volumes et rappel de mesure" }] : []),
+    { href: "/haccp/receptions", label: "Livraisons", hint: "Livraisons contrôlées" },
+    ...(hasPermission(s.ctx, "haccp.manage") ? [{ href: "/haccp/appareils", label: "Tablettes et téléphones HACCP", hint: "Code de l'établissement, ajouter ou retirer un appareil" }] : []),
   ];
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Paramètres" description={t ? "Cette tablette sert uniquement à l'HACCP. Le paramétrage (équipements, plan de nettoyage, listes de contrôle, appareils) se fait depuis le compte du responsable." : "Listes de référence de l'HACCP."} />
+      <PageHeader eyebrow="ALTAIR HACCP" title={t ? "Plus" : "Paramètres"} description={t ? undefined : "Listes de référence de l'HACCP."} />
       <div className="max-w-2xl space-y-4">
-        {t && (
-          <Card data-tablet-settings>
-            <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
-              <dt className="text-muted">Tablette</dt><dd>{t.device.name}</dd>
-              <dt className="text-muted">Établissement</dt><dd>{t.device.establishmentName}</dd>
-              <dt className="text-muted">Ouverture</dt><dd>Directe, sans code : les enregistrements sont signés par cet appareil</dd>
-            </dl>
-          </Card>
-        )}
         <Card className="p-0">
           <ul className="divide-y divide-border">{links.map((l) => (
             <li key={l.href}>
-              <Link href={l.href} className="flex items-center gap-3 px-4 py-4 hover:bg-surface-2 touch-manipulation">
+              <Link href={l.href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-surface-2 touch-manipulation">
                 <span className="min-w-0 flex-1"><span className="block font-medium">{l.label}</span><span className="block text-xs text-muted">{l.hint}</span></span>
                 <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
               </Link>
             </li>
           ))}</ul>
         </Card>
+        {t && (
+          <Card data-tablet-settings>
+            <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
+              <dt className="text-muted">Tablette</dt><dd>{t.device.name}</dd>
+              <dt className="text-muted">Établissement</dt><dd>{t.device.establishmentName}</dd>
+              <dt className="text-muted">Ouverture</dt><dd>Directe, sans code ; réglages depuis le compte du responsable</dd>
+            </dl>
+          </Card>
+        )}
       </div>
     </>
   );

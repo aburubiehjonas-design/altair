@@ -223,3 +223,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Simplicité (audit 360° du 13/12, v0.417)
 - ✓ UX-001 notifications en une ligne, UX-002 transférer la direction, AUTONOMIE-005 bulles « ? » d'une phrase avec source.
+
+## Audit HACCP v0.429 (14/12) : 71/100, trois lots
+- ✓ Lot 1 (v0.431) : plus court, plus clair (H-01 à H-10, H-18, H-19, H-21, H-22). Cible 82/100.
+- ○ Lot 2 : zéro saisie (H-11 OCR lot/DLC, H-12 hors ligne pour tous les registres, H-20 heures par défaut, H-14 e-mail du lundi). Cible 88/100.
+- ○ Lot 3 : notifications push, dossier complet, codes-barres, plats témoins, écran « Tout est fait ». Cible 92/100.

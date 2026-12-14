@@ -27,7 +27,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Plan de nettoyage"
-        description="Les postes à nettoyer aujourd'hui selon leur fréquence. Cochez ce qui est fait, ajoutez une photo si vous le souhaitez : l'heure et votre nom sont enregistrés."
+        description="Cochez ce qui est fait. Photo si besoin."
         actions={<>
           <EstablishmentPicker action="/haccp/nettoyage" establishments={scope.establishments} selected={est?.id ?? ""} />
           {canManage && est && <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className={`${buttonClass("secondary")} self-end`}>Modifier le plan</Link>}
@@ -41,7 +41,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-xl">
+          <div className="mx-auto w-full max-w-xl lg:max-w-5xl">
             {canRecord ? <CleaningForm establishmentId={est.id} zones={plan.map((z) => ({ id: z.zone.id, name: z.zone.name, tasks: z.tasks.map((t) => ({
               id: t.id, name: t.name, method: t.method, frequency: cleaningFrequencyLabel(t.frequency), due: t.due, late: t.late, dueBy: t.dueBy, last: t.lastDoneAt ? `${fmtDateTime(t.lastDoneAt)} par ${t.lastBy}` : null })) }))} />
               : <p className="text-sm text-muted">Consultation seule.</p>}
