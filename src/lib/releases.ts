@@ -26,6 +26,14 @@ export const RELEASES = [
     fixes: ["Le bon de commande ne s'ouvrait pas dans l'application Commande du téléphone : il s'ouvre maintenant dans le navigateur du téléphone, prêt à enregistrer ou partager."],
   },
   {
+    version: "0.437.0",
+    date: "2026-12-14",
+    title: "Mercuriales et Fournisseurs : la recherche filtre à chaque lettre",
+    highlights: [
+      { text: "Dans Mercuriales et Fournisseurs, la recherche marche comme dans Commander : tapez « B », seuls les noms avec un mot en B restent ; « Bi », ceux avec un mot en Bi, et ainsi de suite. Plus besoin d'Entrée.", href: "/achats/mercuriales" },
+    ],
+  },
+  {
     version: "0.436.0",
     date: "2026-12-14",
     title: "RH & Planning : moins de saisie",

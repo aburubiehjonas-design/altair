@@ -10,6 +10,12 @@
 - Nom du fichier (demande de Jonas) : numéro du bon + fournisseur + date de commande, « BC-2026-0012-Metro-2026-12-14.pdf », pour le téléchargement et pour la pièce jointe de l'e-mail au fournisseur. En-tête `filename*` UTF-8 (accents gardés) avec un nom ASCII de secours. La date du bon (PDF et nom) est le jour de Paris (avant : jour UTC).
 - « Bon imprimable » (retiré en v0.433) : le message après validation dit « bon de commande à télécharger ».
 - Tests : `tests/unit/order-pdf-link.test.ts`, `tests/integration/order-pdf-download.test.ts`, `achats-module.test.ts` (nom de la pièce jointe). Limites : K-501.
+## [0.437.0] — 14/12/2026 — Recherche au fil de la frappe dans Mercuriales et Fournisseurs
+
+### Modifié (Jonas, 14/12/2026 : « dans Mercuriales et fournisseur sur la barre recherche même chose que commande »)
+- `LiveSearchInput` (`src/components/purchasing/live-search.tsx`) : la case de recherche met à jour `?q=` à chaque lettre (150 ms, `router.replace`, sans défilement, page remise à 1) ; elle suit l'adresse quand un lien change la recherche.
+- Mercuriales et Fournisseurs filtrent avec `searchRank` (début de mot, accents ignorés, tous les mots tapés), comme Commander (v0.420) ; les noms qui commencent par la saisie passent en premier.
+- Test : `tests/e2e/smoke.mjs` (Fournisseurs : « cav » garde la cave, « cavx » la retire, sans Entrée).
 
 ## [0.436.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie
 
