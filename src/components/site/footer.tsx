@@ -2,6 +2,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { CURRENT_RELEASE } from "@/lib/releases";
+import { StoreBadges } from "@/components/site/stores";
 import { ALT_LINKS, GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine), version en ligne. */
@@ -19,6 +20,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
           <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block"><AltairWordmark /></Link>
           <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">Un seul écosystème. Une seule interface. Zéro abonnement.</p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60" data-brand-origin>{ALTAIR_ORIGIN}</p>
+          <StoreBadges tone="dark" className="mt-6 !justify-start" />
         </div>
         <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {cols.map((c) => (

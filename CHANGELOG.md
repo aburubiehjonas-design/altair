@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
+
+- Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).
+- Ajouté : `StoreBadges` / `StoreAppsPanel` (`src/components/site/stores.tsx`) sur l'accueil (accroche + section Applications), le pied de page et une question de la FAQ (texte calculé depuis le réglage).
+- Tests : `tests/unit/site-stores.test.ts`.
+
 ## [0.438.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
 
 ### Ajouté (audit RH & Planning v0.430, lot 3 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)

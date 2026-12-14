@@ -7,6 +7,7 @@
  * économie. Aucun témoignage, aucune statistique d'usage, aucun nom de client.
  */
 import type { CategoryId } from "./competitors";
+import { storesSentence } from "@/lib/site/stores";
 
 export type ModuleSlug = "haccp" | "rh-planning" | "achats" | "marketing" | "multi-etablissements";
 
@@ -277,6 +278,7 @@ export const FAQ: { q: string; a: string }[] = [
   { q: "Que veut dire « Bientôt » ?", a: "Le module existe ou est en cours de finition, mais il n'est pas encore ouvert aux membres. ALTAIR est mis à jour chaque semaine : chaque nouveau module arrive dans votre compte, sans rien payer." },
   { q: "Dois-je utiliser tous les modules ?", a: "Non. À l'inscription, vous choisissez les modules dont vous avez besoin. Vous pouvez n'utiliser que l'HACCP, ou seulement les commandes, et en ajouter d'autres plus tard." },
   { q: "Faut-il installer quelque chose ?", a: "Non. ALTAIR fonctionne dans le navigateur, sur ordinateur, tablette et téléphone. Chaque module peut aussi s'installer comme une application, avec sa propre icône sur l'écran d'accueil." },
+  { q: "Les applications sont-elles sur l'App Store et Google Play ?", a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) sont gratuites, comme tout ALTAIR, pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.` },
   { q: "ALTAIR remplace-t-il ma caisse ou mon logiciel comptable ?", a: "Non. Votre caisse reste votre caisse officielle et votre comptabilité reste chez votre expert-comptable. ALTAIR s'occupe de l'exploitation : hygiène, équipe, achats, communication." },
   { q: "ALTAIR fait-il la paie ?", a: "Non. ALTAIR prépare un export mensuel clair des heures, absences et variables, que vous transmettez à votre comptable. Les bulletins restent établis par lui." },
   { q: "Mes données sont-elles protégées ?", a: "Les données de chaque organisation sont isolées des autres, les mots de passe sont hachés, les accès sont réglés par rôle et par établissement et chaque modification est consignée dans un journal. Le détail figure sur la page Sécurité. ALTAIR ne revendique aucune certification qu'il n'a pas." },

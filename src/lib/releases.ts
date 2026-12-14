@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.439.0",
+    date: "2026-12-14",
+    title: "Site : les applications sur Google Play, bientôt sur l'App Store",
+    highlights: [
+      { text: "Le site public met en avant les 5 applications ALTAIR : disponibles sur Google Play (un lien par application), bientôt sur l'App Store. En haut de l'accueil, dans la partie Applications, dans le pied de page et dans les questions fréquentes.", href: "/decouvrir#applications" },
+      { text: "Le jour où l'App Store publie les applications, un seul réglage rend ses boutons cliquables partout." },
+    ],
+  },
+  {
     version: "0.438.0",
     date: "2026-12-14",
     title: "RH & Planning : le mois prêt, l'équipe en un fichier",
