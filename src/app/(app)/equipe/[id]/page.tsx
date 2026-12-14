@@ -85,13 +85,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (
     <>
-      <Link href="/equipe" className="mb-6 inline-flex items-center gap-2 text-[15px] font-semibold text-fg hover:text-accent"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs</Link>
-      <section className="mb-6 rounded-[28px] bg-surface-2 p-6 sm:p-8" data-employee-header>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-5">
-            <span aria-hidden className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[28px] font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
+      <Link href="/equipe" className="mb-3 inline-flex items-center gap-2 text-[15px] font-semibold text-fg hover:text-accent sm:mb-6"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour<span className="hidden sm:inline"> à la liste des collaborateurs</span></Link>
+      <section className="mb-4 min-w-0 rounded-[22px] bg-surface-2 p-4 sm:mb-6 sm:rounded-[28px] sm:p-8" data-employee-header>
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+            <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[18px] sm:h-20 sm:w-20 sm:text-[28px] font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
             <div className="min-w-0">
-              <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
+              <h1 className="break-words text-[22px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
               <p className="mt-1 text-sm text-muted">Matricule {e.registryNumber}{current ? ` · ${current.position}` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</p>
               {hierarchy.supervised.length > 0 && (
                 <Link href={`/equipe/${e.id}?onglet=${tab}&fenetre=supervises`} scroll={false} data-supervises
@@ -113,7 +113,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             )}
           </div>
         </div>
-        <dl className="mt-7 grid gap-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:mt-7 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
           {([
             ["Début du contrat", longDay(chains.find((c) => c.versions.some((v) => v.id === current?.id))?.root.startDate ?? current?.startDate)],
             ["Fin du contrat", current ? (current.endDate ? longDay(current.endDate) : "-") : null],
@@ -122,7 +122,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             ["Équipe", e.team],
             ["Responsable hiérarchique", hierarchy.manager ? <Link href={`/equipe/${hierarchy.manager.id}`} className="hover:text-accent">{hierarchy.manager.firstName} {hierarchy.manager.lastName}</Link> : "-"],
           ] as const).map(([k, v]) => (
-            <div key={k}><dt className="font-semibold text-fg">{k}</dt><dd className="mt-1.5 first-letter:uppercase">{v ?? <span className="text-muted">Non renseigné</span>}</dd></div>
+            <div key={k} className="min-w-0"><dt className="text-xs font-semibold text-muted sm:text-sm sm:text-fg">{k}</dt><dd className="mt-0.5 break-words first-letter:uppercase sm:mt-1.5">{v ?? <span className="text-muted">Non renseigné</span>}</dd></div>
           ))}
         </dl>
       </section>
@@ -135,10 +135,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </Alert></div>;
       })()}
       {sp.embauche && <div className="mb-4" data-hired><Alert tone="success" title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}>Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans <Link href="/equipe/integration" className="text-accent hover:underline">Équipe › Intégration</Link>.</Alert></div>}
-      <nav className="mb-8 flex gap-1 overflow-x-auto rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]" aria-label="Sections de la fiche">
+      <nav className="mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={cn("whitespace-nowrap rounded-full px-4 py-2.5 text-[15px]", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
+            className={cn("whitespace-nowrap rounded-full px-3.5 py-2 text-[15px] sm:px-4 sm:py-2.5", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
         ))}
       </nav>
       {tab !== "documents" && tab !== "contrats" && <h2 className="mb-6 text-[24px] font-bold tracking-[-0.02em] text-fg">{TABS.find((t) => t.key === tab)?.label}</h2>}
@@ -204,8 +204,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       ))}
 
       {tab === "informations" && sp.modifier !== "1" && canManage && (
-        <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-center lg:bottom-6">
-          <Link href={`/equipe/${e.id}?modifier=1`} className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-6 text-[15px] font-semibold text-fg shadow-float hover:border-border-strong"><Pencil className="h-4 w-4" aria-hidden /> Modifier les informations personnelles</Link>
+        <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-end sm:justify-center lg:bottom-6">
+          <Link href={`/equipe/${e.id}?modifier=1`} aria-label="Modifier les informations personnelles" className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-5 text-[15px] font-semibold text-fg shadow-float hover:border-border-strong sm:px-6"><Pencil className="h-4 w-4" aria-hidden /> Modifier<span className="hidden sm:inline"> les informations personnelles</span></Link>
         </div>
       )}
 

@@ -73,7 +73,7 @@ export const MEAL_BENEFITS = [
   { code: "aucun", label: "Aucun" },
 ] as const;
 
-export const DEFAULT_TEAMS = ["Cuisine", "Salle", "Bar", "Plonge", "Direction"] as const;
+export const DEFAULT_TEAMS = ["Cuisine", "Salle", "Bar", "Accueil", "Plonge", "Direction"] as const;
 
 const onlyDigits = (s: string) => s.replace(/[\s.-]/g, "").toUpperCase();
 

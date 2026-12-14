@@ -614,7 +614,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   const p = owner.page;
   first = `E2E${Date.now().toString().slice(-6)}`;
   await p.goto(BASE + "/equipe/nouveau");
-  await p.fill("#e-team", "Cuisine");
+  await p.selectOption("#e-team", "Cuisine");
   await p.fill("#e-firstName", first);
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
@@ -857,7 +857,7 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
   // Supprimer : seulement une fiche sans contrat, pointage ni document.
   await p.goto(BASE + "/equipe/nouveau");
-  await p.fill("#e-team", "Salle");
+  await p.selectOption("#e-team", "Salle");
   await p.fill("#e-firstName", "Doublon");
   await p.fill("#e-birthName", "Erreur");
   await p.getByLabel("Saisir le contrat maintenant").uncheck();
