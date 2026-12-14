@@ -184,7 +184,7 @@ describe("Fiche fournisseur", () => {
   });
 });
 
-describe("Franco en bouteilles ou en litres (v0.421)", () => {
+describe("Franco en bouteilles ou en litres (v0.429)", () => {
   it("le panier vérifie le franco dans l'unité du fournisseur ; la fiche et le planning le règlent", async () => {
     const cave = (await createSupplier(A.ctx, { name: "Cave Franco", minOrderHt: "24", minOrderUnit: "bouteille", leadTimeDays: 1 })).id;
     expect(await getSupplier(A.ctx, cave)).toMatchObject({ minOrderHt: null, minOrderQuantity: "24.0000", minOrderUnit: "bouteille" });

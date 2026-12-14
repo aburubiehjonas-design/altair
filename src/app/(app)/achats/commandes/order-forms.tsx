@@ -82,7 +82,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
   const linesHt = Money.sum(filled.map((r) => lineHt(r)!));
   let fee = Money.zero();
   try { fee = filled.length ? deliveryFee(supplier.fee, linesHt) : Money.zero(); } catch { /* paliers invalides : affichés sur la fiche fournisseur */ }
-  // Franco en euros, en bouteilles ou en litres (v0.421) : compté dans l'unité du fournisseur.
+  // Franco en euros, en bouteilles ou en litres (v0.429) : compté dans l'unité du fournisseur.
   const franco = supplier.franco;
   const fst = franco ? francoStatus(franco, filled.map((r) => ({ item: r, stockQty: new D(norm(values[r.itemId]!.amount)).times(r.packSize ?? "1"), ht: lineHt(r)!.toFixed() }))) : null;
   const below = fst ? !fst.ok : false;

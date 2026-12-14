@@ -192,7 +192,7 @@ export async function savePlanningTermsAction(supplierId: string, field: "minOrd
   if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field)) return { ok: false, error: "Champ inconnu." };
   try {
     const input: Record<string, string | null> = { [field]: String(value ?? "").trim() || null };
-    // Franco (v0.421) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.
+    // Franco (v0.429) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.
     if (field === "minOrderHt" && minOrderUnit) input.minOrderUnit = String(minOrderUnit);
     const row = await setSupplierPlanningTerms(s.ctx, String(supplierId), input as never);
     revalidatePath("/fournisseurs");

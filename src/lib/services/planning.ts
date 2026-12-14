@@ -361,9 +361,18 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const hidden = all.filter((r) => !r.shifts.length && !r.absences.length && !r.employee.archivedAt && r.contract && r.employee.planningHidden)
     .map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}`, team: r.employee.team }));
   const rows = all.filter((r) => r.shifts.length || r.absences.length || (!r.employee.archivedAt && r.contract && !r.employee.planningHidden));
+  // Moyenne sur 12 semaines (RH-001) : heures planifiées des 11 semaines précédentes, tous établissements de l'organisation.
+  const rowIds = rows.map((r) => r.employee.id);
+  const history = rowIds.length ? await dbx.select({ employeeId: schema.shifts.employeeId, date: schema.shifts.date, startTime: schema.shifts.startTime, endTime: schema.shifts.endTime, breakMinutes: schema.shifts.breakMinutes })
+    .from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, rowIds), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1)))) : [];
+  const previousWeeks = (id: string) => Array.from({ length: 11 }, (_, i) => {
+    const from = addDays(monday, -77 + i * 7), to = addDays(from, 6);
+    return history.filter((h) => h.employeeId === id && h.date >= from && h.date <= to).reduce((n, h) => n + workedMinutes(h), 0);
+  });
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
-    alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences));
+    alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences,
+      { birthDate: r.employee.birthDate, previousWeeksMinutes: previousWeeks(r.employee.id) }));
     for (const s of r.shifts) if (!r.contractByDay[s.date]) alerts.push({ employeeId: r.employee.id, date: s.date, level: "warning", message: `Aucun contrat en cours le ${s.date.split("-").reverse().slice(0, 2).join("/")}` });
   }
   const unassigned = shiftRows.filter((s) => !s.employeeId);

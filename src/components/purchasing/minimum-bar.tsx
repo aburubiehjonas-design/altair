@@ -3,7 +3,7 @@ import type { MinimumProgress } from "@/lib/purchasing/order-progress";
 
 const BAR: Record<MinimumProgress["tone"], string> = { danger: "bg-danger", warning: "bg-warning", success: "bg-success" };
 
-/** Barre du minimum de commande : rouge → orange → vert, avec ce qui manque (en euros, bouteilles ou litres, v0.421). */
+/** Barre du minimum de commande : rouge → orange → vert, avec ce qui manque (en euros, bouteilles ou litres, v0.429). */
 export function MinimumBar({ progress, min, unit = "eur", className = "" }: { progress: MinimumProgress; min: string; unit?: FrancoUnit; className?: string }) {
   const done = progress.tone === "success";
   return (

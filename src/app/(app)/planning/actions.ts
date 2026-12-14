@@ -227,6 +227,28 @@ export async function quickCreateShifts(input: {
   return { ok: true, message: `${created} shift(s) ajouté(s).${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}` };
 }
 
+/**
+ * v0.422 : « Valider le shift » directement depuis la petite fenêtre de la grille (sans passer par « Plus d'options »).
+ * Si les horaires ont été changés dans la fenêtre, ils sont d'abord enregistrés, puis le shift est validé tel quel
+ * (heures réelles = horaires du shift, repas de la fenêtre) : même validation que « Plus d'options », notée au journal.
+ */
+export async function quickValidateShift(input: QuickShift & { id: string; changed?: boolean }): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  const id = String(input.id);
+  try {
+    if (input.changed) {
+      await updateShift(s.ctx, id, {
+        establishmentId: String(input.establishmentId), employeeId: input.employeeId ? String(input.employeeId) : null, team: input.team ? String(input.team) : null,
+        date: String(input.date), startTime: String(input.startTime), endTime: String(input.endTime), breakMinutes: String(input.breakMinutes ?? ""), tag: String(input.tag ?? ""),
+        ...(input.meals != null ? { meals: String(input.meals) } : {}),
+      });
+    }
+    await validateShift(s.ctx, id, { actualStart: String(input.startTime), actualEnd: String(input.endTime), actualBreakMinutes: String(input.breakMinutes ?? "") || "0", meals: String(input.meals ?? 0) });
+  } catch (e) { return dndError(e); }
+  revalidatePath("/planning");
+  return { ok: true, message: "Shift validé." };
+}
+
 export async function quickDeleteShift(id: string): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try { await deleteShift(s.ctx, String(id)); } catch (e) { return dndError(e); }

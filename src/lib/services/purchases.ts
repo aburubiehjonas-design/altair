@@ -49,7 +49,7 @@ export const supplierSchema = z.object({
   notes: optText(2000),
   minOrderHt: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Minimum de commande invalide (ex. 200)"),
-  /** Unité du franco (v0.421) : « eur » (défaut), « bouteille » ou « L ». */
+  /** Unité du franco (v0.429) : « eur » (défaut), « bouteille » ou « L ». */
   minOrderUnit: z.enum(FRANCO_UNITS).optional().nullable(),
   orderCutoff: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM"),
   leadTimeDays: z.union([z.string(), z.number()]).optional().nullable()
@@ -73,7 +73,7 @@ export const supplierSchema = z.object({
 }).refine((v) => v.deliveryFeeMode !== "fixed" || v.deliveryFeeFixed !== null, { message: "Indiquez le montant fixe des frais de livraison", path: ["deliveryFeeFixed"] })
   .refine((v) => v.deliveryFeeMode !== "percent" || v.deliveryFeePercent !== null, { message: "Indiquez le pourcentage des frais de livraison", path: ["deliveryFeePercent"] })
   .refine((v) => v.deliveryFeeMode !== "tiers" || v.deliveryFeeTiers.length > 0, { message: "Ajoutez au moins un palier de frais", path: ["deliveryFeeTiers"] })
-  // Franco en bouteilles ou en litres (v0.421) : le minimum saisi passe dans min_order_quantity, jamais avec un franco en euros.
+  // Franco en bouteilles ou en litres (v0.429) : le minimum saisi passe dans min_order_quantity, jamais avec un franco en euros.
   .transform(({ minOrderUnit, ...v }) => (minOrderUnit === "bouteille" || minOrderUnit === "L") && v.minOrderHt
     ? { ...v, minOrderHt: null, minOrderQuantity: v.minOrderHt, minOrderUnit: minOrderUnit as string | null }
     : { ...v, minOrderQuantity: null as string | null, minOrderUnit: null as string | null });
@@ -242,9 +242,9 @@ const planningTermsSchema = z.object({
     .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 60), "Délai : jours entre 0 et 60").optional(),
   orderCutoff: z.string().nullable().transform((v) => v || null)
     .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite au format HH:MM").optional(),
-  /** Unité du franco (v0.421) : envoyée avec minOrderHt ; « bouteille » ou « L » range le minimum en quantité. */
+  /** Unité du franco (v0.429) : envoyée avec minOrderHt ; « bouteille » ou « L » range le minimum en quantité. */
   minOrderUnit: z.enum(FRANCO_UNITS).nullable().optional(),
-  /** Cas particulier écrit directement dans le planning (v0.421). */
+  /** Cas particulier écrit directement dans le planning (v0.429). */
   orderNote: z.string().nullable().transform((v) => (v ?? "").replace(/\s+/g, " ").trim() || null)
     .refine((v) => v === null || v.length <= 300, "Cas particulier : 300 caractères au maximum").optional(),
 });
@@ -252,7 +252,7 @@ const planningTermsSchema = z.object({
 /**
  * Planning fournisseurs (v0.369) : franco, délai (J+1…) ou heure limite modifiés dans le tableau, enregistrés tout de suite
  * sur la fiche du fournisseur (mêmes colonnes que la fiche, Commander et « qui commander aujourd'hui »).
- * v0.421 : le « Cas particulier » s'écrit aussi directement dans le tableau (même champ que la fiche).
+ * v0.429 : le « Cas particulier » s'écrit aussi directement dans le tableau (même champ que la fiche).
  */
 export async function setSupplierPlanningTerms(ctx: AccessContext, id: string, input: z.input<typeof planningTermsSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -260,7 +260,7 @@ export async function setSupplierPlanningTerms(ctx: AccessContext, id: string, i
   if (!parsed.success) throw new PurchaseError(parsed.error.issues[0]?.message ?? "Valeur invalide.");
   const { minOrderUnit, ...rest } = parsed.data;
   const patch = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<{ minOrderHt: string | null; minOrderQuantity: string | null; minOrderUnit: string | null; leadTimeDays: number | null; orderCutoff: string | null; orderNote: string | null }>;
-  // Franco (v0.421) : le montant saisi va en euros, ou en bouteilles / litres selon l'unité choisie (jamais les deux).
+  // Franco (v0.429) : le montant saisi va en euros, ou en bouteilles / litres selon l'unité choisie (jamais les deux).
   if (patch.minOrderHt !== undefined || minOrderUnit !== undefined) {
     const v = patch.minOrderHt ?? null;
     if ((minOrderUnit === "bouteille" || minOrderUnit === "L") && v) Object.assign(patch, { minOrderHt: null, minOrderQuantity: v, minOrderUnit });

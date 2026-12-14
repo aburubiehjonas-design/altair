@@ -19,3 +19,14 @@ describe("priceRowsFromText", () => {
     expect(() => priceRowsFromText("photo floue\nrien ici")).toThrow(PriceListError);
   });
 });
+
+describe("recognizeSupplier", () => {
+  const sups = [{ id: "1", name: "Metro" }, { id: "2", name: "Metro Cash" }, { id: "3", name: "Crèmerie Martin" }, { id: "4", name: "Bio" }];
+  it("nom du fichier ou texte, sans accents ni majuscules, le plus long l'emporte", async () => {
+    const { recognizeSupplier } = await import("@/lib/imports/price-list-text");
+    expect(recognizeSupplier(sups, "tarifs_CREMERIE-MARTIN_dec.xlsx", "")?.id).toBe("3");
+    expect(recognizeSupplier(sups, "scan.jpg", "METRO CASH & CARRY\nTarifs")?.id).toBe("2");
+    expect(recognizeSupplier(sups, "scan.jpg", "Biologique")).toBeNull(); // mot entier seulement
+    expect(recognizeSupplier(sups, "tarifs.xlsx", "rien")).toBeNull();
+  });
+});

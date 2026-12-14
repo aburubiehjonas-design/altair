@@ -1,9 +1,9 @@
 # Journal des modifications
 
-## [0.421.0] — 13/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
+## [0.429.0] — 14/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
 
 ### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)
-- Migration `0223_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
+- Migration `0224_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
 - `src/lib/purchasing/franco.ts` : `francoOf`, `lineFrancoQuantity` (bouteilles : produit à la bouteille, ou pièce/fût avec contenance liquide ; litres : produit en L/cl, sinon contenance × quantité), `francoStatus`, libellés. Décimal uniquement.
 - Fiche fournisseur et planning : unité du franco (€ HT, bouteilles, litres) à côté du montant ; `setSupplierPlanningTerms` et `supplierSchema` acceptent `minOrderUnit`.
 - Panier (Commander), bon de commande (brouillon) et envoi : franco compté dans l'unité du fournisseur (barre, « encore 2 bouteilles », produits sans contenance signalés non comptés) ; `assertFranco` refuse l'envoi sous le franco en bouteilles/litres comme en euros. `getOrder` renvoie `franco` et `francoReached`.
@@ -15,6 +15,95 @@
 - `setSupplierPlanningTerms` accepte `orderNote` (espaces resserrés, vide = aucun cas particulier), audit `supplier.planning_terms` avec l'ancienne valeur ; `savePlanningTermsAction` accepte le champ `orderNote`.
 - Lecture seule inchangée pour les membres sans droit de gestion des achats.
 - Test : `tests/integration/purchases.test.ts` (cas particulier : enregistrement, vidage, longueur, isolation, audit).
+
+## [0.428.0] — 14/12/2026 — Surveillance : contrôle du site depuis le serveur
+
+### Corrigé
+- Les exécutions planifiées de `surveillance.yml` ne partaient jamais (aucune en 5 h, même après cron décalé et réactivation) : fausses alertes « altair-site ».
+- `deploy/watchdog.sh` ouvre l'adresse publique (`APP_URL/api/health`) toutes les 5 min et prévient `altair-site` (`/fail` si échec) ; `deploy.sh` écrit `SITE_HEARTBEAT_URL` avec les autres signaux de vie (ADR-284).
+
+## [0.427.0] — 14/12/2026 — Achats : importer une mercuriale depuis Mercuriales
+
+### Ajouté (Jonas, 13/12/2026 : « Dans mercuriale la possibilité d'ajouter une mercuriale par import »)
+- Mercuriales : bouton « Importer » (remplace la liste « Fournisseur… » + « Déposer une mercuriale ») vers `/achats/mercuriales/importer` : Excel, CSV, photo ou PDF, fournisseur choisi dans la liste ou « Reconnaître tout seul » (le fournisseur filtré est présélectionné). L'ancienne adresse `/achats/mercuriales/deposer` y renvoie.
+- Reconnaissance du fournisseur (`recognizeSupplier`, `src/lib/imports/price-list-text.ts`) : son nom, sans accents ni majuscules, en mots entiers dans le nom du fichier ou dans le document (40 premières lignes d'un tableau, texte lu sur une photo ou un PDF) ; le nom le plus long l'emporte, égalité ou rien trouvé : « Fournisseur non reconnu : choisissez-le dans la liste. ». L'aperçu affiche « Fournisseur reconnu : … » et applique au fournisseur reconnu.
+- Boutons « Tout cocher » et « Tout décocher » dans l'aperçu d'une mercuriale (prix et nouveaux produits) et dans l'import des fournisseurs (Fournisseurs › Importer) ; le bouton d'import est grisé quand rien n'est coché (Jonas, 13/12/2026 : « je souhaite de tout décocher direct aussi »).
+- Même aperçu et même application que Fournisseurs › Tarifs (`PriceImportForm`, option `suppliers`). Retrait de l'`encType` du formulaire (avertissement React).
+- Sans migration. K-490. Tests : `tests/unit/price-list-text.test.ts`, étape e2e « Mercuriales › Importer ».
+## [0.426.0] — 13/12/2026 — HACCP : rafale de photos visible et modifiable avant l'enregistrement
+
+### Modifié (Jonas, 13/12/2026 : « quand je mets rafale de photos […] ça met les photos prises et ensuite je peux supprimer ou pas »)
+- Traçabilité en rafale (`src/app/(app)/haccp/tracabilite/burst-form.tsx`) : les photos ne sont plus enregistrées une à une dès la prise. Chaque photo (réduite dans le navigateur, `LABEL_PHOTO`) s'ajoute à une bande de vignettes 96 px avec une croix de 44 px ; bouton « Tout retirer » ; bouton « Enregistrer les N étiquettes » qui appelle `recordTraceQuickAction` photo par photo (en cas d'erreur, les photos non enregistrées restent). Tuile « Galerie » pour en choisir plusieurs. 40 photos au plus par série. Avertissement en quittant la page avec des photos en attente. Les enregistrements HACCP restent non supprimables une fois enregistrés (annulation seulement).
+- Seule saisie « en rafale » du site ; la saisie détaillée (`photo-picker.tsx`) avait déjà ce fonctionnement. Nettoyage : croix de retrait de la photo portée à 44 px.
+- Sans migration.
+## [0.425.0] — 13/12/2026 — Achats : références fournisseurs en lot
+
+### Ajouté (Jonas, 13/12/2026 : « dans Références fournisseurs, la possibilité de cocher des produits et de supprimer, changer de familles, changer de catégories… ou de masquer »)
+- Mercuriales › Références fournisseurs : mode « Sélectionner » (cases par ligne, Tout cocher / Tout décocher sur la page, cocher toutes les références du filtre sur toutes les pages) et barre d'actions : Masquer, Afficher, Catégorie (famille des pastilles), Type (catégorie de la fiche produit : boissons, alimentaire, ménager, autre), Supprimer (confirmation).
+- Service `bulkOffers()` (`src/lib/services/supplier-offers.ts`) : une transaction, filtrage `organization_id`, un audit `supplier_offer.bulk_*` par lot ; masquer/supprimer = `purchases.manage`, catégorie/type = `stock.manage` ou `purchases.manage`. Suppression = offres archivées + fournisseur habituel retiré comme `archiveOffer`. Catégorie ramenée à une catégorie existante (`orgFamily`, exportée de `products.ts`). Au plus 5 000 références par lot.
+- Composant `src/components/purchasing/offer-bulk.tsx`, action `src/app/(app)/achats/mercuriales/actions.ts`, test `tests/integration/offer-bulk.test.ts`. Pas de migration.
+
+## [0.424.0] — 13/12/2026 — Adresses proposées dans les fiches société et établissement
+
+### Ajouté (Jonas, 13/12/2026 : « dans coordonnées fiche établissement ou société pareille recherche prédéfinie des adresses »)
+- Administration › fiche établissement (création et modification) : le champ Adresse reprend `AddressField` (Base Adresse Nationale via la Géoplateforme IGN, sans clé) et remplit code postal et ville.
+- Fiche société (création et modification) : Siège social avec suggestions, adresse complète sur une ligne (`oneLine`, `oneLineAddress` dans `src/lib/structure/address-directory.ts`).
+- Mentions employeur (fiche complète) : même recherche d'adresse.
+- Action serveur `lookupStructureAddressAction` (`structure.manage`, seul le texte tapé est envoyé). Pas de migration.
+- Tests : `tests/unit/address-directory.test.ts`.
+## [0.423.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
+
+### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)
+- UX-001 : Mes préférences de notification (`/notifications/preferences`) : une ligne par sujet, la description dans une bulle « ? », « Réglé ailleurs » au lieu de la phrase complète, textes raccourcis (≈ 180 mots visibles au lieu de 915). Modèles (`/notifications/modeles`) : une ligne par notification, « Modifier » ouvre les textes ; variables repliées (≈ 110 mots au lieu de 685).
+- UX-002 : Administration › Membres : « Lui transférer la direction » (propriétaire seulement, membre déjà connecté) : le membre devient propriétaire de tous les établissements, l'ancien propriétaire administrateur, les deux sont déconnectés pour reprendre leurs nouveaux droits (`transferOwnership`, audit `member.transfer_ownership`).
+- AUTONOMIE-005 : bulle « ? » (`src/components/ui/hint.tsx`) d'une phrase avec sa source officielle (`src/lib/help/rules.ts`, sources relues le 13/12/2026 : service-public F990, F2327, F18205 ; fiche HCR de la DREETS Grand Est). Posée sur les alertes HCR du planning (48 h, 11 h/11 h 30 par jour, repos de 11 h, 2 jours de repos), le champ Pause des shifts et les majorations de la paie ; les longs textes de la paie et de la bande d'heures sont repliés.
+- Notifications (`/notifications`) : bouton « Tout supprimer » (confirmation, efface seulement mes notifications, audit `notification.clear_all`), demandé par Jonas le 13/12.
+- Sans migration. Tests : `tests/integration/transfer-ownership.test.ts`, `tests/integration/notifications-clear.test.ts`, `tests/unit/help-rules.test.ts`.
+
+## [0.422.0] — 13/12/2026 — Planning : « Valider le shift » dans la petite fenêtre de la grille
+
+### Ajouté (Jonas, 13/12/2026 : « à côté rajoute valider shift au lieu de cliquer sur plus d'options pour éviter de faire trop de manipulations »)
+- Fenêtre rapide d'un shift (`ShiftPopover`, `src/app/(app)/planning/grid.tsx`) : bouton « ✓ Valider le shift » entre Enregistrer et Supprimer, affiché seulement pour un shift affecté, du jour ou passé, pas encore validé (mêmes conditions que « Plus d'options »).
+- Action `quickValidateShift` (`src/app/(app)/planning/actions.ts`) : si les horaires, la pause, le nom ou les repas ont été changés dans la fenêtre, ils sont d'abord enregistrés (`updateShift`), puis le shift est validé par le même service que « Plus d'options » (`validateShift` : `team.manage`, journal `shift.validate`), heures réelles = horaires du shift, repas de la fenêtre. Pour corriger des heures réelles différentes du prévu ou « N'est pas venu(e) », « Plus d'options » reste là. Aucune migration.
+- Parcours e2e : validation du shift du 24/11 depuis la petite fenêtre.
+
+## [0.421.0] — 13/12/2026 — Hébergement : relance automatique après la panne du soir
+
+### Corrigé (Jonas, 13/12/2026 20 h 11 : « le site n'ai pas accessible normal ? »)
+- Panne 20 h 09-20 h 39 puis 20 h 50 : chaque déploiement se figeait dans `deploy.sh` au contrôle de la clé Firebase (`[[ =~ ^[A-Za-z0-9+/=]{100,12000}$ ]]`, première clé réelle), saturant le VPS ; deux redémarrages depuis OVH (K-482). Contrôle remplacé par `b64_ok` (longueur bash + `tr`, linéaire) pour Firebase et APNs.
+- `deploy/watchdog.sh` (ADR-283) : chaque minute, relance l'application après 3 échecs de `/api/health`, puis la base si besoin ;
+  au plus 3 relances par heure, rien pendant un déploiement. Posé dans la crontab altair par `deploy.sh`, copié par la CI.
+- Mémoire du conteneur application 1,5 → 2 Go (`ALTAIR_APP_MEM`, plafond ALTAIR de 6 Go inchangé).
+- Sonde `surveillance.yml` : minutes décalées (`7-59/10`), aucune exécution automatique n'avait eu lieu avec `*/10`.
+
+## [0.420.0] — 13/12/2026 — Achats : colis des anciennes saisies, recherche au fil de la frappe
+
+### Corrigé (Jonas, 13/12/2026 19 h 23 : « je change mais fonctionne pas sur celui que j'avais mis à 20 avant »)
+- `offerPackSize()` : une offre au prix unitaire avec un nom de colis libre ne force plus un colis de 1. Le nombre lu dans le nom (« x20 », « Caisse de 20 ») donne le colis, sinon le conditionnement de la fiche produit s'applique (avant : « 0,56 € / x20 » au lieu de 11,20 € / Caisse). Aucune migration : les anciennes saisies sont reprises à la lecture.
+
+### Modifié
+- Commander : recherche au fil de la frappe par début de mot, accents ignorés, noms qui commencent par la saisie en premier (`src/lib/purchasing/product-search.ts`).
+- Tests : `tests/unit/product-search.test.ts`, cas « ancienne saisie » dans `tests/integration/offer-pack-size.test.ts`.
+
+## [0.419.0] — 13/12/2026 — Achats : bouton Catégories de Mercuriales toujours visible, Vins et champagne et Consommables
+
+### Corrigé (Jonas, 13/12/2026 : « dans Mercuriales on ne voit plus les catégories à déplacer, modifier, supprimer et même changer les icônes »)
+- Cause : le crayon vers `/achats/mercuriales/categories` (v0.356) était dans la rangée de pastilles, affichée seulement avec au moins deux catégories parmi les lignes filtrées (un fournisseur choisi, une recherche ou des produits sans famille la faisaient disparaître), et réservé à `stock.manage` alors que l'écran Catégories accepte aussi `purchases.manage`. Aucun lot récent n'a modifié la page (dernière modification v0.367).
+- Le bouton devient « Catégories » (crayon + texte), toujours affiché pour qui a `stock.manage` ou `purchases.manage`. Test `tests/unit/mercuriales-categories-bouton.test.ts`.
+
+### Ajouté (Jonas, 13/12/2026 : « ajoute vins et champagne dans les catégories, consommables aussi »)
+- `CATEGORY_PRESETS` / `missingCategoryPresets` (`src/lib/purchasing/family-settings.ts`) : catégories proposées en un clic dans l'écran Catégories (celles déjà présentes, même écrites autrement, ne sont pas reproposées). « Vins et champagne » → icône bouteille de champagne ; « Consommables » → rouleau de papier (n'emprunte plus l'image Hygiène et entretien). Aucune migration : une catégorie vide = une ligne `purchase_families` (v0.366).
+
+## [0.418.0] — 13/12/2026 — RH : corrections de l'audit 360° (RH-001, RH-003, RH-004, RH-005, RH-007, REG-008)
+
+### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposer », audit v0.410)
+- RH-001 Planning : contrôles légaux en alertes (jamais bloquants) dans `checkEmployeeWeek` (`src/lib/team/planning.ts`) : mineurs 16-17 ans (8 h/jour, 35 h/semaine, 12 h de repos, 2 jours consécutifs, pause 30 min dès 4 h 30, nuit 22 h-6 h interdite sauf 22 h-23 h 30 avec dérogation HCR, C. trav. L3162-1, L3164-1/2, L3163-2, R3163-2) et moins de 16 ans (7 h, 14 h de repos, nuit 20 h-6 h) ; adulte : pause 20 min dès 6 h (L3121-16) ; 1er mai payé double (L3133-6) ; travailleur de nuit HCR art. 12 ; 46 h en moyenne sur 12 semaines (HCR avenant 19 art. 4) à partir des 11 semaines précédentes (`getWeek`). Sources vérifiées le 13/12/2026 (service-public F2216, A18232, code.travail.gouv.fr). Test `tests/unit/planning-legal.test.ts` (dont la reproduction de l'audit : né en 2010, 18 h-23 h).
+- RH-005 Planning sur téléphone : vue Jour par défaut sur téléphone, cartes par équipe (`PhoneDay`), zones tactiles de 44 px, contrôles secondaires masqués ; plus de débordement à 320 px ; page ≈ 180 Ko hors scripts communs en cache.
+- RH-007 Fin de mois : lecture pour le rôle Comptable (`canReadPayroll` / `assertPayrollRead`, clock.view + team.sensitive) ; l'envoi reste à la direction (clock.manage). Test `tests/integration/month-close.test.ts`.
+- RH-003 Contrats : temps partiel avec répartition des heures par jour obligatoire et cas de modification (L3123-6, L3123-11) ; CDD/extra : caisse de retraite complémentaire et prévoyance (L1242-12) ; clause vidéo retirée quand l'employeur répond « Caméras : non » (Administration › établissement ; sans réponse elle reste, comme avant). Rédaction conforme au droit français (Jonas, 13/12/2026 : « prends ceux légal en France, pas besoin d'avocat, secteur HCR ») : `legalWording` (`src/lib/team/documents.ts`) réécrit, dans les modèles ALTAIR et dans les trames Word de l'avocat, la clause données personnelles (RGPD art. 6.1 b et c), les fautes graves qualifiées d'avance, le dénigrement (liberté d'expression), les « tâches ménagères », la clause caméras (« Sans objet » si non) ; extra : dispense de mutuelle demandée par écrit par le salarié, vacation prolongée avec son accord ; avertissements sans renvoi au règlement intérieur. Détail et sources : `docs/rh-conformite-contrats.md`.
+- RH-004 Registre unique du personnel : partie « Stagiaires » séparée (tuteur demandé dans le formulaire, « À compléter » s'il manque ; lieu de présence) dans le CSV et le PDF (L1221-13 à 15, D1221-23 à 27).
+- REG-008 Affichage obligatoire : « Imprimer en A4 », bouton « C'est au mur » (date de pose, `markPostingsPosted`, journal `posting.posted`), badge « Au mur depuis » / « À afficher » ; une affiche modifiée repasse « À afficher ».
+- Migration 0223 (`0223_contrats_stagiaires_temps_partiel`) : `employee_contracts.part_time_schedule`, `intern_tutor`, `intern_place`.
 
 ## [0.417.0] — 13/12/2026 — Achats : prix du colis au panier (conditionnement saisi sur l'offre)
 
@@ -34,6 +123,7 @@
 - REG-013 : suppression d'un établissement ou d'une société refusée sans archive complète téléchargée dans les 7 derniers jours (`src/lib/services/export-archive-gate.ts`) ; l'écran de suppression devient « 1. Gardez une archive · 2. Confirmer ».
 - Migration 0221 (`0221_fermeture_compte`) : `organizations.closure_requested_at` / `closure_requested_by`, source `organization_export` dans `file_downloads`.
 - Tests : `tests/integration/organization-export.test.ts` ; les tests de suppression marquent l'archive comme prise (`markArchivesTaken`).
+
 ## [0.415.0] — 13/12/2026 — Hébergement plus fiable (audit à 360°, TECH-001 à TECH-007)
 
 ### Modifié (Jonas, 13/12/2026 : « fait tout ce que tu as proposé », audit à 360° de la v0.410)

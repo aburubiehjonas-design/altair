@@ -1,5 +1,5 @@
 {
-  "id": "9c55d1b2-443c-4a63-8068-a51acf9716ad",
+  "id": "26641a03-907b-4909-98e5-21114c175ae4",
   "prevId": "046a5360-1d1a-4175-b8c2-83b99c572c90",
   "version": "7",
   "dialect": "postgresql",
@@ -10265,6 +10265,24 @@
         },
         "replaced_person": {
           "name": "replaced_person",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "part_time_schedule": {
+          "name": "part_time_schedule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intern_tutor": {
+          "name": "intern_tutor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intern_place": {
+          "name": "intern_place",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -50681,18 +50699,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "min_order_quantity": {
-          "name": "min_order_quantity",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "min_order_unit": {
-          "name": "min_order_unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "order_cutoff": {
           "name": "order_cutoff",
           "type": "text",
@@ -50872,10 +50878,6 @@
         "suppliers_cutoff_ck": {
           "name": "suppliers_cutoff_ck",
           "value": "\"suppliers\".\"order_cutoff\" IS NULL OR \"suppliers\".\"order_cutoff\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
-        },
-        "suppliers_min_order_qty_ck": {
-          "name": "suppliers_min_order_qty_ck",
-          "value": "(\"suppliers\".\"min_order_quantity\" IS NULL AND \"suppliers\".\"min_order_unit\" IS NULL) OR (\"suppliers\".\"min_order_quantity\" > 0 AND \"suppliers\".\"min_order_unit\" IN ('bouteille', 'L'))"
         },
         "suppliers_siret_ck": {
           "name": "suppliers_siret_ck",

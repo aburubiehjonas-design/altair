@@ -1566,8 +1566,15 @@
     {
       "idx": 223,
       "version": "7",
-      "when": 1797183939587,
-      "tag": "0223_franco_bouteilles_litres",
+      "when": 1797184066725,
+      "tag": "0223_contrats_stagiaires_temps_partiel",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1797242582306,
+      "tag": "0224_franco_bouteilles_litres",
       "breakpoints": true
     }
   ]

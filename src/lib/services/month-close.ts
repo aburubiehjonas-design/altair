@@ -7,7 +7,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
 import { absenceShort, addDays } from "@/lib/team/planning";
 import { decimalHours } from "@/lib/team/payroll";
@@ -47,7 +47,7 @@ export type MonthCloseView = Awaited<ReturnType<typeof monthCloseView>>;
 
 /** Page Fin de mois : variables, contrôles, versions envoyées et corrections depuis le dernier envoi. */
 export async function monthCloseView(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
+  assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
   const sensitive = hasPermission(ctx, "team.sensitive");
@@ -174,7 +174,7 @@ export async function closeMonth(ctx: AccessContext, input: z.input<typeof close
 
 /** Version envoyée (pour le fichier Excel « tel qu'envoyé »). */
 export async function closingSnapshot(ctx: AccessContext, establishmentId: string, month: string, version: number, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
+  assertPayrollRead(ctx);
   assertPermission(ctx, "team.sensitive");
   await requireEstablishment(ctx, establishmentId, dbx);
   const C = schema.payrollMonthClosings;
@@ -185,7 +185,7 @@ export async function closingSnapshot(ctx: AccessContext, establishmentId: strin
 
 /** Lignes du mois pour le fichier Excel (données du jour). */
 export async function monthVariables(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
+  assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
   return (await buildVariables(ctx, establishmentId, month, hasPermission(ctx, "team.sensitive"), dbx)).rows;

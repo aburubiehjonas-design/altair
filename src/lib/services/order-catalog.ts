@@ -42,7 +42,7 @@ export interface CatalogOffer {
 }
 export interface CatalogItem {
   itemId: string; name: string; family: string | null; category: string; unit: string;
-  /** Contenance d'une unité (75 cl la bouteille…) : compte le franco en litres ou en bouteilles (v0.421). */
+  /** Contenance d'une unité (75 cl la bouteille…) : compte le franco en litres ou en bouteilles (v0.429). */
   netQuantity: string | null; netUnit: string | null;
   /** Illustration choisie automatiquement d'après le nom (jamais à ajouter à la main). */
   image: string;
@@ -61,7 +61,7 @@ export interface CatalogItem {
 export interface CatalogSupplier {
   id: string; name: string; email: string | null;
   minOrderHt: string | null; cutoff: string | null; cutoffPassed: boolean;
-  /** Franco en euros, bouteilles ou litres (v0.421) ; null sans franco. */
+  /** Franco en euros, bouteilles ou litres (v0.429) ; null sans franco. */
   franco: Franco | null;
   /** Livraison obtenue en commandant maintenant (heure limite comprise). */
   delivery: string | null;

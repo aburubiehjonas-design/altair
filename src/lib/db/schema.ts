@@ -211,7 +211,7 @@ export const companies = pgTable("companies", {
   vatNumber: text("vat_number"),
   isHolding: boolean("is_holding").notNull().default(false),
   /** Mentions employeur des documents RH (lot 4, étape 4) : représentant, caisses, service de santé au travail. */
-  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; urssafCode?: string; occupationalHealthCode?: string }>(),
+  hrSettings: jsonb("hr_settings").$type<{ representativeName?: string; representativeTitle?: string; representativeCivility?: string; rcsCity?: string; urssafNumber?: string; mobilityArea?: string; registeredAddress?: string; urssaf?: string; pensionFund?: string; healthInsurer?: string; welfareFund?: string; occupationalHealth?: string; urssafCode?: string; occupationalHealthCode?: string; videoSurveillance?: string }>(),
   /**
    * Paramètres de l'impôt sur les sociétés estimé (vue Bénéfice, FIN-PROFIT-002), à valider par l'expert-comptable.
    * Null : valeurs par défaut (15 % jusqu'à 42 500 € puis 25 %, art. 219 CGI). Montants et taux en chaînes décimales.
@@ -640,7 +640,7 @@ export const suppliers = pgTable("suppliers", {
   /** Conditions de commande : minimum HT, heure limite (HH:MM), délai de livraison, frais de livraison. */
   minOrderHt: money("min_order_ht"),
   /**
-   * Franco en bouteilles ou en litres (v0.421, Jonas 13/12/2026) : unité « bouteille » ou « L » et minimum dans cette unité.
+   * Franco en bouteilles ou en litres (v0.429, Jonas 13/12/2026) : unité « bouteille » ou « L » et minimum dans cette unité.
    * Null = franco en euros (min_order_ht). Renseigné, il l'emporte sur min_order_ht (que l'on vide en le saisissant).
    */
   minOrderQuantity: numeric("min_order_quantity", { precision: 19, scale: 4 }),
@@ -1621,6 +1621,11 @@ export const employeeContracts = pgTable("employee_contracts", {
   monthlyGross: money("monthly_gross"),
   cddReason: text("cdd_reason"),
   replacedPerson: text("replaced_person"),
+  /** Temps partiel (L3123-6, RH-003 v0.411) : répartition de la durée entre les jours, écrite dans le contrat. */
+  partTimeSchedule: text("part_time_schedule"),
+  /** Stage (registre unique, partie stagiaires, RH-004 v0.411) : tuteur et lieu de présence (vide = l'établissement). */
+  internTutor: text("intern_tutor"),
+  internPlace: text("intern_place"),
   mealBenefit: text("meal_benefit"),
   endReason: text("end_reason"),
   /** Heure d'embauche (HH:MM) demandée par la DPAE (v0.137), sur le contrat initial. */

@@ -34,7 +34,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
     <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
       <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
       <div className="grid items-end gap-4 sm:grid-cols-2">
-        {/* Franco en euros HT, en bouteilles ou en litres (v0.421) : vérifié au panier dans cette unité. */}
+        {/* Franco en euros HT, en bouteilles ou en litres (v0.429) : vérifié au panier dans cette unité. */}
         <div><Label htmlFor="s-min">Franco (minimum de commande)</Label>
           <div className="flex gap-2">
             <Input id="s-min" name="minOrderHt" inputMode="decimal" className="min-w-0 flex-1" defaultValue={supplier?.minOrderUnit ? money(supplier?.minOrderQuantity) : money(supplier?.minOrderHt)} placeholder="Ex. 200" />

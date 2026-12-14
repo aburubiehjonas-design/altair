@@ -5,7 +5,7 @@
  * à l'état enregistré et la raison s'affiche. « Cde » marque le jour où il faut commander (délai du fournisseur).
  * v0.369 (Jonas 12/12/2026) : le délai (J+1…), l'heure limite et le franco se changent aussi dans la ligne, enregistrés tout de
  * suite sur la fiche du fournisseur ; les « Cde » suivent le nouveau délai.
- * v0.421 (Jonas 13/12/2026) : le « Cas particulier » s'écrit directement dans la case (Entrée ou clic ailleurs enregistre,
+ * v0.429 (Jonas 13/12/2026) : le « Cas particulier » s'écrit directement dans la case (Entrée ou clic ailleurs enregistre,
  * Échap annule), sans passer par la fiche. Le franco se choisit en € HT, en bouteilles ou en litres.
  */
 import { useState, useTransition } from "react";
@@ -103,7 +103,7 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
               title="Minimum de commande HT (vide : sans franco)" onChange={(e) => setFranco(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
               onBlur={() => { if (franco.trim() !== prevFranco) saveTerm("minOrderHt", franco, () => setFranco(prevFranco), unit); }} />
-            {/* Unité du franco (v0.421) : euros HT, bouteilles ou litres ; vérifiée au panier dans cette unité. */}
+            {/* Unité du franco (v0.429) : euros HT, bouteilles ou litres ; vérifiée au panier dans cette unité. */}
             <select className={cn(field, "w-[8.5rem]")} value={unit} disabled={termsPending} aria-label={`Unité du franco de ${supplierName}`} data-planning-franco-unit
               title="Franco en euros HT, en bouteilles ou en litres" onChange={(e) => { const u = e.target.value as FrancoUnit; setUnit(u); if (franco.trim()) saveTerm("minOrderHt", franco, () => setUnit(prevUnit), u); }}>
               {FRANCO_UNITS.map((u) => <option key={u} value={u}>{FRANCO_UNIT_LABELS[u]}</option>)}

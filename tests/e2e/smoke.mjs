@@ -739,6 +739,11 @@ await step("planning : shift, repos, alerte HCR, publication, vue jour", async (
   await p.fill("#va-end", "23:45");
   await p.click("button:has-text('Valider le shift')");
   await row.locator("[data-shift-validated-mark]").first().waitFor();
+  // v0.422 : « Valider le shift » directement dans la petite fenêtre (shift du 24/11), sans « Plus d'options ».
+  const marks = await p.locator("[data-shift-validated-mark]").count();
+  await row.locator("td[data-drop$='|2026-11-24'] [data-shift-id]", { hasText: "8h00 - 12h30" }).click();
+  await p.locator("[data-shift-popover] [data-quick-validate]").click();
+  await p.waitForFunction(([n]) => document.querySelectorAll("[data-shift-validated-mark]").length > n, [marks]);
   await p.locator("[data-stats-toggle]").click();
   await p.getByRole("link", { name: "Heures et budget par salarié" }).click();
   await p.fill("#bu-sales", "12 000");
@@ -1795,8 +1800,13 @@ await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi
   await p.waitForURL(/mode=rafale/);
   await p.waitForLoadState("networkidle");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
-  await p.setInputFiles("#tr-burst", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]);
-  await p.getByText("2 étiquette(s) enregistrée(s) dans cette série.").waitFor();
+  // v0.426 : chaque photo prise s'affiche en vignette, on retire une ratée, puis on enregistre la série.
+  for (const n of ["a", "b", "c"]) await p.setInputFiles("#tr-burst", [{ name: `${n}.png`, mimeType: "image/png", buffer: png }]);
+  await p.getByText("3 photos à enregistrer").waitFor();
+  await p.getByRole("button", { name: "Retirer la photo 2", exact: true }).click();
+  await p.getByText("2 photos à enregistrer").waitFor();
+  await p.click("button:has-text('Enregistrer les 2 étiquettes')");
+  await p.getByText("2 étiquettes enregistrées.").waitFor();
   await p.reload();
   await p.locator("a:has-text('Compléter')").first().click();
   await p.waitForURL(/completer=/);
@@ -3657,9 +3667,9 @@ await step("centre de notifications : préférence, essai, historique, modèles"
   await box.check();
   await g.page.waitForLoadState("networkidle");
   await g.page.locator("#phone").fill("06 12 34 56 78");
-  await g.page.locator("button:has-text('Enregistrer le numéro')").click();
+  await g.page.locator("form:has(#phone) button[type=submit]").click();
   await g.page.getByText("Numéro enregistré : +33612345678.").waitFor();
-  await g.page.locator("button:has-text(\"M'envoyer une notification d'essai\")").click();
+  await g.page.locator("button:has-text(\"M'envoyer un essai\")").click();
   await g.page.getByText(/Essai envoyé : cloche/).waitFor();
   await g.page.reload();
   assert.equal(await g.page.getByLabel("Planning : SMS").isChecked(), true);
@@ -3822,6 +3832,23 @@ await step("téléphone 320 px : accueil Achats sans débordement, Affichage une
   await q.locator('[data-template-thumb="wifi"]').waitFor({ state: "visible" });
   await shot(q, "09c-affichage-telephone");
   await m.close();
+});
+
+await step("Mercuriales › Importer : fournisseur reconnu tout seul par le nom du fichier, même aperçu, tout décocher", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await g.page.goto(BASE + "/achats/mercuriales");
+  await g.page.locator("[data-mercuriale-import]").click();
+  await g.page.waitForURL(/\/achats\/mercuriales\/importer/);
+  assert.equal(await g.page.locator("#t-supplier").inputValue(), "");
+  await g.page.setInputFiles("#t-file", { name: "tarifs grossiste fictif demo.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Prix HT\nProduit import E2E;4,20\n") });
+  await g.page.locator("[data-price-recognized]").getByText("Grossiste fictif").waitFor();
+  await g.page.locator("[data-price-apply]").waitFor();
+  await g.page.locator("[data-price-uncheck-all]").click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), true, "rien de coché");
+  await g.page.locator("[data-price-check-all]").getByRole("button", { name: "Tout cocher" }).click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), false);
+  await g.ctx.close();
 });
 
 await browser.close();

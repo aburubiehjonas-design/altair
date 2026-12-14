@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent }
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/primitives";
 import { lookupAddressAction, type AddressLookupState } from "./actions";
-import type { AddressKind, AddressSuggestion } from "@/lib/structure/address-directory";
+import { oneLineAddress, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
 
 /**
  * Champ avec suggestions automatiques (Base Adresse Nationale, via la Géoplateforme de l'IGN, sans clé) :
@@ -11,17 +11,19 @@ import type { AddressKind, AddressSuggestion } from "@/lib/structure/address-dir
  * - kind « municipality » : on tape la commune de naissance, ALTAIR remplit la commune et le département (et « France »).
  * La saisie à la main reste possible : sans réseau ou sans résultat, le champ reste un champ texte ordinaire.
  */
-export function AddressField({ id, name, defaultValue, kind, fill, invalid, placeholder, lookup = lookupAddressAction }: {
+export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid, placeholder, lookup = lookupAddressAction, oneLine = false }: {
   id: string;
   name: string;
   defaultValue: string;
   kind: AddressKind;
   /** Identifiants des champs à remplir au choix d'une suggestion. */
-  fill: { postalCode?: string; city?: string; department?: string; country?: string };
+  fill?: { postalCode?: string; city?: string; department?: string; country?: string };
   invalid?: boolean;
   placeholder?: string;
   /** Recherche à utiliser (par défaut celle de la fiche salarié ; la fiche fournisseur a la sienne, droit Achats). */
   lookup?: (q: string, kind: AddressKind) => Promise<AddressLookupState>;
+  /** Adresse complète sur une seule ligne (ex. siège social d'une société) : la suggestion choisie donne « voie, code postal ville ». */
+  oneLine?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [typed, setTyped] = useState(false);
@@ -66,7 +68,7 @@ export function AddressField({ id, name, defaultValue, kind, fill, invalid, plac
       el.value = v;
       el.dispatchEvent(new Event("input", { bubbles: true }));
     };
-    setValue(kind === "municipality" ? (r.city ?? r.label) : (r.street ?? r.label));
+    setValue(kind === "municipality" ? (r.city ?? r.label) : oneLine ? oneLineAddress(r) : (r.street ?? r.label));
     set(fill.postalCode, r.postalCode);
     set(fill.city, r.city);
     set(fill.department, r.department);

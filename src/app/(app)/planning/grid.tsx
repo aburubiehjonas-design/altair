@@ -9,6 +9,7 @@
  * puis la grille se met à jour sans remonter en haut de la page.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
-  dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, type DndResult,
+  dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, quickValidateShift, type DndResult,
 } from "./actions";
 
 const SHIFT_MIME = "application/x-altair-shift";
@@ -153,6 +154,8 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
   );
 }
 
+/** Jour de Paris (AAAA-MM-JJ), côté navigateur : le serveur refait le contrôle. */
+const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const field = "h-8 w-full rounded-[8px] border border-border bg-surface px-2 text-[13px] text-fg focus:border-accent focus:outline-none";
 const small = "mb-0.5 block text-[11px] font-medium text-muted";
 const btn = "h-8 rounded-[8px] px-3 text-[12px] font-semibold disabled:opacity-50";
@@ -165,7 +168,7 @@ function ShiftFields({ v, set, idp }: { v: { startTime: string; endTime: string;
     <div className="grid grid-cols-2 gap-2">
       <div><label htmlFor={`${idp}-s`} className={small}>Début</label><input id={`${idp}-s`} type="time" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} className={field} required /></div>
       <div><label htmlFor={`${idp}-e`} className={small}>Fin</label><input id={`${idp}-e`} type="time" value={v.endTime} onChange={(e) => set("endTime", e.target.value)} className={field} required /></div>
-      <div><label htmlFor={`${idp}-b`} className={small}>Pause (min)</label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
+      <div><label htmlFor={`${idp}-b`} className={cn(small, "inline-flex items-center gap-1")}>Pause (min) <Hint rule="pause" /></label><input id={`${idp}-b`} inputMode="numeric" value={v.breakMinutes} onChange={(e) => set("breakMinutes", e.target.value)} className={field} placeholder="0" /></div>
       <div><label htmlFor={`${idp}-t`} className={small}>Nom du shift</label>
         <input id={`${idp}-t`} list="pl-tags" value={v.tag} onChange={(e) => set("tag", e.target.value)} className={field} placeholder="Matin, Fermeture…" />
         <datalist id="pl-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
@@ -623,6 +626,9 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
   const [v, setV] = useState({ startTime: shift.startTime, endTime: shift.endTime, breakMinutes: String(shift.breakMinutes || ""), tag: shift.tag ?? "" });
   const [meals, setMeals] = useState(shift.meals ?? 0);
   const done = (r: DndResult) => { if (r.ok) onClose(); };
+  // v0.422 : valider sans passer par « Plus d'options » (shift affecté, jour arrivé, pas encore validé).
+  const canValidate = !shift.validated && !!shift.employeeId && shift.date <= todayParis();
+  const changed = v.startTime !== shift.startTime || v.endTime !== shift.endTime || v.breakMinutes !== String(shift.breakMinutes || "") || v.tag !== (shift.tag ?? "") || meals !== (shift.meals ?? 0);
   return (
     <Popover anchor={anchor} onClose={onClose} label={shift.tag ? `Shift ${shift.tag}` : "Shift"}>
       <form onSubmit={(e) => { e.preventDefault(); run(quickSaveShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals) }), done); }} className="space-y-2" data-shift-popover>
@@ -641,6 +647,9 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
+            {canValidate && <button type="button" disabled={pending} data-quick-validate title="Valide le shift tel qu'il est (heures réelles = ces horaires), comme dans « Plus d'options »"
+              onClick={() => run(quickValidateShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals), changed }), done)}
+              className={cn(btn, "bg-success text-white hover:opacity-90")}>✓ Valider le shift</button>}
             <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>
             <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="ml-auto text-[12px] text-accent hover:underline">Plus d&apos;options</Link>
           </div>

@@ -66,7 +66,7 @@ describe("Fournisseurs", () => {
     expect(audit.filter((a) => a.action === "supplier.planning_terms").length).toBe(4);
   });
 
-  it("planning : cas particulier écrit directement dans le tableau (v0.421)", async () => {
+  it("planning : cas particulier écrit directement dans le tableau (v0.429)", async () => {
     const id = (await createSupplier(A.ctx, { name: "Boucherie Cas", orderNote: "Ancien" })).id;
     expect(await setSupplierPlanningTerms(A.ctx, id, { orderNote: "  Commande le dimanche\n pour le lundi " })).toMatchObject({ orderNote: "Commande le dimanche pour le lundi" });
     expect((await getSupplier(A.ctx, id))?.orderNote).toBe("Commande le dimanche pour le lundi");

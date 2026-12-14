@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
 import { francoAmount, francoOf, francoStatus, lineFrancoQuantity } from "@/lib/purchasing/franco";
 
-describe("Franco en euros, bouteilles ou litres (v0.421)", () => {
+describe("Franco en euros, bouteilles ou litres (v0.429)", () => {
   it("lit le franco du fournisseur (la quantité l'emporte)", () => {
     expect(francoOf({ minOrderHt: "200.0000" })).toEqual({ unit: "eur", min: "200" });
     expect(francoOf({ minOrderHt: null, minOrderQuantity: "24.0000", minOrderUnit: "bouteille" })).toEqual({ unit: "bouteille", min: "24" });

@@ -173,7 +173,7 @@ export async function assertFranco(dbx: DB, supplierId: string, linesHt: string,
     if (ht.compare(min) >= 0) return;
     throw new OrderError(`Franco non atteint chez ${sup!.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`);
   }
-  // Franco en bouteilles ou en litres (v0.421) : compté sur les produits du bon, dans l'unité du fournisseur.
+  // Franco en bouteilles ou en litres (v0.429) : compté sur les produits du bon, dans l'unité du fournisseur.
   const st = francoStatus(franco, await francoLinesOf(dbx, orderId));
   if (st.ok) return;
   throw new OrderError(`Franco non atteint chez ${sup!.name} : minimum ${francoAmount(franco.unit, franco.min)}, commande ${francoAmount(franco.unit, st.reached)} (encore ${francoAmount(franco.unit, st.missing)}). La commande reste en brouillon.`);

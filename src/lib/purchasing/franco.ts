@@ -1,5 +1,5 @@
 /**
- * Franco d'un fournisseur (v0.421, Jonas 13/12/2026) : un minimum de commande en euros HT (cas courant), ou en bouteilles,
+ * Franco d'un fournisseur (v0.429, Jonas 13/12/2026) : un minimum de commande en euros HT (cas courant), ou en bouteilles,
  * ou en litres (« des fois sur un fournisseur c'est minimum franco en bouteilles ou litres »). Le panier, le bon de commande
  * et l'envoi vérifient le franco dans SA unité. Calcul en décimal, jamais en flottant.
  *
