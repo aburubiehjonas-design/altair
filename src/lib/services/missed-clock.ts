@@ -1,0 +1,68 @@
+/**
+ * Oubli de pointage signalé (audit RH R-18, v0.435).
+ *
+ * Passe du planificateur : un quart d'heure après le début d'un shift publié, si le salarié n'a aucun pointage ce jour-là,
+ * il reçoit un rappel (cloche, téléphone ou e-mail selon ses préférences « Planning ») et les responsables de la pointeuse
+ * de l'établissement une ligne « oubli de pointage ». Une seule fois par shift (`shifts.missed_clock_alert_at`). Seulement
+ * dans les établissements qui se servent de la pointeuse (au moins un pointage sur les 30 derniers jours), jamais pour une
+ * organisation de démonstration. Rien n'est pointé à la place du salarié.
+ */
+import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { parisHHMM, serviceDay } from "@/lib/team/clock";
+import { missedClockDue } from "@/lib/team/emargement";
+import { mondayOf } from "@/lib/team/planning";
+import { dispatchNotification, membersWith } from "./notification-center";
+
+const S = schema.shifts, CE = schema.clockEvents, W = schema.planningWeeks;
+const hm = (t: string) => t.slice(0, 5).replace(":", " h ");
+
+export async function runMissedClockAlerts(now: Date = new Date(), dbx: DB = defaultDb): Promise<{ sent: number; establishments: number }> {
+  const day = serviceDay(now), nowHHMM = parisHHMM(now);
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  const shifts = await dbx.select({ id: S.id, org: S.organizationId, est: S.establishmentId, employeeId: S.employeeId, team: S.team, start: S.startTime })
+    .from(S).innerJoin(schema.organizations, eq(schema.organizations.id, S.organizationId))
+    .where(and(eq(S.date, day), eq(schema.organizations.isDemo, false), isNull(S.missedClockAlertAt), isNull(S.validatedAt), eq(S.noShow, false)));
+  const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM));
+  if (!due.length) return { sent: 0, establishments: 0 };
+  const ests = [...new Set(due.map((s) => s.est))];
+  // Établissements qui se servent de la pointeuse.
+  const using = new Set((await dbx.selectDistinct({ e: CE.establishmentId }).from(CE).where(and(inArray(CE.establishmentId, ests), gte(CE.at, since)))).map((r) => r.e));
+  const monday = mondayOf(day);
+  const weeks = await dbx.select({ e: W.establishmentId, at: W.publishedAt, teams: W.publishedTeams }).from(W).where(and(inArray(W.establishmentId, ests), eq(W.weekStart, monday)));
+  const published = (est: string, team: string) => weeks.some((w) => w.e === est && w.at && (!w.teams || w.teams.includes(team)));
+  const candidates = due.filter((s) => using.has(s.est) && published(s.est, s.team));
+  if (!candidates.length) return { sent: 0, establishments: 0 };
+  const clocked = new Set((await dbx.selectDistinct({ e: CE.employeeId }).from(CE)
+    .where(and(eq(CE.day, day), inArray(CE.employeeId, candidates.map((s) => s.employeeId!))))).map((r) => r.e));
+  const missed = candidates.filter((s) => !clocked.has(s.employeeId!));
+  if (!missed.length) return { sent: 0, establishments: 0 };
+
+  const people = await dbx.select({ id: schema.employees.id, firstName: schema.employees.firstName, lastName: schema.employees.lastName, userId: schema.employees.userId, archivedAt: schema.employees.archivedAt })
+    .from(schema.employees).where(inArray(schema.employees.id, missed.map((s) => s.employeeId!)));
+  const names = await dbx.select({ id: schema.establishments.id, name: schema.establishments.name }).from(schema.establishments).where(inArray(schema.establishments.id, ests));
+  let sent = 0;
+  const touched = new Set<string>();
+  for (const est of new Set(missed.map((s) => s.est))) {
+    const mine = missed.filter((s) => s.est === est);
+    // Marqué avant l'envoi : deux passes simultanées n'envoient pas deux fois.
+    const marked = await dbx.update(S).set({ missedClockAlertAt: now }).where(and(inArray(S.id, mine.map((s) => s.id)), isNull(S.missedClockAlertAt))).returning({ id: S.id });
+    const ok = new Set(marked.map((m) => m.id));
+    const list = mine.filter((s) => ok.has(s.id)).map((s) => ({ s, p: people.find((p) => p.id === s.employeeId) })).filter((x) => x.p && !x.p.archivedAt);
+    if (!list.length) continue;
+    const org = list[0]!.s.org, estName = names.find((n) => n.id === est)?.name ?? "l'établissement";
+    for (const { s, p } of list) {
+      if (!p!.userId) continue;
+      await dispatchNotification(dbx, org, [p!.userId], { category: "planning", kind: "oubli_pointage", title: `Pensez à pointer : votre shift a commencé à ${hm(s.start)}`,
+        body: `${estName} : aucun pointage pour l'instant. Pointez sur la borne, ou prévenez votre responsable.`, href: "/mon-planning", email: false });
+    }
+    const managers = await membersWith(dbx, org, "clock.manage", est);
+    const label = list.map(({ s, p }) => `${p!.firstName} ${p!.lastName.toUpperCase()} (${hm(s.start)})`).join(" · ");
+    await dispatchNotification(dbx, org, managers, { category: "planning", kind: "oubli_pointage",
+      title: list.length === 1 ? `Oubli de pointage à ${estName} : ${list[0]!.p!.firstName} ${list[0]!.p!.lastName.toUpperCase()}` : `Oublis de pointage à ${estName} : ${list.length} salariés`,
+      body: label, href: `/pointeuse/emargement?e=${est}`, email: false });
+    sent += list.length;
+    touched.add(est);
+  }
+  return { sent, establishments: touched.size };
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "shifts" ADD COLUMN "missed_clock_alert_at" timestamp with time zone;

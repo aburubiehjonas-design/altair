@@ -6,6 +6,7 @@ import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HourBankError, addHourBankCorrection, deleteHourBankAdjustment, reportHourBank } from "@/lib/services/hour-bank";
 import { PayrollDeductionError, decideAdvance, markAdvancePaid } from "@/lib/services/payroll-deductions";
 import { MonthCloseError, closeMonth } from "@/lib/services/month-close";
+import { EmargementError, validateMatching } from "@/lib/services/emargement";
 import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
@@ -17,7 +18,7 @@ async function run(permission: Permission, fn: (ctx: Awaited<ReturnType<typeof r
   let message: string;
   try { message = await fn(s.ctx); } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof MonthCloseError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof HourBankError || e instanceof PayrollDeductionError || e instanceof MonthCloseError || e instanceof EmargementError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[rh]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -75,4 +76,13 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
     const row = await closeMonth(ctx, { establishmentId: str(f, "establishmentId"), month: str(f, "month"), note: str(f, "note") });
     return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
   }, ["/rh/fin-de-mois"]);
+}
+
+/** Fin de mois (audit RH R-17) : valider d'un coup les journées dont le pointage colle au planning (un quart d'heure près). */
+export async function validateMatchingAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("team.manage", async (ctx) => {
+    const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
+    if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
+    return `${r.validated} journée(s) validée(s) avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
+  }, ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"]);
 }

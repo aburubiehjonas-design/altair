@@ -59,6 +59,7 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
             <option value="" disabled>Choisir l&apos;équipe</option>
             {[...new Set([...(v("team") ? [v("team")] : []), ...teams])].map((t) => <option key={t} value={t}>{t}</option>)}
           </Select>
+          <p className="mt-1 text-xs text-muted">Elle suit ensuite le poste du contrat (Salle, Bar, Accueil, Cuisine).</p>
           {fe.team && <p className="mt-1 text-xs text-danger">{fe.team}</p>}
         </div>
       </Section>

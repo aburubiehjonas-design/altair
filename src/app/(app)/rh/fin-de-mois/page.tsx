@@ -12,7 +12,8 @@ import { Card, EmptyState, Input, buttonClass, tableClass } from "@/components/u
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
-import { closeMonthAction } from "../actions";
+import { closeMonthAction, validateMatchingAction } from "../actions";
+import { matchingShifts } from "@/lib/services/emargement";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };
 
@@ -44,6 +45,9 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
   const last = v.versions[0] ?? null;
   const red = v.checks.filter((c) => c.severity === "rouge").length;
   const q = `e=${est.id}&mois=${month}`;
+  // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
+  const canValidate = canSend && hasPermission(s.ctx, "team.manage");
+  const matching = canValidate ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).catch(() => []) : [];
   return (
     <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="fin" title="Fin de mois"
       description="Ce que la comptable reçoit pour faire les bulletins.">
@@ -63,6 +67,13 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       <section className="mb-6" aria-labelledby="fm-checks">
         <h2 id="fm-checks" className="mb-2 text-[15px] font-semibold">1. À vérifier</h2>
+        {matching.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-[12px] bg-[#D9EEDD] px-4 py-3 text-sm text-[#1F4D2E]" data-matching>
+            <span className="min-w-0 flex-1"><b>{matching.length} journée{matching.length > 1 ? "s" : ""} pointée{matching.length > 1 ? "s" : ""} comme prévu</b> (à un quart d&apos;heure près). Les autres restent à regarder une par une.</span>
+            <ActionForm action={validateMatchingAction} submit={`Tout valider (${matching.length})`} pending="Validation…" className="shrink-0"
+              hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }} />
+          </div>
+        )}
         {!v.checks.length ? <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>Tout est complet.</p> : (
           <ul className="space-y-2" data-checks>
             {v.checks.map((c) => (

@@ -1750,6 +1750,8 @@ export const shifts = pgTable("shifts", {
   meals: integer("meals").notNull().default(0),
   noShow: boolean("no_show").notNull().default(false),
   validatedAt: timestamp("validated_at", { withTimezone: true }),
+  /** Rappel « oubli de pointage » envoyé (audit RH R-18, v0.435) : une seule fois par shift. */
+  missedClockAlertAt: timestamp("missed_clock_alert_at", { withTimezone: true }),
   validatedBy: uuid("validated_by").references(() => users.id),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
