@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, allowedNext, type ClockKind, type ClockSession } from "@/lib/team/clock";
 import {
-  assignSessions, emargementStatus, initials, kioskStatus, offPlan, realDuration, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift,
+  assignSessions, emargementStatus, initials, kioskStatus, matchesPlan, offPlan, realDuration, suggestReal, type EmargementStatus, type KioskStatus, type PlannedShift,
 } from "@/lib/team/emargement";
 import { requireEstablishment } from "./scope";
 import { readPhotoMode } from "./clock";
@@ -190,6 +190,40 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
     } catch (e) {
       errors.push(e instanceof Error ? e.message : "Erreur technique");
     }
+  }
+  return { validated, errors };
+}
+
+/**
+ * Journées qui collent au planning (audit RH R-17) : shifts « à traiter » d'un établissement entre deux dates (au plus
+ * jusqu'à la veille), pointés à l'arrivée et au départ à un quart d'heure près. Les journées sans pointage n'y sont jamais.
+ */
+export async function matchingShifts(ctx: AccessContext, establishmentId: string, from: string, to: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  const a = isoDate.parse(from), b = isoDate.parse(to);
+  const today = serviceDay(now);
+  const items: { shiftId: string; actualStart: string; actualEnd: string; actualBreakMinutes: number; meals: number }[] = [];
+  for (let d = a; d <= b && d < today; d = nextDay(d)) {
+    const day = await emargementDay(ctx, establishmentId, d, now, dbx);
+    for (const r of day.rows) {
+      if (!r.shiftId || r.status !== "a_traiter" || !r.planned || r.real?.source !== "pointage") continue;
+      if (!matchesPlan(r.planned, r.real)) continue;
+      items.push({ shiftId: r.shiftId, actualStart: r.real.start, actualEnd: r.real.end, actualBreakMinutes: r.real.breakMinutes, meals: r.mealTaken ? Math.max(1, r.meals) : r.meals });
+    }
+  }
+  return items;
+}
+const nextDay = (d: string) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+
+/** Valide d'un coup les journées qui collent au planning (chaque shift passe par validateShift : droits, contrôles, audit). */
+export async function validateMatching(ctx: AccessContext, establishmentId: string, from: string, to: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  const items = await matchingShifts(ctx, establishmentId, from, to, now, dbx);
+  if (!items.length) return { validated: 0, errors: [] as string[] };
+  let validated = 0;
+  const errors: string[] = [];
+  for (let i = 0; i < items.length; i += 200) {
+    const r = await validateEmargement(ctx, items.slice(i, i + 200), dbx);
+    validated += r.validated; errors.push(...r.errors);
   }
   return { validated, errors };
 }

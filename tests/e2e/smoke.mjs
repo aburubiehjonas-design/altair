@@ -625,7 +625,10 @@ let first = "";
 await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, registre du personnel", async () => {
   const p = owner.page;
   first = `E2E${Date.now().toString().slice(-6)}`;
+  // Audit RH R-13 : embauche en 8 champs par défaut, fiche complète en un lien.
   await p.goto(BASE + "/equipe/nouveau");
+  await p.waitForSelector("[data-quick-hire]");
+  await p.goto(BASE + "/equipe/nouveau?complet=1");
   await p.selectOption("#e-team", "Cuisine");
   await p.fill("#e-firstName", first);
   await p.fill("#e-birthName", "Testeur");
@@ -868,7 +871,7 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.getByRole("button", { name: "Afficher au planning" }).click();
   await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
   // Supprimer : seulement une fiche sans contrat, pointage ni document.
-  await p.goto(BASE + "/equipe/nouveau");
+  await p.goto(BASE + "/equipe/nouveau?complet=1");
   await p.selectOption("#e-team", "Salle");
   await p.fill("#e-firstName", "Doublon");
   await p.fill("#e-birthName", "Erreur");

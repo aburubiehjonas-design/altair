@@ -127,6 +127,16 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </dl>
       </section>
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié créée." /></div>}
+      {sp["embauche-rapide"] && (() => {
+        const k = sp["embauche-rapide"];
+        const title = "Salarié embauché, contrat enregistré.";
+        const text = k === "invite" ? "Son accès Mon planning lui est parti par e-mail : il complète lui-même sa fiche, vous serez prévenu pour vérifier."
+          : k === "lien" ? "Aucune boîte d'envoi reliée : ouvrez l'onglet Accès pour copier son lien de connexion et le lui transmettre."
+          : k === "compte" ? "Il a déjà un compte ALTAIR : Mon planning est ajouté à ses accès."
+          : k === "acces-refuse" ? "Son accès n'a pas pu être ouvert : faites-le depuis l'onglet Accès."
+          : "Sans e-mail : complétez sa fiche ici, ou ajoutez son e-mail pour qu'il la complète lui-même.";
+        return <div className="mb-4" data-quick-hired={k}><Alert tone={k === "acces-refuse" ? "warning" : "success"} title={title}>{text} Pensez à la DPAE avant le premier jour.</Alert></div>;
+      })()}
       {sp.avenant && (() => {
         const [weeks, delta, kind] = sp.avenant.split("~");
         const n = Number(weeks) || 0;

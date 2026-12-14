@@ -38,7 +38,12 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
   const atParis = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ");
   // v0.395 : compteurs du salarié en un coup d'œil (détail dans l'onglet Heures).
   const tiles: { label: string; value: string; sub: string; tone?: "danger" }[] = [];
-  if (counters?.month) tiles.push({ label: `Heures ${counters.month.label.split(" ")[0]}`, value: fmtHours(counters.month.total), sub: counters.month.validated ? `dont ${fmtHours(counters.month.validated)} validées` : "prévues" });
+  if (counters?.month) {
+    const m = counters.month;
+    // Audit RH R-15 : rien de publié ce mois → heures du contrat plutôt que « 0 h ».
+    const pending = m.total === 0 && m.unpublished > 0 && m.contractMonth !== null;
+    tiles.push({ label: `Heures ${m.label.split(" ")[0]}`, value: fmtHours(pending ? m.contractMonth! : m.total), sub: pending ? "au contrat" : m.validated ? `dont ${fmtHours(m.validated)} validées` : "prévues" });
+  }
   if (counters?.bank) tiles.push({ label: "Bande d'heures", value: signedHours(counters.bank.balance), sub: `au ${shortDate(counters.bank.until)}` });
   if (counters?.leave?.cp.eligible) tiles.push({ label: "Congés", value: fmtDays(counters.leave.cp.total), sub: "disponibles", tone: isNegative(counters.leave.cp.total) ? "danger" : undefined });
   const toSign = pending.filter((p) => !(p.upToDate && p.signedAt));

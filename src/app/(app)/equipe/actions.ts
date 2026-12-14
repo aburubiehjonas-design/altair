@@ -8,6 +8,7 @@ import { TeamError, addContract, correctContract, deleteContract, createEmployee
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/employee-exit";
 import { parseWorkPermitsField } from "@/lib/team/work-permits";
+import { quickHire } from "@/lib/services/onboarding";
 import { AddressDirectoryError, searchAddresses, type AddressKind, type AddressSuggestion } from "@/lib/structure/address-directory";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
@@ -64,6 +65,24 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
   }
   revalidatePath("/equipe");
   redirect(`/equipe/${id}?cree=1`);
+}
+
+/** Embauche en quelques champs (audit RH R-13) : salarié + contrat, accès Mon planning si un e-mail est donné. */
+export async function quickHireAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  let target: string;
+  try {
+    const keys = ["establishmentId", "firstName", "birthName", "position", "kind", "startDate", "endDate", "weeklyHours", "hourlyRateGross", "email", "sendAccess"] as const;
+    const r = await quickHire(s.ctx, Object.fromEntries(keys.map((k) => [k, str(f, k)])) as never);
+    const flag = !r.access ? "sans-acces" : r.access.error ? "acces-refuse" : r.access.emailed ? "invite" : r.access.invited ? "lien" : "compte";
+    target = `/equipe/${r.employee.id}?embauche-rapide=${flag}`;
+  } catch (e) {
+    const r = toError(e);
+    r.fieldErrors = Object.fromEntries(Object.entries(r.fieldErrors).map(([k, m]) => [k.startsWith("contract.") ? k.slice(9) : k, m]));
+    return r;
+  }
+  revalidatePath("/equipe");
+  redirect(target);
 }
 
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {

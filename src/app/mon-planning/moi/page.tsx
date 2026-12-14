@@ -8,6 +8,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, Input, Label } from "@/components/ui/primitives";
 import { PasswordForm } from "@/app/(app)/profil/forms";
 import { updateMyContactAction } from "../espace-actions";
+import { myMissingFields } from "@/lib/services/onboarding";
+import { CompleteMyFile } from "./complete-file";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -31,10 +33,12 @@ export default async function MyProfilePage() {
   );
   if (!p) return <><EmptyState title="Votre compte n'est relié à aucune fiche salarié">Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.</EmptyState><div className="mt-4">{password}</div></>;
   const e = p.employee, c = p.current;
+  const missing = (await myMissingFields(s.ctx).catch(() => null)) ?? [];
   return (
     <>
       <h1 className="text-[22px] font-bold tracking-[-0.02em] text-fg">{e.firstName} {e.lastName}</h1>
       <p className="mb-4 text-sm text-muted">{e.team} · {p.establishmentName}{c ? ` · ${c.position}` : ""}</p>
+      {missing.length > 0 && !e.archivedAt && <CompleteMyFile missing={missing} />}
       {/* v0.286 : signature tracée une fois, pour le planning et tous les documents. */}
       <Link href="/mon-planning/signature" className="mb-4 flex items-center gap-3 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong" data-ma-signature-link>
         <span className="flex-1 text-sm"><span className="block font-semibold text-fg">✍️ Ma signature et mon paraphe</span><span className="block text-xs text-muted">Pour le planning et tous vos documents</span></span>

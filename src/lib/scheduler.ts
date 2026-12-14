@@ -2,6 +2,7 @@ import { runDueSchedules } from "@/lib/services/reports";
 import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
+import { runMissedClockAlerts } from "@/lib/services/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
 import { runAllAutomations } from "@/lib/services/automations";
 import { runChallengeClosing } from "@/lib/services/challenges";
@@ -157,6 +158,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "planning à signer", run: async () => { const ps = await runPlanningSignatureAuto(now); if (ps.establishments) info(`planning à signer : ${ps.sent} envoi(s), ${ps.establishments} établissement(s)`); } },
     // Planning modifié après publication (v0.395) : chaque salarié dont les horaires ont changé est prévenu une fois, 10 min après la dernière modification.
     { name: "alertes de planning modifié", run: async () => { const pn = await runPlanningNotices(now); if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`); } },
+    // Audit RH R-18 : un quart d'heure après le début d'un shift publié sans pointage, rappel au salarié et aux responsables.
+    { name: "oublis de pointage", run: async () => { const mc = await runMissedClockAlerts(now); if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`); } },
     { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },

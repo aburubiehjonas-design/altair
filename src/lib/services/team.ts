@@ -132,7 +132,7 @@ export const contractSchema = z.object({
 });
 export type ContractInput = z.input<typeof contractSchema>;
 
-function sealSensitive(kind: "nir" | "iban", raw: string | undefined): string | null | undefined {
+export function sealSensitive(kind: "nir" | "iban", raw: string | undefined): string | null | undefined {
   if (raw === undefined) return undefined;
   if (!raw.trim()) return null;
   const v = kind === "nir" ? normalizeNir(raw) : normalizeIban(raw);

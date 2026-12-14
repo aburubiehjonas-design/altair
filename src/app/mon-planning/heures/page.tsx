@@ -42,8 +42,19 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card} data-my-month>
-          <p className="text-xs font-medium text-muted">Heures du mois</p>
-          <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.total)}</p>
+          {/* Audit RH R-15 : rien de publié ce mois → on montre ce qui est prévu au contrat plutôt qu'un « 0 h » qui inquiète. */}
+          {m.total === 0 && m.unpublished > 0 && m.contractMonth !== null ? (
+            <div data-my-month-pending>
+              <p className="text-xs font-medium text-muted">Prévu au contrat ce mois-ci</p>
+              <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.contractMonth)}</p>
+              <p className="mt-1 text-xs text-muted">Vos heures s&apos;affichent ici dès que votre responsable publie le planning de la semaine.</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-xs font-medium text-muted">Heures du mois</p>
+              <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.total)}</p>
+            </>
+          )}
           <dl className="mt-3 divide-y divide-border text-sm">
             <div className="flex justify-between py-1.5"><dt>Validées</dt><dd className="num font-semibold">{fmtHours(m.validated)}</dd></div>
             <div className="flex justify-between py-1.5"><dt>Prévues</dt><dd className="num font-semibold">{fmtHours(m.planned)}</dd></div>

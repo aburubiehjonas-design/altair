@@ -1,5 +1,6 @@
 # Feuille de route
 
+**14/12/2026 (v0.436)** : RH & Planning lot 2, embauche en 8 champs (le salarié complète sa fiche), fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne.
 **14/12/2026 (v0.434)** : RH & Planning lot 1, barre du bas du module, plus de code PIN, RH en 5 onglets, planning plus dense (7 jours sur tablette), fiche salarié compacte sur téléphone.
 **14/12/2026 (v0.433)** : audit Achats lot 1 : menu restaurant court, « À faire maintenant », réception « Tout est conforme », fiche technique en lecture, inventaire et planning fournisseurs simplifiés sur téléphone. Lots 2 (zéro saisie, hors ligne) et 3 (notifications) à suivre.
 

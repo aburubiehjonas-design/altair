@@ -129,3 +129,30 @@ export function emargementStatus(input: { shift: PlannedShift | null; validated:
 export function initials(first: string, last: string): string {
   return `${first.trim().charAt(0)}${last.trim().charAt(0)}`.toUpperCase() || "?";
 }
+
+/** Tolérance pour « le pointage colle au planning » (audit RH R-17) : un quart d'heure à l'arrivée et au départ. */
+export const MATCH_TOLERANCE_MINUTES = 15;
+const hm = (t: string) => { const [h, m] = t.split(":").map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+/** Écart en minutes entre deux heures « HH:MM », en tenant compte du passage de minuit (23:55 / 00:05 = 10 min). */
+export function clockGap(a: string, b: string): number {
+  const d = Math.abs(hm(a) - hm(b)) % 1440;
+  return Math.min(d, 1440 - d);
+}
+/**
+ * Vrai si les heures réelles proposées par le pointage collent au shift prévu (arrivée et départ à un quart d'heure près).
+ * Une journée sans pointage ne colle jamais : elle reste à confirmer par le responsable.
+ */
+export function matchesPlan(planned: { start: string; end: string }, real: { start: string; end: string } | null, tolerance = MATCH_TOLERANCE_MINUTES): boolean {
+  if (!real) return false;
+  return clockGap(planned.start, real.start) <= tolerance && clockGap(planned.end, real.end) <= tolerance;
+}
+
+/** Oubli de pointage (audit RH R-18) : rappel un quart d'heure après le début prévu, et plus du tout passé 2 heures. */
+export const MISSED_CLOCK_AFTER_MINUTES = 15;
+export const MISSED_CLOCK_WINDOW_MINUTES = 120;
+/** Vrai si un shift commencé à `start` (HH:MM) mérite un rappel à `nowHHMM` (journée de service : après minuit = +24 h). */
+export function missedClockDue(start: string, nowHHMM: string): boolean {
+  const svc = (t: string) => { const [h, m] = t.split(":").map(Number); const v = (h ?? 0) * 60 + (m ?? 0); return (h ?? 0) < SERVICE_DAY_CUTOFF_HOUR ? v + 1440 : v; };
+  const late = svc(nowHHMM) - svc(start);
+  return late >= MISSED_CLOCK_AFTER_MINUTES && late <= MISSED_CLOCK_WINDOW_MINUTES;
+}

@@ -1,4 +1,9 @@
-/* ALTAIR : service worker des notifications push (centre de notifications, v0.101). Aucune mise en cache de pages. */
+/* ALTAIR : service worker des notifications push (centre de notifications, v0.101).
+ * Mon planning sans réseau (audit RH R-16, v0.436) : seules les pages de l'application salarié (/mon-planning) sont gardées
+ * sur le téléphone, réseau d'abord, copie gardée en secours ; aucune autre page d'ALTAIR n'est mise en cache. La copie est
+ * effacée à la page de connexion (déconnexion ou session expirée). */
+const MY_CACHE = "altair-mon-planning-v1";
+const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/");
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -29,4 +34,44 @@ self.addEventListener("notificationclick", (event) => {
     }
     await self.clients.openWindow(url);
   })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/login") { event.waitUntil(caches.delete(MY_CACHE)); return; }
+  // Pages de Mon planning : réseau d'abord, copie gardée ; hors connexion, la dernière copie.
+  if (req.mode === "navigate" && inMyApp(url)) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req);
+        const landed = new URL(res.url || req.url);
+        if (res.ok && !res.redirected && inMyApp(landed)) { const c = await caches.open(MY_CACHE); await c.put(req, res.clone()); }
+        else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+        return res;
+      } catch {
+        const c = await caches.open(MY_CACHE);
+        return (await c.match(req, { ignoreSearch: false })) || (await c.match("/mon-planning")) || new Response(
+          "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.</p></body>",
+          { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+      }
+    })());
+    return;
+  }
+  // Fichiers de l'application (immuables) demandés par une page de Mon planning : gardés pour s'afficher hors connexion.
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/brand/")) {
+    let from = null;
+    try { from = req.referrer ? new URL(req.referrer) : null; } catch { from = null; }
+    if (!from || !inMyApp(from)) return;
+    event.respondWith((async () => {
+      const c = await caches.open(MY_CACHE);
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) await c.put(req, res.clone());
+      return res;
+    })());
+  }
 });
