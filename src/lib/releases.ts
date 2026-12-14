@@ -19,9 +19,10 @@ export const RELEASES = [
   {
     version: "0.443.0",
     date: "2026-12-14",
-    title: "Site : l'icône de chaque application",
+    title: "Site : l'icône de chaque application, slogan en haut de l'inscription",
     highlights: [
       { text: "Sur le site public, chaque application ALTAIR est présentée avec sa vraie icône, celle des boutiques, devant son nom.", href: "/decouvrir#applications" },
+      { text: "Inscription et connexion sur ordinateur : « Tout voir. Tout comprendre. Tout anticiper. » s'affiche en haut, sous le logo, et reste visible pendant que vous remplissez le formulaire.", href: "/inscription" },
     ],
   },
   {

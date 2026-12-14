@@ -1,6 +1,8 @@
 # Journal des modifications
 
-## [0.443.0] — 14/12/2026 — Site public : icônes des applications
+## [0.443.0] — 14/12/2026 — Site public : icônes des applications, slogan en haut de l'inscription
+
+- Modifié (Jonas, 14/12/2026 : « Met le texte en haut ! ») : panneau marine des pages d'inscription et de connexion (`src/app/inscription/shell.tsx`), slogan et 3 points juste sous le logo au lieu du bas, panneau fixe à la hauteur de l'écran pendant le défilement du formulaire.
 
 - Modifié (Jonas, 14/12/2026 : « met logo des application devant les texte pas les point en couleurs ») : l'encart « applications » de l'accueil affiche l'icône publiée de chaque application devant son nom, à la place du point de couleur. Icônes 144 px dans `public/brand/apps/store/` (copie des icônes des boutiques).
 - Test : chaque application de `store-apps.json` a son icône.
