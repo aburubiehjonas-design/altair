@@ -17,6 +17,7 @@ import { finishCooling } from "./haccp-cooling";
 import { requireEstablishment } from "./scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
+import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -384,4 +385,18 @@ export async function readTraceLabel(ctx: AccessContext, input: { photos?: Uint8
     try { texts.push(await ocrDocument(im.data, im.mime as OcrMime)); } catch (e) { if (!(e instanceof OcrError)) throw e; }
   }
   return parseLabelText(texts.join("\n"), today);
+}
+
+/**
+ * H-16 (audit HACCP v0.429) : produit retrouvé par son code-barres en traçabilité (droit d'enregistrer l'HACCP suffit,
+ * la tablette HACCP n'a pas accès aux stocks). Seulement les produits de l'organisation qui portent ce code.
+ */
+export async function traceItemByBarcode(ctx: AccessContext, raw: string, dbx: DB = defaultDb): Promise<{ code: string | null; name: string | null; error: string | null }> {
+  assertPermission(ctx, "haccp.record");
+  let code: string | null;
+  try { code = normalizeBarcode(raw); } catch (e) { if (e instanceof BarcodeError) return { code: null, name: null, error: e.message }; throw e; }
+  if (!code) return { code: null, name: null, error: "Code-barres vide." };
+  const I = schema.purchaseItems;
+  const [item] = await dbx.select({ name: I.name }).from(I).where(and(eq(I.organizationId, ctx.organizationId), eq(I.barcode, code), isNull(I.archivedAt)));
+  return { code, name: item?.name ?? null, error: null };
 }

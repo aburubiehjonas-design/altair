@@ -13,7 +13,7 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
 } from "@/lib/services/haccp-routines";
-import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, traceItemByBarcode, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings, saveWitnessSamples } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
@@ -295,6 +295,13 @@ export async function readTraceLabelAction(f: FormData): Promise<{ lot: string |
     if (!(e instanceof HaccpError || e instanceof PermissionDeniedError)) console.error("[haccp] lecture d'étiquette", e);
     return { lot: null, dlc: null, dateKind: null };
   }
+}
+/** H-16 : produit retrouvé par son code-barres (traçabilité). */
+export async function traceItemByBarcodeAction(code: string): Promise<{ name: string | null; message: string }> {
+  const s = await requirePage("haccp.record");
+  const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
+  if (r.error) return { name: null, message: r.error };
+  return r.name ? { name: r.name, message: `${r.name} : vérifiez et complétez.` } : { name: null, message: `Code ${r.code} inconnu : écrivez le nom du produit (ajoutez le code sur la fiche du produit pour la prochaine fois).` };
 }
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
