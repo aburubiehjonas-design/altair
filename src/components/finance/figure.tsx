@@ -66,7 +66,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
       <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
-        {formatFigure(figure)}
+        {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
