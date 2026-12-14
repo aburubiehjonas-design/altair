@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { PlatformError, recordRating, savePlatform, setQrMode } from "@/lib/services/review-platforms";
+import { PlatformError, confirmPage, recordRating, savePlatform, setQrMode } from "@/lib/services/review-platforms";
 import { ReviewError, addReview } from "@/lib/services/reputation";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
@@ -30,6 +30,14 @@ export async function platformLinksAction(_p: FormState, f: FormData): Promise<F
   try { await savePlatform(s.ctx, str(f, "establishmentId"), str(f, "platform"), { pageUrl: str(f, "pageUrl"), reviewUrl: str(f, "reviewUrl"), inQr: f.get("inQr") === "on" }); } catch (e) { return fail(e); }
   refresh();
   return { status: "success", message: "Liens enregistrés." };
+}
+
+/** « C'est ma page » ou lien collé : page enregistrée, lien d'avis déduit. */
+export async function confirmPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reviews.manage");
+  try { await confirmPage(s.ctx, str(f, "establishmentId"), str(f, "platform"), str(f, "pageUrl")); } catch (e) { return fail(e); }
+  refresh();
+  return { status: "success", message: "Page enregistrée." };
 }
 
 export async function qrModeAction(_p: FormState, f: FormData): Promise<FormState> {

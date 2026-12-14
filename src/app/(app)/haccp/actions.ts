@@ -13,10 +13,12 @@ import {
   archiveChecklistTemplate, archiveCleaning, cancelChecklistRun, cancelCleaningRecord, cancelOilCheck, createCleaningPreset, recordCleaning, recordOilCheck,
   saveChecklistTemplate, saveCleaningTask, saveZone, submitChecklist, deleteCleaning, moveCleaning,
 } from "@/lib/services/haccp-routines";
-import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
+import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
-import { saveHaccpDaySettings } from "@/lib/services/haccp-now";
+import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
+import { todayParis } from "@/lib/web/scope";
+import type { OfflineAction } from "@/lib/haccp/offline-actions";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
@@ -60,6 +62,28 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ 
     const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [], offline: { readAt: String(batch?.readAt ?? "") } });
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: r.count ? `${r.count} relevé(s) saisi(s) hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
+  } catch (e) {
+    const f = toError(e);
+    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+  }
+}
+
+/**
+ * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
+ * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
+ */
+export async function syncOfflineHaccpAction(item: OfflineAction): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const s = await requirePage("haccp.record");
+  try {
+    const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
+    const p = item?.payload;
+    if (p?.kind === "nettoyage") {
+      await recordCleaning(s.ctx, { establishmentId: String(item.establishmentId ?? ""), taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [], comment: String(p.comment ?? ""), offline });
+    } else if (p?.kind === "liste") {
+      await submitChecklist(s.ctx, { templateId: String(p.templateId ?? ""), answers: Array.isArray(p.answers) ? p.answers : [], comment: String(p.comment ?? ""), offline });
+    } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
+    revalidatePath("/haccp", "layout");
+    return { ok: true, retry: false, message: "Envoyé." };
   } catch (e) {
     const f = toError(e);
     return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
@@ -262,6 +286,16 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
     return photo.length > 1 ? `Étiquette enregistrée avec ${photo.length} photos.` : photo.length ? "Étiquette enregistrée avec sa photo." : "Étiquette enregistrée (sans photo).";
   });
 }
+/** H-11 : lot et DLC lus sur les photos de l'étiquette, pour pré-remplir le formulaire (rien n'est enregistré). */
+export async function readTraceLabelAction(f: FormData): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
+  const s = await requirePage("haccp.record");
+  try {
+    return await readTraceLabel(s.ctx, { photos: await photosOf(f), photoIds: f.getAll("photoId").map(String) }, todayParis());
+  } catch (e) {
+    if (!(e instanceof HaccpError || e instanceof PermissionDeniedError)) console.error("[haccp] lecture d'étiquette", e);
+    return { lot: null, dlc: null, dateKind: null };
+  }
+}
 /** Toutes les photos envoyées sous le nom « photo » (v0.249 : plusieurs par étiquette). */
 async function photosOf(f: FormData) {
   const files = f.getAll("photo").filter((x): x is File => x instanceof File && x.size > 0);
@@ -332,7 +366,24 @@ export async function cancelProductTempAction(_p: FormState, f: FormData): Promi
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => {
     const alert = str(f, "alertAfterMinutes");
-    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert) });
+    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert), ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}) });
     return "Enregistré.";
+  });
+}
+
+/** Jours de fermeture habituels (H-06) : « planning » rend la décision au planning. */
+export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const planning = str(f, "mode") !== "fixe";
+    await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
+    return "Enregistré.";
+  });
+}
+
+/** « On est ouvert » (H-06) : la journée compte comme ouverte, les tâches du jour reviennent. */
+export async function markOpenTodayAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.record", async (ctx) => {
+    await markOpenToday(ctx, str(f, "establishmentId"));
+    return "Journée ouverte.";
   });
 }

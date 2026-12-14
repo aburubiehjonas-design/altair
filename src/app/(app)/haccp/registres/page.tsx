@@ -16,18 +16,16 @@ export default async function HaccpRegistersPage() {
   const groups = HACCP_REGISTER_GROUPS.map((g) => ({ title: g.title, items: (g.items as readonly { href: string; label: string; hint: string }[]).filter((i) => canManage || !manageOnly.has(i.href)) }));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Registres et réglages" description="Tout ce qui ne se fait pas chaque jour en cuisine : registres, suivi, dossier de contrôle et réglages." />
+      <PageHeader eyebrow="ALTAIR HACCP" title="Tout le HACCP" />
       <div className="grid gap-4 lg:grid-cols-3">
         {groups.map((g) => (
           <Card key={g.title}>
             <CardTitle>{g.title}</CardTitle>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-2 space-y-0.5">
               {g.items.map((i) => (
                 <li key={i.href}>
-                  <Link href={i.href} className="block rounded-lg px-2 py-1.5 hover:bg-surface-2">
-                    <span className="block text-sm font-medium text-fg">{i.label}</span>
-                    <span className="block text-xs text-muted">{i.hint}</span>
-                  </Link>
+                  {/* H-04 : un nom court par ligne, l'explication au survol ; 44 px pour le doigt. */}
+                  <Link href={i.href} title={i.hint} className="flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-fg hover:bg-surface-2">{i.label}</Link>
                 </li>
               ))}
             </ul>

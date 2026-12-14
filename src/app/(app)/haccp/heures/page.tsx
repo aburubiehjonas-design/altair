@@ -4,12 +4,14 @@ import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp-routines";
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp-now";
-import { DEFAULT_READING_TIMES, readingSlots } from "@/lib/haccp/now";
+import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
-import { saveHaccpDaySettingsAction } from "../actions";
+import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction } from "../actions";
+
+const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 export const metadata: Metadata = { title: "Heures et rappels HACCP" };
 
@@ -26,14 +28,19 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
     ? await Promise.all([getHaccpDaySettings(s.ctx, est.id), listEquipment(s.ctx, [est.id]), cleaningPlan(s.ctx, est.id), listChecklistTemplates(s.ctx, est.id)])
     : [null, [], [], []];
   const tracked = equipment.filter((e) => e.tempTracked && !e.archivedAt);
-  const noTimeCleaning = plan.flatMap((z) => z.tasks.filter((t) => !t.dueBy && (t.frequency === "jour" || t.frequency === "service")).map((t) => `${z.zone.name} › ${t.name}`));
-  const noTimeLists = lists.filter((l) => !l.template.dueBy).map((l) => l.template.name);
+  // H-20 : les tâches sans heure prennent une heure automatique (ouverture 11 h, fermeture 23 h 30, le reste à l'heure ci-dessous).
+  const fallback = settings?.defaultDueBy ?? DEFAULT_DUE_BY;
+  const auto = [
+    ...plan.flatMap((z) => z.tasks.filter((t) => !t.dueBy).map((t) => ({ name: t.name, due: effectiveDueBy(null, t.name, fallback) }))),
+    ...lists.filter((l) => !l.template.dueBy).map((l) => ({ name: l.template.name, due: effectiveDueBy(null, l.template.name, fallback) })),
+  ];
+  const autoOther = auto.filter((a) => a.due !== fallback);
   const times = settings?.readingTimes.length ? settings.readingTimes : DEFAULT_READING_TIMES[Math.max(1, ...tracked.map((e) => e.readingsPerDay))]!;
   const alert = settings?.alertAfterMinutes === null ? "off" : String(settings?.alertAfterMinutes ?? 30);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Heures et rappels"
-        description="Heures des relevés et rappel en cas d'oubli."
+      <PageHeader eyebrow="ALTAIR HACCP" title="Heures et jours"
+        description="Heures des relevés, jours d'ouverture, rappel en cas d'oubli."
         actions={<EstablishmentPicker action="/haccp/heures" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !settings ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="max-w-2xl space-y-5">
@@ -56,6 +63,35 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
                 </Select>
                 <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
               </div>
+              <div className="max-w-xs" data-default-due>
+                <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure : avant</Label>
+                <Input id="defaultDueBy" name="defaultDueBy" type="time" step={300} defaultValue={fallback} className="h-12" />
+                <p className="mt-1 text-xs text-muted">
+                  {auto.length ? `${auto.length - autoOther.length} tâche(s) à cette heure.` : "Toutes les tâches ont leur heure."}
+                  {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
+                </p>
+              </div>
+            </ActionForm>
+          </Card>
+          {/* H-06 : jours d'ouverture réglés une fois ; sinon le planning décide (un jour sans personne au planning est fermé). */}
+          <Card data-closed-days>
+            <CardTitle hint="Les jours fermés, rien n'est attendu ni rappelé. Sur la tablette, « On est ouvert » rouvre une journée.">Jours d&apos;ouverture</CardTitle>
+            <ActionForm action={saveClosedWeekdaysAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
+              <fieldset className="grid gap-2 sm:grid-cols-2">
+                <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3"><input type="radio" name="mode" value="planning" defaultChecked={settings.closedWeekdays === null} className="h-5 w-5" />Selon le planning</label>
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3"><input type="radio" name="mode" value="fixe" defaultChecked={settings.closedWeekdays !== null} className="h-5 w-5" />Jours fixes</label>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Fermé le (jours fixes)</legend>
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAYS.map((d, i) => (
+                    <label key={d} className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/[0.06]">
+                      <input type="checkbox" name="closed" value={i} defaultChecked={settings.closedWeekdays?.includes(i) ?? false} className="h-4 w-4" />{d}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </ActionForm>
           </Card>
           <Card>
@@ -71,13 +107,6 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
               </ul>
             ) : <p className="text-sm text-muted">Aucun équipement suivi. <Link href={`/haccp/equipements?e=${est.id}`} className="text-accent underline underline-offset-2">Ajouter un équipement</Link></p>}
           </Card>
-          {(noTimeCleaning.length > 0 || noTimeLists.length > 0) && (
-            <Card>
-              <CardTitle hint="Sans heure, pas de rappel.">Sans heure limite</CardTitle>
-              {noTimeCleaning.length > 0 && <p className="text-sm"><span className="font-semibold">Nettoyage : </span>{noTimeCleaning.join(", ")}. <Link href={`/haccp/nettoyage/plan?e=${est.id}`} className="text-accent underline underline-offset-2">Régler</Link></p>}
-              {noTimeLists.length > 0 && <p className="mt-2 text-sm"><span className="font-semibold">Listes de contrôle : </span>{noTimeLists.join(", ")}. <Link href={`/haccp/checklists/modeles?e=${est.id}`} className="text-accent underline underline-offset-2">Régler</Link></p>}
-            </Card>
-          )}
         </div>
       )}
     </>

@@ -17,6 +17,7 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { establishmentConnection, googleReviewUri, type GoogleEstConfig } from "./google-connection";
+import { pagesFromLinks, recognizePage, searchUrl } from "@/lib/reputation/find-page";
 
 export class PlatformError extends Error {}
 const P = schema.reviewPlatforms;
@@ -30,6 +31,10 @@ export type PlatformRow = {
   pageUrl: string | null; reviewUrl: string | null; inQr: boolean;
   rating: string | null; count: number | null; recordedOn: string | null; origin: "google" | "saisie" | null;
   delta: string | null; stale: boolean; auto: boolean;
+  /** Page retrouvée automatiquement (fiche Google ou page Facebook reliée), à confirmer d'un clic ; null si déjà enregistrée. */
+  found: string | null; foundFrom: "google" | "facebook" | null;
+  /** Recherche Google déjà remplie avec le nom et l'adresse du restaurant (« Trouver ma page »). */
+  searchUrl: string | null;
 };
 
 /** Note Google telle que Google la calcule (fiche reliée), sinon null. */
@@ -51,6 +56,22 @@ async function loadAll(organizationId: string, establishmentId: string, today: s
     establishmentConnection(organizationId, establishmentId, dbx),
   ]);
   const live = googleLive(conn);
+  const cfg = (conn && conn.status !== "disabled" ? conn.publicConfig ?? {} : {}) as GoogleEstConfig;
+  const info = cfg.insights?.info ?? null;
+  const fromGoogle = pagesFromLinks(info?.links);
+  const [[est], [meta]] = await Promise.all([
+    dbx.select({ name: schema.establishments.name, addressLine: schema.establishments.addressLine, postalCode: schema.establishments.postalCode, city: schema.establishments.city })
+      .from(schema.establishments).where(and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, organizationId))),
+    dbx.select({ cfg: schema.integrationConnections.publicConfig, status: schema.integrationConnections.status }).from(schema.integrationConnections)
+      .where(and(eq(schema.integrationConnections.organizationId, organizationId), eq(schema.integrationConnections.provider, "meta"), eq(schema.integrationConnections.establishmentId, establishmentId))),
+  ]);
+  // Nom et adresse : ceux de la fiche Google reliée d'abord (tels que les clients les voient), sinon ceux de l'établissement.
+  const place = {
+    name: info?.title ?? cfg.title ?? est?.name ?? null,
+    address: info?.address ?? cfg.address ?? ([est?.addressLine, [est?.postalCode, est?.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null),
+  };
+  const fbPageId = meta && meta.status !== "disabled" ? (meta.cfg as { pageId?: unknown } | null)?.pageId : null;
+  const fromMeta = typeof fbPageId === "string" && /^\d{3,30}$/.test(fbPageId) ? `https://www.facebook.com/profile.php?id=${fbPageId}` : null;
   const googleReviewUrl = googleReviewUri(conn) ?? settings?.reviewUrl ?? null;
   const rows: PlatformRow[] = RATING_PLATFORMS.map((p) => {
     const prof = profiles.find((x) => x.platform === p.code);
@@ -71,6 +92,12 @@ async function loadAll(organizationId: string, establishmentId: string, today: s
       delta: ratingDelta(rating, before ? String(before.rating) : null),
       stale: isLive ? false : isStale(last?.recordedOn ?? null, today),
       auto: isLive,
+      ...(() => {
+        if (p.code === "google" || prof?.pageUrl) return { found: null, foundFrom: null, searchUrl: null };
+        const g = fromGoogle[p.code];
+        const found = g ?? (p.code === "facebook" ? fromMeta : null);
+        return { found, foundFrom: g ? "google" as const : found ? "facebook" as const : null, searchUrl: searchUrl(p.code, place) };
+      })(),
     };
   });
   return { rows, settings: settings ?? null, googleLinked: !!live };
@@ -128,13 +155,37 @@ export async function savePlatform(ctx: AccessContext, establishmentId: string, 
   if (!isPlatform(code) || code === "google") throw new PlatformError("Plateforme invalide.");
   const pageUrl = cleanUrl(input.pageUrl), reviewUrl = cleanUrl(input.reviewUrl);
   if (pageUrl === undefined || reviewUrl === undefined) throw new PlatformError("Lien invalide : il doit commencer par https://");
-  const v = { pageUrl, reviewUrl, inQr: input.inQr ?? true };
+  // Lien « laisser un avis » vide : déduit de la page quand c'est possible (Tripadvisor, Facebook).
+  const derived = pageUrl ? recognizePage(code, pageUrl) : null;
+  const v = { pageUrl, reviewUrl: reviewUrl ?? derived?.reviewUrl ?? null, inQr: input.inQr ?? true };
   await dbx.transaction(async (tx) => {
     await tx.insert(P).values({ establishmentId, organizationId: ctx.organizationId, platform: code, ...v, updatedBy: ctx.userId })
       .onConflictDoUpdate({ target: [P.establishmentId, P.platform], set: { ...v, updatedBy: ctx.userId, updatedAt: new Date() } });
-    if (reviewUrl) await ensureToken(tx, ctx, establishmentId);
+    if (v.reviewUrl) await ensureToken(tx, ctx, establishmentId);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review_platform.save", entityType: "establishment", entityId: establishmentId, after: { platform: code, ...v } });
   });
+}
+
+/**
+ * « C'est ma page » (page retrouvée ou collée) : l'adresse doit être une page de restaurant de cette plateforme ; le lien
+ * « laisser un avis » en est déduit (Tripadvisor, Facebook) si aucun n'était enregistré. Présence dans le QR inchangée.
+ */
+export async function confirmPage(ctx: AccessContext, establishmentId: string, code: string, rawUrl: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!isPlatform(code) || code === "google") throw new PlatformError("Plateforme invalide.");
+  const label = RATING_PLATFORMS.find((p) => p.code === code)!.label;
+  const r = recognizePage(code, rawUrl);
+  if (!r) throw new PlatformError(`Ce lien n'est pas une page de restaurant ${label}.`);
+  await dbx.transaction(async (tx) => {
+    const [prev] = await tx.select({ reviewUrl: P.reviewUrl }).from(P).where(and(eq(P.establishmentId, establishmentId), eq(P.organizationId, ctx.organizationId), eq(P.platform, code)));
+    const reviewUrl = prev?.reviewUrl ?? r.reviewUrl;
+    await tx.insert(P).values({ establishmentId, organizationId: ctx.organizationId, platform: code, pageUrl: r.pageUrl, reviewUrl, inQr: true, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: [P.establishmentId, P.platform], set: { pageUrl: r.pageUrl, reviewUrl, updatedBy: ctx.userId, updatedAt: new Date() } });
+    if (reviewUrl) await ensureToken(tx, ctx, establishmentId);
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "review_platform.page", entityType: "establishment", entityId: establishmentId, after: { platform: code, pageUrl: r.pageUrl, reviewUrl } });
+  });
+  return r;
 }
 
 /** Note du jour recopiée depuis la plateforme (un relevé par jour : le dernier remplace celui du jour). */

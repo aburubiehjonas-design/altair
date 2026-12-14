@@ -60,3 +60,19 @@ describe("À faire maintenant (v0.383)", () => {
     expect(dueLabel({ dueBy: null, state: "maintenant" }, "13:00")).toBe("Dès que possible");
   });
 });
+
+describe("Heures par défaut (H-20)", () => {
+  it("heure réglée gardée, sinon ouverture 11 h, fermeture 23 h 30, le reste 15 h ou l'heure de l'établissement", async () => {
+    const { effectiveDueBy, DEFAULT_DUE_BY } = await import("@/lib/haccp/now");
+    expect(effectiveDueBy("09:30", "Ouverture")).toBe("09:30");
+    expect(effectiveDueBy(null, "Liste d'ouverture")).toBe("11:00");
+    expect(effectiveDueBy(null, "Fermeture cuisine")).toBe("23:30");
+    expect(effectiveDueBy(null, "Hotte et filtres")).toBe(DEFAULT_DUE_BY);
+    expect(effectiveDueBy(null, "Hotte et filtres", "16:00")).toBe("16:00");
+    expect(effectiveDueBy("8h", "Plonge", "x")).toBe("15:00");
+  });
+  it("plus aucune tâche « Dès que possible » sauf les livraisons", () => {
+    const list = buildNowList({ ...base, nowHHMM: "10:00", cleaning: [{ id: "c", name: "Plonge", zone: "Cuisine", dueBy: null, method: null }], checklists: [{ id: "l", name: "Contrôles", dueBy: null, doneToday: false }] });
+    expect(list.every((t) => t.dueBy === "15:00" && t.state === "plus_tard")).toBe(true);
+  });
+});

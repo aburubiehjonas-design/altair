@@ -176,8 +176,8 @@ export async function syncGoogleReviews(ctx: AccessContext, establishmentId: str
     const items = [...recent.items, ...older];
     // Chiffres de la fiche : au plus toutes les 12 heures ; une erreur ici n'empêche pas la lecture des avis.
     let insights = prevCfg.insights ?? null, insightsError = prevCfg.insightsError ?? null;
-    // Relue aussi tout de suite si la fiche gardée date d'avant le lien d'avis (v0.303).
-    if (!insights || now.getTime() - Date.parse(insights.fetchedAt) > INSIGHTS_INTERVAL_MS || (insights.info && insights.info.reviewUri === undefined)) {
+    // Relue aussi tout de suite si la fiche gardée date d'avant le lien d'avis (v0.303) ou les liens de la fiche (v0.430).
+    if (!insights || now.getTime() - Date.parse(insights.fetchedAt) > INSIGHTS_INTERVAL_MS || (insights.info && (insights.info.reviewUri === undefined || insights.info.links === undefined))) {
       try { insights = await fetchInsights(token, location, todayParis(now), now, f); insightsError = null; }
       catch (e) { insightsError = safeError(e); }
     }

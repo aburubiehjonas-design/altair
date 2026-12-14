@@ -1576,6 +1576,20 @@
       "when": 1797242582306,
       "tag": "0224_franco_bouteilles_litres",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797244497596,
+      "tag": "0225_haccp_jours_ouverture",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797246725230,
+      "tag": "0226_haccp_lot2_zero_saisie",
+      "breakpoints": true
     }
   ]
 }

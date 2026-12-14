@@ -15,6 +15,46 @@
 - A-12/A-13 : champ fichier masqué de l'import de tarifs sans largeur (débordement 390 px) ; opérateur tablette sans « Tablette Tablette » (même correction que le lot HACCP) ; pastilles d'état des réceptions pleines.
 - Test : `tests/unit/navigation.test.ts` (menu restaurant et entrées actives).
 
+## [0.432.0] — 14/12/2026 — HACCP lot 2 : zéro saisie (audit v0.429)
+
+### Ajouté (Jonas, 14/12/2026 : « Les 3 lots, un par un » ; lot 2 de l'audit HACCP, H-11, H-12, H-14, H-20)
+- H-20 Heures par défaut : plus de « Dès que possible » toute la journée. Une tâche de nettoyage ou une liste sans heure est due avant 15 h (réglable dans HACCP › Heures et jours, « Nettoyage et listes sans heure : avant »), une liste ou tâche « ouverture / mise en place » avant 11 h, « fermeture / fin de service / soir » avant 23 h 30. Règle pure `effectiveDueBy` (`src/lib/haccp/now.ts`). Les rappels « HACCP en retard » s'appliquent donc aussi à ces tâches. Colonne `haccp_day_settings.default_due_by`.
+- H-12 Sans réseau : le nettoyage (page Nettoyage et « C'est fait » de À faire maintenant) et les listes de contrôle se valident aussi sans réseau, comme les températures depuis v0.172. Gardés sur l'appareil (`src/lib/haccp/offline-actions.ts`, localStorage) avec l'heure réelle et un identifiant d'appareil, envoyés au retour du réseau (bandeau `data-haccp-offline` en haut des pages HACCP, toutes les minutes ou au retour du réseau). Côté serveur : `recordCleaning` / `submitChecklist` acceptent `offline { at, clientRef }` (72 h au plus, pas dans le futur), colonnes `client_ref` + index uniques : un renvoi n'est jamais compté deux fois. Les photos ne sont pas gardées hors ligne.
+- H-14 Résumé HACCP du lundi : à partir du lundi 8 h, une fois par organisation et par semaine, chaque responsable HACCP reçoit par e-mail (et dans la cloche) ce qui a été fait sur ce qui était attendu la semaine écoulée, par établissement et par module, avec les jours incomplets. Activé d'office, désactivable dans Notifications (« Résumé HACCP du lundi »). Rien pour une organisation sans réglage HACCP ni de démonstration. `src/lib/haccp/weekly.ts`, `src/lib/services/haccp-weekly.ts`, étape du planificateur.
+- H-11 Lot et DLC lus sur la photo : dans Traçabilité › Avec le produit et à la complétion d'une étiquette prise en rafale, le n° de lot et la DLC (ou DDM) sont lus sur la photo (Tesseract local, gratuit) et pré-remplis si les champs sont vides ; « Lu sur la photo : vérifiez ». Rien n'est enregistré sans l'équipe. Règles `src/lib/haccp/label-text.ts` (« LOT », « L: », « À consommer jusqu'au », « DLC », « DDM »…).
+- Migration `0226_haccp_lot2_zero_saisie`.
+- Tests : `tests/unit/haccp-now.test.ts` (heures par défaut), `haccp-offline-actions`, `haccp-weekly`, `haccp-label-text` ; intégration `haccp-offline-routines`, `haccp-weekly`, `haccp-label-read`.
+
+### Limites
+- Lecture de l'étiquette : texte imprimé net seulement (pas d'écriture à la main, photo floue = champs vides) ; vérifiée par les tests avec le transport simulé, pas sur de vraies étiquettes dans le conteneur (Tesseract installé seulement sur le serveur). Hors ligne : la page doit être ouverte avant la coupure (pas de cache des pages).
+
+## [0.431.0] — 14/12/2026 — HACCP lot 1 : plus court, plus clair (audit v0.429)
+
+### Modifié (Jonas, 14/12/2026 : « minimalist… rapide simple et complet… racourcire, et le visuel aussi » ; lot 1 de l'audit HACCP, H-01 à H-10, H-18, H-19, H-21, H-22)
+- Accueil HACCP (ordinateur, téléphone, tablette) : en-tête sans description, « À faire maintenant » ou « Pour démarrer », 6 tuiles, un repli « Plus ». Retirés de l'accueil : bandeau du jour, liste de nettoyage, alerte relevés, tableau d'état (déplacé dans Suivi, `data-haccp-freshness`), boutons du bas. Ordinateur : 504 → 145 mots ; tablette 122 mots ; téléphone 104 mots.
+- Tuiles : titres courts (Températures, Livraisons, Nettoyage, Traçabilité, Contrôles, Huiles), une seule pastille HACCP, couleurs franches (bord 2 px vert/orange/rouge, pastille pleine). Huiles cachée sans friteuse ni relevé, Contrôles cachée sans liste (`unusedTiles`).
+- Nettoyage : la tuile compte les tâches dues aujourd'hui, hebdomadaires et mensuelles comprises (`cleaningDueOn`) : même total que la page (avant 0/10 contre 14). Plus de « Jamais fait : donnée manquante » sur chaque ligne ; deux colonnes sur grand écran.
+- Choix de l'établissement : liste qui s'applique toute seule (plus de bouton « Afficher », gardé sans JavaScript), 44 px.
+- Traçabilité : « Rafale » par défaut, photo en haut. Registres renommé « Tout le HACCP », une ligne par lien ; onglet « Réceptions » → « Livraisons » ; libellés raccourcis.
+- Tablette : onglets Accueil / Historique / Suivi / Plus ; page Plus avec liens terrain, réglage de l'appareil en bas ; plus de « Tablette Tablette cuisine ».
+- Descriptions de page sur une ligne (cachées sur téléphone et tablette) ; zones tactiles de 44 px minimum sous `[data-haccp]` sur écran tactile.
+
+### Ajouté
+- HACCP › Heures et jours : jours de fermeture fixes (ou « Selon le planning », par défaut) et bouton « On est ouvert » sur la carte « Fermé aujourd'hui » (responsable ou tablette). Migration `0225_haccp_jours_ouverture` (`haccp_day_settings.closed_weekdays`, `open_on`). Règle pure `src/lib/haccp/opening.ts` ; `openOnDay` lit d'abord ces réglages, puis le planning. Audits `haccp_day_settings.closed_days` et `haccp_day_settings.open_today`. Corrige « Fermé aujourd'hui » affiché alors que la page demandait des relevés.
+- Tests : `tests/unit/haccp-opening.test.ts`, `tests/integration/haccp-now.test.ts` (jours fermés, « On est ouvert », isolation). E2E : `pickBrasserie` (choix par `?e=`).
+
+### Limites
+- H-09 en partie : « Tâches du jour » reste dans « Plus » (affiché seulement s'il y en a), pas encore fondu dans « À faire maintenant ». Heures par défaut des tâches (H-20) au lot 2.
+
+## [0.430.0] — 14/12/2026 — Mes notes partout : pages retrouvées toutes seules
+
+### Ajouté (Jonas, 14/12/2026 : « la possibilité de retrouver la page de tout et note car fiche google lié […] avec le nom et adresse ? pour éviter de mettre les infos »)
+- Marketing › Google › Mes notes partout : chaque plateforme sans page enregistrée propose sa page retrouvée sur la fiche Google reliée (liens mis par le restaurant : réseaux sociaux, réservation TheFork…) ou la page Facebook déjà reliée dans Réseaux sociaux, avec un bouton « C'est ma page » (un clic).
+- Sinon : « Trouver ma page » ouvre une recherche Google déjà remplie (nom de la fiche, code postal et ville, `site:` de la plateforme) et un champ « Coller le lien de la page ». L'adresse doit être une page de restaurant de cette plateforme (domaine et forme vérifiés) ; le lien « laisser un avis » en est déduit (Tripadvisor `UserReviewEdit-g…-d…`, Facebook `/reviews`), donc le QR équilibré marche sans autre saisie.
+- Lecture Google (`fetchProfileLinks`, `src/lib/google/insights.ts`) : Business Information `locations/{id}/attributes` (uriValues) et Place Actions `locations/{id}/placeActionLinks`, avec les chiffres de la fiche (toutes les 12 h, relue tout de suite une fois) ; une erreur (API Place Actions non activée) donne seulement moins de pages retrouvées. Règles pures `src/lib/reputation/find-page.ts`, service `confirmPage()` (audit `review_platform.page`). Aucune lecture des sites eux-mêmes ; l'API Tripadvisor Content n'est pas utilisée (ses conditions interdisent l'affichage à côté d'avis d'autres sites). ADR-285, K-491.
+
+### Retiré (Jonas, 14/12/2026 : « Uber eat et deliveroo a enlever »)
+- Uber Eats et Deliveroo ne sont plus dans Mes notes partout (ni note globale, ni avis à coller). Anciennes notes gardées en base, non affichées. Sans migration.
 ## [0.429.0] — 14/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
 
 ### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)

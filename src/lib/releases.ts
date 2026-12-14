@@ -38,6 +38,38 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.432.0",
+    date: "2026-12-14",
+    title: "HACCP : encore moins de saisie",
+    highlights: [
+      { text: "Chaque tâche a son heure : sans heure réglée, le nettoyage et les listes sont dus avant 15 h (réglable), l'ouverture avant 11 h.", href: "/haccp/heures" },
+      { text: "Plus de réseau ? Le nettoyage et les listes de contrôle se valident quand même : ALTAIR les envoie dès que le réseau revient." },
+      { text: "Photo de l'étiquette : le lot et la DLC se remplissent tout seuls, il suffit de vérifier.", href: "/haccp/tracabilite?mode=detaillee" },
+      { text: "Chaque lundi matin, un e-mail court : ce qui a été fait la semaine dernière et les jours incomplets." },
+    ],
+  },
+  {
+    version: "0.431.0",
+    date: "2026-12-14",
+    title: "HACCP plus court et plus clair",
+    highlights: [
+      { text: "L'accueil HACCP tient en un coup d'œil : ce qu'il faut faire maintenant, 6 tuiles aux couleurs franches, le reste dans « Plus ».", href: "/haccp" },
+      { text: "Jours de fermeture à régler dans Heures et jours ; un jour exceptionnel, touchez « On est ouvert ».", href: "/haccp/heures" },
+      { text: "Le nettoyage compte pareil sur la tuile et dans la liste. Le choix du restaurant s'applique tout seul." },
+      { text: "Tablette : onglets Accueil, Historique, Suivi, Plus ; gros boutons partout." },
+    ],
+  },
+  {
+    version: "0.430.0",
+    date: "2026-12-14",
+    title: "Mes notes partout : vos pages retrouvées toutes seules",
+    highlights: [
+      { text: "ALTAIR retrouve votre page TheFork, Facebook… grâce à votre fiche Google : un clic sur « C'est ma page ».", href: "/reputation/partout" },
+      { text: "Sinon, « Trouver ma page » cherche avec le nom et l'adresse de votre fiche : collez le lien, le lien d'avis du QR code se remplit tout seul." },
+      { text: "Uber Eats et Deliveroo retirés de la page." },
+    ],
+  },
+  {
     version: "0.429.0",
     date: "2026-12-14",
     title: "Planning fournisseurs : cas particulier écrit sur place, franco en bouteilles ou en litres",

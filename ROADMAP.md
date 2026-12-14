@@ -2,6 +2,7 @@
 
 **14/12/2026 (v0.433)** : audit Achats lot 1 : menu restaurant court, « À faire maintenant », réception « Tout est conforme », fiche technique en lecture, inventaire et planning fournisseurs simplifiés sur téléphone. Lots 2 (zéro saisie, hors ligne) et 3 (notifications) à suivre.
 
+**14/12/2026 (v0.430)** : Marketing › Mes notes partout, pages des sites retrouvées par la fiche Google (« C'est ma page » en un clic) ou recherche préremplie avec le nom et l'adresse ; lien d'avis déduit ; Uber Eats et Deliveroo retirés.
 **14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 
 **13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).
@@ -224,3 +225,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Simplicité (audit 360° du 13/12, v0.417)
 - ✓ UX-001 notifications en une ligne, UX-002 transférer la direction, AUTONOMIE-005 bulles « ? » d'une phrase avec source.
+
+## Audit HACCP v0.429 (14/12) : 71/100, trois lots
+- ✓ Lot 1 (v0.431) : plus court, plus clair (H-01 à H-10, H-18, H-19, H-21, H-22). Cible 82/100.
+- ✓ Lot 2 (v0.432) : zéro saisie (H-11 lot/DLC lus sur la photo, H-12 nettoyage et listes sans réseau, H-20 heures par défaut, H-14 e-mail du lundi). Cible 88/100.
+- ○ Lot 3 : notifications push, dossier complet, codes-barres, plats témoins, écran « Tout est fait ». Cible 92/100.

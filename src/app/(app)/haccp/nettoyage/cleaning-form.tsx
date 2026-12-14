@@ -5,6 +5,8 @@ import { recordCleaningAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { cleaningFromForm } from "@/lib/haccp/offline-actions";
+import { isOffline, keepOffline } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
@@ -19,6 +21,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [busy, setBusy] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useEffect(() => {
     if (s.status !== "success") return;
     setChecked(new Set()); setComment("");
@@ -37,6 +40,15 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    // H-12 : sans réseau, gardé sur l'appareil avec l'heure réelle (sans les photos), envoyé au retour du réseau.
+    if (isOffline()) {
+      const a = cleaningFromForm(fd, () => crypto.randomUUID(), new Date());
+      if (!a) return;
+      setOfflineMsg(keepOffline(a) ? `Pas de réseau : ${a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0} poste(s) gardé(s) sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.` : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
+      setChecked(new Set()); setComment("");
+      return;
+    }
+    setOfflineMsg(null);
     for (const [id, x] of shots) if (checked.has(id)) fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
     startTransition(() => action(fd));
   };
@@ -55,7 +67,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
         return (
           <section key={z.id} className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{z.name}</h2>
-            <ul className="space-y-2">
+            <ul className="grid gap-2 lg:grid-cols-2">
               {tasks.map((t) => {
                 const on = checked.has(t.id);
                 const shot = shots.get(t.id);
@@ -67,7 +79,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span>}</span>
                         <span className="block text-[11px] text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
-                        <span className={`block text-[11px] ${t.due ? "text-warning" : "text-muted"}`}>{t.last ? `Dernier : ${t.last}` : "Jamais fait : donnée manquante"}</span>
+                        {t.last && <span className="block text-[11px] text-muted">Dernier : {t.last}</span>}
                       </span>
                     </button>
                     {on && (shot ? (
@@ -92,7 +104,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
       })}
       <input name="comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
+        <div aria-live="polite">{offlineMsg ? <Alert tone="warning" title={offlineMsg} /> : s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
         <button type="submit" disabled={pending || !checked.size} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card">
           {pending ? "Enregistrement…" : checked.size ? `Valider ${checked.size} poste(s) nettoyé(s)` : "Cochez les postes nettoyés"}
         </button>

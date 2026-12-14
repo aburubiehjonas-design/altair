@@ -33,6 +33,8 @@ export interface FicheInfo {
   reviewUri?: string | null; mapsUri?: string | null;
   /** Horaires détaillés (v0.398) : repris par la page publique du restaurant sans appel à Google. */
   week?: WeekHours | null;
+  /** Liens mis par le restaurant sur sa fiche (réseaux sociaux, réservation…), v0.430 : « Mes notes partout » y retrouve ses pages. */
+  links?: string[];
 }
 export interface GoogleInsights {
   fetchedAt: string;
@@ -174,7 +176,31 @@ export async function fetchInsights(token: string, locationName: string, today: 
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywords = await fetchSearchKeywords(token, locationName, kwMonth, f).catch(() => [] as GoogleKeyword[]);
   const info = await fetchFicheInfo(token, locationName, f).catch(() => null);
+  if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(() => []);
   return { fetchedAt: now.toISOString(), last28, prev28, months, keywords, keywordsMonth: keywords.length ? kwMonth : null, info };
+}
+
+export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/v1";
+
+/**
+ * Liens de la fiche (v0.430), sources vérifiées le 14/12/2026 :
+ * - Business Information v1 : GET /v1/locations/{id}/attributes → attributes[].uriValues[].uri (liens réseaux sociaux…)
+ * - Place Actions v1 : GET https://mybusinessplaceactions.googleapis.com/v1/locations/{id}/placeActionLinks → placeActionLinks[].uri
+ *   (réservation, commande ; liens du restaurant ou de partenaires comme TheFork). API à activer dans le projet Google ;
+ *   refusée ou absente : simplement moins de pages retrouvées.
+ * Chaque lecture est indépendante : une erreur ne bloque pas l'autre.
+ */
+export async function fetchProfileLinks(token: string, locationName: string, f: GoogleFetcher = defaultFetcher()): Promise<string[]> {
+  const id = locationId(locationName);
+  const [attrs, actions] = await Promise.all([
+    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(() => ({} as Record<string, unknown>)),
+    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(() => ({} as Record<string, unknown>)),
+  ]);
+  const uris = [
+    ...arr(attrs.attributes).flatMap((a) => arr(a.uriValues).map((v) => v.uri)),
+    ...arr(actions.placeActionLinks).map((l) => l.uri),
+  ].map(httpsUri).filter((u): u is string => !!u);
+  return [...new Set(uris)].slice(0, 50);
 }
 
 export function addMonths(month: string, n: number): string {

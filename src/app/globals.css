@@ -303,3 +303,14 @@ html { touch-action: manipulation; }
 /* Applications des stores sur téléphone (v0.365) : le bouton « Restaurant » du bandeau choisit déjà l'établissement ; le
    sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. */
 @media (max-width: 639px) { [data-store-app] .establishment-picker { display: none; } }
+
+/* HACCP (H-03, audit v0.429) : phrase d'en-tête sur une ligne à l'ordinateur, aucune sur téléphone et tablette ;
+   pas de surtitre « ALTAIR HACCP » sur la tablette appairée. */
+[data-haccp] [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+@media (max-width: 1023px) { [data-haccp] [data-page-desc] { display: none; } }
+[data-tablet] [data-haccp] [data-page-desc], [data-tablet] [data-haccp] [data-page-eyebrow] { display: none; }
+/* HACCP au doigt (H-19, audit v0.429) : sur écran tactile, chaque champ, bouton et lien-bouton fait au moins 44 px. */
+@media (pointer: coarse) {
+  [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
+  [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
+}
