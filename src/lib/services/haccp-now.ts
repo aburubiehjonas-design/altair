@@ -97,7 +97,7 @@ export async function markOpenToday(ctx: AccessContext, establishmentId: string,
 }
 
 /** Lecture sans contexte d'accès : appelée après les contrôles (page) ou par le planificateur (toutes organisations). */
-async function computeNow(dbx: DB, organizationId: string, establishmentId: string, now: Date, query: string): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string }> {
+async function computeNow(dbx: DB, organizationId: string, establishmentId: string, now: Date, query: string): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
   const today = parisDay(now), nowHHMM = parisHHMM(now);
   const E = schema.equipment, R = schema.temperatureReadings, T = schema.cleaningTasks, Z = schema.cleaningZones, C = schema.cleaningRecords;
   const CT = schema.checklistTemplates, CR = schema.checklistRuns, RC = schema.receptionControls, PO = schema.purchaseOrders;
@@ -131,10 +131,13 @@ async function computeNow(dbx: DB, organizationId: string, establishmentId: stri
     checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),
     deliveries: { expected: Number(deliv?.n ?? 0), controlled: Number(ctrl?.n ?? 0) },
   });
-  return { open, settings, tasks: list, nowHHMM };
+  // H-23 : ce qui est déjà fait aujourd'hui (écran « Tout est fait »).
+  const doneToday = readings.reduce((n, r) => n + Number(r.n), 0) + tasks.filter((t) => t.lastDay === today).length
+    + templates.filter((t) => Number(t.done) > 0).length + Number(ctrl?.n ?? 0);
+  return { open, settings, tasks: list, nowHHMM, doneToday };
 }
 
-export type HaccpNow = { open: boolean; nowHHMM: string; tasks: NowTask[]; late: number; settings: DaySettings };
+export type HaccpNow = { open: boolean; nowHHMM: string; tasks: NowTask[]; late: number; settings: DaySettings; doneToday: number };
 
 export async function haccpNow(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<HaccpNow> {
   assertPermission(ctx, "haccp.view");
