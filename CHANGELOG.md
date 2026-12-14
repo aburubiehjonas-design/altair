@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.443.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
+## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
 
 ### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
 - `updateProduct` : l'unité d'un produit déjà utilisé change toujours (plus d'erreur « ne peut plus changer ») ; les nombres enregistrés (stock, commandes, prix, seuils) restent les mêmes et les offres fournisseurs suivent la nouvelle unité.
