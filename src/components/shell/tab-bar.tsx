@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { Bell, Boxes, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
+import { Bell, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -16,6 +16,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/service": { label: "Service", icon: ClipboardCheck },
   "/planning": { label: "Planning", icon: CalendarRange },
   "/equipe": { label: "Équipe", icon: Users },
+  "/rh": { label: "RH", icon: Briefcase },
   "/pointeuse": { label: "Pointeuse", icon: Timer },
   "/haccp": { label: "HACCP", icon: ShieldCheck },
   "/haccp/releves": { label: "Relevés", icon: Thermometer },
@@ -55,6 +56,17 @@ export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null)
   return ["/achats/catalogue", "/achats/receptions", "/achats/accueil", ...(opts.inventory ? ["/stocks/inventaires"] : []), ...(opts.recipes ? ["/menus"] : [])];
 }
 
+/**
+ * Module RH & Planning (v0.431, audit R-01) : dans ses pages, la barre du bas devient Planning · Pointeuse · Équipe · RH,
+ * au lieu des raccourcis de la fonction (qui montraient Inventaire et Commandes). Les applications des stores gardent la leur.
+ */
+const RH_PREFIXES = ["/planning", "/pointeuse", "/equipe", "/rh"];
+export type RhTabsOptions = { clock: boolean };
+export function rhTabs(path: string, opts: RhTabsOptions | null): string[] | null {
+  if (!opts || !RH_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  return ["/planning", ...(opts.clock ? ["/pointeuse"] : []), "/equipe", "/rh"];
+}
+
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
   const hits = tabs.filter((h) => path === h || (h !== "/" && h !== "/moi" && path.startsWith(`${h}/`)));
@@ -71,11 +83,11 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null }) {
+export function TabBar({ tabs: baseTabs, purchasing = null, rh = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null }) {
   const path = usePathname();
   const module = purchasingTabs(path, purchasing);
   if (module) return <ModuleTabBar hrefs={module} path={path} />;
-  const hrefs = baseTabs;
+  const hrefs = rhTabs(path, rh) ?? baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
   const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";

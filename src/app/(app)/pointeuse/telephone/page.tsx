@@ -19,7 +19,7 @@ export default async function PhoneClockSettings({ searchParams }: { searchParam
   return (
     <>
       <PageHeader eyebrow="ALTAIR Équipe" title="Pointage par téléphone"
-        description="Chaque salarié pointe depuis son téléphone, connecté à son espace ALTAIR (application installée sur l'écran d'accueil ou navigateur). La borne et les codes PIN restent disponibles."
+        description="Chaque salarié pointe depuis son téléphone, connecté à son espace ALTAIR (application installée sur l'écran d'accueil ou navigateur). La borne reste disponible."
         actions={<EstablishmentPicker action="/pointeuse/telephone" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !st ? <EmptyState title="Aucun établissement accessible" /> : (
         <ActionForm action={setPhoneSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="max-w-2xl space-y-4">

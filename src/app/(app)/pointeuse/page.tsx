@@ -61,8 +61,8 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
           </div>
           {!b.rows.length ? (
             <EmptyState title="Personne n'est prévu ni n'a pointé ce jour-là"
-              action={canManage ? <Link href={`/pointeuse/codes?e=${est.id}`} className="text-sm text-accent hover:underline">Donner un code PIN aux salariés</Link> : undefined}>
-              Chaque salarié pointe sur la borne avec son code PIN personnel. Les shifts du planning apparaissent ici même sans pointage.
+              action={canManage ? <Link href={`/pointeuse/borne?e=${est.id}`} className="text-sm text-accent hover:underline">Ouvrir la borne</Link> : undefined}>
+              Chaque salarié pointe sur la borne : il touche sa carte et signe. Les shifts du planning apparaissent ici même sans pointage.
             </EmptyState>
           ) : (
             <>

@@ -1055,7 +1055,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.goto(BASE + "/messages");
   await m.getByRole("heading", { name: "Page introuvable" }).waitFor();
   // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
-  await p.goto(BASE + "/pointeuse/codes");
+  await p.goto(BASE + "/pointeuse/reglages");
   const qrCard = p.locator("[data-clock-qr]");
   await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
   await qrCard.getByRole("button", { name: "Enregistrer" }).click();
@@ -1911,8 +1911,10 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await shot(p, "51b-emargement");
   await p.goto(BASE + "/pointeuse/semaine");
   await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
+  // « Codes PIN » retirés (v0.431, audit R-03) : l'ancienne adresse mène aux réglages de la borne.
   await p.goto(BASE + "/pointeuse/codes");
-  await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
+  await p.waitForURL(/\/pointeuse\/reglages/);
+  await p.locator("[data-photo-mode]").waitFor();
   // Préparation de la paie du mois et export pour le cabinet.
   // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
   const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
