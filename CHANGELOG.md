@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.438.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
+
+### Ajouté (audit RH & Planning v0.430, lot 3 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
+- R-20 RH › Fin de mois : quand il ne reste aucun point rouge ou orange ni journée pointée à valider, grand bandeau vert « Le mois est prêt » avec « Télécharger l'Excel » et « C'est envoyé » (enregistre l'envoi, comme avant). Rien ne part tout seul à la comptable.
+- R-22 Équipe › Importer (`/equipe/importer`) : toute l'équipe depuis un fichier CSV ou Excel, aperçu puis import tout ou rien, modèle téléchargeable (`/equipe/importer/modele`, ligne d'exemple fictive). Nouvelles colonnes reconnues : Poste, Type de contrat, Date d'entrée, Date de fin, Motif du CDD, Heures par semaine, Taux horaire brut. Avec poste, type et entrée, le contrat est créé (validé par `contractSchema`, poste de la liste HCR reconnu sans accents ni casse, classification imposée) et l'équipe suit le poste ; sans ces colonnes, fiche seule comme avant. Lien aussi depuis Nouveau salarié.
+- R-21 Planning › Jour : ligne « Présents par heure » de 6 h à 2 h (couverte au moins 30 min, équipes affichées), plus foncée quand il y a plus de monde, détail par équipe au survol, « +N » pour les shifts à pourvoir ; version courte sur téléphone (`staffByHour`, `src/lib/team/planning.ts`).
+- R-19 Notifications : une demande de signature d'un document RH (contrat, avenant…) prévient aussi le salarié qui a Mon planning (cloche et téléphone, sujet « Bulletins de paie et documents », sans second e-mail). Planning publié ou modifié, planning à signer et oubli de pointage passaient déjà par la cloche et le téléphone. L'envoi sur le téléphone attend toujours le projet Firebase et la clé Apple (K-496).
+
 ## [0.437.0] — 14/12/2026 — Recherche au fil de la frappe dans Mercuriales et Fournisseurs
 
 ### Modifié (Jonas, 14/12/2026 : « dans Mercuriales et fournisseur sur la barre recherche même chose que commande »)

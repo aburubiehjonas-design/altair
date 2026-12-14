@@ -37,7 +37,7 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: on, push: on, sms: off } },
   { code: "absences", label: "Congés et absences", description: "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié.", kinds: ["absence_demande", "absence_reponse", "fiche_completee"],
     channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "documents_rh", label: "Bulletins de paie et documents", description: "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification).", kinds: ["bulletin_disponible"],
+  { code: "documents_rh", label: "Bulletins de paie et documents", description: "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer.", kinds: ["bulletin_disponible", "document_a_signer"],
     channels: { in_app: on, email: off, push: on, sms: none } },
   { code: "automatisations", label: "Alertes et automatisations", description: "Situations signalées par vos règles, brouillons à valider.", kinds: ["automatisation"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" }, push: on, sms: off } },

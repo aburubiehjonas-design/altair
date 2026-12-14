@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit RH & Planning, lot 3 : « Le mois est prêt », import d'équipe avec contrats (modèle CSV), présents par heure (vue Jour), document à signer notifié (v0.438). Reste : notifications sur le téléphone avec Firebase et la clé Apple (K-496), ventes par heure quand la caisse les donne.
 - [x] Mercuriales et Fournisseurs : recherche à chaque lettre, par début de mot, comme Commander (v0.437 provisoire).
 - [x] Audit RH & Planning, lot 2 « moins de saisie » : embauche en 8 champs + fiche complétée par le salarié, fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne, Mes heures avant publication (v0.436). Suit le lot 3 (notifications, « Le mois est prêt », besoins par heure, import d'équipe), avec l'accord de Jonas.
 - [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.435). Reste H-13 (Firebase + clé Apple de Jonas).

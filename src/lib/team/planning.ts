@@ -290,3 +290,25 @@ export function isoWeekNumber(iso: string) {
   const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
   return 1 + Math.round(((d.getTime() - firstThursday.getTime()) / 86_400_000 - 3 + ((firstThursday.getUTCDay() + 6) % 7)) / 7);
 }
+
+/**
+ * Besoin en personnel heure par heure (audit RH R-21, v0.438) : nombre de personnes présentes sur chaque créneau d'une heure
+ * de `fromHour` à `toHour` (au-delà de 24 = après minuit). Un shift compte pour une heure s'il la couvre au moins 30 min ;
+ * la pause n'a pas d'heure fixe, elle n'est pas retirée. Les shifts à pourvoir sont comptés à part.
+ */
+export function staffByHour(shifts: readonly { startTime: string; endTime: string; employeeId: string | null; team: string }[], fromHour: number, toHour: number) {
+  const out: { hour: number; count: number; open: number; teams: Record<string, number> }[] = [];
+  for (let h = fromHour; h < toHour; h++) {
+    const a = h * 60, b = a + 60;
+    const slot = { hour: h, count: 0, open: 0, teams: {} as Record<string, number> };
+    for (const s of shifts) {
+      const { start, end } = span(s);
+      if (Math.min(end, b) - Math.max(start, a) < 30) continue;
+      if (!s.employeeId) { slot.open++; continue; }
+      slot.count++;
+      slot.teams[s.team] = (slot.teams[s.team] ?? 0) + 1;
+    }
+    out.push(slot);
+  }
+  return out;
+}

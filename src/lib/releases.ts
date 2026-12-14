@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.438.0",
+    date: "2026-12-14",
+    title: "RH & Planning : le mois prêt, l'équipe en un fichier",
+    highlights: [
+      { text: "Fin de mois : quand tout est vérifié, un bandeau vert « Le mois est prêt » et un seul bouton pour l'Excel de la comptable.", href: "/rh/fin-de-mois" },
+      { text: "Importer toute votre équipe depuis un fichier, contrats compris (poste, type, date d'entrée, heures, taux). Un modèle est prêt à remplir.", href: "/equipe/importer" },
+      { text: "Planning du jour : le nombre de présents heure par heure, pour voir d'un coup d'œil un creux ou un trop-plein.", href: "/planning?vue=jour" },
+      { text: "Document à signer : le salarié est aussi prévenu dans Mon planning." },
+    ],
+  },
+  {
     version: "0.437.0",
     date: "2026-12-14",
     title: "Mercuriales et Fournisseurs : la recherche filtre à chaque lettre",
