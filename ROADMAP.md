@@ -1,5 +1,7 @@
 # Feuille de route
 
+**14/12/2026 (v0.432, provisoire)** : audit Achats lot 1 : menu restaurant court, « À faire maintenant », réception « Tout est conforme », fiche technique en lecture, inventaire et planning fournisseurs simplifiés sur téléphone. Lots 2 (zéro saisie, hors ligne) et 3 (notifications) à suivre.
+
 **14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 
 **13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).

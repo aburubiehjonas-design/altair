@@ -1,10 +1,11 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Check, ChefHat, Gauge, ChevronRight, ClipboardList, FileMinus, FileSpreadsheet, LayoutDashboard, Package, ShieldCheck, ShoppingCart, Store, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { Check, ChefHat, ChevronRight, ClipboardList, Clock, LayoutDashboard, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
+import { orderPlan } from "@/lib/services/order-planning";
 import { listInventories } from "@/lib/services/stock";
 import { receptionsByDate } from "@/lib/services/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/supplier-directory";
@@ -19,7 +20,6 @@ import { formatEUR, Money } from "@/lib/finance";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/^./, (c) => c.toUpperCase());
-const short = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 /**
  * Accueil du module Achats (v0.196), pensé pour la tablette et le téléphone : la dernière activité, puis une grande tuile par
@@ -40,11 +40,26 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   const canApprove = hasPermission(s.ctx, "purchases.approve");
   const [toApprove, boards] = await Promise.all([pendingApprovals(s.ctx, scope.establishmentIds), Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e)))]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  // « À faire maintenant » (audit Achats A-02) : fournisseurs à commander aujourd'hui avant leur heure limite, livraisons du jour.
+  const canOrder = hasPermission(s.ctx, "purchases.manage");
+  const plans = canOrder ? await Promise.all(scope.establishmentIds.slice(0, 4).map((e) => orderPlan(s.ctx, e).then((p) => ({ e, p })).catch(() => null))) : [];
+  const multi = scope.establishmentIds.length > 1;
+  const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger" }[] = [
+    ...plans.flatMap((x) => x ? x.p.suppliers.filter((sp) => sp.plan.status === "a_commander").map((sp) => ({
+      key: `c-${x.e}-${sp.supplier.id}`, href: `/achats/catalogue${multi ? `?e=${x.e}` : ""}`, icon: ShoppingCart,
+      title: `Commander ${sp.supplier.name}`,
+      hint: [sp.plan.cutoff ? `avant ${sp.plan.cutoff.slice(0, 5)}` : "aujourd'hui", sp.draftId ? "brouillon prêt" : null, multi ? estName.get(x.e) : null].filter(Boolean).join(" · "),
+    })) : []),
+    ...rec.days.flatMap((d) => d.orders).filter((o) => o.state === "aujourdhui" || o.state === "en_retard").map((o) => ({
+      key: `r-${o.id}`, href: `/achats/commandes/${o.id}#reception`, icon: Truck, title: `Recevoir ${o.supplierName}`,
+      hint: [o.state === "en_retard" ? "en retard" : "attendue aujourd'hui", multi ? o.establishmentName : null].filter(Boolean).join(" · "),
+      ...(o.state === "en_retard" ? { tone: "danger" as const } : {}),
+    })),
+  ].slice(0, 8);
   const withBudget = boards.filter((b) => b.anyBudget);
   const waiting = rec.days.flatMap((d) => d.orders).filter((o) => o.state !== "recue");
   const late = waiting.filter((o) => o.state === "en_retard").length;
   const drafts = invs.filter((i) => i.inv.status !== "validated");
-  const last = recent.find((o) => o.order.status !== "draft") ?? recent[0];
   const refTotal = [...refs.values()].reduce((a, r) => a + r.refs, 0);
   // Premier démarrage (audit ACHATS-001) : un compte neuf n'a ni fournisseur ni prix. Trois étapes, cochées toutes seules,
   // jusqu'à la première commande envoyée ; la carte disparaît ensuite.
@@ -57,26 +72,16 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     { done: false, title: "1re commande", links: refTotal > 0 ? [{ href: "/achats/catalogue", label: "Commander" }] : [] },
   ] : null;
   const tiles: { href: string; title: string; value: string; hint: string; icon: LucideIcon; alert?: boolean }[] = [
-    { href: "/achats/catalogue", title: "Commander", value: String(counts.draft), hint: counts.draft > 1 ? "brouillons en cours" : "brouillon en cours", icon: ShoppingCart },
-    { href: "/achats/receptions", title: "Réceptions", value: String(waiting.length), hint: late ? `à recevoir, dont ${late} en retard` : "à recevoir", icon: Truck, alert: late > 0 },
-    ...(canStock ? [
-      { href: "/stocks/inventaires", title: "Inventaire", value: String(drafts.length), hint: drafts.length > 1 ? "inventaires en cours" : "inventaire en cours", icon: ClipboardList },
-      { href: "/stocks/pertes", title: "Pertes", value: "", hint: "casse, DLC dépassée, repas du personnel", icon: Trash2 },
-    ] : []),
- ].filter((t) => central || !isCentralPurchasingPath(t.href));
-  const admin: { href: string; title: string; hint: string; icon: LucideIcon }[] = [
-    { href: "/achats/tableau-de-bord", title: "Tableau de bord", hint: "dépenses de la semaine et du mois, N-1", icon: LayoutDashboard },
-    { href: "/achats/commandes", title: "Historique des commandes", hint: `${Object.values(counts).reduce((a, b) => a + b, 0)} commandes`, icon: BookOpen },
-    { href: "/achats/controle", title: "Contrôle des commandes", hint: "commande, bon de livraison et facture côte à côte", icon: ShieldCheck },
-    { href: "/fournisseurs", title: "Fournisseurs", hint: `${sups.length} fournisseur${sups.length > 1 ? "s" : ""} · planning de livraison`, icon: Store },
-    { href: "/achats/mercuriales", title: "Mercuriales", hint: `${refTotal} référence${refTotal > 1 ? "s" : ""} fournisseurs`, icon: FileSpreadsheet },
-    { href: "/achats/comparatif", title: "Meilleur prix", hint: "chez qui commander le moins cher", icon: ShoppingCart },
-    // Restaurants (v0.235) : leurs demandes d'avoir (manquant, abîmé, erreur de prix) ont leur tuile.
-    ...(central ? [] : [{ href: "/achats/avoirs", title: "Demandes d'avoir", hint: "manquant, abîmé, erreur de prix", icon: FileMinus }]),
-    ...(canApprove || hasPermission(s.ctx, "budget.manage") ? [{ href: "/achats/budgets", title: "Budgets", hint: "cuisine, bar, salle, entretien", icon: Gauge }] : []),
-    { href: "/menus", title: "Fiches techniques", hint: "recettes et coût matière", icon: ChefHat },
-    ...(canStock ? [{ href: "/stocks", title: "Produits et stock", hint: "stock, seuils, conditionnements", icon: Package }] : []),
-  ].filter((t) => central || !isCentralPurchasingPath(t.href));
+    ...(canOrder ? [{ href: "/achats/catalogue", title: "Commander", value: counts.draft ? String(counts.draft) : "", hint: counts.draft ? (counts.draft > 1 ? "brouillons" : "brouillon") : "", icon: ShoppingCart }] : []),
+    { href: "/achats/receptions", title: "Réceptions", value: waiting.length ? String(waiting.length) : "", hint: waiting.length ? (late ? `dont ${late} en retard` : "à recevoir") : "", icon: Truck, alert: late > 0 },
+    ...(canStock ? [{ href: "/stocks/inventaires", title: "Inventaire", value: drafts.length ? String(drafts.length) : "", hint: drafts.length ? "en cours" : "", icon: ClipboardList }] : []),
+    ...(hasPermission(s.ctx, "recipes.view") ? [{ href: "/menus", title: "Recettes", value: "", hint: "", icon: ChefHat }] : []),
+  ];
+  // Le reste du module, en deux entrées (audit Achats A-02) : chaque page y retrouve ses onglets.
+  const more: { href: string; title: string; icon: LucideIcon }[] = central ? [] : [
+    { href: "/fournisseurs", title: "Fournisseurs et prix", icon: Store },
+    { href: "/achats/tableau-de-bord", title: "Suivi", icon: LayoutDashboard },
+  ];
   return (
     <div className="space-y-6" data-purchasing-home>
       <header>
@@ -97,16 +102,17 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
           </ol>
         </section>
       )}
-      {last && (
-        <Link href={`/achats/commandes/${last.order.id}`} className="flex items-center gap-4 rounded-2xl bg-fg p-5 text-bg shadow-float touch-manipulation" data-last-activity>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-bg/10"><Truck className="h-6 w-6" aria-hidden /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold uppercase tracking-wider opacity-70">Dernière activité</span>
-            <span className="block truncate text-base font-semibold">{last.order.status === "received" ? "Réception" : last.order.status === "draft" ? "Brouillon" : "Commande"} · {last.supplierName}</span>
-            <span className="block text-sm opacity-80">{last.lineCount} ligne{last.lineCount > 1 ? "s" : ""} · {short(last.order.orderedAt ?? last.order.createdAt)}</span>
-          </span>
-          <ChevronRight className="h-5 w-5 opacity-70" aria-hidden />
-        </Link>
+      {now.length > 0 && (
+        <section aria-label="À faire maintenant" className="space-y-2" data-home-now>
+          <h2 className="text-lg font-bold">À faire maintenant</h2>
+          {now.map((t) => (
+            <Link key={t.key} href={t.href} className={`flex min-h-16 items-center gap-3 rounded-2xl border bg-surface px-4 py-3 shadow-xs touch-manipulation ${t.tone ? "border-danger/40" : "border-border"}`} data-now-item>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${t.tone ? "bg-danger/10 text-danger" : "bg-accent-soft text-accent"}`}><t.icon className="h-5 w-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.title}</span><span className={`flex items-center gap-1 text-sm ${t.tone ? "font-semibold text-danger" : "text-muted"}`}><Clock className="h-3.5 w-3.5" aria-hidden />{t.hint}</span></span>
+              <ChevronRight className="h-5 w-5 text-muted" aria-hidden />
+            </Link>
+          ))}
+        </section>
       )}
       {toApprove.length > 0 && (
         <section aria-label="À valider" className="space-y-2" data-home-approvals>
@@ -144,15 +150,17 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
           </Link>
         ))}
       </section>
-      <section aria-label="Administration" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {admin.map((t) => (
-          <Link key={t.href} href={t.href} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation">
-            <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.title}</span><span className="block truncate text-xs text-muted">{t.hint}</span></span>
-            <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-          </Link>
-        ))}
-      </section>
+      {more.length > 0 && (
+        <nav aria-label="Plus" className="grid grid-cols-2 gap-2">
+          {more.map((t) => (
+            <Link key={t.href} href={t.href} className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong touch-manipulation">
+              <t.icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.title}</span>
+              <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }

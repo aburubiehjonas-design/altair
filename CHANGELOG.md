@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.432.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
+
+### Modifié (Jonas, 14/12/2026 : audit du module Achats, carte « Les 3 lots »)
+- A-01 : menu Achats d'un restaurant en 6 entrées (`purchasingEntries`, branche `!central`) + onglets de groupe `PurchasingGroupTabs` (Inventaire, Fournisseurs et prix, Suivi des achats) dans les layouts `/achats`, `/stocks`, `/fournisseurs`. Corrige le menu HACCP affiché sur `/achats/accueil` (aucune entrée ne correspondait).
+- A-02 : accueil « À faire maintenant » (`orderPlan` : à commander avant l'heure limite, livraisons du jour ou en retard), 4 tuiles, plus de « Dernière activité ».
+- A-03 : `AutoForm` (les listes s'appliquent au changement) sur Commander, Réceptions, Tableau de bord, Meilleur prix, Contrôle.
+- A-04 : Commander sur téléphone plus compact (en-tête, recherche, filtres) : premier produit à 443 px au lieu de ~625 px (iPhone 13).
+- A-05 : réception en premier sur la commande (`#reception`), date/heure/BL repliés, lignes conformes par défaut, bouton « Tout est conforme » sans écart.
+- A-06/A-09/A-10 : plus d'alerte « pas encore confirmée », badge neutre ; TVA manquante et numéro client manquant pour les responsables seulement (hors tablette) ; « Bon imprimable » retiré (le PDF reste).
+- A-07 : fiche technique en lecture (4 chiffres + « Plus de détails »), édition sur `?modifier=1` (et après duplication) ; après enregistrement, retour à la fiche (`?enregistree=1`).
+- A-08 : inventaire, « Je compte dans… » une fois en haut (zone posée à l'enregistrement sur les produits sans zone comptés) au lieu d'une liste par ligne ; pas d'écart ni de « Théorique : inconnu » quand le théorique est inconnu ou nul.
+- A-11 : planning fournisseurs sur téléphone en liste (un fournisseur par ligne, jours de livraison, lien vers sa fiche `#modifier`), tableau gardé sur tablette/ordinateur.
+- A-12/A-13 : champ fichier masqué de l'import de tarifs sans largeur (débordement 390 px) ; opérateur tablette sans « Tablette Tablette » (même correction que le lot HACCP) ; pastilles d'état des réceptions pleines.
+- Test : `tests/unit/navigation.test.ts` (menu restaurant et entrées actives).
+
 ## [0.429.0] — 14/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
 
 ### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)

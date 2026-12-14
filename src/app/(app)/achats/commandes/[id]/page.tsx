@@ -58,15 +58,17 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const pl = status === "received" ? await pennylaneInvoiceControl(s.ctx, id) : null;
   const gapPct = (d: Dec | null) => (d === null ? "Donnée manquante" : `${d.gt(0) ? "+" : d.lt(0) ? "−" : ""}${d.abs().toString().replace(".", ",")} %`);
   const links = await backorderLinks(s.ctx, id);
+  const receiving = (status === "sent" || status === "confirmed") && canManage;
+  /** Alertes de gestion (TVA manquante…) : responsables seulement, pas le personnel ni les tablettes (A-09). */
+  const manager = !s.tablet && hasPermission(s.ctx, "purchases.approve");
   const receivedRows = lines.map((l) => ({ ...l, gap: l.line.receivedQuantity !== null && !new D(l.line.receivedQuantity).eq(l.line.quantity) }));
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title={o.number ? `Commande ${o.number}` : "Bon de commande (brouillon)"}
         description={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" && !o.approvalRequestedAt ? "neutral" : "warning"}>{status === "draft" && o.approvalRequestedAt ? "À valider" : ORDER_STATUS_LABELS[status]}</Badge>
+          <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" && o.approvalRequestedAt ? "warning" : status === "confirmed" ? "info" : "neutral"}>{status === "draft" && o.approvalRequestedAt ? "À valider" : ORDER_STATUS_LABELS[status]}</Badge>
           {status !== "draft" && <a href={`/achats/commandes/${id}/pdf`} target="_blank" rel="noopener" data-order-pdf className={buttonClass("secondary", "sm")}>Bon de commande PDF</a>}
-          {status !== "draft" && <Link href={`/achats/commandes/${id}/bon`} className={buttonClass("ghost", "sm")}>Bon imprimable</Link>}
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
@@ -80,15 +82,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
       {ok === "envoyee" && o.number && status !== "draft" && (mailResult === "ok" && o.emailedTo
         ? <div className="mb-4" data-order-emailed><Alert tone="success" title={`Commande ${o.number} envoyée à ${o.emailedTo}.`}>Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.</Alert></div>
-        : <div className="mb-4"><Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>{mailResult === "sans_boite" ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). " : mailResult === "sans_adresse" || mailResult === "adresse_invalide" ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. " : mailResult ? "L'e-mail n'a pas pu être préparé. " : ""}Transmettez-la au fournisseur : e-mail prérempli ou bon imprimable. Elle attend sa livraison dans Réceptions.</Alert></div>)}
+        : <div className="mb-4"><Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>{mailResult === "sans_boite" ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). " : mailResult === "sans_adresse" || mailResult === "adresse_invalide" ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. " : mailResult ? "L'e-mail n'a pas pu être préparé. " : ""}Transmettez-la au fournisseur : e-mail prérempli ou bon de commande PDF. Elle attend sa livraison dans Réceptions.</Alert></div>)}
       {o.emailedTo && o.emailedAt && ok !== "envoyee" && <p className="mb-4 text-xs text-muted" data-order-emailed>Envoyée par e-mail à {o.emailedTo} le {o.emailedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.</p>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
       {o.groupId && <div className="mb-4"><Alert tone="info" title="Ce bon fait partie d'une commande groupée.">Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les établissements et l&apos;envoi se fait en une fois. <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">Voir la commande groupée</Link></Alert></div>}
       {links.parent && <div className="mb-4"><Alert tone="info" title={`Reliquat de la commande ${links.parent.number ?? ""}`}>Reste non livré à la première réception, déjà commandé chez le fournisseur : il se réceptionne ici. <Link href={`/achats/commandes/${links.parent.id}`} className="underline">Voir la commande d&apos;origine</Link></Alert></div>}
       {links.children.length > 0 && <div className="mb-4"><Alert tone="info" title="Livraison partielle : le reste suit dans un reliquat.">{links.children.map((c, i) => <span key={c.id}>{i ? " · " : ""}<Link href={`/achats/commandes/${c.id}`} className="underline">{c.number}</Link> ({ORDER_STATUS_LABELS[c.status as OrderStatus].toLowerCase()}, prévu le {day(c.expectedDate)})</span>)}</Alert></div>}
-      {status === "sent" && !links.parent && <div className="mb-4" data-unconfirmed><Alert tone="warning" title="Envoyée, pas encore confirmée par le fournisseur.">Une commande envoyée n&apos;est pas une commande acceptée : dès que le fournisseur répond (e-mail, appel, accusé de réception), cliquez « Le fournisseur a confirmé ».</Alert></div>}
       {data.late && <div className="mb-4"><Alert tone="danger" title="Livraison en retard">La date souhaitée ({day(o.expectedDate)}) est dépassée et la commande n&apos;est pas réceptionnée.</Alert></div>}
-      {status === "draft" && canManage && !data.customerRef && <div className="mb-4" data-order-no-customer-ref><Alert tone="danger" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». Le numéro se saisit dans Admin ALTAIR, sur la fiche du client.</Alert></div>}
+      {status === "draft" && canManage && manager && !data.customerRef && <div className="mb-4" data-order-no-customer-ref><Alert tone="info" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». Le numéro se saisit dans Admin ALTAIR, sur la fiche du client.</Alert></div>}
       {status === "draft" && canManage && (
         <Card>
           <CardTitle hint={[data.franco ? `Minimum ${francoAmount(data.franco.unit, data.franco.min)}` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
@@ -97,6 +98,22 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
           <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
+        </Card>
+      )}
+      {(status === "sent" || status === "confirmed") && canManage && (
+        <Card className="mb-6 scroll-mt-20" id="reception" data-reception-first>
+          <CardTitle hint="Cochez seulement ce qui ne va pas">Réceptionner la livraison</CardTitle>
+          <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null} haccp={hasPermission(s.ctx, "haccp.record")}
+            lines={lines.map((l) => {
+              const cat = RECEPTION_CATEGORIES.find((c) => c.code === guessReceptionCategory(l.name, l.family, l.category));
+              return { id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel,
+                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max } : null };
+            })} />
+        </Card>
+      )}
+      {bl && receiving && (
+        <Card className="mb-6">
+          <SupplierControlCard orderId={id} canManage={canManage} canScan={canManage} bl={bl} pl={pl} ackAt={o.supplierGapsAckAt} connectLink={!s.tablet} />
         </Card>
       )}
       {status !== "draft" && (
@@ -128,7 +145,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <dt className="font-semibold">Total commandé HT</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
               {vat.rates.map((r) => <span key={r.rate} className="contents" data-order-vat={r.label}><dt className="text-muted">TVA {r.label} sur {formatEUR(r.ht)}</dt><dd className="num text-right">{formatEUR(r.vat)}</dd></span>)}
               {vat.missing > 0
-                ? <><dt className="text-warning" data-order-vat-missing>TVA et total TTC</dt><dd className="text-right text-warning">Donnée manquante : {vat.missing} produit{vat.missing > 1 ? "s" : ""} sans taux de TVA</dd></>
+                ? manager && <><dt className="text-warning" data-order-vat-missing>TVA et total TTC</dt><dd className="text-right text-warning">Donnée manquante : {vat.missing} produit{vat.missing > 1 ? "s" : ""} sans taux de TVA</dd></>
                 : lines.length > 0 && <><dt className="font-semibold">Total commandé TTC</dt><dd className="num text-right font-semibold" data-order-ttc>{formatEUR(Money.of(o.totalHt).add(vat.vat))}</dd></>}
               {o.receivedHt && <><dt className="font-semibold">Livré HT (hors frais)</dt><dd className="num text-right font-semibold">{formatEUR(Money.of(o.receivedHt))}</dd></>}
             </dl>
@@ -199,20 +216,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </Card>
         </div>
       )}
-      {bl && (
+      {bl && !receiving && (
         <Card className="mt-6">
           <SupplierControlCard orderId={id} canManage={canManage} canScan={canManage} bl={bl} pl={pl} ackAt={o.supplierGapsAckAt} connectLink={!s.tablet} />
-        </Card>
-      )}
-      {(status === "sent" || status === "confirmed") && canManage && (
-        <Card className="mt-6">
-          <CardTitle hint="Quantités et prix réellement livrés">Réceptionner la livraison</CardTitle>
-          <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null} haccp={hasPermission(s.ctx, "haccp.record")}
-            lines={lines.map((l) => {
-              const cat = RECEPTION_CATEGORIES.find((c) => c.code === guessReceptionCategory(l.name, l.family, l.category));
-              return { id: l.line.id, name: l.name, unit: l.unit, quantity: l.line.quantity, unitPriceHt: l.line.unitPriceHt, packs: l.line.packs, packLabel: l.line.packLabel,
-                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max } : null };
-            })} />
         </Card>
       )}
     </>

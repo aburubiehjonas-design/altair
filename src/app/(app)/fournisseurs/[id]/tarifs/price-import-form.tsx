@@ -117,7 +117,7 @@ function DropZone() {
         <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
         <span className="text-xs text-muted">{name ? "Lecture du fichier…" : "ou touchez pour prendre une photo ou choisir un fichier"}</span>
       </label>
-      <Input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt,.pdf,image/*" required className="sr-only" onChange={(e) => { const f = e.target.files; if (!f?.length) return; if (f[0]!.type.startsWith("image/")) void take(f); else { setName(f[0]!.name); e.target.form?.requestSubmit(); } }} />
+      <input ref={input} id="t-file" name="file" type="file" accept=".xlsx,.csv,.txt,.pdf,image/*" required className="sr-only" onChange={(e) => { const f = e.target.files; if (!f?.length) return; if (f[0]!.type.startsWith("image/")) void take(f); else { setName(f[0]!.name); e.target.form?.requestSubmit(); } }} />
     </div>
   );
 }
