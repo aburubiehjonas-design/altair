@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Mes notes partout : pages retrouvées par la fiche Google ou recherche préremplie (nom + adresse), lien d'avis déduit, Uber Eats et Deliveroo retirés (v0.430).
 - [x] Mercuriales › Importer : Excel, photo ou PDF, fournisseur reconnu tout seul ou choisi, même aperçu que la fiche fournisseur (v0.427).
 - [x] Achats : références fournisseurs en lot dans Mercuriales (cocher, masquer/afficher, catégorie, type, supprimer) (v0.425).
 - [x] Audit 360° (simplicité) : notifications en une ligne, « Lui transférer la direction », bulles « ? » d'une phrase avec source sur les règles du planning et de la paie (v0.423). Reste possible : bulles sur les règles HACCP (températures) avec source officielle.
