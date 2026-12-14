@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.451.0] — 14/12/2026 — Achats sur téléphone : photos, prix au pack, affichage et fluidité
+## [0.452.0] — 14/12/2026 — Achats sur téléphone : photos, prix au pack, affichage et fluidité
 
 ### Corrigé (Jonas, 14/12/2026, capture iPhone : photos « ? » de Coca cola, « 1,56 € / bouteille » pour un pack de 6 ; « améliore-moi tout ça sans bug, rapidité, fluidité »)
 - Photos cassées : `ProductThumb` passe côté client (`src/components/purchasing/product-thumb.tsx`) et remplace une image qui ne se charge pas par l'illustration du produit. Cause probable côté serveur : l'index de la photothèque était gardé 5 minutes dans chaque processus (serveur en grappe) ; une photo supprimée, déplacée ou renommée dans l'un restait proposée par les autres (route 404). L'index compare maintenant une empreinte légère (nombre + hachage des noms, sans lire les images) à chaque lecture.

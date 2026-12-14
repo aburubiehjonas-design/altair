@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Achats sur téléphone : photos cassées remplacées par l'illustration, photothèque relue dès qu'elle change, pack lu dans le nom (« 6×1.5L »), lignes Commander compactes, barres d'action alignées (v0.451 provisoire).
+- [x] Achats sur téléphone : photos cassées remplacées par l'illustration, photothèque relue dès qu'elle change, pack lu dans le nom (« 6×1.5L »), lignes Commander compactes, barres d'action alignées (v0.452).
 - [x] Marketing : Réservations Google (bouton de la fiche, couverts par jour), accords cochés en réservant, Newsletter, WhatsApp sans frais et automatique plafonné (v0.447).
 - [ ] Réservations Google : activer « My Business Place Actions API » dans Google Cloud puis poser le bouton (K-504).
 - [x] Planning : météo de chaque jour (observée / prévue) à l'adresse de l'établissement (v0.446 provisoire). Reste : vérifier le journal « météo du planning » après mise en ligne (K-503).

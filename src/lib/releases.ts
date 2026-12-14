@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.451.0",
+    version: "0.452.0",
     date: "2026-12-14",
     title: "Achats sur téléphone : plus de photo cassée, prix au pack, écrans plus nets",
     highlights: [
