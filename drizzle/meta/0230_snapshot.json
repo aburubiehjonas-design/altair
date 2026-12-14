@@ -1,5 +1,5 @@
 {
-  "id": "c2bd61bc-3657-4030-a064-9521013e7560",
+  "id": "2d819fc0-5750-4bbe-84c6-7b02b1b9ebb0",
   "prevId": "35593d05-a138-4f41-aba2-7c34dfa52246",
   "version": "7",
   "dialect": "postgresql",
@@ -47677,20 +47677,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'post'"
-        },
-        "media_ids": {
-          "name": "media_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
         "source_key": {
           "name": "source_key",
           "type": "text",
@@ -47983,11 +47969,7 @@
       "checkConstraints": {
         "social_posts_source_ck": {
           "name": "social_posts_source_ck",
-          "value": "\"social_posts\".\"source\" IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')"
-        },
-        "social_posts_kind_ck": {
-          "name": "social_posts_kind_ck",
-          "value": "\"social_posts\".\"kind\" IN ('post', 'carrousel', 'story') AND cardinality(\"social_posts\".\"media_ids\") <= 10 AND (\"social_posts\".\"kind\" <> 'carrousel' OR cardinality(\"social_posts\".\"media_ids\") >= 2)"
+          "value": "\"social_posts\".\"source\" IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')"
         },
         "social_posts_status_ck": {
           "name": "social_posts_status_ck",
@@ -48003,11 +47985,11 @@
         },
         "social_posts_format_ck": {
           "name": "social_posts_format_ck",
-          "value": "\"social_posts\".\"image_format\" IS NULL OR \"social_posts\".\"image_format\" IN ('carre', 'portrait', 'facebook', 'story')"
+          "value": "\"social_posts\".\"image_format\" IS NULL OR \"social_posts\".\"image_format\" IN ('carre', 'portrait', 'facebook')"
         },
         "social_posts_caption_ck": {
           "name": "social_posts_caption_ck",
-          "value": "char_length(\"social_posts\".\"caption\") BETWEEN 0 AND 2200"
+          "value": "char_length(\"social_posts\".\"caption\") BETWEEN 1 AND 2200"
         }
       },
       "isRLSEnabled": false
@@ -48125,27 +48107,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_photos": {
-          "name": "auto_photos",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "photos_per_week": {
-          "name": "photos_per_week",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 3
-        },
-        "photo_time": {
-          "name": "photo_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'12:00'"
-        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -48241,10 +48202,6 @@
         "social_settings_days_ck": {
           "name": "social_settings_days_ck",
           "value": "\"social_settings\".\"closure_days_before\" BETWEEN 0 AND 14"
-        },
-        "social_settings_photos_ck": {
-          "name": "social_settings_photos_ck",
-          "value": "\"social_settings\".\"photos_per_week\" BETWEEN 1 AND 7 AND \"social_settings\".\"photo_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         }
       },
       "isRLSEnabled": false
@@ -50639,7 +50596,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'colis', 'bouteille', 'fût', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",

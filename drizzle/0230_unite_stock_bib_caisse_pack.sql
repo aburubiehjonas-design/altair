@@ -1,0 +1,2 @@
+ALTER TABLE "supplier_offers" DROP CONSTRAINT "supplier_offers_unit_ck";--> statement-breakpoint
+ALTER TABLE "supplier_offers" ADD CONSTRAINT "supplier_offers_unit_ck" CHECK ("supplier_offers"."content_unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait'));
