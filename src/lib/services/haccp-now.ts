@@ -24,12 +24,12 @@ const S = schema.haccpDaySettings;
 export const DEFAULT_ALERT_AFTER = 30;
 export const ALERT_CHOICES = [15, 30, 60, 120] as const;
 
-export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; saved: boolean };
+export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; defaultDueBy: string | null; saved: boolean };
 
 async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
   const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
-  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, saved: true }
-    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, saved: false };
+  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null, saved: true }
+    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, defaultDueBy: null, saved: false };
 }
 
 export async function getHaccpDaySettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DaySettings> {
@@ -42,6 +42,8 @@ const settingsSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   readingTimes: z.array(z.string().trim()).max(4, "Quatre heures de relevé au plus."),
   alertAfterMinutes: z.number().int().min(0).max(240).nullable(),
+  /** H-20 : heure limite des tâches sans heure ; absente = inchangée, "" = 15:00 par défaut. */
+  defaultDueBy: z.string().trim().optional(),
 });
 
 export async function saveHaccpDaySettings(ctx: AccessContext, input: z.input<typeof settingsSchema>, dbx: DB = defaultDb) {
@@ -51,9 +53,10 @@ export async function saveHaccpDaySettings(ctx: AccessContext, input: z.input<ty
   const typed = data.readingTimes.filter((t) => t !== "");
   if (typed.some((t) => !isHHMM(t))) throw new HaccpError("Heure invalide : écrivez-la au format 11:00.");
   const readingTimes = normalizeTimes(typed);
+  if (data.defaultDueBy && !isHHMM(data.defaultDueBy)) throw new HaccpError("Heure invalide : écrivez-la au format 15:00.");
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(S).where(eq(S.establishmentId, data.establishmentId));
-    const values = { readingTimes, alertAfterMinutes: data.alertAfterMinutes, updatedBy: ctx.userId, updatedAt: new Date() };
+    const values = { readingTimes, alertAfterMinutes: data.alertAfterMinutes, ...(data.defaultDueBy === undefined ? {} : { defaultDueBy: data.defaultDueBy || null }), updatedBy: ctx.userId, updatedAt: new Date() };
     const [row] = await tx.insert(S).values({ establishmentId: data.establishmentId, organizationId: ctx.organizationId, ...values })
       .onConflictDoUpdate({ target: S.establishmentId, set: values }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.save", entityType: "haccp_day_settings", entityId: data.establishmentId, before: before ?? null, after: row });
@@ -122,7 +125,7 @@ async function computeNow(dbx: DB, organizationId: string, establishmentId: stri
   ]);
   const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
   const list = buildNowList({
-    nowHHMM, query, readingTimes: settings.readingTimes,
+    nowHHMM, query, readingTimes: settings.readingTimes, defaultDueBy: settings.defaultDueBy,
     equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
     cleaning: tasks.filter((t) => cleaningDue(t.freq, t.lastDay, today)).map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method })),
     checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),

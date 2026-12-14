@@ -332,7 +332,7 @@ export async function cancelProductTempAction(_p: FormState, f: FormData): Promi
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("haccp.manage", async (ctx) => {
     const alert = str(f, "alertAfterMinutes");
-    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert) });
+    await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert), ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}) });
     return "Enregistré.";
   });
 }
