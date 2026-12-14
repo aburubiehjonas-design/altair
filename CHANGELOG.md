@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.433.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair (version provisoire)
+## [0.434.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair
 
 ### Modifié (audit RH & Planning v0.430, 69/100 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
 - R-01 Barre du bas sur téléphone : dans Planning, Pointeuse, Équipe et RH, elle montre Planning, Pointeuse (si droit), Équipe et RH au lieu des onglets Achats (`rhTabs`, `src/components/shell/tab-bar.tsx`, test `tests/unit/rh-tabs.test.ts`).

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit RH & Planning v0.430 (69/100), lot 1 « plus court, plus clair » : barre du bas du module, plus de code PIN (Réglages de la borne, mode borne plein écran), RH 13 → 5 onglets, choix sans « Afficher », planning plus dense et 7 jours sur tablette, fiche salarié compacte, équipe dans une liste, émargement sans sabliers (v0.433 provisoire). Suivent lot 2 (fiche remplie par le salarié, hors ligne, rappels) et lot 3, chacun avec l'accord de Jonas.
+- [x] Audit RH & Planning v0.430 (69/100), lot 1 « plus court, plus clair » : barre du bas du module, plus de code PIN (Réglages de la borne, mode borne plein écran), RH 13 → 5 onglets, choix sans « Afficher », planning plus dense et 7 jours sur tablette, fiche salarié compacte, équipe dans une liste, émargement sans sabliers (v0.434). Suivent lot 2 (fiche remplie par le salarié, hors ligne, rappels) et lot 3, chacun avec l'accord de Jonas.
 - [x] Audit HACCP v0.429 (71/100), lot 1 « plus court, plus clair » : accueil 504 → 145 mots, 6 tuiles aux couleurs franches, jours de fermeture + « On est ouvert », nettoyage compté pareil, choix du restaurant sans bouton, onglets tablette, 44 px (v0.431). Suivent lot 2 (zéro saisie : OCR lot/DLC, hors ligne partout, heures par défaut, e-mail du lundi) et lot 3, chacun avec l'accord de Jonas.
 - [x] Mes notes partout : pages retrouvées par la fiche Google ou recherche préremplie (nom + adresse), lien d'avis déduit, Uber Eats et Deliveroo retirés (v0.430).
 - [x] Mercuriales › Importer : Excel, photo ou PDF, fournisseur reconnu tout seul ou choisi, même aperçu que la fiche fournisseur (v0.427).

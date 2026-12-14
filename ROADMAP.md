@@ -1,6 +1,6 @@
 # Feuille de route
 
-**14/12/2026 (v0.433)** : RH & Planning lot 1, barre du bas du module, plus de code PIN, RH en 5 onglets, planning plus dense (7 jours sur tablette), fiche salarié compacte sur téléphone.
+**14/12/2026 (v0.434)** : RH & Planning lot 1, barre du bas du module, plus de code PIN, RH en 5 onglets, planning plus dense (7 jours sur tablette), fiche salarié compacte sur téléphone.
 **14/12/2026 (v0.430)** : Marketing › Mes notes partout, pages des sites retrouvées par la fiche Google (« C'est ma page » en un clic) ou recherche préremplie avec le nom et l'adresse ; lien d'avis déduit ; Uber Eats et Deliveroo retirés.
 **14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.433.0",
+    version: "0.434.0",
     date: "2026-12-14",
     title: "RH & Planning : plus court, plus clair",
     highlights: [
