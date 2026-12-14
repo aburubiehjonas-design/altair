@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EstablishmentSelect } from "./establishment-select";
 import { FRESHNESS_LABEL, type Freshness } from "@/lib/haccp/rules";
 
 export { fmtDateTime, fmtTime } from "@/lib/haccp/format";
@@ -13,20 +14,10 @@ export function FreshBadge({ f }: { f: Freshness }) {
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 ${FRESH_CLASS[f]}`}>{FRESHNESS_LABEL[f]}</span>;
 }
 
-/** Choix de l'établissement (formulaire GET), affiché seulement s'il y en a plusieurs. */
+/** Choix de l'établissement, affiché seulement s'il y en a plusieurs ; il s'applique dès qu'on le change (H-05). */
 export function EstablishmentPicker({ action, establishments, selected }: { action: string; establishments: { id: string; name: string }[]; selected: string }) {
   if (establishments.length < 2) return null;
-  return (
-    <form method="get" action={action} className="establishment-picker flex items-end gap-2">
-      <div>
-        <label htmlFor="h-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-        <select id="h-e" name="e" defaultValue={selected} className="h-11 rounded-[10px] border border-border px-3 text-sm text-fg">
-          {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
-      </div>
-      <button type="submit" className="h-11 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Afficher</button>
-    </form>
-  );
+  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} />;
 }
 
 export function BigLink({ href, title, hint, icon }: { href: string; title: string; hint: string; icon: React.ReactNode }) {

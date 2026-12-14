@@ -24,11 +24,12 @@ const S = schema.haccpDaySettings;
 export const DEFAULT_ALERT_AFTER = 30;
 export const ALERT_CHOICES = [15, 30, 60, 120] as const;
 
-export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; saved: boolean };
+export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; saved: boolean };
 
 async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
   const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
-  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, saved: true } : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, saved: false };
+  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, saved: true }
+    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, saved: false };
 }
 
 export async function getHaccpDaySettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DaySettings> {
@@ -56,6 +57,38 @@ export async function saveHaccpDaySettings(ctx: AccessContext, input: z.input<ty
     const [row] = await tx.insert(S).values({ establishmentId: data.establishmentId, organizationId: ctx.organizationId, ...values })
       .onConflictDoUpdate({ target: S.establishmentId, set: values }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.save", entityType: "haccp_day_settings", entityId: data.establishmentId, before: before ?? null, after: row });
+    return row!;
+  });
+}
+
+/** Jours de fermeture habituels (H-06) : null rend la décision au planning. */
+export async function saveClosedWeekdays(ctx: AccessContext, establishmentId: string, closed: number[] | null, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const days = closed === null ? null : [...new Set(closed)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
+  if (days && days.length === 7) throw new HaccpError("Au moins un jour d'ouverture par semaine.");
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx.insert(S).values({ establishmentId, organizationId: ctx.organizationId, closedWeekdays: days, updatedBy: ctx.userId, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: S.establishmentId, set: { closedWeekdays: days, updatedBy: ctx.userId, updatedAt: new Date() } }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.closed_days", entityType: "haccp_day_settings", entityId: establishmentId, before: before ?? null, after: row });
+    return row!;
+  });
+}
+
+/**
+ * « On est ouvert aujourd'hui » (H-06) : n'importe quel membre de l'équipe qui enregistre l'HACCP (tablette comprise) rouvre
+ * la journée quand le planning ou les jours de fermeture la disent fermée. Vaut pour ce jour seulement.
+ */
+export async function markOpenToday(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const today = parisDay(now);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx.insert(S).values({ establishmentId, organizationId: ctx.organizationId, openOn: today, updatedBy: ctx.userId, updatedAt: now })
+      .onConflictDoUpdate({ target: S.establishmentId, set: { openOn: today, updatedBy: ctx.userId, updatedAt: now } }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.open_today", entityType: "haccp_day_settings", entityId: establishmentId, before: before ?? null, after: row });
     return row!;
   });
 }

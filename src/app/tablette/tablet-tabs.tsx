@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, History, Home, Settings } from "lucide-react";
+import { ClipboardList, History, Home, LayoutGrid } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 const TABS = [
   { href: "/haccp", label: "Accueil", icon: Home, exact: true },
   { href: "/haccp/historique", label: "Historique", icon: History },
-  { href: "/haccp/suivi", label: "Tâches", icon: ClipboardList },
-  { href: "/haccp/parametres", label: "Paramètres", icon: Settings },
+  { href: "/haccp/suivi", label: "Suivi", icon: ClipboardList },
+  { href: "/haccp/parametres", label: "Plus", icon: LayoutGrid },
 ] as const;
 
 /** Onglets du bas de la tablette HACCP : les seuls chemins de navigation, à portée de pouce. */

@@ -71,12 +71,12 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
     <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:gap-5 2xl:flex-row 2xl:items-end 2xl:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="mb-2 hidden items-start gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent sm:flex">
+          <p data-page-eyebrow className="mb-2 hidden items-start gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent sm:flex">
             <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />{eyebrow}
           </p>
         )}
         <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{title}</h1>
-        {description && <p className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-[15px]">{description}</p>}
+        {description && <p data-page-desc className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-[15px]">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

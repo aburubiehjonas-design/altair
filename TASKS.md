@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP v0.429 (71/100), lot 1 « plus court, plus clair » : accueil 504 → 145 mots, 6 tuiles aux couleurs franches, jours de fermeture + « On est ouvert », nettoyage compté pareil, choix du restaurant sans bouton, onglets tablette, 44 px (v0.431). Suivent lot 2 (zéro saisie : OCR lot/DLC, hors ligne partout, heures par défaut, e-mail du lundi) et lot 3, chacun avec l'accord de Jonas.
 - [x] Mes notes partout : pages retrouvées par la fiche Google ou recherche préremplie (nom + adresse), lien d'avis déduit, Uber Eats et Deliveroo retirés (v0.430).
 - [x] Mercuriales › Importer : Excel, photo ou PDF, fournisseur reconnu tout seul ou choisi, même aperçu que la fiche fournisseur (v0.427).
 - [x] Achats : références fournisseurs en lot dans Mercuriales (cocher, masquer/afficher, catégorie, type, supprimer) (v0.425).

@@ -40,7 +40,7 @@ export default async function NewReceptionPage({ searchParams }: { searchParams:
       problem: c.problem ?? "", correctiveAction: c.correctiveAction ?? "", decision: c.decision, comment: c.comment ?? "", temps, extras,
     };
     return (
-      <div className="max-w-xl">
+      <div className="max-w-xl lg:max-w-3xl">
         <PageHeader eyebrow="ALTAIR HACCP" title="Corriger la réception" description={`${c.supplierName} · ${r.establishmentName}. La version d'origine reste dans l'historique.`} />
         <ReceptionForm establishmentId={c.establishmentId} suppliers={choices.suppliers} otherSuppliers={choices.otherSuppliers} categories={RECEPTION_CATEGORIES} canManageSuppliers={canManageSuppliers} initial={initial} />
       </div>
@@ -50,7 +50,7 @@ export default async function NewReceptionPage({ searchParams }: { searchParams:
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   return (
-    <div className="max-w-xl">
+    <div className="max-w-xl lg:max-w-3xl">
       <PageHeader eyebrow="ALTAIR HACCP" title="Nouvelle réception"
         actions={scope.establishments.length > 1 ? <EstablishmentPicker action="/haccp/receptions/nouvelle" establishments={scope.establishments} selected={est?.id ?? ""} /> : undefined} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (

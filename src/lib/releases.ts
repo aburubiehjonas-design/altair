@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.431.0",
+    date: "2026-12-14",
+    title: "HACCP plus court et plus clair",
+    highlights: [
+      { text: "L'accueil HACCP tient en un coup d'œil : ce qu'il faut faire maintenant, 6 tuiles aux couleurs franches, le reste dans « Plus ».", href: "/haccp" },
+      { text: "Jours de fermeture à régler dans Heures et jours ; un jour exceptionnel, touchez « On est ouvert ».", href: "/haccp/heures" },
+      { text: "Le nettoyage compte pareil sur la tuile et dans la liste. Le choix du restaurant s'applique tout seul." },
+      { text: "Tablette : onglets Accueil, Historique, Suivi, Plus ; gros boutons partout." },
+    ],
+  },
+  {
     version: "0.430.0",
     date: "2026-12-14",
     title: "Mes notes partout : vos pages retrouvées toutes seules",

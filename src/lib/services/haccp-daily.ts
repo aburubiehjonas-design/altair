@@ -8,6 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openOnDay } from "./haccp-corrective";
 import { requireEstablishment } from "./scope";
+import { cleaningDueOn } from "./haccp-routines";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -102,8 +103,18 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
   const taskIds = new Set(tasks.map((t) => t.id)), tplIds = new Set(templates.map((t) => t.id));
   const cleanDone = count(cleaned.filter((c) => taskIds.has(c.task)));
   const runDone = count(runs.filter((r) => r.t && tplIds.has(r.t)));
+  let cleanToday: DailyCell | null = null;
   const oilDone = byDay(oils), labelDone = byDay(labels), controlDone = byDay(controls), expectedDeliveries = byDay(deliveries);
-  const open = await Promise.all(days.map((d) => openOnDay(dbx, establishmentId, d)));
+  const [open, dueToday] = await Promise.all([
+    Promise.all(days.map((d) => openOnDay(dbx, establishmentId, d))),
+    // Aujourd'hui (H-07, audit v0.429) : le nettoyage compte les mêmes postes que la page Nettoyage et « Maintenant »,
+    // y compris les postes de la semaine ou du mois qui tombent aujourd'hui. Les jours passés restent sur les postes quotidiens (K-145).
+    days.includes(today) ? cleaningDueOn(ctx, establishmentId, today, dbx) : Promise.resolve(null),
+  ]);
+  if (dueToday) {
+    const due = dueToday.filter((t) => t.due || t.doneOn > 0);
+    cleanToday = { done: due.filter((t) => t.doneOn > 0).length, expected: due.length };
+  }
   const exp = (list: { created: string; perDay?: number }[], d: string) => list.filter((x) => x.created <= d).reduce((s, x) => s + (x.perDay ?? 1), 0);
   const q = `?e=${establishmentId}`;
   return {
@@ -112,7 +123,7 @@ export async function haccpDailyGrid(ctx: AccessContext, establishmentId: string
       { module: "temperatures", label: "Relevés de température", href: `/haccp/releves${q}`, cells: days.map((d) => ({ done: readDone.get(d) ?? 0, expected: exp(equip, d) })) },
       // Sans livraison attendue d'après les commandes, pas d'objectif : seul le nombre de contrôles faits est affiché.
       { module: "receptions", label: "Contrôles à réception", href: `/haccp/receptions/nouvelle${q}`, cells: days.map((d) => ({ done: controlDone.get(d) ?? 0, expected: expectedDeliveries.get(d) || null })) },
-      { module: "nettoyage", label: "Nettoyage quotidien", href: `/haccp/nettoyage${q}`, cells: days.map((d) => ({ done: cleanDone.get(d) ?? 0, expected: exp(tasks, d) })) },
+      { module: "nettoyage", label: "Nettoyage quotidien", href: `/haccp/nettoyage${q}`, cells: days.map((d) => d === today && cleanToday ? cleanToday : ({ done: cleanDone.get(d) ?? 0, expected: exp(tasks, d) })) },
       { module: "checklists", label: "Listes de contrôle", href: `/haccp/checklists${q}`, cells: days.map((d) => ({ done: runDone.get(d) ?? 0, expected: exp(templates, d) })) },
       { module: "huiles", label: "Contrôles d'huile", href: `/haccp/huiles${q}`, cells: days.map((d) => ({ done: oilDone.get(d) ?? 0, expected: null })) },
       { module: "tracabilite", label: "Étiquettes (traçabilité)", href: `/haccp/tracabilite${q}`, cells: days.map((d) => ({ done: labelDone.get(d) ?? 0, expected: null })) },
