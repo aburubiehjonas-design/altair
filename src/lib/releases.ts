@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.451.0",
+    date: "2026-12-14",
+    title: "Achats sur téléphone : plus de photo cassée, prix au pack, écrans plus nets",
+    highlights: [
+      { text: "Un produit vendu par pack (« Coca cola 6×1.5L ») s'affiche et se commande au pack : 9,36 € le pack de 6, la bouteille en dessous.", href: "/achats/catalogue" },
+      { text: "Commander sur téléphone : produits plus compacts, plus de produits visibles d'un coup, défilement plus fluide.", href: "/achats/catalogue" },
+      { text: "Réception et inventaire : la barre du bas est alignée et « Tout est conforme » prend toute la largeur ; les boutons d'une fiche technique tiennent sur une ligne.", href: "/achats/receptions" },
+    ],
+    fixes: ["Photos de produits cassées (« ? ») sur iPhone : une photo qui ne s'affiche pas est remplacée par l'illustration du produit, et la photothèque est relue dès qu'elle change."],
+  },
+  {
     version: "0.447.0",
     date: "2026-12-14",
     title: "Marketing : réservations Google, newsletter et WhatsApp",

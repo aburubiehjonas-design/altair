@@ -5,7 +5,7 @@ import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState 
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
-import { familyIcon } from "@/lib/purchasing/product-images";
+import { familyIcon, productIllustration } from "@/lib/purchasing/product-images";
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
@@ -286,7 +286,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                     const pk = packOf(it, g.s.id);
                     return (
                       <li key={it.itemId} className="flex items-start gap-3 py-3" data-cart-line>
-                        <ProductThumb src={it.image} />
+                        <ProductThumb src={it.image} fallback={productIllustration(it.name, it.family)} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <p className="line-clamp-2 min-w-0 font-semibold leading-snug text-accent">{it.name}</p>
@@ -440,9 +440,16 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                     </span>
                   );
                   const price = (
-                    <div className="text-right">
-                      <p className="num text-xl font-bold leading-tight">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</span></p>
-                      {offer.packSize && <p className="num text-[13px] text-muted">{packPrice(offer.packSize, offer.unitPriceHt)} / {offer.packLabel ?? "Colis"}</p>}
+                    <div className="min-w-0 sm:text-right" data-price>
+                      {offer.packSize ? (
+                        // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
+                        <>
+                          <p className="num text-xl font-bold leading-tight">{packPrice(offer.packSize, offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> / {(offer.packLabel ?? "Colis").toLowerCase()} de {formatQuantity(offer.packSize)}</span></p>
+                          <p className="num text-[13px] text-muted">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)} {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</p>
+                        </>
+                      ) : (
+                        <p className="num text-xl font-bold leading-tight">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</span></p>
+                      )}
                     </div>
                   );
                   const control = !canManage ? null : line ? (
@@ -463,7 +470,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   );
                   return view === "grille" ? (
                     <li key={it.itemId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs" data-catalog-item={it.name}>
-                      <div className="relative aspect-[4/3] bg-surface-2/60"><ProductThumb src={it.image} size="lg" /><span className="absolute right-1 top-1 rounded-full bg-surface/80">{heart}</span></div>
+                      <div className="relative aspect-[4/3] bg-surface-2/60"><ProductThumb src={it.image} size="lg" fallback={productIllustration(it.name, it.family)} /><span className="absolute right-1 top-1 rounded-full bg-surface/80">{heart}</span></div>
                       <div className="flex flex-1 flex-col gap-2 p-3">
                         <p className="font-bold leading-snug">{it.name}</p>
                         {supplierLine}
@@ -472,22 +479,23 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                       </div>
                     </li>
                   ) : (
-                    <li key={it.itemId} className="py-5" data-catalog-item={it.name}>
-                      <div className="flex gap-4">
-                        <ProductThumb src={it.image} size="xl" />
+                    <li key={it.itemId} className="py-3.5 [contain-intrinsic-size:auto_132px] [content-visibility:auto] sm:py-5" data-catalog-item={it.name}>
+                      <div className="flex gap-3 sm:gap-4">
+                        <span className="sm:hidden"><ProductThumb src={it.image} fallback={productIllustration(it.name, it.family)} /></span>
+                        <span className="hidden sm:block"><ProductThumb src={it.image} size="xl" fallback={productIllustration(it.name, it.family)} /></span>
                         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-[17px] font-bold leading-snug">{it.name}</p>
+                                <p className="text-[16px] font-bold leading-snug sm:text-[17px]">{it.name}</p>
                                 {it.dishes.length > 0 && <p className="truncate text-[12px] text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
                               </div>
                               <span className="sm:hidden">{heart}</span>
                             </div>
-                            <div className="mt-3">{supplierLine}</div>
+                            <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
                             {it.suggested && !line && <p className="mt-1 text-[12px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
                           </div>
-                          <div className="mt-3 flex flex-wrap items-center justify-end gap-3 sm:mt-0 sm:flex-nowrap">{price}{control}<span className="hidden sm:block">{heart}</span></div>
+                          <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">{price}{control}<span className="hidden sm:block">{heart}</span></div>
                         </div>
                       </div>
                     </li>

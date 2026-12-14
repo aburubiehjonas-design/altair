@@ -22,6 +22,7 @@ import { requireEstablishment } from "./scope";
 import { stockLevels } from "./products";
 import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
+import { namePackSize } from "@/lib/purchasing/pack-count";
 import { OrderError, assertFranco, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrRequestApproval, type OrderEmailResult } from "./orders";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "./audit";
@@ -146,20 +147,23 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     const base = comparisonBase(r.item.unit);
     const offers: CatalogOffer[] = [];
     const hiddenAt = new Set<string>();
+    // Pack lu dans le nom (bug porteur 14/12 : « Coca cola 6×1.5L » à 1,56 € « / bouteille ») : sans colis saisi ni sur l'offre ni
+    // sur la fiche, un produit compté à l'unité dont le nom dit « 6×1.5L » se commande par pack de 6 (prix du pack = 6 × prix unitaire).
+    const namePack = namePackSize(r.item);
     for (const [sid, m] of offerMaps) {
       const o = m.get(r.item.id);
       // Offre masquée dans la mercuriale (v0.222) : ce fournisseur n'est plus proposé pour ce produit.
       if (o?.hidden) { hiddenAt.add(sid); continue; }
       if (!o?.price) continue;
       offers.push({ supplierId: sid, unitPriceHt: o.price, normalized: normalizeStockPrice(o.price, r.item.unit, base)?.toFixed(6) ?? null, source: "mercuriale", priceDate: o.priceDate, label: o.label,
-        packSize: o.packSize ?? r.item.packSize, packLabel: o.packSize ? o.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packLabel });
+        packSize: o.packSize ?? r.item.packSize ?? namePack, packLabel: o.packSize ? o.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packSize ? r.item.packLabel : namePack ? "Pack" : r.item.packLabel });
     }
     const def = r.item.defaultSupplierId;
     if (def && supById.has(def) && !hiddenAt.has(def) && !offers.some((o) => o.supplierId === def)) {
       const last = r.price && r.price.supplierId === def && ["facture", "reception", "pennylane"].includes(r.price.source) ? r.price : null;
       const price = last?.price ?? r.item.catalogPriceHt;
       if (price && new D(price).gt(0)) offers.push({ supplierId: def, unitPriceHt: new D(price).toFixed(6), normalized: normalizeStockPrice(price, r.item.unit, base)?.toFixed(6) ?? null,
-        source: last ? "dernier_prix" : "catalogue", priceDate: last?.date ?? r.item.catalogPriceDate ?? null, label: null, packSize: r.item.packSize, packLabel: r.item.packLabel });
+        source: last ? "dernier_prix" : "catalogue", priceDate: last?.date ?? r.item.catalogPriceDate ?? null, label: null, packSize: r.item.packSize ?? namePack, packLabel: r.item.packSize ? r.item.packLabel : namePack ? "Pack" : r.item.packLabel });
     }
     if (!offers.length) continue;
     const rank = rankOffers(offers.map((o) => ({ supplierId: o.supplierId, normalized: o.normalized ? new D(o.normalized) : new D(o.unitPriceHt), delivery: supById.get(o.supplierId)?.delivery ?? null })));
