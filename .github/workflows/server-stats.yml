@@ -23,9 +23,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" 'bash -s' <<'SH'
           set +e
-          T="timeout 30"
-          echo "== Application 18:52-19:40 UTC"; $T docker logs -t --since 2026-12-13T18:52:00Z --until 2026-12-13T19:40:00Z altair-app-1 2>&1 | cut -c1-240 | grep -v "Deprecation\|trace-deprecation" | head -80
-          echo "== Base 18:52-19:40 UTC"; $T docker logs -t --since 2026-12-13T18:52:00Z --until 2026-12-13T19:40:00Z altair-db-1 2>&1 | cut -c1-240 | head -60
-          echo "== Pression disque depuis le démarrage"; cat /proc/pressure/io
-          echo "== Statistiques disque"; cat /proc/diskstats | awk '$3 ~ /^(sda|vda|nvme0n1)$/'
+          echo "== Surveillance"; date -u; grep -c '^SITE_HEARTBEAT_URL=https://hc-ping.com/' /opt/altair/.env; crontab -l | grep -c watchdog.sh
+          echo "== Journal relance"; tail -5 /opt/altair/backups/watchdog.log 2>/dev/null || echo "aucune entrée (aucun échec)"
+          echo "== Site public vu du serveur"; curl -s -m 15 -o /dev/null -w "%{http_code}\n" "$(grep '^APP_URL=' /opt/altair/.env | cut -d= -f2-)/api/health"
           SH
