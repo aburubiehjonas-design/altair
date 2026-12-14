@@ -701,7 +701,7 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 ## ADR-FINANCE-PACK — Finance devient un module à choisir, Pennylane vérifiée donnée par donnée (v0.445, 14/12/2026)
 - Contexte : Jonas réactive la Finance (masquée depuis le 05/12) avec Pennylane comme seule source bancaire et comptable, et a choisi les lots 0 à 6. Le connecteur Pennylane n'a jamais lu un vrai compte.
 - Décision : un 5e pack « Finance » (comme HACCP, RH, Achats, Marketing) plutôt que rallumer l'interrupteur « finance-pilotage », qui aurait aussi rouvert le Pilotage pour tous les comptes. Une vérification complète du jeton (une pièce par donnée, GET seulement, aucune valeur gardée) précède tout le reste : elle dit ce que Pennylane donne vraiment et quel droit cocher.
-- Conséquences : aucune migration (les packs sont une liste) ; les comptes existants cochent Finance eux-mêmes ; les tâches de fond de la Finance (lecture Pennylane, météo et hôtels) tournent de nouveau ; limites K-500.
+- Conséquences : aucune migration (les packs sont une liste) ; les comptes existants cochent Finance eux-mêmes ; les tâches de fond de la Finance (lecture Pennylane, météo et hôtels) tournent de nouveau ; limites K-502.
 
 ## ADR-PHOTOTHEQUE-GESTION — Photothèque gérée sans copie chez les restaurants (v0.440, 14/12/2026)
 - Contexte : Jonas veut ranger la photothèque (déplacer, créer, supprimer produits et catégories) et que tout produit sans photo, même d'une mercuriale déjà importée, prenne sa photo d'office, le restaurant pouvant la changer.

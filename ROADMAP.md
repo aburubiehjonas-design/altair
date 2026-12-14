@@ -212,6 +212,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Télécharger le bon de commande (v0.441)
+Téléchargement réparé sur ordinateur, tablette et applications des stores ; nom du fichier = numéro + fournisseur + date. Suite possible : enregistrement dans l'application elle-même (module natif, nouvelle version store).
+
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
 

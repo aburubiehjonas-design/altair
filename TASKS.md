@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Finance lot 0 : module Finance à cocher, menu de 5 entrées, vérification complète de Pennylane (v0.445 provisoire). Suivent les lots 1 (factures reliées aux commandes), 2 (à payer), 3 (mon argent), 4 (vrais chiffres, SIG), 5 (HACCP et Marketing en euros), 6 (écrire dans Pennylane).
+- [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).
 - [x] Site public : applications sur Google Play (lien par appli) et « Bientôt sur l'App Store » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).
 - [ ] Publication App Store : renseigner `appUrl` (apps.apple.com) dans `src/lib/site/stores.ts` ; déposer les badges officiels français actuels dans `public/stores/` (proxy de session : play.google.com et tools.applemarketingtools.com bloqués).
@@ -197,6 +198,9 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (14/12/2026, v0.441 « Achats : télécharger le bon de commande »)
+- [x] Bouton « Télécharger le bon de commande » (navigateur : téléchargement direct ; applications des stores : navigateur du téléphone par lien signé 10 min), fichier « BC-numéro-Fournisseur-date.pdf » (K-501).
 
 ## Terminé (13/12/2026, v0.422 « Planning : valider un shift en un clic »)
 - [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).

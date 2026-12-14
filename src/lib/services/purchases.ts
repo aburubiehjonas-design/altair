@@ -23,7 +23,7 @@ const decimal = (label: string, places: number) => z.string().trim()
   .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
   .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${places}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
-export const PURCHASE_UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "colis", "bouteille", "fût", "lot", "heure", "forfait"] as const;
+export const PURCHASE_UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "caisse", "pack", "colis", "bouteille", "fût", "BIB", "lot", "heure", "forfait"] as const;
 
 export const supplierSchema = z.object({
   name: z.string().trim().min(2, "Nom du fournisseur obligatoire").max(120),
