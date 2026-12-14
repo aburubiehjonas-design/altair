@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.440.0",
+    version: "0.442.0",
     date: "2026-12-14",
     title: "Réception : on reçoit dans le conditionnement commandé",
     highlights: [

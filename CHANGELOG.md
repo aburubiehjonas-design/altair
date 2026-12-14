@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.440.0] — 14/12/2026 — Réception dans le conditionnement commandé
+## [0.442.0] — 14/12/2026 — Réception dans le conditionnement commandé
 
 ### Corrigé (Jonas, 14/12/2026 : « 90 fût commandés alors que 3 fût commandés »)
 - La fenêtre de réception affichait la quantité en unités de stock (colis × contenu : 3 colis de 30 → 90) avec le prix unitaire. Une ligne commandée en colis se reçoit maintenant en colis, au prix du colis ; `src/lib/purchasing/reception-packs.ts` (`inPacks`, `stockQuantity`, `stockUnitPrice`) renvoie les unités de stock à l'enregistrement (prix inchangé = prix commandé exact). Prérempli du bon de livraison converti de la même façon.
