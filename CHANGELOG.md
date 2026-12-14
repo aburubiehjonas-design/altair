@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.437.0] — 14/12/2026 — Site public : applications bientôt sur les boutiques
+
+- Ajouté : `src/lib/site/stores.ts`, réglage unique App Store / Google Play (`url: null` = « Bientôt », sans lien). Une adresse renseignée rend les boutons cliquables ; le badge officiel n'est utilisé qu'une fois l'application publiée (règles Apple et Google lues le 14/12/2026).
+- Ajouté : `StoreBadges` / `StoreAppsPanel` (`src/components/site/stores.tsx`) sur l'accueil (accroche + section Applications), le pied de page et une question de la FAQ (texte calculé depuis le réglage).
+- Tests : `tests/unit/site-stores.test.ts`.
+
 ## [0.436.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie
 
 ### Ajouté (audit RH & Planning v0.430, lot 2 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
