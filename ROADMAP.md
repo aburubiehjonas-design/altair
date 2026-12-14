@@ -1,5 +1,6 @@
 # Feuille de route
 
+**14/12/2026 (v0.446)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
 **14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
 

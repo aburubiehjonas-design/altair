@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.446.0] — 14/12/2026 — Audit Achats, lot 2 : commander comme d'habitude, panier partagé, hors ligne, scan sur iPhone
+
+### Ajouté (audit Achats v0.429, A-14 à A-18, choix de Jonas « Les 3 lots »)
+- A-14 Quantités sans réglage : `src/lib/purchasing/order-habits.ts` (règle pure) et `src/lib/services/order-habits.ts` lisent les bons envoyés, confirmés ou reçus des 8 dernières semaines de l'établissement. Habituel = au moins 2 bons ; quantité = médiane (colis de la fiche, sinon unité de stock) ; à recommander quand l'intervalle médian entre deux commandes est atteint (à 1 jour près). Le stock cible réglé passe toujours d'abord. Commander affiche « D'habitude : … » (`suggestedFrom`).
+- A-15 « Comme d'habitude » : sur l'accueil Achats, sous « Commander <fournisseur> » du jour, un bouton remplit le panier avec ses produits habituels (`/achats/catalogue?habitude=<fournisseur>`), le panier s'ouvre pour relire et envoyer.
+- A-16 Panier partagé : table `purchase_carts` (un panier par établissement, RLS), `src/lib/services/purchase-cart.ts` (version = updated_at, une version dépassée renvoie le panier le plus récent ; fusion des lignes, les nôtres gagnent sur un même produit), relu au retour sur l'onglet et toutes les 20 s. Migration `0231_panier_partage` (numéro provisoire).
+- A-17 Sans réseau : le panier reste sur l'appareil et part au retour du réseau (« Sans réseau · gardé sur l'appareil ») ; comptage d'inventaire et réception gardés sur l'appareil (champs, pas les photos) et envoyés tout seuls au retour du réseau (`src/components/purchasing/offline-queue.tsx`, « 1 en attente d'envoi »).
+- A-18 Scan sur iPhone et iPad : quand le navigateur n'a pas de lecteur de codes (Safari), ZXing en WebAssembly (`barcode-detector` 3.2.6 / `zxing-wasm` 3.1.9, MIT), chargé à l'ouverture du scan et servi par ALTAIR (`public/vendor/zxing_reader.wasm`, copié au build par `scripts/copy-zxing-wasm.mjs`, jamais de CDN). CSP : `'wasm-unsafe-eval'` (compilation WebAssembly seulement).
+- Tests : `tests/unit/order-habits.test.ts`, `tests/integration/achats-lot2.test.ts`. Limites : K-505.
+
 ## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
 
 ### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
