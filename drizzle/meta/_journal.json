@@ -1653,6 +1653,13 @@
       "when": 1797300561217,
       "tag": "0235_finance_factures",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1797302904444,
+      "tag": "0236_finance_a_payer",
+      "breakpoints": true
     }
   ]
 }

@@ -3807,8 +3807,17 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   fileReadAt: timestamp("file_read_at", { withTimezone: true }),
   /** Frais de port ou de livraison lus sur la facture (HT) ; null = aucun ou non lu. */
   deliveryFeeHt: money("delivery_fee_ht"),
+  /**
+   * Finance lot 2 (v0.453) : décision de la direction dans ALTAIR, jamais envoyée à Pennylane : « pay » (bon à payer) ou
+   * « hold » (ne pas payer, avec un motif). Null = décision automatique (écart ou doublon du lot 1 → ne pas payer).
+   */
+  payDecision: text("pay_decision"),
+  payDecisionReason: text("pay_decision_reason"),
+  payDecisionBy: uuid("pay_decision_by").references(() => users.id, { onDelete: "set null" }),
+  payDecisionAt: timestamp("pay_decision_at", { withTimezone: true }),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
+  check("pennylane_records_pay_decision_ck", sql`${t.payDecision} IS NULL OR ${t.payDecision} IN ('pay', 'hold')`),
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')`),

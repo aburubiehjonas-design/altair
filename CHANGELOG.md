@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.453.0] — 15/12/2026 — Finance lot 2 : À payer
+
+### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)
+- **Finance › À payer** (`/finance/a-payer`, `src/lib/services/payables.ts`) : factures fournisseurs Pennylane non payées (ou payées en partie) rangées par échéance : en retard, cette semaine, plus tard, sans échéance. Tuiles En retard, Cette semaine, Bloqué, Total bon à payer.
+- Chaque facture est proposée **Bon à payer** ou **Ne pas payer** : une facture en écart ou en doublon (Finance › Factures) est bloquée toute seule, avec la raison. La direction (droit « bank.manage ») change la décision en un clic (« Bloquer » / « Débloquer »), tracée dans le journal ; « Auto » revient à la proposition d'ALTAIR.
+- État du paiement relu dans Pennylane à chaque synchronisation (programmé, en cours, émis, trouvé…). « Payer dans Pennylane » ouvre Pennylane : l'API ne paie pas les fournisseurs (vérifié le 14/12/2026).
+- Migration `0236_finance_a_payer` : `pennylane_records.pay_decision`, `pay_decision_reason`, `pay_decision_by`, `pay_decision_at`.
+- Tests : `tests/unit/payables.test.ts`, `tests/integration/payables.test.ts`. Limites : K-509.
+
 ## [0.451.0] — 15/12/2026 — Finance lot 1 : chaque facture reliée à sa commande
 
 ### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)

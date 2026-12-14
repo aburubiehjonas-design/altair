@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.453.0",
+    date: "2026-12-15",
+    title: "Finance : ce qu'il faut payer",
+    highlights: [
+      { text: "Finance › À payer : vos factures fournisseurs par échéance (en retard, cette semaine, plus tard), avec le total bon à payer.", href: "/finance/a-payer" },
+      { text: "Une facture en écart ou en doublon est mise « Ne pas payer » toute seule ; vous changez la décision en un clic. Le paiement se fait dans Pennylane.", href: "/finance/a-payer" },
+    ],
+  },
+  {
     version: "0.451.0",
     date: "2026-12-15",
     title: "Finance : chaque facture reliée à sa commande",
