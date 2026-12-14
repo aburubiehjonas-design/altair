@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -39,10 +40,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <ModuleHeader title="Commander">{scope.establishments.length > 1 ? (
-          <form method="get" className="flex items-center gap-2" aria-label="Établissement">
-            <Select name="e" defaultValue={est} className="h-9 text-[13px]" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
-          </form>
+          <AutoForm className="flex items-center gap-2" label="Établissement">
+            <Select name="e" defaultValue={est} className="h-10 text-[14px]" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+          </AutoForm>
         ) : null}</ModuleHeader>
       {!cat.items.length ? (
         <EmptyState title="Aucun produit à commander pour l'instant"

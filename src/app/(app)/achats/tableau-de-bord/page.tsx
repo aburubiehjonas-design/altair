@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -36,7 +37,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
       <PageHeader eyebrow="ALTAIR Achats" title="Tableau de bord des achats"
         description="Ce que vous avez reçu et payé à vos fournisseurs, d'après les commandes réceptionnées dans ALTAIR. Estimation de gestion : Pennylane reste la comptabilité officielle."
         actions={scope.establishments.length > 1 ? (
-          <form method="get" className="flex items-end gap-2" aria-label="Choisir l'établissement">
+          <AutoForm className="flex items-end gap-2" label="Choisir l'établissement">
             <div>
               <label htmlFor="tb-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
               <Select id="tb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
@@ -44,8 +45,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select>
             </div>
-            <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
-          </form>
+          </AutoForm>
         ) : undefined} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       {!d.firstReception && (

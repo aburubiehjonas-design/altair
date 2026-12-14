@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
 
 export default async function StocksLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
   // Restaurants (v0.235) : seuls les inventaires (et leur historique) leur sont ouverts, sans onglets vers le reste du stock.
-  if (!isCentralPurchasing(s.user)) return <>{children}</>;
+  if (!isCentralPurchasing(s.user)) return <><PurchasingGroupTabs />{children}</>;
   return (
     <>
       <SubNav label="Sections du stock" items={[

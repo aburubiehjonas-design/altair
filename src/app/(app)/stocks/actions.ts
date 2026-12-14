@@ -82,7 +82,8 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
   revalidatePath("/menus", "layout");
   if (!id) redirect(`/menus/${saved}?cree=1${photoError ? "&photo=erreur" : ""}`);
   if (photoError) return { status: "error", message: `Fiche technique enregistrée, mais photo refusée : ${photoError}` };
-  return { status: "success", message: "Fiche technique enregistrée." };
+  // A-07 (audit Achats 14/12) : après modification, retour à la fiche en lecture.
+  redirect(`/menus/${saved}?enregistree=1`);
 }
 
 export async function archiveRecipeAction(f: FormData): Promise<void> {

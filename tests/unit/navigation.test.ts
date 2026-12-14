@@ -143,7 +143,12 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     const { isCentralPurchasing, isCentralPurchasingPath, BASE_ACHATS_ACTIVE } = await import("@/lib/purchasing/central");
     const all = ["achats", "stocks", "menus"];
     const client = purchasingEntries(all, false).map((e) => e.href);
-    expect(client).toEqual(["/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/stocks/pertes", "/stocks/ratio-matiere", "/achats/tableau-de-bord", "/achats/commandes", "/achats/controle", "/achats/avoirs", "/achats/mercuriales", "/achats/prix/hausses", "/achats/etablissements", "/fournisseurs", "/menus", "/achats/comparatif", "/achats/appareils", "/achats/reglages"]);
+    // Audit Achats A-01 (14/12/2026) : 7 gestes + 2 réglages ; le reste en onglets de groupe.
+    expect(client).toEqual(["/achats/accueil", "/achats/catalogue", "/achats/receptions", "/stocks/inventaires", "/menus", "/fournisseurs", "/achats/tableau-de-bord", "/achats/appareils", "/achats/reglages"]);
+    const { activeEntry } = await import("@/lib/shell/categories");
+    const cats = [{ code: "achats" as const, label: "Achats", icon: "x", href: "/achats/accueil", entries: purchasingEntries(all, false) }];
+    for (const [path, href] of [["/achats/accueil", "/achats/accueil"], ["/stocks/pertes", "/stocks/inventaires"], ["/achats/mercuriales", "/fournisseurs"], ["/achats/prix/abc", "/fournisseurs"], ["/achats/prix/hausses", "/achats/tableau-de-bord"], ["/achats/controle", "/achats/tableau-de-bord"], ["/achats/commandes/1", "/achats/tableau-de-bord"]] as const)
+      expect(activeEntry(path, cats)?.href, path).toBe(href);
     for (const h of ["/achats/controle", "/fournisseurs", "/fournisseurs/123", "/fournisseurs/123/tarifs", "/fournisseurs?vue=planning", "/achats/mercuriales", "/achats/prix/abc", "/achats/comparatif", "/achats/reglages", "/stocks/produits/1", "/stocks/produits/nouveau", "/achats/catalogue", "/achats/etablissements", "/stocks/inventaires/1", "/menus", "/stocks/pertes", "/stocks/ecarts", "/stocks/ratio-matiere", "/achats/tableau-de-bord"]) expect(isCentralPurchasingPath(h), h).toBe(false);
     for (const h of ["/achats", "/achats/factures/nouvelle", "/stocks", "/stocks/seuils", "/stocks/rotation"]) expect(isCentralPurchasingPath(h), h).toBe(true);
     expect([isCentralPurchasing({ platformAdmin: false, platformPurchasing: false }), isCentralPurchasing({ platformAdmin: false, platformPurchasing: true })]).toEqual([false, true]);
