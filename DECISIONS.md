@@ -712,3 +712,9 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - « Le mois est prêt » n'envoie rien tout seul : ALTAIR ne fait pas la paie et n'écrit pas à la comptable à la place du restaurant ; le bouton enregistre l'envoi fait avec l'Excel (comme « C'est envoyé à la comptable »).
 - Import d'équipe : le contrat n'est créé que si poste, type et date d'entrée sont présents, et il passe par la même validation que la saisie (`contractSchema`) ; une ligne incomplète est en erreur et l'import reste tout ou rien. L'équipe suit le pôle du poste (même règle que `syncTeamsFromContracts`).
 - Présents par heure : seuil de 30 minutes dans l'heure, pause non retirée (elle n'a pas d'heure fixe) ; pas de comparaison au CA tant que la caisse ne donne pas les ventes par heure (pas de chiffre inventé).
+
+## ADR-METEO-PLANNING — Météo du planning : MET Norway pour la prévision, Météo-France pour l'observé (v0.446, 14/12/2026)
+- Prévisions : MET Norway (api.met.no, CC BY 4.0 / NLOD, usage commercial permis, sans clé). Open-Meteo refusé : gratuit seulement en non commercial ; l'API Météo-France demande un compte et une clé (rien créé sans accord du porteur).
+- Jours passés : station Météo-France la plus proche (data.gouv.fr, Licence Ouverte 2.0), téléchargée une fois par jour et par département ; l'observé remplace la prévision, jamais l'inverse.
+- Données publiques partagées par lieu (coordonnées à 4 décimales), sans organization_id ; seule l'adresse de l'établissement part au géocodage, jamais d'autre donnée.
+- Étape du planificateur sans module (le planning est visible), indépendante de la lecture v0.143 liée à Finance.
