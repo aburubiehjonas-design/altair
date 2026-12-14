@@ -23,6 +23,14 @@ export const EMPLOYEE_FIELDS: FieldDef[] = [
   { key: "postalCode", label: "Code postal", aliases: ["code postal", "cp", "postal code"] },
   { key: "city", label: "Ville", aliases: ["ville", "commune", "city"] },
   { key: "gender", label: "Sexe", aliases: ["sexe", "genre", "civilite"] },
+  // Audit RH R-22 (v0.438) : le contrat vient avec le salarié quand le fichier le donne (poste, type, entrée, heures, taux).
+  { key: "position", label: "Poste", aliases: ["poste", "emploi", "fonction", "intitule du poste", "poste occupe", "job"] },
+  { key: "contractKind", label: "Type de contrat", aliases: ["type de contrat", "contrat", "nature du contrat", "type contrat"] },
+  { key: "startDate", label: "Date d'entrée", aliases: ["date d entree", "entree", "date d embauche", "embauche", "debut du contrat", "date de debut", "debut"] },
+  { key: "endDate", label: "Date de fin", aliases: ["date de fin", "fin du contrat", "fin de contrat", "date de sortie", "sortie", "fin"] },
+  { key: "weeklyHours", label: "Heures par semaine", aliases: ["heures", "heures hebdo", "heures par semaine", "duree hebdomadaire", "horaire hebdomadaire", "heures semaine"] },
+  { key: "hourlyRateGross", label: "Taux horaire brut", aliases: ["taux horaire", "taux horaire brut", "taux", "salaire horaire", "taux brut"] },
+  { key: "cddReason", label: "Motif du CDD", aliases: ["motif", "motif du cdd", "motif cdd", "motif du contrat"] },
 ];
 
 export const SUPPLIER_FIELDS: FieldDef[] = [
@@ -95,6 +103,36 @@ export function parseGender(raw: string): "F" | "M" | null {
   if (/^(f|femme|feminin|mme|madame|mlle|mademoiselle)$/.test(v)) return "F";
   if (/^(m|h|homme|masculin|mr|m r|monsieur)$/.test(v)) return "M";
   return null;
+}
+
+/** Type de contrat écrit librement (« CDI », « C.D.D. », « Extra »…) → code ALTAIR ; vide → null ; inconnu → undefined. */
+export function parseContractKind(raw: string): string | null | undefined {
+  const v = norm(raw).replace(/ /g, "");
+  if (!v) return null;
+  const map: Record<string, string> = {
+    cdi: "cdi", cdd: "cdd", extra: "extra", extras: "extra", cdddusage: "extra", usage: "extra", saisonnier: "saisonnier", saison: "saisonnier",
+    apprentissage: "apprentissage", apprenti: "apprentissage", professionnalisation: "professionnalisation", contratpro: "professionnalisation", pro: "professionnalisation",
+    stage: "stage", stagiaire: "stage", dirigeant: "dirigeant", gerant: "dirigeant",
+  };
+  return map[v] ?? undefined;
+}
+
+/** Motif de CDD écrit librement → code ; vide → null ; inconnu → undefined. */
+export function parseCddReason(raw: string): string | null | undefined {
+  const v = norm(raw);
+  if (!v) return null;
+  if (v.includes("remplac")) return "remplacement";
+  if (v.includes("accroissement") || v.includes("surcroit")) return "accroissement";
+  if (v.includes("saison")) return "saisonnier";
+  if (v.includes("usage") || v.includes("extra")) return "usage";
+  return undefined;
+}
+
+/** Nombre écrit à la française (« 35 », « 11,88 € », « 39 h ») → chaîne décimale « 11.88 » ; vide → null ; illisible → undefined. */
+export function parseFrDecimal(raw: string): string | null | undefined {
+  const v = raw.replace(/\s|€|eur|h$|heures?$/gi, "").replace(",", ".").trim();
+  if (!v) return null;
+  return /^\d+(\.\d+)?$/.test(v) ? v : undefined;
 }
 
 /** Clé de dédoublonnage d'une personne : prénom + nom, sans accents ni casse. */

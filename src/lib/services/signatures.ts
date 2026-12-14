@@ -17,6 +17,7 @@ import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { signatureCodeMail, signatureDoneMail, signatureRefusedMail, signatureReminderMail, signatureRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
+import { dispatchNotification } from "./notification-center";
 import { hashToken } from "./auth";
 import { requireEstablishment } from "./scope";
 import { generateHrDocument, type DocOptions } from "./hr-documents";
@@ -84,6 +85,10 @@ export async function requestSignature(ctx: AccessContext, employeeId: string, k
     }).returning({ id: schema.signatureRequests.id });
     const m = signatureRequestMail({ firstName: doc.info.firstName, title: HR_DOC_LABELS[kind], organization: doc.info.companyName || org?.name || "", link: `${cfg.appUrl}/signer#jeton=${token}`, expiresAt, sender: cfg.senderName });
     await enqueueMail(tx, ctx.organizationId, { kind: "signature_demande", to: email, ...m, signatureRequestId: r!.id }, cfg);
+    // Audit RH R-19 (v0.438) : le salarié qui a Mon planning est aussi prévenu sur son téléphone (l'e-mail est déjà parti).
+    const [emp] = await tx.select({ userId: schema.employees.userId }).from(schema.employees).where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+    if (emp?.userId) await dispatchNotification(tx, ctx.organizationId, [emp.userId], { category: "documents_rh", kind: "document_a_signer",
+      title: `Document à signer : ${HR_DOC_LABELS[kind]}`, body: "Ouvrez Mon planning › Documents pour le lire et le signer.", href: "/mon-planning/documents", email: false });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "signature.request", entityType: "employee", entityId: employeeId, after: { id: r!.id, kind, contractId, sha256: sha256(doc.bytes) } });
     return r!.id;
   });

@@ -25,6 +25,7 @@ export default async function NewEmployeePage({ searchParams }: { searchParams: 
           ? <EmployeeForm establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} teams={[...new Set([...teams, ...DEFAULT_TEAMS])]} canSensitive={hasPermission(s.ctx, "team.sensitive")} />
           : <QuickHireForm establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} />}
       </Card>
+      {!full && <p className="mt-3 text-sm text-muted">Plusieurs salariés ? <Link href="/equipe/importer" className="font-semibold text-accent hover:underline">Importer un fichier</Link></p>}
     </>
   );
 }

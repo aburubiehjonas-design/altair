@@ -113,6 +113,9 @@ describe("Signature électronique", () => {
     const mail = (await outbox("signature_demande")).at(-1)!;
     token = tokenFrom(mail.text);
     expect(mail.toEmail).toBe("lea@test.local");
+    // Audit RH R-19 : le salarié qui a un accès est aussi prévenu (cloche et téléphone), sans second e-mail.
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_a_signer")));
+    expect(notes.at(-1)).toMatchObject({ href: "/mon-planning/documents" });
     const [row] = await db.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, reqId));
     expect(row!.tokenHash).not.toBe(token);
     expect(row!.documentSha256).toMatch(/^[0-9a-f]{64}$/);
