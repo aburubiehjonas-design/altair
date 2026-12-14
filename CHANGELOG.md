@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.440.0] — 14/12/2026 — Réception dans le conditionnement commandé
+
+### Corrigé (Jonas, 14/12/2026 : « 90 fût commandés alors que 3 fût commandés »)
+- La fenêtre de réception affichait la quantité en unités de stock (colis × contenu : 3 colis de 30 → 90) avec le prix unitaire. Une ligne commandée en colis se reçoit maintenant en colis, au prix du colis ; `src/lib/purchasing/reception-packs.ts` (`inPacks`, `stockQuantity`, `stockUnitPrice`) renvoie les unités de stock à l'enregistrement (prix inchangé = prix commandé exact). Prérempli du bon de livraison converti de la même façon.
+- Test : `tests/unit/reception-packs.test.ts`.
+
 ## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
 
 - Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).

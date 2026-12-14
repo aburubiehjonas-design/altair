@@ -1,4 +1,5 @@
 "use client";
+import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Printer } from "lucide-react";
@@ -194,7 +195,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
 
 type Extra = { note?: string; kind?: string; dlc?: string; lot?: string };
 
-export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumber, haccp = false }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null;
+export function ReceptionForm({ orderId, lines: rawLines, today, prefill, deliveryNoteNumber, haccp = false }: { orderId: string; today: string; lines: { id: string; name: string; unit: string; quantity: string; unitPriceHt: string; packs: string | null; packLabel: string | null;
     /** Contrôle HACCP (v0.250) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
     temp?: { category: string; label: string; max: string } | null }[];
   /** Relever les températures (droit d'enregistrer en HACCP) : elles partent au registre des contrôles à réception. */
@@ -203,7 +204,14 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null; deliveryNoteNumber?: string | null }) {
   const [s, a, p] = useActionState(receiveOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
-  const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(prefill?.[l.id]?.quantity ?? l.quantity), p: fmtQ(prefill?.[l.id]?.unitPriceHt ?? l.unitPriceHt) }])));
+  const lines = rawLines.map(inPacks);
+  const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => {
+    const pq = prefill?.[l.id]?.quantity, pp = prefill?.[l.id]?.unitPriceHt;
+    return [l.id, { q: fmtQ(pq != null ? (l.size ? new D(pq).div(l.size).toString() : pq) : l.quantity), p: fmtQ(pp != null ? (l.size ? new D(pp).times(l.size).toString() : pp) : l.unitPriceHt) }];
+  })));
+  /** Valeurs envoyées en unités de stock (quantité × contenu du colis, prix du colis ÷ contenu). */
+  const sentQ = (l: PackedLine<(typeof rawLines)[number]>, q: string) => (okNum(q) ? stockQuantity(l, norm(q)) : q);
+  const sentP = (l: PackedLine<(typeof rawLines)[number]>, pr: string) => (okNum(pr) ? stockUnitPrice(l, norm(pr)) : pr);
   const total = Money.sum(lines.map((l) => { const v = vals[l.id]!; return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero(); }));
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
   const anyGap = !total.equals(ordered) || lines.some((l) => { const v = vals[l.id]!; return !okNum(v.q) || !new D(norm(v.q)).eq(l.quantity); });
@@ -244,7 +252,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
           const bad = less || (okNum(v.p) && new D(norm(v.p)).gt(l.unitPriceHt)) || tooWarm(l);
           return (
             <li key={l.id}>
-              <input type="hidden" name={`rq:${l.id}`} value={v.q} /><input type="hidden" name={`rp:${l.id}`} value={v.p} />
+              <input type="hidden" name={`rq:${l.id}`} value={sentQ(l, v.q)} /><input type="hidden" name={`rp:${l.id}`} value={sentP(l, v.p)} />
               <input type="hidden" name={`rn:${l.id}`} value={x.note ?? ""} /><input type="hidden" name={`rk:${l.id}`} value={x.kind ?? "dlc"} />
               <input type="hidden" name={`rd:${l.id}`} value={x.dlc ?? ""} /><input type="hidden" name={`rl:${l.id}`} value={x.lot ?? ""} />
               {haccp && l.temp && <><input type="hidden" name={`rc:${l.id}`} value={l.temp.category} /><input type="hidden" name={`rt:${l.id}`} value={signedTemp(l, temps[l.id] ?? "") ?? ""} /></>}
@@ -252,7 +260,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
                 className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left touch-manipulation ${bad ? "border-danger/50 bg-danger/5" : done.has(l.id) ? "border-success/40 bg-success/5" : "border-border bg-surface hover:border-accent"}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
-                  <span className="num block text-[12px] text-muted">Commandé {fmtQ(l.quantity)} {l.unit}{l.packs && ` (${fmtQ(l.packs)} ${l.packLabel})`} · {fmtQ(l.unitPriceHt)} € HT
+                  <span className="num block text-[12px] text-muted">Commandé {fmtQ(l.quantity)} {l.unit}{l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {fmtQ(l.unitPriceHt)} € HT{l.size && ` le ${l.unit}`}
                     {(gap || priceGap) && <> · reçu {v.q} {l.unit} à {v.p} €</>}{x.note && <> · « {x.note} »</>}</span>
                 </span>
                 {bad ? <span className="flex items-center gap-1 text-[12px] font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
@@ -274,7 +282,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label={l.name} data-reception-modal onClick={(e) => { if (e.target === e.currentTarget) setOpenId(null); }}>
             <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
               <h3 className="text-lg font-bold">{l.name}</h3>
-              <p className="mb-4 text-xs text-muted">{l.packs ? `${fmtQ(l.packs)} ${l.packLabel} · ` : ""}unité : {l.unit}</p>
+              <p className="mb-4 text-xs text-muted">{l.size ? `Reçu en ${l.unit} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix du ${l.unit}` : `unité : ${l.unit}`}</p>
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-2xl border border-border p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Quantité commandée</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.quantity)} {l.unit}</p></div>
                 <div className={`rounded-2xl border p-3 ${diffQ?.lt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
