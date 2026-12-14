@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.442.0] — 14/12/2026 — Site public : icônes des applications
+## [0.443.0] — 14/12/2026 — Site public : icônes des applications
 
 - Modifié (Jonas, 14/12/2026 : « met logo des application devant les texte pas les point en couleurs ») : l'encart « applications » de l'accueil affiche l'icône publiée de chaque application devant son nom, à la place du point de couleur. Icônes 144 px dans `public/brand/apps/store/` (copie des icônes des boutiques).
 - Test : chaque application de `store-apps.json` a son icône.

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site public : icône de chaque application devant son nom dans l'encart « applications » (v0.442 provisoire).
+- [x] Site public : icône de chaque application devant son nom dans l'encart « applications » (v0.443).
 - [x] Site public : applications sur Google Play (lien par appli) et « Bientôt sur l'App Store » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).
 - [ ] Publication App Store : renseigner `appUrl` (apps.apple.com) dans `src/lib/site/stores.ts` ; déposer les badges officiels français actuels dans `public/stores/` (proxy de session : play.google.com et tools.applemarketingtools.com bloqués).
 - [x] Audit RH & Planning, lot 3 : « Le mois est prêt », import d'équipe avec contrats (modèle CSV), présents par heure (vue Jour), document à signer notifié (v0.438). Reste : notifications sur le téléphone avec Firebase et la clé Apple (K-496), ventes par heure quand la caisse les donne.
