@@ -50,6 +50,9 @@ export const CATEGORIES: readonly Category[] = [
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   { code: "resume_achats", label: "Résumé Achats du lundi", description: "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.", kinds: ["resume_achats"],
     channels: { in_app: off, email: off, push: off, sms: none } },
+  // H-14 (audit HACCP v0.429) : activé d'office pour les responsables HACCP, désactivable ici.
+  { code: "resume_haccp", label: "Résumé HACCP du lundi", description: "Chaque lundi matin : ce qui a été fait sur ce qui était attendu la semaine dernière (relevés, nettoyage, listes, livraisons) et les jours incomplets.", kinds: ["resume_haccp"],
+    channels: { in_app: on, email: on, push: off, sms: none } },
   { code: "reservations", label: "Réservations en ligne", description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.", kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
     channels: { in_app: on, email: off, push: on, sms: off } },
   { code: "avis", label: "Avis clients", description: "Avis à traiter selon vos règles de réponse, avis transmis, actualités Google à valider.", kinds: ["avis_alerte", "avis_transmis", "google_post_a_valider"],
