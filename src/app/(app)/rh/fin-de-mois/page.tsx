@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -50,7 +51,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
         <form method="get" action="/rh/fin-de-mois" className="flex items-end gap-2">
           <input type="hidden" name="e" value={est.id} />
           <div><label htmlFor="fm-mois" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
-          <button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
+          <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
         </form>
         <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-[#FFF6E3] text-[#8A5A00]" : "bg-[#D9EEDD] text-[#1F6B3A]")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
           {!last ? `${monthLabel(month)} : pas encore envoyé`

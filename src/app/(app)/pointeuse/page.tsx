@@ -43,7 +43,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                     ))}{!r.events.length && <li className="text-xs text-muted">Aucun</li>}</ul>);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Pointeuse" description={`${label.charAt(0).toUpperCase()}${label.slice(1)} : qui est là, les heures pointées et les écarts avec le planning. Un pointage entre minuit et 5 h compte pour la veille.`}
+      <PageHeader eyebrow="RH & Planning" title="Pointeuse" description={`${label.charAt(0).toUpperCase()}${label.slice(1)} : qui est là, les heures pointées et les écarts avec le planning. Un pointage entre minuit et 5 h compte pour la veille.`}
         actions={<EstablishmentPicker action="/pointeuse" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !b ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">

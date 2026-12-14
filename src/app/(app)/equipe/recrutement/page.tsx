@@ -39,7 +39,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Recrutement"
+      <PageHeader eyebrow="RH & Planning" title="Recrutement"
         description="Postes à pourvoir et candidats suivis par étape, jusqu'à l'embauche : la fiche salarié et le parcours d'intégration se créent en un clic." />
       <DevelopmentNav canManage={canManage} />
       {expired > 0 && (

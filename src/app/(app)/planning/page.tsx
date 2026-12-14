@@ -59,7 +59,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       </div>
     );
   };
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
+  if (!est) return <><PageHeader eyebrow="RH & Planning" title="Planning" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).

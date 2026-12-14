@@ -34,7 +34,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Entretiens"
+      <PageHeader eyebrow="RH & Planning" title="Entretiens"
         description="Les dates des entretiens de parcours professionnel sont calculées pour chaque salarié depuis son embauche. Planifiez, écrivez le compte rendu, remettez-le au salarié dans son espace." />
       <DevelopmentNav canManage />
       {board.late > 0 && <div className="mb-4"><Alert tone="danger" title={`${board.late} entretien(s) en retard et non planifié(s)`}>Planifiez-les ci-dessous ; un salarié peut demander l&apos;entretien à tout moment.</Alert></div>}

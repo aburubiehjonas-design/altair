@@ -18,7 +18,7 @@ export default async function PhoneClockSettings({ searchParams }: { searchParam
   const st = est ? await getPhoneSettings(s.ctx, est.id) : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Pointage par téléphone"
+      <PageHeader eyebrow="RH & Planning" title="Pointage par téléphone"
         description="Chaque salarié pointe depuis son téléphone, connecté à son espace ALTAIR (application installée sur l'écran d'accueil ou navigateur). La borne reste disponible."
         actions={<EstablishmentPicker action="/pointeuse/telephone" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !st ? <EmptyState title="Aucun établissement accessible" /> : (

@@ -31,7 +31,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Compétences"
+      <PageHeader eyebrow="RH & Planning" title="Compétences"
         description="Qui sait tenir quel poste, de « en formation » à « référent ». Les postes tenus par moins de deux personnes autonomes sont signalés : une absence suffit à les bloquer." />
       <DevelopmentNav canManage={canManage} />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer">
