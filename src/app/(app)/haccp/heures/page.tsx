@@ -9,7 +9,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
-import { saveHaccpDaySettingsAction } from "../actions";
+import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction } from "../actions";
+
+const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 export const metadata: Metadata = { title: "Heures et rappels HACCP" };
 
@@ -32,8 +34,8 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
   const alert = settings?.alertAfterMinutes === null ? "off" : String(settings?.alertAfterMinutes ?? 30);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR HACCP" title="Heures et rappels"
-        description="Heures des relevés et rappel en cas d'oubli."
+      <PageHeader eyebrow="ALTAIR HACCP" title="Heures et jours"
+        description="Heures des relevés, jours d'ouverture, rappel en cas d'oubli."
         actions={<EstablishmentPicker action="/haccp/heures" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !settings ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="max-w-2xl space-y-5">
@@ -56,6 +58,27 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
                 </Select>
                 <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
               </div>
+            </ActionForm>
+          </Card>
+          {/* H-06 : jours d'ouverture réglés une fois ; sinon le planning décide (un jour sans personne au planning est fermé). */}
+          <Card data-closed-days>
+            <CardTitle hint="Les jours fermés, rien n'est attendu ni rappelé. Sur la tablette, « On est ouvert » rouvre une journée.">Jours d&apos;ouverture</CardTitle>
+            <ActionForm action={saveClosedWeekdaysAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
+              <fieldset className="grid gap-2 sm:grid-cols-2">
+                <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3"><input type="radio" name="mode" value="planning" defaultChecked={settings.closedWeekdays === null} className="h-5 w-5" />Selon le planning</label>
+                <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3"><input type="radio" name="mode" value="fixe" defaultChecked={settings.closedWeekdays !== null} className="h-5 w-5" />Jours fixes</label>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Fermé le (jours fixes)</legend>
+                <div className="flex flex-wrap gap-2">
+                  {WEEKDAYS.map((d, i) => (
+                    <label key={d} className="flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-danger/50 has-[:checked]:bg-danger/[0.06]">
+                      <input type="checkbox" name="closed" value={i} defaultChecked={settings.closedWeekdays?.includes(i) ?? false} className="h-4 w-4" />{d}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </ActionForm>
           </Card>
           <Card>

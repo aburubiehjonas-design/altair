@@ -3091,6 +3091,13 @@ export const haccpDaySettings = pgTable("haccp_day_settings", {
   readingTimes: jsonb("reading_times").$type<string[]>().notNull().default([]),
   /** Rappel au responsable N minutes après l'heure limite (null : pas de rappel). */
   alertAfterMinutes: integer("alert_after_minutes").default(30),
+  /**
+   * Jours de fermeture habituels (H-06, audit HACCP v0.429) : 0 = lundi … 6 = dimanche. null : déduits du planning
+   * (un jour sans personne au planning est fermé, comme avant). Réglés, ils remplacent le planning.
+   */
+  closedWeekdays: jsonb("closed_weekdays").$type<number[]>(),
+  /** « On est ouvert aujourd'hui » touché sur la tablette ou le téléphone : ce jour-là compte comme ouvert. */
+  openOn: date("open_on"),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

@@ -55,7 +55,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
         return (
           <section key={z.id} className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{z.name}</h2>
-            <ul className="space-y-2">
+            <ul className="grid gap-2 lg:grid-cols-2">
               {tasks.map((t) => {
                 const on = checked.has(t.id);
                 const shot = shots.get(t.id);
@@ -67,7 +67,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span>}</span>
                         <span className="block text-[11px] text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
-                        <span className={`block text-[11px] ${t.due ? "text-warning" : "text-muted"}`}>{t.last ? `Dernier : ${t.last}` : "Jamais fait : donnée manquante"}</span>
+                        {t.last && <span className="block text-[11px] text-muted">Dernier : {t.last}</span>}
                       </span>
                     </button>
                     {on && (shot ? (

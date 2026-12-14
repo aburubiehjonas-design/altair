@@ -1,14 +1,13 @@
-import { BellRing, ClipboardList, Flame, PenLine, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
+import { BellRing, Flame, PenLine, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { haccpNow } from "@/lib/services/haccp-now";
-import { haccpDailyGrid, taskCounters, type TaskCounter } from "@/lib/services/haccp-daily";
-import { openCorrectiveCount } from "@/lib/services/haccp-corrective";
+import { haccpDailyGrid } from "@/lib/services/haccp-daily";
 import { traceStats } from "@/lib/services/haccp-trace";
+import { listFryers } from "@/lib/services/haccp-routines";
 import { personnelBoard } from "@/lib/services/haccp-personnel";
 import { thermometersDue } from "@/lib/services/haccp-thermometers";
 import { openRecallAlerts } from "@/lib/services/product-recalls";
-import { cn } from "@/components/ui/cn";
-import { DayBanner, ModuleTiles } from "./module-tiles";
+import { ModuleTiles, unusedTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
 import { RecallBanner } from "./recall-banner";
 import { MoreLinks } from "./more-links";
@@ -22,18 +21,16 @@ import { starterNeeded } from "@/lib/haccp/starter";
  * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
 export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
-  const [grid, ca, tr, recalls, staff, now, th, starter] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 31 }), openCorrectiveCount(ctx, establishmentId), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId), thermometersDue(ctx, establishmentId), haccpStarterFacts(ctx, establishmentId)]);
+  const [grid, tr, recalls, staff, now, th, starter, fryers] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 1 }), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId), thermometersDue(ctx, establishmentId), haccpStarterFacts(ctx, establishmentId), listFryers(ctx, establishmentId)]);
   const showStarter = starterNeeded(starter);
-  const today = grid.days.find((d) => d.today)?.day ?? grid.days[grid.days.length - 1]!.day;
-  const c = taskCounters(grid, today);
   const q = `?e=${establishmentId}`;
   const more = [
     { href: `/haccp/etiquettes${q}`, title: "Étiquettes DLC", hint: "Touchez le produit, c'est imprimé", icon: Tag, alert: false },
-    { href: `/haccp/refroidissement${q}`, title: "Refroidissement", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
-    { href: `/haccp/temperatures-produit${q}`, title: "T° produit", hint: "Remise en T°, cœur", icon: Flame, alert: false },
+    { href: `/haccp/refroidissement${q}`, title: "Refroidir", hint: tr.cooling.late ? `${tr.cooling.late} hors délai` : tr.cooling.inProgress ? `${tr.cooling.inProgress} en cours : mesurer` : "Départ, points, fin", icon: Snowflake, alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0 },
+    { href: `/haccp/temperatures-produit${q}`, title: "T° plats", hint: tr.productTemps.inProgress ? `${tr.productTemps.inProgress} à terminer` : "Remise en T°, cœur", icon: Flame, alert: false },
     { href: `/haccp/etiquettes${q}&type=decongelation`, title: "Décongélation", hint: "Produit surgelé, étiquette J+n", icon: Wind, alert: false },
     { href: `/haccp/thermometres${q}`, title: "Thermomètres", hint: thermoHint(th), icon: Thermometer, alert: th.due + th.unreliable > 0 },
-    { href: `/haccp/rappels${q}`, title: "Rappels produits", hint: recalls.length ? `${recalls.length} à traiter` : "Aucun rappel pour vous", icon: BellRing, alert: recalls.length > 0 },
+    ...(recalls.length ? [{ href: `/haccp/rappels${q}`, title: "Rappels produits", hint: `${recalls.length} à traiter`, icon: BellRing, alert: true }] : []),
     // Personnel (v0.387) : chacun touche son nom et signe les règles d'hygiène sur la tablette.
     { href: `/haccp/personnel${q}`, title: "Règles d'hygiène", hint: staff.toSign.length ? `${staff.toSign.length} à signer` : "Signées par toute l'équipe", icon: PenLine, alert: staff.toSign.length > 0 },
     { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Un client allergique ? Réponse par plat", icon: Wheat, alert: false },
@@ -44,17 +41,8 @@ export async function TabletHome({ ctx, establishmentId, establishmentName }: { 
       {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
       {showStarter ? <StarterCard facts={starter} query={q} canManage={hasPermission(ctx, "haccp.manage")} />
         : <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />}
-      {!showStarter && <div className="hidden sm:block"><DayBanner counter={c.today} establishment={establishmentName} /></div>}
-      <ModuleTiles grid={grid} query={q} large />
-      <MoreLinks items={more} large />
-      <section aria-label="Tâches" className="hidden sm:block">
-        <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardList className="h-4 w-4" aria-hidden />Tâches faites</div>
-        <div className="grid grid-cols-3 gap-3">
-          <Counter label="Aujourd'hui" c={c.today} />
-          <Counter label="Semaine" c={c.week} />
-          <Counter label="Mois" c={c.month} />
-        </div>
-      </section>
+      <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} />
+      <MoreLinks items={more} large label="Plus" />
     </div>
   );
 }
@@ -65,16 +53,4 @@ export function thermoHint(th: { total: number; due: number; unreliable: number;
   if (th.due) return `${th.due} à vérifier (eau glacée)`;
   if (!th.total) return "Vérification mensuelle à 0 °C";
   return th.soon ? `${th.soon} à vérifier bientôt` : "Tous vérifiés ce mois-ci";
-}
-
-function Counter({ label, c }: { label: string; c: TaskCounter }) {
-  const pct = c.expected ? Math.round((c.done / c.expected) * 100) : 0;
-  const bar = !c.expected ? "bg-border" : c.done >= c.expected ? "bg-success" : c.done > 0 ? "bg-warning" : "bg-danger";
-  return (
-    <div className="rounded-2xl border border-border bg-surface p-3 shadow-xs" data-counter={label}>
-      <p className="text-xs text-muted">{label}</p>
-      <p className="num text-xl font-semibold">{c.expected ? <>{c.done}<span className="text-sm font-normal text-muted">/{c.expected}</span></> : <span className="text-sm font-normal text-muted">Rien de prévu</span>}</p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className={cn("h-full rounded-full", bar)} style={{ width: `${Math.min(pct, 100)}%` }} /></div>
-    </div>
-  );
 }

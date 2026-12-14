@@ -12,6 +12,16 @@ import { createHmac } from "node:crypto";
 import pg from "pg";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
+/** Établissement « Brasserie Démo » sur une page HACCP (le choix s'applique sans bouton depuis H-05) : ouvert par l'adresse. */
+async function pickBrasserie(p) {
+  if (!(await p.locator("#h-e").count())) return;
+  const v = await p.locator("#h-e option", { hasText: "Brasserie Démo" }).getAttribute("value");
+  const u = new URL(p.url());
+  if (u.searchParams.get("e") === v) return;
+  u.searchParams.set("e", v);
+  await p.goto(u.toString());
+}
+
 /** Code TOTP (RFC 6238, SHA-1, 6 chiffres, 30 s) d'une clé base32 affichée à l'écran : comme une application d'authentification. */
 function totpCode(b32, now = Date.now()) {
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -1447,7 +1457,7 @@ await step("HACCP sur téléphone : tournée des températures, hors plage avec 
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/haccp/releves");
-  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await pickBrasserie(p);
   // Case « Sonde connectée » (v0.328) : sans sonde reliée, le relevé reste en « Manuel » par défaut et l'option l'explique.
   const modes = p.getByRole("radiogroup", { name: "Mode de relevé Frigo cuisine (démo)" });
   assert.equal(await modes.getByRole("radio", { name: "Manuel" }).getAttribute("aria-checked"), "true");
@@ -1511,8 +1521,8 @@ await step("HACCP : téléphone appairé qui ouvre directement l'HACCP de l'éta
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/haccp");
-  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
-  await p.locator("[data-day-banner]").waitFor();
+  await pickBrasserie(p);
+  await p.locator("[data-module-tile]").first().waitFor();
   assert.equal(await p.locator("[data-module-tile]").count(), 6);
   const est = new URL(p.url()).searchParams.get("e");
   await p.goto(BASE + "/haccp/appareils" + (est ? `?e=${est}` : ""));
@@ -1554,7 +1564,7 @@ await step("Achats : une page « Tablettes et téléphones », l'appareil lié s
   await p.goto(BASE + "/tablettes");
   await p.waitForURL(/\/haccp\/appareils/);
   await p.goto(BASE + "/achats/appareils");
-  if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+  await pickBrasserie(p);
   await p.fill('input[name="name"]', "Réserve (e2e)");
   await p.click("button:has-text(\"Créer le code d'appairage\")");
   const code = await p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
@@ -1589,7 +1599,7 @@ await step("même téléphone appairé en Achats puis en HACCP : chaque module g
   await p.waitForURL(BASE + "/");
   const newCode = async (url, name) => {
     await p.goto(BASE + url);
-    if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+    await pickBrasserie(p);
     await p.fill('input[name="name"]', name);
     await p.click("button:has-text(\"Créer le code d'appairage\")");
     return p.locator("[data-pairing-code]").getAttribute("data-pairing-code");
@@ -1639,7 +1649,7 @@ await step("HACCP sur téléphone : nettoyage, liste de contrôle avec un « Non
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  const pick = () => pickBrasserie(p);
   await p.goto(BASE + "/haccp/nettoyage"); await pick();
   await p.click("button:has-text('Plans de travail et planches')");
   await p.locator("button:has-text('Sols')").first().click();
@@ -1674,8 +1684,8 @@ await step("HACCP sur téléphone : étiquette photographiée, recherche par lot
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
-  await p.goto(BASE + "/haccp/tracabilite"); await pick();
+  const pick = () => pickBrasserie(p);
+  await p.goto(BASE + "/haccp/tracabilite?mode=detaillee"); await pick();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
   // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
   await p.waitForLoadState("networkidle");
@@ -1759,7 +1769,7 @@ await step("HACCP automatique : sonde de démonstration hors plage, action corre
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  const pick = () => pickBrasserie(p);
   await p.goto(BASE + "/haccp/sondes"); await pick();
   await p.fill("#sn-name", "Sonde e2e");
   await p.click("button:has-text('Créer la sonde et son jeton')");
@@ -1794,7 +1804,7 @@ await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  const pick = () => pickBrasserie(p);
   await p.goto(BASE + "/haccp/tracabilite"); await pick();
   await p.click("a:has-text('Rafale')");
   await p.waitForURL(/mode=rafale/);
@@ -3451,7 +3461,7 @@ await step("service du jour sur téléphone : cahier de liaison avec photo, comp
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  const pick = async () => { if (await p.locator("#h-e").count()) { await p.selectOption("#h-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); } };
+  const pick = () => pickBrasserie(p);
   await p.goto(BASE + "/service"); await pick();
   await p.getByRole("heading", { name: "Mon service" }).waitFor();
   await p.getByText("À faire pour vous").waitFor();

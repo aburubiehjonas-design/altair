@@ -78,12 +78,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
   const off = preparing || saving || full;
   return (
     <div className="space-y-4" data-burst>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
-          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} disabled={saving} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
-        ))}</div>
-      </fieldset>
-
+      {/* H-08 : l'appareil photo d'abord, le moment ensuite (réception par défaut). */}
       <input id="tr-burst" type="file" accept="image/*" capture="environment" className="sr-only" disabled={off} onChange={(e) => { void add(e.target.files); e.target.value = ""; }} data-burst-camera />
       <input id="tr-burst-gallery" type="file" accept="image/*" multiple className="sr-only" disabled={off} onChange={(e) => { void add(e.target.files); e.target.value = ""; }} data-burst-gallery />
       {!full && (
@@ -92,6 +87,12 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
           <label htmlFor="tr-burst-gallery" className={`${tile} h-28 ${off ? "opacity-60" : ""}`}><span className="text-2xl leading-none" aria-hidden>＋</span><span className="text-sm font-semibold">Galerie</span></label>
         </div>
       )}
+
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Moment</legend>
+        <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
+          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} disabled={saving} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
+        ))}</div>
+      </fieldset>
 
       {shots.length > 0 && (
         <div className="space-y-3">
