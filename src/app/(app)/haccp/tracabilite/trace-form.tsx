@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { completeTraceAction, recordTraceAction } from "../actions";
+import { completeTraceAction, readTraceLabelAction, recordTraceAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
@@ -17,9 +17,36 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
   const [picked, setPicked] = useState<string[]>([]);
   const ref = useRef<HTMLFormElement>(null);
   const shots = usePhotoPicker();
+  // H-11 : lot et DLC lus sur la photo, pré-remplis si les champs sont vides ; l'équipe vérifie avant d'enregistrer.
+  const lotRef = useRef<HTMLInputElement>(null), dlcRef = useRef<HTMLInputElement>(null);
+  const [read, setRead] = useState<"idle" | "busy" | "found" | "none">("idle");
+  const readLabel = async (fd: FormData) => {
+    setRead("busy");
+    try {
+      const r = await readTraceLabelAction(fd);
+      let n = 0;
+      if (r.lot && lotRef.current && !lotRef.current.value) { lotRef.current.value = r.lot; n++; }
+      if (r.dlc && dlcRef.current && !dlcRef.current.value) { dlcRef.current.value = r.dlc; n++; }
+      setRead(n || r.lot || r.dlc ? "found" : "none");
+    } catch { setRead("none"); }
+  };
+  useEffect(() => {
+    if (!complete?.photoIds.length) return;
+    const fd = new FormData();
+    for (const id of complete.photoIds) fd.append("photoId", id);
+    void readLabel(fd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (complete || !shots.photos.length) return;
+    const fd = new FormData();
+    for (const [i, b] of shots.photos.slice(0, 3).entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
+    void readLabel(fd);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shots.photos.length]);
   useEffect(() => {
     if (s.status !== "success") return;
-    ref.current?.reset(); shots.clear(); setPicked([]); setUsage("reception");
+    ref.current?.reset(); shots.clear(); setPicked([]); setUsage("reception"); setRead("idle");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
   const onFiles = async (files: FileList | null) => { setBusy(true); await shots.add(files); setBusy(false); };
@@ -50,9 +77,12 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       <div><Label htmlFor="tr-p" required>Produit</Label><Input id="tr-p" name="productLabel" required maxLength={160} list="tr-items" className={big} placeholder="Ex. crème fraîche 35 %" /></div>
       <datalist id="tr-items">{items.map((i) => <option key={i} value={i} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
-        <div><Label htmlFor="tr-l">N° de lot</Label><Input id="tr-l" name="lotNumber" maxLength={60} className={big} autoCapitalize="characters" /></div>
-        <div><Label htmlFor="tr-d">{usage === "reception" ? "DLC / DDM" : "DLC après ouverture"}</Label><Input id="tr-d" name="dlc" type="date" className={big} /></div>
+        <div><Label htmlFor="tr-l">N° de lot</Label><Input ref={lotRef} id="tr-l" name="lotNumber" maxLength={60} className={big} autoCapitalize="characters" /></div>
+        <div><Label htmlFor="tr-d">{usage === "reception" ? "DLC / DDM" : "DLC après ouverture"}</Label><Input ref={dlcRef} id="tr-d" name="dlc" type="date" className={big} /></div>
       </div>
+      {read !== "idle" && <p data-label-read={read} aria-live="polite" className={`text-xs ${read === "found" ? "font-medium text-success" : "text-muted"}`}>
+        {read === "busy" ? "Lecture du lot et de la date sur la photo…" : read === "found" ? "Lu sur la photo : vérifiez le lot et la date." : "Lot ou date illisible sur la photo : complétez si besoin."}
+      </p>}
       {usage !== "reception" && <p className="text-[11px] text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
       {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
       <details className="rounded-xl border border-border-strong bg-surface p-4 shadow-xs">

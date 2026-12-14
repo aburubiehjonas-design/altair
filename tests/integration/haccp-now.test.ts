@@ -53,7 +53,7 @@ describe("À faire maintenant (v0.383)", () => {
 
   it("heures réglées par le responsable, refusées à un autre restaurant", async () => {
     await saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["18:30", "08:00", ""], alertAfterMinutes: 15 });
-    expect(await getHaccpDaySettings(A.ctx, est)).toEqual({ readingTimes: ["08:00", "18:30"], alertAfterMinutes: 15, closedWeekdays: null, saved: true });
+    expect(await getHaccpDaySettings(A.ctx, est)).toEqual({ readingTimes: ["08:00", "18:30"], alertAfterMinutes: 15, closedWeekdays: null, defaultDueBy: null, saved: true });
     await expect(saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["8h"], alertAfterMinutes: 15 })).rejects.toThrow(/Heure invalide/);
     await expect(saveHaccpDaySettings(B.ctx, { establishmentId: est, readingTimes: ["08:00"], alertAfterMinutes: 30 })).rejects.toThrow();
     await expect(haccpNow(B.ctx, est, at("10:00"))).rejects.toThrow();

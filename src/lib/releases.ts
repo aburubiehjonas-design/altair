@@ -29,6 +29,38 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.433.0",
+    date: "2026-12-14",
+    title: "Achats plus simple : menu court, « À faire maintenant », réception en un geste",
+    highlights: [
+      { text: "Le menu Achats d'un restaurant passe à 6 entrées (Accueil, Commander, Réceptions, Inventaire, Recettes, Fournisseurs et prix, Suivi) ; les pages voisines sont en onglets en haut.", href: "/achats/accueil" },
+      { text: "L'accueil Achats montre d'abord « À faire maintenant » : les fournisseurs à commander avant leur heure limite et les livraisons à recevoir.", href: "/achats/accueil" },
+      { text: "Réception : elle est en haut de la commande. Si tout est bon, un seul bouton « Tout est conforme » ; on ne touche un produit que s'il y a un écart.", href: "/achats/receptions" },
+      { text: "Commander sur téléphone : les produits apparaissent plus haut, les filtres s'appliquent tout seuls (plus de bouton « Afficher »).", href: "/achats/catalogue" },
+      { text: "Fiche technique : elle s'ouvre en lecture (coût par portion, food cost, prix minimum conseillé) ; « Modifier » ouvre une page à part.", href: "/menus" },
+      { text: "Inventaire : la zone se choisit une fois en haut (« Je compte dans… ») ; plus d'écart affiché contre un stock théorique inconnu.", href: "/stocks/inventaires" },
+      { text: "Planning fournisseurs sur téléphone : un fournisseur par ligne avec ses jours de livraison ; on touche pour le modifier.", href: "/fournisseurs?vue=planning" },
+    ],
+    fixes: [
+      "Sur ordinateur, l'accueil Achats n'affiche plus le menu HACCP.",
+      "Commande envoyée : plus d'alerte orange « pas encore confirmée » ; la TVA manquante n'est montrée qu'aux responsables.",
+      "Un seul bouton « Bon de commande PDF » sur la commande.",
+      "Tablette : le nom « Tablette Tablette… » ne se répète plus ; pastilles d'état des réceptions en couleurs pleines.",
+      "Import de tarifs : plus de débordement sur téléphone.",
+    ],
+  },
+  {
+    version: "0.432.0",
+    date: "2026-12-14",
+    title: "HACCP : encore moins de saisie",
+    highlights: [
+      { text: "Chaque tâche a son heure : sans heure réglée, le nettoyage et les listes sont dus avant 15 h (réglable), l'ouverture avant 11 h.", href: "/haccp/heures" },
+      { text: "Plus de réseau ? Le nettoyage et les listes de contrôle se valident quand même : ALTAIR les envoie dès que le réseau revient." },
+      { text: "Photo de l'étiquette : le lot et la DLC se remplissent tout seuls, il suffit de vérifier.", href: "/haccp/tracabilite?mode=detaillee" },
+      { text: "Chaque lundi matin, un e-mail court : ce qui a été fait la semaine dernière et les jours incomplets." },
+    ],
+  },
+  {
     version: "0.431.0",
     date: "2026-12-14",
     title: "HACCP plus court et plus clair",

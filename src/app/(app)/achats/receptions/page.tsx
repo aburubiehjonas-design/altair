@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -14,7 +15,7 @@ import { loadScope } from "../../scope-data";
 export const metadata: Metadata = { title: "Réceptions" };
 
 const CHIP: Record<ReceptionState, string> = {
-  en_retard: "bg-danger/10 text-danger", aujourdhui: "bg-warning/15 text-warning", a_venir: "bg-success/12 text-success", recue: "bg-surface-2 text-muted",
+  en_retard: "bg-danger text-white", aujourdhui: "bg-warning text-white", a_venir: "bg-success text-white", recue: "bg-surface-2 text-muted",
 };
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 const chipLabel = (st: ReceptionState, day: string, confirmed: boolean) =>
@@ -36,7 +37,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
   return (
     <>
       <ModuleHeader title="Réceptions" addHref="/achats/catalogue" addLabel="Commander">{scope.establishments.length > 1 ? (
-          <form method="get" className="flex items-center gap-2"><Select name="e" defaultValue={scope.selection} className="h-9 text-[13px]" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button></form>
+          <AutoForm className="flex items-center gap-2" label="Établissement"><Select name="e" defaultValue={scope.selection} className="h-10 text-[14px]" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></AutoForm>
         ) : null}</ModuleHeader>
       <StatusTabs label="État des réceptions" active={etat} items={[
         { key: "", label: "Toutes", count: flat.length, href: href("") },
@@ -84,8 +85,8 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
 }
 
 const STATUS: Record<ReceptionState, { label: string; cls: string }> = {
-  en_retard: { label: "En retard", cls: "bg-danger/10 text-danger" }, aujourdhui: { label: "Aujourd'hui", cls: "bg-warning/15 text-warning" },
-  a_venir: { label: "En attente", cls: "bg-warning/10 text-warning" }, recue: { label: "Livrée", cls: "bg-success/12 text-success" },
+  en_retard: { label: "En retard", cls: "bg-danger text-white" }, aujourdhui: { label: "Aujourd'hui", cls: "bg-warning text-white" },
+  a_venir: { label: "En attente", cls: "bg-surface-3 text-fg" }, recue: { label: "Livrée", cls: "bg-success text-white" },
 };
 
 /** Ordinateur : un tableau comme une liste de bons (fournisseur et commande, commandée le, livraison prévue, statut, montant). */

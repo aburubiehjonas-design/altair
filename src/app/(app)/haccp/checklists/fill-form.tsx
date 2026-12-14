@@ -5,6 +5,8 @@ import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { checklistFromForm } from "@/lib/haccp/offline-actions";
+import { isOffline, keepOffline } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -15,9 +17,20 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
 ];
 
 /** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
-export function ChecklistFillForm({ templateId, items, photoItems = [] }: { templateId: string; items: string[]; photoItems?: number[] }) {
+export function ChecklistFillForm({ templateId, items, photoItems = [], establishmentId = "", name = "Liste de contrôle" }: { templateId: string; items: string[]; photoItems?: number[]; establishmentId?: string; name?: string }) {
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
-  const actionSubmit = useKeptSubmit(s, action);
+  const keptSubmit = useKeptSubmit(s, action);
+  const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
+  // H-12 : sans réseau, la liste est gardée sur l'appareil avec l'heure réelle (sans les photos), envoyée au retour du réseau.
+  const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!isOffline()) return keptSubmit(e);
+    e.preventDefault();
+    const a = checklistFromForm(new FormData(e.currentTarget), establishmentId, name, () => crypto.randomUUID(), new Date());
+    if (!a) return;
+    if (!keepOffline(a)) { setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau."); return; }
+    setOfflineMsg("Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.");
+    setAnswers(items.map(() => null));
+  };
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
   const done = answers.filter(Boolean).length;
   return (
@@ -47,7 +60,7 @@ export function ChecklistFillForm({ templateId, items, photoItems = [] }: { temp
       </ol>
       <input name="comment" maxLength={1000} placeholder="Commentaire général (facultatif)" aria-label="Commentaire général" className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg" />
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
+        <div aria-live="polite">{offlineMsg ? <Alert tone="warning" title={offlineMsg} /> : s.message && <Alert tone="danger" title={s.message} />}</div>
         <button type="submit" disabled={pending || done < items.length} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
           {pending ? "Enregistrement…" : done < items.length ? `${done}/${items.length} points remplis` : "Valider la liste de contrôle"}
         </button>

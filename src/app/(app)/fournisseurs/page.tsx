@@ -160,14 +160,36 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           }))} />
         ) : (
           <div className="space-y-6" data-supplier-planning>
-            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Changez le délai, l'heure limite, le franco, écrivez un cas particulier ou cochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
+            <p className="text-xs text-muted">Quand commander et quand c&apos;est livré. « J+1 » : commande la veille de la livraison.<span className="hidden lg:inline">{canManage ? " Chaque changement est enregistré tout de suite. « Cde » : jour où commander." : ""}</span><span className="lg:hidden">{canManage ? " Touchez un fournisseur pour changer ses jours." : ""}</span></p>
             {planningSections(suppliers.filter((x) => !x.archivedAt)).map((sec) => (
               <section key={sec.key} data-planning-section={sec.key}>
                 <div className="mb-2 flex items-end justify-between gap-3">
                   <h2 className="text-lg font-semibold">{sec.label}</h2>
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted">{sec.count} fournisseur{sec.count > 1 ? "s" : ""}</span>
                 </div>
-                <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
+                {/* A-11 (audit Achats 14/12) : sur téléphone, un fournisseur à la fois (sa fiche), plus de tableau de 96 champs. */}
+                <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-xs lg:hidden" data-planning-phone>
+                  {sec.families.flatMap((fam) => fam.rows).map((x) => {
+                    const days = normalizeDays(x.deliveryDays);
+                    const fr = francoOf(x);
+                    return (
+                      <li key={x.id}>
+                        <Link href={`/fournisseurs/${x.id}${canManage ? "#modifier" : ""}`} className="flex min-h-14 items-center gap-3 px-4 py-3 touch-manipulation hover:bg-surface-2" data-planning-card={x.name}>
+                          <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{x.name}</span>
+                            <span className="block text-[12px] text-muted">{rhythm(x.leadTimeDays, x.orderCutoff)}{fr ? ` · franco ${francoLabel(fr).replace(/ HT$/, "")}` : ""}</span>
+                            <span className="mt-1 flex gap-1" aria-label={`Livré : ${days.length ? WEEKDAYS.filter((d) => days.includes(d.n)).map((d) => d.label).join(", ") : "tous les jours"}`}>
+                              {WEEKDAYS.map((d) => <span key={d.n} aria-hidden className={cn("grid h-6 w-7 place-items-center rounded-md text-[10px] font-semibold", !days.length || days.includes(d.n) ? "bg-success text-white" : "bg-surface-2 text-muted", d.n === todayW && "ring-2 ring-accent/40")}>{d.short.slice(0, 2)}</span>)}
+                            </span>
+                            {x.orderNote && <span className="mt-1 block text-[12px] font-medium text-danger">{x.orderNote}</span>}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs lg:block">
                   <table className="w-full min-w-[900px] text-sm">
                     <thead><tr className="bg-side text-left text-[11px] uppercase tracking-wider text-white">
                       <th className="px-4 py-3">Fournisseur</th><th className="px-3 py-3">Commande</th><th className="px-3 py-3">Franco</th><th className="px-3 py-3">Cas particulier</th>

@@ -1,0 +1,47 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { saveEquipment } from "@/lib/services/haccp";
+import { runWeeklyHaccpDigest } from "@/lib/services/haccp-weekly";
+import { seal } from "@/lib/auth/secret-box";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+// Lundi 14/12/2026 9 h à Paris : semaine écoulée du 7 au 13.
+const NOW = new Date("2026-12-14T08:00:00Z");
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Resume");
+  B = await makeTenant("Vide");
+  const co = await createCompany(A.ctx, { legalName: "Résumé SAS" });
+  const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Comptoir" })).id;
+  const fr = await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo", kind: "refrigerateur", tempMin: "0", tempMax: "4", readingsPerDay: 1 });
+  await db.execute(sql`update equipment set created_at = '2026-12-01T10:00:00Z' where id = ${fr.id}`);
+  // Trois relevés sur sept jours.
+  for (const d of ["2026-12-07", "2026-12-08", "2026-12-09"]) {
+    await db.insert(schema.temperatureReadings).values({ organizationId: A.ctx.organizationId, establishmentId: est, equipmentId: fr.id, temperature: "3", conform: true, readAt: new Date(`${d}T09:00:00Z`), recordedBy: A.ctx.userId });
+  }
+  await db.insert(schema.integrationConnections).values({ organizationId: A.org.id, provider: "gmail", status: "connected", secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "resto.test@example.com", senderName: "Test", appUrl: "https://altair.example" } });
+  const coB = await createCompany(B.ctx, { legalName: "Vide SAS" });
+  await createEstablishment(B.ctx, { companyId: coB.id, name: "Sans réglage" });
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Résumé HACCP du lundi (H-14)", () => {
+  it("pas avant lundi 8 h, puis une seule fois, seulement aux organisations qui ont réglé l'HACCP", async () => {
+    expect(await runWeeklyHaccpDigest(new Date("2026-12-14T06:00:00Z"))).toEqual({ organizations: 0, recipients: 0 });
+    expect(await runWeeklyHaccpDigest(NOW, "https://altair.example")).toEqual({ organizations: 1, recipients: 1 });
+    expect(await runWeeklyHaccpDigest(new Date("2026-12-15T08:00:00Z"), "https://altair.example")).toEqual({ organizations: 0, recipients: 0 });
+    const mails = await db.select().from(schema.emailOutbox).where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "resume_haccp")));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toBe("HACCP : 42 % fait la semaine dernière");
+    expect(mails[0]!.text).toContain("Relevés de température : 3/7");
+    expect(mails[0]!.text).toContain("https://altair.example/haccp/suivi");
+    expect(mails[0]!.text).not.toContain("{{prenom}}");
+    const other = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, B.org.id), eq(schema.notifications.kind, "resume_haccp")));
+    expect(other).toHaveLength(0);
+  });
+});

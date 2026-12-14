@@ -114,7 +114,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           <CardTitle hint="Commandes, réceptions, factures et avoirs des 6 derniers mois">Note du fournisseur</CardTitle>
           <SupplierScoreDetail rating={rating} />
         </Card>
-        <Card>
+        <Card id="modifier" className="scroll-mt-20">
           <CardTitle>Fiche</CardTitle>
           {canManage ? <SupplierForm supplier={sup} families={families} /> : (
             <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">

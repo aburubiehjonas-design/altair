@@ -15,6 +15,8 @@ import { sniffMime } from "./employee-space";
 import { writeAudit } from "./audit";
 import { finishCooling } from "./haccp-cooling";
 import { requireEstablishment } from "./scope";
+import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -365,4 +367,21 @@ export async function purgeOldTracePhotos(now: Date = new Date(), dbx: DB = defa
     }
   });
   return old.length;
+}
+
+/**
+ * H-11 (audit HACCP v0.429) : lit le lot et la date limite sur les photos d'une étiquette (Tesseract, sur le serveur,
+ * gratuit), pour pré-remplir le formulaire. Rien n'est enregistré ici. Photos envoyées, ou photos d'une étiquette prise
+ * en rafale (photoIds). Trois photos lues au plus ; une photo illisible donne simplement des champs vides.
+ */
+export async function readTraceLabel(ctx: AccessContext, input: { photos?: Uint8Array[]; photoIds?: string[] }, today: string, dbx: DB = defaultDb): Promise<LabelRead> {
+  assertPermission(ctx, "haccp.record");
+  const images: { data: Uint8Array; mime: string }[] = (input.photos ?? []).slice(0, 3).map((data) => ({ data, mime: sniffMime(Buffer.from(data)) ?? "" }));
+  for (const id of (input.photoIds ?? []).slice(0, 3 - images.length)) images.push(await readTracePhoto(ctx, id, dbx));
+  const texts: string[] = [];
+  for (const im of images) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(im.mime) || im.data.length > 5 * 1024 * 1024) continue;
+    try { texts.push(await ocrDocument(im.data, im.mime as OcrMime)); } catch (e) { if (!(e instanceof OcrError)) throw e; }
+  }
+  return parseLabelText(texts.join("\n"), today);
 }

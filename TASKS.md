@@ -3,6 +3,10 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit RH & Planning v0.430 (69/100), lot 1 « plus court, plus clair » : barre du bas du module, plus de code PIN (Réglages de la borne, mode borne plein écran), RH 13 → 5 onglets, choix sans « Afficher », planning plus dense et 7 jours sur tablette, fiche salarié compacte, équipe dans une liste, émargement sans sabliers (v0.434). Suivent lot 2 (fiche remplie par le salarié, hors ligne, rappels) et lot 3, chacun avec l'accord de Jonas.
+- [x] Audit Achats lot 1 (A-01 à A-13) : menu en 6 entrées, accueil « À faire maintenant », réception en un geste, fiche technique en lecture, inventaire « Je compte dans… », planning téléphone (v0.433).
+- [ ] Audit Achats lot 2 : quantités proposées depuis l'historique, « Comme d'habitude », panier partagé, hors ligne, lecteur code-barres Safari (A-14 à A-18).
+- [ ] Audit Achats lot 3 : notifications push, écran « Tout est commandé », inventaire express (A-19 à A-21).
+- [x] Audit HACCP, lot 2 « zéro saisie » : heures par défaut des tâches, nettoyage et listes sans réseau, lot/DLC lus sur la photo, résumé HACCP du lundi (v0.432). Reste le lot 3.
 - [x] Audit HACCP v0.429 (71/100), lot 1 « plus court, plus clair » : accueil 504 → 145 mots, 6 tuiles aux couleurs franches, jours de fermeture + « On est ouvert », nettoyage compté pareil, choix du restaurant sans bouton, onglets tablette, 44 px (v0.431). Suivent lot 2 (zéro saisie : OCR lot/DLC, hors ligne partout, heures par défaut, e-mail du lundi) et lot 3, chacun avec l'accord de Jonas.
 - [x] Mes notes partout : pages retrouvées par la fiche Google ou recherche préremplie (nom + adresse), lien d'avis déduit, Uber Eats et Deliveroo retirés (v0.430).
 - [x] Mercuriales › Importer : Excel, photo ou PDF, fournisseur reconnu tout seul ou choisi, même aperçu que la fiche fournisseur (v0.427).

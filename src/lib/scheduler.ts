@@ -11,6 +11,7 @@ import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
+import { runWeeklyHaccpDigest } from "@/lib/services/haccp-weekly";
 import { runPartnerBookingSyncs } from "@/lib/services/partner-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/signup";
 import { runAccountClosures } from "@/lib/services/account-closure";
@@ -188,6 +189,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "relances de signature", run: async () => { const sig = await runSignatureReminders(now, parisHour(now)); if (sig.sent) info(`relances de signature : ${sig.sent}`); } },
     // Résumé Achats du lundi (lot 6) : à partir du lundi 8 h, une fois par organisation et par semaine, à ceux qui l'ont demandé.
     { name: "résumé achats du lundi", run: async () => { const wd = await runWeeklyPurchasingDigest(now, publicAppUrl()); if (wd.organizations) info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`); } },
+    // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.
+    { name: "résumé haccp du lundi", run: async () => { const wh = await runWeeklyHaccpDigest(now, publicAppUrl()); if (wh.organizations) info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.

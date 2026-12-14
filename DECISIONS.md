@@ -691,4 +691,4 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 ## ADR-RH-LOT1 — RH & Planning plus court : PIN retiré, onglets groupés (v0.434, 14/12/2026)
 - Contexte : audit RH & Planning v0.430 (69/100), lot 1 validé par Jonas (« Les 3 lots, un par un »). Le PIN ne sert plus (pointeuse sans PIN le 01/12, tablette HACCP sans PIN le 05/12) mais ses pages et textes restaient.
 - Décision : retrait de l'interface PIN (pages, actions, textes) sans migration ni suppression des données ; `/pointeuse/codes` renvoie vers `/pointeuse/reglages`. Barre du bas par module calculée par `rhTabs` (comme Achats). Onglets RH regroupés côté interface seulement (adresses inchangées). Choix appliqués au changement par un petit composant client (`SubmitOnChange`) qui garde le formulaire GET (marche sans JavaScript avec « Afficher »).
-- Conséquences : aucune adresse cassée ; l'équipe reste une donnée de la fiche (liste fermée), sa déduction du poste du contrat est laissée pour plus tard (K-494).
+- Conséquences : aucune adresse cassée ; l'équipe reste une donnée de la fiche (liste fermée), sa déduction du poste du contrat est laissée pour plus tard (K-495).

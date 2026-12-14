@@ -1,0 +1,77 @@
+/**
+ * H-14 (audit HACCP v0.429) : résumé HACCP du lundi. À partir du lundi 8 h (Paris), une fois par organisation et par
+ * semaine écoulée, chaque responsable HACCP reçoit ce qui a été fait sur ce qui était attendu dans ses établissements.
+ * Activé d'office (e-mail et cloche), désactivable dans Notifications. Rien n'est envoyé à une organisation qui n'a
+ * encore rien réglé en HACCP, ni aux organisations de démonstration.
+ */
+import { and, eq, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hasPermission } from "@/lib/auth/permissions";
+import { lastWeek } from "@/lib/reports/period";
+import { todayParis } from "@/lib/web/scope";
+import { haccpWeeklyText, weeklyLines, type WeeklyEstablishment } from "@/lib/haccp/weekly";
+import { CHANNEL_CODES, resolveEnabled } from "@/lib/notify/catalog";
+import { haccpDailyGrid } from "./haccp-daily";
+import { listEstablishments } from "./structure";
+import { loadAccessContext } from "./access";
+import { dispatchNotification, membersWith } from "./notification-center";
+
+export const HACCP_DIGEST = "resume_haccp";
+export const HACCP_DIGEST_HOUR = 8;
+
+const addDay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+async function subscribers(dbx: DB, organizationId: string): Promise<string[]> {
+  const users = await membersWith(dbx, organizationId, "haccp.manage");
+  if (!users.length) return [];
+  const P = schema.notificationPreferences;
+  const prefs = await dbx.select({ userId: P.userId, channel: P.channel, enabled: P.enabled }).from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.category, HACCP_DIGEST)));
+  return users.filter((u) => CHANNEL_CODES.some((c) => resolveEnabled(HACCP_DIGEST, c, prefs.find((p) => p.userId === u && p.channel === c)?.enabled)));
+}
+
+export async function runWeeklyHaccpDigest(now = new Date(), appUrl: string | null = null, dbx: DB = defaultDb, opts: { hour?: number } = {}): Promise<{ organizations: number; recipients: number }> {
+  const today = todayParis(now);
+  const hour = opts.hour ?? Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).format(now));
+  const week = lastWeek(today);
+  const monday = addDay(week.to, 1);
+  if (today === monday && hour < HACCP_DIGEST_HOUR) return { organizations: 0, recipients: 0 };
+  const N = schema.notifications;
+  const orgs = await dbx.select({ id: schema.organizations.id, name: schema.organizations.name }).from(schema.organizations)
+    .where(and(eq(schema.organizations.isDemo, false),
+      sql`not exists (select 1 from ${N} n where n.organization_id = ${schema.organizations.id} and n.kind = ${HACCP_DIGEST} and (n.created_at AT TIME ZONE 'Europe/Paris')::date >= ${monday}::date)`));
+  let organizations = 0, recipients = 0;
+  for (const o of orgs) {
+    try {
+      const users = await subscribers(dbx, o.id);
+      const prepared: { userId: string; mail: { subject: string; text: string } }[] = [];
+      for (const u of users) {
+        const ctx = await loadAccessContext(u, o.id, dbx);
+        if (!ctx || !hasPermission(ctx, "haccp.manage")) continue;
+        const establishments: WeeklyEstablishment[] = [];
+        for (const e of await listEstablishments(ctx, dbx)) {
+          const grid = await haccpDailyGrid(ctx, e.e.id, { days: 7, endDay: week.to, now }, dbx);
+          if (weeklyLines(grid).expected > 0) establishments.push({ name: e.e.name, grid });
+        }
+        if (establishments.length) prepared.push({ userId: u, mail: haccpWeeklyText({ organizationName: o.name, week, establishments, link: appUrl ? `${appUrl}/haccp/suivi` : null }) });
+      }
+      if (!prepared.length) continue;
+      await dbx.transaction(async (tx) => {
+        // Deux passages du planificateur en même temps : un seul envoie.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${HACCP_DIGEST}:${o.id}:${week.from}`}))`);
+        const [already] = await tx.select({ id: N.id }).from(N).where(and(eq(N.organizationId, o.id), eq(N.kind, HACCP_DIGEST), sql`(${N.createdAt} AT TIME ZONE 'Europe/Paris')::date >= ${monday}::date`));
+        if (already) return;
+        for (const p of prepared) {
+          await dispatchNotification(tx, o.id, [p.userId], {
+            category: HACCP_DIGEST, kind: HACCP_DIGEST, title: p.mail.subject,
+            body: "Ce qui a été fait sur ce qui était attendu la semaine dernière, et les jours incomplets.", href: "/haccp/suivi",
+            email: ({ firstName }) => ({ subject: p.mail.subject, text: p.mail.text.replace("{{prenom}}", firstName) }),
+          });
+        }
+        organizations++;
+        recipients += prepared.length;
+      });
+    } catch (e) { console.error("[résumé haccp]", o.id, e); }
+  }
+  return { organizations, recipients };
+}

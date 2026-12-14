@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -148,14 +149,14 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
       )}
 
       <Card>
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les commandes">
+        <AutoForm className="mb-4 flex flex-wrap items-end gap-2" label="Filtrer les commandes">
           {multi && <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
           <div><label htmlFor="c-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
           <div><label htmlFor="c-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Livrées du</label><Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-[13px]" /></div>
           <div><label htmlFor="c-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">au</label><Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-[13px]" /></div>
           {statut && <input type="hidden" name="statut" value={statut} />}
           <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
-        </form>
+        </AutoForm>
         {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">
           {TABS.map((t) => {

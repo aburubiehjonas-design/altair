@@ -80,7 +80,26 @@ export type NowInput = {
   cleaning: readonly NowCleaning[];
   checklists: readonly NowChecklist[];
   deliveries: { expected: number; controlled: number };
+  /** Heure limite des tâches sans heure (H-20) : réglée dans Heures et jours, sinon DEFAULT_DUE_BY. */
+  defaultDueBy?: string | null;
 };
+
+/** H-20 (audit HACCP v0.429) : plus de « Dès que possible » toute la journée. Le nettoyage et les listes sans heure sont dus avant 15 h (après le service de midi). */
+export const DEFAULT_DUE_BY = "15:00";
+const OPENING_DUE_BY = "11:00";
+const CLOSING_DUE_BY = "23:30";
+
+/**
+ * Heure limite effective d'une tâche : la sienne si elle est réglée ; sinon une liste « ouverture » avant 11 h, une tâche
+ * « fermeture » avant 23 h 30, et le reste à l'heure par défaut de l'établissement.
+ */
+export function effectiveDueBy(dueBy: string | null | undefined, name: string, fallback?: string | null): string {
+  if (dueBy && isHHMM(dueBy)) return dueBy;
+  const n = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/\bouverture\b|\bmise en place\b/.test(n)) return OPENING_DUE_BY;
+  if (/\bfermeture\b|\bfin de service\b|\bsoir\b/.test(n)) return CLOSING_DUE_BY;
+  return fallback && isHHMM(fallback) ? fallback : DEFAULT_DUE_BY;
+}
 
 /**
  * Tâches du jour restant à faire, dans l'ordre : en retard d'abord (la plus ancienne en premier), puis maintenant,
@@ -106,13 +125,13 @@ export function buildNowList(i: NowInput): NowTask[] {
   for (const c of i.cleaning) {
     out.push({
       key: `nettoyage:${c.id}`, kind: "nettoyage", title: c.name, detail: c.zone || null,
-      dueBy: c.dueBy && isHHMM(c.dueBy) ? c.dueBy : null, state: taskState(c.dueBy && isHHMM(c.dueBy) ? c.dueBy : null, i.nowHHMM),
+      dueBy: effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), state: taskState(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), i.nowHHMM),
       href: `/haccp/nettoyage${i.query}`, cleaningTaskId: c.id, why: whyFor("nettoyage"),
     });
   }
   for (const l of i.checklists) {
     if (l.doneToday) continue;
-    const due = l.dueBy && isHHMM(l.dueBy) ? l.dueBy : null;
+    const due = effectiveDueBy(l.dueBy, l.name, i.defaultDueBy);
     out.push({ key: `liste:${l.id}`, kind: "liste", title: l.name, detail: null, dueBy: due, state: taskState(due, i.nowHHMM), href: `/haccp/checklists/${l.id}${i.query}`, why: whyFor("liste") });
   }
   const left = i.deliveries.expected - i.deliveries.controlled;
