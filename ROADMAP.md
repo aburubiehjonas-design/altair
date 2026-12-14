@@ -1,6 +1,9 @@
 # Feuille de route
 
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
+**14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
+**14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**14/12/2026 (v0.445)** : Finance revient comme module à choisir, avec la vérification complète de Pennylane (lot 0 sur 7).
 **14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
 **14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
 
@@ -211,6 +214,11 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Instagram et Facebook (v0.449)
+Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).
+## Météo du planning (v0.446)
+Icône et températures sous chaque jour (observé / prévu), à l'adresse de l'établissement. À confirmer au premier matin en production (K-503).
 
 ## Télécharger le bon de commande (v0.441)
 Téléchargement réparé sur ordinateur, tablette et applications des stores ; nom du fichier = numéro + fournisseur + date. Suite possible : enregistrement dans l'application elle-même (module natif, nouvelle version store).

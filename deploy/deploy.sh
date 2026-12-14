@@ -14,8 +14,8 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
 # Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
-# ligne), identifiant de la clé APNs, équipe Apple ; enfin la clé de ping Healthchecks (v0.415).
-GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""
+# ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
+GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -28,6 +28,8 @@ if [ ! -t 0 ]; then
   APNS_KID=$(printf '%s\n' "$STDIN_DATA" | sed -n 8p)
   APNS_TEAM=$(printf '%s\n' "$STDIN_DATA" | sed -n 9p)
   HC_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 10p)
+  META_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 11p)
+  META_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 12p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -62,6 +64,14 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
   echo "Application Canva : identifiants ignorés (forme inattendue)" >&2
 fi
 unset CANVA_ID CANVA_SECRET
+
+# Application Meta d'ALTAIR (v0.449, Instagram et Facebook) : identifiant numérique et clé hexadécimale, même règle.
+if [[ "$META_ID" =~ ^[0-9]{5,25}$ ]] && [[ "$META_SECRET" =~ ^[a-f0-9]{20,64}$ ]]; then
+  set_var META_APP_ID "$META_ID"; set_var META_APP_SECRET "$META_SECRET"; echo "Application Meta : identifiants à jour dans .env"
+elif [ -n "$META_ID$META_SECRET" ]; then
+  echo "Application Meta : identifiants ignorés (forme inattendue)" >&2
+fi
+unset META_ID META_SECRET
 
 # Contrôle d'une valeur base64 longue SANS expression régulière à répétition bornée : `[[ =~ ^[…]{100,12000}$ ]]` a bloqué
 # le bash du serveur et saturé le VPS aux déploiements du 13/12/2026 (19 h 09 et 19 h 50 UTC, K-482, ADR-283).

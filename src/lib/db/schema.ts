@@ -281,6 +281,13 @@ export const establishments = pgTable("establishments", {
    * empreinte du contenu, nombre de plats) ou dernière erreur. Null = jamais activé.
    */
   menuGoogle: jsonb("menu_google").$type<{ auto: boolean; cardId?: string | null; hash?: string | null; at?: string | null; dishes?: number; skipped?: number; error?: string | null; errorAt?: string | null }>(),
+  /**
+   * Météo du planning (v0.446) : lieu météo de l'établissement (« 48.8566,2.3522 », 4 décimales, clé de `weather_places`),
+   * trouvé par le planificateur à partir de l'adresse ; `weatherAddress` = adresse géocodée (une adresse modifiée relance la
+   * recherche). Null = pas encore trouvé ou adresse incomplète : le planning n'affiche rien.
+   */
+  weatherPlace: text("weather_place"),
+  weatherAddress: text("weather_address"),
 }, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
@@ -3524,6 +3531,8 @@ export const customers = pgTable("customers", {
   /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
   consentEmail: boolean("consent_email").notNull().default(false),
   consentSms: boolean("consent_sms").notNull().default(false),
+  /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
+  consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source"),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
@@ -4780,6 +4789,9 @@ export const bookingChannels = pgTable("booking_channels", {
   theforkUrl: text("thefork_url"),
   opentableUrl: text("opentable_url"),
   zenchefUrl: text("zenchef_url"),
+  /** Lien « Réserver une table » posé par ALTAIR sur la fiche Google (Place Actions, v0.447) : nom de la ressource Google et date. */
+  googleLinkName: text("google_link_name"),
+  googleLinkAt: timestamp("google_link_at", { withTimezone: true }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6333,6 +6345,10 @@ export const socialSettings = pgTable("social_settings", {
   repeatDays: integer("repeat_days").notNull().default(14),
   /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
   autoBestTimes: boolean("auto_best_times").notNull().default(false),
+  /** Ma photothèque (v0.449) : N photos par semaine publiées seules, jamais deux fois la même avant que toutes aient servi. */
+  autoPhotos: boolean("auto_photos").notNull().default(false),
+  photosPerWeek: integer("photos_per_week").notNull().default(3),
+  photoTime: text("photo_time").notNull().default("12:00"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6342,6 +6358,7 @@ export const socialSettings = pgTable("social_settings", {
   check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
   check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
+  check("social_settings_photos_ck", sql`${t.photosPerWeek} BETWEEN 1 AND 7 AND ${t.photoTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
 ]);
 
 /**
@@ -6355,8 +6372,12 @@ export const socialPosts = pgTable("social_posts", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
-  /** manuel, menu_du_jour, evenement, fermeture, avis */
+  /** manuel, menu_du_jour, evenement, fermeture, avis, photo */
   source: text("source").notNull(),
+  /** post (une image), carrousel (2 à 10 photos), story (v0.449). */
+  kind: text("kind").notNull().default("post"),
+  /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.449). */
+  mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),
   networks: text("networks").array().notNull(),
@@ -6386,12 +6407,13 @@ export const socialPosts = pgTable("social_posts", {
   index("social_posts_due_idx").on(t.status, t.scheduledAt),
   uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("social_posts_token_uq").on(t.publicToken),
-  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')`),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')`),
+  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2)`),
   check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
   check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
-  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
-  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook', 'story')`),
+  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 0 AND 2200`),
 ]);
 
 /* ──────────────── Actualités Google (v0.136, ADR-144) ──────────────── */
@@ -6524,6 +6546,47 @@ export const contextObservations = pgTable("context_observations", {
 }, (t) => [
   uniqueIndex("context_observations_uq").on(t.source, t.series, t.period),
   check("context_observations_source_ck", sql`${t.source} IN ('meteo_france', 'insee')`),
+]);
+
+/**
+ * Météo du planning (v0.446) : un lieu par position d'établissement (4 décimales, partagé par les établissements voisins,
+ * aucune donnée de restaurant). Prévisions MET Norway (lues au plus tôt à l'heure « Expires » donnée par le service) et
+ * station Météo-France la plus proche pour les jours passés.
+ */
+export const weatherPlaces = pgTable("weather_places", {
+  place: text("place").primaryKey(),
+  lat: numeric("lat", { precision: 8, scale: 4 }).notNull(),
+  lng: numeric("lng", { precision: 8, scale: 4 }).notNull(),
+  /** Département (75, 2A, 971…) : fichier Météo-France des observations. */
+  department: text("department"),
+  /** Station Météo-France retenue (NUM_POSTE) et son nom. */
+  station: text("station"),
+  stationName: text("station_name"),
+  forecastFetchedAt: timestamp("forecast_fetched_at", { withTimezone: true }),
+  forecastExpiresAt: timestamp("forecast_expires_at", { withTimezone: true }),
+  forecastLastModified: text("forecast_last_modified"),
+  observedFetchedAt: timestamp("observed_fetched_at", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});
+
+/**
+ * Météo d'un jour en un lieu (v0.446) : `prevision` (MET Norway) tant que la journée observée n'est pas publiée, puis
+ * `observe` (Météo-France, station la plus proche). Températures en °C, pluie en mm ; null = Donnée manquante.
+ * `symbol` : pictogramme du jour (code MET Norway, gardé quand l'observation remplace la prévision).
+ */
+export const weatherDays = pgTable("weather_days", {
+  place: text("place").notNull().references(() => weatherPlaces.place, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: text("kind").notNull(),
+  tMin: numeric("t_min", { precision: 5, scale: 1 }),
+  tMax: numeric("t_max", { precision: 5, scale: 1 }),
+  rainMm: numeric("rain_mm", { precision: 6, scale: 1 }),
+  symbol: text("symbol"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.place, t.day] }),
+  check("weather_days_kind_ck", sql`${t.kind} IN ('prevision', 'observe')`),
 ]);
 
 /** Dernière lecture de chaque source publique (une ligne par source). */
@@ -7420,3 +7483,54 @@ export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
   recipients: integer("recipients").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
+
+/**
+ * WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et,
+ * en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois automatiques. Le jeton
+ * est chiffré (secret-box) ; chaque message promotionnel est facturé au restaurant par Meta : plafond mensuel obligatoire.
+ */
+export const whatsappSettings = pgTable("whatsapp_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Numéro WhatsApp du restaurant au format international sans « + » (ex. 33612345678). */
+  contactPhone: text("contact_phone"),
+  wabaId: text("waba_id"),
+  phoneNumberId: text("phone_number_id"),
+  tokenEnc: text("token_enc"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }),
+  /** Messages automatiques au plus par mois civil (heure de Paris). */
+  monthlyCap: integer("monthly_cap").notNull().default(500),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("whatsapp_settings_org_idx").on(t.organizationId),
+  check("whatsapp_settings_cap_ck", sql`${t.monthlyCap} BETWEEN 1 AND 10000`),
+  check("whatsapp_settings_phone_ck", sql`${t.contactPhone} IS NULL OR ${t.contactPhone} ~ '^[1-9][0-9]{7,14}$'`),
+]);
+
+/** Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. */
+export const whatsappSends = pgTable("whatsapp_sends", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Envoi groupé (un clic « Envoyer ») auquel appartient le message. */
+  batchId: uuid("batch_id").notNull(),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  phone: text("phone").notNull(),
+  template: text("template").notNull(),
+  language: text("language").notNull(),
+  /** Paramètres du corps du modèle, dans l'ordre (ou nommés). */
+  params: jsonb("params").notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default("en_attente"),
+  messageId: text("message_id"),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+}, (t) => [
+  index("whatsapp_sends_est_idx").on(t.establishmentId, t.createdAt),
+  index("whatsapp_sends_pending_idx").on(t.status, t.createdAt),
+  index("whatsapp_sends_org_idx").on(t.organizationId),
+  index("whatsapp_sends_customer_idx").on(t.customerId),
+  check("whatsapp_sends_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec', 'annule')`),
+]);

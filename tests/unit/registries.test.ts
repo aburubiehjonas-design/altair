@@ -96,13 +96,15 @@ describe("registre des intégrations", () => {
 });
 
 describe("Menu", () => {
-  it("« Intelligence », « Tâches » et « Marketing » retirées du menu (v0.152), mais toujours connues pour les pages et les retours", () => {
+  it("« Intelligence » et « Tâches » retirées du menu (v0.152), mais toujours connues pour les pages et les retours ; « Marketing » revenue en « Newsletter » (v0.447)", () => {
     const shown = visibleModules().map((m) => m.slug);
-    for (const slug of ["intelligence", "taches", "marketing"]) expect(shown).not.toContain(slug);
+    for (const slug of ["intelligence", "taches"]) expect(shown).not.toContain(slug);
+    expect(shown).toContain("marketing");
+    expect(MODULES.find((m) => m.slug === "marketing")!.label).toBe("Newsletter");
     expect(MODULES.map((m) => m.slug)).toEqual(expect.arrayContaining(["intelligence", "taches", "marketing"]));
     // + « Configuration guidée », retirée du site le 05/12/2026.
-    expect(shown.length).toBe(MODULES.length - 4);
+    expect(shown.length).toBe(MODULES.length - 3);
     // Les autres modules de Croissance restent dans le menu.
-    for (const slug of ["studio", "reseaux-sociaux", "reputation", "referencement"]) expect(shown).toContain(slug);
+    for (const slug of ["studio", "reseaux-sociaux", "instagram", "facebook", "reputation", "referencement"]) expect(shown).toContain(slug);
   });
 });

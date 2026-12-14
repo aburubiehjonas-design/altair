@@ -47,9 +47,14 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
     edit: ["purchases.view", "purchases.manage", "purchases.cancel", "stock.view", "stock.manage", "recipes.view", "recipes.manage"],
   },
   {
-    code: "marketing", label: "Marketing", hint: "affiches à imprimer", tone: "danger",
-    read: ["marketing.view"],
-    edit: ["marketing.view", "marketing.manage"],
+    code: "marketing", label: "Marketing", hint: "affiches, Google, réservations en ligne, clients, newsletter, WhatsApp", tone: "danger",
+    read: ["marketing.view", "reservations.view", "customers.view"],
+    edit: ["marketing.view", "marketing.manage", "reservations.view", "reservations.manage", "reservations.settings", "customers.view", "customers.manage"],
+  },
+  {
+    code: "finance", label: "Finance", hint: "Pennylane, trésorerie, bénéfice", tone: "info",
+    read: ["finance.view", "bank.view", "sales.view"],
+    edit: ["finance.view", "bank.view", "bank.manage", "sales.view", "budget.manage"],
   },
 ];
 

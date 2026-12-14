@@ -132,13 +132,14 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             <h2 className="mb-1 text-[15px] font-semibold text-fg">Consentements marketing</h2>
             <p className="mb-3 text-xs text-muted">Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification, annulation).</p>
             <p className="mb-3 text-sm">
-              E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b>
+              E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> · WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b>
               {c.consentAt && <span className="block text-xs text-muted">Mis à jour le {fmtDateTime(c.consentAt)}{c.consentSource ? ` · ${c.consentSource === "retrait" ? "retrait de l'accord" : consentSourceLabel(c.consentSource)}` : ""}</span>}
             </p>
             {canManage && (
               <ActionForm action={consentAction} hidden={{ id: c.id }} submit="Enregistrer les consentements" buttonClass={`${btn} w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentEmail" value="1" defaultChecked={c.consentEmail} className="h-5 w-5" />Accepte les e-mails (offres, événements)</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentSms" value="1" defaultChecked={c.consentSms} className="h-5 w-5" />Accepte les SMS</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentWhatsapp" value="1" defaultChecked={c.consentWhatsapp} className="h-5 w-5" />Accepte WhatsApp</label>
                 <div><Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
                   <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9">
                     <option value="">—</option>{CONSENT_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}

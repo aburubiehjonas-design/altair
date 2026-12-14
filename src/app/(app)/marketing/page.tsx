@@ -9,7 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 
-export const metadata: Metadata = { title: "Marketing" };
+export const metadata: Metadata = { title: "Newsletter" };
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export default async function MarketingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -23,8 +23,8 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   ]);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Marketing" title="Campagnes e-mail" description="Écrivez à vos clients qui ont donné leur accord : nouvelle carte, soirée, anniversaire, clients à faire revenir. Chaque e-mail contient un lien de désabonnement."
-        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle campagne</Link> : undefined} />
+      <PageHeader eyebrow="ALTAIR Marketing" title="Newsletter" description="Écrivez à vos clients qui ont donné leur accord : menu de saison, soirée, événement, anniversaire. Chaque e-mail contient un lien de désabonnement. Gmail envoie environ 500 e-mails par jour."
+        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvel envoi</Link> : undefined} />
       {counts && (
         <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg" data-consenting>{counts.accord}</p></Card>
@@ -47,7 +47,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       )}
       {rows.length === 0 ? (
         <EmptyState title="Aucune campagne pour l'instant" action={manage ? <Link href="/marketing/nouvelle" className="text-sm text-accent hover:underline">Préparer une campagne</Link> : undefined}>
-          Les accords e-mail se notent sur la fiche de chaque client (Clients › fiche › Consentements). Sans accord, aucun e-mail promotionnel ne part.
+          Les clients donnent leur accord en cochant la case en réservant en ligne, ou vous le notez sur leur fiche (Clients). Sans accord, aucun e-mail promotionnel ne part.
         </EmptyState>
       ) : (
         <Card className="overflow-hidden !p-0">

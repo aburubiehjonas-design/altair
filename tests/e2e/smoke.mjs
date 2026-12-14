@@ -124,8 +124,8 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
   // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText(/Donnée estimée/).isVisible());
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
   // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
   await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
@@ -3214,25 +3214,28 @@ await step("réseaux sociaux : programmer un visuel du Studio, image dessinée, 
   assert.match(await g.page.getByLabel("Légende").inputValue(), /Burger social e2e/);
   const when = await g.page.locator("#scheduledAt").inputValue();
   await g.page.getByRole("button", { name: "Programmer", exact: true }).click();
-  await g.page.waitForURL(/\/reseaux-sociaux\?ok=1/);
-  await g.page.goto(`${BASE}/reseaux-sociaux?w=${when.slice(0, 10)}`);
+  await g.page.waitForURL(/\/instagram\?ok=1/);
+  await g.page.goto(`${BASE}/instagram?w=${when.slice(0, 10)}`);
   await g.page.locator("[data-meta-awaiting]").waitFor();
   const card = g.page.locator('[data-post="Burger social e2e"]');
   await card.waitFor();
   assert.equal(await card.getAttribute("data-post-status"), "planifie");
   // L'image est dessinée par le navigateur puis enregistrée : la carte affiche alors la miniature.
   await card.locator("img").waitFor({ timeout: 20_000 });
-  await card.locator("a").first().click();
+  // v0.449 : la carte entière est le lien vers la publication.
+  await card.click();
   await g.page.waitForURL(/\/reseaux-sociaux\/[0-9a-f-]+$/);
   const size = await g.page.locator("[data-post-image]").evaluate(async (img) => { await img.decode(); return `${img.naturalWidth}x${img.naturalHeight}`; });
   assert.equal(size, "1080x1080");
   await shot(g.page, "69-reseaux-sociaux-publication");
+  // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
   await g.page.goto(BASE + "/reseaux-sociaux/reglages");
-  await g.page.locator("[data-meta-connection]").getByText("En attente d'accès Meta").waitFor();
+  await g.page.waitForURL(/\/instagram\/connexion/);
+  await g.page.locator('[data-meta-state="awaiting"]').waitFor();
   await g.page.locator('input[name="autoMenu"]').check();
   await g.page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await g.page.getByText("Réglages enregistrés.").waitFor();
-  await g.page.goto(BASE + "/reseaux-sociaux/statistiques");
+  await g.page.goto(BASE + "/facebook/statistiques");
   await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
   await g.ctx.close();
 });

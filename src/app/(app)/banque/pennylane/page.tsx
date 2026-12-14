@@ -13,6 +13,8 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { paidAction } from "../actions";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
+import { DiagnosticCard } from "./diagnostic-card";
+import { READ_SCOPES } from "@/lib/pennylane/diagnostic";
 
 export const metadata: Metadata = { title: "Pennylane" };
 
@@ -47,8 +49,8 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title="Pennylane"
-        description="ALTAIR lit votre comptabilité Pennylane sans jamais rien y écrire : factures fournisseurs, factures clients et transactions, comparées à vos factures d'achat. Pennylane reste la comptabilité officielle."
+      <PageHeader eyebrow="Finance" title="Pennylane"
+        description="ALTAIR lit votre Pennylane : factures, paiements, banque. Pennylane reste votre comptabilité officielle."
         actions={<EstablishmentPicker action="/banque/pennylane" establishments={scope.establishments} selected={est.id} />} />
 
       {erased !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Pennylane déconnecté. Jeton effacé et ${erased} pièce(s) lue(s) dans Pennylane effacée(s) d'ALTAIR. Rien n'a été supprimé dans Pennylane.`} /></div>}
@@ -78,7 +80,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
               </ActionForm>
               <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted">
                 <li>Dans Pennylane : Paramètres › Connectivité › Développeurs › « Générer un jeton d&apos;API » (abonnement Essentiel ou plus, accès administrateur).</li>
-                <li>Choisissez « API V2 », droits <strong>Lecture seule</strong>, et cochez au moins factures fournisseurs, factures clients et transactions. Durée : 12 mois conseillé.</li>
+                <li>Choisissez « API V2 », droits <strong>Lecture seule</strong>, et cochez ces cases : <span className="mt-1 flex flex-wrap gap-1">{READ_SCOPES.map((x) => <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg">{x}</code>)}</span> Durée : 12 mois conseillé.</li>
                 <li>Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni par message ni par e-mail.</li>
               </ol>
               {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (
@@ -107,6 +109,8 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
           )}
         </div>
       </div>
+
+      {o.settings.hasToken && <div className="mt-6"><DiagnosticCard diagnostic={o.settings.diagnostic} establishmentId={est.id} canRun={configure} /></div>}
 
       {o.supplierRows.length > 0 && (
         <Card className="mt-6 min-w-0">

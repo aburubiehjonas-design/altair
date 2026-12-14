@@ -7,9 +7,9 @@ export default async function MarketingLayout({ children }: { children: ReactNod
   const s = await requirePage("marketing.view");
   return (
     <>
-      <SubNav label="Sections marketing" items={[
-        { href: "/marketing", label: "Campagnes", exact: true },
-        ...(hasPermission(s.ctx, "marketing.manage") ? [{ href: "/marketing/nouvelle", label: "Nouvelle campagne" }] : []),
+      <SubNav label="Sections newsletter" items={[
+        { href: "/marketing", label: "Newsletter", exact: true },
+        ...(hasPermission(s.ctx, "marketing.manage") ? [{ href: "/marketing/nouvelle", label: "Nouvel envoi" }] : []),
       ]} />
       {children}
     </>

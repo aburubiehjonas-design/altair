@@ -28,9 +28,9 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { code: "haccp", label: "HACCP", icon: "ShieldCheck", modules: ["haccp", "maintenance", "taches"] },
   { code: "rh", label: "RH & Planning", icon: "CalendarRange", modules: ["planning", "rh", "pointeuse", "challenges", "rh-suivi"] }, // « RH » tout en bas (porteur, 10/12/2026)
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
-  { code: "finance", label: "Finance", icon: "LineChart", modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
-  { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "clientele", "commercial", "devis", "gmail"] },
-  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "marketing", "studio", "reseaux-sociaux", "reputation", "referencement"] },
+  { code: "finance", label: "Finance", icon: "LineChart", modules: ["benefice", "finance", "banque", "ventes", "comptabilite", "budget", "charges", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
+  { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "commercial", "devis", "gmail"] },
+  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "reservations-google", "clientele", "marketing", "studio", "reputation", "instagram", "facebook", "whatsapp", "referencement"] },
   { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
 ];
 

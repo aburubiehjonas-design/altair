@@ -202,7 +202,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
   const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
   if (path === "/supplier_invoices") {
     if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
-      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" } },
+      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" }, public_file_url: "https://example.invalid/facture-9001.pdf", e_invoicing: null, reconciled: false },
       { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
         invoice_lines: [{ label: "Entrecôte", quantity: "20", unit: "kg", unit_price: "28.50", amount_before_tax: "570.00" }] },
     ] } };
@@ -223,6 +223,15 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
     { id: 500, label: "Non catégorisé", weight: "0.3", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
   if (path === "/supplier_invoices/9003/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
     { id: 502, label: "Beverage", weight: "1", category_group: { id: 50 }, analytical_code: null, ledger_account: null } ] } };
+  // Paiements, rapprochements, balance et exercices (formes lues le 14/12/2026 sur la référence officielle).
+  if (/^\/supplier_invoices\/\d+\/payments$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: path.includes("9002")
+    ? [{ id: 801, label: "Virement Boucherie Démo", currency: "EUR", currency_amount: "1250.00", status: "found", created_at: `${iso(30)}T09:00:00Z`, updated_at: `${iso(30)}T09:00:00Z` }] : [] } };
+  if (/^\/supplier_invoices\/\d+\/matched_transactions$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: path.includes("9002")
+    ? [{ id: 5002, label: "PRLV SEPA BOUCHERIE DEMO", date: iso(8), amount: "-1250.00", currency: "EUR", currency_amount: "-1250.00" }] : [] } };
+  if (path === "/trial_balance") return { status: 200, body: { has_more: false, next_cursor: null, items: [
+    { number: "601000", formatted_number: "601000", label: "Achats de marchandises", debits: "18450.00", credits: "0.00" },
+    { number: "707000", formatted_number: "707000", label: "Ventes de marchandises", debits: "0.00", credits: "52300.00" } ] } };
+  if (path === "/fiscal_years") return { status: 200, body: { has_more: false, next_cursor: null, items: [{ id: 1, start: `${now.getUTCFullYear()}-01-01`, finish: `${now.getUTCFullYear()}-12-31`, status: "open" }] } };
   if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
     { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", currency_amount_before_tax: "2000.00", remaining_amount_with_tax: "2400.00", status: "upcoming", paid: false, currency: "EUR", customer: { id: 1 } },
   ] } };

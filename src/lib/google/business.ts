@@ -65,7 +65,7 @@ export function classifyError(status: number, body: string): GoogleError {
   return new GoogleError(`Réponse inattendue de Google (code ${status}).`, status);
 }
 
-async function call(token: string, method: GoogleMethod, url: string, f: GoogleFetcher, body?: unknown): Promise<Record<string, unknown>> {
+export async function call(token: string, method: GoogleMethod, url: string, f: GoogleFetcher, body?: unknown): Promise<Record<string, unknown>> {
   let res;
   try {
     res = await f(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });

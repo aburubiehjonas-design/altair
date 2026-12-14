@@ -40,7 +40,7 @@ export async function updateCustomerAction(_p: FormState, f: FormData): Promise<
 
 export async function consentAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("customers.manage");
-  try { await setConsent(s.ctx, str(f, "id"), { email: str(f, "consentEmail") === "1", sms: str(f, "consentSms") === "1", source: str(f, "source") }); } catch (e) { return fail(e); }
+  try { await setConsent(s.ctx, str(f, "id"), { email: str(f, "consentEmail") === "1", sms: str(f, "consentSms") === "1", whatsapp: str(f, "consentWhatsapp") === "1", source: str(f, "source") }); } catch (e) { return fail(e); }
   revalidatePath("/clients", "layout");
   return { status: "success", message: "Consentements enregistrés." };
 }
