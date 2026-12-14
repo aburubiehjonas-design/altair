@@ -5074,12 +5074,25 @@ export const productPhotoLibrary = pgTable("product_photo_library", {
   data: bytea("data").notNull(),
   size: integer("size").notNull(),
   sha256: text("sha256").notNull(),
+  /** Autres noms du même produit (v0.440 : « patate » pour « pomme de terre »), rapprochés comme le nom. */
+  aliases: text("aliases").array().notNull().default(sql`'{}'::text[]`),
   createdBy: uuid("created_by"),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex("product_photo_library_key_uq").on(t.nameKey),
   uniqueIndex("product_photo_library_sha_uq").on(t.sha256),
 ]);
+
+/**
+ * Catégories de la photothèque ALTAIR (v0.440) : nom affiché d'un dossier, et catégories encore vides créées par
+ * l'administration. Le dossier d'une photo (`product_photo_library.folder`) en est la clé. Table de la plateforme, sans
+ * organization_id.
+ */
+export const productPhotoFolders = pgTable("product_photo_folders", {
+  folder: text("folder").primaryKey(),
+  label: text("label").notNull(),
+  createdAt: createdAt(),
+});
 
 export const posterBackgrounds = pgTable("poster_backgrounds", {
   id: uuid("id").primaryKey().defaultRandom(),

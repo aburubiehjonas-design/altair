@@ -3,7 +3,10 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { setItemPhoto } from "@/lib/services/media";
 import { PlatformAccessError } from "@/lib/services/platform";
-import { addLibraryPhotos, deleteLibraryPhoto, itemDisplayPhotos, listLibrary, readLibraryPhoto } from "@/lib/services/product-photo-library";
+import {
+  LibraryError, addLibraryPhotos, addLibraryProduct, createLibraryFolder, deleteLibraryFolder, deleteLibraryPhoto, deleteLibraryPhotos,
+  itemDisplayPhotos, listLibrary, listLibraryFolders, missingLibraryPhotos, moveLibraryPhotos, readLibraryPhoto, renameLibraryFolder, updateLibraryPhoto,
+} from "@/lib/services/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { testPng } from "../fixtures/png";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -54,5 +57,49 @@ describe("photothèque ALTAIR des produits (v0.366)", () => {
     // Retirée de la photothèque : le produit revient à la photo automatique.
     expect(await deleteLibraryPhoto(ADMIN.userId, pa.get(a1)!.slice(4))).toBe(true);
     expect((await itemDisplayPhotos(A.ctx, [a1])).has(a1)).toBe(false);
+  });
+});
+
+describe("gestion de la photothèque (v0.440)", () => {
+  it("catégories : créer (même vide), renommer, déplacer des photos, supprimer sans perdre les photos", async () => {
+    await expect(createLibraryFolder(A.userId, "Boissons")).rejects.toBeInstanceOf(PlatformAccessError);
+    const boissons = await createLibraryFolder(ADMIN.userId, "Boissons");
+    expect(boissons).toBe("boissons");
+    await expect(createLibraryFolder(ADMIN.userId, "boissons")).rejects.toBeInstanceOf(LibraryError);
+    await addLibraryPhotos(ADMIN.userId, [{ file: "LOT/epicerie/sirop-menthe.webp", bytes: testPng(60, 60) }, { file: "LOT/epicerie/sirop-grenadine.webp", bytes: testPng(61, 60) }]);
+    const ids = (await listLibrary(ADMIN.userId)).filter((p) => p.name.startsWith("sirop")).map((p) => p.id);
+    expect(await moveLibraryPhotos(ADMIN.userId, ids, boissons)).toBe(2);
+    await renameLibraryFolder(ADMIN.userId, boissons, "Boissons sans alcool");
+    let folders = await listLibraryFolders(ADMIN.userId);
+    expect(folders.find((f) => f.folder === "boissons")).toMatchObject({ label: "Boissons sans alcool", count: 2 });
+    expect(await deleteLibraryFolder(ADMIN.userId, boissons, "epicerie")).toBe(2);
+    folders = await listLibraryFolders(ADMIN.userId);
+    expect(folders.some((f) => f.folder === "boissons")).toBe(false);
+    expect((await listLibrary(ADMIN.userId)).filter((p) => p.folder === "epicerie").length).toBe(2);
+  });
+
+  it("autres noms : la photo va aussi sur ces produits ; un nom déjà pris est refusé ; la photo du restaurant reste", async () => {
+    await addLibraryProduct(ADMIN.userId, { name: "Pomme de terre", folder: "legumes", bytes: testPng(70, 70) });
+    const pdt = (await listLibrary(ADMIN.userId)).find((p) => p.name === "Pomme de terre")!;
+    const p1 = await item(A.org.id, "Patates grenaille 10kg"), p2 = await item(A.org.id, "Patate douce");
+    expect((await itemDisplayPhotos(A.ctx, [p1])).has(p1)).toBe(false);
+    await updateLibraryPhoto(ADMIN.userId, pdt.id, { name: "Pomme de terre", aliases: "patate, Patates", folder: "legumes" });
+    expect((await itemDisplayPhotos(A.ctx, [p1])).get(p1)).toBe(`lib:${pdt.id}`);
+    await setItemPhoto(A.ctx, p2, testPng(71, 71));
+    expect((await itemDisplayPhotos(A.ctx, [p2])).get(p2)).not.toMatch(/^lib:/);
+    const other = (await listLibrary(ADMIN.userId)).find((p) => p.name === "aneth")!;
+    await expect(updateLibraryPhoto(ADMIN.userId, other.id, { name: "aneth", aliases: "patate", folder: "legumes" })).rejects.toThrow(/déjà le nom/);
+    await expect(addLibraryProduct(ADMIN.userId, { name: "pommes de terre", folder: "", bytes: testPng(72, 72) })).rejects.toThrow(/déjà/);
+  });
+
+  it("produits sans photo de tous les comptes, les plus fréquents d'abord ; suppression en lot", async () => {
+    await item(A.org.id, "Céleri rave"); await item(B.org.id, "Celeri rave"); await item(B.org.id, "Fenouil");
+    await expect(missingLibraryPhotos(A.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+    const m = await missingLibraryPhotos(ADMIN.userId);
+    expect(m.top[0]).toMatchObject({ restaurants: 2, products: 2 });
+    expect(m.top[0]!.name.toLowerCase()).toContain("rave");
+    expect(m.top.some((t) => t.name === "Patates grenaille 10kg")).toBe(false);
+    const ids = (await listLibrary(ADMIN.userId)).filter((p) => p.name.startsWith("sirop")).map((p) => p.id);
+    expect(await deleteLibraryPhotos(ADMIN.userId, ids)).toBe(2);
   });
 });

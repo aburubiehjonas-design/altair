@@ -4,6 +4,8 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
+import { parisDate } from "@/lib/team/clock";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { customerRefFor } from "./supplier-customer-refs";
@@ -626,7 +628,7 @@ export async function emailOrderToSupplier(ctx: AccessContext, id: string, orgNa
   // Bon de commande PDF joint (v0.216) ; s'il ne peut être produit, l'e-mail part quand même avec le détail dans le texte.
   const pdf = await orderPdfBytes(ctx, data, orgName, refs, dbx).catch((e) => { console.error("[commande] PDF", e); return null; });
   return dbx.transaction(async (tx) => {
-    const [att] = pdf ? await tx.insert(schema.emailAttachments).values({ organizationId: ctx.organizationId, fileName: `bon-de-commande-${data.order.number}.pdf`, content: Buffer.from(pdf), size: pdf.length }).returning({ id: schema.emailAttachments.id }) : [];
+    const [att] = pdf ? await tx.insert(schema.emailAttachments).values({ organizationId: ctx.organizationId, fileName: orderPdfFileName({ number: data.order.number, supplier: data.supplier.name, orderedOn: parisDate(data.order.orderedAt ?? data.order.createdAt) }), content: Buffer.from(pdf), size: pdf.length }).returning({ id: schema.emailAttachments.id }) : [];
     const sent: string[] = [];
     for (const addr of to) {
       const ok = await enqueueMail(tx, ctx.organizationId, { kind: "commande_fournisseur", to: addr, subject: mail.subject, text: att ? signed : `${mail.body}\n${cfg.senderName || data.establishmentName}`, attachmentId: att?.id ?? null }, cfg);
@@ -654,7 +656,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
   const estAddress = present([est?.addressLine, [est?.postalCode, est?.city].filter(Boolean).join(" ")]);
   const orderMail = (s.orderEmail || s.email || "").split(/[,;\s]+/).filter(Boolean).join(", ");
   const pdf: OrderPdfData = {
-    number: o.number ?? "Brouillon", orderedOn: (o.orderedAt ?? o.createdAt).toISOString().slice(0, 10), deliveryOn: o.expectedDate,
+    number: o.number ?? "Brouillon", orderedOn: parisDate(o.orderedAt ?? o.createdAt), deliveryOn: o.expectedDate,
     supplier: { name: s.name, lines: present([s.addressLine, [s.postalCode, s.city].filter(Boolean).join(" "), orderMail, s.phone]) },
     delivery: { name: est?.name ?? data.establishmentName, lines: present([...estAddress, orgName]) },
     // Facturé à : la société de l'établissement (raison sociale, siège déclaré sinon adresse de l'établissement, SIREN, TVA).
@@ -684,7 +686,8 @@ export async function orderPdf(ctx: AccessContext, id: string, orgName: string, 
   if (!data) return null;
   const offers = await offerPricesFor(ctx, data.order.supplierId, data.lines.map((l) => ({ id: l.line.itemId, unit: l.unit, supplierRef: l.supplierRef })), dbx);
   const bytes = await orderPdfBytes(ctx, data, orgName, new Map([...offers].map(([k, v]) => [k, v.supplierRef])), dbx);
-  return { fileName: `bon-de-commande-${data.order.number ?? "brouillon"}.pdf`, bytes };
+  // Nom demandé par le porteur (14/12/2026) : numéro du bon + fournisseur + date de commande (jour de Paris).
+  return { fileName: orderPdfFileName({ number: data.order.number, supplier: data.supplier.name, orderedOn: parisDate(data.order.orderedAt ?? data.order.createdAt) }), bytes };
 }
 
 /* ───────────── Contrôle de réception (FIN-PURCH-007) ───────────── */
