@@ -37,11 +37,23 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
 
   it("réactiver Finance et Pilotage rend visibles leurs modules, rien d'autre", () => {
     const view = viewFor(["rh"], { "finance-pilotage": true, "autres-modules": false, "outils-secondaires": false });
-    expect(moduleVisible("benefice", view)).toBe(true);
     expect(moduleVisible("accueil", view)).toBe(true);
-    expect(moduleVisible("ventes", view)).toBe(true);
+    expect(moduleVisible("groupe", view)).toBe(true);
+    // Depuis la v0.445, la Finance est un module à choisir : réactiver le pilotage ne l'ouvre pas.
+    expect(moduleVisible("benefice", view)).toBe(false);
     expect(moduleVisible("reservations", view)).toBe(false);
     expect(moduleVisible("haccp", view)).toBe(false);
+  });
+
+  it("module Finance (v0.445) : Pennylane, trésorerie, bénéfice et ventes, sans le pilotage", () => {
+    const view = viewFor(["finance"], hidden);
+    for (const slug of ["benefice", "finance", "ventes", "banque", "comptabilite", "clotures", "pre-bilan"]) expect(moduleVisible(slug, view), slug).toBe(true);
+    for (const slug of ["accueil", "groupe", "rapports", "investissements", "haccp", "achats"]) expect(moduleVisible(slug, view), slug).toBe(false);
+    expect(pathHidden("/finance", view)).toBe(false);
+    expect(pathHidden("/finance/benefice", view)).toBe(false);
+    expect(pathHidden("/banque/pennylane", view)).toBe(false);
+    expect(pathHidden("/tableau-de-bord", view)).toBe(true);
+    expect(PACKS.find((p) => p.code === "finance")?.dashboard).toBe("/finance");
   });
 
   it("chemins : sous-pages rattachées au bon pack, finance masquée, pages de compte toujours ouvertes", () => {

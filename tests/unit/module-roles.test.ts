@@ -30,8 +30,15 @@ describe("rôles par module (v0.251)", () => {
     for (const p of ["members.manage", "structure.manage", "connect.manage", "finance.view", "dashboard.view", "bank.view"] as const) expect(all).not.toContain(p);
   });
 
+  it("rôle Finance (v0.445) : finances et banque, jamais l'administration du compte ni la connexion des logiciels", () => {
+    const all = permissionsForModuleRoles({ finance: "modification" });
+    expect(all).toEqual(expect.arrayContaining(["finance.view", "bank.view"]));
+    for (const p of ["members.manage", "structure.manage", "connect.manage", "dashboard.view"] as const) expect(all).not.toContain(p);
+  });
+
   it("valeurs inconnues ignorées, « aucun » retiré", () => {
-    expect(normalizeModuleRoles({ haccp: "lecture", rh: "aucun", achats: "tout", finance: "modification" })).toEqual({ haccp: "lecture" });
+    expect(normalizeModuleRoles({ haccp: "lecture", rh: "aucun", achats: "tout", compta: "modification" })).toEqual({ haccp: "lecture" });
+    expect(normalizeModuleRoles({ finance: "lecture" })).toEqual({ finance: "lecture" });
     expect(normalizeModuleRoles(null)).toEqual({});
   });
 

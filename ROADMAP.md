@@ -1,5 +1,7 @@
 # Feuille de route
 
+**14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**14/12/2026 (v0.445)** : Finance revient comme module à choisir, avec la vérification complète de Pennylane (lot 0 sur 7).
 **14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
 **14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
 
@@ -213,6 +215,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 
 ## Instagram et Facebook (v0.449)
 Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).
+## Météo du planning (v0.446)
+Icône et températures sous chaque jour (observé / prévu), à l'adresse de l'établissement. À confirmer au premier matin en production (K-503).
 
 ## Télécharger le bon de commande (v0.441)
 Téléchargement réparé sur ordinateur, tablette et applications des stores ; nom du fichier = numéro + fournisseur + date. Suite possible : enregistrement dans l'application elle-même (module natif, nouvelle version store).

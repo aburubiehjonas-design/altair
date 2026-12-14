@@ -124,8 +124,8 @@ await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traç
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
   // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
   assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
-  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("Donnée estimée").isVisible());
   await owner.page.locator('[data-figure="operating_result"] summary').click();
+  assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText(/Donnée estimée/).isVisible());
   assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
   // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
   await owner.page.locator("[data-dashboard-layout=direction]").waitFor();

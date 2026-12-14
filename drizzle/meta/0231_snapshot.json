@@ -1,5 +1,5 @@
 {
-  "id": "5fd56cf9-4b42-47e6-98c7-631e92955610",
+  "id": "32f83cc1-9ba2-4ee4-96e3-1bdcde4d5a52",
   "prevId": "2d819fc0-5750-4bbe-84c6-7b02b1b9ebb0",
   "version": "7",
   "dialect": "postgresql",
@@ -13437,6 +13437,18 @@
         "menu_google": {
           "name": "menu_google",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weather_place": {
+          "name": "weather_place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weather_address": {
+          "name": "weather_address",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
@@ -47677,20 +47689,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'post'"
-        },
-        "media_ids": {
-          "name": "media_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
         "source_key": {
           "name": "source_key",
           "type": "text",
@@ -47983,11 +47981,7 @@
       "checkConstraints": {
         "social_posts_source_ck": {
           "name": "social_posts_source_ck",
-          "value": "\"social_posts\".\"source\" IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')"
-        },
-        "social_posts_kind_ck": {
-          "name": "social_posts_kind_ck",
-          "value": "\"social_posts\".\"kind\" IN ('post', 'carrousel', 'story') AND cardinality(\"social_posts\".\"media_ids\") <= 10 AND (\"social_posts\".\"kind\" <> 'carrousel' OR cardinality(\"social_posts\".\"media_ids\") >= 2)"
+          "value": "\"social_posts\".\"source\" IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')"
         },
         "social_posts_status_ck": {
           "name": "social_posts_status_ck",
@@ -48003,11 +47997,11 @@
         },
         "social_posts_format_ck": {
           "name": "social_posts_format_ck",
-          "value": "\"social_posts\".\"image_format\" IS NULL OR \"social_posts\".\"image_format\" IN ('carre', 'portrait', 'facebook', 'story')"
+          "value": "\"social_posts\".\"image_format\" IS NULL OR \"social_posts\".\"image_format\" IN ('carre', 'portrait', 'facebook')"
         },
         "social_posts_caption_ck": {
           "name": "social_posts_caption_ck",
-          "value": "char_length(\"social_posts\".\"caption\") BETWEEN 0 AND 2200"
+          "value": "char_length(\"social_posts\".\"caption\") BETWEEN 1 AND 2200"
         }
       },
       "isRLSEnabled": false
@@ -48125,27 +48119,6 @@
           "notNull": true,
           "default": false
         },
-        "auto_photos": {
-          "name": "auto_photos",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "photos_per_week": {
-          "name": "photos_per_week",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 3
-        },
-        "photo_time": {
-          "name": "photo_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'12:00'"
-        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -48241,10 +48214,6 @@
         "social_settings_days_ck": {
           "name": "social_settings_days_ck",
           "value": "\"social_settings\".\"closure_days_before\" BETWEEN 0 AND 14"
-        },
-        "social_settings_photos_ck": {
-          "name": "social_settings_photos_ck",
-          "value": "\"social_settings\".\"photos_per_week\" BETWEEN 1 AND 7 AND \"social_settings\".\"photo_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         }
       },
       "isRLSEnabled": false
@@ -53527,6 +53496,180 @@
           "value": "length(\"waiter_closings\".\"waiter_key\") BETWEEN 1 AND 120"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.weather_days": {
+      "name": "weather_days",
+      "schema": "",
+      "columns": {
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "t_min": {
+          "name": "t_min",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "t_max": {
+          "name": "t_max",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rain_mm": {
+          "name": "rain_mm",
+          "type": "numeric(6, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "symbol": {
+          "name": "symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "weather_days_place_weather_places_place_fk": {
+          "name": "weather_days_place_weather_places_place_fk",
+          "tableFrom": "weather_days",
+          "tableTo": "weather_places",
+          "columnsFrom": [
+            "place"
+          ],
+          "columnsTo": [
+            "place"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "weather_days_place_day_pk": {
+          "name": "weather_days_place_day_pk",
+          "columns": [
+            "place",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "weather_days_kind_ck": {
+          "name": "weather_days_kind_ck",
+          "value": "\"weather_days\".\"kind\" IN ('prevision', 'observe')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.weather_places": {
+      "name": "weather_places",
+      "schema": "",
+      "columns": {
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "lat": {
+          "name": "lat",
+          "type": "numeric(8, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lng": {
+          "name": "lng",
+          "type": "numeric(8, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "department": {
+          "name": "department",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "station": {
+          "name": "station",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "station_name": {
+          "name": "station_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forecast_fetched_at": {
+          "name": "forecast_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forecast_expires_at": {
+          "name": "forecast_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "forecast_last_modified": {
+          "name": "forecast_last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "observed_fetched_at": {
+          "name": "observed_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_attempt_at": {
+          "name": "last_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

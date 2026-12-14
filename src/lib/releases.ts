@@ -28,6 +28,37 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.447.0",
+    date: "2026-12-14",
+    title: "Marketing : réservations Google, newsletter et WhatsApp",
+    highlights: [
+      { text: "Réservations Google : posez le bouton « Réserver une table » de votre fiche Google en un clic. Les réservations arrivent dans ALTAIR, avec le nombre de couverts de chaque jour.", href: "/reservations-google" },
+      { text: "En réservant, le client peut cocher « Par e-mail » et « Par WhatsApp » pour recevoir vos nouvelles. Vous construisez votre fichier clients sans rien saisir." },
+      { text: "Newsletter : envoyez vos menus et événements par e-mail aux clients d'accord.", href: "/marketing" },
+      { text: "WhatsApp : préparez une annonce (soirée jazz, menu de la Saint-Valentin) et envoyez-la gratuitement depuis votre WhatsApp, ou automatiquement depuis ALTAIR avec un plafond par mois.", href: "/whatsapp" },
+    ],
+  },
+  {
+    version: "0.446.0",
+    date: "2026-12-14",
+    title: "Planning : la météo de chaque jour",
+    highlights: [
+      { text: "Sous chaque jour du planning, une petite icône avec la température maxi et mini, à l'adresse de votre établissement : la météo réellement observée pour les jours passés, la prévision pour les 9 prochains jours. La pluie s'affiche en mm quand il pleut.", href: "/planning" },
+      { text: "Gratuit et automatique : rien à régler, l'adresse de l'établissement suffit. Au survol, la source s'affiche (station Météo-France ou prévision MET Norway)." },
+    ],
+  },
+  {
+    version: "0.445.0",
+    date: "2026-12-14",
+    title: "Le module Finance revient, avec Pennylane",
+    highlights: [
+      { text: "Nouveau module Finance à cocher dans Mes modules : Pennylane, trésorerie, bénéfice et ventes, sans rien saisir.", href: "/" },
+      { text: "Pennylane › « Ce que Pennylane envoie » : ALTAIR vérifie chaque donnée de votre Pennylane et vous dit en couleur ce qui arrive, ce qui manque et la case à cocher.", href: "/banque/pennylane" },
+      { text: "Bénéfice plus simple : chaque carte montre l'an dernier et l'année d'avant avec l'évolution en couleur, « Comparer avec » est dans le filtre des dates et « En bref » tient en quatre phrases courtes.", href: "/finance/benefice" },
+      { text: "Mes modules : les cinq modules tiennent sur une ligne.", href: "/" },
+    ],
+  },
+  {
     version: "0.444.0",
     date: "2026-12-14",
     title: "Unité de stock jamais figée, et BIB, caisse, pack",
