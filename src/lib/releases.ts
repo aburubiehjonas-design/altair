@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.435.0",
+    date: "2026-12-14",
+    title: "RH & Planning : moins de saisie",
+    highlights: [
+      { text: "Embaucher en 8 champs : le salarié reçoit son accès et complète lui-même sa fiche (naissance, adresse, sécurité sociale, IBAN). Vous êtes prévenu pour vérifier.", href: "/equipe/nouveau" },
+      { text: "Fin de mois : les journées pointées comme prévu se valident d'un seul bouton.", href: "/rh/fin-de-mois" },
+      { text: "Oubli de pointage : un quart d'heure après le début du shift, le salarié et le responsable sont prévenus." },
+      { text: "Mon planning reste lisible sans réseau, et « Mes heures » montre les heures prévues au contrat avant la publication.", href: "/mon-planning" },
+    ],
+  },
+  {
     version: "0.434.0",
     date: "2026-12-14",
     title: "RH & Planning : plus court, plus clair",

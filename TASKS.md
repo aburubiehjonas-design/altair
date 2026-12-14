@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit RH & Planning, lot 2 « moins de saisie » : embauche en 8 champs + fiche complétée par le salarié, fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne, Mes heures avant publication (v0.435 provisoire). Suit le lot 3 (notifications, « Le mois est prêt », besoins par heure, import d'équipe), avec l'accord de Jonas.
 - [x] Audit RH & Planning v0.430 (69/100), lot 1 « plus court, plus clair » : barre du bas du module, plus de code PIN (Réglages de la borne, mode borne plein écran), RH 13 → 5 onglets, choix sans « Afficher », planning plus dense et 7 jours sur tablette, fiche salarié compacte, équipe dans une liste, émargement sans sabliers (v0.434). Suivent lot 2 (fiche remplie par le salarié, hors ligne, rappels) et lot 3, chacun avec l'accord de Jonas.
 - [x] Audit Achats lot 1 (A-01 à A-13) : menu en 6 entrées, accueil « À faire maintenant », réception en un geste, fiche technique en lecture, inventaire « Je compte dans… », planning téléphone (v0.433).
 - [ ] Audit Achats lot 2 : quantités proposées depuis l'historique, « Comme d'habitude », panier partagé, hors ligne, lecteur code-barres Safari (A-14 à A-18).

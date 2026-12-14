@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.435.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie (version provisoire)
+
+### Ajouté (audit RH & Planning v0.430, lot 2 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
+- R-13 Équipe › Nouveau salarié : embauche en 8 champs par défaut (prénom, nom, poste, contrat, date d'entrée, heures, taux horaire proposé au minimum du poste, e-mail ; date de fin si CDD). Équipe et classification HCR tirées du poste. Avec un e-mail, l'accès Mon planning part tout de suite (`quickHire`, `src/lib/services/onboarding.ts`). « Saisir toute la fiche moi-même » garde l'ancien formulaire (`?complet=1`).
+- R-13 Mon espace › Moi : carte « Complétez votre fiche » avec seulement ce qui manque (naissance, nationalité, adresse, personne à prévenir, sécurité sociale, IBAN). Jamais d'écrasement d'un champ rempli ; NIR et IBAN vérifiés et chiffrés comme à la saisie du responsable ; responsables prévenus (« fiche complétée, à vérifier »), audit `employee.self_complete` (`completeMyFile`).
+- R-15 Mon espace › Heures : tant que rien n'est publié dans le mois, « Prévu au contrat ce mois-ci » (heures du contrat) au lieu de « 0 h ».
+- R-16 Mon planning sans réseau : le service worker garde les pages de `/mon-planning` (réseau d'abord, copie en secours) et les fichiers qu'elles chargent ; bandeau « Hors connexion : dernier planning enregistré ». Copie effacée à la page de connexion (déconnexion, session expirée). Aucune autre page d'ALTAIR n'est gardée.
+- R-17 RH › Fin de mois : « N journées pointées comme prévu » + « Tout valider » : valide d'un coup les shifts dont l'arrivée et le départ pointés sont à un quart d'heure du planning, avec les heures pointées (`matchingShifts`, `validateMatching`, chaque shift par `validateShift`). Les journées sans pointage restent à confirmer.
+- R-18 Oubli de pointage : un quart d'heure après le début d'un shift publié sans aucun pointage (et jusqu'à 2 h), rappel au salarié (cloche, téléphone) et ligne aux responsables de la pointeuse ; une seule fois par shift. Seulement dans les établissements qui pointent (un pointage sur 30 jours), jamais en démonstration (`runMissedClockAlerts`, planificateur « oublis de pointage »). Migration `0227_rh_oubli_pointage` (`shifts.missed_clock_alert_at`).
+- R-14 Affichage obligatoire par code postal : déjà en place depuis la v0.409 (annuaire de l'administration) ; l'audit l'avait compté manuel car l'annuaire n'était pas joignable depuis l'environnement de mesure.
+- Tests : `tests/unit/rh-lot2.test.ts`, `tests/integration/rh-lot2.test.ts`. Limites : K-496.
+
 ## [0.434.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair
 
 ### Modifié (audit RH & Planning v0.430, 69/100 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
