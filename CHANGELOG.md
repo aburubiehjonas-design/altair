@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.442.0] — 14/12/2026 — Réception dans le conditionnement commandé
+
+### Corrigé (Jonas, 14/12/2026 : « 90 fût commandés alors que 3 fût commandés »)
+- La fenêtre de réception affichait la quantité en unités de stock (colis × contenu : 3 colis de 30 → 90) avec le prix unitaire. Une ligne commandée en colis se reçoit maintenant en colis, au prix du colis ; `src/lib/purchasing/reception-packs.ts` (`inPacks`, `stockQuantity`, `stockUnitPrice`) renvoie les unités de stock à l'enregistrement (prix inchangé = prix commandé exact). Prérempli du bon de livraison converti de la même façon.
+- Test : `tests/unit/reception-packs.test.ts`.
+
 ## [0.441.0] — 14/12/2026 — Achats : télécharger le bon de commande
 
 ### Corrigé (Jonas, 14/12/2026 : « quand je télécharge un bon de commande de ma commande cela ne fonctionne pas »)
@@ -10,6 +16,7 @@
 - Nom du fichier (demande de Jonas) : numéro du bon + fournisseur + date de commande, « BC-2026-0012-Metro-2026-12-14.pdf », pour le téléchargement et pour la pièce jointe de l'e-mail au fournisseur. En-tête `filename*` UTF-8 (accents gardés) avec un nom ASCII de secours. La date du bon (PDF et nom) est le jour de Paris (avant : jour UTC).
 - « Bon imprimable » (retiré en v0.433) : le message après validation dit « bon de commande à télécharger ».
 - Tests : `tests/unit/order-pdf-link.test.ts`, `tests/integration/order-pdf-download.test.ts`, `achats-module.test.ts` (nom de la pièce jointe). Limites : K-501.
+
 ## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms
 
 ### Ajouté (Jonas, 14/12/2026 : déplacer un ou plusieurs produits vers une autre catégorie, créer ou supprimer produits et catégories, photo liée automatiquement aux produits sans photo)

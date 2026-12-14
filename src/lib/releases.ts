@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.442.0",
+    date: "2026-12-14",
+    title: "Réception : on reçoit dans le conditionnement commandé",
+    highlights: [
+      { text: "Une ligne commandée en colis se reçoit en colis, au prix du colis : 3 colis commandés s'affichent « 3 colis », plus « 90 » unités. Le stock reste compté en unités.", href: "/achats/receptions" },
+    ],
+  },
+  {
     version: "0.441.0",
     date: "2026-12-14",
     title: "Achats : le bon de commande se télécharge",
