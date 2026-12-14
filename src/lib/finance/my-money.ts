@@ -1,0 +1,98 @@
+import { D } from "./decimal";
+import { Money } from "./money";
+import type { Figure } from "./data-status";
+import type { OperatingResult } from "./operating-result";
+
+/**
+ * « Mon argent » (Finance lot 3, v0.454) : les chiffres clés d'une période sur un seul écran, chacun en euros et en
+ * pourcentage du CA HT. Tout vient du résultat opérationnel estimé (ventes de caisse, achats et inventaires, masse
+ * salariale estimée, charges Pennylane) et des pertes déclarées en stock. Aucun flottant ; une donnée absente reste
+ * « Donnée manquante ». Estimation de gestion : jamais un résultat comptable (Pennylane reste la comptabilité officielle).
+ */
+
+export interface LossTotal {
+  /** Somme HT des pertes valorisées (chaîne décimale), null si aucune perte déclarée sur la période. */
+  amountHt: string | null;
+  /** Pertes déclarées (hors retours fournisseur et pertes annulées). */
+  count: number;
+  /** Pertes sans coût connu (non valorisées, donc absentes du montant). */
+  unvalued: number;
+  lastAt: string | null;
+}
+
+export interface MoneyCard {
+  key: "revenue" | "gross_margin" | "payroll" | "purchases" | "food" | "drinks" | "losses" | "profit";
+  amount: Figure;
+  /** Part du CA HT (unité percent), null pour le CA lui-même. */
+  share: Figure | null;
+  /** Une baisse est une bonne nouvelle (coûts, pertes). */
+  lowerIsBetter: boolean;
+}
+
+const pct = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1));
+const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
+
+function shareOf(amount: Figure, revenue: Figure): Figure {
+  const a = money(amount), r = money(revenue);
+  const value = a && r ? pct(a, r) : null;
+  return {
+    ...amount, key: `${amount.key}_share`, label: `${amount.label} (part du CA)`, unit: "percent", value,
+    status: value === null ? "missing" : amount.status, reliability: value === null ? "none" : amount.reliability,
+    formula: `${amount.label} ÷ CA HT × 100, arrondi à 0,1`,
+  };
+}
+
+/** Les huit cartes de « Mon argent » pour une période. */
+export function moneyCards(r: OperatingResult, losses: LossTotal): MoneyCard[] {
+  const base = r.revenueHt;
+  const cat = (c: string) => r.chargesByCategory.find((x) => x.category === c);
+  const amountFig = (key: string, label: string, value: string | null, formula: string, from: Figure, warnings: string[] = []): Figure => ({
+    ...from, key, label, unit: "EUR", value, formula,
+    status: value === null ? "missing" : from.status === "missing" ? "estimated" : from.status,
+    reliability: value === null ? "none" : from.reliability === "none" ? "low" : from.reliability,
+    warnings: value === null ? [`${label} : Donnée manquante sur la période.`, ...warnings] : warnings,
+  });
+  const food = cat("food"), drinks = cat("beverage"), payroll = cat("payroll");
+  const before = money(r.operatingResult);
+
+  const revenue = { ...base, label: "Chiffre d'affaires HT" };
+  const grossMargin = { ...r.grossMargin, label: "Marge brute" };
+  const payrollFig = amountFig("payroll", "Masse salariale", payroll ? Money.of(payroll.amountHt).round().toFixed() : null,
+    "Masse salariale chargée estimée (heures × taux × charges patronales) ou charges « salaires et cotisations », proratisées à la période", r.laborCostRatio, r.laborCostRatio.warnings);
+  const purchases = { ...r.costOfGoods, label: "Coût d'achat" };
+  const foodFig = amountFig("food", "Food cost", food ? Money.of(food.amountHt).round().toFixed() : null,
+    "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés", r.foodCostRatio, r.foodCostRatio.warnings);
+  const drinksFig = amountFig("drinks", "Liquide", drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
+    "Boissons consommées (inventaires encadrant la période, sinon achats datés), proratisées", r.beverageCostRatio, r.beverageCostRatio.warnings);
+  const lossFig: Figure = {
+    ...base, key: "losses", label: "Pertes", unit: "EUR",
+    value: losses.amountHt === null ? null : Money.of(losses.amountHt).round().toFixed(),
+    status: losses.amountHt === null ? "missing" : "estimated",
+    reliability: losses.amountHt === null ? "none" : losses.unvalued ? "low" : "high",
+    formula: "Somme des pertes déclarées en stock (quantité × coût d'achat connu), hors retours fournisseur et pertes annulées",
+    sources: ["Pertes déclarées dans Achats › Stock"], lastSyncAt: losses.lastAt, evidence: [],
+    warnings: [
+      ...(losses.amountHt === null ? ["Aucune perte déclarée sur la période."] : []),
+      ...(losses.unvalued ? [`${losses.unvalued} perte(s) sans prix d'achat connu, non comptée(s) dans le montant.`] : []),
+      "Les pertes font déjà partie du coût d'achat : ce montant les montre à part, il ne s'y ajoute pas.",
+    ],
+  };
+  const profit: Figure = {
+    ...r.operatingResult, key: "profit_before_tax", label: "Bénéfice avant impôt",
+    value: before ? before.round().toFixed() : null,
+    warnings: [...r.operatingResult.warnings.filter((w) => !w.startsWith("Estimation de gestion")), "Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane."],
+  };
+  return [
+    { key: "revenue", amount: revenue, share: null, lowerIsBetter: false },
+    { key: "profit", amount: profit, share: shareOf(profit, base), lowerIsBetter: false },
+    { key: "gross_margin", amount: grossMargin, share: shareOf(grossMargin, base), lowerIsBetter: false },
+    { key: "payroll", amount: payrollFig, share: shareOf(payrollFig, base), lowerIsBetter: true },
+    { key: "purchases", amount: purchases, share: shareOf(purchases, base), lowerIsBetter: true },
+    { key: "food", amount: foodFig, share: shareOf(foodFig, base), lowerIsBetter: true },
+    { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, base), lowerIsBetter: true },
+    { key: "losses", amount: lossFig, share: shareOf(lossFig, base), lowerIsBetter: true },
+  ];
+}
+
+/** Libellé d'année d'une période (« 2025 », ou « 2025-26 » à cheval). */
+export const yearLabel = (p: { from: string; to: string }) => (p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`);

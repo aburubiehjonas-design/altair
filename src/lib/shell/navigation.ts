@@ -17,7 +17,7 @@ import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   accueil: ["dashboard.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
   intelligence: ["ai.use"],
-  finance: ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "a-payer": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
+  finance: ["finance.view"], "mon-argent": ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "a-payer": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
   "pre-bilan": ["finance.view"], "commissions-redevances": ["finance.view"], budget: ["finance.view"], previsions: ["finance.view"],
   simulations: ["finance.view"], abonnements: ["finance.view"], "masse-salariale": ["finance.view"],
   charges: ["expenses.view"], comptabilite: ["bank.view"], banque: ["bank.view"], investissements: ["investments.view"],
@@ -37,7 +37,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
 export const MENU_ALSO: Record<string, readonly string[]> = {
   finance: ["/finance/masse-salariale", "/finance/commissions"],
   // Finance (v0.445-0.451) : Résultat, Budget et Clôtures hors menu, rangés sous Bénéfice.
-  benefice: ["/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
+  "mon-argent": ["/finance/benefice", "/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
   haccp: [],

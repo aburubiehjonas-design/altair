@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.454.0",
+    date: "2026-12-15",
+    title: "Finance : Mon argent sur un seul écran",
+    highlights: [
+      { text: "Finance › Mon argent : chiffre d'affaires, bénéfice avant impôt, marge, masse salariale, coût d'achat, food cost, liquide et pertes, en euros et en part du CA, face aux deux années précédentes.", href: "/finance/mon-argent" },
+      { text: "En dessous, le détail par heure, jour, semaine ou mois.", href: "/finance/mon-argent" },
+    ],
+  },
+  {
     version: "0.453.0",
     date: "2026-12-15",
     title: "Finance : ce qu'il faut payer",

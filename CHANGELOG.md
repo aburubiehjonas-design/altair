@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.454.0] — 15/12/2026 — Finance lot 3 : Mon argent
+
+### Ajouté (Jonas, 14/12/2026 18:48 : « CA, MS, coût d'achat, food cost et liquide, pertes, bénéfice avant impôt, par heure, jour, semaine, mois » ; accord permanent pour le module Finance)
+- **Finance › Mon argent** (`/finance/mon-argent`, `src/lib/services/my-money.ts`, `src/lib/finance/my-money.ts`) : un seul écran avec huit cases (chiffre d'affaires HT, bénéfice avant impôt, marge brute, masse salariale, coût d'achat, food cost, liquide, pertes), chacune en euros et en part du CA, avec les deux années précédentes et l'évolution en couleur (comparaison à date pour des mois entiers, sinon au même jour de la semaine).
+- Détail par heure, jour, semaine ou mois (CA, masse salariale, coût d'achat, pertes, bénéfice avant impôt avec la part du CA et l'évolution sur l'an dernier). Pertes = pertes déclarées en stock, hors retours fournisseur et pertes annulées (droit « stock.view »).
+- Menu Finance : « Mon argent » remplace « Bénéfice » (Bénéfice reste en onglet) ; `/finance` ouvre Mon argent. Carte de chiffre : part du CA à côté de la valeur (`share`).
+- Tests : `tests/unit/my-money.test.ts`, `tests/integration/my-money.test.ts`. Limites : K-510.
+
 ## [0.453.0] — 15/12/2026 — Finance lot 2 : À payer
 
 ### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)
