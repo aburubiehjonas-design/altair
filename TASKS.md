@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Achats lot 1 (A-01 à A-13) : menu en 6 entrées, accueil « À faire maintenant », réception en un geste, fiche technique en lecture, inventaire « Je compte dans… », planning téléphone (v0.432 provisoire).
+- [x] Audit Achats lot 1 (A-01 à A-13) : menu en 6 entrées, accueil « À faire maintenant », réception en un geste, fiche technique en lecture, inventaire « Je compte dans… », planning téléphone (v0.433).
 - [ ] Audit Achats lot 2 : quantités proposées depuis l'historique, « Comme d'habitude », panier partagé, hors ligne, lecteur code-barres Safari (A-14 à A-18).
 - [ ] Audit Achats lot 3 : notifications push, écran « Tout est commandé », inventaire express (A-19 à A-21).
 - [x] Mercuriales › Importer : Excel, photo ou PDF, fournisseur reconnu tout seul ou choisi, même aperçu que la fiche fournisseur (v0.427).

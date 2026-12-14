@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.432.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
+## [0.433.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
 
 ### Modifié (Jonas, 14/12/2026 : audit du module Achats, carte « Les 3 lots »)
 - A-01 : menu Achats d'un restaurant en 6 entrées (`purchasingEntries`, branche `!central`) + onglets de groupe `PurchasingGroupTabs` (Inventaire, Fournisseurs et prix, Suivi des achats) dans les layouts `/achats`, `/stocks`, `/fournisseurs`. Corrige le menu HACCP affiché sur `/achats/accueil` (aucune entrée ne correspondait).
