@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.448.0",
+    date: "2026-12-14",
+    title: "Accueil « À faire » : l'important d'abord",
+    highlights: [
+      { text: "En vous connectant, l'accueil montre ce qu'il y a à faire dans vos modules, rangé en trois niveaux : Urgent (la loi ou de l'argent en jeu), Cette semaine, Quand vous avez le temps. Chaque tâche a son temps estimé et son bouton.", href: "/" },
+      { text: "« J'ai 15 min, 30 min, 1 h » : seules les tâches les plus importantes qui tiennent dans ce temps restent affichées.", href: "/?temps=15" },
+      { text: "Rien à cocher : une tâche disparaît d'elle-même dès que c'est fait. Quand tout est à jour : « Rien à faire ».", href: "/" },
+      { text: "Mes modules devient une rangée de tuiles en bas, avec le nombre de tâches de chacun. La direction coche ses modules dans « Gérer mes modules ».", href: "/#gerer-modules" },
+    ],
+  },
+  {
     version: "0.447.0",
     date: "2026-12-14",
     title: "Marketing : réservations Google, newsletter et WhatsApp",

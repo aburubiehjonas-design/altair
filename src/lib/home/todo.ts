@@ -1,0 +1,141 @@
+/**
+ * Accueil « À faire » (v0.448) : les tâches de la direction, rangées par importance. Fonctions pures, sans base :
+ * chaque module fournit ses alertes déjà calculées (RH « À surveiller », HACCP « À faire maintenant », Achats, avis),
+ * ce module les range, estime leur durée et garde celles qui tiennent dans le temps libre choisi.
+ *
+ * Règle de priorité, dans l'ordre :
+ *  1. niveau : « Urgent » (la loi ou de l'argent en jeu) > « Cette semaine » (une échéance arrive) > « Quand vous avez le temps » ;
+ *  2. date : la plus proche d'abord (une tâche sans date passe après celles qui en ont une) ;
+ *  3. montant : le plus gros d'abord.
+ * Rien n'est coché à la main : une tâche disparaît d'elle-même quand la donnée qui la crée est réglée.
+ */
+import { toDecimal } from "@/lib/finance";
+import type { WatchItem } from "@/lib/team/rh";
+import type { NowTask } from "@/lib/haccp/now";
+
+export type TodoLevel = "urgent" | "semaine" | "temps";
+export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance";
+
+export const LEVELS: readonly { code: TodoLevel; label: string; hint: string | null }[] = [
+  { code: "urgent", label: "Urgent", hint: "la loi ou de l'argent en jeu" },
+  { code: "semaine", label: "Cette semaine", hint: "une échéance arrive" },
+  { code: "temps", label: "Quand vous avez le temps", hint: null },
+];
+
+export interface TodoTask {
+  /** Clé stable (sert de clé React et de repère dans les tests). */
+  key: string;
+  module: TodoModule;
+  level: TodoLevel;
+  title: string;
+  detail: string;
+  /** Échéance ISO (AAAA-MM-JJ), null si la tâche n'en a pas. */
+  date: string | null;
+  /** Montant en euros (chaîne décimale, jamais un flottant), pour départager deux tâches de même niveau et même date. */
+  amount: string | null;
+  /** Durée estimée en minutes : un repère fixé par type de tâche, pas une mesure. */
+  minutes: number;
+  href: string;
+  action: string;
+}
+
+const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, semaine: 1, temps: 2 };
+
+/** Range les tâches : niveau, puis date la plus proche, puis plus gros montant, puis titre (ordre stable). */
+export function rankTodos(tasks: readonly TodoTask[]): TodoTask[] {
+  return [...tasks].sort((a, b) =>
+    LEVEL_RANK[a.level] - LEVEL_RANK[b.level]
+    || (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99")
+    || toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0"))
+    || a.title.localeCompare(b.title, "fr"));
+}
+
+/** Choix « J'ai … » de l'accueil, en minutes ; null = tout afficher. */
+export const TIME_CHOICES: readonly { minutes: number | null; label: string }[] = [
+  { minutes: 15, label: "15 min" }, { minutes: 30, label: "30 min" }, { minutes: 60, label: "1 h" }, { minutes: null, label: "Tout" },
+];
+/** Lit le paramètre « temps » de l'adresse ; une valeur inconnue revient à « Tout ». */
+export function parseTimeChoice(raw: unknown): number | null {
+  const n = typeof raw === "string" ? Number(raw) : NaN;
+  return TIME_CHOICES.some((c) => c.minutes === n) ? n : null;
+}
+
+/**
+ * Les tâches les plus importantes qui tiennent dans `budget` minutes, dans l'ordre de priorité. Une tâche trop longue
+ * est sautée et la suivante essayée. Si même la première ne tient pas, elle est montrée seule : on ne laisse pas l'écran vide.
+ */
+export function fitInTime(ranked: readonly TodoTask[], budget: number | null): { shown: TodoTask[]; hidden: number } {
+  if (budget === null) return { shown: [...ranked], hidden: 0 };
+  const shown: TodoTask[] = [];
+  let left = budget;
+  for (const t of ranked) if (t.minutes <= left) { shown.push(t); left -= t.minutes; }
+  if (!shown.length && ranked.length) shown.push(ranked[0]!);
+  return { shown, hidden: ranked.length - shown.length };
+}
+
+export const totalMinutes = (tasks: readonly TodoTask[]) => tasks.reduce((n, t) => n + t.minutes, 0);
+
+/** « 5 min », « 1 h », « 1 h 15 ». */
+export function formatMinutes(m: number): string {
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} h ${String(r).padStart(2, "0")}` : `${h} h`;
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/* ── RH : alertes « À surveiller » (src/lib/team/rh.ts) ───────────────────── */
+
+/** Durée estimée par type d'alerte RH (préfixe de la clé). */
+const RH_MINUTES: Record<string, number> = {
+  essai: 10, sejour: 5, autorisation: 5, cdd: 10, dpae: 5, entretien: 30, visites: 10, "cp-n1": 10, bande: 10, signatures: 2,
+};
+/** Libellé du bouton : plus parlant que le « Fiche » ou « Voir » de la page RH. */
+const RH_ACTION: Record<string, string> = { dpae: "Déclarer", entretien: "Planifier", signatures: "Voir", visites: "Convoquer" };
+
+/** Une alerte RH devient une tâche : rouge = urgent, orange = cette semaine, bleu = quand vous avez le temps. */
+export function fromWatchItem(item: WatchItem, suffix = ""): TodoTask {
+  const kind = item.key.split("-")[0] === "cp" ? "cp-n1" : item.key.split("-")[0]!;
+  return {
+    key: `rh-${item.key}${suffix}`, module: "rh",
+    level: item.severity === "rouge" ? "urgent" : item.severity === "orange" ? "semaine" : "temps",
+    title: item.title, detail: item.detail, date: item.date ?? null, amount: null,
+    minutes: RH_MINUTES[kind] ?? 5, href: item.href, action: RH_ACTION[kind] ?? item.action,
+  };
+}
+
+/* ── HACCP : « À faire maintenant » (src/lib/haccp/now.ts) ────────────────── */
+
+const HACCP_MINUTES: Record<NowTask["kind"], number> = { releve: 2, nettoyage: 5, liste: 5, reception: 5 };
+const HACCP_LABEL: Record<NowTask["kind"], [string, string]> = {
+  releve: ["Relevé de température", "Relevés de température"], nettoyage: ["Nettoyage", "Nettoyages"],
+  liste: ["Liste de contrôle", "Listes de contrôle"], reception: ["Contrôle à réception", "Contrôles à réception"],
+};
+const HACCP_ACTION: Record<NowTask["kind"], string> = { releve: "Relever", nettoyage: "Valider", liste: "Remplir", reception: "Contrôler" };
+
+/**
+ * Tâches HACCP du jour, regroupées par type : « en retard » = urgent (sécurité des aliments), « maintenant » = cette semaine.
+ * Celles de plus tard dans la journée n'apparaissent pas encore. Une tâche seule garde son détail et son lien.
+ */
+export function fromHaccpNow(tasks: readonly NowTask[], today: string, opts: { establishment?: string | null; homeHref: string }): TodoTask[] {
+  const out: TodoTask[] = [];
+  for (const state of ["en_retard", "maintenant"] as const) {
+    const kinds = new Map<NowTask["kind"], NowTask[]>();
+    for (const t of tasks) if (t.state === state) kinds.set(t.kind, [...(kinds.get(t.kind) ?? []), t]);
+    for (const [kind, list] of kinds) {
+      const one = list.length === 1 ? list[0]! : null;
+      const label = HACCP_LABEL[kind];
+      const late = state === "en_retard";
+      const due = list.map((t) => t.dueBy).filter(Boolean).sort()[0] ?? null;
+      const what = one ? one.title : list.slice(0, 3).map((t) => t.title).join(", ") + (list.length > 3 ? "…" : "");
+      out.push({
+        key: `haccp-${state}-${kind}${opts.establishment ? `-${opts.establishment}` : ""}`, module: "haccp", level: late ? "urgent" : "semaine",
+        title: one ? `${label[0]}${late ? " en retard" : ""}` : `${list.length} ${label[1].toLowerCase()}${late ? " en retard" : ""}`,
+        detail: [what, due ? `prévu à ${due}` : null, opts.establishment].filter(Boolean).join(" · "),
+        date: today, amount: null, minutes: HACCP_MINUTES[kind] * list.length,
+        href: one ? one.href : opts.homeHref, action: HACCP_ACTION[kind],
+      });
+    }
+  }
+  return out;
+}
