@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, Calculator, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { DemoSandbox } from "@/components/site/demo";
+import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
+import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
@@ -45,6 +47,7 @@ export default async function SiteHome() {
             <Link href="/decouvrir/ecosysteme" className="st-link !text-white/80 hover:!text-white">Explorer les fonctionnalités<ArrowRight className="h-4 w-4" aria-hidden /></Link>
             <Link href="/decouvrir/calculateur" className="st-link !text-white/80 hover:!text-white">Calculer mes économies<ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
+          <div data-reveal style={delay(460)}><StoreBadges tone="dark" className="mt-8" /></div>
           <EcosystemOrbit />
         </div>
         <div className="st-wrap mt-14 pb-24 sm:pb-32">
@@ -64,7 +67,7 @@ export default async function SiteHome() {
         <ul className="mx-auto mt-16 grid max-w-5xl gap-4 sm:grid-cols-3">
           {[{ icon: HeartHandshake, t: "Pensé pour l'entraide", d: "ALTAIR est né dans un restaurant, pour que chaque établissement, même le plus petit, ait les outils que d'autres paient chaque mois." },
             { icon: RefreshCw, t: "Mis à jour chaque semaine", d: "ALTAIR s'améliore en continu. Chaque nouveau module et chaque mise à jour arrivent dans votre compte, sans rien payer." },
-            { icon: MonitorSmartphone, t: "Partout avec vous", d: "Ordinateur, tablette, téléphone : rien à installer, et une application par module si vous le souhaitez." }].map((x, i) => (
+            { icon: MonitorSmartphone, t: "Partout avec vous", d: `Ordinateur, tablette, téléphone : rien d'obligatoire à installer, et une application par module. ${storesSentence()}.` }].map((x, i) => (
             <li key={x.t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 120)}>
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-accent-soft text-accent"><x.icon className="h-5 w-5" aria-hidden /></span>
               <h3 className="mt-5 font-display text-xl font-bold tracking-[-0.02em]">{x.t}</h3>
@@ -113,6 +116,7 @@ export default async function SiteHome() {
           ))}
         </ul>
         <p className="mt-6 text-center text-sm text-muted">Incluses pour tous les membres.</p>
+        <StoreAppsPanel />
       </section>
 
       {/* 7. Par métier */}

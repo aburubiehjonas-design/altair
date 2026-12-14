@@ -26,6 +26,37 @@ export const RELEASES = [
     fixes: ["Le bon de commande ne s'ouvrait pas dans l'application Commande du téléphone : il s'ouvre maintenant dans le navigateur du téléphone, prêt à enregistrer ou partager."],
   },
   {
+    version: "0.440.0",
+    date: "2026-12-14",
+    title: "Photothèque produits : ranger et lier plus de produits",
+    highlights: [
+      { text: "Administration ALTAIR › Photothèque : cochez une ou plusieurs photos pour les déplacer vers une autre catégorie ou les supprimer ; créez, renommez ou supprimez une catégorie ; ajoutez un produit avec sa photo.", href: "/plateforme/phototheque" },
+      { text: "« Autres noms » sur chaque photo (patate pour pomme de terre) : la photo va aussi sur ces produits, dans tous les restaurants." },
+      { text: "« Produits sans photo » : les noms les plus fréquents encore sans photo dans les restaurants, avec « Photo » pour l'ajouter tout de suite." },
+    ],
+    fixes: ["Rappel : un produit sans photo prend tout seul celle de la photothèque, même si la mercuriale était déjà importée ; la photo mise par le restaurant n'est jamais remplacée."],
+  },
+  {
+    version: "0.439.0",
+    date: "2026-12-14",
+    title: "Site : les applications sur Google Play, bientôt sur l'App Store",
+    highlights: [
+      { text: "Le site public met en avant les 5 applications ALTAIR : disponibles sur Google Play (un lien par application), bientôt sur l'App Store. En haut de l'accueil, dans la partie Applications, dans le pied de page et dans les questions fréquentes.", href: "/decouvrir#applications" },
+      { text: "Le jour où l'App Store publie les applications, un seul réglage rend ses boutons cliquables partout." },
+    ],
+  },
+  {
+    version: "0.438.0",
+    date: "2026-12-14",
+    title: "RH & Planning : le mois prêt, l'équipe en un fichier",
+    highlights: [
+      { text: "Fin de mois : quand tout est vérifié, un bandeau vert « Le mois est prêt » et un seul bouton pour l'Excel de la comptable.", href: "/rh/fin-de-mois" },
+      { text: "Importer toute votre équipe depuis un fichier, contrats compris (poste, type, date d'entrée, heures, taux). Un modèle est prêt à remplir.", href: "/equipe/importer" },
+      { text: "Planning du jour : le nombre de présents heure par heure, pour voir d'un coup d'œil un creux ou un trop-plein.", href: "/planning?vue=jour" },
+      { text: "Document à signer : le salarié est aussi prévenu dans Mon planning." },
+    ],
+  },
+  {
     version: "0.437.0",
     date: "2026-12-14",
     title: "Mercuriales et Fournisseurs : la recherche filtre à chaque lettre",

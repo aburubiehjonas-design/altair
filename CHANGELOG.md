@@ -10,6 +10,30 @@
 - Nom du fichier (demande de Jonas) : numéro du bon + fournisseur + date de commande, « BC-2026-0012-Metro-2026-12-14.pdf », pour le téléchargement et pour la pièce jointe de l'e-mail au fournisseur. En-tête `filename*` UTF-8 (accents gardés) avec un nom ASCII de secours. La date du bon (PDF et nom) est le jour de Paris (avant : jour UTC).
 - « Bon imprimable » (retiré en v0.433) : le message après validation dit « bon de commande à télécharger ».
 - Tests : `tests/unit/order-pdf-link.test.ts`, `tests/integration/order-pdf-download.test.ts`, `achats-module.test.ts` (nom de la pièce jointe). Limites : K-501.
+## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms
+
+### Ajouté (Jonas, 14/12/2026 : déplacer un ou plusieurs produits vers une autre catégorie, créer ou supprimer produits et catégories, photo liée automatiquement aux produits sans photo)
+- Administration ALTAIR › Photothèque produits : cases à cocher sur chaque photo et « Tout cocher » par catégorie ; barre « N cochées » avec « Déplacer » vers une catégorie et « Supprimer » (`moveLibraryPhotos`, `deleteLibraryPhotos`).
+- Catégories : « Catégorie » crée une catégorie vide ; crayon pour renommer ; corbeille pour supprimer en choisissant où vont ses photos (jamais perdues) (`createLibraryFolder`, `renameLibraryFolder`, `deleteLibraryFolder`). Table `product_photo_folders` (plateforme, sans organization_id). Migration `0229_phototheque_categories`.
+- Produits : « Produit » ajoute une photo avec son nom et sa catégorie (réduite à 800 px dans le navigateur, mêmes contrôles de doublon que le ZIP) ; un clic sur une photo ouvre « Modifier le produit » (nom, autres noms, catégorie, supprimer) (`addLibraryProduct`, `updateLibraryPhoto`).
+- Autres noms (`product_photo_library.aliases`) : rapprochés comme le nom (tous les mots dans le nom du produit) ; un nom déjà porté par une autre photo est refusé. Deux entrées de la même photo ne comptent jamais comme une égalité.
+- « Produits sans photo » : produits des comptes réels (hors démonstration) sans photo du restaurant ni de la photothèque, groupés par nom, triés par nombre de restaurants (`missingLibraryPhotos`, `withoutTenant`, seuls des noms de produits et des nombres sortent).
+- Liaison automatique : inchangée et déjà active depuis la v0.368 (à l'affichage, rien copié chez les restaurants) ; les mercuriales déjà importées en profitent sans rattrapage ; la photo du restaurant passe toujours avant et « Revenir à la photo automatique » reste sur la fiche produit.
+- Tests : `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts`. Limites : K-499.
+## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
+
+- Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).
+- Ajouté : `StoreBadges` / `StoreAppsPanel` (`src/components/site/stores.tsx`) sur l'accueil (accroche + section Applications), le pied de page et une question de la FAQ (texte calculé depuis le réglage).
+- Tests : `tests/unit/site-stores.test.ts`.
+
+## [0.438.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
+
+### Ajouté (audit RH & Planning v0.430, lot 3 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
+- R-20 RH › Fin de mois : quand il ne reste aucun point rouge ou orange ni journée pointée à valider, grand bandeau vert « Le mois est prêt » avec « Télécharger l'Excel » et « C'est envoyé » (enregistre l'envoi, comme avant). Rien ne part tout seul à la comptable.
+- R-22 Équipe › Importer (`/equipe/importer`) : toute l'équipe depuis un fichier CSV ou Excel, aperçu puis import tout ou rien, modèle téléchargeable (`/equipe/importer/modele`, ligne d'exemple fictive). Nouvelles colonnes reconnues : Poste, Type de contrat, Date d'entrée, Date de fin, Motif du CDD, Heures par semaine, Taux horaire brut. Avec poste, type et entrée, le contrat est créé (validé par `contractSchema`, poste de la liste HCR reconnu sans accents ni casse, classification imposée) et l'équipe suit le poste ; sans ces colonnes, fiche seule comme avant. Lien aussi depuis Nouveau salarié.
+- R-21 Planning › Jour : ligne « Présents par heure » de 6 h à 2 h (couverte au moins 30 min, équipes affichées), plus foncée quand il y a plus de monde, détail par équipe au survol, « +N » pour les shifts à pourvoir ; version courte sur téléphone (`staffByHour`, `src/lib/team/planning.ts`).
+- R-19 Notifications : une demande de signature d'un document RH (contrat, avenant…) prévient aussi le salarié qui a Mon planning (cloche et téléphone, sujet « Bulletins de paie et documents », sans second e-mail). Planning publié ou modifié, planning à signer et oubli de pointage passaient déjà par la cloche et le téléphone. L'envoi sur le téléphone attend toujours le projet Firebase et la clé Apple (K-496).
+
 ## [0.437.0] — 14/12/2026 — Recherche au fil de la frappe dans Mercuriales et Fournisseurs
 
 ### Modifié (Jonas, 14/12/2026 : « dans Mercuriales et fournisseur sur la barre recherche même chose que commande »)

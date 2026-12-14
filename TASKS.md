@@ -2,6 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).
+- [x] Site public : applications sur Google Play (lien par appli) et « Bientôt sur l'App Store » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).
+- [ ] Publication App Store : renseigner `appUrl` (apps.apple.com) dans `src/lib/site/stores.ts` ; déposer les badges officiels français actuels dans `public/stores/` (proxy de session : play.google.com et tools.applemarketingtools.com bloqués).
+- [x] Audit RH & Planning, lot 3 : « Le mois est prêt », import d'équipe avec contrats (modèle CSV), présents par heure (vue Jour), document à signer notifié (v0.438). Reste : notifications sur le téléphone avec Firebase et la clé Apple (K-496), ventes par heure quand la caisse les donne.
 - [x] Mercuriales et Fournisseurs : recherche à chaque lettre, par début de mot, comme Commander (v0.437 provisoire).
 - [x] Audit RH & Planning, lot 2 « moins de saisie » : embauche en 8 champs + fiche complétée par le salarié, fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne, Mes heures avant publication (v0.436). Suit le lot 3 (notifications, « Le mois est prêt », besoins par heure, import d'équipe), avec l'accord de Jonas.
 - [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.435). Reste H-13 (Firebase + clé Apple de Jonas).
