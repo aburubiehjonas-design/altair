@@ -4,7 +4,7 @@ import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createExpense } from "@/lib/services/expenses";
 import { importSalesFile } from "@/lib/services/sales";
 import { createProduct } from "@/lib/services/products";
-import { myMoney } from "@/lib/services/my-money";
+import { moneyLinks, myMoney } from "@/lib/services/my-money";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -29,6 +29,7 @@ beforeAll(async () => {
   await createExpense(A.ctx, { ...exp, category: "food", label: "Marée", amountHt: "250" });
   await createExpense(A.ctx, { ...exp, category: "beverage", label: "Vins", amountHt: "100" });
   await createExpense(A.ctx, { ...exp, category: "rent", label: "Loyer", amountHt: "310" });
+  await createExpense(A.ctx, { ...exp, category: "marketing", label: "Affiches", amountHt: "50" });
   const item = (await createProduct(A.ctx, { name: "Saumon frais", unit: "kg", category: "food", catalogPriceHt: "20" })).id;
   const loss = { organizationId: A.org.id, establishmentId: est, itemId: item, quantity: "1", createdBy: A.userId };
   await db.insert(schema.stockLosses).values([
@@ -52,7 +53,7 @@ describe("Finance › Mon argent", () => {
     expect([c.food!.amount.value, c.food!.share!.value]).toEqual(["250.00", "25.0"]);
     expect([c.drinks!.amount.value, c.drinks!.share!.value]).toEqual(["100.00", "10.0"]);
     expect(c.purchases!.amount.value).toBe("350.00");
-    expect(c.profit!.amount.value).toBe("340.00"); // 1000 − 350 − 310
+    expect(c.profit!.amount.value).toBe("290.00"); // 1000 − 350 − 310 − 50
     expect(c.payroll!.amount.value).toBeNull(); // aucune heure ni salaire : Donnée manquante, jamais 0
     // Pertes : retour fournisseur et perte annulée exclus ; perte sans prix signalée.
     expect([c.losses!.amount.value, c.losses!.share!.value, c.losses!.amount.reliability]).toEqual(["40.00", "4.0", "low"]);
@@ -74,5 +75,13 @@ describe("Finance › Mon argent", () => {
     const noSales = { ...director, permissions: new Set(["finance.view", "expenses.view"] as const) };
     await expect(myMoney(noSales, [est], DEC, { granularity: "month" })).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(myMoney(B.ctx, [est], DEC, { granularity: "month" })).rejects.toThrow();
+  });
+
+  it("lot 5 : pertes par motif, marketing face au CA et aux tickets, plats à revoir", async () => {
+    const m = await myMoney(A.ctx, [est], DEC, { granularity: "month" });
+    const l = await moneyLinks(A.ctx, [est], m, "2026-12-14");
+    expect(l.losses!.map((x) => [x.label, x.amountHt, x.count, x.previousHt])).toEqual([["Casse", "20.00", 2, null], ["Péremption", "20.00", 1, null]]);
+    expect(l.marketing.map((x) => [x.label, x.spendHt, x.revenueHt, x.tickets])).toEqual([["2026", "50.00", "1000.00", 2], ["2025", null, "800.00", 1], ["2024", null, "500.00", 1]]);
+    expect(l.dishes).toEqual([]);
   });
 });
