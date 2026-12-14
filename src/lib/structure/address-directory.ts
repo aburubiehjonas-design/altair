@@ -99,3 +99,29 @@ export function oneLineAddress(r: Pick<AddressSuggestion, "label" | "street" | "
   if (!r.street) return town || r.label;
   return town ? `${r.street}, ${town}` : r.street;
 }
+
+export interface GeoPoint { lat: number; lng: number; department: string | null; label: string | null }
+
+/** Position d'une adresse (première réponse, score d'au moins 0,4) : features[0].geometry.coordinates = [longitude, latitude]. */
+export function parseGeocodePoint(json: unknown): GeoPoint | null {
+  const f = obj(arr(obj(json)?.features)[0]);
+  const p = obj(f?.properties);
+  const c = arr(obj(f?.geometry)?.coordinates);
+  const lng = typeof c[0] === "number" ? c[0] : NaN, lat = typeof c[1] === "number" ? c[1] : NaN;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const score = typeof p?.score === "number" ? p.score : 1;
+  if (score < 0.4) return null;
+  const ctx = (str(p?.context) ?? "").split(",").map((x) => x.trim());
+  const department = ctx[0] && /^(\d{2,3}|2[AB])$/i.test(ctx[0]) ? ctx[0].toUpperCase() : departmentFromInsee(str(p?.citycode));
+  return { lat, lng, department, label: str(p?.label) };
+}
+
+/** Géocode une adresse complète (planificateur, météo du planning v0.446). null si introuvable ; lève si le service ne répond pas. */
+export async function geocodeAddress(raw: string, fetcher: AddressFetcher = defaultFetcher): Promise<GeoPoint | null> {
+  const q = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (q.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return null;
+  const params = new URLSearchParams({ q, index: "address", limit: "1" });
+  const res = await fetcher(`${GEOCODE_URL}?${params.toString()}`);
+  if (!res.ok) throw new AddressDirectoryError(`Service des adresses : code ${res.status}`);
+  return parseGeocodePoint(await res.json());
+}

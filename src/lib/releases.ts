@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.446.0",
+    date: "2026-12-14",
+    title: "Planning : la météo de chaque jour",
+    highlights: [
+      { text: "Sous chaque jour du planning, une petite icône avec la température maxi et mini, à l'adresse de votre établissement : la météo réellement observée pour les jours passés, la prévision pour les 9 prochains jours. La pluie s'affiche en mm quand il pleut.", href: "/planning" },
+      { text: "Gratuit et automatique : rien à régler, l'adresse de l'établissement suffit. Au survol, la source s'affiche (station Météo-France ou prévision MET Norway)." },
+    ],
+  },
+  {
     version: "0.443.0",
     date: "2026-12-14",
     title: "Site : l'icône de chaque application, slogan en haut de l'inscription",

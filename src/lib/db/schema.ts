@@ -281,6 +281,13 @@ export const establishments = pgTable("establishments", {
    * empreinte du contenu, nombre de plats) ou dernière erreur. Null = jamais activé.
    */
   menuGoogle: jsonb("menu_google").$type<{ auto: boolean; cardId?: string | null; hash?: string | null; at?: string | null; dishes?: number; skipped?: number; error?: string | null; errorAt?: string | null }>(),
+  /**
+   * Météo du planning (v0.446) : lieu météo de l'établissement (« 48.8566,2.3522 », 4 décimales, clé de `weather_places`),
+   * trouvé par le planificateur à partir de l'adresse ; `weatherAddress` = adresse géocodée (une adresse modifiée relance la
+   * recherche). Null = pas encore trouvé ou adresse incomplète : le planning n'affiche rien.
+   */
+  weatherPlace: text("weather_place"),
+  weatherAddress: text("weather_address"),
 }, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
@@ -6510,6 +6517,47 @@ export const contextObservations = pgTable("context_observations", {
 }, (t) => [
   uniqueIndex("context_observations_uq").on(t.source, t.series, t.period),
   check("context_observations_source_ck", sql`${t.source} IN ('meteo_france', 'insee')`),
+]);
+
+/**
+ * Météo du planning (v0.446) : un lieu par position d'établissement (4 décimales, partagé par les établissements voisins,
+ * aucune donnée de restaurant). Prévisions MET Norway (lues au plus tôt à l'heure « Expires » donnée par le service) et
+ * station Météo-France la plus proche pour les jours passés.
+ */
+export const weatherPlaces = pgTable("weather_places", {
+  place: text("place").primaryKey(),
+  lat: numeric("lat", { precision: 8, scale: 4 }).notNull(),
+  lng: numeric("lng", { precision: 8, scale: 4 }).notNull(),
+  /** Département (75, 2A, 971…) : fichier Météo-France des observations. */
+  department: text("department"),
+  /** Station Météo-France retenue (NUM_POSTE) et son nom. */
+  station: text("station"),
+  stationName: text("station_name"),
+  forecastFetchedAt: timestamp("forecast_fetched_at", { withTimezone: true }),
+  forecastExpiresAt: timestamp("forecast_expires_at", { withTimezone: true }),
+  forecastLastModified: text("forecast_last_modified"),
+  observedFetchedAt: timestamp("observed_fetched_at", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});
+
+/**
+ * Météo d'un jour en un lieu (v0.446) : `prevision` (MET Norway) tant que la journée observée n'est pas publiée, puis
+ * `observe` (Météo-France, station la plus proche). Températures en °C, pluie en mm ; null = Donnée manquante.
+ * `symbol` : pictogramme du jour (code MET Norway, gardé quand l'observation remplace la prévision).
+ */
+export const weatherDays = pgTable("weather_days", {
+  place: text("place").notNull().references(() => weatherPlaces.place, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  kind: text("kind").notNull(),
+  tMin: numeric("t_min", { precision: 5, scale: 1 }),
+  tMax: numeric("t_max", { precision: 5, scale: 1 }),
+  rainMm: numeric("rain_mm", { precision: 6, scale: 1 }),
+  symbol: text("symbol"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.place, t.day] }),
+  check("weather_days_kind_ck", sql`${t.kind} IN ('prevision', 'observe')`),
 ]);
 
 /** Dernière lecture de chaque source publique (une ligne par source). */

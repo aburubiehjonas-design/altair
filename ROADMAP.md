@@ -211,6 +211,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Météo du planning (v0.446)
+Icône et températures sous chaque jour (observé / prévu), à l'adresse de l'établissement. À confirmer au premier matin en production (K-502).
+
 ## Télécharger le bon de commande (v0.441)
 Téléchargement réparé sur ordinateur, tablette et applications des stores ; nom du fichier = numéro + fournisseur + date. Suite possible : enregistrement dans l'application elle-même (module natif, nouvelle version store).
 

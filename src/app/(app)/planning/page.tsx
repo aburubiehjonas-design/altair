@@ -11,6 +11,8 @@ import { clockedTimesForWeek, cumulativeBalances, listShiftTemplates, planningFa
 import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip, planningMonthTotals, planningRealStrip } from "@/lib/services/planning-strip";
 import { PlanningStatsDock, StatsDockToggle } from "@/components/planning/stats-dock";
+import { DayWeatherBadge } from "@/components/planning/day-weather";
+import { weatherForEstablishment } from "@/lib/services/weather";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, staffByHour, templateHours, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
@@ -69,7 +71,9 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   // v0.318 : jours « indisponible » de la fiche salarié → repos hebdomadaire posé d'avance (une seule fois, ensuite libre).
   await prefillWeeklyRest(s.ctx, est.id, monday, { today });
   const [perf, templates, clocked, balances, strip, favoriteAbsences] = await Promise.all([weekPerformance(s.ctx, est.id, monday), listShiftTemplates(s.ctx, est.id), clockedTimesForWeek(s.ctx, est.id, monday), cumulativeBalances(s.ctx, est.id, monday), planningCostStrip(s.ctx, est.id, monday), planningFavoriteAbsences(s.ctx, est.id)]);
-  const [hourBank, sigs, realStrip] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday), planningRealStrip(s.ctx, est.id, monday, { today, clocked })]);
+  const [hourBank, sigs, realStrip, weather] = await Promise.all([hourBankEnabled(s.ctx, est.id), weekSignatures(s.ctx, est.id, monday), planningRealStrip(s.ctx, est.id, monday, { today, clocked }), weatherForEstablishment(s.ctx, est.id, monday, addDays(monday, 6))]);
+  /** Météo du jour (v0.446) : observée pour les jours passés, prévue pour les jours à venir ; rien si inconnue. */
+  const Weather = ({ date, className }: { date: string; className?: string }) => <DayWeatherBadge w={weather.days.get(date)} station={weather.station} date={date} className={className} />;
   // v0.375 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
   const monthTotals = strip.objectivePeriod === "mois" ? await Promise.all([
     planningMonthTotals(s.ctx, est.id, monday, { mode: "budget", today }),
@@ -298,6 +302,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                       className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-0.5", d === today ? "bg-accent text-white" : "hover:bg-surface-3")}>
                       {DAY3[i]} <span className="num font-semibold">{Number(d.slice(8, 10))}</span>
                     </Link>
+                    <div className="mt-1 flex justify-center"><Weather date={d} /></div>
                     <DayMarks date={d} first={i === 0} />
                   </th>
                 ))}
@@ -510,7 +515,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </Link>
           ))}
         </nav>
-        <p className="mb-3 text-[13px] text-muted">{dayShifts.length} shift(s) · {fmtHours(dayMinutes(jour))}</p>
+        <p className="mb-3 flex items-center justify-between gap-2 text-[13px] text-muted"><span>{dayShifts.length} shift(s) · {fmtHours(dayMinutes(jour))}</span><Weather date={jour} className="text-[13px]" /></p>
         <StaffStrip compact />
         <div className="space-y-4">
           {shownTeams.map((team) => {
@@ -585,7 +590,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", d === jour ? "bg-accent text-white shadow-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
           ))}
         </div>
-        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`}>
+        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`} action={<Weather date={jour} className="text-[13px]" />}>
           Qui travaille le {dayLabel}
         </CardTitle>
         <StaffStrip />
