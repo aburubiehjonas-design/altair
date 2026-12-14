@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.428.0",
+    date: "2026-12-14",
+    title: "Surveillance du site plus fiable",
+    highlights: [
+      { text: "Le serveur vérifie lui-même toutes les 5 minutes que altair.paris répond, et prévient Healthchecks : plus de fausses alertes « altair-site »." },
+    ],
+  },
+  {
     version: "0.427.0",
     date: "2026-12-14",
     title: "Importer une mercuriale depuis Mercuriales",

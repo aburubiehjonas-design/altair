@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.428.0] — 14/12/2026 — Surveillance : contrôle du site depuis le serveur
+
+### Corrigé
+- Les exécutions planifiées de `surveillance.yml` ne partaient jamais (aucune en 5 h, même après cron décalé et réactivation) : fausses alertes « altair-site ».
+- `deploy/watchdog.sh` ouvre l'adresse publique (`APP_URL/api/health`) toutes les 5 min et prévient `altair-site` (`/fail` si échec) ; `deploy.sh` écrit `SITE_HEARTBEAT_URL` avec les autres signaux de vie (ADR-284).
+
 ## [0.427.0] — 14/12/2026 — Achats : importer une mercuriale depuis Mercuriales
 
 ### Ajouté (Jonas, 13/12/2026 : « Dans mercuriale la possibilité d'ajouter une mercuriale par import »)

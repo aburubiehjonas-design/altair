@@ -80,7 +80,7 @@ unset FCM_SA APNS_P8 APNS_KID APNS_TEAM
 # Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans
 # .env ; chaque contrôle est créé chez Healthchecks au premier appel (?create=1). Une adresse réglée à la main est remplacée.
 if [[ "$HC_KEY" =~ ^[A-Za-z0-9_-]{16,64}$ ]]; then
-  for pair in ALTAIR_HEARTBEAT_URL:altair-planificateur BACKUP_HEARTBEAT_URL:altair-sauvegarde RESTORE_HEARTBEAT_URL:altair-restauration; do
+  for pair in ALTAIR_HEARTBEAT_URL:altair-planificateur BACKUP_HEARTBEAT_URL:altair-sauvegarde RESTORE_HEARTBEAT_URL:altair-restauration SITE_HEARTBEAT_URL:altair-site; do
     url="https://hc-ping.com/$HC_KEY/${pair#*:}"
     if [ "$(grep "^${pair%%:*}=" .env | cut -d= -f2- || true)" != "$url" ]; then
       set_var "${pair%%:*}" "$url"

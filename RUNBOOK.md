@@ -112,8 +112,9 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
   1. Healthchecks.io › Settings du projet › « Ping key » › créer la clé, la copier.
   2. GitHub › dépôt › Settings › Secrets and variables › Actions › New repository secret : `HEALTHCHECKS_PING_KEY` = la clé.
   3. Au déploiement suivant, `deploy.sh` écrit `ALTAIR_HEARTBEAT_URL`, `BACKUP_HEARTBEAT_URL` et `RESTORE_HEARTBEAT_URL` dans
-     `/opt/altair/.env` et crée les contrôles `altair-planificateur`, `altair-sauvegarde`, `altair-restauration`. La sonde
-     `.github/workflows/surveillance.yml` (toutes les 10 min, depuis GitHub) crée `altair-site` à son premier passage.
+     `/opt/altair/.env` et crée les contrôles `altair-planificateur`, `altair-sauvegarde`, `altair-restauration`. Le contrôle
+     `altair-site` est nourri par `watchdog.sh` toutes les 5 min (adresse publique ouverte depuis le serveur, `SITE_HEARTBEAT_URL`) ;
+     `.github/workflows/surveillance.yml` reste lançable à la main (ses exécutions planifiées ne partaient pas, 13/12/2026).
   4. Dans Healthchecks, régler les périodes (défaut : 1 jour, grâce 1 h) : `altair-planificateur` 15 min, grâce 30 min ;
      `altair-site` 10 min, grâce 1 h (les tâches planifiées de GitHub ont parfois du retard) ; `altair-restauration` 7 jours, grâce 1 jour ;
      `altair-sauvegarde` 1 jour, grâce 2 h (défaut presque bon).
