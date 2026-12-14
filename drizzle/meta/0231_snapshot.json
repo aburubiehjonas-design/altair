@@ -1,5 +1,5 @@
 {
-  "id": "7ac6e0be-9049-4540-be45-51fb81bcc638",
+  "id": "f49d7373-6e41-4b3e-94b7-9cece963b14f",
   "prevId": "2d819fc0-5750-4bbe-84c6-7b02b1b9ebb0",
   "version": "7",
   "dialect": "postgresql",
@@ -53637,6 +53637,36 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_sends_org_idx": {
+          "name": "whatsapp_sends_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_sends_customer_idx": {
+          "name": "whatsapp_sends_customer_idx",
+          "columns": [
+            {
+              "expression": "customer_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

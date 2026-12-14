@@ -7458,5 +7458,7 @@ export const whatsappSends = pgTable("whatsapp_sends", {
 }, (t) => [
   index("whatsapp_sends_est_idx").on(t.establishmentId, t.createdAt),
   index("whatsapp_sends_pending_idx").on(t.status, t.createdAt),
+  index("whatsapp_sends_org_idx").on(t.organizationId),
+  index("whatsapp_sends_customer_idx").on(t.customerId),
   check("whatsapp_sends_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec', 'annule')`),
 ]);

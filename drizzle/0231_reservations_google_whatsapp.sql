@@ -44,6 +44,8 @@ ALTER TABLE "whatsapp_settings" ADD CONSTRAINT "whatsapp_settings_organization_i
 ALTER TABLE "whatsapp_settings" ADD CONSTRAINT "whatsapp_settings_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "whatsapp_sends_est_idx" ON "whatsapp_sends" USING btree ("establishment_id","created_at");--> statement-breakpoint
 CREATE INDEX "whatsapp_sends_pending_idx" ON "whatsapp_sends" USING btree ("status","created_at");--> statement-breakpoint
+CREATE INDEX "whatsapp_sends_org_idx" ON "whatsapp_sends" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "whatsapp_sends_customer_idx" ON "whatsapp_sends" USING btree ("customer_id");--> statement-breakpoint
 CREATE INDEX "whatsapp_settings_org_idx" ON "whatsapp_settings" USING btree ("organization_id");
 --> statement-breakpoint
 SELECT altair_enable_tenant_rls();
