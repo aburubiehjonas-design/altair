@@ -1,5 +1,6 @@
 # Feuille de route
 
+**14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
 **14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
 
 **14/12/2026 (v0.436)** : RH & Planning lot 2, embauche en 8 champs (le salarié complète sa fiche), fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne.
