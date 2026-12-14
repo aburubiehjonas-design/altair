@@ -50,7 +50,7 @@ const longDay = (d: string | null | undefined) => (d ? new Date(`${d}T12:00:00Z`
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="grid grid-cols-[11rem_1fr] gap-2 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd>{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
+  return <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-2 py-1.5 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]"><dt className="text-muted">{label}</dt><dd className="min-w-0 break-words">{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
 }
 
 export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
