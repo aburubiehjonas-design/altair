@@ -1,5 +1,6 @@
 # Feuille de route
 
+**14/12/2026 (v0.430)** : Marketing › Mes notes partout, pages des sites retrouvées par la fiche Google (« C'est ma page » en un clic) ou recherche préremplie avec le nom et l'adresse ; lien d'avis déduit ; Uber Eats et Deliveroo retirés.
 **14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 
 **13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).

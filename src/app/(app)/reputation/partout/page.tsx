@@ -9,7 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, Input, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { pastedReviewAction, platformLinksAction, qrModeAction, ratingAction } from "./actions";
+import { confirmPageAction, pastedReviewAction, platformLinksAction, qrModeAction, ratingAction } from "./actions";
 
 export const metadata: Metadata = { title: "Mes notes partout" };
 
@@ -82,6 +82,22 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                 <a href={r.manageUrl} target="_blank" rel="noopener noreferrer" className={btn}>Répondre</a>
                 {r.pageUrl && <a href={r.pageUrl} target="_blank" rel="noopener noreferrer" className={btn}>Ma page</a>}
               </div>
+
+              {manage && r.found && (
+                <div className="mt-3 rounded-[10px] bg-surface-2 p-3" data-found={r.code}>
+                  <p className="text-xs text-muted">{r.foundFrom === "google" ? "Trouvée sur votre fiche Google" : "Votre page Facebook reliée"}</p>
+                  <a href={r.found} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate text-sm text-accent underline">{r.found.replace(/^https:\/\/(www\.)?/, "")}</a>
+                  <ActionForm action={confirmPageAction} hidden={{ establishmentId: est.id, platform: r.code, pageUrl: r.found }} submit="C'est ma page" pending="…" buttonClass={`${primary} mt-2`} className="space-y-0" />
+                </div>
+              )}
+              {manage && !r.found && !r.pageUrl && r.searchUrl && (
+                <div className="mt-3" data-find={r.code}>
+                  <a href={r.searchUrl} target="_blank" rel="noopener noreferrer" className={btn}>Trouver ma page</a>
+                  <ActionForm action={confirmPageAction} hidden={{ establishmentId: est.id, platform: r.code }} submit="Enregistrer" pending="…" buttonClass={btn} className="mt-2 flex flex-wrap items-center gap-2 space-y-0">
+                    <Input name="pageUrl" type="url" required placeholder="Coller le lien de la page" aria-label={`Lien de ma page ${r.label}`} className="w-52" />
+                  </ActionForm>
+                </div>
+              )}
 
               {manage && !r.auto && (
                 <ActionForm action={ratingAction} hidden={{ establishmentId: est.id, platform: r.code }} submit="Mettre à jour" pending="…" buttonClass={btn} className="mt-3 flex flex-wrap items-center gap-2 space-y-0">

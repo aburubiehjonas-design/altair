@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { saveSettings } from "@/lib/services/reputation";
-import { platformBoard, recordRating, resolveReviewQr, reviewQrUrl, savePlatform, setQrMode } from "@/lib/services/review-platforms";
+import { confirmPage, platformBoard, recordRating, resolveReviewQr, reviewQrUrl, savePlatform, setQrMode } from "@/lib/services/review-platforms";
+import { db, schema } from "@/lib/db/pool";
+import { GOOGLE_PROVIDER } from "@/lib/services/google-connection";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -50,6 +52,27 @@ describe("mes notes partout", () => {
     expect(await resolveReviewQr(token)).toEqual({ url: "https://g.page/r/terrasse/review", platform: "google" });
     expect(await reviewQrUrl(A.ctx, est, O)).toBe("https://g.page/r/terrasse/review");
     expect(await resolveReviewQr("inconnu-inconnu-inconnu")).toBeNull();
+  });
+  it("v0.430 : pages retrouvées sur la fiche Google, confirmées d'un clic ; sinon recherche avec le nom et l'adresse de la fiche", async () => {
+    const est2 = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "NP2 SAS" })).id, name: "Nom interne" })).id;
+    await db.insert(schema.integrationConnections).values({ organizationId: A.ctx.organizationId, establishmentId: est2, provider: GOOGLE_PROVIDER, status: "connected",
+      publicConfig: { locationName: "accounts/1/locations/2", title: "Le Bistrot Test", insights: { info: { title: "Le Bistrot Test", address: "3 rue X, 75011 Paris",
+        links: ["https://www.facebook.com/bistrottest", "https://www.thefork.fr/restaurant/le-bistrot-test-r99?cc=ggl"] } } } });
+    let b = await platformBoard(A.ctx, est2, "2026-12-14", O);
+    const row = (c: string) => b.rows.find((r) => r.code === c)!;
+    expect(row("facebook")).toMatchObject({ found: "https://www.facebook.com/bistrottest", foundFrom: "google" });
+    expect(row("thefork")).toMatchObject({ found: "https://www.thefork.fr/restaurant/le-bistrot-test-r99", foundFrom: "google" });
+    expect(row("tripadvisor").found).toBeNull();
+    expect(decodeURIComponent(row("tripadvisor").searchUrl!.split("q=")[1]!)).toBe('"Le Bistrot Test" 75011 Paris site:tripadvisor.fr');
+    expect(b.rows.map((r) => r.code)).not.toContain("ubereats");
+
+    await confirmPage(A.ctx, est2, "facebook", row("facebook").found!);
+    await expect(confirmPage(A.ctx, est2, "tripadvisor", "https://www.facebook.com/bistrottest")).rejects.toThrow(/pas une page de restaurant Tripadvisor/);
+    await confirmPage(A.ctx, est2, "tripadvisor", "https://www.tripadvisor.fr/Restaurant_Review-g187147-d42-Reviews-Le_Bistrot_Test-Paris.html");
+    b = await platformBoard(A.ctx, est2, "2026-12-14", O);
+    expect(row("facebook")).toMatchObject({ pageUrl: "https://www.facebook.com/bistrottest", reviewUrl: "https://www.facebook.com/bistrottest/reviews", found: null, searchUrl: null, inQr: true });
+    expect(row("tripadvisor")).toMatchObject({ reviewUrl: "https://www.tripadvisor.fr/UserReviewEdit-g187147-d42" });
+    await expect(confirmPage(B.ctx, est2, "yelp", "https://www.yelp.fr/biz/x")).rejects.toThrow();
   });
   it("une autre organisation ne voit ni ne modifie rien", async () => {
     await expect(platformBoard(B.ctx, est, "2026-12-13", O)).rejects.toThrow();

@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.430.0] — 14/12/2026 — Mes notes partout : pages retrouvées toutes seules
+
+### Ajouté (Jonas, 14/12/2026 : « la possibilité de retrouver la page de tout et note car fiche google lié […] avec le nom et adresse ? pour éviter de mettre les infos »)
+- Marketing › Google › Mes notes partout : chaque plateforme sans page enregistrée propose sa page retrouvée sur la fiche Google reliée (liens mis par le restaurant : réseaux sociaux, réservation TheFork…) ou la page Facebook déjà reliée dans Réseaux sociaux, avec un bouton « C'est ma page » (un clic).
+- Sinon : « Trouver ma page » ouvre une recherche Google déjà remplie (nom de la fiche, code postal et ville, `site:` de la plateforme) et un champ « Coller le lien de la page ». L'adresse doit être une page de restaurant de cette plateforme (domaine et forme vérifiés) ; le lien « laisser un avis » en est déduit (Tripadvisor `UserReviewEdit-g…-d…`, Facebook `/reviews`), donc le QR équilibré marche sans autre saisie.
+- Lecture Google (`fetchProfileLinks`, `src/lib/google/insights.ts`) : Business Information `locations/{id}/attributes` (uriValues) et Place Actions `locations/{id}/placeActionLinks`, avec les chiffres de la fiche (toutes les 12 h, relue tout de suite une fois) ; une erreur (API Place Actions non activée) donne seulement moins de pages retrouvées. Règles pures `src/lib/reputation/find-page.ts`, service `confirmPage()` (audit `review_platform.page`). Aucune lecture des sites eux-mêmes ; l'API Tripadvisor Content n'est pas utilisée (ses conditions interdisent l'affichage à côté d'avis d'autres sites). ADR-285, K-491.
+
+### Retiré (Jonas, 14/12/2026 : « Uber eat et deliveroo a enlever »)
+- Uber Eats et Deliveroo ne sont plus dans Mes notes partout (ni note globale, ni avis à coller). Anciennes notes gardées en base, non affichées. Sans migration.
+
 ## [0.428.0] — 14/12/2026 — Surveillance : contrôle du site depuis le serveur
 
 ### Corrigé

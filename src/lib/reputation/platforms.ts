@@ -1,18 +1,20 @@
 /**
  * « Mes notes partout » (v0.396) : note et nombre d'avis par plateforme, sans IA et sans lecture des sites.
  *
- * Seul Google a une API accessible aux restaurants (Business Profile, déjà reliée). Tripadvisor, TheFork, Facebook, Yelp,
- * Uber Eats et Deliveroo n'en ouvrent pas aux restaurateurs pour lire ou répondre aux avis (vérifié le 13/12/2026, voir
+ * Seul Google a une API accessible aux restaurants (Business Profile, déjà reliée). Tripadvisor, TheFork, Facebook et Yelp
+ * n'en ouvrent pas aux restaurateurs pour lire ou répondre aux avis (vérifié le 13/12/2026, voir
  * INTEGRATION_REGISTRY.md) : leur note est recopiée en deux chiffres, la réponse est préparée par ALTAIR puis collée
  * sur l'espace pro de la plateforme, ouvert d'un bouton. Aucune lecture automatique des pages (pas de « scraping »).
  *
  * QR code d'avis « équilibré » : il envoie le client vers la plateforme qui a le moins d'avis parmi celles qui acceptent
  * qu'on demande un avis à un client (TheFork : avis réservés aux clients ayant réservé par TheFork ; Yelp interdit de
- * solliciter des avis ; Uber Eats et Deliveroo : notes laissées après une commande).
+ * solliciter des avis).
+ *
+ * Uber Eats et Deliveroo retirés de la page à la demande du porteur (v0.430) : leurs anciens relevés restent en base, non affichés.
  */
 import { D } from "@/lib/finance";
 
-export type PlatformCode = "google" | "tripadvisor" | "thefork" | "facebook" | "yelp" | "ubereats" | "deliveroo";
+export type PlatformCode = "google" | "tripadvisor" | "thefork" | "facebook" | "yelp";
 
 export type RatingPlatform = {
   code: PlatformCode;
@@ -32,8 +34,6 @@ export const RATING_PLATFORMS: readonly RatingPlatform[] = [
   { code: "thefork", label: "TheFork", manageUrl: "https://manager.thefork.com", qr: false, qrWhy: "Avis réservés aux clients qui ont réservé par TheFork." },
   { code: "facebook", label: "Facebook", manageUrl: "https://business.facebook.com", qr: true, reviewHint: "https://www.facebook.com/…/reviews" },
   { code: "yelp", label: "Yelp", manageUrl: "https://biz.yelp.fr", qr: false, qrWhy: "Yelp interdit de demander des avis." },
-  { code: "ubereats", label: "Uber Eats", manageUrl: "https://merchants.ubereats.com", qr: false, qrWhy: "Notes laissées après une commande." },
-  { code: "deliveroo", label: "Deliveroo", manageUrl: "https://restaurant-hub.deliveroo.net", qr: false, qrWhy: "Notes laissées après une commande." },
 ] as const;
 
 export const PLATFORM_CODES = RATING_PLATFORMS.map((p) => p.code) as [PlatformCode, ...PlatformCode[]];
