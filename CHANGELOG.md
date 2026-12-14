@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## [0.447.0] — 14/12/2026 — Marketing : Instagram et Facebook sous Google
+
+### Ajouté (Jonas, 14/12/2026 : « en dessous de google, mettre Instagram, Facebook, Whatsapp » ; lier les comptes, publication automatique comme Google, base de photos, profil, stats)
+- Deux entrées du menu Marketing après Google : **Instagram** (`/instagram`) et **Facebook** (`/facebook`), modules `instagram` et `facebook` du pack Marketing. Onglets : Publications, Programmer, Mes photos, Statistiques, Profil (Instagram, lecture) ou Ma page (Facebook, modifiable), Connexion. WhatsApp : module du fil « réservations Google, OpenTable » (placé après).
+- Connexion en un clic « Relier Facebook et Instagram » (Facebook Login, `src/app/(app)/connect/oauth/meta/` : état scellé 10 min dans un témoin, code échangé contre un jeton long, jeton de page sans expiration chiffré) ; choix de la page quand le compte en gère plusieurs. Le jeton collé à la main reste en recours.
+- Programmer depuis la photothèque (la même que Google, hors photos de produits) : Photo, Carrousel (2 à 10) ou Story (sans légende), en plus des visuels du Studio (désormais aussi au format story).
+- « Publier seul » : 1 à 7 photos par semaine à l'heure choisie, prises dans l'ordre des moins récemment publiées (jamais deux fois avant d'avoir tout publié), à valider ou directes selon les réglages.
+- Ma page Facebook : À propos, téléphone, site, e-mail et horaires jour par jour modifiés depuis ALTAIR (`POST /{page-id}`, journal `social.page_update`). Profil Instagram en lecture (l'API ne modifie ni la bio ni la photo).
+- Secrets `META_APP_ID` / `META_APP_SECRET` (GitHub) transmis au serveur au déploiement (lignes 11 et 12 de l'entrée standard de `deploy/deploy.sh`, forme contrôlée).
+
+### Modifié
+- Graph API v25.0 (documentation relue le 14/12/2026). Instagram n'accepte que le JPEG : l'image publique est convertie en JPEG (1440 px de large au plus) au moment où Meta la lit. Portée Facebook lue sur `post_total_media_view_unique` (`post_impressions_unique` retiré en juin 2026) ; vues Instagram (`views`) ajoutées.
+- `/reseaux-sociaux`, `/reglages`, `/statistiques` redirigent vers les pages Instagram ; la cloche « à valider » mène à `/instagram`. L'étape « réseaux sociaux » du planificateur dépend du module `instagram` (le module reseaux-sociaux étant masqué, elle était suspendue).
+
+### Corrigé
+- Une image tronquée faisait planter le processus du serveur au décodage (@napi-rs/canvas, SIGSEGV, non rattrapable) : `imageLooksWhole` vérifie PNG, JPEG et WebP avant tout décodage (conversion JPEG et dessin des visuels).
+
+### Technique
+- Migration `0230_reseaux_meta` (numéro provisoire) : `social_posts.kind`, `media_ids`, source `photo`, format `story`, légende vide permise (story) ; `social_settings.auto_photos`, `photos_per_week`, `photo_time`.
+- Tests : `tests/unit/social-rules.test.ts` (carrousel, story, Facebook multi-photos, connexion, page, portée, image entière), `tests/integration/social.test.ts` (connexion en un clic, choix de page, photothèque, JPEG, photos automatiques), smoke e2e.
+
 ## [0.443.0] — 14/12/2026 — Site public : icônes des applications, slogan en haut de l'inscription
 
 - Modifié (Jonas, 14/12/2026 : « Met le texte en haut ! ») : panneau marine des pages d'inscription et de connexion (`src/app/inscription/shell.tsx`), slogan et 3 points juste sous le logo au lieu du bas, panneau fixe à la hauteur de l'écran pendant le défilement du formulaire.

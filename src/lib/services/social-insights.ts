@@ -135,7 +135,7 @@ export async function socialInsights(ctx: AccessContext, establishmentId: string
 
   // Rythme : au moins 3 publications par semaine.
   const week = live.filter((p) => p.day > addDaysIso(today, -7) && p.day <= addDaysIso(today, 7)).length;
-  if (week < 3) ideas.push({ key: "rythme", kind: "rythme", title: "Publier plus régulièrement", detail: `${week} publication(s) sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`, href: "/reseaux-sociaux/nouveau" });
+  if (week < 3) ideas.push({ key: "rythme", kind: "rythme", title: "Publier plus régulièrement", detail: `${week} publication(s) sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`, href: "/instagram/programmer" });
 
   return { best, ideas, autoBestTimes: st?.autoBestTimes ?? false, repeatDays };
 }

@@ -6319,6 +6319,10 @@ export const socialSettings = pgTable("social_settings", {
   repeatDays: integer("repeat_days").notNull().default(14),
   /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
   autoBestTimes: boolean("auto_best_times").notNull().default(false),
+  /** Ma photothèque (v0.447) : N photos par semaine publiées seules, jamais deux fois la même avant que toutes aient servi. */
+  autoPhotos: boolean("auto_photos").notNull().default(false),
+  photosPerWeek: integer("photos_per_week").notNull().default(3),
+  photoTime: text("photo_time").notNull().default("12:00"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6328,6 +6332,7 @@ export const socialSettings = pgTable("social_settings", {
   check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
   check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
+  check("social_settings_photos_ck", sql`${t.photosPerWeek} BETWEEN 1 AND 7 AND ${t.photoTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
 ]);
 
 /**
@@ -6341,8 +6346,12 @@ export const socialPosts = pgTable("social_posts", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
-  /** manuel, menu_du_jour, evenement, fermeture, avis */
+  /** manuel, menu_du_jour, evenement, fermeture, avis, photo */
   source: text("source").notNull(),
+  /** post (une image), carrousel (2 à 10 photos), story (v0.447). */
+  kind: text("kind").notNull().default("post"),
+  /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.447). */
+  mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),
   networks: text("networks").array().notNull(),
@@ -6372,12 +6381,13 @@ export const socialPosts = pgTable("social_posts", {
   index("social_posts_due_idx").on(t.status, t.scheduledAt),
   uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("social_posts_token_uq").on(t.publicToken),
-  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')`),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')`),
+  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2)`),
   check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
   check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
-  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
-  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook', 'story')`),
+  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 0 AND 2200`),
 ]);
 
 /* ──────────────── Actualités Google (v0.136, ADR-144) ──────────────── */

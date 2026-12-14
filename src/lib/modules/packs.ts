@@ -68,7 +68,8 @@ export const PACKS: readonly PackDef[] = [
     replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
-    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "referencement"],
+    // Instagram et Facebook (v0.447) sous Google ; les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
+    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "instagram", "facebook", "referencement"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
@@ -174,6 +175,8 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/studio/logo", owner: "marketing" }, { prefix: "/studio/charte", owner: "marketing" },
   // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
   { prefix: "/connect/google_account", owner: "marketing" },
+  // Réseaux sociaux (v0.447) : détail d'une publication et image, ouverts depuis Instagram et Facebook.
+  { prefix: "/reseaux-sociaux", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },

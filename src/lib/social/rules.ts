@@ -20,6 +20,7 @@ export const SOCIAL_SOURCES = {
   evenement: "Événement (automatique)",
   fermeture: "Fermeture exceptionnelle (automatique)",
   avis: "Avis client (automatique)",
+  photo: "Ma photothèque (automatique)",
 } as const;
 export type SocialSource = keyof typeof SOCIAL_SOURCES;
 
@@ -36,9 +37,31 @@ export const statusLabel = (s: string) => (SOCIAL_STATUSES as Record<string, { l
 /** Statuts encore modifiables (date, légende, réseaux, annulation). */
 export const EDITABLE_STATUSES: readonly SocialStatus[] = ["a_valider", "planifie", "echec"];
 
-/** Formats publiables dans le fil : la story passe par une autre API, pas encore prise en charge. */
+/** Formats des visuels du Studio publiables dans le fil (la story se publie depuis une photo ou un visuel, en plein écran). */
 export const POSTABLE_FORMATS: readonly StudioFormat[] = ["carre", "portrait", "facebook"];
 export const isPostableFormat = (f: string): f is "carre" | "portrait" | "facebook" => (POSTABLE_FORMATS as readonly string[]).includes(f);
+/** Formats dessinés pour une publication : ceux du fil, plus la story plein écran (1080 × 1920). */
+export type RenderFormat = "carre" | "portrait" | "facebook" | "story";
+export const isRenderFormat = (f: string): f is RenderFormat => isPostableFormat(f) || f === "story";
+
+/**
+ * Type de publication (v0.447) : photo (une image), carrousel (2 à 10 photos de la photothèque, Instagram et Facebook) ou
+ * story (une image plein écran, sans légende : Meta n'en affiche pas). Les reels demandent une vidéo : pas proposés.
+ */
+export const POST_KINDS = [
+  { code: "post", label: "Photo" },
+  { code: "carrousel", label: "Carrousel" },
+  { code: "story", label: "Story" },
+] as const;
+export type PostKind = (typeof POST_KINDS)[number]["code"];
+export const isPostKind = (c: unknown): c is PostKind => POST_KINDS.some((k) => k.code === c);
+export const kindLabel = (c: string) => POST_KINDS.find((k) => k.code === c)?.label ?? c;
+export const MAX_CAROUSEL = 10;
+/** Nombre de photos attendu pour un type de publication (carrousel : 2 à 10). */
+export function mediaCountProblem(kind: PostKind, n: number): string | null {
+  if (kind === "carrousel") return n < 2 ? "Un carrousel demande au moins 2 photos." : n > MAX_CAROUSEL ? `Un carrousel contient ${MAX_CAROUSEL} photos au plus.` : null;
+  return n > 1 ? "Une seule photo pour ce type de publication." : null;
+}
 
 export const MAX_CAPTION = 2200;
 export const MAX_HASHTAGS = 30;
@@ -116,10 +139,10 @@ export function withHashtags(caption: string, tags: string[]): string {
 }
 
 /** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags pour Instagram). */
-export function captionProblems(caption: string, networks: readonly string[]): string[] {
+export function captionProblems(caption: string, networks: readonly string[], kind: PostKind = "post"): string[] {
   const p: string[] = [];
   const c = caption.trim();
-  if (!c) p.push("La légende est vide.");
+  if (!c && kind !== "story") p.push("La légende est vide.");
   if (c.length > MAX_CAPTION) p.push(`Légende trop longue (${c.length} caractères, ${MAX_CAPTION} au plus).`);
   if (networks.includes("instagram") && countHashtags(c) > MAX_HASHTAGS) p.push(`Instagram accepte ${MAX_HASHTAGS} hashtags au plus.`);
   return p;
@@ -145,6 +168,7 @@ export function reviewVisualContent(r: { rating: number; author: string | null; 
 /* ──────────────── Statistiques ──────────────── */
 
 export const STAT_METRICS = [
+  { code: "views", label: "Vues" },
   { code: "reach", label: "Personnes touchées" },
   { code: "likes", label: "J'aime et réactions" },
   { code: "comments", label: "Commentaires" },
@@ -206,4 +230,28 @@ export function pngSize(b: Uint8Array): { w: number; h: number } | null {
   if (String.fromCharCode(b[12]!, b[13]!, b[14]!, b[15]!) !== "IHDR") return null;
   const u32 = (o: number) => ((b[o]! << 24) >>> 0) + (b[o + 1]! << 16) + (b[o + 2]! << 8) + b[o + 3]!;
   return { w: u32(16), h: u32(20) };
+}
+
+/**
+ * Image entière avant tout décodage serveur : @napi-rs/canvas fait planter le processus (SIGSEGV, non rattrapable) sur un
+ * PNG tronqué. PNG : chaînes de blocs complètes jusqu'à IEND avec au moins un IDAT ; JPEG : début FFD8 et fin FFD9 ;
+ * WebP : taille RIFF exacte. Tout autre contenu est refusé.
+ */
+export function imageLooksWhole(b: Uint8Array): boolean {
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let i = 8, idat = false;
+    while (i + 12 <= b.length) {
+      const len = v.getUint32(i), type = String.fromCharCode(b[i + 4]!, b[i + 5]!, b[i + 6]!, b[i + 7]!);
+      if (i + 12 + len > b.length) return false;
+      if (type === "IDAT") idat = true;
+      if (type === "IEND") return idat;
+      i += 12 + len;
+    }
+    return false;
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) return b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9;
+  if (b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP")
+    return new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(4, true) + 8 === b.length;
+  return false;
 }

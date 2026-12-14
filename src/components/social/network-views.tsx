@@ -1,0 +1,462 @@
+/**
+ * Écrans Instagram et Facebook du module Marketing (v0.447) : un même jeu d'écrans, filtré sur un réseau.
+ * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
+ * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
+ */
+import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { requirePage } from "@/lib/auth/session";
+
+type Session = Awaited<ReturnType<typeof requirePage>>;
+import {
+  POST_KINDS, SOCIAL_NETWORKS, SOCIAL_STATUSES, STAT_METRICS, addDaysIso, frLongDay, kindLabel, nextSlot, parisDay, parisTime, type SocialNetwork, type SocialStatus,
+} from "@/lib/social/rules";
+import { PAGE_DAYS } from "@/lib/social/meta";
+import {
+  SocialError, getFacebookPage, getInstagramProfile, getMetaStatus, getSocialSettings, listPosts, postsNeedingImage, socialPhotoLibrary, socialStats,
+} from "@/lib/services/social";
+import { todayParis } from "@/lib/web/scope";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { FigureCard } from "@/components/finance/figure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { loadScope } from "@/app/(app)/scope-data";
+import {
+  approvePostAction, cancelPostAction, chooseMetaPageAction, connectMetaAction, disconnectMetaAction, saveFacebookPageAction, savePhotoAutoAction, saveSettingsAction, schedulePhotoAction,
+} from "@/app/(app)/reseaux-sociaux/actions";
+import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
+import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+
+type SP = Record<string, string | string[] | undefined>;
+const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
+const base = (n: SocialNetwork) => `/${n}`;
+const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
+const area = "min-h-32 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const box = "h-5 w-5 shrink-0";
+
+function monday(day: string) {
+  const d = new Date(`${day}T12:00:00Z`);
+  return addDaysIso(day, -((d.getUTCDay() + 6) % 7));
+}
+
+/** Établissement affiché (un seul à la fois) et sélecteur quand il y en a plusieurs. */
+async function oneEstablishment(s: Session, sp: SP, action: string) {
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
+  const filter = scope.establishments.length > 1
+    ? <ScopeFilter action={action} establishments={scope.establishments} selected={est.id} from={scope.period.from} to={scope.period.to} allowAll={false} />
+    : undefined;
+  return { scope, est, filter };
+}
+
+/** Bandeau quand rien n'est relié : un seul lien, vers Connexion. */
+function NotLinked({ network, state }: { network: SocialNetwork; state: string }) {
+  if (state === "connected") return null;
+  return (
+    <div className="mb-4" data-meta-awaiting>
+      <Alert tone="warning" title={state === "choose" ? "Choisissez votre page Facebook." : `${LABEL[network]} pas encore relié : rien n'est publié.`}>
+        <Link href={`${base(network)}/connexion`} className="underline">Connexion</Link>
+      </Alert>
+    </div>
+  );
+}
+
+type Post = Awaited<ReturnType<typeof listPosts>>[number];
+function Thumb({ p }: { p: Post }) {
+  const src = p.mediaIds.length ? `/media/${p.mediaIds[0]}` : p.hasImage ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}` : null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
+    : <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-[11px] text-muted">image à préparer</span>;
+}
+
+/* ──────────────── Publications ──────────────── */
+
+export async function NetworkHome({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const { scope, est, filter } = await oneEstablishment(s, sp, base(network));
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const today = todayParis();
+  const w = typeof sp.w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.w) ? monday(sp.w) : monday(today);
+  const days = Array.from({ length: 7 }, (_, i) => addDaysIso(w, i));
+  const [all, upcomingAll, meta, pending, lib, stats] = await Promise.all([
+    listPosts(s.ctx, [est.id], w, days[6]!),
+    listPosts(s.ctx, [est.id], today, addDaysIso(today, 60)),
+    getMetaStatus(s.ctx, est.id),
+    manage ? postsNeedingImage(s.ctx, [est.id]) : Promise.resolve([]),
+    socialPhotoLibrary(s.ctx, est.id),
+    socialStats(s.ctx, [est.id], addDaysIso(today, -29), today, network),
+  ]);
+  const posts = all.filter((p) => p.networks.includes(network));
+  const upcoming = upcomingAll.filter((p) => p.networks.includes(network) && p.scheduledAt.getTime() >= Date.now());
+  const toApprove = upcoming.filter((p) => p.status === "a_valider");
+  const next = upcoming.find((p) => p.status === "planifie");
+  let followers: number | null = null;
+  if (meta.state === "connected") {
+    try { followers = network === "instagram" ? (await getInstagramProfile(s.ctx, est.id))?.followers ?? null : (await getFacebookPage(s.ctx, est.id))?.followers ?? null; }
+    catch (e) { if (!(e instanceof SocialError)) throw e; }
+  }
+  const views = stats.figures.find((f) => f.key === (network === "instagram" ? "social.views" : "social.reach"));
+  const handle = network === "instagram" ? (meta.igUsername ? `@${meta.igUsername}` : null) : meta.pageName;
+  const q = scope.establishments.length > 1 ? `&e=${est.id}` : "";
+  const kpi = "rounded-2xl border border-border bg-surface p-4";
+  return (
+    <>
+      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title={LABEL[network]}
+        description={meta.state === "connected" ? <>{handle ?? "Relié"} · <Badge tone="success">Relié</Badge></> : "Pas encore relié"} actions={filter} />
+      {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Publication programmée." /></div>}
+      <NotLinked network={network} state={meta.state} />
+      {manage && <ImageRenderer items={pending} />}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-network-kpis>
+        <div className={kpi}><p className="text-xs text-muted">Prochaine publication</p>
+          <p className="mt-1 text-lg font-bold">{next ? `${frLongDay(next.day, today).split(" ").slice(0, 3).join(" ")} ${next.time}` : "Aucune"}</p></div>
+        <div className={kpi}><p className="text-xs text-muted">{network === "instagram" ? "Vues (30 j)" : "Personnes touchées (30 j)"}</p>
+          <p className="mt-1 text-2xl font-bold">{views?.value ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}</p></div>
+        <div className={kpi}><p className="text-xs text-muted">Abonnés</p>
+          <p className="mt-1 text-2xl font-bold">{followers ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}</p></div>
+        <div className={kpi}><p className="text-xs text-muted">Photos jamais publiées</p>
+          <p className="mt-1 text-2xl font-bold">{lib.unused}</p><p className="text-xs text-muted">sur {lib.photos.length}</p></div>
+      </div>
+      {toApprove.length > 0 && (
+        <Card className="mb-4" data-to-approve>
+          <CardTitle>À valider ({toApprove.length})</CardTitle>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">{toApprove.map((p) => (
+            <div key={p.id} className="space-y-1">
+              <Link href={`/reseaux-sociaux/${p.id}`}><Thumb p={p} /></Link>
+              <p className="text-xs text-muted">{frLongDay(p.day, today)} {p.time}</p>
+              {manage && <div className="flex gap-1">
+                <ActionForm action={approvePostAction} hidden={{ id: p.id }} submit="Valider" pending="…" buttonClass={small} className="space-y-0" />
+                <ActionForm action={cancelPostAction} hidden={{ id: p.id }} submit="Écarter" pending="…" confirm="Écarter cette publication ?" buttonClass={`${small} text-danger`} className="space-y-0" />
+              </div>}
+            </div>
+          ))}</div>
+        </Card>
+      )}
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Link href={`${base(network)}?w=${addDaysIso(w, -7)}${q}`} className={small} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>
+          <p className="text-sm font-semibold">{w === monday(today) ? "Cette semaine" : `Semaine du ${frLongDay(w, today)}`}</p>
+          <Link href={`${base(network)}?w=${addDaysIso(w, 7)}${q}`} className={small} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
+          {manage && <div className="ml-auto flex flex-wrap gap-2">
+            {POST_KINDS.map((k) => <Link key={k.code} href={`${base(network)}/programmer?type=${k.code}${q}`} className={small}>{k.label}</Link>)}
+            <Link href={`${base(network)}/programmer${q ? `?${q.slice(1)}` : ""}`} className={primary}>+ Programmer</Link>
+          </div>}
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-calendar>
+          {days.map((d) => {
+            const list = posts.filter((p) => p.day === d);
+            return (
+              <section key={d} aria-label={frLongDay(d, today)}>
+                <h2 className={`mb-1 text-xs capitalize ${d === today ? "font-bold text-accent" : "text-muted"}`}>{new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" })}</h2>
+                <div className="space-y-2">{list.map((p) => {
+                  const st = SOCIAL_STATUSES[p.status as SocialStatus] ?? { label: p.status };
+                  return (
+                    <Link key={p.id} href={`/reseaux-sociaux/${p.id}`} className="block hover:opacity-90" data-post={p.visualTitle ?? p.id} data-post-status={p.status}>
+                      <Thumb p={p} />
+                      <span className="block text-[11px] text-muted">{p.time} · {p.kind === "post" ? st.label.toLowerCase() : kindLabel(p.kind).toLowerCase()}</span>
+                    </Link>
+                  );
+                })}</div>
+              </section>
+            );
+          })}
+        </div>
+        {posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
+      </Card>
+      <p className="mt-3 text-xs"><Link href="/reseaux-sociaux/idees" className="text-accent hover:underline">Idées et meilleurs horaires</Link></p>
+    </>
+  );
+}
+
+/* ──────────────── Programmer ──────────────── */
+
+export async function NetworkSchedule({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/programmer`);
+  const kind = POST_KINDS.some((k) => k.code === sp.type) ? sp.type as "post" | "carrousel" | "story" : "post";
+  const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const slot = nextSlot(new Date(Date.now() + 15 * 60_000), "12:00");
+  const tab = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
+  const q = sp.e ? `&e=${est.id}` : "";
+  return (
+    <>
+      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Programmer" actions={filter} />
+      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Type de publication">
+        {POST_KINDS.map((k) => <Link key={k.code} href={`${base(network)}/programmer?type=${k.code}${q}`} aria-current={kind === k.code ? "page" : undefined} className={tab(kind === k.code)}>{k.label}</Link>)}
+      </nav>
+      {lib.photos.length === 0 ? (
+        <EmptyState title="Aucune photo" action={<Link href={`${base(network)}/photos`} className="text-sm text-accent hover:underline">Ajouter des photos</Link>}>Ajoutez vos photos une fois : elles servent à Google, Instagram et Facebook.</EmptyState>
+      ) : (
+        <ActionForm action={schedulePhotoAction} hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }} submit="Programmer" pending="Programmation…" className="space-y-4">
+          <Card>
+            <CardTitle hint={kind === "carrousel" ? "Cochez 2 à 10 photos, dans l'ordre voulu." : "Cochez une photo."}>{kind === "carrousel" ? "Photos" : "Photo"}</CardTitle>
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8" data-pick-photos>
+              {lib.photos.slice(0, 80).map((p) => (
+                <li key={p.id}>
+                  <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.url} alt={p.title} className="aspect-square w-full rounded object-cover" loading="lazy" />
+                    <span className="mt-1 flex items-center gap-1 text-[11px]">
+                      <input type={kind === "carrousel" ? "checkbox" : "radio"} name="mediaIds" value={p.id} className="h-4 w-4" required={kind !== "carrousel"} />
+                      <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs"><Link href={`${base(network)}/photos`} className="text-accent hover:underline">Ajouter des photos</Link> · <Link href="/reseaux-sociaux/nouveau" className="text-accent hover:underline">Un visuel du Studio</Link></p>
+          </Card>
+          <Card>
+            <fieldset className="mb-3"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
+              <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
+                <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={n.code === network || settings.networks.includes(n.code)} className={box} />{n.label}</label>
+              ))}</div>
+            </fieldset>
+            <div className="mb-3"><Label htmlFor="scheduledAt" required>Date et heure</Label>
+              <Input id="scheduledAt" name="scheduledAt" type="datetime-local" required defaultValue={`${parisDay(slot)}T${parisTime(slot)}`} className="max-w-64" /></div>
+            {kind === "story"
+              ? <input type="hidden" name="caption" value="" />
+              : <div><Label htmlFor="caption" required>Légende</Label><textarea id="caption" name="caption" required maxLength={2200} defaultValue={settings.hashtags ? `\n\n${settings.hashtags}` : ""} className={area} /></div>}
+          </Card>
+        </ActionForm>
+      )}
+    </>
+  );
+}
+
+/* ──────────────── Mes photos ──────────────── */
+
+const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+
+export async function NetworkPhotos({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  return (
+    <>
+      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Mes photos" description="Une seule base pour Google, Instagram et Facebook. Jamais deux fois la même avant d'avoir tout publié." actions={filter} />
+      <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardTitle>{lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée{lib.unused > 1 ? "s" : ""}</CardTitle>
+          {manage ? <GooglePhotoUpload establishmentId={est.id} /> : <p className="text-sm text-muted">Lecture seule.</p>}
+        </Card>
+        <Card data-photo-auto>
+          <CardTitle>Publier seul</CardTitle>
+          <ActionForm action={savePhotoAutoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="space-y-3">
+            <fieldset disabled={!manage} className="flex flex-wrap items-center gap-2 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" name="autoPhotos" defaultChecked={st.autoPhotos} className={box} />Oui,</label>
+              <Select aria-label="Photos par semaine" name="photosPerWeek" defaultValue={String(st.photosPerWeek)} className="w-20">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+              <span>photo(s) par semaine, à</span>
+              <Input aria-label="Heure" type="time" name="photoTime" defaultValue={st.photoTime} className="w-32" />
+            </fieldset>
+          </ActionForm>
+          <p className="mt-2 text-xs text-muted">Sur {st.networks.map((n) => LABEL[n as SocialNetwork] ?? n).join(" et ")}. {st.requireApproval ? "À valider avant de partir." : "Publiées sans validation."}</p>
+        </Card>
+      </div>
+      {lib.photos.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
+          {lib.photos.map((p) => (
+            <li key={p.id} className="overflow-hidden rounded-[12px] border border-border bg-surface">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
+              <div className="space-y-1 p-2">
+                <p className="truncate text-xs font-medium">{p.title}</p>
+                {p.lastUse ? <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge> : <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs"><Link href="/reputation/photos" className="text-accent hover:underline">Renommer ou retirer une photo</Link></p>
+    </>
+  );
+}
+
+/* ──────────────── Statistiques ──────────────── */
+
+export async function NetworkStats({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const scope = await loadScope(s.ctx, sp, { allowAll: true });
+  const { figures, posts } = await socialStats(s.ctx, scope.establishmentIds, scope.period.from, scope.period.to, network);
+  const metrics = STAT_METRICS.filter((m) => network === "instagram" || (m.code !== "views" && m.code !== "saved"));
+  return (
+    <>
+      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Statistiques" description="Lues chez Meta toutes les 6 heures, pendant 30 jours après chaque publication."
+        actions={<ScopeFilter action={`${base(network)}/statistiques`} establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures>
+        {figures.filter((f) => metrics.some((m) => `social.${m.code}` === f.key)).map((f) => <FigureCard key={f.key} figure={f} />)}
+      </div>
+      {posts.length === 0 ? <EmptyState title="Aucune publication publiée sur la période" /> : (
+        <Card className="overflow-x-auto p-0">
+          <table className={tableClass}>
+            <thead><tr><th>Publication</th>{metrics.map((m) => <th key={m.code} className="text-right">{m.label}</th>)}</tr></thead>
+            <tbody>{posts.filter((p) => p.networks.includes(network)).map((p) => (
+              <tr key={p.id}>
+                <td><Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">{p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}</Link><span className="block text-xs text-muted">{p.day} {p.time} · {kindLabel(p.kind)}</span></td>
+                {metrics.map((m) => <td key={m.code} className="num text-right">{p.stats[network]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}
+
+/* ──────────────── Profil Instagram (lecture seule) ──────────────── */
+
+export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, "/instagram/profil");
+  let profile: Awaited<ReturnType<typeof getInstagramProfile>> = null, error: string | null = null;
+  try { profile = await getInstagramProfile(s.ctx, est.id); } catch (e) { if (e instanceof SocialError) error = e.message; else throw e; }
+  const meta = await getMetaStatus(s.ctx, est.id);
+  return (
+    <>
+      <PageHeader eyebrow="Marketing · Instagram" title="Profil" actions={filter} />
+      <NotLinked network="instagram" state={meta.state} />
+      {error && <div className="mb-4"><Alert tone="danger" title={error} /></div>}
+      {profile && (
+        <Card className="max-w-2xl" data-instagram-profile>
+          <div className="flex items-center gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {profile.picture && <img src={profile.picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
+            <div>
+              <p className="text-lg font-bold">@{profile.username}</p>
+              <p className="text-sm text-muted">{profile.followers ?? "—"} abonnés · {profile.posts ?? "—"} publications</p>
+            </div>
+          </div>
+          {profile.name && <p className="mt-3 font-semibold">{profile.name}</p>}
+          {profile.biography && <p className="mt-1 whitespace-pre-wrap text-sm">{profile.biography}</p>}
+          {profile.website && <p className="mt-1 text-sm text-accent">{profile.website}</p>}
+          <div className="mt-4 rounded-xl bg-surface-2 p-3 text-sm">
+            <p>Bio et photo : Meta ne permet pas de les changer depuis un logiciel.</p>
+            <a href={`https://www.instagram.com/${profile.username ?? ""}`} target="_blank" rel="noopener noreferrer" className={`${small} mt-2`}>Ouvrir Instagram</a>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+/* ──────────────── Ma page Facebook ──────────────── */
+
+const DAY_LABELS: Record<(typeof PAGE_DAYS)[number], string> = { mon: "Lundi", tue: "Mardi", wed: "Mercredi", thu: "Jeudi", fri: "Vendredi", sat: "Samedi", sun: "Dimanche" };
+
+export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, "/facebook/page");
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  let page: Awaited<ReturnType<typeof getFacebookPage>> = null, error: string | null = null;
+  try { page = await getFacebookPage(s.ctx, est.id); } catch (e) { if (e instanceof SocialError) error = e.message; else throw e; }
+  const meta = await getMetaStatus(s.ctx, est.id);
+  const dayValue = (d: string) => [1, 2].map((i) => page?.hours[`${d}_${i}_open`] ? `${page.hours[`${d}_${i}_open`]}-${page.hours[`${d}_${i}_close`] ?? ""}` : "").filter(Boolean).join(" ");
+  return (
+    <>
+      <PageHeader eyebrow="Marketing · Facebook" title="Ma page" description="Modifié ici, changé sur Facebook." actions={filter} />
+      <NotLinked network="facebook" state={meta.state} />
+      {error && <div className="mb-4"><Alert tone="danger" title={error} /></div>}
+      {page && (
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.4fr_1fr]">
+          <Card data-facebook-page>
+            <ActionForm action={saveFacebookPageAction} hidden={{ establishmentId: est.id }} submit="Mettre à jour Facebook" pending="Envoi à Facebook…" className="space-y-3">
+              <fieldset disabled={!manage} className="space-y-3">
+                <div><Label htmlFor="about">À propos</Label><textarea id="about" name="about" maxLength={255} defaultValue={page.about ?? ""} className={area} /></div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div><Label htmlFor="phone">Téléphone</Label><Input id="phone" name="phone" defaultValue={page.phone ?? ""} /></div>
+                  <div><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" defaultValue={page.email ?? ""} /></div>
+                </div>
+                <div><Label htmlFor="website">Site</Label><Input id="website" name="website" defaultValue={page.website ?? ""} placeholder="https://" /></div>
+                <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Horaires (ex. 12:00-14:30 19:00-22:30, vide = fermé)</legend>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{PAGE_DAYS.map((d) => (
+                    <label key={d} className="flex items-center gap-2 text-sm"><span className="w-20">{DAY_LABELS[d]}</span><Input name={`h_${d}`} defaultValue={dayValue(d)} aria-label={`Horaires ${DAY_LABELS[d]}`} /></label>
+                  ))}</div>
+                </fieldset>
+              </fieldset>
+            </ActionForm>
+          </Card>
+          <Card>
+            <CardTitle>Instagram</CardTitle>
+            <p className="text-sm text-muted">Bio et photo de profil : Meta ne permet pas de les changer depuis un logiciel.</p>
+            {page.link && <a href={page.link} target="_blank" rel="noopener noreferrer" className={`${small} mt-3`}>Voir ma page Facebook</a>}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ──────────────── Connexion et automatique ──────────────── */
+
+export async function NetworkConnection({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/connexion`);
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const connect = hasPermission(s.ctx, "connect.manage");
+  const [st, meta] = await Promise.all([getSocialSettings(s.ctx, est.id), getMetaStatus(s.ctx, est.id)]);
+  const msg = (k: string) => (typeof sp[k] === "string" ? sp[k] as string : null);
+  const linkHref = `/connect/oauth/meta?etablissement=${est.id}&retour=${encodeURIComponent(`${base(network)}/connexion`)}`;
+  const row = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm";
+  return (
+    <>
+      <PageHeader eyebrow={`Marketing · ${LABEL[network]}`} title="Connexion" actions={filter} />
+      {msg("meta_relie") && <div className="mb-4"><Alert tone="success" title={msg("meta_relie")!} /></div>}
+      {msg("meta_erreur") && <div className="mb-4"><Alert tone="danger" title={msg("meta_erreur")!} /></div>}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <Card data-meta-connection>
+          <CardTitle>Facebook et Instagram</CardTitle>
+          {meta.state === "connected" && (
+            <p className="mb-3 text-sm"><Badge tone="success">Relié</Badge> {meta.pageName}{meta.igUsername ? <> · @{meta.igUsername}</> : " · aucun Instagram pro relié à la page"}</p>
+          )}
+          {meta.state === "awaiting" && <p className="mb-3 text-sm" data-meta-state="awaiting"><Badge>Non relié</Badge> rien n'est publié tant que la page n'est pas reliée</p>}
+          {meta.state === "error" && <div className="mb-3"><Alert tone="danger" title={`Refusé par Meta : ${meta.lastError ?? "erreur"}`} /></div>}
+          {meta.state === "choose" && connect && (
+            <div className="mb-3 space-y-2" data-meta-choose>
+              <p className="text-sm font-semibold">Quelle page ?</p>
+              {meta.choices.map((c) => (
+                <ActionForm key={c.id} action={chooseMetaPageAction} hidden={{ establishmentId: est.id, pageId: c.id }} submit={c.igUsername ? `${c.name} · @${c.igUsername}` : c.name} buttonClass={small} className="space-y-0" />
+              ))}
+            </div>
+          )}
+          {connect ? (
+            meta.appReady
+              ? <a href={linkHref} className={primary} data-meta-link>{meta.state === "connected" ? "Relier de nouveau" : "Relier Facebook et Instagram"}</a>
+              : <p className="text-sm text-muted">{meta.appReason}</p>
+          ) : <p className="text-sm text-muted">Seul un propriétaire ou un administrateur peut relier la page.</p>}
+          {connect && (
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-muted">Coller un jeton de page (avancé)</summary>
+              <ActionForm action={connectMetaAction} hidden={{ establishmentId: est.id }} submit="Relier la page" pending="Vérification auprès de Meta…" reset className="mt-2 space-y-2">
+                <div><Label htmlFor="pageId" required>Identifiant de la page</Label><Input id="pageId" name="pageId" inputMode="numeric" required autoComplete="off" /></div>
+                <div><Label htmlFor="token" required>Jeton de la page</Label><Input id="token" name="token" type="password" required autoComplete="off" /></div>
+              </ActionForm>
+            </details>
+          )}
+          {connect && meta.state !== "awaiting" && <ActionForm action={disconnectMetaAction} hidden={{ establishmentId: est.id }} submit="Délier" confirm="Délier Facebook et Instagram ? L'accès est effacé." buttonClass={`${small} mt-3 text-danger`} className="space-y-0" />}
+        </Card>
+        <Card>
+          <CardTitle>Automatique</CardTitle>
+          <ActionForm action={saveSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="space-y-2">
+            <fieldset disabled={!manage} className="space-y-2">
+              <label className={row}><input type="checkbox" name="autoMenu" defaultChecked={st.autoMenu} className={box} /><span className="flex-1">Menu du jour, à</span>
+                <Input aria-label="Heure du menu du jour" type="time" name="menuTime" defaultValue={st.menuTime} className="w-32" /></label>
+              <label className={row}><input type="checkbox" name="autoEvents" defaultChecked={st.autoEvents} className={box} /><span className="flex-1">Événements et fermetures, à</span>
+                <Input aria-label="Heure des événements" type="time" name="eventTime" defaultValue={st.eventTime} className="w-32" />
+                <Input aria-label="Jours avant la fermeture" type="number" min={0} max={14} name="closureDaysBefore" defaultValue={st.closureDaysBefore} className="w-20" /><span>j avant</span></label>
+              <label className={row}><input type="checkbox" name="autoReviews" defaultChecked={st.autoReviews} className={box} /><span className="flex-1">Beaux avis</span>
+                <Select aria-label="Note minimale" name="reviewMinRating" defaultValue={String(st.reviewMinRating)} className="w-24"><option value="5">5 ★</option><option value="4">4 ★</option></Select>
+                <Input aria-label="Heure des avis" type="time" name="reviewTime" defaultValue={st.reviewTime} className="w-32" /></label>
+              <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
+                <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={st.networks.includes(n.code)} className={box} />{n.label}</label>
+              ))}</div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="requireApproval" defaultChecked={st.requireApproval} className={box} />Valider avant de publier</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoBestTimes" defaultChecked={st.autoBestTimes} className={box} />Meilleur horaire du jour</label>
+              <div className="flex flex-wrap items-center gap-2 text-sm"><span>Au plus</span>
+                <Input aria-label="Publications par jour au plus" type="number" min={1} max={5} name="maxPostsPerDay" defaultValue={st.maxPostsPerDay} className="w-20" /><span>par jour, même sujet tous les</span>
+                <Input aria-label="Jours entre deux publications du même sujet" type="number" min={0} max={90} name="repeatDays" defaultValue={st.repeatDays} className="w-20" /><span>j</span></div>
+              <div><Label htmlFor="hashtags">Hashtags</Label><Input id="hashtags" name="hashtags" defaultValue={st.hashtags ?? ""} placeholder="#bistrot #paris11" /></div>
+            </fieldset>
+          </ActionForm>
+          <p className="mt-2 text-xs text-muted">Photos seules : <Link href={`${base(network)}/photos`} className="text-accent hover:underline">Mes photos</Link>.</p>
+        </Card>
+      </div>
+    </>
+  );
+}

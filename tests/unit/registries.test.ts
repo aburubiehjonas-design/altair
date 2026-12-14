@@ -103,6 +103,6 @@ describe("Menu", () => {
     // + « Configuration guidée », retirée du site le 05/12/2026.
     expect(shown.length).toBe(MODULES.length - 4);
     // Les autres modules de Croissance restent dans le menu.
-    for (const slug of ["studio", "reseaux-sociaux", "reputation", "referencement"]) expect(shown).toContain(slug);
+    for (const slug of ["studio", "reseaux-sociaux", "instagram", "facebook", "reputation", "referencement"]) expect(shown).toContain(slug);
   });
 });

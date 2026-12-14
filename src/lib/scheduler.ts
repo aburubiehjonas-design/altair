@@ -178,7 +178,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
     { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
-    { name: "réseaux sociaux", module: "reseaux-sociaux", run: async () => {
+    { name: "réseaux sociaux", module: "instagram", run: async () => {
       const sg = await generateAutoPosts(now);
       const si = await renderPendingImages();
       if (si) info(`réseaux sociaux : ${si} image(s) dessinée(s)`);
