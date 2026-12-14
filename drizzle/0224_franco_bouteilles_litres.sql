@@ -1,0 +1,3 @@
+ALTER TABLE "suppliers" ADD COLUMN "min_order_quantity" numeric(19, 4);--> statement-breakpoint
+ALTER TABLE "suppliers" ADD COLUMN "min_order_unit" text;--> statement-breakpoint
+ALTER TABLE "suppliers" ADD CONSTRAINT "suppliers_min_order_qty_ck" CHECK (("suppliers"."min_order_quantity" IS NULL AND "suppliers"."min_order_unit" IS NULL) OR ("suppliers"."min_order_quantity" > 0 AND "suppliers"."min_order_unit" IN ('bouteille', 'L')));

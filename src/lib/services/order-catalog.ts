@@ -6,6 +6,7 @@
  * fournisseur si la personne le demande, puis attend sa réception.
  * Chaque fonction : permission, filtrage organization_id, établissement contrôlé, audit des écritures (par les services de commande).
  */
+import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "./purchases";
 import { itemDisplayPhotos } from "./product-photo-library";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -41,6 +42,8 @@ export interface CatalogOffer {
 }
 export interface CatalogItem {
   itemId: string; name: string; family: string | null; category: string; unit: string;
+  /** Contenance d'une unité (75 cl la bouteille…) : compte le franco en litres ou en bouteilles (v0.429). */
+  netQuantity: string | null; netUnit: string | null;
   /** Illustration choisie automatiquement d'après le nom (jamais à ajouter à la main). */
   image: string;
   packLabel: string | null; packSize: string | null;
@@ -58,6 +61,8 @@ export interface CatalogItem {
 export interface CatalogSupplier {
   id: string; name: string; email: string | null;
   minOrderHt: string | null; cutoff: string | null; cutoffPassed: boolean;
+  /** Franco en euros, bouteilles ou litres (v0.429) ; null sans franco. */
+  franco: Franco | null;
   /** Livraison obtenue en commandant maintenant (heure limite comprise). */
   delivery: string | null;
   deliveryDays: number[];
@@ -131,7 +136,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
 
   const suppliers: CatalogSupplier[] = sups.map((s) => {
     const d = deliveryIfOrderedNow(today, time, s);
-    return { id: s.id, name: s.name, email: orderMailboxes(s).join(", ") || null, minOrderHt: s.minOrderHt, cutoff: s.orderCutoff, cutoffPassed: d.cutoffPassed, delivery: d.delivery,
+    return { id: s.id, name: s.name, email: orderMailboxes(s).join(", ") || null, minOrderHt: s.minOrderHt, franco: francoOf(s), cutoff: s.orderCutoff, cutoffPassed: d.cutoffPassed, delivery: d.delivery,
       deliveryDays: normalizeDays(s.deliveryDays), leadTimeDays: s.leadTimeDays, fee: feeRule(s) };
   });
   const supById = new Map(suppliers.map((s) => [s.id, s]));
@@ -160,7 +165,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     const rank = rankOffers(offers.map((o) => ({ supplierId: o.supplierId, normalized: o.normalized ? new D(o.normalized) : new D(o.unitPriceHt), delivery: supById.get(o.supplierId)?.delivery ?? null })));
     offers.sort((a, b) => new D(a.normalized ?? a.unitPriceHt).comparedTo(new D(b.normalized ?? b.unitPriceHt)));
     items.push({
-      itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit,
+      itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit, netQuantity: r.item.netQuantity, netUnit: r.item.netUnit,
       image: productImage(r.item.name, r.item.family, r.item.category, ownPhotos.get(r.item.id)), packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
       suggested: suggested.get(r.item.id) ?? null, dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
       defaultSupplierId: def, offers, cheapest: rank.cheapest, earliest: rank.earliest,
@@ -235,7 +240,7 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
       const o = await createOrder(ctx, { establishmentId: data.establishmentId, supplierId: sid, expectedDate, costCenter: data.costCenter ?? null }, t);
       await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
       // Franco : tout ou rien, aucune commande n'est créée si l'une de celles à envoyer est sous le minimum.
-      if (data.send) { const [d] = await tx.select({ ht: schema.purchaseOrders.linesHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, o.id)); await assertFranco(t, sid, d!.ht); }
+      if (data.send) { const [d] = await tx.select({ ht: schema.purchaseOrders.linesHt }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, o.id)); await assertFranco(t, sid, d!.ht, o.id); }
       out.push({ id: o.id, supplierId: sid, expectedDate });
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.cart", entityType: "establishment", entityId: data.establishmentId,

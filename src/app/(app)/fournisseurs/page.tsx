@@ -1,3 +1,4 @@
+import { francoLabel, francoOf } from "@/lib/purchasing/franco";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Phone, Plus, Search, Upload } from "lucide-react";
@@ -5,7 +6,6 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSupplierFamilies, listSuppliers } from "@/lib/services/purchases";
 import { NO_FAMILY, groupByFamily } from "@/lib/purchasing/supplier-families";
-import { D, Money, formatEUR } from "@/lib/finance";
 import { WEEKDAYS, normalizeDays } from "@/lib/purchasing/order-day";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { SupplierForm } from "./supplier-form";
@@ -124,7 +124,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
               const r = refs.get(x.id);
               // Aucun jour coché = livre tous les jours (même règle que Commander et le planning).
               const days = normalizeDays(x.deliveryDays).length ? normalizeDays(x.deliveryDays) : [1, 2, 3, 4, 5, 6, 7];
-              const franco = x.minOrderHt && new D(x.minOrderHt).gt(0) ? `Franco ${formatEUR(Money.of(x.minOrderHt))}` : "Sans franco";
+              const fr = francoOf(x), franco = fr ? francoLabel(fr).replace(/ HT$/, "") : "Sans franco";
               return {
                 id: x.id, name: x.name, card: (
                 <>
@@ -160,7 +160,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           }))} />
         ) : (
           <div className="space-y-6" data-supplier-planning>
-            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Changez le délai, l'heure limite, le franco ou cochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
+            <p className="text-xs text-muted">Quand commander, avant quelle heure, et quand c&apos;est livré (heure de Paris). « J+1 » : commande la veille de la livraison. Le franco est le minimum de commande. Regroupé par pôle puis par famille (fiche du fournisseur).{canManage ? " Changez le délai, l'heure limite, le franco, écrivez un cas particulier ou cochez les jours de livraison : c'est enregistré tout de suite et repris dans Commander et la fiche fournisseur. « Cde » : jour où commander." : ""}</p>
             {planningSections(suppliers.filter((x) => !x.archivedAt)).map((sec) => (
               <section key={sec.key} data-planning-section={sec.key}>
                 <div className="mb-2 flex items-end justify-between gap-3">
@@ -184,7 +184,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                             <tr key={x.id} className="border-t border-border" data-planning-row={x.name}>
                               <td className="px-4 py-2.5"><Link href={`/fournisseurs/${x.id}`} className="flex items-center gap-2 font-medium text-accent hover:underline"><SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="sm" />{x.name}</Link></td>
                               <PlanningRowCells supplierId={x.id} supplierName={x.name} initialDays={days} initialLeadTimeDays={x.leadTimeDays} initialCutoff={x.orderCutoff}
-                                initialMinOrderHt={x.minOrderHt && new D(x.minOrderHt).gt(0) ? x.minOrderHt : null} orderNote={x.orderNote} todayW={todayW} canEdit={canManage} />
+                                initialFranco={francoOf(x)} orderNote={x.orderNote} todayW={todayW} canEdit={canManage} />
                             </tr>
                           );
                         })}

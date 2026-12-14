@@ -184,14 +184,17 @@ export async function setSuppliersFamilyAction(ids: string[], family: string): P
   }
 }
 
-export type PlanningTermsState = { ok: true; minOrderHt: string | null; leadTimeDays: number | null; orderCutoff: string | null } | { ok: false; error: string };
+export type PlanningTermsState = { ok: true; minOrderHt: string | null; minOrderQuantity: string | null; minOrderUnit: string | null; leadTimeDays: number | null; orderCutoff: string | null; orderNote: string | null } | { ok: false; error: string };
 
 /** Planning (v0.369) : franco, délai J+n ou heure limite modifiés dans le tableau, enregistrés tout de suite. */
-export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff", value: string): Promise<PlanningTermsState> {
+export async function savePlanningTermsAction(supplierId: string, field: "minOrderHt" | "leadTimeDays" | "orderCutoff" | "orderNote", value: string, minOrderUnit?: string): Promise<PlanningTermsState> {
   const s = await requirePage("purchases.manage");
-  if (!["minOrderHt", "leadTimeDays", "orderCutoff"].includes(field)) return { ok: false, error: "Champ inconnu." };
+  if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field)) return { ok: false, error: "Champ inconnu." };
   try {
-    const row = await setSupplierPlanningTerms(s.ctx, String(supplierId), { [field]: String(value ?? "").trim() || null });
+    const input: Record<string, string | null> = { [field]: String(value ?? "").trim() || null };
+    // Franco (v0.429) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.
+    if (field === "minOrderHt" && minOrderUnit) input.minOrderUnit = String(minOrderUnit);
+    const row = await setSupplierPlanningTerms(s.ctx, String(supplierId), input as never);
     revalidatePath("/fournisseurs");
     revalidatePath(`/fournisseurs/${supplierId}`);
     revalidatePath("/achats", "layout");
