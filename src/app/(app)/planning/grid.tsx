@@ -185,7 +185,7 @@ export type CellInfo = { employeeId: string | null; employeeName: string | null;
  * Case (un salarié ou « non assignés » d'une équipe, un jour) : reçoit shifts, horaires types et absences glissés ;
  * un clic sur le fond ou sur « + » ouvre l'ajout rapide.
  */
-export function GridCell({ cell, disabled, className, children }: { cell: CellInfo; disabled?: boolean; className?: string; children: ReactNode }) {
+export function GridCell({ cell, disabled, className, children, compact = false }: { cell: CellInfo; disabled?: boolean; className?: string; children: ReactNode; compact?: boolean }) {
   const g = useGrid();
   // Survol pendant un glisser : « drop » = simple dépôt (horaire type, absence favorite) ;
   // « move » / « copy » = case coupée en deux (gauche Déplacer, droite Dupliquer) pour un shift ou une absence.
@@ -235,7 +235,7 @@ export function GridCell({ cell, disabled, className, children }: { cell: CellIn
         }
       }}>
       {(over === "move" || over === "copy") && <DropHalves active={over} />}
-      <div data-cell-bg className="flex min-h-[64px] flex-col gap-1">
+      <div data-cell-bg className={cn("flex flex-col gap-1", compact ? "min-h-[22px]" : "min-h-[52px]")}>
         {children}
         {canEdit && (
           <button type="button" onClick={() => g.openCreate(cell)}

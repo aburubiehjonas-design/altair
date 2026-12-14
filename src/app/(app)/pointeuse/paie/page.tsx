@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -32,7 +33,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
   const pending = p?.rows.reduce((t, r) => t + r.pendingClock, 0) ?? 0;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Pointeuse" title="Préparation de la paie"
+      <PageHeader eyebrow="RH & Planning" title="Préparation de la paie"
         description="Les éléments variables du mois à transmettre au cabinet de paie : heures travaillées, heures complémentaires et supplémentaires par tranche HCR, repas pris sur place, absences. Une aide à la saisie : le bulletin reste établi par le cabinet."
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
@@ -41,7 +42,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                 <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
             )}
             <div><label htmlFor="p-m" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
-            <button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
       {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (

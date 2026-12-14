@@ -37,7 +37,7 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Formations"
+      <PageHeader eyebrow="RH & Planning" title="Formations"
         description="Qui a suivi quelle formation, quand la renouveler, et les attestations rangées dans le dossier de chaque salarié. Le registre de conformité reprend cette liste." />
       <DevelopmentNav canManage={canManage} />
       {(summary.expired > 0 || summary.soon > 0) && (

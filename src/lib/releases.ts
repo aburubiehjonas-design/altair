@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.434.0",
+    date: "2026-12-14",
+    title: "RH & Planning : plus court, plus clair",
+    highlights: [
+      { text: "Sur téléphone, la barre du bas du module montre Planning, Pointeuse, Équipe et RH.", href: "/planning" },
+      { text: "Le planning montre plus de salariés par écran, et la semaine entière sur tablette." },
+      { text: "Plus aucun code PIN : la page s'appelle « Réglages de la borne », et la borne s'ouvre en plein écran.", href: "/pointeuse/reglages" },
+      { text: "RH : 5 onglets au lieu de 13 ; les choix de restaurant, de mois ou de jour s'appliquent tout seuls.", href: "/rh" },
+      { text: "Fiche salarié plus courte sur téléphone, équipe choisie dans une liste, émargement avec photos au lieu de sabliers." },
+    ],
+  },
+  {
     version: "0.433.0",
     date: "2026-12-14",
     title: "Achats plus simple : menu court, « À faire maintenant », réception en un geste",

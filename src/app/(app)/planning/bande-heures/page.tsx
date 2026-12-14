@@ -30,7 +30,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Bande d'heures" /><EmptyState title="Aucun établissement" /></>;
+  if (!est) return <><PageHeader eyebrow="RH & Planning" title="Bande d'heures" /><EmptyState title="Aucun établissement" /></>;
   const canManage = hasPermission(s.ctx, "team.manage");
   const today = todayParis();
   const [on, list] = await Promise.all([hourBankEnabled(s.ctx, est.id), hourBankBalances(s.ctx, est.id, today, { includePlanned: true })]);
@@ -41,7 +41,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
   const back = <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">← Retour au planning</Link>;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Bande d'heures" description={`Lissage annuel · compteurs remis à 0 au 1er janvier ${Number(today.slice(0, 4)) + 1}`} actions={back} />
+      <PageHeader eyebrow="RH & Planning" title="Bande d'heures" description={`Lissage annuel · compteurs remis à 0 au 1er janvier ${Number(today.slice(0, 4)) + 1}`} actions={back} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_1fr]">
         <div className="space-y-4">
           <form action={toggleHourBankAction} className="flex items-center gap-3 rounded-[14px] border border-border bg-surface p-3 shadow-xs" data-hour-bank-toggle>

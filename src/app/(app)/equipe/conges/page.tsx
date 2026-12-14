@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -38,7 +39,7 @@ export default async function LeaveCountersPage({ searchParams }: { searchParams
   const unitLabel = (u: string) => LEAVE_UNITS.find((x) => x.code === u)?.label.toLowerCase() ?? u;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Compteurs de congés payés"
+      <PageHeader eyebrow="RH & Planning" title="Compteurs de congés payés"
         description={<>Compteurs au {fr(today)}. Période d&apos;acquisition du 1er juin N au 31 mai N+1{first ? <> (actuelle : du {fr(first.periodStart)} au {fr(first.periodEnd)}, mois crédités jusqu&apos;au {first.countedThrough ? fr(first.countedThrough) : "—"})</> : null}. Tout est calculé seul à partir des contrats, du planning et des demandes acceptées.</>}
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/equipe/demandes" className={buttonClass("secondary", "sm") + " h-9"}>Demandes d&apos;absence</Link>
@@ -54,7 +55,7 @@ export default async function LeaveCountersPage({ searchParams }: { searchParams
           <select id="l-c" name="c" defaultValue={filter} className="h-10 rounded-[10px] border border-border px-3 text-sm text-fg">{FILTERS.map((f) => <option key={f.code} value={f.code}>{f.label}</option>)}</select></div>
         <div className="min-w-48 flex-1"><label htmlFor="l-q" className="mb-1.5 block text-[13px] font-medium text-fg/90">Rechercher</label>
           <Input id="l-q" name="q" defaultValue={q} placeholder="Nom, équipe…" className="w-full" /></div>
-        <button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+        <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
       </form>
       {negatives > 0 && <div className="mb-4"><Alert tone="warning" title={`${negatives} salarié(s) avec un solde négatif`}>Plus de jours pris que de jours acquis : à régulariser avec le cabinet de paie (en rouge ci-dessous).</Alert></div>}
       {!rows.length ? <EmptyState title="Aucun salarié">Aucun salarié ne correspond à ces filtres. Les compteurs apparaissent dès qu&apos;un contrat est enregistré sur la fiche.</EmptyState> : (

@@ -19,14 +19,14 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Horaires types" /><EmptyState title="Aucun établissement" /></>;
+  if (!est) return <><PageHeader eyebrow="RH & Planning" title="Horaires types" /><EmptyState title="Aucun établissement" /></>;
   const canManage = hasPermission(s.ctx, "team.manage");
   const [templates, teams, suggestions, favorites] = await Promise.all([listShiftTemplates(s.ctx, est.id), teamNames(s.ctx), canManage ? suggestShiftTemplates(s.ctx, est.id, todayParis()) : Promise.resolve([]), planningFavoriteAbsences(s.ctx, est.id)]);
   const c = { establishmentId: est.id, vue: "semaine" };
   const editId = typeof sp.modifier === "string" ? sp.modifier : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Horaires types"
+      <PageHeader eyebrow="RH & Planning" title="Horaires types"
         description={`Vos horaires habituels pour ${est.name}. Sur le planning, glissez-les sur une case ou choisissez-les en un clic à l'ajout d'un shift.`}
         actions={<Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">← Retour au planning</Link>} />
       <div className="grid items-start gap-6 xl:grid-cols-2">

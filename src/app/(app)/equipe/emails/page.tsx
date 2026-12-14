@@ -33,7 +33,7 @@ export default async function MailSettingsPage() {
   const resendable = m.status === "connected" ? mails.filter((x) => canResend(x, now)).length : 0;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="E-mails et signature"
+      <PageHeader eyebrow="RH & Planning" title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
         actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <div className="grid gap-6 xl:grid-cols-2">

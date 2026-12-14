@@ -15,14 +15,14 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
   const s = await requirePage("team.manage");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur" description="Créez d'abord un établissement dans Administration." />;
+  if (!est) return <PageHeader eyebrow="RH & Planning" title="Mentions employeur" description="Créez d'abord un établissement dans Administration." />;
   // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}#mentions-employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Mentions employeur"
+      <PageHeader eyebrow="RH & Planning" title="Mentions employeur"
         description="Ces informations sont reprises automatiquement dans les contrats, avenants, attestations et certificats de travail. Faites relire une fois les modèles par votre expert-comptable."
         actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       {scope.establishments.length > 1 && (

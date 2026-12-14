@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Hourglass, UtensilsCrossed, X } from "lucide-react";
+import { UtensilsCrossed, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
 import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
@@ -95,7 +95,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                   ) : <p className="font-medium text-danger">Aucun</p>}
                   <p className="text-xs text-muted">Pause : {r.clocked.breakMinutes !== null && r.clocked.breakMinutes > 0 ? `${r.clocked.breakMinutes} min` : r.clocked.in ? "non pointée" : "0 min"}</p>
                 </td>
-                <td className="px-3 py-3"><div className="flex gap-1.5"><Thumb p={r.clocked.in} label="arrivée" /><Thumb p={r.clocked.out} label="départ" /></div></td>
+                <td className="px-3 py-3">{!r.clocked.in && !r.clocked.out ? <span className="text-xs text-muted" data-no-punch>Pas encore pointé</span> : <div className="flex gap-1.5"><Thumb p={r.clocked.in} label="arrivée" /><Thumb p={r.clocked.out} label="départ" /></div>}</td>
                 <td className="px-3 py-3">
                   {r.status === "valide" && r.real ? <><p>{hm(r.real.start)} - {hm(r.real.end)}</p><p className="text-xs text-muted">Pause : {r.real.breakMinutes} min{r.meals ? " · repas" : ""}</p></>
                     : r.status === "absent_valide" ? <p className="text-muted">Absent</p>
@@ -173,7 +173,10 @@ function PunchTime({ p }: { p: EmargementPunch }) {
 }
 
 function Thumb({ p, label }: { p: EmargementPunch | null; label: string }) {
-  if (!p) return <span className="grid h-11 w-11 place-items-center rounded-lg bg-surface-2 text-muted" title={`Pas de pointage de ${label}`}><Hourglass className="h-4 w-4" aria-hidden /></span>;
-  if (!p.photo) return <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-[10px] text-muted" title={`Pas de photo à l'${label}`}>{p.signature ? "signé" : "—"}</span>;
+  // Audit RH R-12 : une vignette parlante (photo, sinon signature, sinon un mot), plus de sablier.
+  if (!p) return <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-center text-[10px] leading-tight text-muted" title={`Pas de pointage de ${label}`}>{label === "départ" ? "Pas de départ" : "Pas d'arrivée"}</span>;
+  if (!p.photo) return p.signature
+    ? <img src={`/pointeuse/signature/${p.id}`} alt={`Signature de l'${label} à ${p.time}`} loading="lazy" className="h-11 w-11 rounded-lg border border-border bg-white object-contain p-0.5" />
+    : <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-[10px] text-muted" title={`Pas de photo à l'${label}`}>Sans photo</span>;
   return <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/photo/${p.id}`} alt={`Photo de l'${label} à ${p.time}`} loading="lazy" className="h-11 w-11 rounded-lg object-cover" /></a>;
 }

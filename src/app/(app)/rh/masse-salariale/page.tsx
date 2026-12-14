@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -89,7 +90,7 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
           <input type="hidden" name="e" value={est.id} />
           <div><label htmlFor="rms-du" className="mb-1 block text-[11px] text-muted">Du</label><Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-[13px]" /></div>
           <div><label htmlFor="rms-au" className="mb-1 block text-[11px] text-muted">Au</label><Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-[13px]" /></div>
-          <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
+          <SubmitOnChange /><button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
         </form>
       </div>
 

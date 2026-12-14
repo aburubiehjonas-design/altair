@@ -626,7 +626,7 @@ await step("équipe : fiche salarié, contrat CDI, NIR chiffré, avenant, regist
   const p = owner.page;
   first = `E2E${Date.now().toString().slice(-6)}`;
   await p.goto(BASE + "/equipe/nouveau");
-  await p.fill("#e-team", "Cuisine");
+  await p.selectOption("#e-team", "Cuisine");
   await p.fill("#e-firstName", first);
   await p.fill("#e-birthName", "Testeur");
   await p.fill("#e-ss", "2 90 02 2A 004 011 19");
@@ -869,7 +869,7 @@ await step("équipe : masquer du planning, supprimer une fiche créée par erreu
   await p.getByText("Salarié de nouveau affiché au planning.").waitFor();
   // Supprimer : seulement une fiche sans contrat, pointage ni document.
   await p.goto(BASE + "/equipe/nouveau");
-  await p.fill("#e-team", "Salle");
+  await p.selectOption("#e-team", "Salle");
   await p.fill("#e-firstName", "Doublon");
   await p.fill("#e-birthName", "Erreur");
   await p.getByLabel("Saisir le contrat maintenant").uncheck();
@@ -1067,7 +1067,7 @@ await step("espace salarié : invitation, planning publié, bulletin, demande d'
   await m.goto(BASE + "/messages");
   await m.getByRole("heading", { name: "Page introuvable" }).waitFor();
   // Pointage par QR code : la direction l'active, la borne affiche le code, le salarié le scanne avec son téléphone.
-  await p.goto(BASE + "/pointeuse/codes");
+  await p.goto(BASE + "/pointeuse/reglages");
   const qrCard = p.locator("[data-clock-qr]");
   await qrCard.getByRole("checkbox", { name: /Proposer le pointage par QR code/ }).check();
   await qrCard.getByRole("button", { name: "Enregistrer" }).click();
@@ -1923,8 +1923,10 @@ await step("compte Cuisine sur téléphone : HACCP seulement, tâche faite, pann
   await shot(p, "51b-emargement");
   await p.goto(BASE + "/pointeuse/semaine");
   await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
+  // « Codes PIN » retirés (v0.431, audit R-03) : l'ancienne adresse mène aux réglages de la borne.
   await p.goto(BASE + "/pointeuse/codes");
-  await p.getByText(/\d salarié\(s\) sur \d/).waitFor();
+  await p.waitForURL(/\/pointeuse\/reglages/);
+  await p.locator("[data-photo-mode]").waitFor();
   // Préparation de la paie du mois et export pour le cabinet.
   // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
   const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);

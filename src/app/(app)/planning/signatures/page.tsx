@@ -33,7 +33,7 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Envoyer à signer" /><EmptyState title="Aucun établissement" /></>;
+  if (!est) return <><PageHeader eyebrow="RH & Planning" title="Envoyer à signer" /><EmptyState title="Aucun établissement" /></>;
   const today = todayParis();
   const period = sp.periode === "mois" ? "mois" : "semaine";
   // Par défaut : la semaine terminée (lundi dernier), ou le mois précédent.
