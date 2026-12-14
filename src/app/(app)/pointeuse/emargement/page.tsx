@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -29,7 +30,7 @@ export default async function EmargementPage({ searchParams }: { searchParams: P
   const label = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${day}T12:00:00Z`));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Pointeuse" title="Émargement"
+      <PageHeader eyebrow="RH & Planning" title="Émargement"
         description="Pour chaque shift : l'horaire prévu, l'heure réellement pointée sur la borne, la photo et la signature de contrôle. Vérifiez les heures réelles, cochez et validez : la préparation de la paie prend les heures validées." />
       {!est || !b ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-4">
@@ -45,7 +46,7 @@ export default async function EmargementPage({ searchParams }: { searchParams: P
             <Link href={href(shiftDay(day, 1))} className={navBtn} aria-label="Jour suivant"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
             <Link href={href(shiftDay(day, 7))} className={navBtn} aria-label="Semaine suivante"><ChevronsRight className="h-4 w-4" aria-hidden /></Link>
             <input type="search" name="q" defaultValue={q} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" className="h-10 min-w-[220px] flex-1 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none" />
-            <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
             {day !== today && <Link href={href(today)} className="text-sm font-medium text-accent hover:underline">Aujourd&apos;hui</Link>}
           </form>
           <p className="text-sm text-muted"><span className="font-semibold capitalize text-fg">{label}</span> · {b.rows.length} ligne(s) · {b.toProcess} à traiter</p>

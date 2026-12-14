@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -22,7 +23,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  if (!est) return <><PageHeader eyebrow="ALTAIR Équipe" title="Planning proposé" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
+  if (!est) return <><PageHeader eyebrow="RH & Planning" title="Planning proposé" /><EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState></>;
   const today = todayParis();
   // Par défaut : la semaine prochaine (celle qu'on prépare).
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : addDays(today, 7));
@@ -33,7 +34,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Planning proposé"
+      <PageHeader eyebrow="RH & Planning" title="Planning proposé"
         description={`Proposition de shifts pour ${est.name}, calculée d'après le chiffre d'affaires prévu (jours fériés, vacances scolaires et événements compris), vos horaires habituels et les contrats. Rien n'est publié : vous relisez, ajoutez au planning en brouillon, puis publiez.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -41,7 +42,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
               <form method="get" action="/planning/proposition" className="flex items-center gap-2">
                 <input type="hidden" name="semaine" value={monday} />
                 <Select name="e" defaultValue={est.id} aria-label="Établissement" className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
-                <button type="submit" className="h-9 rounded-[10px] px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+                <SubmitOnChange /><button type="submit" className="h-9 rounded-[10px] px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
               </form>
             )}
             <Link href={`${base}&semaine=${addDays(monday, -7)}`} className={buttonClass("ghost", "sm") + " h-9"}>← Semaine précédente</Link>

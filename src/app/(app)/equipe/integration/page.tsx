@@ -26,7 +26,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Intégration des nouveaux"
+      <PageHeader eyebrow="RH & Planning" title="Intégration des nouveaux"
         description="Un parcours par nouvel arrivant, daté à partir de son arrivée. Les étapes marquées d'un éclair se cochent toutes seules dès que la donnée existe dans ALTAIR (DPAE, contrat signé, espace salarié, code de pointage, visite médicale, formation hygiène)." />
       <DevelopmentNav canManage={canManage} />
 

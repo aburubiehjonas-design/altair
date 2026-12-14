@@ -25,7 +25,7 @@ export default async function ClockWeekPage({ searchParams }: { searchParams: Pr
   const totalWorked = w && w.rows.every((r) => r.worked !== null) ? w.rows.reduce((t, r) => t + (r.worked ?? 0), 0) : null;
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Heures pointées de la semaine" description="Heures pointées et validées, comparées au planning. « Donnée manquante » : un départ n'est pas pointé ce jour-là."
+      <PageHeader eyebrow="RH & Planning" title="Heures pointées de la semaine" description="Heures pointées et validées, comparées au planning. « Donnée manquante » : un départ n'est pas pointé ce jour-là."
         actions={<EstablishmentPicker action="/pointeuse/semaine" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est || !w ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-4">

@@ -69,8 +69,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
           <div><label htmlFor="t-e" className="sr-only">Établissement</label>
             <Select id="t-e" name="e" defaultValue={scope.selection} className={filterClass}>
-              {scope.establishments.length > 1 && <option value="all">Tous les établissements ({all.length})</option>}
-              {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name} ({count(e.id)})</option>)}
+              {scope.establishments.length > 1 && <option value="all">Tous les établissements ({all.length} salarié{all.length > 1 ? "s" : ""})</option>}
+              {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name} ({count(e.id)} salarié{count(e.id) > 1 ? "s" : ""})</option>)}
             </Select></div>
           <div><label htmlFor="t-r" className="sr-only">Rôle</label>
             <Select id="t-r" name="role" defaultValue={role} className={filterClass}>

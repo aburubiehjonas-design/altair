@@ -24,7 +24,7 @@ export default async function AbsenceRequests() {
   const balances = await leaveBalancesFor(s.ctx, pending.map((p) => p.r.employeeId));
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
+      <PageHeader eyebrow="RH & Planning" title="Demandes d'absence" description="Envoyées par les salariés depuis leur espace. Accepter une absence la pose au planning."
         actions={<div className="flex flex-wrap items-center gap-2"><Link href="/equipe/conges" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Compteurs de congés</Link><Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link></div>} />
       {!pending.length ? <EmptyState title="Aucune demande en attente">Les nouvelles demandes apparaîtront ici et dans le menu Équipe.</EmptyState> : (
         <div className="grid gap-4 lg:grid-cols-2">

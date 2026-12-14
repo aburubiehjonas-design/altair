@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 
 export type RhTab = "surveiller" | "fin" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean; clock?: boolean }[] = [
-  { key: "surveiller", href: "/rh", label: "À surveiller" },
+  { key: "surveiller", href: "/rh", label: "À faire" },
   { key: "fin", href: "/rh/fin-de-mois", label: "Fin de mois", clock: true },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "controle", href: "/rh/controle", label: "Contrôle URSSAF" },
@@ -18,9 +18,18 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payr
   { key: "bulletins", href: "/rh/bulletins", label: "Bulletins de paie", sensitive: true },
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
-  { key: "objectifs", href: "/rh/objectifs", label: "Objectifs du planning" },
+  { key: "objectifs", href: "/rh/objectifs", label: "Objectifs" },
   // v0.389 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
   { key: "entretiens", href: "/rh/entretiens", label: "Entretiens", manage: true },
+];
+
+/** Les 5 groupes d'onglets (v0.431, audit R-04). */
+const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
+  { key: "faire", label: "À faire", keys: ["surveiller"] },
+  { key: "mois", label: "Fin de mois", keys: ["fin", "presence", "bulletins", "acomptes"] },
+  { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
+  { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "entretiens"] },
+  { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
 ];
 
 /**
@@ -34,6 +43,10 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
   const sensitive = hasPermission(ctx, "team.sensitive"), manage = hasPermission(ctx, "team.manage");
   const pending = sensitive ? await pendingAdvanceCount(ctx, est.id) : 0;
   const q = `?e=${est.id}`;
+  const visible = TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx)) && (!t.manage || manage) && (!t.clock || canReadPayroll(ctx)));
+  const groups = GROUPS.map((g) => ({ ...g, tabs: g.keys.map((k) => visible.find((t) => t.key === k)).filter((t): t is (typeof TABS)[number] => !!t) }))
+    .map((g) => g.key === "masse" && !g.tabs.some((t) => t.key === "masse") ? { ...g, label: "Objectifs" } : g).filter((g) => g.tabs.length);
+  const activeGroup = groups.find((g) => g.tabs.some((t) => t.key === active)) ?? groups[0]!;
   const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-[11px] font-bold text-white" data-badge>{n}</span> : null);
   return (
     <>
@@ -43,14 +56,25 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
             <Link key={x.id} href={`${TABS.find((t) => t.key === active)!.href}?e=${x.id}`} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", x.id === est.id ? "border-accent bg-accent text-white" : "border-border text-muted hover:text-fg")}>{x.name}</Link>
           ))}</div>
         ) : undefined} />
-      <nav aria-label="Sections RH" className="mb-6 flex flex-wrap gap-2 print:hidden" data-rh-tabs>
-        {TABS.filter((t) => (!t.sensitive || sensitive) && (!t.payroll || rhPayrollVisible(ctx)) && (!t.manage || manage) && (!t.clock || canReadPayroll(ctx))).map((t) => (
-          <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
-            className={cn("inline-flex h-9 items-center rounded-full border px-4 text-sm font-semibold transition-colors", t.key === active ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2")}>
-            {t.label}{t.key === "surveiller" ? badge(watchCount) : t.key === "acomptes" ? badge(pending) : null}
+      {/* v0.431 (audit R-04) : 13 onglets rangés en 5 groupes ; les pages du groupe ouvert en petites pastilles dessous. */}
+      <nav aria-label="Sections RH" className="mb-2 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 print:hidden lg:mx-0 lg:px-0" data-rh-tabs>
+        {groups.map((g) => (
+          <Link key={g.key} href={`${g.tabs[0]!.href}${q}`} aria-current={g.key === activeGroup.key ? "page" : undefined}
+            className={cn("inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors", g.key === activeGroup.key ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2")}>
+            {g.label}{g.key === "faire" ? badge(watchCount) : g.tabs.some((t) => t.key === "acomptes") ? badge(pending) : null}
           </Link>
         ))}
       </nav>
+      {activeGroup.tabs.length > 1 ? (
+        <nav aria-label={activeGroup.label} className="mb-6 -mx-4 flex gap-1 overflow-x-auto px-4 print:hidden lg:mx-0 lg:px-0" data-rh-subtabs>
+          {activeGroup.tabs.map((t) => (
+            <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
+              className={cn("inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold", t.key === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>
+              {t.label}{t.key === "acomptes" ? badge(pending) : null}
+            </Link>
+          ))}
+        </nav>
+      ) : <div className="mb-4" />}
       {children}
     </>
   );

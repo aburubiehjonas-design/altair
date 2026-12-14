@@ -39,7 +39,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   const periods = [...cp.periods].reverse();
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Équipe · Congés" title={row.employee.name}
+      <PageHeader eyebrow="RH & Planning" title={row.employee.name}
         description={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
         actions={<Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">Retour aux compteurs</Link>} />
       {!cp.eligible ? <Alert tone="info" title="Pas d'acquisition de congés payés dans ALTAIR">{row.contractKind === "extra" ? "Contrat d'extra : l'indemnité de congés payés (10 %) est en principe versée avec chaque contrat." : "Aucun contrat ouvrant droit aux congés n'est enregistré sur la fiche."}</Alert> : (

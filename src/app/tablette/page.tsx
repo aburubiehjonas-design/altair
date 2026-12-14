@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
 /**
  * Écran des tablettes de l'établissement (v0.154), sans compte connecté :
- * appairage par code, borne de pointage plein écran, ou identification par code PIN pour l'HACCP.
+ * appairage par code, borne de pointage plein écran, ou HACCP de l'établissement (sans code depuis le 05/12/2026).
  */
 export default async function TabletPage({ searchParams }: { searchParams: Promise<{ code?: string; deconnecte?: string }> }) {
   const t = await currentTablet();

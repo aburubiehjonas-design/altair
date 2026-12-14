@@ -9,7 +9,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { RhShell, pickEstablishment } from "./rh-shell";
 
-export const metadata: Metadata = { title: "RH · À surveiller" };
+export const metadata: Metadata = { title: "RH · À faire" };
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const TONE = {
@@ -32,7 +32,7 @@ export default async function RhWatchPage({ searchParams }: { searchParams: Prom
     <div className="rounded-[14px] bg-surface-2/70 p-4" data-kpi={key}><p className="num text-2xl font-bold">{value}</p><p className="text-xs text-muted">{label}</p></div>
   );
   return (
-    <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="surveiller" title="À surveiller" watchCount={items.length}
+    <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="surveiller" title="À faire" watchCount={items.length}
       description="Tout ce qui demande une action, calculé seul depuis les fiches, contrats et planning.">
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpi(String(kpis.inContract), "salariés en contrat", "contrat")}

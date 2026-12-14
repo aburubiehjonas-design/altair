@@ -14,7 +14,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Pointeuse" title="Tablettes et téléphones de pointage"
+      <PageHeader eyebrow="RH & Planning" title="Tablettes et téléphones de pointage"
         actions={<EstablishmentPicker action="/pointeuse/appareils" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : <DevicesPanel ctx={s.ctx} mode="pointeuse" establishmentId={est.id} placeholder="Entrée du personnel" />}
     </>

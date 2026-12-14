@@ -54,8 +54,11 @@ export function EmployeeForm({ employee, establishments, teams, canSensitive, ma
         </div>
         <div>
           <Label htmlFor="e-team" required>Équipe</Label>
-          <Input id="e-team" name="team" list="e-teams" defaultValue={v("team")} placeholder="Ex. Cuisine, Salle" aria-invalid={!!fe.team} />
-          <datalist id="e-teams">{teams.map((t) => <option key={t} value={t} />)}</datalist>
+          {/* Liste fermée (audit RH R-11) : plus de faute de frappe qui crée une équipe fantôme dans le planning. */}
+          <Select id="e-team" name="team" defaultValue={v("team") || ""} aria-invalid={!!fe.team} data-team-select>
+            <option value="" disabled>Choisir l&apos;équipe</option>
+            {[...new Set([...(v("team") ? [v("team")] : []), ...teams])].map((t) => <option key={t} value={t}>{t}</option>)}
+          </Select>
           {fe.team && <p className="mt-1 text-xs text-danger">{fe.team}</p>}
         </div>
       </Section>

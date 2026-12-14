@@ -29,7 +29,7 @@ export default async function PunchPage({ searchParams }: { searchParams: Promis
         <PageHeader eyebrow="Mon espace" title="Pointer" description="Scannez le QR code affiché sur la borne de l'établissement avec l'appareil photo de votre téléphone." />
         <div className="max-w-md">
           {error || !info ? (
-            <Alert tone="warning" title={error ?? "QR code inconnu."}>Le code change toutes les 30 secondes : scannez-le à nouveau devant la borne, ou pointez avec votre code PIN. <Link href="/moi" className="text-accent underline">Mon planning</Link></Alert>
+            <Alert tone="warning" title={error ?? "QR code inconnu."}>Le code change toutes les 30 secondes : scannez-le à nouveau devant la borne, ou pointez sur la borne. <Link href="/moi" className="text-accent underline">Mon planning</Link></Alert>
           ) : (
             <Card data-qr-punch>
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
@@ -59,7 +59,7 @@ export default async function PunchPage({ searchParams }: { searchParams: Promis
               <PhonePunch establishmentId={p.establishmentId} next={p.next} zoneRadius={p.zone?.radiusM ?? null} />
             ) : (
               <p className="mt-3 text-sm text-muted">
-                Le pointage depuis le téléphone n&apos;est pas activé ici : pointez sur la borne de l&apos;établissement avec votre code PIN{p.qrEnabled ? ", ou scannez le QR code qu'elle affiche" : ""}.
+                Le pointage depuis le téléphone n&apos;est pas activé ici : pointez sur la borne de l&apos;établissement{p.qrEnabled ? ", ou scannez le QR code qu'elle affiche" : ""}.
               </p>
             )}
             {p.today.length > 0 && (

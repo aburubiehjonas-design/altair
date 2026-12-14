@@ -13,6 +13,23 @@
 ### Limites
 - H-13 (notifications sur le téléphone) attend le projet Firebase et la clé Apple de Jonas. Code-barres : la caméra ne lit pas les codes sur Safari (iPhone, iPad) : saisie du code ou douchette. Photos non intégrées au PDF (consultables dans ALTAIR et par le lien contrôleur).
 
+## [0.434.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair
+
+### Modifié (audit RH & Planning v0.430, 69/100 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
+- R-01 Barre du bas sur téléphone : dans Planning, Pointeuse, Équipe et RH, elle montre Planning, Pointeuse (si droit), Équipe et RH au lieu des onglets Achats (`rhTabs`, `src/components/shell/tab-bar.tsx`, test `tests/unit/rh-tabs.test.ts`).
+- R-02 Pointeuse › Borne : bouton « Mode borne » (`?plein=1`) qui ouvre la borne en plein écran, avec « Quitter le mode borne ».
+- R-03 Plus aucun code PIN (pointeuse sans PIN depuis le 01/12, tablette HACCP sans PIN depuis le 05/12) : la page « Codes PIN » devient « Réglages de la borne » (`/pointeuse/reglages` : photo de contrôle + QR code ; `/pointeuse/codes` y renvoie), carte « Mon code à 4 chiffres » retirée du profil, actions PIN retirées, textes corrigés (pointeuse, aide, Pointer, fiche salarié, téléphone). Les codes déjà enregistrés restent en base, inutilisés. Sans migration.
+- R-04 RH : 13 onglets regroupés en 5 (À faire, Fin de mois, Congés et absences, Contrôle, Masse salariale ou Objectifs) avec une seconde ligne pour le détail (`rh-shell.tsx`).
+- R-05 Établissement, mois, jour, semaine appliqués dès le choix (`SubmitOnChange`, `src/components/ui/submit-on-change.tsx`) : émargement, préparation de la paie, fin de mois, masse salariale, congés, proposition de planning ; le bouton « Afficher » ne reste que s'il y a un champ texte.
+- R-06 Planning plus dense : cellule salarié sur une ligne (heures, écart, compteur, alertes, badge « Signé »), lignes plus basses, ligne « Non assignés » réduite quand elle est vide.
+- R-07 Tablette (1024-1279 px) : menu en rail pour le planning, la semaine entière tient (lundi → dimanche).
+- R-08 Téléphone : barre du planning compacte (semaine en dessous, « Publier »).
+- R-09 Fiche salarié sur téléphone : en-tête deux fois plus court (avatar 48 px, informations en 2 colonnes), « Retour », bouton flottant « Modifier » à droite qui ne cache plus le texte.
+- R-10 Un seul nom de module : « RH & Planning » partout (au lieu d'« ALTAIR Équipe », « ALTAIR Pointeuse »).
+- R-11 Fiche salarié : Équipe choisie dans une liste (équipes existantes + Cuisine, Salle, Bar, Accueil, Plonge, Direction), plus de faute de frappe qui crée une équipe fantôme ; filtre Équipe : « Tous les établissements (17 salariés) » au lieu de « (17) ».
+- R-12 Émargement : plus de sabliers ; « Pas encore pointé » si rien, sinon photo, signature ou « Pas de départ ».
+- Limites : K-495.
+
 ## [0.433.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
 
 ### Modifié (Jonas, 14/12/2026 : audit du module Achats, carte « Les 3 lots »)
