@@ -22,7 +22,8 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
         <>
           <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{seal.establishmentName}</h1>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-fg shadow-xs sm:p-6">
-            <dt className="text-muted">Période</dt><dd>du {fr(seal.periodFrom)} au {fr(seal.periodTo)}</dd>
+            <dt className="text-muted">Document</dt><dd>{seal.kind === "pms" ? "Plan de maîtrise sanitaire" : "Dossier HACCP"}</dd>
+            {seal.kind !== "pms" && <><dt className="text-muted">Période</dt><dd>du {fr(seal.periodFrom)} au {fr(seal.periodTo)}</dd></>}
             <dt className="text-muted">Édité le</dt><dd>{seal.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" })}</dd>
             <dt className="text-muted">Numéro</dt><dd className="font-mono text-xs break-all">{jeton}</dd>
             <dt className="text-muted">Empreinte</dt><dd className="font-mono text-xs break-all">{seal.sha256}</dd>

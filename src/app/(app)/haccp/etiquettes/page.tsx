@@ -4,6 +4,7 @@ import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/kitchen-labels";
+import { getHaccpDaySettings } from "@/lib/services/haccp-now";
 import { KITCHEN_LABEL_KINDS, isLabelFormat, kitchenLabelKindLabel, labelDateShort, labelFormat, type KitchenLabelKind } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
@@ -28,7 +29,9 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
   const canRecord = hasPermission(s.ctx, "haccp.record"), canManage = hasPermission(s.ctx, "haccp.manage");
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const today = todayParis();
-  const [rows, choices, preparers] = est ? await Promise.all([listKitchenLabels(s.ctx, est.id, { search: q || null }), canRecord ? labelChoices(s.ctx) : null, canRecord ? labelPreparers(s.ctx, est.id, today) : []]) : [[], null, []];
+  const [rows, choices, preparers, daySettings] = est ? await Promise.all([listKitchenLabels(s.ctx, est.id, { search: q || null }), canRecord ? labelChoices(s.ctx) : null, canRecord ? labelPreparers(s.ctx, est.id, today) : [], getHaccpDaySettings(s.ctx, est.id)]) : [[], null, [], null];
+  // H-17 : plats témoins proposés seulement si l'établissement l'a choisi (traiteur, banquets) ; les anciens restent listés.
+  const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map((k) => k.code);
   const kindParam = typeof sp.type === "string" && KITCHEN_LABEL_KINDS.some((k) => k.code === sp.type) ? (sp.type as KitchenLabelKind) : "production";
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
   const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
@@ -44,9 +47,9 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
         <div className="space-y-6">
           {canRecord && choices && (
             <section className="min-w-0" aria-label="Imprimer une étiquette">
-              <LabelForm establishmentId={est.id} recipes={choices.recipes} items={choices.items} canManage={canManage} today={today} preparers={preparers}
+              <LabelForm kinds={kinds} establishmentId={est.id} recipes={choices.recipes} items={choices.items} canManage={canManage} today={today} preparers={preparers}
                 me={s.tablet ? null : s.user.displayName} defaultService={parisHour() < 16 ? "midi" : "soir"}
-                initialKind={fiche && kindParam === "production" ? "production" : kindParam} initialRecipeId={fiche} />
+                initialKind={fiche && kindParam === "production" ? "production" : kinds.includes(kindParam) ? kindParam : "production"} initialRecipeId={fiche} />
             </section>
           )}
           <Card className="min-w-0">

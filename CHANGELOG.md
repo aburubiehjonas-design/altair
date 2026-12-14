@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.435.0] — 14/12/2026 — HACCP lot 3 : la référence (audit v0.429)
+
+### Ajouté (Jonas, 14/12/2026 : « Les 3 lots, un par un » ; lot 3 de l'audit HACCP, H-15, H-16, H-17, H-23)
+- H-23 « Tout est fait » : quand rien n'est en retard ni à faire dans l'heure, À faire maintenant devient un grand écran vert (coche, « Rien à faire maintenant », « Prochaine : … à 15 h 00 » ; « Tout est fait » quand plus rien n'est attendu dans la journée), lisible de loin sur la tablette ; les tâches suivantes restent en dessous (« Plus tard »). En fin de journée : nombre d'enregistrements du jour. `HaccpNow.doneToday`.
+- H-17 Plats témoins en option : cachés par défaut dans Étiquettes ; « Proposer les plats témoins » dans HACCP › Heures et jours (traiteur, banquets). Les établissements qui en ont déjà imprimé gardent l'option (migration). Le serveur accepte toujours ce type (anciens enregistrements intacts). Colonne `haccp_day_settings.witness_samples`, audit `haccp_day_settings.witness_samples`.
+- H-15 Dossier de contrôle complet : nouvelle rubrique « Personnel : formation à l'hygiène et règles d'hygiène signées » dans le dossier HACCP (PDF et lien contrôleur) : formation la plus récente, échéance, attestation déposée, date de signature des règles. Le plan de maîtrise sanitaire (PDF) est scellé par QR code comme le dossier (`sealedHaccpPms`, `haccp_sealed_exports.kind = 'pms'`), vérifiable sur /verifier.
+- H-16 Code-barres en traçabilité (Avec le produit et complétion) : bouton « Scanner » (caméra quand le navigateur sait lire les codes, sinon saisie ou douchette), le produit de l'organisation qui porte ce code remplit le champ Produit (`traceItemByBarcode`, droit HACCP suffisant).
+- Migration `0227_haccp_lot3_reference`.
+- Tests : `tests/integration/haccp-now.test.ts` (plats témoins), `haccp-trace.test.ts` (PMS scellé), `haccp-label-read.test.ts` (code-barres).
+
+### Limites
+- H-13 (notifications sur le téléphone) attend le projet Firebase et la clé Apple de Jonas. Code-barres : la caméra ne lit pas les codes sur Safari (iPhone, iPad) : saisie du code ou douchette. Photos non intégrées au PDF (consultables dans ALTAIR et par le lien contrôleur).
+
 ## [0.434.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair
 
 ### Modifié (audit RH & Planning v0.430, 69/100 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
@@ -16,6 +29,7 @@
 - R-11 Fiche salarié : Équipe choisie dans une liste (équipes existantes + Cuisine, Salle, Bar, Accueil, Plonge, Direction), plus de faute de frappe qui crée une équipe fantôme ; filtre Équipe : « Tous les établissements (17 salariés) » au lieu de « (17) ».
 - R-12 Émargement : plus de sabliers ; « Pas encore pointé » si rien, sinon photo, signature ou « Pas de départ ».
 - Limites : K-495.
+
 ## [0.433.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
 
 ### Modifié (Jonas, 14/12/2026 : audit du module Achats, carte « Les 3 lots »)

@@ -13,6 +13,7 @@ import type { Period } from "@/lib/finance";
 import { fmtDateTime } from "@/lib/haccp/format";
 import { writeAudit } from "./audit";
 import { DOSSIER_MAX_ROWS, haccpDossier } from "./haccp-dossier";
+import { haccpPmsPdf } from "./haccp-pms";
 import { requireEstablishment } from "./scope";
 
 const S = schema.haccpSealedExports;
@@ -43,6 +44,30 @@ export async function sealedHaccpDossier(ctx: AccessContext, establishmentId: st
   return { ...d, token, sha256, verifyUrl: url };
 }
 
+/** H-15 : plan de maîtrise sanitaire scellé (QR de vérification, empreinte gardée), comme le dossier HACCP. */
+export async function sealedHaccpPms(ctx: AccessContext, establishmentId: string, origin: string, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const token = randomBytes(15).toString("base64url");
+  const url = `${origin.replace(/\/$/, "")}/verifier/${token}`;
+  const qr = await QRCode.toBuffer(url, { type: "png", margin: 1, width: 240, errorCorrectionLevel: "M" });
+  const d = await haccpPmsPdf(ctx, establishmentId, now, dbx, {
+    qr: new Uint8Array(qr),
+    lines: [
+      `Plan scellé · n° de vérification ${token}`,
+      `Édité le ${fmtDateTime(now)}. ALTAIR conserve l'empreinte numérique (SHA-256) de ce fichier exact.`,
+      `Pour vérifier qu'il n'a pas été modifié : scannez le QR code ou ouvrez ${url}, puis déposez ce fichier PDF.`,
+    ],
+  });
+  const sha256 = sha256Hex(d.bytes);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx.insert(S).values({ organizationId: ctx.organizationId, establishmentId, kind: "pms", periodFrom: day, periodTo: day, verifyToken: token, sha256, bytes: d.bytes.length, createdBy: ctx.userId, createdAt: now }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_pms.seal", entityType: "haccp_sealed_export", entityId: row!.id, after: { sha256, bytes: d.bytes.length } });
+  });
+  return { ...d, token, sha256, verifyUrl: url };
+}
+
 /** Dernières éditions scellées d'un établissement (page Dossier). */
 export async function listSealedExports(ctx: AccessContext, establishmentId: string, limit = 10, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
@@ -57,7 +82,7 @@ export async function publicSeal(token: string, dbx: DB = defaultDb) {
   const [row] = await dbx.select({ s: S, est: schema.establishments.name }).from(S)
     .innerJoin(schema.establishments, eq(schema.establishments.id, S.establishmentId)).where(eq(S.verifyToken, token));
   if (!row?.s.sha256) return null;
-  return { establishmentName: row.est, periodFrom: row.s.periodFrom, periodTo: row.s.periodTo, createdAt: row.s.createdAt, sha256: row.s.sha256, bytes: row.s.bytes };
+  return { establishmentName: row.est, kind: row.s.kind, periodFrom: row.s.periodFrom, periodTo: row.s.periodTo, createdAt: row.s.createdAt, sha256: row.s.sha256, bytes: row.s.bytes };
 }
 
 /** Vérification côté serveur (même calcul que la page) : l'empreinte d'un fichier correspond-elle au dossier scellé ? */

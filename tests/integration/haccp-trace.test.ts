@@ -151,6 +151,15 @@ describe("dossier HACCP", () => {
     await expect(sealedHaccpDossier(B.ctx, est, { from: "2026-11-01", to: "2026-11-30" }, "https://x.test")).rejects.toThrow();
   });
 
+  it("plan de maîtrise sanitaire scellé par QR code (H-15)", async () => {
+    const { sealedHaccpPms, publicSeal, verifySealedFile } = await import("@/lib/services/haccp-seal");
+    const d = await sealedHaccpPms(A.ctx, est, "https://altair.test", new Date("2026-12-14T10:00:00Z"));
+    expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
+    expect(await publicSeal(d.token)).toMatchObject({ kind: "pms", periodFrom: "2026-12-14", sha256: d.sha256 });
+    expect((await verifySealedFile(d.token, d.bytes))!.matches).toBe(true);
+    await expect(sealedHaccpPms(B.ctx, est, "https://x.test")).rejects.toThrow();
+  });
+
   it("au-delà du plafond, le dossier est refusé au lieu d'être tronqué en silence", async () => {
     const { haccpDossier } = await import("@/lib/services/haccp-dossier");
     const { db } = await import("@/lib/db/pool");

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.435.0",
+    date: "2026-12-14",
+    title: "HACCP : « Tout est fait », dossier complet, code-barres",
+    highlights: [
+      { text: "Quand rien n'est à faire tout de suite, la tablette affiche un grand écran vert avec l'heure de la prochaine tâche ; « Tout est fait » en fin de journée.", href: "/haccp" },
+      { text: "Le dossier de contrôle montre la formation hygiène et les règles signées de l'équipe ; le plan de maîtrise sanitaire porte un QR code de vérification.", href: "/haccp/dossier" },
+      { text: "Traçabilité : « Scanner » le code-barres retrouve le produit tout seul." },
+      { text: "Plats témoins cachés par défaut : à activer dans Heures et jours si vous faites traiteur ou banquets.", href: "/haccp/heures" },
+    ],
+  },
+  {
     version: "0.434.0",
     date: "2026-12-14",
     title: "RH & Planning : plus court, plus clair",
