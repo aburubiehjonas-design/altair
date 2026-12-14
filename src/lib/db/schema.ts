@@ -3517,6 +3517,8 @@ export const customers = pgTable("customers", {
   /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
   consentEmail: boolean("consent_email").notNull().default(false),
   consentSms: boolean("consent_sms").notNull().default(false),
+  /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
+  consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source"),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
@@ -4773,6 +4775,9 @@ export const bookingChannels = pgTable("booking_channels", {
   theforkUrl: text("thefork_url"),
   opentableUrl: text("opentable_url"),
   zenchefUrl: text("zenchef_url"),
+  /** Lien « Réserver une table » posé par ALTAIR sur la fiche Google (Place Actions, v0.447) : nom de la ressource Google et date. */
+  googleLinkName: text("google_link_name"),
+  googleLinkAt: timestamp("google_link_at", { withTimezone: true }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -7454,3 +7459,54 @@ export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
   recipients: integer("recipients").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
+
+/**
+ * WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et,
+ * en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois automatiques. Le jeton
+ * est chiffré (secret-box) ; chaque message promotionnel est facturé au restaurant par Meta : plafond mensuel obligatoire.
+ */
+export const whatsappSettings = pgTable("whatsapp_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Numéro WhatsApp du restaurant au format international sans « + » (ex. 33612345678). */
+  contactPhone: text("contact_phone"),
+  wabaId: text("waba_id"),
+  phoneNumberId: text("phone_number_id"),
+  tokenEnc: text("token_enc"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }),
+  /** Messages automatiques au plus par mois civil (heure de Paris). */
+  monthlyCap: integer("monthly_cap").notNull().default(500),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("whatsapp_settings_org_idx").on(t.organizationId),
+  check("whatsapp_settings_cap_ck", sql`${t.monthlyCap} BETWEEN 1 AND 10000`),
+  check("whatsapp_settings_phone_ck", sql`${t.contactPhone} IS NULL OR ${t.contactPhone} ~ '^[1-9][0-9]{7,14}$'`),
+]);
+
+/** Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. */
+export const whatsappSends = pgTable("whatsapp_sends", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Envoi groupé (un clic « Envoyer ») auquel appartient le message. */
+  batchId: uuid("batch_id").notNull(),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  phone: text("phone").notNull(),
+  template: text("template").notNull(),
+  language: text("language").notNull(),
+  /** Paramètres du corps du modèle, dans l'ordre (ou nommés). */
+  params: jsonb("params").notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default("en_attente"),
+  messageId: text("message_id"),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+}, (t) => [
+  index("whatsapp_sends_est_idx").on(t.establishmentId, t.createdAt),
+  index("whatsapp_sends_pending_idx").on(t.status, t.createdAt),
+  index("whatsapp_sends_org_idx").on(t.organizationId),
+  index("whatsapp_sends_customer_idx").on(t.customerId),
+  check("whatsapp_sends_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec', 'annule')`),
+]);

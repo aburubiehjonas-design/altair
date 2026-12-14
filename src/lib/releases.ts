@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.447.0",
+    date: "2026-12-14",
+    title: "Marketing : réservations Google, newsletter et WhatsApp",
+    highlights: [
+      { text: "Réservations Google : posez le bouton « Réserver une table » de votre fiche Google en un clic. Les réservations arrivent dans ALTAIR, avec le nombre de couverts de chaque jour.", href: "/reservations-google" },
+      { text: "En réservant, le client peut cocher « Par e-mail » et « Par WhatsApp » pour recevoir vos nouvelles. Vous construisez votre fichier clients sans rien saisir." },
+      { text: "Newsletter : envoyez vos menus et événements par e-mail aux clients d'accord.", href: "/marketing" },
+      { text: "WhatsApp : préparez une annonce (soirée jazz, menu de la Saint-Valentin) et envoyez-la gratuitement depuis votre WhatsApp, ou automatiquement depuis ALTAIR avec un plafond par mois.", href: "/whatsapp" },
+    ],
+  },
+  {
     version: "0.446.0",
     date: "2026-12-14",
     title: "Planning : la météo de chaque jour",
