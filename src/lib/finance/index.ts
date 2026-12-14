@@ -39,3 +39,4 @@ export * from "./strategy";
 export * from "./price-rise-impact";
 export * from "./planning-objectives";
 export * from "./my-money";
+export * from "./sig";
