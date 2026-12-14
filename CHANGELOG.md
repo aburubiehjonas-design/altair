@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.441.0] — 14/12/2026 — Achats : télécharger le bon de commande
+
+### Corrigé (Jonas, 14/12/2026 : « quand je télécharge un bon de commande de ma commande cela ne fonctionne pas »)
+- Le bouton « Bon de commande PDF » ouvrait le PDF dans un nouvel onglet (`target="_blank"`). Dans les applications des stores (Capacitor 9), ça ne pouvait pas marcher : sur Android la vue web ne sait ni afficher un PDF ni enregistrer un fichier (aucun gestionnaire de téléchargement dans Capacitor), sur iPhone le nouvel onglet part dans Safari, qui n'a pas la session (« Non authentifié »). Dans une application web installée sur l'écran d'accueil d'un iPhone, même effet (témoins séparés de Safari).
+- Nouveau bouton « Télécharger le bon de commande » : dans un navigateur (ordinateur, tablette, téléphone), téléchargement direct dans la même page (`?dl=1`, `Content-Disposition: attachment`) ; dans une application des stores, le bon s'ouvre dans le navigateur du téléphone par un lien signé de 10 minutes (`/api/achats/bon-de-commande/<jeton>`, HMAC, organisation + commande + périmètre d'établissements de la personne, lecture seule ; `src/lib/purchasing/order-pdf-link.ts`). Le lien passe par www.altair.paris, que l'application confie au navigateur et que le serveur renvoie vers altair.paris.
+
+### Modifié
+- Nom du fichier (demande de Jonas) : numéro du bon + fournisseur + date de commande, « BC-2026-0012-Metro-2026-12-14.pdf », pour le téléchargement et pour la pièce jointe de l'e-mail au fournisseur. En-tête `filename*` UTF-8 (accents gardés) avec un nom ASCII de secours. La date du bon (PDF et nom) est le jour de Paris (avant : jour UTC).
+- « Bon imprimable » (retiré en v0.433) : le message après validation dit « bon de commande à télécharger ».
+- Tests : `tests/unit/order-pdf-link.test.ts`, `tests/integration/order-pdf-download.test.ts`, `achats-module.test.ts` (nom de la pièce jointe). Limites : K-501.
 ## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms
 
 ### Ajouté (Jonas, 14/12/2026 : déplacer un ou plusieurs produits vers une autre catégorie, créer ou supprimer produits et catégories, photo liée automatiquement aux produits sans photo)

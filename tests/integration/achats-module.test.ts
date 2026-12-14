@@ -89,9 +89,9 @@ describe("Commander au catalogue", () => {
     expect(mail!.subject).toContain(g.number!);
     expect(mail!.text).toContain("Tomate ronde (réf. TOM-6)");
     expect(mail!.text).toContain("Bistrot Test");
-    // Bon de commande PDF joint (v0.213).
+    // Bon de commande PDF joint (v0.213), nommé numéro + fournisseur + date de commande (v0.441).
     const [att] = await db.select().from(schema.emailAttachments).where(eq(schema.emailAttachments.id, mail!.attachmentId!));
-    expect(att!.fileName).toBe(`bon-de-commande-${g.number}.pdf`);
+    expect(att!.fileName).toMatch(new RegExp(`^${g.number}-Grossiste-Test-\\d{4}-\\d{2}-\\d{2}\\.pdf$`));
     expect(Buffer.from(att!.content!).subarray(0, 5).toString()).toBe("%PDF-");
     const o = (await getOrder(A.ctx, g.orderId))!;
     expect([o.order.status, o.order.emailedTo]).toEqual(["sent", "commandes@grossiste.example"]);
