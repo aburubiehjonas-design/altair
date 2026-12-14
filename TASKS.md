@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Accueil « À faire » par priorité à la place de « Mes modules » : RH, fin de mois, HACCP, Achats, avis ; filtre de temps (v0.447 provisoire).
+- [x] Accueil « À faire » par priorité à la place de « Mes modules » : RH, fin de mois, HACCP, Achats, avis ; filtre de temps (v0.448 provisoire).
 - [ ] Accueil « À faire » : brancher les factures à payer quand le lot Finance « À payer » sera en ligne.
 - [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).

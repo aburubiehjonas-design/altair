@@ -1,5 +1,5 @@
 /**
- * Accueil « À faire » (v0.447) : rassemble les tâches déjà calculées par chaque module, pour les modules cochés sur le
+ * Accueil « À faire » (v0.448) : rassemble les tâches déjà calculées par chaque module, pour les modules cochés sur le
  * compte et seulement là où la personne peut agir (rôles par module). Aucune donnée nouvelle : RH « À surveiller »,
  * fin de mois, HACCP « À faire maintenant », Achats (commandes du jour, réceptions, commandes à valider, avoirs,
  * hausses de prix) et avis sans réponse. Chaque lecture passe par le service du module (droits, organisation, établissement).

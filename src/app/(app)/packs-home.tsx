@@ -23,7 +23,7 @@ const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: Ca
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 
 /**
- * Accueil quand le côté Finance et Pilotage est masqué. v0.447 : « À faire », les tâches de la direction rangées par
+ * Accueil quand le côté Finance et Pilotage est masqué. v0.448 : « À faire », les tâches de la direction rangées par
  * importance (src/lib/home/todo.ts), avec « J'ai 15 min / 30 min / 1 h / Tout ». « Mes modules » devient une rangée de
  * tuiles en bas (nombre de tâches par module) ; la direction coche ses modules dans « Gérer mes modules ».
  */

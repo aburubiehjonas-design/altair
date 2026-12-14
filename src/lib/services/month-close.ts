@@ -191,7 +191,7 @@ export async function monthVariables(ctx: AccessContext, establishmentId: string
   return (await buildVariables(ctx, establishmentId, month, hasPermission(ctx, "team.sensitive"), dbx)).rows;
 }
 
-/** Accueil « À faire » (v0.447) : le mois a-t-il déjà été envoyé à la comptable pour cet établissement ? */
+/** Accueil « À faire » (v0.448) : le mois a-t-il déjà été envoyé à la comptable pour cet établissement ? */
 export async function monthAlreadySent(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb): Promise<boolean> {
   assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);

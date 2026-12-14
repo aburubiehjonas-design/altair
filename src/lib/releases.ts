@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.447.0",
+    version: "0.448.0",
     date: "2026-12-14",
     title: "Accueil « À faire » : l'important d'abord",
     highlights: [

@@ -71,7 +71,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;
     // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
-    // Accueil « À faire » (v0.447) : les tâches des modules cochés, rangées par importance.
+    // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
     const todo = await homeTodo(s0.ctx, view.packs);
     return <PacksHome ctx={s0.ctx} firstName={s0.user.displayName.split(" ")[0] ?? ""} packs={view.packs} hiddenNotice={sp.masque === "1"}
       todo={todo} time={parseTimeChoice(sp.temps)} longDay={longDay(todo.today).replace(/ \d{4}$/, "")} manageOpen={sp.modules === "1"} central={isCentralPurchasing(s0.user)} />;

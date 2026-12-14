@@ -1,5 +1,5 @@
 /**
- * Accueil « À faire » (v0.447) : les tâches de la direction, rangées par importance. Fonctions pures, sans base :
+ * Accueil « À faire » (v0.448) : les tâches de la direction, rangées par importance. Fonctions pures, sans base :
  * chaque module fournit ses alertes déjà calculées (RH « À surveiller », HACCP « À faire maintenant », Achats, avis),
  * ce module les range, estime leur durée et garde celles qui tiennent dans le temps libre choisi.
  *

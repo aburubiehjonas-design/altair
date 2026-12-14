@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.447.0] — 14/12/2026 — Accueil « À faire » par priorité
+## [0.448.0] — 14/12/2026 — Accueil « À faire » par priorité
 
 ### Modifié (Jonas, 14/12/2026 : « au lieu de mes modules, ça met les tâches à effectuer par importance […] quand il a 2 h de temps libre il voit ce qu'il doit faire » ; maquette validée par carte)
 - Accueil (`src/app/(app)/packs-home.tsx`) : « À faire » remplace les grandes cartes « Mes modules ». Trois niveaux (Urgent : la loi ou de l'argent ; Cette semaine : une échéance arrive ; Quand vous avez le temps), puis date la plus proche, puis plus gros montant (`rankTodos`, `src/lib/home/todo.ts`). Durée estimée fixe par type de tâche. Filtre « J'ai 15 min / 30 min / 1 h / Tout » (`?temps=`, `fitInTime`). État vide « Rien à faire ».
