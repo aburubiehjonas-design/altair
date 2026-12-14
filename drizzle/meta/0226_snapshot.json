@@ -1,5 +1,5 @@
 {
-  "id": "d0cecf11-34e7-4020-a251-909f953f0376",
+  "id": "b556cad1-f2c6-4123-8a66-afacb873524f",
   "prevId": "20f43a18-3651-4c7c-b411-ded6d14e5ab9",
   "version": "7",
   "dialect": "postgresql",
@@ -5595,6 +5595,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_ref": {
+          "name": "client_ref",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5627,6 +5633,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "checklist_runs_client_ref_uq": {
+          "name": "checklist_runs_client_ref_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"checklist_runs\".\"client_ref\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6031,6 +6059,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "client_ref": {
+          "name": "client_ref",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -6084,6 +6118,34 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cleaning_records_client_ref_uq": {
+          "name": "cleaning_records_client_ref_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cleaning_records\".\"client_ref\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

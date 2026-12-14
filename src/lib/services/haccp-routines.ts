@@ -18,6 +18,18 @@ import { parisHHMM } from "@/lib/team/clock";
 import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "./photo-proof";
 
+/** H-12 : enregistrement fait sans réseau puis envoyé au retour du réseau (heure de l'appareil, 72 h au plus). */
+export type OfflineMark = { at: string; clientRef: string };
+const OFFLINE_MAX_HOURS = 72;
+const offlineSchema = z.object({ at: z.string().datetime({ offset: true, message: "Heure hors ligne invalide" }), clientRef: z.string().uuid("Enregistrement hors ligne invalide") });
+function offlineTime(o: OfflineMark, now: Date): Date {
+  const v = offlineSchema.parse(o);
+  const at = new Date(v.at);
+  if (at.getTime() > now.getTime() + 5 * 60_000) throw new HaccpError("Heure dans le futur : vérifiez l'heure de l'appareil.");
+  if (at.getTime() < now.getTime() - OFFLINE_MAX_HOURS * 3600_000) throw new HaccpError(`Saisie hors ligne trop ancienne (plus de ${OFFLINE_MAX_HOURS} h) : refaites-la.`);
+  return at;
+}
+
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
@@ -283,8 +295,10 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
  * Postes nettoyés, validés en une fois. v0.263 : une photo facultative par poste (photos[taskId]), enregistrée avec le nettoyage
  * et jamais modifiée ensuite (déclencheur « ajout seul »).
  */
-export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null }, dbx: DB = defaultDb, photos: Record<string, Uint8Array> = {}) {
+export async function recordCleaning(ctx: AccessContext, input: { establishmentId: string; taskIds: string[]; comment?: string | null; offline?: OfflineMark | null }, dbx: DB = defaultDb, photos: Record<string, Uint8Array> = {}, now: Date = new Date()) {
   assertPermission(ctx, "haccp.record");
+  const doneAt = input.offline ? offlineTime(input.offline, now) : null;
+  const clientRef = input.offline?.clientRef ?? null;
   const data = z.object({ establishmentId: z.string().uuid("Établissement obligatoire"), taskIds: z.array(z.string().uuid("Poste invalide")).max(200), comment: optText(500) }).parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const ids = [...new Set(data.taskIds)];
@@ -301,7 +315,9 @@ export async function recordCleaning(ctx: AccessContext, input: { establishmentI
     if (p) proofs.set(taskId, p);
   }
   return dbx.transaction(async (tx) => {
-    const inserted = await tx.insert(schema.cleaningRecords).values(ids.map((taskId) => ({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, taskId, comment: data.comment, recordedBy: ctx.userId }))).returning();
+    // Hors ligne : un renvoi (réponse perdue) ne crée rien de plus.
+    const inserted = await tx.insert(schema.cleaningRecords).values(ids.map((taskId) => ({ organizationId: ctx.organizationId, establishmentId: data.establishmentId, taskId, comment: data.comment, recordedBy: ctx.userId, clientRef, ...(doneAt ? { doneAt } : {}) })))
+      .onConflictDoNothing().returning();
     const withPhoto = inserted.filter((r) => proofs.has(r.taskId));
     if (withPhoto.length) await tx.insert(schema.cleaningRecordPhotos).values(withPhoto.map((r) => { const p = proofs.get(r.taskId)!; return { recordId: r.id, organizationId: ctx.organizationId, data: p.data, mime: p.mime, size: p.data.length }; }));
     for (const r of inserted) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "cleaning.record", entityType: "cleaning_record", entityId: r.id, after: { ...r, photo: proofs.has(r.taskId) } });
@@ -418,9 +434,15 @@ export const checklistRunSchema = z.object({
  * Liste de contrôle remplie : un « Non » exige un commentaire (ce qui a été fait). Réponses et libellés figés.
  * v0.127 : un point marqué « photo de preuve » exige une photo quand il est répondu « Oui » ou « Non » ; une photo est acceptée sur tout point.
  */
-export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema>, dbx: DB = defaultDb, photos: Record<number, Uint8Array> = {}) {
+export async function submitChecklist(ctx: AccessContext, input: z.input<typeof checklistRunSchema> & { offline?: OfflineMark | null }, dbx: DB = defaultDb, photos: Record<number, Uint8Array> = {}, now: Date = new Date()) {
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
+  const doneAt = input.offline ? offlineTime(input.offline, now) : null;
+  const clientRef = input.offline?.clientRef ?? null;
+  if (clientRef) {
+    const [known] = await dbx.select().from(schema.checklistRuns).where(and(eq(schema.checklistRuns.organizationId, ctx.organizationId), eq(schema.checklistRuns.clientRef, clientRef)));
+    if (known) return known;
+  }
   const t = await loadTemplate(ctx, data.templateId, dbx);
   if (t.archivedAt) throw new HaccpError("Cette liste de contrôle est archivée.");
   if (data.answers.length !== t.items.length) throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
@@ -441,6 +463,7 @@ export async function submitChecklist(ctx: AccessContext, input: z.input<typeof 
     const [row] = await tx.insert(schema.checklistRuns).values({
       organizationId: ctx.organizationId, establishmentId: t.establishmentId, templateId: t.id, templateName: t.name, answers,
       yesCount: count("oui"), noCount: count("non"), naCount: count("na"), comment: data.comment, moment: t.moment, photoCount: proofs.length, recordedBy: ctx.userId,
+      clientRef, ...(doneAt ? { doneAt } : {}),
     }).returning();
     if (proofs.length) await tx.insert(schema.checklistRunPhotos).values(proofs.map((p) => ({ organizationId: ctx.organizationId, establishmentId: t.establishmentId, runId: row!.id, itemIndex: p.index, photo: p.data, mime: p.mime })));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "checklist.submit", entityType: "checklist_run", entityId: row!.id, after: { ...row, photos: proofs.map((p) => p.index) } });

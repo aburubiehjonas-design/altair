@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HaccpOfflineSync } from "./offline-sync";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 import { SubNav } from "@/components/shell/sub-nav";
@@ -12,7 +13,7 @@ export const metadata = moduleAppMetadata("haccp");
 export default async function HaccpLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();
   // Sur la tablette HACCP, la navigation passe par les onglets du bas (Accueil, Historique, Tâches, Paramètres).
-  if (s?.tablet) return <><ManifestSync prefix="/haccp" /><div data-haccp>{children}</div></>;
+  if (s?.tablet) return <><ManifestSync prefix="/haccp" /><div data-haccp><HaccpOfflineSync />{children}</div></>;
   return (
     <>
       <SubNav label="Sections HACCP" phoneHiddenAt={["/haccp"]} items={[
@@ -21,7 +22,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
       ]} />
       <ManifestSync prefix="/haccp" />
       {/* H-03 : les phrases d'en-tête des pages HACCP tiennent sur une ligne à l'ordinateur, et disparaissent sur téléphone et tablette. */}
-      <div data-haccp>{children}</div>
+      <div data-haccp><HaccpOfflineSync />{children}</div>
     </>
   );
 }

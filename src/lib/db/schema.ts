@@ -2884,8 +2884,11 @@ export const cleaningRecords = pgTable("cleaning_records", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** Validation faite sans réseau (H-12) : identifiant créé sur l'appareil, un renvoi n'est jamais compté deux fois. */
+  clientRef: uuid("client_ref"),
   createdAt: createdAt(),
-}, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt)]);
+}, (t) => [index("cleaning_records_est_idx").on(t.organizationId, t.establishmentId, t.doneAt), index("cleaning_records_task_idx").on(t.taskId, t.doneAt),
+  uniqueIndex("cleaning_records_client_ref_uq").on(t.organizationId, t.clientRef, t.taskId).where(sql`${t.clientRef} IS NOT NULL`)]);
 
 /** Photo facultative d'un poste nettoyé (v0.263, demande du porteur) : une par enregistrement, 5 Mo, JPEG/PNG/WebP, jamais modifiée. */
 export const cleaningRecordPhotos = pgTable("cleaning_record_photos", {
@@ -2945,8 +2948,11 @@ export const checklistRuns = pgTable("checklist_runs", {
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: uuid("cancelled_by").references(() => users.id),
   cancelReason: text("cancel_reason"),
+  /** Liste remplie sans réseau (H-12) : identifiant créé sur l'appareil, jamais comptée deux fois. */
+  clientRef: uuid("client_ref"),
   createdAt: createdAt(),
-}, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt)]);
+}, (t) => [index("checklist_runs_est_idx").on(t.organizationId, t.establishmentId, t.doneAt),
+  uniqueIndex("checklist_runs_client_ref_uq").on(t.organizationId, t.clientRef).where(sql`${t.clientRef} IS NOT NULL`)]);
 
 /** Photo de preuve d'un point de liste de contrôle (v0.127) : jamais modifiée ni supprimée. */
 export const checklistRunPhotos = pgTable("checklist_run_photos", {

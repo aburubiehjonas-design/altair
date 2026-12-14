@@ -5,7 +5,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp-now";
-import { markOpenTodayAction, recordCleaningAction } from "./actions";
+import { markOpenTodayAction } from "./actions";
+import { NowCleaningButton } from "./offline-sync";
 
 /**
  * « À faire maintenant » (v0.383, lot A) : en haut de la tablette et de l'accueil HACCP, la seule tâche à faire
@@ -64,9 +65,8 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
         <div className="mt-4">
           {first.kind === "nettoyage" && first.cleaningTaskId && canRecord ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-              <ActionForm action={recordCleaningAction} submit={<><ClipboardCheck className="h-5 w-5" aria-hidden />{ACTION.nettoyage}</>} pending="Enregistrement…"
-                hidden={{ establishmentId, taskId: first.cleaningTaskId }} className="space-y-2"
-                buttonClass={cn(BIG, first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong")} />
+              <NowCleaningButton establishmentId={establishmentId} taskId={first.cleaningTaskId} label={<><ClipboardCheck className="h-5 w-5" aria-hidden />{ACTION.nettoyage}</>}
+                className={cn(BIG, first.state === "en_retard" ? "bg-danger hover:bg-danger/90" : "bg-accent hover:bg-accent-strong")} />
               <Link href={first.href} className="inline-flex h-14 items-center justify-center rounded-2xl border border-border bg-surface px-5 text-sm font-semibold shadow-xs hover:bg-surface-2 touch-manipulation">Photo</Link>
             </div>
           ) : canRecord ? (

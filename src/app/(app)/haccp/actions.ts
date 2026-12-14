@@ -17,6 +17,7 @@ import { UNIDENTIFIED_TRACE_LABEL, addTracePhotos, cancelProductTemperature, can
 import { productTempKindLabel } from "@/lib/haccp/rules";
 import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
+import type { OfflineAction } from "@/lib/haccp/offline-actions";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
@@ -60,6 +61,28 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ 
     const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [], offline: { readAt: String(batch?.readAt ?? "") } });
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: r.count ? `${r.count} relevé(s) saisi(s) hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
+  } catch (e) {
+    const f = toError(e);
+    return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
+  }
+}
+
+/**
+ * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
+ * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
+ */
+export async function syncOfflineHaccpAction(item: OfflineAction): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const s = await requirePage("haccp.record");
+  try {
+    const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
+    const p = item?.payload;
+    if (p?.kind === "nettoyage") {
+      await recordCleaning(s.ctx, { establishmentId: String(item.establishmentId ?? ""), taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [], comment: String(p.comment ?? ""), offline });
+    } else if (p?.kind === "liste") {
+      await submitChecklist(s.ctx, { templateId: String(p.templateId ?? ""), answers: Array.isArray(p.answers) ? p.answers : [], comment: String(p.comment ?? ""), offline });
+    } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
+    revalidatePath("/haccp", "layout");
+    return { ok: true, retry: false, message: "Envoyé." };
   } catch (e) {
     const f = toError(e);
     return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };

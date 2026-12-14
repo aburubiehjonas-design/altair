@@ -1,1 +1,0 @@
-ALTER TABLE "haccp_day_settings" ADD COLUMN "default_due_by" text;
