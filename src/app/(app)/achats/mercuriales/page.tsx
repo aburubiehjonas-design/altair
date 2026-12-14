@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ComponentProps, ReactNode } from "react";
+import { searchRank } from "@/lib/purchasing/product-search";
+import { LiveSearchInput } from "@/components/purchasing/live-search";
 import Link from "next/link";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { familyKey, productImage } from "@/lib/purchasing/product-images";
@@ -43,7 +45,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const view = sp.vue === "references" ? "references" : "produits";
-  const q = (sp.q ?? "").trim().toLowerCase();
+  const q = (sp.q ?? "").trim();
   const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([listAllOffers(s.ctx), listSuppliers(s.ctx), suppliersWithLogo(s.ctx), itemDisplayPhotos(s.ctx), listFamilyIcons(), listFamilySettings(s.ctx)]);
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
@@ -53,7 +55,9 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
   const chosenCount = chosen ? offers.filter((o) => o.offer.supplierId === chosen.id).length : 0;
   const matching = offers.filter((o) => (!sp.fournisseur || o.offer.supplierId === sp.fournisseur)
-    && (!q || `${o.itemName} ${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`.toLowerCase().includes(q)));
+    && (!q || searchRank(o.itemName, `${o.supplierName} ${o.offer.supplierRef ?? ""} ${o.offer.label ?? ""} ${o.family ?? ""}`, q) !== null))
+    // Recherche par début de mot, comme Commander ; les produits dont le nom commence par la saisie d'abord.
+    .sort((a, b) => (q ? searchRank(a.itemName, null, q) === 0 ? 0 : 1 : 0) - (q ? searchRank(b.itemName, null, q) === 0 ? 0 : 1 : 0));
   // Catégories (v0.257) : les familles des produits, comme dans Commander ; « Autres » pour ceux qui n'en ont pas.
   const famOf = (f: string | null) => f ?? "Autres";
   const famCount = new Map<string, Set<string>>();
@@ -128,7 +132,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Produit, référence, fournisseur</span>
-          <input name="q" defaultValue={sp.q ?? ""} placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+          <LiveSearchInput label="Produit, référence, fournisseur" placeholder="Produit, référence, fournisseur…" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
         </label>
       </MercurialeFiltersForm>
       {!chosen && canDelete && offers.length > 0 && (
