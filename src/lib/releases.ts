@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.440.0",
+    date: "2026-12-14",
+    title: "Photothèque produits : ranger et lier plus de produits",
+    highlights: [
+      { text: "Administration ALTAIR › Photothèque : cochez une ou plusieurs photos pour les déplacer vers une autre catégorie ou les supprimer ; créez, renommez ou supprimez une catégorie ; ajoutez un produit avec sa photo.", href: "/plateforme/phototheque" },
+      { text: "« Autres noms » sur chaque photo (patate pour pomme de terre) : la photo va aussi sur ces produits, dans tous les restaurants." },
+      { text: "« Produits sans photo » : les noms les plus fréquents encore sans photo dans les restaurants, avec « Photo » pour l'ajouter tout de suite." },
+    ],
+    fixes: ["Rappel : un produit sans photo prend tout seul celle de la photothèque, même si la mercuriale était déjà importée ; la photo mise par le restaurant n'est jamais remplacée."],
+  },
+  {
     version: "0.436.0",
     date: "2026-12-14",
     title: "RH & Planning : moins de saisie",

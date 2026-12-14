@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms
+
+### Ajouté (Jonas, 14/12/2026 : déplacer un ou plusieurs produits vers une autre catégorie, créer ou supprimer produits et catégories, photo liée automatiquement aux produits sans photo)
+- Administration ALTAIR › Photothèque produits : cases à cocher sur chaque photo et « Tout cocher » par catégorie ; barre « N cochées » avec « Déplacer » vers une catégorie et « Supprimer » (`moveLibraryPhotos`, `deleteLibraryPhotos`).
+- Catégories : « Catégorie » crée une catégorie vide ; crayon pour renommer ; corbeille pour supprimer en choisissant où vont ses photos (jamais perdues) (`createLibraryFolder`, `renameLibraryFolder`, `deleteLibraryFolder`). Table `product_photo_folders` (plateforme, sans organization_id). Migration `0229_phototheque_categories`.
+- Produits : « Produit » ajoute une photo avec son nom et sa catégorie (réduite à 800 px dans le navigateur, mêmes contrôles de doublon que le ZIP) ; un clic sur une photo ouvre « Modifier le produit » (nom, autres noms, catégorie, supprimer) (`addLibraryProduct`, `updateLibraryPhoto`).
+- Autres noms (`product_photo_library.aliases`) : rapprochés comme le nom (tous les mots dans le nom du produit) ; un nom déjà porté par une autre photo est refusé. Deux entrées de la même photo ne comptent jamais comme une égalité.
+- « Produits sans photo » : produits des comptes réels (hors démonstration) sans photo du restaurant ni de la photothèque, groupés par nom, triés par nombre de restaurants (`missingLibraryPhotos`, `withoutTenant`, seuls des noms de produits et des nombres sortent).
+- Liaison automatique : inchangée et déjà active depuis la v0.368 (à l'affichage, rien copié chez les restaurants) ; les mercuriales déjà importées en profitent sans rattrapage ; la photo du restaurant passe toujours avant et « Revenir à la photo automatique » reste sur la fiche produit.
+- Tests : `tests/unit/product-photo-library.test.ts`, `tests/integration/product-photo-library.test.ts`. Limites : K-498.
+
 ## [0.436.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie
 
 ### Ajouté (audit RH & Planning v0.430, lot 2 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
