@@ -23,7 +23,7 @@ export const CONSENT_SOURCES = [
   { code: "email", label: "Accord par e-mail" },
   { code: "site", label: "Case cochée sur le site" },
 ] as const;
-export const consentSourceLabel = (c: string | null) => (c === "desabonnement" ? "Désabonnement par le lien d'un e-mail" : CONSENT_SOURCES.find((x) => x.code === c)?.label ?? c ?? "");
+export const consentSourceLabel = (c: string | null) => (c === "desabonnement" ? "Désabonnement par le lien d'un e-mail" : c === "reservation_en_ligne" ? "Case cochée en réservant en ligne" : CONSENT_SOURCES.find((x) => x.code === c)?.label ?? c ?? "");
 
 export const CUSTOMER_FILTERS = [
   { code: "tous", label: "Tous" },
@@ -57,8 +57,9 @@ export type CustomerInput = z.input<typeof customerSchema>;
 export const consentSchema = z.object({
   email: z.boolean(),
   sms: z.boolean(),
+  whatsapp: z.boolean().optional(),
   source: z.string().optional().nullable().transform((v) => v || null),
-}).refine((v) => !(v.email || v.sms) || CONSENT_SOURCES.some((s) => s.code === v.source), { message: "Indiquez comment le client a donné son accord." });
+}).refine((v) => !(v.email || v.sms || v.whatsapp) || CONSENT_SOURCES.some((s) => s.code === v.source), { message: "Indiquez comment le client a donné son accord." });
 
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
@@ -198,13 +199,14 @@ export async function setConsent(ctx: AccessContext, id: string, input: z.input<
   const before = await loadCustomer(ctx, id, dbx);
   if (before.anonymizedAt) throw new CustomerError("Fiche anonymisée : elle ne peut plus être modifiée.");
   if (d.email && !before.email) throw new CustomerError("Ajoutez d'abord l'e-mail du client.");
-  if (d.sms && !before.phone) throw new CustomerError("Ajoutez d'abord le téléphone du client.");
-  if (d.email === before.consentEmail && d.sms === before.consentSms) return before;
-  const any = d.email || d.sms;
+  const whatsapp = d.whatsapp ?? before.consentWhatsapp;
+  if ((d.sms || (whatsapp && !before.consentWhatsapp)) && !before.phone) throw new CustomerError("Ajoutez d'abord le téléphone du client.");
+  if (d.email === before.consentEmail && d.sms === before.consentSms && whatsapp === before.consentWhatsapp) return before;
+  const any = d.email || d.sms || whatsapp;
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.update(schema.customers).set({ consentEmail: d.email, consentSms: d.sms, consentAt: now, consentSource: any ? d.source : "retrait", updatedAt: now }).where(eq(schema.customers.id, id)).returning();
+    const [row] = await tx.update(schema.customers).set({ consentEmail: d.email, consentSms: d.sms, consentWhatsapp: whatsapp, consentAt: now, consentSource: any ? d.source : "retrait", updatedAt: now }).where(eq(schema.customers.id, id)).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.consent", entityType: "customer", entityId: id,
-      before: { email: before.consentEmail, sms: before.consentSms }, after: { email: d.email, sms: d.sms, source: any ? d.source : "retrait" } });
+      before: { email: before.consentEmail, sms: before.consentSms, whatsapp: before.consentWhatsapp }, after: { email: d.email, sms: d.sms, whatsapp, source: any ? d.source : "retrait" } });
     return row!;
   });
 }
@@ -220,7 +222,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
   return dbx.transaction(async (tx) => {
     const label = "Client anonymisé";
     await tx.update(schema.customers).set({ firstName: null, lastName: label, phone: null, email: null, notes: null, allergies: null, preferences: null, birthday: null, vip: false, tags: [],
-      consentEmail: false, consentSms: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
+      consentEmail: false, consentSms: false, consentWhatsapp: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
     const res = await tx.update(schema.reservations).set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
       .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning({ id: schema.reservations.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.anonymize", entityType: "customer", entityId: id, after: { reservations: res.length } });
@@ -291,7 +293,7 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       firstName: keep.firstName ?? drop.firstName, phone: keep.phone ?? drop.phone, email: keep.email ?? drop.email, birthday: keep.birthday ?? drop.birthday,
       notes: joinText(keep.notes, drop.notes), allergies: joinText(keep.allergies, drop.allergies), preferences: joinText(keep.preferences, drop.preferences),
       vip: keep.vip || drop.vip, tags: mergeTags(keep.tags, drop.tags),
-      consentEmail: consent.consentEmail && !!(keep.email ?? drop.email), consentSms: consent.consentSms && !!(keep.phone ?? drop.phone),
+      consentEmail: consent.consentEmail && !!(keep.email ?? drop.email), consentSms: consent.consentSms && !!(keep.phone ?? drop.phone), consentWhatsapp: consent.consentWhatsapp && !!(keep.phone ?? drop.phone),
       consentAt: consent.consentAt, consentSource: consent.consentSource, updatedAt: now,
     }).where(eq(schema.customers.id, keepId));
     await tx.delete(schema.customers).where(and(eq(schema.customers.id, dropId), eq(schema.customers.organizationId, org)));

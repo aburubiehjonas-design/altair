@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.444.0] — 14/12/2026 — Marketing : réservations Google, newsletter et WhatsApp
+
+### Ajouté (Jonas, 14/12/2026 : « met Google, bouton « Réserver » de la fiche, Onglet Newsletter, Envoi des e-mails, WhatsApp : annonces sans frais, WhatsApp : envois automatiques depuis ALTAIR je vais pas depasser 500 par mois »)
+- Marketing › Réservations Google (`/reservations-google`) : page de réservation en ligne ouverte en un clic (services Midi et Soir créés si besoin, horaires modifiables), bouton « Poser le bouton sur Google » qui crée ou remet le lien préféré « Réserver une table » de la fiche (API Place Actions v1, `src/lib/google/place-actions.ts`, service `google-booking-button.ts`), liens des autres plateformes affichés, couverts réservés par jour sur 14 jours avec Confirmer/Refuser, nombre de clients d'accord.
+- Page de réservation : deux cases non cochées « Par e-mail » et « Par WhatsApp » ; cochées, l'accord est enregistré sur la fiche client (origine « Case cochée en réservant en ligne »). Lien « Écrire sur WhatsApp » quand le restaurant a donné son numéro. Fiche client et export CSV : accord WhatsApp.
+- Marketing › Newsletter : les envois d'e-mails (module « marketing », masqué depuis le 05/12) reviennent sous ce nom, aux clients d'accord pour l'e-mail ; environ 500 e-mails par jour avec un Gmail personnel.
+- Marketing › WhatsApp (`/whatsapp`) : annonce sans frais (texte préparé, repris d'un événement du calendrier marketing, ouvert dans l'application WhatsApp par lien wa.me) ; envoi automatique optionnel par l'API WhatsApp Cloud avec le compte Meta du restaurant (modèle validé par Meta, prénom de chaque client, plafond mensuel réglable, 500 par défaut), file envoyée par le planificateur (`deliverWhatsappPending`), déconnexion qui annule la file. Jeton chiffré.
+- Calendrier marketing : bouton « WhatsApp » sur les événements à venir.
+- Migration `0230_reservations_google_whatsapp` (customers.consent_whatsapp, booking_channels.google_link_name/at, tables whatsapp_settings et whatsapp_sends avec RLS). ADR-286. Limites : K-502 à K-504.
+- Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/unit/google-place-actions.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
+
 ## [0.443.0] — 14/12/2026 — Site public : icônes des applications, slogan en haut de l'inscription
 
 - Modifié (Jonas, 14/12/2026 : « Met le texte en haut ! ») : panneau marine des pages d'inscription et de connexion (`src/app/inscription/shell.tsx`), slogan et 3 points juste sous le logo au lieu du bas, panneau fixe à la hauteur de l'écran pendant le défilement du formulaire.

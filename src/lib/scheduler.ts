@@ -1,4 +1,5 @@
 import { runDueSchedules } from "@/lib/services/reports";
+import { deliverWhatsappPending } from "@/lib/services/whatsapp";
 import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
@@ -195,6 +196,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.
     { name: "résumé haccp du lundi", run: async () => { const wh = await runWeeklyHaccpDigest(now, publicAppUrl()); if (wh.organizations) info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
+    { name: "WhatsApp", module: "whatsapp", run: async () => { const wa = await deliverWhatsappPending({}, undefined, undefined, now); if (wa.sent || wa.failed) info(`WhatsApp : ${wa.sent} message(s) envoyé(s), ${wa.failed} en échec`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
     { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },
