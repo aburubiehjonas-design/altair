@@ -1,7 +1,6 @@
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { resolveFamily } from "@/lib/purchasing/families";
 import { familyKey } from "@/lib/purchasing/product-images";
-import { canRelabelUnit } from "@/lib/purchasing/count-units";
 /**
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
@@ -144,9 +143,9 @@ export async function updateProduct(ctx: AccessContext, id: string, input: Produ
   data.family = await orgFamily(ctx, data.family, dbx);
   const [before] = await dbx.select().from(schema.purchaseItems).where(and(eq(schema.purchaseItems.id, id), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!before) throw new ProductError("Produit introuvable.");
-  // Unité de comptage corrigée (bouteille → fût, v0.417) : même nombre, autre nom ; les offres fournisseurs suivent.
-  const relabel = data.unit !== before.unit && canRelabelUnit(before.unit, data.unit);
-  if (data.unit !== before.unit && !relabel && (await usageCount(id, dbx)) > 0) throw new ProductError(`L'unité de stock (${before.unit}) ne peut plus changer : ce produit est déjà utilisé.`);
+  // Unité corrigée : même nombre, autre nom ; les offres fournisseurs suivent. Jamais figée (porteur, 14/12/2026), même pour kg ou L
+  // d'un produit déjà utilisé : les quantités et prix enregistrés gardent leur nombre (l'écran le dit avant d'enregistrer).
+  const relabel = data.unit !== before.unit;
   await checkSupplier(ctx, data.defaultSupplierId, dbx);
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const allergensChanged = !sameSet(data.allergens, before.allergens) || !sameSet(data.allergenTraces, before.allergenTraces);

@@ -5,10 +5,19 @@
 ### Ajouté (Jonas, 14/12/2026 : « dans module RH & Planning, Planning avoir la météo de chaque jour réel », maquette validée par carte)
 - Vue Semaine : pictogramme, maxi (gras) et mini (gris) sous chaque jour, pluie en mm à partir de 1 mm ; vue Jour (ordinateur et téléphone) : même ligne à droite du titre. Prévision légèrement atténuée ; source au survol. Jour inconnu : rien (jamais de valeur inventée). `src/components/planning/day-weather.tsx`.
 - Planificateur, étape « météo du planning » (`src/lib/services/weather.ts`, `runWeatherSync`), sans clé ni compte : position de chaque établissement depuis son adresse (Géoplateforme IGN, une fois par adresse, relancée si l'adresse change) ; prévisions MET Norway Locationforecast 2.0 (CC BY 4.0, usage commercial permis, User-Agent identifié, Expires et If-Modified-Since respectés, 4 décimales) ; chaque jour à partir de 8 h, observation de la station Météo-France la plus proche (40 km au plus) qui remplace la prévision des jours passés en gardant son pictogramme. Lecture pure : `src/lib/weather/parse.ts`.
-- Tables `weather_places` et `weather_days` (données publiques, sans organization_id), colonnes `establishments.weather_place` / `weather_address`, migration 0230_meteo_planning.
+- Tables `weather_places` et `weather_days` (données publiques, sans organization_id), colonnes `establishments.weather_place` / `weather_address`, migration 0231_meteo_planning.
 - Constat : l'ancienne lecture météo (v0.143, Finance › Bénéfice) est suspendue en production depuis que Finance est masqué (étape du planificateur liée au module « benefice ») et n'a jamais été confirmée ; Paris seulement. La météo du planning est indépendante.
 - Open-Meteo écarté : offre gratuite réservée au non commercial (une application gratuite éditée par une société n'y entre pas, conditions lues le 14/12/2026).
 - Tests : `tests/unit/weather-parse.test.ts`, `tests/integration/weather.test.ts`. Limites : K-502.
+
+## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
+
+### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)
+- `updateProduct` : l'unité d'un produit déjà utilisé change toujours (plus d'erreur « ne peut plus changer ») ; les nombres enregistrés (stock, commandes, prix, seuils) restent les mêmes et les offres fournisseurs suivent la nouvelle unité.
+- Fiche produit : liste complète des unités, avertissement `unitChangeWarning` quand une mesure change (« 2 kg deviennent 2 g ») ; plus de « Figée : produit déjà utilisé ».
+- `PURCHASE_UNITS` et `COUNT_UNITS` : + `caisse`, `pack`, `BIB` (BIB dosable en L/cl comme un fût) ; import d'inventaire reconnaît caisse(s), pack(s), BIB.
+- Migration `0230_unite_stock_bib_caisse_pack` : contrainte `supplier_offers_unit_ck` élargie.
+- Tests : `tests/unit/count-units.test.ts`, `tests/integration/products.test.ts`, `tests/integration/offer-pack-size.test.ts` (changement d'unité accepté, nombres inchangés, offre en BIB).
 
 ## [0.443.0] — 14/12/2026 — Site public : icônes des applications, slogan en haut de l'inscription
 
