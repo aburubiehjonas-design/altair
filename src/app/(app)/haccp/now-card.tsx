@@ -34,14 +34,15 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
     );
   }
   const [first, ...rest] = now.tasks;
-  // H-23 : rien en retard ni à faire dans l'heure → grand écran vert « Tout est fait », lisible de loin sur la tablette,
+  // H-23 : rien en retard ni à faire dans l'heure → grand écran vert, lisible de loin sur la tablette (« Tout est fait » en fin de journée),
   // avec l'heure de la prochaine tâche. Les suivantes restent en dessous pour qui veut prendre de l'avance.
   if (!first || first.state === "plus_tard") {
     return (
       <section aria-label="À faire maintenant" data-now-card="rien" className="space-y-3">
         <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-green-700 bg-green-700/[0.07] px-6 py-8 text-center shadow-xs sm:py-10" data-all-done>
           <CheckCircle2 className="h-14 w-14 text-green-700" aria-hidden />
-          <p className="text-2xl font-bold text-green-800 sm:text-3xl">Tout est fait</p>
+          {/* « Tout est fait » seulement quand plus rien n'est attendu aujourd'hui (sinon les tuiles du dessous le contrediraient). */}
+          <p className="text-2xl font-bold text-green-800 sm:text-3xl">{first ? "Rien à faire maintenant" : "Tout est fait"}</p>
           {first ? (
             <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg"><AlarmClock className="h-5 w-5 text-muted" aria-hidden />Prochaine : {first.title}{first.dueBy ? ` à ${first.dueBy.replace(":", " h ")}` : ""}</p>
           ) : (
