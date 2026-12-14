@@ -1,6 +1,6 @@
 /**
  * Offres par module (v0.194) : à l'inscription, un restaurant choisit un ou plusieurs packs
- * (HACCP, RH & Planning, Achats), chacun avec ses écrans et son tableau de bord. Seuls les packs choisis
+ * (HACCP, RH & Planning, Achats, Marketing, Finance depuis la v0.445), chacun avec ses écrans et son tableau de bord. Seuls les packs choisis
  * apparaissent (menu, onglets, page d'accueil) et leurs pages s'ouvrent.
  *
  * Interrupteurs d'affichage : le côté Finance et Pilotage (résultat, bénéfice, trésorerie, charges, Pennylane,
@@ -11,7 +11,7 @@
 import type { Permission } from "@/lib/auth/permissions";
 import { MODULES, type ModuleDef } from "./registry";
 
-export const PACK_CODES = ["haccp", "rh", "achats", "marketing"] as const;
+export const PACK_CODES = ["haccp", "rh", "achats", "marketing", "finance"] as const;
 export type PackCode = (typeof PACK_CODES)[number];
 
 export interface PackDef {
@@ -72,6 +72,18 @@ export const PACKS: readonly PackDef[] = [
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
+    ],
+  },
+  {
+    // Finance avec Pennylane (v0.445, demande du porteur du 14/12/2026) : Pennylane seule source comptable et bancaire,
+    // tout relié aux commandes, bons de livraison et factures. Le Pilotage (centre de commande, rapports, groupe) reste masqué.
+    code: "finance", label: "Finance", dashboard: "/finance",
+    pitch: "Vos factures Pennylane reliées à vos commandes, ce qu'il faut payer, votre trésorerie et votre bénéfice, sans rien saisir.",
+    replaces: "Tableurs de gestion, contrôle des factures à la main",
+    modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
+    shortcuts: [
+      { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" }, { href: "/finance/benefice", label: "Bénéfice", permission: "finance.view" },
+      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/ventes", label: "Ventes", permission: "sales.view" },
     ],
   },
 ];
@@ -176,7 +188,7 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/connect/google_account", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
-  { prefix: "/finance", owner: "finance-pilotage" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
+  { prefix: "/finance", owner: "finance" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
   { prefix: "/intelligence", owner: "finance-pilotage" }, { prefix: "/moi", owner: "rh" },
   { prefix: "/maintenance/panne", owner: "outils-secondaires" },
   // Développement de l'équipe masqué à la demande du porteur (05/12/2026) : recrutement, intégration des nouveaux,

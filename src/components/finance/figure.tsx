@@ -37,14 +37,14 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
 
 /** Ligne « N-1 » ou « N-2 » : la même période un ou deux ans avant, avec l'évolution ; « Donnée manquante » si elle n'est pas connue. */
-function Compare({ label, figure, previous, lowerIsBetter }: { label: string; figure: Figure; previous: Figure; lowerIsBetter: boolean }) {
+function Compare({ label, figure, previous, lowerIsBetter, second = false }: { label: string; figure: Figure; previous: Figure; lowerIsBetter: boolean; second?: boolean }) {
   const c = figureChange(figure, previous);
   const good = lowerIsBetter ? "down" : "up";
-  const attrs = label === "N-2" ? { "data-year-minus-2": "" } : { "data-last-year": "" };
+  const attrs = second ? { "data-year-minus-2": "" } : { "data-last-year": "" };
   const tone = c.direction === good ? "bg-success/12 text-success" : c.direction && c.direction !== "flat" ? "bg-danger/12 text-danger" : "bg-surface-3 text-muted";
   const Arrow = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <p className="num text-xs leading-5 text-muted [&>span]:ml-2" {...attrs} title={`${label === "N-1" ? "Même période un an avant" : label === "N-2" ? "Même période deux ans avant" : "Période de comparaison"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
+    <p className="num text-xs leading-5 text-muted [&>span]:ml-2" {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
       {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
       {c.text && <span className={cn("num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-4", tone)}><Arrow className="h-3 w-3" aria-hidden />{c.text}</span>}
     </p>
@@ -66,25 +66,21 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
       <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
-        {formatFigure(figure)}
+        {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
           {previous && <Compare label={previousLabel} figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} />}
-          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} />}
+          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} second />}
         </div>
       )}
-      {figure.warnings.length > 0 && figure.warnings[0] && (
-        <p className="mt-3 rounded-lg bg-warning/8 px-2.5 py-1.5 text-[11px] leading-snug text-warning">{figure.warnings[0]}</p>
-      )}
-      <div className="mt-auto pt-4">
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3">
-          <StatusBadge status={figure.status} />
-          <span className="text-[11px] text-muted">Fiabilité {RELIABILITY_LABEL[figure.reliability]}</span>
-        </div>
-        <details className="group mt-2 text-xs text-muted">
+      {/* Visuel v0.445 (demande du porteur 14/12) : statut, fiabilité et avertissements dans « D'où vient ce chiffre ? », pas sur la carte. */}
+      <div className="mt-auto pt-3">
+        <details className="group border-t border-border pt-2.5 text-xs text-muted">
           <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />D&apos;où vient ce chiffre ?</summary>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-[11px] leading-snug">
+            <dt className="font-semibold text-fg/80">Statut</dt><dd>{DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}</dd>
+            {figure.warnings.length > 0 && (<><dt className="font-semibold text-fg/80">À savoir</dt><dd><ul className="list-disc pl-4">{figure.warnings.map((w) => <li key={w}>{w}</li>)}</ul></dd></>)}
             <dt className="font-semibold text-fg/80">Formule</dt><dd>{figure.formula}</dd>
             <dt className="font-semibold text-fg/80">Sources</dt><dd>{figure.sources.join(" ; ")}</dd>
             <dt className="font-semibold text-fg/80">Période</dt><dd>{fmtDay(figure.period.from)} → {fmtDay(figure.period.to)}</dd>
@@ -92,7 +88,6 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
             <dt className="font-semibold text-fg/80">Calculé le</dt><dd>{fmtDate(figure.computedAt)}</dd>
             <dt className="font-semibold text-fg/80">Validation</dt><dd>{figure.validation === "validated" ? "Validé" : figure.validation === "not_validated" ? "Non validé" : "Sans objet"}</dd>
             <dt className="font-semibold text-fg/80">Justificatifs</dt><dd>{figure.evidence.length ? `${figure.evidence.length} pièce(s)` : "aucun"}</dd>
-            {figure.warnings.length > 1 && (<><dt className="font-semibold text-fg/80">Alertes</dt><dd><ul className="list-disc pl-4">{figure.warnings.map((w) => <li key={w}>{w}</li>)}</ul></dd></>)}
           </dl>
         </details>
       </div>
