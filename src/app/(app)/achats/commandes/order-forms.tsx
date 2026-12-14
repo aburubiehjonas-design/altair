@@ -206,6 +206,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => [l.id, { q: fmtQ(prefill?.[l.id]?.quantity ?? l.quantity), p: fmtQ(prefill?.[l.id]?.unitPriceHt ?? l.unitPriceHt) }])));
   const total = Money.sum(lines.map((l) => { const v = vals[l.id]!; return okNum(v.q) && okNum(v.p) ? Money.of(new D(norm(v.q)).times(norm(v.p))).round() : Money.zero(); }));
   const ordered = Money.sum(lines.map((l) => Money.of(new D(l.quantity).times(l.unitPriceHt)).round()));
+  const anyGap = !total.equals(ordered) || lines.some((l) => { const v = vals[l.id]!; return !okNum(v.q) || !new D(norm(v.q)).eq(l.quantity); });
   const missingLines = lines.filter((l) => { const v = vals[l.id]!; return okNum(v.q) && new D(norm(v.q)).lt(l.quantity); });
   const [backorder, setBackorder] = useState(false);
   const [temps, setTemps] = useState<Record<string, string>>({});
@@ -222,12 +223,16 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="id" value={orderId} />
-      <div className="grid gap-4 sm:grid-cols-4">
+      {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
+      <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
+        <summary className="cursor-pointer py-1 font-medium text-muted">Reçue aujourd&apos;hui à {quarter}{deliveryNoteNumber ? ` · BL ${deliveryNoteNumber}` : ""} · modifier</summary>
+      <div className="mt-2 grid gap-4 pb-2 sm:grid-cols-4">
         <div><Label htmlFor="r-date" required>Date de réception</Label><Input id="r-date" type="date" name="receivedDate" defaultValue={today} max={today} required /></div>
         <div><Label htmlFor="r-time">Heure</Label><Input id="r-time" type="time" name="receivedTime" step={900} defaultValue={quarter} /></div>
         <div><Label htmlFor="r-bl">N° de bon de livraison</Label><Input id="r-bl" name="deliveryNoteNumber" defaultValue={deliveryNoteNumber ?? undefined} maxLength={60} /></div>
         <div><Label htmlFor="r-comment">Commentaire</Label><Input id="r-comment" name="comment" /></div>
       </div>
+      </details>
       {prefill && <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.</Alert>}
       {/* v0.257 (demande du porteur, maquette validée le 07/12/2026) : on touche chaque produit, une fenêtre s'ouvre au centre. */}
       <ul className="space-y-2" data-reception-lines>
@@ -252,7 +257,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
                 </span>
                 {bad ? <span className="flex items-center gap-1 text-[12px] font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
                   : done.has(l.id) ? <span className="text-[12px] font-bold text-success">✓ Conforme</span>
-                  : <span className="rounded-lg border border-accent px-2.5 py-1 text-[12px] font-bold text-accent">Valider</span>}
+                  : <span className="text-[12px] font-semibold text-muted">Conforme</span>}
               </button>
             </li>
           );
@@ -332,7 +337,7 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
       )}
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
-        <Button type="submit" disabled={p}>{p ? "Enregistrement…" : "Valider la réception"}</Button>
+        <Button type="submit" disabled={p} data-reception-submit>{p ? "Enregistrement…" : anyGap || lines.some((l) => tooWarm(l)) ? "Valider la réception" : "Tout est conforme"}</Button>
       </div>
       <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
       <Result s={s} />

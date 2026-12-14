@@ -7,7 +7,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/components/ui/cn";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
-import { NO_ZONE, compareZones, zoneOf } from "@/lib/stock/storage-zones";
+import { compareZones, zoneOf } from "@/lib/stock/storage-zones";
 import { setZoneAction } from "../../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
@@ -42,12 +42,14 @@ function writeBackup(id: string, v: Record<string, Entry> | null) {
 
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
 export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: string; rows: CountRow[]; zones: string[] }) {
-  const [rows, setRows] = useState(initialRows);
-  // Zone choisie sur l'écran d'inventaire : enregistrée tout de suite sur la fiche produit.
-  const moveTo = (itemId: string, zone: string) => {
-    setRows((rs) => rs.map((r) => (r.itemId === itemId ? { ...r, zone: zone || null } : r)));
-    const f = new FormData(); f.set("id", itemId); f.set("zone", zone);
-    void setZoneAction(f);
+  const [rows] = useState(initialRows);
+  // A-08 (audit Achats 14/12) : la zone se choisit une fois en haut (« Je compte dans… ») ; les produits sans zone
+  // comptés sur cet appareil y sont rangés à l'enregistrement, sans liste déroulante par ligne.
+  const [here, setHere] = useState("");
+  const noZone = rows.filter((r) => !r.zone).length;
+  const storeZones = () => {
+    if (!here) return;
+    for (const r of rows) if (!r.zone && touched.has(r.itemId)) { const f = new FormData(); f.set("id", r.itemId); f.set("zone", here); void setZoneAction(f); }
   };
   const [s, a, p] = useActionState(saveCountsAction, idle);
   const aSubmit = useKeptSubmit(s, a);
@@ -117,7 +119,7 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   const ordered = [...groups.entries()].sort(([x], [y]) => (byZone && !cat ? compareZones(x.split(" · ")[0]!, y.split(" · ")[0]!) : 0) || x.localeCompare(y, "fr"));
 
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-4">
+    <form action={a} onSubmit={(e) => { storeZones(); aSubmit(e); }} className="space-y-4">
       <input type="hidden" name="id" value={id} />
       {rows.filter((r) => touched.has(r.itemId)).map((r) => { const t = totalOf(r); return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />; })}
 
@@ -139,6 +141,16 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
         </div>
         <BarcodeScan onCode={onScan} label="Scanner" />
         </div>
+        {noZone > 0 && zoneChoices.length > 0 && (
+          <label className="flex flex-wrap items-center gap-2 text-[13px]" data-count-here>
+            <span className="text-muted">Je compte dans</span>
+            <select value={here} onChange={(e) => setHere(e.target.value)} className="h-11 rounded-[10px] border border-border bg-surface px-2 text-[14px] lg:h-10" aria-label="Zone où je compte">
+              <option value="">— (ne pas ranger)</option>
+              {zoneChoices.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+            {here && <span className="text-muted">Les {noZone} produit{noZone > 1 ? "s" : ""} sans zone que vous comptez y seront rangés.</span>}
+          </label>
+        )}
         {scan && <div aria-live="polite" data-scan-result><Alert tone={scan.tone} title={scan.text} /></div>}
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label={byZone ? "Zone" : "Catégorie"} data-count-chips={byZone ? "zone" : "categorie"}>
           {[["", "Tout"] as const, ...chips].map(([code, label]) => {
@@ -169,7 +181,7 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
                 <span className={cn("num text-[11px]", done === list.length ? "text-success" : "text-muted")}>{done} / {list.length}</span>
               </header>
               <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-                {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} zones={!r.zone ? zoneChoices : null} onZone={(z) => moveTo(r.itemId, z)} />)}
+                {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} />)}
               </ul>
             </section>
           );
@@ -202,27 +214,21 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   );
 }
 
-function CountLine({ r, entry, total, invalid, onChange, zones, onZone }: { r: CountRow; entry: Entry; total: D | null; invalid: boolean; onChange: (p: Partial<Entry>) => void; zones: string[] | null; onZone: (z: string) => void }) {
+function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry: Entry; total: D | null; invalid: boolean; onChange: (p: Partial<Entry>) => void }) {
   const ref = r.expected ?? r.theoretical;
-  const gap = total !== null && ref != null ? total.minus(ref) : null;
+  // Pas d'écart contre un théorique inconnu ou nul (stock jamais suivi) : il n'aurait aucun sens (A-08).
+  const gap = total !== null && ref != null && !new D(ref).isZero() ? total.minus(ref) : null;
   const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${frNum(r.packSize)} ${r.unit}` : null;
   return (
     <li className={cn("flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", total !== null && "bg-success/5")}>
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{r.name}</p>
         <p className="mt-0.5 text-xs text-muted">
-          Théorique : {r.theoretical === null ? "inconnu" : `${frNum(r.theoretical)} ${r.unit}`}
+          {r.theoretical !== null && !new D(r.theoretical).isZero() && <>Théorique : {frNum(r.theoretical)} {r.unit}</>}
           {r.expected != null && <span className="ml-1.5" title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">· attendu selon les ventes : {frNum(r.expected)} {r.unit}</span>}
           {gap !== null && !gap.isZero() && <span className={cn("ml-1.5 font-medium", gap.lt(0) ? "text-warning" : "text-info")}>écart {gap.gt(0) ? "+" : "−"}{frNum(gap.abs())} {r.unit}</span>}
-          {r.lastPrice ? <span className="ml-1.5">· {r.lastPrice}</span> : <span className="ml-1.5 text-warning">· aucun prix</span>}
+          {r.lastPrice ? <span className="ml-1.5">· {r.lastPrice}</span> : <span className="ml-1.5 text-muted">· aucun prix</span>}
         </p>
-        {zones && (
-          <select aria-label={`Zone de ${r.name}`} defaultValue="" onChange={(e) => onZone(e.target.value)} data-zone-select
-            className="mt-1.5 h-9 rounded-[10px] border border-dashed border-border-strong bg-surface px-2 text-[13px] text-muted">
-            <option value="">{NO_ZONE} · ranger dans…</option>
-            {zones.map((z) => <option key={z} value={z}>{z}</option>)}
-          </select>
-        )}
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {pack && (

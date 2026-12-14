@@ -129,6 +129,19 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
 export function purchasingEntries(modules: readonly string[], central = true, manage = true): NavEntry[] {
   const stock = modules.includes("stocks"), recipes = modules.includes("menus");
   const e = (section: string, href: string, label: string, icon: string, also: readonly string[] = [], exact = false): NavEntry => ({ href, label, icon, also, section, ...(exact ? { exact } : {}) });
+  // Restaurants (audit Achats A-01, 14/12/2026) : 17 entrées → 7 gestes du quotidien + 2 réglages. Les autres pages restent
+  // ouvertes, en onglets de leur groupe (PURCHASING_GROUPS) : Inventaire, Fournisseurs et prix, Suivi.
+  if (!central) return [
+    e("Achats", "/achats/accueil", "Accueil", "LayoutGrid", [], true),
+    ...(manage ? [e("Achats", "/achats/catalogue", "Commander", "ShoppingCart", ["/achats/commandes/nouvelle"])] : []),
+    e("Achats", "/achats/receptions", "Réceptions", "Truck"),
+    ...(stock ? [e("Achats", "/stocks/inventaires", "Inventaire", "ClipboardCheck", ["/stocks/pertes", "/stocks/ratio-matiere", "/stocks/ecarts"])] : []),
+    ...(recipes ? [e("Achats", "/menus", "Recettes", "ChefHat")] : []),
+    e("Achats", "/fournisseurs", "Fournisseurs et prix", "Store", ["/achats/mercuriales", "/achats/prix", "/achats/comparatif", "/stocks/produits"]),
+    e("Achats", "/achats/tableau-de-bord", "Suivi", "LayoutDashboard", ["/achats/commandes", "/achats/commandes-groupees", "/achats/controle", "/achats/avoirs", "/achats/prix/hausses", "/achats/etablissements", "/achats/budgets"]),
+    ...(manage ? [e("Paramètres", "/achats/appareils", "Tablettes et téléphones", "Smartphone")] : []),
+    e("Paramètres", "/achats/reglages", "Réglages", "Settings"),
+  ];
   return [
     ...(manage ? [e("Opérations", "/achats/catalogue", "Commander", "ShoppingCart")] : []),
     e("Opérations", "/achats/receptions", "Réceptions", "Truck"),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { supplierComparison } from "@/lib/services/supplier-offers";
@@ -76,14 +77,13 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
         description="Prix de vos mercuriales comparés au kg, au litre ou à la pièce. Les économies sont une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable." />
 
       {scope.establishments.length > 1 && (
-        <form method="get" className="mb-4 flex flex-wrap items-center gap-2">
+        <AutoForm className="mb-4 flex flex-wrap items-center gap-2" label="Établissement">
           {vue !== "fournisseurs" && <input type="hidden" name="vue" value={vue} />}
           <Select name="e" defaultValue={scope.selection} className="h-9 w-auto text-[13px]" aria-label="Établissement">
             <option value="all">Tous les établissements</option>
             {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
-        </form>
+        </AutoForm>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-comparatif-kpis>

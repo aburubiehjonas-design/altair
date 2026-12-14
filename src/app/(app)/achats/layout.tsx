@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";
+import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
 
 /** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
 export const metadata = moduleAppMetadata("achats");
@@ -10,5 +11,5 @@ export const metadata = moduleAppMetadata("achats");
  * et dans la barre du bas et l'accueil du module sur tablette et téléphone.
  */
 export default function PurchasesLayout({ children }: { children: ReactNode }) {
-  return <><ManifestSync prefix="/achats" />{children}</>;
+  return <><ManifestSync prefix="/achats" /><PurchasingGroupTabs />{children}</>;
 }
