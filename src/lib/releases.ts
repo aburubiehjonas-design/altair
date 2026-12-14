@@ -26,6 +26,32 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.443.0",
+    date: "2026-12-14",
+    title: "Site : l'icône de chaque application, slogan en haut de l'inscription",
+    highlights: [
+      { text: "Sur le site public, chaque application ALTAIR est présentée avec sa vraie icône, celle des boutiques, devant son nom.", href: "/decouvrir#applications" },
+      { text: "Inscription et connexion sur ordinateur : « Tout voir. Tout comprendre. Tout anticiper. » s'affiche en haut, sous le logo, et reste visible pendant que vous remplissez le formulaire.", href: "/inscription" },
+    ],
+  },
+  {
+    version: "0.442.0",
+    date: "2026-12-14",
+    title: "Réception : on reçoit dans le conditionnement commandé",
+    highlights: [
+      { text: "Une ligne commandée en colis se reçoit en colis, au prix du colis : 3 colis commandés s'affichent « 3 colis », plus « 90 » unités. Le stock reste compté en unités.", href: "/achats/receptions" },
+    ],
+  },
+  {
+    version: "0.441.0",
+    date: "2026-12-14",
+    title: "Achats : le bon de commande se télécharge",
+    highlights: [
+      { text: "« Télécharger le bon de commande » enregistre le PDF sous son numéro, le fournisseur et la date de commande (par exemple BC-2026-0012-Metro-2026-12-14.pdf).", href: "/achats/commandes" },
+    ],
+    fixes: ["Le bon de commande ne s'ouvrait pas dans l'application Commande du téléphone : il s'ouvre maintenant dans le navigateur du téléphone, prêt à enregistrer ou partager."],
+  },
+  {
     version: "0.440.0",
     date: "2026-12-14",
     title: "Photothèque produits : ranger et lier plus de produits",

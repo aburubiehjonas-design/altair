@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
+import { storeAppIcon } from "@/components/site/stores";
 import { STORES, anyStoreLive, storeLive, storesSentence, type StoreListing } from "@/lib/site/stores";
 
 // Site public : applications sur l'App Store et Google Play (demande du porteur, 14/12/2026).
@@ -35,5 +36,9 @@ describe("site public : boutiques d'applications", () => {
     expect(storesSentence(half)).toBe("Disponibles sur Google Play, bientôt sur l'App Store");
     expect(storesSentence(soon.map((s) => ({ ...s, appUrl: url })))).toBe("Disponibles sur l'App Store et Google Play");
     expect(storesSentence()).toBe("Disponibles sur Google Play, bientôt sur l'App Store");
+  });
+
+  it("chaque application a son icône de boutique devant son nom (demande du porteur, 14/12/2026)", () => {
+    for (const a of STORE_APPS) expect(existsSync(join("public", storeAppIcon(a.code))), a.code).toBe(true);
   });
 });

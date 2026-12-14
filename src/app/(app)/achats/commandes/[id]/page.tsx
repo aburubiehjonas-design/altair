@@ -19,6 +19,9 @@ import { CancelOrderForm, OrderEditor, ReceptionForm, ReorderForm, type CatalogR
 import { confirmOrderAction, deleteDraftOrderAction } from "../actions";
 import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
 import { SupplierControlCard } from "./supplier-control-card";
+import { OrderPdfButton } from "./pdf-button";
+import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
+import { parisDate } from "@/lib/team/clock";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
@@ -68,7 +71,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         description={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <Badge tone={status === "received" ? "success" : status === "cancelled" ? "danger" : status === "draft" && o.approvalRequestedAt ? "warning" : status === "confirmed" ? "info" : "neutral"}>{status === "draft" && o.approvalRequestedAt ? "À valider" : ORDER_STATUS_LABELS[status]}</Badge>
-          {status !== "draft" && <a href={`/achats/commandes/${id}/pdf`} target="_blank" rel="noopener" data-order-pdf className={buttonClass("secondary", "sm")}>Bon de commande PDF</a>}
+          {status !== "draft" && o.number && <OrderPdfButton orderId={id} fileName={orderPdfFileName({ number: o.number, supplier: supplier.name, orderedOn: parisDate(o.orderedAt ?? o.createdAt) })} />}
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
@@ -82,7 +85,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {ok === "recommande" && status === "draft" && <div className="mb-4"><Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.</Alert></div>}
       {ok === "envoyee" && o.number && status !== "draft" && (mailResult === "ok" && o.emailedTo
         ? <div className="mb-4" data-order-emailed><Alert tone="success" title={`Commande ${o.number} envoyée à ${o.emailedTo}.`}>Elle attend maintenant sa livraison dans Réceptions, le {day(o.expectedDate)}.</Alert></div>
-        : <div className="mb-4"><Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>{mailResult === "sans_boite" ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). " : mailResult === "sans_adresse" || mailResult === "adresse_invalide" ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. " : mailResult ? "L'e-mail n'a pas pu être préparé. " : ""}Transmettez-la au fournisseur : e-mail prérempli ou bon de commande PDF. Elle attend sa livraison dans Réceptions.</Alert></div>)}
+        : <div className="mb-4"><Alert tone={mailResult ? "warning" : "success"} title={`Commande ${o.number} validée.`}>{mailResult === "sans_boite" ? "L'e-mail n'est pas parti : aucune boîte d'envoi n'est reliée (Réglages › E-mails). " : mailResult === "sans_adresse" || mailResult === "adresse_invalide" ? "L'e-mail n'est pas parti : l'adresse du fournisseur manque ou est invalide sur sa fiche. " : mailResult ? "L'e-mail n'a pas pu être préparé. " : ""}Transmettez-la au fournisseur : e-mail prérempli ou bon de commande à télécharger. Elle attend sa livraison dans Réceptions.</Alert></div>)}
       {o.emailedTo && o.emailedAt && ok !== "envoyee" && <p className="mb-4 text-xs text-muted" data-order-emailed>Envoyée par e-mail à {o.emailedTo} le {o.emailedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.</p>}
       {ok === "recue" && status === "received" && o.receivedHt && <div className="mb-4"><Alert tone="success" title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`} /></div>}
       {o.groupId && <div className="mb-4"><Alert tone="info" title="Ce bon fait partie d'une commande groupée.">Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les établissements et l&apos;envoi se fait en une fois. <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">Voir la commande groupée</Link></Alert></div>}
