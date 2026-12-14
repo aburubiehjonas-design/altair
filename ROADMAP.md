@@ -1,5 +1,7 @@
 # Feuille de route
 
+**14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
+
 **13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).
 **13/12/2026 (v0.420)** : Achats, prix du colis repris pour les anciennes saisies ; recherche Commander par début de mot.
 **13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
