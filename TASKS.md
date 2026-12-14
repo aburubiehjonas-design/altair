@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.446 provisoire). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.
+- [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.450). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.
 - [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).
 - [x] Site public : applications sur Google Play (lien par appli) et « Bientôt sur l'App Store » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).

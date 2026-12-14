@@ -1620,10 +1620,10 @@
       "breakpoints": true
     },
     {
-      "idx": 231,
+      "idx": 234,
       "version": "7",
-      "when": 1797280750509,
-      "tag": "0231_panier_partage",
+      "when": 1797281977584,
+      "tag": "0234_panier_partage",
       "breakpoints": true
     }
   ]

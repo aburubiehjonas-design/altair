@@ -1,5 +1,5 @@
 {
-  "id": "b2219ca6-1437-4575-b863-bc632c15e286",
+  "id": "28c9de3d-a93e-4807-89b3-3f84e7cd9e56",
   "prevId": "2d819fc0-5750-4bbe-84c6-7b02b1b9ebb0",
   "version": "7",
   "dialect": "postgresql",
@@ -36220,12 +36220,6 @@
           "name": "purchase_carts_establishment_uq",
           "columns": [
             {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
               "expression": "establishment_id",
               "isExpression": false,
               "asc": true,
@@ -36233,6 +36227,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "purchase_carts_org_idx": {
+          "name": "purchase_carts_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

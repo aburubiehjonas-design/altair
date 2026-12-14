@@ -1391,7 +1391,7 @@ export const purchaseCarts = pgTable("purchase_carts", {
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
-}, (t) => [uniqueIndex("purchase_carts_establishment_uq").on(t.organizationId, t.establishmentId)]);
+}, (t) => [uniqueIndex("purchase_carts_establishment_uq").on(t.establishmentId), index("purchase_carts_org_idx").on(t.organizationId)]);
 
 export const purchaseOrderLines = pgTable("purchase_order_lines", {
   id: uuid("id").primaryKey().defaultRandom(),
