@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.443.0",
+    version: "0.446.0",
     date: "2026-12-14",
     title: "Site : l'icône de chaque application, slogan en haut de l'inscription",
     highlights: [
