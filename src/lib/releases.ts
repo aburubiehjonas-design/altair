@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.432.0",
+    date: "2026-12-14",
+    title: "HACCP : encore moins de saisie",
+    highlights: [
+      { text: "Chaque tâche a son heure : sans heure réglée, le nettoyage et les listes sont dus avant 15 h (réglable), l'ouverture avant 11 h.", href: "/haccp/heures" },
+      { text: "Plus de réseau ? Le nettoyage et les listes de contrôle se valident quand même : ALTAIR les envoie dès que le réseau revient." },
+      { text: "Photo de l'étiquette : le lot et la DLC se remplissent tout seuls, il suffit de vérifier.", href: "/haccp/tracabilite?mode=detaillee" },
+      { text: "Chaque lundi matin, un e-mail court : ce qui a été fait la semaine dernière et les jours incomplets." },
+    ],
+  },
+  {
     version: "0.431.0",
     date: "2026-12-14",
     title: "HACCP plus court et plus clair",

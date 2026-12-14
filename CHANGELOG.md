@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.432.0] — 14/12/2026 — HACCP lot 2 : zéro saisie (audit v0.429)
+
+### Ajouté (Jonas, 14/12/2026 : « Les 3 lots, un par un » ; lot 2 de l'audit HACCP, H-11, H-12, H-14, H-20)
+- H-20 Heures par défaut : plus de « Dès que possible » toute la journée. Une tâche de nettoyage ou une liste sans heure est due avant 15 h (réglable dans HACCP › Heures et jours, « Nettoyage et listes sans heure : avant »), une liste ou tâche « ouverture / mise en place » avant 11 h, « fermeture / fin de service / soir » avant 23 h 30. Règle pure `effectiveDueBy` (`src/lib/haccp/now.ts`). Les rappels « HACCP en retard » s'appliquent donc aussi à ces tâches. Colonne `haccp_day_settings.default_due_by`.
+- H-12 Sans réseau : le nettoyage (page Nettoyage et « C'est fait » de À faire maintenant) et les listes de contrôle se valident aussi sans réseau, comme les températures depuis v0.172. Gardés sur l'appareil (`src/lib/haccp/offline-actions.ts`, localStorage) avec l'heure réelle et un identifiant d'appareil, envoyés au retour du réseau (bandeau `data-haccp-offline` en haut des pages HACCP, toutes les minutes ou au retour du réseau). Côté serveur : `recordCleaning` / `submitChecklist` acceptent `offline { at, clientRef }` (72 h au plus, pas dans le futur), colonnes `client_ref` + index uniques : un renvoi n'est jamais compté deux fois. Les photos ne sont pas gardées hors ligne.
+- H-14 Résumé HACCP du lundi : à partir du lundi 8 h, une fois par organisation et par semaine, chaque responsable HACCP reçoit par e-mail (et dans la cloche) ce qui a été fait sur ce qui était attendu la semaine écoulée, par établissement et par module, avec les jours incomplets. Activé d'office, désactivable dans Notifications (« Résumé HACCP du lundi »). Rien pour une organisation sans réglage HACCP ni de démonstration. `src/lib/haccp/weekly.ts`, `src/lib/services/haccp-weekly.ts`, étape du planificateur.
+- H-11 Lot et DLC lus sur la photo : dans Traçabilité › Avec le produit et à la complétion d'une étiquette prise en rafale, le n° de lot et la DLC (ou DDM) sont lus sur la photo (Tesseract local, gratuit) et pré-remplis si les champs sont vides ; « Lu sur la photo : vérifiez ». Rien n'est enregistré sans l'équipe. Règles `src/lib/haccp/label-text.ts` (« LOT », « L: », « À consommer jusqu'au », « DLC », « DDM »…).
+- Migration `0226_haccp_lot2_zero_saisie`.
+- Tests : `tests/unit/haccp-now.test.ts` (heures par défaut), `haccp-offline-actions`, `haccp-weekly`, `haccp-label-text` ; intégration `haccp-offline-routines`, `haccp-weekly`, `haccp-label-read`.
+
+### Limites
+- Lecture de l'étiquette : texte imprimé net seulement (pas d'écriture à la main, photo floue = champs vides) ; vérifiée par les tests avec le transport simulé, pas sur de vraies étiquettes dans le conteneur (Tesseract installé seulement sur le serveur). Hors ligne : la page doit être ouverte avant la coupure (pas de cache des pages).
+
 ## [0.431.0] — 14/12/2026 — HACCP lot 1 : plus court, plus clair (audit v0.429)
 
 ### Modifié (Jonas, 14/12/2026 : « minimalist… rapide simple et complet… racourcire, et le visuel aussi » ; lot 1 de l'audit HACCP, H-01 à H-10, H-18, H-19, H-21, H-22)
