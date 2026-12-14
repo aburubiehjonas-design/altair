@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP, lot 3 « la référence » : « Tout est fait », plats témoins en option, personnel dans le dossier et PMS scellé, code-barres en traçabilité (v0.433). Reste H-13 (Firebase + clé Apple de Jonas).
 - [x] Audit HACCP, lot 2 « zéro saisie » : heures par défaut des tâches, nettoyage et listes sans réseau, lot/DLC lus sur la photo, résumé HACCP du lundi (v0.432). Reste le lot 3.
 - [x] Audit HACCP v0.429 (71/100), lot 1 « plus court, plus clair » : accueil 504 → 145 mots, 6 tuiles aux couleurs franches, jours de fermeture + « On est ouvert », nettoyage compté pareil, choix du restaurant sans bouton, onglets tablette, 44 px (v0.431). Suivent lot 2 (zéro saisie : OCR lot/DLC, hors ligne partout, heures par défaut, e-mail du lundi) et lot 3, chacun avec l'accord de Jonas.
 - [x] Mes notes partout : pages retrouvées par la fiche Google ou recherche préremplie (nom + adresse), lien d'avis déduit, Uber Eats et Deliveroo retirés (v0.430).
