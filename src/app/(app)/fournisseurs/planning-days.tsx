@@ -5,12 +5,15 @@
  * à l'état enregistré et la raison s'affiche. « Cde » marque le jour où il faut commander (délai du fournisseur).
  * v0.369 (Jonas 12/12/2026) : le délai (J+1…), l'heure limite et le franco se changent aussi dans la ligne, enregistrés tout de
  * suite sur la fiche du fournisseur ; les « Cde » suivent le nouveau délai.
+ * v0.429 (Jonas 13/12/2026) : le « Cas particulier » s'écrit directement dans la case (Entrée ou clic ailleurs enregistre,
+ * Échap annule), sans passer par la fiche. Le franco se choisit en € HT, en bouteilles ou en litres.
  */
 import { useState, useTransition } from "react";
 import { Check, Truck } from "lucide-react";
 import { WEEKDAYS, normalizeDays, orderWeekdays } from "@/lib/purchasing/order-day";
 import { cn } from "@/components/ui/cn";
 import { savePlanningTermsAction, toggleDeliveryDayAction } from "./actions";
+import { FRANCO_UNITS, FRANCO_UNIT_LABELS, francoAmount, francoOf, type Franco, type FrancoUnit } from "@/lib/purchasing/franco";
 
 /** « 200.0000 » → « 200 », « 150.5000 » → « 150,50 » (saisie française, sans flottant). */
 const francoText = (v: string | null) => {
@@ -25,16 +28,20 @@ const CUTOFFS = Array.from({ length: 38 }, (_, i) => `${String(5 + Math.floor(i 
 const hourLabel = (h: string) => h.replace(/^0/, "").replace(":", " h ").replace(/ h 00$/, " h");
 const leadLabel = (n: number) => (n === 0 ? "Jour même" : `J+${n}`);
 
-export function PlanningRowCells({ supplierId, supplierName, initialDays, initialLeadTimeDays, initialCutoff, initialMinOrderHt, orderNote, todayW, canEdit }: {
+export function PlanningRowCells({ supplierId, supplierName, initialDays, initialLeadTimeDays, initialCutoff, initialFranco, orderNote, todayW, canEdit }: {
   supplierId: string; supplierName: string; initialDays: number[]; initialLeadTimeDays: number | null; initialCutoff: string | null;
-  initialMinOrderHt: string | null; orderNote: string | null; todayW: number; canEdit: boolean;
+  initialFranco: Franco | null; orderNote: string | null; todayW: number; canEdit: boolean;
 }) {
   const [days, setDays] = useState<number[]>(normalizeDays(initialDays));
   const [leadTimeDays, setLead] = useState<number | null>(initialLeadTimeDays);
   const [cutoff, setCutoff] = useState<string | null>(initialCutoff);
   const [savedCutoff, setSavedCutoff] = useState<string | null>(initialCutoff);
-  const [franco, setFranco] = useState<string>(francoText(initialMinOrderHt));
-  const [savedFranco, setSavedFranco] = useState<string>(francoText(initialMinOrderHt));
+  const [franco, setFranco] = useState<string>(francoText(initialFranco?.min ?? null));
+  const [savedFranco, setSavedFranco] = useState<string>(francoText(initialFranco?.min ?? null));
+  const [unit, setUnit] = useState<FrancoUnit>(initialFranco?.unit ?? "eur");
+  const [savedUnit, setSavedUnit] = useState<FrancoUnit>(initialFranco?.unit ?? "eur");
+  const [note, setNote] = useState<string>(orderNote ?? "");
+  const [savedNote, setSavedNote] = useState<string>(orderNote ?? "");
   const [error, setError] = useState<string | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -42,13 +49,15 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
   const [termsPending, startTerms] = useTransition();
   const lead = Math.max(0, leadTimeDays ?? 1);
 
-  const saveTerm = (field: "minOrderHt" | "leadTimeDays" | "orderCutoff", value: string, rollback: () => void) => {
+  const saveTerm = (field: "minOrderHt" | "leadTimeDays" | "orderCutoff" | "orderNote", value: string, rollback: () => void, francoUnit?: FrancoUnit) => {
     setTermsError(null); setSaved(null);
     startTerms(async () => {
-      const r = await savePlanningTermsAction(supplierId, field, value);
+      const r = await savePlanningTermsAction(supplierId, field, value, francoUnit);
       if (!r.ok) { rollback(); setTermsError(r.error); return; }
       setLead(r.leadTimeDays); setCutoff(r.orderCutoff); setSavedCutoff(r.orderCutoff);
-      const f = francoText(r.minOrderHt); setFranco(f); setSavedFranco(f);
+      const fr = francoOf(r), f = francoText(fr?.min ?? null); setFranco(f); setSavedFranco(f);
+      if (fr) { setUnit(fr.unit); setSavedUnit(fr.unit); } else if (field === "minOrderHt" && francoUnit) setSavedUnit(francoUnit);
+      setNote(r.orderNote ?? ""); setSavedNote(r.orderNote ?? "");
       setSaved(field);
     });
   };
@@ -66,7 +75,7 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
     });
   };
 
-  const prevLead = leadTimeDays, prevFranco = savedFranco;
+  const prevLead = leadTimeDays, prevFranco = savedFranco, prevNote = savedNote, prevUnit = savedUnit;
   const field = "h-9 rounded-lg border border-border bg-surface px-2 text-sm font-medium shadow-xs focus:border-accent focus:outline-none disabled:opacity-60";
   return (
     <>
@@ -85,7 +94,7 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
           </span>
         ) : rhythmText(leadTimeDays, cutoff)}
         {termsError ? <span role="alert" className="mt-0.5 block max-w-56 whitespace-normal text-[10px] font-semibold text-danger">{termsError}</span>
-          : saved && saved !== "minOrderHt" ? <span className="mt-0.5 block text-[10px] text-success" data-planning-saved>Enregistré</span> : null}
+          : saved && saved !== "minOrderHt" && saved !== "orderNote" ? <span className="mt-0.5 block text-[10px] text-success" data-planning-saved>Enregistré</span> : null}
       </td>
       <td className="num whitespace-nowrap px-3 py-2">
         {canEdit ? (
@@ -93,13 +102,30 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
             <input inputMode="decimal" className={cn(field, "w-24 text-right")} value={franco} placeholder="Sans" disabled={termsPending} aria-label={`Franco de ${supplierName} en euros HT`} data-planning-franco
               title="Minimum de commande HT (vide : sans franco)" onChange={(e) => setFranco(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-              onBlur={() => { if (franco.trim() !== prevFranco) saveTerm("minOrderHt", franco, () => setFranco(prevFranco)); }} />
-            <span className="text-xs text-muted">€ HT</span>
+              onBlur={() => { if (franco.trim() !== prevFranco) saveTerm("minOrderHt", franco, () => setFranco(prevFranco), unit); }} />
+            {/* Unité du franco (v0.429) : euros HT, bouteilles ou litres ; vérifiée au panier dans cette unité. */}
+            <select className={cn(field, "w-[8.5rem]")} value={unit} disabled={termsPending} aria-label={`Unité du franco de ${supplierName}`} data-planning-franco-unit
+              title="Franco en euros HT, en bouteilles ou en litres" onChange={(e) => { const u = e.target.value as FrancoUnit; setUnit(u); if (franco.trim()) saveTerm("minOrderHt", franco, () => setUnit(prevUnit), u); }}>
+              {FRANCO_UNITS.map((u) => <option key={u} value={u}>{FRANCO_UNIT_LABELS[u]}</option>)}
+            </select>
           </span>
-        ) : franco ? `${franco} € HT` : <span className="text-muted">Sans franco</span>}
+        ) : franco ? francoAmount(unit, franco.replace(",", ".")) : <span className="text-muted">Sans franco</span>}
         {saved === "minOrderHt" && !termsError && <span className="mt-0.5 block text-[10px] text-success">Enregistré</span>}
       </td>
-      <td className="max-w-64 px-3 py-2.5 text-xs font-medium text-danger">{orderNote ?? ""}</td>
+      <td className="min-w-48 max-w-64 px-3 py-2 text-xs font-medium text-danger">
+        {canEdit ? (
+          <textarea rows={2} maxLength={300} className="block w-full resize-y rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-xs font-medium leading-snug text-danger placeholder:font-normal placeholder:text-muted hover:border-border focus:border-accent focus:bg-surface focus:outline-none disabled:opacity-60"
+            value={note} placeholder="Écrire un cas particulier…" disabled={termsPending} aria-label={`Cas particulier de ${supplierName}`} data-planning-note
+            title="Ex. commande le dimanche pour le lundi. Entrée ou clic ailleurs : enregistré. Échap : annuler."
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); }
+              else if (e.key === "Escape") { setNote(prevNote); requestAnimationFrame(() => (e.target as HTMLTextAreaElement).blur()); }
+            }}
+            onBlur={() => { if (note.trim() !== prevNote.trim()) saveTerm("orderNote", note, () => setNote(prevNote)); }} />
+        ) : (savedNote || "")}
+        {saved === "orderNote" && !termsError && <span className="mt-0.5 block px-2 text-[10px] text-success">Enregistré</span>}
+      </td>
       {WEEKDAYS.map((d, i) => {
         const on = all || days.includes(d.n);
         const last = on && days.length === 1;

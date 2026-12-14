@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { customerRefFor } from "./supplier-customer-refs";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
@@ -162,12 +163,28 @@ export async function rebalanceGroupFeesUnchecked(tx: Tx | DB, organizationId: s
 
 /** Envoi : attribue le numéro BC-AAAA-NNNN. L'envoi effectif au fournisseur reste à faire par l'utilisateur. */
 /** Refuse l'envoi d'une commande dont les produits HT n'atteignent pas le franco (minimum de commande) du fournisseur. */
-export async function assertFranco(dbx: DB, supplierId: string, linesHt: string) {
-  const [sup] = await dbx.select({ name: schema.suppliers.name, min: schema.suppliers.minOrderHt }).from(schema.suppliers).where(eq(schema.suppliers.id, supplierId));
-  if (!sup?.min || !new D(sup.min).gt(0)) return;
-  const ht = Money.of(linesHt), min = Money.of(sup.min);
-  if (ht.compare(min) >= 0) return;
-  throw new OrderError(`Franco non atteint chez ${sup.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`);
+export async function assertFranco(dbx: DB, supplierId: string, linesHt: string, orderId: string) {
+  const [sup] = await dbx.select({ name: schema.suppliers.name, minOrderHt: schema.suppliers.minOrderHt, minOrderQuantity: schema.suppliers.minOrderQuantity, minOrderUnit: schema.suppliers.minOrderUnit })
+    .from(schema.suppliers).where(eq(schema.suppliers.id, supplierId));
+  const franco = sup ? francoOf(sup) : null;
+  if (!franco) return;
+  if (franco.unit === "eur") {
+    const ht = Money.of(linesHt), min = Money.of(franco.min);
+    if (ht.compare(min) >= 0) return;
+    throw new OrderError(`Franco non atteint chez ${sup!.name} : minimum ${formatEUR(min)} HT, commande ${formatEUR(ht)} HT (encore ${formatEUR(min.sub(ht))}). La commande reste en brouillon.`);
+  }
+  // Franco en bouteilles ou en litres (v0.429) : compté sur les produits du bon, dans l'unité du fournisseur.
+  const st = francoStatus(franco, await francoLinesOf(dbx, orderId));
+  if (st.ok) return;
+  throw new OrderError(`Franco non atteint chez ${sup!.name} : minimum ${francoAmount(franco.unit, franco.min)}, commande ${francoAmount(franco.unit, st.reached)} (encore ${francoAmount(franco.unit, st.missing)}). La commande reste en brouillon.`);
+}
+
+/** Lignes d'un bon pour le calcul du franco (quantité en unités de stock, unité et contenance du produit). */
+async function francoLinesOf(dbx: DB, orderId: string): Promise<FrancoLine[]> {
+  const rows = await dbx.select({ qty: schema.purchaseOrderLines.quantity, ht: schema.purchaseOrderLines.lineHt, unit: schema.purchaseItems.unit, netQuantity: schema.purchaseItems.netQuantity, netUnit: schema.purchaseItems.netUnit })
+    .from(schema.purchaseOrderLines).innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+    .where(eq(schema.purchaseOrderLines.orderId, orderId));
+  return rows.map((r) => ({ item: { unit: r.unit, netQuantity: r.netQuantity, netUnit: r.netUnit }, stockQty: r.qty, ht: r.ht }));
 }
 
 export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaultDb, opts: { fromGroup?: boolean; approved?: boolean } = {}) {
@@ -178,7 +195,7 @@ export async function sendOrder(ctx: AccessContext, id: string, dbx: DB = defaul
   if (!n) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
   // Franco (v0.296, demande du porteur du 09/12/2026 : « impossible de commander si pas franco effectué au minimum ») :
   // une commande sous le minimum du fournisseur reste en brouillon. Commande groupée : minimum vérifié sur le groupe.
-  if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt);
+  if (!o.groupId) await assertFranco(dbx, o.supplierId, o.linesHt, o.id);
   // Budget du poste (v0.401) : au-delà, la commande attend la validation d'un responsable (sauf commande groupée, préparée par la direction).
   if (!o.costCenter) o.costCenter = await assignCostCenterUnchecked(ctx, id, dbx);
   if (!opts.fromGroup && !opts.approved) {
@@ -458,9 +475,11 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
     .where(eq(schema.purchaseOrderLines.orderId, id)).orderBy(asc(schema.purchaseOrderLines.position));
   const [invoice] = await dbx.select({ id: schema.purchaseInvoices.id, number: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
     .where(and(eq(schema.purchaseInvoices.purchaseOrderId, id), isNull(schema.purchaseInvoices.cancelledAt), eq(schema.purchaseInvoices.kind, "invoice")));
-  const belowMinimum = sup!.minOrderHt && o.status === "draft" ? Money.of(o.linesHt).amount.lt(sup!.minOrderHt) : false;
+  const franco = francoOf(sup!);
+  const francoState = franco && o.status === "draft" && !o.groupId ? francoStatus(franco, await francoLinesOf(dbx, id)) : null;
+  const belowMinimum = francoState ? !francoState.ok : false;
   const customerRef = await customerRefFor(dbx, ctx.organizationId, o.establishmentId, o.supplierId);
-  return { order: o, supplier: sup!, establishmentName: est?.name ?? "", customerRef, lines, invoice: invoice ?? null, belowMinimum, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
+  return { order: o, supplier: sup!, establishmentName: est?.name ?? "", customerRef, lines, invoice: invoice ?? null, belowMinimum, franco, francoReached: francoState?.reached.toString() ?? null, late: (o.status === "sent" || o.status === "confirmed") && o.expectedDate < today() };
 }
 
 /** Source du prix prérempli d'une ligne de commande : offre du fournisseur (K-122), sinon dernier prix connu. */
@@ -505,7 +524,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
         ? { price: off.price, date: off.priceDate, supplier: sup?.name ?? "", source: "offre", supplierId: o.supplierId, offer: { id: off.offerId, label: off.label, supplierRef: off.supplierRef, count: off.count } }
         : r.price;
       return {
-        itemId: r.item.id, name: r.item.name, unit: r.item.unit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: off?.packSize ? off.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packLabel, packSize,
+        itemId: r.item.id, name: r.item.name, unit: r.item.unit, netQuantity: r.item.netQuantity, netUnit: r.item.netUnit, family: r.item.family, supplierRef: r.item.supplierRef, packLabel: off?.packSize ? off.packLabel ?? r.item.packLabel ?? "Colis" : r.item.packLabel, packSize,
         stock: r.quantity, incoming: inc, status: r.status, price, lastPrice: r.price,
         /** Recommandation en colis (ou en unité de stock sans conditionnement). */
         suggested: need && need.gt(0) ? packsFor(need, packSize) : null,
@@ -551,7 +570,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
  */
 export async function otherOrderableItems(ctx: AccessContext, exclude: string[], dbx: DB = defaultDb, supplierId?: string) {
   assertPermission(ctx, "purchases.manage");
-  const rows = await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, packSize: schema.purchaseItems.packSize, packLabel: schema.purchaseItems.packLabel, catalogPriceHt: schema.purchaseItems.catalogPriceHt, supplierRef: schema.purchaseItems.supplierRef })
+  const rows = await dbx.select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name, unit: schema.purchaseItems.unit, netQuantity: schema.purchaseItems.netQuantity, netUnit: schema.purchaseItems.netUnit, packSize: schema.purchaseItems.packSize, packLabel: schema.purchaseItems.packLabel, catalogPriceHt: schema.purchaseItems.catalogPriceHt, supplierRef: schema.purchaseItems.supplierRef })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.organizationId, ctx.organizationId), isNull(schema.purchaseItems.archivedAt), exclude.length ? sql`${schema.purchaseItems.id} NOT IN (${sql.join(exclude.map((e) => sql`${e}`), sql`, `)})` : undefined))
     .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));

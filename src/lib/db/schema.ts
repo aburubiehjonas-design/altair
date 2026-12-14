@@ -639,6 +639,12 @@ export const suppliers = pgTable("suppliers", {
   notes: text("notes"),
   /** Conditions de commande : minimum HT, heure limite (HH:MM), délai de livraison, frais de livraison. */
   minOrderHt: money("min_order_ht"),
+  /**
+   * Franco en bouteilles ou en litres (v0.429, Jonas 13/12/2026) : unité « bouteille » ou « L » et minimum dans cette unité.
+   * Null = franco en euros (min_order_ht). Renseigné, il l'emporte sur min_order_ht (que l'on vide en le saisissant).
+   */
+  minOrderQuantity: numeric("min_order_quantity", { precision: 19, scale: 4 }),
+  minOrderUnit: text("min_order_unit"),
   orderCutoff: text("order_cutoff"),
   leadTimeDays: integer("lead_time_days"),
   /** Jours de livraison (ISO : 1 = lundi … 7 = dimanche) ; vide = tous les jours. Sert au rappel « qui commander aujourd'hui » (v0.171). */
@@ -661,6 +667,7 @@ export const suppliers = pgTable("suppliers", {
   check("suppliers_fee_mode_ck", sql`${t.deliveryFeeMode} IN ('none', 'fixed', 'tiers', 'percent')`),
   check("suppliers_delivery_days_ck", sql`${t.deliveryDays} <@ ARRAY[1,2,3,4,5,6,7]`),
   check("suppliers_cutoff_ck", sql`${t.orderCutoff} IS NULL OR ${t.orderCutoff} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("suppliers_min_order_qty_ck", sql`(${t.minOrderQuantity} IS NULL AND ${t.minOrderUnit} IS NULL) OR (${t.minOrderQuantity} > 0 AND ${t.minOrderUnit} IN ('bouteille', 'L'))`),
   uniqueIndex("suppliers_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
   check("suppliers_siret_ck", sql`${t.siret} IS NULL OR ${t.siret} ~ '^[0-9]{14}$'`),
   check("suppliers_terms_ck", sql`${t.paymentTermsDays} IS NULL OR (${t.paymentTermsDays} >= 0 AND ${t.paymentTermsDays} <= 365)`),

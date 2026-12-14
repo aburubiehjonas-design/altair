@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.429.0",
+    date: "2026-12-14",
+    title: "Planning fournisseurs : cas particulier écrit sur place, franco en bouteilles ou en litres",
+    highlights: [
+      { text: "Dans Fournisseurs, Le planning, la colonne « Cas particulier » s'écrit directement dans le tableau : tapez, puis Entrée ou cliquez ailleurs, c'est enregistré sur la fiche du fournisseur. Échap annule.", href: "/fournisseurs?vue=planning" },
+      { text: "Le franco d'un fournisseur se règle en € HT, en bouteilles ou en litres (planning et fiche fournisseur)." },
+      { text: "Au panier et sur le bon de commande, le franco est compté dans cette unité (bouteilles, ou litres d'après la contenance des produits) ; une commande sous le franco ne part pas.", href: "/achats/catalogue" },
+    ],
+  },
+  {
     version: "0.428.0",
     date: "2026-12-14",
     title: "Surveillance du site plus fiable",

@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.429.0] — 14/12/2026 — Planning fournisseurs : cas particulier écrit dans le tableau, franco en bouteilles ou en litres
+
+### Ajouté (Jonas, 13/12/2026 : « des fois sur un fournisseur c'est minimum franco en bouteilles ou litres et quand je fais la commande bien faire le franco avec le panier »)
+- Migration `0224_franco_bouteilles_litres` : `suppliers.min_order_quantity` + `min_order_unit` (`bouteille` ou `L`, contrôle en base). Renseignés, ils l'emportent sur `min_order_ht` (vidé à la saisie).
+- `src/lib/purchasing/franco.ts` : `francoOf`, `lineFrancoQuantity` (bouteilles : produit à la bouteille, ou pièce/fût avec contenance liquide ; litres : produit en L/cl, sinon contenance × quantité), `francoStatus`, libellés. Décimal uniquement.
+- Fiche fournisseur et planning : unité du franco (€ HT, bouteilles, litres) à côté du montant ; `setSupplierPlanningTerms` et `supplierSchema` acceptent `minOrderUnit`.
+- Panier (Commander), bon de commande (brouillon) et envoi : franco compté dans l'unité du fournisseur (barre, « encore 2 bouteilles », produits sans contenance signalés non comptés) ; `assertFranco` refuse l'envoi sous le franco en bouteilles/litres comme en euros. `getOrder` renvoie `franco` et `francoReached`.
+- Limites : « qui commander aujourd'hui » et le conseil « ajouter chez un autre fournisseur » ne regardent que les francos en euros ; la base Achats commune garde un franco en euros.
+- Tests : `tests/unit/franco.test.ts`, `tests/integration/achats-module.test.ts` (bouteilles, litres, retour en euros).
+
+### Modifié (Jonas, 13/12/2026 : « dans cas particulier dans planning fournisseur possibilité d'écrire directement dessus »)
+- Fournisseurs › Le planning : la case « Cas particulier » devient une zone de texte dans la ligne (`data-planning-note`, 300 caractères, Entrée ou sortie de la case = enregistré, Maj+Entrée = retour à la ligne effacé à l'enregistrement, Échap = annuler). Même champ `suppliers.order_note` que la fiche et Commander, sans migration.
+- `setSupplierPlanningTerms` accepte `orderNote` (espaces resserrés, vide = aucun cas particulier), audit `supplier.planning_terms` avec l'ancienne valeur ; `savePlanningTermsAction` accepte le champ `orderNote`.
+- Lecture seule inchangée pour les membres sans droit de gestion des achats.
+- Test : `tests/integration/purchases.test.ts` (cas particulier : enregistrement, vidage, longueur, isolation, audit).
+
 ## [0.428.0] — 14/12/2026 — Surveillance : contrôle du site depuis le serveur
 
 ### Corrigé

@@ -1,3 +1,4 @@
+import { francoAmount } from "@/lib/purchasing/franco";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -40,9 +41,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   let catalog: CatalogRow[] = [], others: CatalogRow[] = [];
   if (status === "draft" && canManage) {
     const cat = await orderCatalog(s.ctx, id);
-    catalog = cat.map((c) => ({ itemId: c.itemId, name: c.name, unit: c.unit, family: c.family, supplierRef: c.supplierRef, packLabel: c.packLabel, packSize: c.packSize?.toString() ?? null,
+    catalog = cat.map((c) => ({ itemId: c.itemId, name: c.name, unit: c.unit, netQuantity: c.netQuantity, netUnit: c.netUnit, family: c.family, supplierRef: c.supplierRef, packLabel: c.packLabel, packSize: c.packSize?.toString() ?? null,
       stock: c.stock?.toString() ?? null, incoming: c.incoming.toString(), status: c.status, price: c.price?.price ?? null, priceSource: c.price?.source ?? null, priceHint: priceHint(c.price, c.unit), suggested: c.suggested?.toString() ?? null }));
-    others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId), undefined, o.supplierId)).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
+    others = (await otherOrderableItems(s.ctx, catalog.map((c) => c.itemId), undefined, o.supplierId)).map((i) => ({ itemId: i.id, name: i.name, unit: i.unit, netQuantity: i.netQuantity, netUnit: i.netUnit, family: null, supplierRef: null, packLabel: i.packLabel, packSize: i.packSize,
       stock: null, incoming: "0", status: "inconnu", price: i.price, priceSource: i.priceSource, priceHint: i.priceSource === "offre" ? `Prix de l'offre ${supplier.name}${i.priceDate ? ` du ${frDate(i.priceDate)}` : ""}, par ${i.unit}` : i.priceSource ? "Prix catalogue de la fiche produit" : null, suggested: null }));
   }
   const boxes = orderMailboxes(supplier);
@@ -90,9 +91,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {status === "draft" && canManage && !data.customerRef && <div className="mb-4" data-order-no-customer-ref><Alert tone="danger" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer ». Le numéro se saisit dans Admin ALTAIR, sur la fiche du client.</Alert></div>}
       {status === "draft" && canManage && (
         <Card>
-          <CardTitle hint={[supplier.minOrderHt ? `Minimum ${formatEUR(Money.of(supplier.minOrderHt))} HT` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
+          <CardTitle hint={[data.franco ? `Minimum ${francoAmount(data.franco.unit, data.franco.min)}` : null, supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null].filter(Boolean).join(" · ") || undefined}
             action={<form action={deleteDraftOrderAction}><input type="hidden" name="id" value={id} /><Button type="submit" variant="ghost" size="sm">Supprimer le brouillon</Button></form>}>Produits à commander</CardTitle>
-          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ minOrderHt: o.groupId ? null : supplier.minOrderHt, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: orderMailboxes(supplier).join(", ") || null }}
+          <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ franco: o.groupId ? null : data.franco, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: orderMailboxes(supplier).join(", ") || null }}
             group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
           <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
