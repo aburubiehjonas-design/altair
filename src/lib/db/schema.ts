@@ -3106,6 +3106,8 @@ export const haccpDaySettings = pgTable("haccp_day_settings", {
   openOn: date("open_on"),
   /** Heure limite du nettoyage et des listes sans heure (H-20, « HH:MM ») ; null : 15:00 (DEFAULT_DUE_BY). */
   defaultDueBy: text("default_due_by"),
+  /** Plats témoins (H-17) : proposés dans Étiquettes seulement si l'établissement fait traiteur ou banquets. */
+  witnessSamples: boolean("witness_samples").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

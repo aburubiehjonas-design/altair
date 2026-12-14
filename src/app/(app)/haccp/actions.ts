@@ -15,7 +15,7 @@ import {
 } from "@/lib/services/haccp-routines";
 import { UNIDENTIFIED_TRACE_LABEL, readTraceLabel, addTracePhotos, cancelProductTemperature, cancelTrace, completeTrace, removeTracePhoto, finishProductTemperature, recordTrace, startProductTemperature } from "@/lib/services/haccp-trace";
 import { productTempKindLabel } from "@/lib/haccp/rules";
-import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
+import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings, saveWitnessSamples } from "@/lib/services/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
@@ -368,6 +368,15 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
     const alert = str(f, "alertAfterMinutes");
     await saveHaccpDaySettings(ctx, { establishmentId: str(f, "establishmentId"), readingTimes: f.getAll("readingTime").map(String), alertAfterMinutes: alert === "off" ? null : Number(alert), ...(f.has("defaultDueBy") ? { defaultDueBy: str(f, "defaultDueBy") } : {}) });
     return "Enregistré.";
+  });
+}
+
+/** Plats témoins (H-17) : option cachée par défaut. */
+export async function saveWitnessSamplesAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const on = f.get("witnessSamples") === "on";
+    await saveWitnessSamples(ctx, str(f, "establishmentId"), on);
+    return on ? "Plats témoins proposés dans Étiquettes." : "Plats témoins cachés.";
   });
 }
 

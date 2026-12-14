@@ -37,7 +37,9 @@ export function launchPrint(p: PrinterSettings, links: { pdf: string; direct?: s
  * Étiqueteuse (v0.319) : on touche le produit, on vérifie (DLC, préparateur, allergènes déjà remplis depuis la fiche
  * ou le produit), on imprime. Rien à taper quand la durée de conservation est réglée.
  */
-export function LabelForm({ establishmentId, recipes, items, canManage, today, defaultService, preparers, me, initialKind = "production", initialRecipeId = "" }: {
+export function LabelForm({ kinds, establishmentId, recipes, items, canManage, today, defaultService, preparers, me, initialKind = "production", initialRecipeId = "" }: {
+  /** Types proposés (H-17 : plat témoin seulement en option). */
+  kinds?: KitchenLabelKind[];
   establishmentId: string; recipes: LabelRecipe[]; items: LabelItem[]; canManage: boolean; today: string; defaultService: "midi" | "soir";
   preparers: LabelPreparer[]; me: string | null; initialKind?: KitchenLabelKind; initialRecipeId?: string;
 }) {
@@ -85,8 +87,8 @@ export function LabelForm({ establishmentId, recipes, items, canManage, today, d
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Type d'étiquette">
-        {KITCHEN_LABEL_KINDS.map((k) => {
+      <div className={cn("grid grid-cols-2 gap-2", kinds && kinds.length < 4 ? "sm:grid-cols-3" : "sm:grid-cols-4")} role="group" aria-label="Type d'étiquette">
+        {KITCHEN_LABEL_KINDS.filter((k) => !kinds || kinds.includes(k.code)).map((k) => {
           const Icon = KIND_ICON[k.code];
           return (
             <button key={k.code} type="button" onClick={() => { setKind(k.code); setQ(""); }} aria-pressed={kind === k.code}

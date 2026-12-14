@@ -24,12 +24,12 @@ const S = schema.haccpDaySettings;
 export const DEFAULT_ALERT_AFTER = 30;
 export const ALERT_CHOICES = [15, 30, 60, 120] as const;
 
-export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; defaultDueBy: string | null; saved: boolean };
+export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; defaultDueBy: string | null; witnessSamples: boolean; saved: boolean };
 
 async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
   const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
-  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null, saved: true }
-    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, defaultDueBy: null, saved: false };
+  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null, witnessSamples: r.witnessSamples, saved: true }
+    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, defaultDueBy: null, witnessSamples: false, saved: false };
 }
 
 export async function getHaccpDaySettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DaySettings> {
@@ -75,6 +75,19 @@ export async function saveClosedWeekdays(ctx: AccessContext, establishmentId: st
     const [row] = await tx.insert(S).values({ establishmentId, organizationId: ctx.organizationId, closedWeekdays: days, updatedBy: ctx.userId, updatedAt: new Date() })
       .onConflictDoUpdate({ target: S.establishmentId, set: { closedWeekdays: days, updatedBy: ctx.userId, updatedAt: new Date() } }).returning();
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.closed_days", entityType: "haccp_day_settings", entityId: establishmentId, before: before ?? null, after: row });
+    return row!;
+  });
+}
+
+/** Plats témoins (H-17) : option de l'établissement (traiteur, banquets), cachée par défaut. */
+export async function saveWitnessSamples(ctx: AccessContext, establishmentId: string, on: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx.insert(S).values({ establishmentId, organizationId: ctx.organizationId, witnessSamples: on, updatedBy: ctx.userId, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: S.establishmentId, set: { witnessSamples: on, updatedBy: ctx.userId, updatedAt: new Date() } }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.witness_samples", entityType: "haccp_day_settings", entityId: establishmentId, before: before ?? null, after: row });
     return row!;
   });
 }

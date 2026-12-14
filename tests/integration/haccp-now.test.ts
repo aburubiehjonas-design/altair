@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp";
 import { saveChecklistTemplate, saveCleaningTask, saveZone } from "@/lib/services/haccp-routines";
-import { getHaccpDaySettings, haccpNow, markOpenToday, runHaccpLateAlerts, saveClosedWeekdays, saveHaccpDaySettings } from "@/lib/services/haccp-now";
+import { getHaccpDaySettings, haccpNow, markOpenToday, runHaccpLateAlerts, saveClosedWeekdays, saveHaccpDaySettings, saveWitnessSamples } from "@/lib/services/haccp-now";
 import { openOnDay } from "@/lib/services/haccp-corrective";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -53,7 +53,7 @@ describe("À faire maintenant (v0.383)", () => {
 
   it("heures réglées par le responsable, refusées à un autre restaurant", async () => {
     await saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["18:30", "08:00", ""], alertAfterMinutes: 15 });
-    expect(await getHaccpDaySettings(A.ctx, est)).toEqual({ readingTimes: ["08:00", "18:30"], alertAfterMinutes: 15, closedWeekdays: null, defaultDueBy: null, saved: true });
+    expect(await getHaccpDaySettings(A.ctx, est)).toEqual({ readingTimes: ["08:00", "18:30"], alertAfterMinutes: 15, closedWeekdays: null, defaultDueBy: null, witnessSamples: false, saved: true });
     await expect(saveHaccpDaySettings(A.ctx, { establishmentId: est, readingTimes: ["8h"], alertAfterMinutes: 15 })).rejects.toThrow(/Heure invalide/);
     await expect(saveHaccpDaySettings(B.ctx, { establishmentId: est, readingTimes: ["08:00"], alertAfterMinutes: 30 })).rejects.toThrow();
     await expect(haccpNow(B.ctx, est, at("10:00"))).rejects.toThrow();
@@ -96,5 +96,12 @@ describe("À faire maintenant (v0.383)", () => {
     expect(await openOnDay(db, est, "2026-12-21")).toBe(false); // lundi suivant : fermé à nouveau
     await saveClosedWeekdays(A.ctx, est, null);
     expect((await getHaccpDaySettings(A.ctx, est)).closedWeekdays).toBeNull();
+  });
+
+  it("plats témoins : cachés par défaut, option de l'établissement (H-17)", async () => {
+    expect((await getHaccpDaySettings(A.ctx, est)).witnessSamples).toBe(false);
+    await saveWitnessSamples(A.ctx, est, true);
+    expect((await getHaccpDaySettings(A.ctx, est)).witnessSamples).toBe(true);
+    await expect(saveWitnessSamples(B.ctx, est, false)).rejects.toThrow();
   });
 });

@@ -1590,6 +1590,13 @@
       "when": 1797246725230,
       "tag": "0226_haccp_lot2_zero_saisie",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797250382199,
+      "tag": "0227_haccp_lot3_plats_temoins",
+      "breakpoints": true
     }
   ]
 }
