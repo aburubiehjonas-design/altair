@@ -1,3 +1,4 @@
+import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -32,6 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {expire && <p role="status" className="mb-4 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-warning">Vérification expirée ou trop d&apos;essais. Reconnectez-vous.</p>}
       {confirme && <p role="status" className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success">Adresse e-mail confirmée. Connectez-vous pour démarrer.</p>}
       {nouveau && <p role="status" className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success">Mot de passe enregistré. Connectez-vous avec le nouveau.</p>}
+      <ClearOfflineCopy />
       <LoginForm suite={suite} />
       <p className="mt-4 text-center text-sm"><Link href="/mot-de-passe-oublie" className="font-medium text-accent hover:underline">Mot de passe oublié ?</Link></p>
       {/* POINTEUSE, COMMANDE et HACCP (v0.343) : appareil partagé du restaurant, appairé sans compte personnel. La connexion

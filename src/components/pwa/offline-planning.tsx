@@ -1,0 +1,29 @@
+"use client";
+import { useEffect, useState } from "react";
+
+/**
+ * Mon planning sans réseau (audit RH R-16) : enregistre le service worker (qui garde les pages de /mon-planning) et
+ * signale quand la page affichée est la dernière copie gardée sur le téléphone.
+ */
+export function OfflinePlanning() {
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update); window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+  if (!offline) return null;
+  return (
+    <p role="status" data-offline-banner className="mb-4 rounded-[12px] bg-[#FFF6E3] px-4 py-2.5 text-sm font-medium text-[#8A5A00]">
+      Hors connexion : vous voyez le dernier planning enregistré sur ce téléphone.
+    </p>
+  );
+}
+
+/** Page de connexion : efface la copie de Mon planning gardée sur l'appareil (déconnexion, session expirée). */
+export function ClearOfflineCopy() {
+  useEffect(() => { if ("caches" in window) caches.delete("altair-mon-planning-v1").catch(() => {}); }, []);
+  return null;
+}
