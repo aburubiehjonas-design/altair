@@ -1,8 +1,8 @@
 # Journal des modifications
 
-## [0.439.0] — 14/12/2026 — Site public : applications bientôt sur les boutiques
+## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
 
-- Ajouté : `src/lib/site/stores.ts`, réglage unique App Store / Google Play (`url: null` = « Bientôt », sans lien). Une adresse renseignée rend les boutons cliquables ; le badge officiel n'est utilisé qu'une fois l'application publiée (règles Apple et Google lues le 14/12/2026).
+- Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).
 - Ajouté : `StoreBadges` / `StoreAppsPanel` (`src/components/site/stores.tsx`) sur l'accueil (accroche + section Applications), le pied de page et une question de la FAQ (texte calculé depuis le réglage).
 - Tests : `tests/unit/site-stores.test.ts`.
 

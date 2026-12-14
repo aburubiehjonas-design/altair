@@ -1,19 +1,23 @@
 /**
  * Présence des applications ALTAIR sur les boutiques (site public).
  *
- * UN SEUL RÉGLAGE : tant qu'une boutique n'a pas d'adresse (`url: null`), le site affiche
- * « Bientôt sur … » sans lien. Le jour où les applications sont publiées, renseigner `url`
- * (page de l'éditeur ou d'une application) : le site devient cliquable partout.
+ * UN SEUL RÉGLAGE PAR BOUTIQUE : `appUrl: null` = pas encore publiée → « Bientôt sur … », sans lien.
+ * Une fois publiée, `appUrl` donne l'adresse de chaque application à partir de son identifiant
+ * (`bundleId` de `src/lib/pwa/store-apps.json`) : le site devient cliquable partout.
  *
- * Badges officiels : Apple et Google interdisent de modifier leurs badges et réservent
- * « Télécharger dans l'App Store » / « Disponible sur Google Play » aux applications
- * réellement disponibles (sources ci-dessous, lues le 14/12/2026). Avant la publication,
- * le site n'utilise donc PAS leurs badges, seulement le nom des boutiques en texte.
- * Une fois publiées, déposer le badge officiel français dans `public/stores/` et renseigner `badge`
- * (fichier téléchargé depuis l'outil de chaque marque, jamais redessiné) :
+ * État au 14/12/2026 :
+ * - Google Play : les 5 applications sont publiées (fiches vérifiées le 14/12/2026, éditeur affiché KLENCIO / AJM).
+ * - App Store : en validation chez Apple → « Bientôt ». Le jour de la publication, renseigner `appUrl`
+ *   avec l'adresse apps.apple.com de chaque application (identifiant numérique Apple, pas le bundleId).
+ *
+ * Badges officiels : Apple et Google interdisent de modifier leurs badges et les réservent aux applications
+ * réellement disponibles (sources lues le 14/12/2026). Une boutique « Bientôt » n'utilise donc jamais
+ * leur badge. Pour une boutique publiée, déposer le badge officiel français ACTUEL dans `public/stores/`
+ * (fichier de la marque, jamais redessiné) et renseigner `badge` ; sans fichier, le site affiche un bouton
+ * texte « Disponible sur … » aux couleurs d'ALTAIR.
  * - Apple : https://developer.apple.com/app-store/marketing/guidelines (hauteur ≥ 40 px, badge noir, App Store en premier)
  * - Google : https://partnermarketinghub.withgoogle.com/brands/google-play/google-play/lockups-icons-badges/
- * Les applications sont distribuées en France uniquement (choix du porteur, 11/12/2026).
+ * Distribution en France uniquement (choix du porteur, 11/12/2026).
  */
 export type StoreId = "app-store" | "google-play";
 
@@ -23,27 +27,34 @@ export interface StoreListing {
   name: string;
   /** Appareils concernés, en clair. */
   devices: string;
-  /** Adresse publique de la boutique. `null` = pas encore publiée → « Bientôt ». */
-  url: string | null;
-  /** Badge officiel déposé dans `public/` (ex. « /stores/app-store-fr.svg »). Utilisé seulement si `url` est renseignée. */
+  /** Adresse publique d'une application, d'après son identifiant. `null` = boutique pas encore publiée → « Bientôt ». */
+  appUrl: ((bundleId: string) => string) | null;
+  /** Badge officiel déposé dans `public/` (ex. « /stores/google-play-fr.png »). Utilisé seulement si la boutique est publiée. */
   badge: string | null;
 }
 
 /** Ordre imposé par Apple : l'App Store en premier dans une rangée de badges. */
 export const STORES: readonly StoreListing[] = [
-  { id: "app-store", name: "App Store", devices: "iPhone et iPad", url: null, badge: null },
-  { id: "google-play", name: "Google Play", devices: "Android", url: null, badge: null },
+  { id: "app-store", name: "App Store", devices: "iPhone et iPad", appUrl: null, badge: null },
+  { id: "google-play", name: "Google Play", devices: "Android", appUrl: (id) => `https://play.google.com/store/apps/details?id=${encodeURIComponent(id)}&hl=fr`, badge: null },
 ];
+
+/** Ancre de l'encart « applications » de l'accueil, où chaque application a son lien de téléchargement. */
+export const STORE_APPS_ANCHOR = "applications";
+
+export function storeLive(store: StoreListing): boolean {
+  return store.appUrl !== null;
+}
 
 /** Vrai quand au moins une boutique est publiée. */
 export function anyStoreLive(stores: readonly StoreListing[] = STORES): boolean {
-  return stores.some((s) => s.url !== null);
+  return stores.some(storeLive);
 }
 
 /** Phrase courte pour les textes du site : « Bientôt sur l'App Store et Google Play », ou « Disponibles sur … ». */
 export function storesSentence(stores: readonly StoreListing[] = STORES): string {
-  const live = stores.filter((s) => s.url !== null).map((s) => storeLabel(s.name));
-  const soon = stores.filter((s) => s.url === null).map((s) => storeLabel(s.name));
+  const live = stores.filter(storeLive).map((s) => storeLabel(s.name));
+  const soon = stores.filter((s) => !storeLive(s)).map((s) => storeLabel(s.name));
   const join = (xs: string[]) => xs.join(" et ");
   if (live.length === 0) return `Bientôt sur ${join(soon)}`;
   if (soon.length === 0) return `Disponibles sur ${join(live)}`;
