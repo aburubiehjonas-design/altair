@@ -1,76 +1,138 @@
 import Link from "next/link";
-import { ArrowRight, Boxes, CalendarRange, Check, ChevronRight, Lock, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarRange, Check, ChevronRight, Euro, Lock, Megaphone, ShieldCheck, type LucideIcon } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
-import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
+import { LEVELS, TIME_CHOICES, fitInTime, formatMinutes, plural, totalMinutes, type TodoLevel, type TodoModule } from "@/lib/home/todo";
+import type { HomeTodo } from "@/lib/services/home-todo";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
-import type { ReactNode } from "react";
 
 const PACK_ICON: Record<PackCode, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone };
 /** Couleur du module (jetons --mod-* de globals.css), transmise aux enfants par variables CSS. */
-const toneStyle = (c: PackCode) => ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
+const toneStyle = (c: PackCode | TodoModule) => ({ "--tone": `var(--mod-${c})`, "--tone-soft": `var(--mod-${c}-soft)` }) as React.CSSProperties;
+
+/** Couleur de pastille par niveau (mêmes tons que RH « À surveiller »). */
+const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
+  urgent: { text: "text-danger", dot: "bg-danger" },
+  semaine: { text: "text-warning", dot: "bg-[#D9930D]" },
+  temps: { text: "text-accent", dot: "bg-[#6b8fc4]" },
+};
+const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: Euro };
+const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 
 /**
- * Accueil quand le côté Finance et Pilotage est masqué (v0.194) : un bloc par pack choisi, avec son tableau de bord
- * et ses écrans du quotidien, seulement ceux que la personne a le droit d'ouvrir. La direction choisit ses packs ici.
+ * Accueil quand le côté Finance et Pilotage est masqué. v0.447 : « À faire », les tâches de la direction rangées par
+ * importance (src/lib/home/todo.ts), avec « J'ai 15 min / 30 min / 1 h / Tout ». « Mes modules » devient une rangée de
+ * tuiles en bas (nombre de tâches par module) ; la direction coche ses modules dans « Gérer mes modules ».
  */
-export function PacksHome({ ctx, orgName, packs, hiddenNotice, startCard, central = true }: { ctx: AccessContext; orgName: string; packs: readonly PackCode[]; hiddenNotice: boolean; startCard?: ReactNode; central?: boolean }) {
+export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, longDay, manageOpen = false, central = true }: {
+  ctx: AccessContext; firstName: string; packs: readonly PackCode[]; hiddenNotice: boolean; todo: HomeTodo; time: number | null; longDay: string; manageOpen?: boolean; central?: boolean;
+}) {
   const mine = PACKS.filter((p) => packs.includes(p.code));
   const canManage = hasPermission(ctx, "structure.manage");
+  const { shown, hidden } = fitInTime(todo.tasks, time);
+  const minutes = totalMinutes(shown);
   return (
     <>
-      <PageHeader eyebrow={orgName} title="Mes modules" description="Chaque module a son logiciel et son tableau de bord. Ouvrez celui dont vous avez besoin." />
+      <div className="mb-5 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-end lg:justify-between" data-home-todo-head>
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-muted">Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}</p>
+          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">À faire</h1>
+          {todo.tasks.length > 0 && (
+            <p className="mt-1 text-sm text-muted" data-home-todo-total>
+              {time === null ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}` : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
+            </p>
+          )}
+        </div>
+        {todo.tasks.length > 1 && (
+          <nav aria-label="Temps dont je dispose" className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted" data-home-time>
+            <span className="mr-0.5 hidden sm:inline">J&apos;ai</span>
+            {TIME_CHOICES.map((c) => (
+              <Link key={c.label} href={timeHref(c.minutes)} aria-current={c.minutes === time ? "true" : undefined}
+                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}>{c.label}</Link>
+            ))}
+          </nav>
+        )}
+      </div>
       {hiddenNotice && <div className="mb-6"><Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">Elle fait partie d&apos;un module qui n&apos;est pas activé sur ce compte.</Alert></div>}
-      {startCard}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-packs-home>
+
+      {todo.tasks.length === 0 ? (
+        <div className="flex items-center gap-4 rounded-[16px] bg-[#D9EEDD] px-5 py-4 text-[#1F4D2E]" data-home-todo-empty>
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1F6B3A] text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
+          <div><p className="text-lg font-semibold">Rien à faire</p><p className="text-sm">Tout est à jour dans vos modules.</p></div>
+        </div>
+      ) : (
+        <div className="space-y-5" data-home-todo>
+          {LEVELS.map((l) => {
+            const list = shown.filter((t) => t.level === l.code);
+            if (!list.length) return null;
+            const tone = LEVEL_TONE[l.code];
+            return (
+              <section key={l.code} aria-label={l.label} data-level={l.code}>
+                <h2 className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] ${tone.text}`}>
+                  <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />{l.label}
+                  {l.hint && <span className="font-medium normal-case tracking-normal text-muted">· {l.hint}</span>}
+                </h2>
+                <ul className="space-y-2">
+                  {list.map((t) => {
+                    const I = MODULE_ICON[t.module];
+                    const urgent = t.level === "urgent";
+                    return (
+                      <li key={t.key} style={toneStyle(t.module)} data-todo={t.key}>
+                        <Link href={t.href} className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}>
+                          <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 block text-[15px] font-semibold leading-snug text-fg sm:truncate">{t.title}</span>
+                            <span className={`line-clamp-2 block text-[13px] leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}>{t.detail}</span>
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
+                          <span className={`hidden shrink-0 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
+                          <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+          {hidden > 0 && (
+            <Link href="/" className="block rounded-2xl bg-surface-2 p-3.5 text-center text-[13px] text-muted hover:text-fg" data-home-todo-more>
+              {hidden > 1 ? `${hidden} autres tâches` : "1 autre tâche"} quand vous aurez plus de temps
+            </Link>
+          )}
+        </div>
+      )}
+
+      <div className="mt-8 flex items-baseline justify-between gap-3">
+        <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>
+        {canManage && (manageOpen
+          ? <Link href="/" className="text-[13px] font-semibold text-accent">Fermer</Link>
+          : <Link href="/?modules=1#gerer-modules" className="text-[13px] font-semibold text-accent">Gérer mes modules</Link>)}
+      </div>
+      <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" data-packs-home>
         {mine.map((p) => {
           const I = PACK_ICON[p.code];
           // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
           const links = p.shortcuts.filter((x) => hasPermission(ctx, x.permission) && (central || !isCentralPurchasingPath(x.href)));
           const main = links.find((x) => x.href === p.dashboard) ?? links[0];
-          return (
-            // Visuel v0.368 : carte épurée, un filet et une pastille à la couleur du module, liens en lignes séparées, bouton en bas.
-            <section key={p.code} data-pack={p.code} style={toneStyle(p.code)}
-              className="group/pack relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs transition-shadow hover:shadow-card">
-              <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-[var(--tone)]" />
-              <div className="flex flex-1 flex-col p-5 pt-6">
-                <div className="mb-3 flex items-center gap-3">
-                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-[22px] w-[22px]" /></span>
-                  <div className="min-w-0">
-                    <h2 className="truncate text-[17px] font-bold leading-tight tracking-[-0.02em] text-fg">{p.label}</h2>
-                    <p className="mt-0.5 text-xs font-medium text-muted">{links.length} écran{links.length > 1 ? "s" : ""}</p>
-                  </div>
-                </div>
-                <p className="mb-4 line-clamp-3 text-[13px] leading-relaxed text-muted" title={p.pitch}>{p.pitch}</p>
-                {links.length ? (
-                  <>
-                    <ul className="mb-5 divide-y divide-border/70 border-y border-border/70">
-                      {links.map((x) => (
-                        <li key={x.href}>
-                          <Link href={x.href} className="group/link -mx-2 flex items-center gap-2.5 rounded-lg px-2 py-2.5 text-sm font-medium text-fg/85 hover:bg-[var(--tone-soft)] hover:text-fg">
-                            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--tone)] opacity-60 group-hover/link:opacity-100" />
-                            <span className="min-w-0 flex-1 truncate">{x.label}</span>
-                            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted/70 transition-transform group-hover/link:translate-x-0.5 group-hover/link:text-[var(--tone)]" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {main && (
-                      <Link href={main.href} className={buttonClass("primary", "md") + " mt-auto w-full gap-2"}>
-                        Ouvrir {p.label}<ArrowRight aria-hidden className="h-4 w-4" />
-                      </Link>
-                    )}
-                  </>
-                ) : <p className="mt-auto rounded-xl bg-surface-2 p-3 text-sm text-muted">Votre accès ne comprend aucun écran de ce module. Demandez-le à la direction.</p>}
-              </div>
-            </section>
+          const n = todo.byModule[p.code] ?? 0;
+          const body = (
+            <>
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1 truncate">{p.label}</span>
+              {n > 0 && <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>{n}</span>}
+            </>
           );
+          return main
+            ? <Link key={p.code} href={main.href} data-pack={p.code} style={toneStyle(p.code)} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px] font-semibold text-fg hover:border-[var(--tone)]">{body}</Link>
+            : <span key={p.code} data-pack={p.code} style={toneStyle(p.code)} title="Votre accès ne comprend aucun écran de ce module." className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[13px] font-semibold text-muted">{body}</span>;
         })}
       </div>
-      {canManage && (
-        <Card className="mt-8" data-packs-settings>
+      {canManage && manageOpen && (
+        <Card className="mt-6 scroll-mt-24" id="gerer-modules" data-packs-settings>
           <CardTitle hint="Réservé à la direction. Cochez les modules à afficher sur ce compte.">Modules de votre compte</CardTitle>
           <ActionForm action={saveModulePacksAction} submit="Enregistrer les modules" buttonClass={buttonClass("primary", "md")}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 space-y-0 [&>div:last-child]:basis-full">

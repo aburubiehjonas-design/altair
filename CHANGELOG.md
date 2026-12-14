@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.447.0] — 14/12/2026 — Accueil « À faire » par priorité
+
+### Modifié (Jonas, 14/12/2026 : « au lieu de mes modules, ça met les tâches à effectuer par importance […] quand il a 2 h de temps libre il voit ce qu'il doit faire » ; maquette validée par carte)
+- Accueil (`src/app/(app)/packs-home.tsx`) : « À faire » remplace les grandes cartes « Mes modules ». Trois niveaux (Urgent : la loi ou de l'argent ; Cette semaine : une échéance arrive ; Quand vous avez le temps), puis date la plus proche, puis plus gros montant (`rankTodos`, `src/lib/home/todo.ts`). Durée estimée fixe par type de tâche. Filtre « J'ai 15 min / 30 min / 1 h / Tout » (`?temps=`, `fitInTime`). État vide « Rien à faire ».
+- Sources réutilisées sans nouvelle donnée (`src/lib/services/home-todo.ts`) : RH `rhWatch` (+ fin de mois à envoyer du 1er au 10, `monthAlreadySent`), HACCP `haccpNow` (en retard / maintenant, regroupés par type), Achats `orderPlan`, `receptionsByDate`, `pendingApprovals`, `pendingCredits`, `priceRiseAlerts`, avis `listReviews` (à répondre). Seulement les modules cochés et les droits de modification de chaque module (`team.manage`, `haccp.record`, `purchases.manage`/`approve`, `reviews.manage`, `clock.manage`). Une source en erreur est sautée.
+- « Mes modules » : rangée de tuiles (nombre de tâches par module) ; cases des modules sous « Gérer mes modules » (`#gerer-modules`).
+- Factures à payer : branchées quand le lot Finance « À payer » sera en ligne.
+- Test : `tests/unit/home-todo.test.ts`.
+
 ## [0.444.0] — 14/12/2026 — Unité de stock jamais figée ; unités BIB, caisse, pack
 
 ### Modifié (Jonas, 14/12/2026 : « ne jamais figé toujours la possibilité de modifier » ; « rajouter BIB, caisses, packs »)

@@ -24,6 +24,8 @@ import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { PacksHome } from "./packs-home";
+import { homeTodo } from "@/lib/services/home-todo";
+import { parseTimeChoice } from "@/lib/home/todo";
 import { ModuleChooser } from "./module-chooser";
 import { chooserSummary } from "@/lib/services/module-packs";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
@@ -69,7 +71,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   if (!view.sides["finance-pilotage"]) {
     const sp = await searchParams;
     // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
-    return <PacksHome ctx={s0.ctx} orgName={s0.org.name} packs={view.packs} hiddenNotice={sp.masque === "1"} startCard={null} central={isCentralPurchasing(s0.user)} />;
+    // Accueil « À faire » (v0.447) : les tâches des modules cochés, rangées par importance.
+    const todo = await homeTodo(s0.ctx, view.packs);
+    return <PacksHome ctx={s0.ctx} firstName={s0.user.displayName.split(" ")[0] ?? ""} packs={view.packs} hiddenNotice={sp.masque === "1"}
+      todo={todo} time={parseTimeChoice(sp.temps)} longDay={longDay(todo.today).replace(/ \d{4}$/, "")} manageOpen={sp.modules === "1"} central={isCentralPurchasing(s0.user)} />;
   }
   const s = await requirePage("dashboard.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowEmpty: true, closedDays: true });

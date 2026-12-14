@@ -190,3 +190,13 @@ export async function monthVariables(ctx: AccessContext, establishmentId: string
   if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
   return (await buildVariables(ctx, establishmentId, month, hasPermission(ctx, "team.sensitive"), dbx)).rows;
 }
+
+/** Accueil « À faire » (v0.447) : le mois a-t-il déjà été envoyé à la comptable pour cet établissement ? */
+export async function monthAlreadySent(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb): Promise<boolean> {
+  assertPayrollRead(ctx);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
+  const C = schema.payrollMonthClosings;
+  const [row] = await dbx.select({ id: C.id }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, month))).limit(1);
+  return !!row;
+}
