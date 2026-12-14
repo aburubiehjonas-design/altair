@@ -4,7 +4,7 @@ import { bookAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
-type Info = { restaurant: string; maxCovers: number; firstDay: string; lastDay: string; autoConfirm: boolean };
+type Info = { restaurant: string; maxCovers: number; firstDay: string; lastDay: string; autoConfirm: boolean; whatsapp?: string | null };
 const frDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 export function PublicBooking({ token, info, via = null }: { token: string; info: Info; via?: string | null }) {
@@ -59,11 +59,17 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <div><Label htmlFor="bk-phone" required>Téléphone</Label><Input id="bk-phone" name="phone" type="tel" required autoComplete="tel" /></div>
           <div><Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label><Input id="bk-email" name="email" type="email" autoComplete="email" /></div>
           <div><Label htmlFor="bk-req">Une demande particulière ?</Label><Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" /></div>
-          <p className="text-[11px] text-muted">Vos coordonnées servent uniquement à gérer cette réservation avec {info.restaurant}. Aucune publicité sans votre accord.</p>
+          <fieldset className="space-y-2" data-consents>
+            <legend className="mb-1 text-[13px] font-medium text-fg">Les nouvelles du restaurant (soirées, menus, événements)</legend>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentEmail" value="1" className="h-5 w-5 shrink-0" />Par e-mail</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />Par WhatsApp</label>
+          </fieldset>
+          <p className="text-[11px] text-muted">Vos coordonnées servent à gérer cette réservation avec {info.restaurant}. Les nouvelles ne vous sont envoyées que si vous cochez une case ; vous pouvez arrêter à tout moment (lien dans chaque e-mail, ou en le demandant au restaurant).</p>
           {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : info.autoConfirm ? `Réserver pour ${covers} à ${time.replace(":", " h ")}` : `Demander une table pour ${covers} à ${time.replace(":", " h ")}`}</Button>
         </div>
       )}
+      {info.whatsapp && <a href={`https://wa.me/${info.whatsapp}`} target="_blank" rel="noreferrer" className="block text-center text-sm text-accent underline" data-whatsapp-chat>Une question ? Écrire sur WhatsApp</a>}
     </form>
   );
 }

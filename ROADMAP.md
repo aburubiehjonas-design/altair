@@ -1,6 +1,7 @@
 # Feuille de route
 
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
+**14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
 **14/12/2026 (v0.445)** : Finance revient comme module à choisir, avec la vérification complète de Pennylane (lot 0 sur 7).
 **14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
 **14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.

@@ -18,10 +18,10 @@ export async function GET(req: Request) {
   const today = todayParis();
   const rows = await exportCustomers(s.ctx, today);
   const head = ["Nom", "Prénom", "Téléphone", "E-mail", "VIP", "Étiquettes", "Anniversaire", "Allergies", "Préférences", "Réservations", "Visites", "Non venues", "Dernière visite", "Prochaine réservation",
-    "Accord e-mail", "Accord SMS", "Date de l'accord", "Origine de l'accord", "Fiche créée le"];
+    "Accord e-mail", "Accord SMS", "Accord WhatsApp", "Date de l'accord", "Origine de l'accord", "Fiche créée le"];
   const lines = rows.map((c) => [
     cell(c.lastName), cell(c.firstName), cell(formatPhone(c.phone)), cell(c.email), c.vip ? "Oui" : "Non", cell(c.tags.join(", ")), day(c.birthday), cell(c.allergies), cell(c.preferences),
-    c.bookings, c.visits, c.noShows, day(c.lastVisit), day(c.nextBooking), c.consentEmail ? "Oui" : "Non", c.consentSms ? "Oui" : "Non", stamp(c.consentAt), cell(consentSourceLabel(c.consentSource)), stamp(c.createdAt),
+    c.bookings, c.visits, c.noShows, day(c.lastVisit), day(c.nextBooking), c.consentEmail ? "Oui" : "Non", c.consentSms ? "Oui" : "Non", c.consentWhatsapp ? "Oui" : "Non", stamp(c.consentAt), cell(consentSourceLabel(c.consentSource)), stamp(c.createdAt),
   ].join(";"));
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
   const fileName = `altair-clients-${today}.csv`;

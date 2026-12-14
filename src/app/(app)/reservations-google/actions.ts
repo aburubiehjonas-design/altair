@@ -1,0 +1,59 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { GoogleError } from "@/lib/google/business";
+import { publicOrigin } from "@/lib/http/public-origin";
+import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/online-booking";
+import { placeGoogleButton } from "@/lib/services/google-booking-button";
+import { ReservationError, createDefaultServices, setReservationStatus } from "@/lib/services/reservations";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+const PATH = "/reservations-google";
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
+  if (e instanceof ReservationError || e instanceof GoogleError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[réservations google]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+}
+
+/** Ouvrir ou fermer la page de réservation (les autres réglages restent tels quels). */
+export async function openPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  const establishmentId = str(f, "establishmentId"), enabled = str(f, "enabled") === "1";
+  try {
+    const cur = await getOnlineSettings(s.ctx, establishmentId);
+    await saveOnlineSettings(s.ctx, { establishmentId, enabled, maxCovers: str(f, "maxCovers") || String(cur.maxCovers), autoConfirm: str(f, "autoConfirm") === "1",
+      leadMinutes: String(cur.leadMinutes), days: String(cur.days), message: cur.message, groups: cur.groups });
+  } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: enabled ? "Page de réservation ouverte." : "Page de réservation fermée." };
+}
+
+export async function servicesAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  try { await createDefaultServices(s.ctx, str(f, "establishmentId")); } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: "Services Midi et Soir créés." };
+}
+
+export async function googleButtonAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("marketing.manage");
+  let r;
+  try { r = await placeGoogleButton(s.ctx, str(f, "establishmentId"), publicOrigin(await headers())); } catch (e) { return fail(e); }
+  revalidatePath(PATH);
+  return { status: "success", message: r.action === "ok" ? "Le bouton était déjà sur votre fiche Google." : "Bouton posé sur votre fiche Google. Google peut mettre quelques heures à l'afficher." };
+}
+
+export async function confirmAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.manage");
+  let r;
+  try { r = await setReservationStatus(s.ctx, str(f, "id"), str(f, "status") === "annulee" ? "annulee" : "confirmee", { notify: true }); } catch (e) { return fail(e); }
+  if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
+  revalidatePath(PATH);
+  return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+}
