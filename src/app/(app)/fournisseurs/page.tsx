@@ -1,4 +1,6 @@
 import { francoLabel, francoOf } from "@/lib/purchasing/franco";
+import { searchRank } from "@/lib/purchasing/product-search";
+import { LiveSearchInput } from "@/components/purchasing/live-search";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Phone, Plus, Search, Upload } from "lucide-react";
@@ -49,14 +51,16 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const showArchived = sp.archives === "1";
   const view = sp.vue === "planning" ? "planning" : "panel";
-  const q = (sp.q ?? "").trim().toLowerCase();
+  const q = (sp.q ?? "").trim();
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const [all, logos, refs, ratings, families] = await Promise.all([
     listSuppliers(s.ctx, { includeArchived: showArchived }), suppliersWithLogo(s.ctx), supplierReferenceCounts(s.ctx),
     listEstablishments(s.ctx).then((e) => supplierRatings(s.ctx, e.map((r) => r.e.id), todayParis())),
     canManage ? listSupplierFamilies(s.ctx) : Promise.resolve([] as string[]),
   ]);
-  const searched = q ? all.filter((x) => `${x.name} ${x.city ?? ""} ${x.siret ?? ""} ${x.family ?? ""} ${x.contactName ?? ""}`.toLowerCase().includes(q)) : all;
+  // Recherche par début de mot, comme Commander (« B » → noms avec un mot en B) ; ceux dont le nom commence par la saisie d'abord.
+  const searched = q ? all.map((x) => ({ x, r: searchRank(x.name, `${x.city ?? ""} ${x.siret ?? ""} ${x.family ?? ""} ${x.contactName ?? ""}`, q) }))
+    .filter((v) => v.r !== null).sort((a, b) => a.r! - b.r!).map((v) => v.x) : all;
   // Familles (v0.362) : pastilles pour n'afficher qu'une famille, puis sections repliables.
   const byFamily = groupByFamily(searched);
   const famille = view === "panel" && sp.famille && byFamily.some((g) => g.family === sp.famille) ? sp.famille : null;
@@ -97,7 +101,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
           <label className="relative min-w-60 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
             <span className="sr-only">Rechercher un fournisseur</span>
-            <input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher un fournisseur" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
+            <LiveSearchInput label="Rechercher un fournisseur" placeholder="Rechercher un fournisseur" className="h-11 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm shadow-xs placeholder:text-muted" />
           </label>
           {famille && <input type="hidden" name="famille" value={famille} />}
           <Link href={showArchived ? "/fournisseurs" : "/fournisseurs?archives=1"} className="text-xs text-muted hover:text-fg">{showArchived ? "Masquer les archivés" : "Afficher les archivés"}</Link>
