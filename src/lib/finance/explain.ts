@@ -20,10 +20,10 @@ const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replac
 const signedEur = (d: D) => `${d.isNegative() ? "−" : "+"}${eur(d.abs())}`;
 
 const DRIVERS = [
-  { k: "revenueHt", sign: 1, up: "le chiffre d'affaires a augmenté", down: "le chiffre d'affaires a baissé" },
-  { k: "costOfGoods", sign: -1, up: "les achats de marchandises ont augmenté", down: "les achats de marchandises ont baissé" },
-  { k: "payroll", sign: -1, up: "la masse salariale a augmenté", down: "la masse salariale a baissé" },
-  { k: "otherCharges", sign: -1, up: "les autres charges ont augmenté", down: "les autres charges ont baissé" },
+  { k: "revenueHt", sign: 1, name: "CA" },
+  { k: "costOfGoods", sign: -1, name: "marchandises" },
+  { k: "payroll", sign: -1, name: "salaires" },
+  { k: "otherCharges", sign: -1, name: "autres charges" },
 ] as const;
 
 export function explainProfit(input: {
@@ -36,14 +36,14 @@ export function explainProfit(input: {
   const t = input.total;
   const rev = val(t.revenueHt), after = val(t.profitAfterTax), before = val(t.profitBeforeTax);
   if (rev === null || rev.isZero()) {
-    out.push({ tone: "warning", text: "Aucune vente sur la période : impossible de dire combien le restaurant a gagné. Importez les ventes ou reliez la caisse." });
+    out.push({ tone: "warning", text: "Aucune vente sur la période : reliez la caisse." });
     return out;
   }
   if (after !== null && before !== null) {
     const margin = after.div(rev).times(100);
     out.push(after.isNegative()
-      ? { tone: "bad", text: `Sur la période, le restaurant perd ${eur(after.abs())} après impôt pour ${eur(rev)} de chiffre d'affaires HT : les charges dépassent les ventes.` }
-      : { tone: "good", text: `Sur la période, le restaurant gagne ${eur(after)} après impôt (${eur(before)} avant impôt) pour ${eur(rev)} de chiffre d'affaires HT, soit ${pct(margin)} gardés sur chaque euro vendu.` });
+      ? { tone: "bad", text: `Perte : ${eur(after.abs())} après impôt, pour ${eur(rev)} de CA HT.` }
+      : { tone: "good", text: `Bénéfice : ${eur(after)} après impôt, soit ${pct(margin)} du CA HT.` });
   }
 
   // Comparaison : ce qui explique l'écart, du plus fort au plus faible effet sur le bénéfice avant impôt.
@@ -59,12 +59,12 @@ export function explainProfit(input: {
         return { d, delta, effect: delta.times(d.sign) };
       }).filter((x): x is NonNullable<typeof x> => x !== null && !x.delta.isZero())
         .sort((a, b) => b.effect.abs().cmp(a.effect.abs()));
-      if (diff.isZero()) out.push({ tone: "neutral", text: `Bénéfice avant impôt identique à ${c.label}.` });
+      if (diff.isZero()) out.push({ tone: "neutral", text: `Avant impôt : identique à ${c.label}.` });
       else {
-        const main = effects.slice(0, 2).map((e) => `${e.delta.isNegative() ? e.d.down : e.d.up} (${signedEur(e.delta)})`);
+        const main = effects.slice(0, 2).map((e) => `${e.d.name} ${signedEur(e.delta)}`);
         out.push({
           tone: diff.isNegative() ? "bad" : "good",
-          text: `Par rapport à ${c.label}, le bénéfice avant impôt est ${diff.isNegative() ? "en baisse" : "en hausse"} de ${eur(diff.abs())}${main.length ? ` : surtout parce que ${main.join(" et ")}` : ""}.`,
+          text: `Avant impôt : ${signedEur(diff)} vs ${c.label}${main.length ? ` (${main.join(", ")})` : ""}.`,
         });
       }
     }
@@ -75,18 +75,18 @@ export function explainProfit(input: {
   if (cogs !== null) {
     const p = cogs.div(rev).times(100);
     out.push(p.gt(BENCHMARKS.materialPct)
-      ? { tone: "warning", text: `Les marchandises coûtent ${pct(p)} du chiffre d'affaires, au-dessus du repère usuel de ${pct(BENCHMARKS.materialPct)} : vérifiez les prix d'achat, les pertes et les portions.` }
-      : { tone: "good", text: `Les marchandises coûtent ${pct(p)} du chiffre d'affaires, dans le repère usuel (${pct(BENCHMARKS.materialPct)} ou moins).` });
+      ? { tone: "warning", text: `Marchandises : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.materialPct)}.` }
+      : { tone: "good", text: `Marchandises : ${pct(p)} du CA (repère ${pct(BENCHMARKS.materialPct)} max).` });
   }
   if (pay !== null) {
     const p = pay.div(rev).times(100);
     out.push(p.gt(BENCHMARKS.laborPct)
-      ? { tone: "warning", text: `La masse salariale représente ${pct(p)} du chiffre d'affaires, au-dessus du repère usuel de ${pct(BENCHMARKS.laborPct)} : regardez le planning des heures creuses.` }
-      : { tone: "good", text: `La masse salariale représente ${pct(p)} du chiffre d'affaires, dans le repère usuel (${pct(BENCHMARKS.laborPct)} ou moins).` });
+      ? { tone: "warning", text: `Salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.laborPct)}.` }
+      : { tone: "good", text: `Salaires : ${pct(p)} du CA (repère ${pct(BENCHMARKS.laborPct)} max).` });
   }
   if (cogs !== null && pay !== null) {
     const p = cogs.plus(pay).div(rev).times(100);
-    if (p.gt(BENCHMARKS.primePct)) out.push({ tone: "warning", text: `Marchandises et salaires ensemble (prime cost) : ${pct(p)} du chiffre d'affaires, au-dessus du repère de ${pct(BENCHMARKS.primePct)}.` });
+    if (p.gt(BENCHMARKS.primePct)) out.push({ tone: "warning", text: `Marchandises + salaires : ${pct(p)} du CA, au-dessus du repère de ${pct(BENCHMARKS.primePct)}.` });
   }
 
   // Meilleure et moins bonne tranche.
@@ -94,7 +94,7 @@ export function explainProfit(input: {
   if (rows.length >= 2) {
     const sorted = [...rows].sort((a, b) => toDecimal(b.line.profitAfterTax.value!).cmp(toDecimal(a.line.profitAfterTax.value!)));
     const best = sorted[0]!, worst = sorted[sorted.length - 1]!;
-    out.push({ tone: "neutral", text: `Meilleure tranche : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bonne : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).` });
+    out.push({ tone: "neutral", text: `Meilleur : ${best.label} (${eur(toDecimal(best.line.profitAfterTax.value!))} après impôt). Moins bon : ${worst.label} (${eur(toDecimal(worst.line.profitAfterTax.value!))}).` });
   }
 
   // Plats.
@@ -103,15 +103,15 @@ export function explainProfit(input: {
     const known = d.rows.filter((r) => r.unitProfitAfterTax !== null);
     if (known.length) {
       const best = known[0]!, worst = known[known.length - 1]!;
-      out.push({ tone: "neutral", text: `Le plat qui rapporte le plus au total : ${best.label}, ${eur(toDecimal(best.profitAfterTax!))} après impôt (${eur(toDecimal(best.unitProfitAfterTax!))} par assiette).` });
+      out.push({ tone: "neutral", text: `Plat le plus rentable : ${best.label}, ${eur(toDecimal(best.profitAfterTax!))} après impôt (${eur(toDecimal(best.unitProfitAfterTax!))} par assiette).` });
       if (worst !== best && toDecimal(worst.profitAfterTax!).isNegative()) {
-        out.push({ tone: "bad", text: `${worst.label} fait perdre de l'argent : ${eur(toDecimal(worst.unitProfitAfterTax!).abs())} par assiette après sa part des charges. Revoir son prix, sa fiche ou ses portions.` });
+        out.push({ tone: "bad", text: `${worst.label} fait perdre de l'argent : ${eur(toDecimal(worst.unitProfitAfterTax!).abs())} par assiette.` });
       }
     }
     const gap = d.materialGap?.diff ? toDecimal(d.materialGap.diff) : null;
     if (gap !== null && d.materialGap && toDecimal(d.materialGap.theoretical).gt(0)) {
       const ratio = gap.div(toDecimal(d.materialGap.theoretical)).times(100);
-      if (ratio.gt(10)) out.push({ tone: "warning", text: `Il est parti ${eur(gap)} de marchandises de plus que ce que prévoient les fiches techniques (${pct(ratio)}) : pertes, offerts, portions ou produits vendus sans fiche.` });
+      if (ratio.gt(10)) out.push({ tone: "warning", text: `${eur(gap)} de marchandises de plus que les fiches techniques (${pct(ratio)}).` });
     }
   }
   return out;

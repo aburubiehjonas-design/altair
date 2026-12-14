@@ -7,6 +7,7 @@
 - Menu Finance réduit à 5 entrées (Bénéfice, Résultat, Trésorerie, Ventes, Pennylane) ; Budget, Charges et Clôtures restent dans les onglets de la Finance.
 - **Ce que Pennylane envoie** (`/banque/pennylane`) : vérification complète du jeton, lancée seule après la connexion puis au bouton « Vérifier » ; 14 données demandées une fois (une pièce), pastille verte, orange, rouge ou grise, et le droit à cocher quand Pennylane refuse (`src/lib/pennylane/diagnostic.ts`, `src/lib/services/pennylane-diagnostic.ts`). Seuls l'état et les noms des champs reçus sont gardés, jamais les valeurs. GET uniquement.
 - Liste des droits à cocher à la création du jeton affichée sur la page (lecture seule).
+- Retours de Jonas sur les captures (14/12) : Mes modules sur une ligne de 5 cartes compactes (bouton « Ouvrir »), note « Finance et pilotage masqués » retirée. Bénéfice : en-tête court ; cartes avec deux lignes année N-1 et N-2 et évolution en couleur ; « Comparer avec » déplacé dans le filtre des dates (les pastilles disparaissent) ; « En clair » devient « En bref », 4 phrases courtes (`explainProfit`). Toutes les cartes chiffrées (`FigureCard`) : statut, fiabilité et avertissements rangés dans « D'où vient ce chiffre ? ».
 - Tests : `tests/unit/pennylane-diagnostic.test.ts`, `tests/integration/pennylane-diagnostic.test.ts`, packs et rôles par module mis à jour. Limites : K-500.
 
 ## [0.440.0] — 14/12/2026 — Photothèque produits : gestion et autres noms

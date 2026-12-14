@@ -23,6 +23,8 @@ export const RELEASES = [
     highlights: [
       { text: "Nouveau module Finance à cocher dans Mes modules : Pennylane, trésorerie, bénéfice et ventes, sans rien saisir.", href: "/" },
       { text: "Pennylane › « Ce que Pennylane envoie » : ALTAIR vérifie chaque donnée de votre Pennylane et vous dit en couleur ce qui arrive, ce qui manque et la case à cocher.", href: "/banque/pennylane" },
+      { text: "Bénéfice plus simple : chaque carte montre l'an dernier et l'année d'avant avec l'évolution en couleur, « Comparer avec » est dans le filtre des dates et « En bref » tient en quatre phrases courtes.", href: "/finance/benefice" },
+      { text: "Mes modules : les cinq modules tiennent sur une ligne.", href: "/" },
     ],
   },
   {
