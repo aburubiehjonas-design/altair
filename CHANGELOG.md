@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.451.0] — 14/12/2026 — Finance lot 1 : chaque facture reliée à sa commande
+
+### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)
+- **Finance › Factures** (`/finance/factures`, `src/lib/services/invoice-board.ts`) : chaque facture fournisseur Pennylane de la période reliée à sa commande et à son bon de livraison, sans rien saisir. États : Écart (prix, quantités, ou frais de port alors que le franco en euros est atteint), Doublon ? (même numéro chez le même fournisseur, ou même montant à 3 jours), Sans commande, À vérifier, Avoir demandé, Traité, Conforme. Tuiles À récupérer, Écarts, Sans commande, Conformes ; « Demander l'avoir » ouvre la demande d'avoir de la commande.
+- **Lignes lues dans le fichier de la facture** (`src/lib/pennylane/invoice-file.ts`) quand Pennylane ne donne ni quantité ni prix unitaire (documentation des lignes v2 lue le 14/12/2026) : facture électronique Factur-X (XML CII, exact) d'abord, sinon texte du PDF (mêmes règles que les bons de livraison). PDF scanné : « illisible », rien deviné. Frais de port lus à part. Fichier lu une fois à la synchronisation (`syncInvoiceFiles`), lien expiré réessayé ensuite. Le contrôle des commandes, la fiche commande et les prix tirés de Pennylane utilisent ces lignes (`effectiveLines`).
+- Menu Finance : Bénéfice, Factures, Trésorerie, Ventes, Pennylane (Résultat passe dans les onglets du Bénéfice). Rôle par module Finance : lecture des achats en plus.
+- Migration `0235_finance_factures` : `pennylane_records.file_lines`, `file_source`, `file_read_at`, `delivery_fee_ht`.
+- Tests : `tests/unit/invoice-file.test.ts`, `tests/unit/invoice-board.test.ts`, `tests/integration/invoice-board.test.ts`. Limites : K-504.
+
 ## [0.446.0] — 14/12/2026 — Planning : la météo de chaque jour
 
 ### Ajouté (Jonas, 14/12/2026 : « dans module RH & Planning, Planning avoir la météo de chaque jour réel », maquette validée par carte)

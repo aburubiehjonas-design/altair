@@ -207,7 +207,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         invoice_lines: [{ label: "Entrecôte", quantity: "20", unit: "kg", unit_price: "28.50", amount_before_tax: "570.00" }] },
     ] } };
     return { status: 200, body: { has_more: false, next_cursor: null, items: [
-      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", supplier: { id: 3, name: "Boissons Démo" } },
+      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", public_file_url: "https://example.invalid/facture-9003.pdf", supplier: { id: 3, name: "Boissons Démo" } },
     ] } };
   }
   if (path === "/supplier_invoices/9001/invoice_lines") return { status: 200, body: { has_more: false, next_cursor: null, items: [

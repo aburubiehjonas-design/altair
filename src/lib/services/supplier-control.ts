@@ -8,6 +8,7 @@
  * déclencheur d'automatisation « ecart_fournisseur » et, au moment de la lecture du bon, une notification immédiate.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -234,9 +235,11 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   const [conn] = await dbx.select({ id: schema.integrationConnections.id, status: schema.integrationConnections.status }).from(schema.integrationConnections)
     .where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, o.establishmentId)));
   const ref = o.receivedDate ?? o.expectedDate;
-  const records = await dbx.select({ id: R.id, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, label: R.label }).from(R)
+  const records = (await dbx.select({ id: R.id, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, o.establishmentId), eq(R.kind, "supplier_invoice"),
-      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after))));
+      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after)))))
+    // Finance lot 1 (v0.451) : lignes de Pennylane si elles ont les quantités, sinon celles lues dans la facture (Factur-X ou PDF).
+    .map((r) => ({ ...r, lines: effectiveLines(r) }));
   if (!conn && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
   const numbers = (await dbx.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
     .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.purchaseOrderId, o.id), isNull(schema.purchaseInvoices.cancelledAt))))
@@ -259,7 +262,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
     if (best && (best.score > 0 || candidates.length === 1)) chosen = { r: best.r, how: "fournisseur et date" };
   }
   if (!chosen) return { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null };
-  const invoice = { id: chosen.r.id, number: chosen.r.number, date: chosen.r.date, amount: chosen.r.amount, thirdParty: chosen.r.thirdParty };
+  const invoice = { id: chosen.r.id, number: chosen.r.number, date: chosen.r.date, amount: chosen.r.amount, thirdParty: chosen.r.thirdParty, deliveryFeeHt: chosen.r.deliveryFeeHt };
   if (!chosen.r.lines) return { state: "lignes_absentes" as PennylaneInvoiceState, invoice, match: null, how: chosen.how };
   return { state: "compare" as PennylaneInvoiceState, invoice, match: matchDocument(expected, chosen.r.lines), how: chosen.how };
 }
@@ -304,7 +307,7 @@ export async function supplierGaps(ctx: AccessContext, establishmentIds: string[
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId)).innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
     .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, scope), inArray(O.status, ["sent", "confirmed", "received"]),
       sql`coalesce(${O.receivedDate}, ${O.expectedDate}) >= ${since}`,
-      sql`(EXISTS (SELECT 1 FROM delivery_note_scans s WHERE s.order_id = ${O.id} AND s.status = 'lu') OR EXISTS (SELECT 1 FROM pennylane_records p WHERE p.establishment_id = ${O.establishmentId} AND p.kind = 'supplier_invoice' AND p.lines IS NOT NULL))`));
+      sql`(EXISTS (SELECT 1 FROM delivery_note_scans s WHERE s.order_id = ${O.id} AND s.status = 'lu') OR EXISTS (SELECT 1 FROM pennylane_records p WHERE p.establishment_id = ${O.establishmentId} AND p.kind = 'supplier_invoice' AND (p.lines IS NOT NULL OR p.file_lines IS NOT NULL)))`));
   const out: SupplierGap[] = [];
   for (const r of orders) {
     const o = r.order;

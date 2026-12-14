@@ -1625,6 +1625,13 @@
       "when": 1797278817214,
       "tag": "0231_meteo_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797282956712,
+      "tag": "0232_finance_factures",
+      "breakpoints": true
     }
   ]
 }

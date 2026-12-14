@@ -80,10 +80,10 @@ export const PACKS: readonly PackDef[] = [
     code: "finance", label: "Finance", dashboard: "/finance",
     pitch: "Vos factures Pennylane reliées à vos commandes, ce qu'il faut payer, votre trésorerie et votre bénéfice, sans rien saisir.",
     replaces: "Tableurs de gestion, contrôle des factures à la main",
-    modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
+    modules: ["finance", "benefice", "factures-pennylane", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
     shortcuts: [
-      { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" }, { href: "/finance/benefice", label: "Bénéfice", permission: "finance.view" },
-      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/ventes", label: "Ventes", permission: "sales.view" },
+      { href: "/finance/benefice", label: "Bénéfice", permission: "finance.view" }, { href: "/finance/factures", label: "Factures", permission: "finance.view" },
+      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" },
     ],
   },
 ];
