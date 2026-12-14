@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.443.0",
+    date: "2026-12-14",
+    title: "Unité de stock jamais figée, et BIB, caisse, pack",
+    highlights: [
+      { text: "L'unité de stock d'un produit se change toujours, même s'il a déjà été commandé ou compté, même en kg ou en L. Les quantités et prix déjà enregistrés gardent leur nombre : la fiche le rappelle avant d'enregistrer.", href: "/stocks/produits" },
+      { text: "Nouvelles unités de stock : BIB, caisse et pack.", href: "/stocks/produits/nouveau" },
+    ],
+  },
+  {
     version: "0.440.0",
     date: "2026-12-14",
     title: "Photothèque produits : ranger et lier plus de produits",
