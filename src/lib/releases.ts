@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.441.0",
+    date: "2026-12-14",
+    title: "Achats : le bon de commande se télécharge",
+    highlights: [
+      { text: "« Télécharger le bon de commande » enregistre le PDF sous son numéro, le fournisseur et la date de commande (par exemple BC-2026-0012-Metro-2026-12-14.pdf).", href: "/achats/commandes" },
+    ],
+    fixes: ["Le bon de commande ne s'ouvrait pas dans l'application Commande du téléphone : il s'ouvre maintenant dans le navigateur du téléphone, prêt à enregistrer ou partager."],
+  },
+  {
     version: "0.436.0",
     date: "2026-12-14",
     title: "RH & Planning : moins de saisie",
