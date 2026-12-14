@@ -34,11 +34,30 @@ export function NowCard({ now, establishmentId, canRecord }: { now: HaccpNow; es
     );
   }
   const [first, ...rest] = now.tasks;
-  if (!first) {
+  // H-23 : rien en retard ni à faire dans l'heure → grand écran vert, lisible de loin sur la tablette (« Tout est fait » en fin de journée),
+  // avec l'heure de la prochaine tâche. Les suivantes restent en dessous pour qui veut prendre de l'avance.
+  if (!first || first.state === "plus_tard") {
     return (
-      <section aria-label="À faire maintenant" data-now-card="rien" className="flex items-center gap-3 rounded-2xl border border-success/35 bg-success/[0.06] p-4 shadow-xs">
-        <CheckCircle2 className="h-7 w-7 shrink-0 text-success" aria-hidden />
-        <p className="font-semibold">Tout est à jour.</p>
+      <section aria-label="À faire maintenant" data-now-card="rien" className="space-y-3">
+        <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-green-700 bg-green-700/[0.07] px-6 py-8 text-center shadow-xs sm:py-10" data-all-done>
+          <CheckCircle2 className="h-14 w-14 text-green-700" aria-hidden />
+          {/* « Tout est fait » seulement quand plus rien n'est attendu aujourd'hui (sinon les tuiles du dessous le contrediraient). */}
+          <p className="text-2xl font-bold text-green-800 sm:text-3xl">{first ? "Rien à faire maintenant" : "Tout est fait"}</p>
+          {first ? (
+            <p className="inline-flex items-center gap-1.5 text-base font-semibold text-fg"><AlarmClock className="h-5 w-5 text-muted" aria-hidden />Prochaine : {first.title}{first.dueBy ? ` à ${first.dueBy.replace(":", " h ")}` : ""}</p>
+          ) : (
+            <p className="text-sm text-muted">{now.doneToday > 0 ? `${now.doneToday} enregistrement${now.doneToday > 1 ? "s" : ""} aujourd'hui. ` : ""}Plus rien à faire aujourd&apos;hui.</p>
+          )}
+        </div>
+        {first && (
+          <div className="rounded-2xl border border-border bg-surface shadow-xs" data-now-next>
+            <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted">Plus tard</p>
+            <ul className="divide-y divide-border/60">
+              {[first, ...rest].slice(0, 4).map((t) => <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} />)}
+            </ul>
+            {rest.length > 3 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 3} plus tard</p>}
+          </div>
+        )}
       </section>
     );
   }

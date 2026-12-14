@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.435.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie (version provisoire)
+## [0.436.0] — 14/12/2026 — RH & Planning lot 2 : moins de saisie
 
 ### Ajouté (audit RH & Planning v0.430, lot 2 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
 - R-13 Équipe › Nouveau salarié : embauche en 8 champs par défaut (prénom, nom, poste, contrat, date d'entrée, heures, taux horaire proposé au minimum du poste, e-mail ; date de fin si CDD). Équipe et classification HCR tirées du poste. Avec un e-mail, l'accès Mon planning part tout de suite (`quickHire`, `src/lib/services/onboarding.ts`). « Saisir toute la fiche moi-même » garde l'ancien formulaire (`?complet=1`).
@@ -8,9 +8,22 @@
 - R-15 Mon espace › Heures : tant que rien n'est publié dans le mois, « Prévu au contrat ce mois-ci » (heures du contrat) au lieu de « 0 h ».
 - R-16 Mon planning sans réseau : le service worker garde les pages de `/mon-planning` (réseau d'abord, copie en secours) et les fichiers qu'elles chargent ; bandeau « Hors connexion : dernier planning enregistré ». Copie effacée à la page de connexion (déconnexion, session expirée). Aucune autre page d'ALTAIR n'est gardée.
 - R-17 RH › Fin de mois : « N journées pointées comme prévu » + « Tout valider » : valide d'un coup les shifts dont l'arrivée et le départ pointés sont à un quart d'heure du planning, avec les heures pointées (`matchingShifts`, `validateMatching`, chaque shift par `validateShift`). Les journées sans pointage restent à confirmer.
-- R-18 Oubli de pointage : un quart d'heure après le début d'un shift publié sans aucun pointage (et jusqu'à 2 h), rappel au salarié (cloche, téléphone) et ligne aux responsables de la pointeuse ; une seule fois par shift. Seulement dans les établissements qui pointent (un pointage sur 30 jours), jamais en démonstration (`runMissedClockAlerts`, planificateur « oublis de pointage »). Migration `0227_rh_oubli_pointage` (`shifts.missed_clock_alert_at`).
+- R-18 Oubli de pointage : un quart d'heure après le début d'un shift publié sans aucun pointage (et jusqu'à 2 h), rappel au salarié (cloche, téléphone) et ligne aux responsables de la pointeuse ; une seule fois par shift. Seulement dans les établissements qui pointent (un pointage sur 30 jours), jamais en démonstration (`runMissedClockAlerts`, planificateur « oublis de pointage »). Migration `0228_rh_oubli_pointage` (`shifts.missed_clock_alert_at`).
 - R-14 Affichage obligatoire par code postal : déjà en place depuis la v0.409 (annuaire de l'administration) ; l'audit l'avait compté manuel car l'annuaire n'était pas joignable depuis l'environnement de mesure.
-- Tests : `tests/unit/rh-lot2.test.ts`, `tests/integration/rh-lot2.test.ts`. Limites : K-496.
+- Tests : `tests/unit/rh-lot2.test.ts`, `tests/integration/rh-lot2.test.ts`. Limites : K-497.
+
+## [0.435.0] — 14/12/2026 — HACCP lot 3 : la référence (audit v0.429)
+
+### Ajouté (Jonas, 14/12/2026 : « Les 3 lots, un par un » ; lot 3 de l'audit HACCP, H-15, H-16, H-17, H-23)
+- H-23 « Tout est fait » : quand rien n'est en retard ni à faire dans l'heure, À faire maintenant devient un grand écran vert (coche, « Rien à faire maintenant », « Prochaine : … à 15 h 00 » ; « Tout est fait » quand plus rien n'est attendu dans la journée), lisible de loin sur la tablette ; les tâches suivantes restent en dessous (« Plus tard »). En fin de journée : nombre d'enregistrements du jour. `HaccpNow.doneToday`.
+- H-17 Plats témoins en option : cachés par défaut dans Étiquettes ; « Proposer les plats témoins » dans HACCP › Heures et jours (traiteur, banquets). Les établissements qui en ont déjà imprimé gardent l'option (migration). Le serveur accepte toujours ce type (anciens enregistrements intacts). Colonne `haccp_day_settings.witness_samples`, audit `haccp_day_settings.witness_samples`.
+- H-15 Dossier de contrôle complet : nouvelle rubrique « Personnel : formation à l'hygiène et règles d'hygiène signées » dans le dossier HACCP (PDF et lien contrôleur) : formation la plus récente, échéance, attestation déposée, date de signature des règles. Le plan de maîtrise sanitaire (PDF) est scellé par QR code comme le dossier (`sealedHaccpPms`, `haccp_sealed_exports.kind = 'pms'`), vérifiable sur /verifier.
+- H-16 Code-barres en traçabilité (Avec le produit et complétion) : bouton « Scanner » (caméra quand le navigateur sait lire les codes, sinon saisie ou douchette), le produit de l'organisation qui porte ce code remplit le champ Produit (`traceItemByBarcode`, droit HACCP suffisant).
+- Migration `0227_haccp_lot3_reference`.
+- Tests : `tests/integration/haccp-now.test.ts` (plats témoins), `haccp-trace.test.ts` (PMS scellé), `haccp-label-read.test.ts` (code-barres).
+
+### Limites
+- H-13 (notifications sur le téléphone) attend le projet Firebase et la clé Apple de Jonas. Code-barres : la caméra ne lit pas les codes sur Safari (iPhone, iPad) : saisie du code ou douchette. Photos non intégrées au PDF (consultables dans ALTAIR et par le lien contrôleur).
 
 ## [0.434.0] — 14/12/2026 — RH & Planning lot 1 : plus court, plus clair
 
@@ -28,6 +41,7 @@
 - R-11 Fiche salarié : Équipe choisie dans une liste (équipes existantes + Cuisine, Salle, Bar, Accueil, Plonge, Direction), plus de faute de frappe qui crée une équipe fantôme ; filtre Équipe : « Tous les établissements (17 salariés) » au lieu de « (17) ».
 - R-12 Émargement : plus de sabliers ; « Pas encore pointé » si rien, sinon photo, signature ou « Pas de départ ».
 - Limites : K-495.
+
 ## [0.433.0] — 14/12/2026 — Audit Achats, lot 1 : simplifier et raccourcir (A-01 à A-13)
 
 ### Modifié (Jonas, 14/12/2026 : audit du module Achats, carte « Les 3 lots »)

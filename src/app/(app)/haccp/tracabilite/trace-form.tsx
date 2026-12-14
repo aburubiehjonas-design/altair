@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { completeTraceAction, readTraceLabelAction, recordTraceAction } from "../actions";
+import { completeTraceAction, readTraceLabelAction, recordTraceAction, traceItemByBarcodeAction } from "../actions";
+import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
@@ -18,7 +19,14 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
   const ref = useRef<HTMLFormElement>(null);
   const shots = usePhotoPicker();
   // H-11 : lot et DLC lus sur la photo, pré-remplis si les champs sont vides ; l'équipe vérifie avant d'enregistrer.
-  const lotRef = useRef<HTMLInputElement>(null), dlcRef = useRef<HTMLInputElement>(null);
+  const lotRef = useRef<HTMLInputElement>(null), dlcRef = useRef<HTMLInputElement>(null), productRef = useRef<HTMLInputElement>(null);
+  // H-16 : code-barres scanné (caméra ou douchette) → produit retrouvé dans les produits de l'organisation.
+  const [scanMsg, setScanMsg] = useState<string | null>(null);
+  const onScan = async (code: string) => {
+    const r = await traceItemByBarcodeAction(code);
+    if (r.name && productRef.current) productRef.current.value = r.name;
+    setScanMsg(r.message);
+  };
   const [read, setRead] = useState<"idle" | "busy" | "found" | "none">("idle");
   const readLabel = async (fd: FormData) => {
     setRead("busy");
@@ -74,7 +82,14 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
           <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
         ))}</div>
       </fieldset>
-      <div><Label htmlFor="tr-p" required>Produit</Label><Input id="tr-p" name="productLabel" required maxLength={160} list="tr-items" className={big} placeholder="Ex. crème fraîche 35 %" /></div>
+      <div>
+        <Label htmlFor="tr-p" required>Produit</Label>
+        <div className="flex flex-wrap items-stretch gap-2 [&>[data-barcode-panel]]:basis-full">
+          <Input ref={productRef} id="tr-p" name="productLabel" required maxLength={160} list="tr-items" className={`${big} min-w-0 flex-1 basis-48`} placeholder="Ex. crème fraîche 35 %" />
+          <BarcodeScan onCode={(c) => void onScan(c)} label="Scanner" />
+        </div>
+        {scanMsg && <p data-trace-scan aria-live="polite" className="mt-1 text-xs text-muted">{scanMsg}</p>}
+      </div>
       <datalist id="tr-items">{items.map((i) => <option key={i} value={i} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="tr-l">N° de lot</Label><Input ref={lotRef} id="tr-l" name="lotNumber" maxLength={60} className={big} autoCapitalize="characters" /></div>

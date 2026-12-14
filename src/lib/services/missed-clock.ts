@@ -1,5 +1,5 @@
 /**
- * Oubli de pointage signalé (audit RH R-18, v0.435).
+ * Oubli de pointage signalé (audit RH R-18, v0.436).
  *
  * Passe du planificateur : un quart d'heure après le début d'un shift publié, si le salarié n'a aucun pointage ce jour-là,
  * il reçoit un rappel (cloche, téléphone ou e-mail selon ses préférences « Planning ») et les responsables de la pointeuse

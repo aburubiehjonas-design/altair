@@ -1750,7 +1750,7 @@ export const shifts = pgTable("shifts", {
   meals: integer("meals").notNull().default(0),
   noShow: boolean("no_show").notNull().default(false),
   validatedAt: timestamp("validated_at", { withTimezone: true }),
-  /** Rappel « oubli de pointage » envoyé (audit RH R-18, v0.435) : une seule fois par shift. */
+  /** Rappel « oubli de pointage » envoyé (audit RH R-18, v0.436) : une seule fois par shift. */
   missedClockAlertAt: timestamp("missed_clock_alert_at", { withTimezone: true }),
   validatedBy: uuid("validated_by").references(() => users.id),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2714,7 +2714,7 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  /** dossier (dossier HACCP complet) */
+  /** dossier (dossier HACCP complet), pms (plan de maîtrise sanitaire, H-15) */
   kind: text("kind").notNull().default("dossier"),
   periodFrom: date("period_from", { mode: "string" }).notNull(),
   periodTo: date("period_to", { mode: "string" }).notNull(),
@@ -2726,7 +2726,7 @@ export const haccpSealedExports = pgTable("haccp_sealed_exports", {
 }, (t) => [
   uniqueIndex("haccp_sealed_exports_token_uq").on(t.verifyToken),
   index("haccp_sealed_exports_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
-  check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier')`),
+  check("haccp_sealed_exports_kind_ck", sql`${t.kind} IN ('dossier', 'pms')`),
 ]);
 
 /**
@@ -3108,6 +3108,8 @@ export const haccpDaySettings = pgTable("haccp_day_settings", {
   openOn: date("open_on"),
   /** Heure limite du nettoyage et des listes sans heure (H-20, « HH:MM ») ; null : 15:00 (DEFAULT_DUE_BY). */
   defaultDueBy: text("default_due_by"),
+  /** Plats témoins (H-17) : proposés dans Étiquettes seulement si l'établissement fait traiteur ou banquets. */
+  witnessSamples: boolean("witness_samples").notNull().default(false),
   updatedBy: uuid("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

@@ -24,12 +24,12 @@ const S = schema.haccpDaySettings;
 export const DEFAULT_ALERT_AFTER = 30;
 export const ALERT_CHOICES = [15, 30, 60, 120] as const;
 
-export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; defaultDueBy: string | null; saved: boolean };
+export type DaySettings = { readingTimes: string[]; alertAfterMinutes: number | null; closedWeekdays: number[] | null; defaultDueBy: string | null; witnessSamples: boolean; saved: boolean };
 
 async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettings> {
   const [r] = await dbx.select().from(S).where(eq(S.establishmentId, establishmentId));
-  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null, saved: true }
-    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, defaultDueBy: null, saved: false };
+  return r ? { readingTimes: normalizeTimes(r.readingTimes ?? []), alertAfterMinutes: r.alertAfterMinutes, closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null, defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null, witnessSamples: r.witnessSamples, saved: true }
+    : { readingTimes: [], alertAfterMinutes: DEFAULT_ALERT_AFTER, closedWeekdays: null, defaultDueBy: null, witnessSamples: false, saved: false };
 }
 
 export async function getHaccpDaySettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<DaySettings> {
@@ -79,6 +79,19 @@ export async function saveClosedWeekdays(ctx: AccessContext, establishmentId: st
   });
 }
 
+/** Plats témoins (H-17) : option de l'établissement (traiteur, banquets), cachée par défaut. */
+export async function saveWitnessSamples(ctx: AccessContext, establishmentId: string, on: boolean, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const [row] = await tx.insert(S).values({ establishmentId, organizationId: ctx.organizationId, witnessSamples: on, updatedBy: ctx.userId, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: S.establishmentId, set: { witnessSamples: on, updatedBy: ctx.userId, updatedAt: new Date() } }).returning();
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "haccp_day_settings.witness_samples", entityType: "haccp_day_settings", entityId: establishmentId, before: before ?? null, after: row });
+    return row!;
+  });
+}
+
 /**
  * « On est ouvert aujourd'hui » (H-06) : n'importe quel membre de l'équipe qui enregistre l'HACCP (tablette comprise) rouvre
  * la journée quand le planning ou les jours de fermeture la disent fermée. Vaut pour ce jour seulement.
@@ -97,7 +110,7 @@ export async function markOpenToday(ctx: AccessContext, establishmentId: string,
 }
 
 /** Lecture sans contexte d'accès : appelée après les contrôles (page) ou par le planificateur (toutes organisations). */
-async function computeNow(dbx: DB, organizationId: string, establishmentId: string, now: Date, query: string): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string }> {
+async function computeNow(dbx: DB, organizationId: string, establishmentId: string, now: Date, query: string): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
   const today = parisDay(now), nowHHMM = parisHHMM(now);
   const E = schema.equipment, R = schema.temperatureReadings, T = schema.cleaningTasks, Z = schema.cleaningZones, C = schema.cleaningRecords;
   const CT = schema.checklistTemplates, CR = schema.checklistRuns, RC = schema.receptionControls, PO = schema.purchaseOrders;
@@ -131,10 +144,13 @@ async function computeNow(dbx: DB, organizationId: string, establishmentId: stri
     checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),
     deliveries: { expected: Number(deliv?.n ?? 0), controlled: Number(ctrl?.n ?? 0) },
   });
-  return { open, settings, tasks: list, nowHHMM };
+  // H-23 : ce qui est déjà fait aujourd'hui (écran « Tout est fait »).
+  const doneToday = readings.reduce((n, r) => n + Number(r.n), 0) + tasks.filter((t) => t.lastDay === today).length
+    + templates.filter((t) => Number(t.done) > 0).length + Number(ctrl?.n ?? 0);
+  return { open, settings, tasks: list, nowHHMM, doneToday };
 }
 
-export type HaccpNow = { open: boolean; nowHHMM: string; tasks: NowTask[]; late: number; settings: DaySettings };
+export type HaccpNow = { open: boolean; nowHHMM: string; tasks: NowTask[]; late: number; settings: DaySettings; doneToday: number };
 
 export async function haccpNow(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb): Promise<HaccpNow> {
   assertPermission(ctx, "haccp.view");

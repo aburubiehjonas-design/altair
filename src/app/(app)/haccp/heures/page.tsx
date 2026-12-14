@@ -9,7 +9,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
-import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction } from "../actions";
+import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction, saveWitnessSamplesAction } from "../actions";
 
 const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
@@ -92,6 +92,14 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
                   ))}
                 </div>
               </fieldset>
+            </ActionForm>
+          </Card>
+          <Card data-witness-option>
+            <CardTitle hint="Pour le traiteur et les banquets : échantillon gardé 5 jours entre 0 et 3 °C.">Plats témoins</CardTitle>
+            <ActionForm action={saveWitnessSamplesAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
+              <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
+                <input type="checkbox" name="witnessSamples" defaultChecked={settings.witnessSamples} className="h-5 w-5" />Proposer les plats témoins dans Étiquettes
+              </label>
             </ActionForm>
           </Card>
           <Card>

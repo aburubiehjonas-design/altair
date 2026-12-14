@@ -1,5 +1,5 @@
 /**
- * Embauche en quelques champs, le salarié complète sa fiche (audit RH R-13, v0.435).
+ * Embauche en quelques champs, le salarié complète sa fiche (audit RH R-13, v0.436).
  *
  * - `quickHire` : le responsable saisit seulement ce qui fait le contrat (prénom, nom, poste, type de contrat, heures,
  *   date d'entrée, taux horaire) et l'e-mail ; l'équipe et la classification HCR viennent du poste. Avec un e-mail, l'accès

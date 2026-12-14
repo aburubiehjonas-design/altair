@@ -1,6 +1,6 @@
 # Feuille de route
 
-**14/12/2026 (v0.435)** : RH & Planning lot 2, embauche en 8 champs (le salarié complète sa fiche), fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne.
+**14/12/2026 (v0.436)** : RH & Planning lot 2, embauche en 8 champs (le salarié complète sa fiche), fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne.
 **14/12/2026 (v0.434)** : RH & Planning lot 1, barre du bas du module, plus de code PIN, RH en 5 onglets, planning plus dense (7 jours sur tablette), fiche salarié compacte sur téléphone.
 **14/12/2026 (v0.433)** : audit Achats lot 1 : menu restaurant court, « À faire maintenant », réception « Tout est conforme », fiche technique en lecture, inventaire et planning fournisseurs simplifiés sur téléphone. Lots 2 (zéro saisie, hors ligne) et 3 (notifications) à suivre.
 
@@ -231,4 +231,4 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Audit HACCP v0.429 (14/12) : 71/100, trois lots
 - ✓ Lot 1 (v0.431) : plus court, plus clair (H-01 à H-10, H-18, H-19, H-21, H-22). Cible 82/100.
 - ✓ Lot 2 (v0.432) : zéro saisie (H-11 lot/DLC lus sur la photo, H-12 nettoyage et listes sans réseau, H-20 heures par défaut, H-14 e-mail du lundi). Cible 88/100.
-- ○ Lot 3 : notifications push, dossier complet, codes-barres, plats témoins, écran « Tout est fait ». Cible 92/100.
+- ✓ Lot 3 (v0.435) : écran « Tout est fait », plats témoins en option, dossier complet (personnel, PMS scellé), code-barres. Cible 92/100. Reste H-13 notifications push (Firebase + clé Apple de Jonas).

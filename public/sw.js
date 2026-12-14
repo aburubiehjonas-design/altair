@@ -1,5 +1,5 @@
 /* ALTAIR : service worker des notifications push (centre de notifications, v0.101).
- * Mon planning sans réseau (audit RH R-16, v0.435) : seules les pages de l'application salarié (/mon-planning) sont gardées
+ * Mon planning sans réseau (audit RH R-16, v0.436) : seules les pages de l'application salarié (/mon-planning) sont gardées
  * sur le téléphone, réseau d'abord, copie gardée en secours ; aucune autre page d'ALTAIR n'est mise en cache. La copie est
  * effacée à la page de connexion (déconnexion ou session expirée). */
 const MY_CACHE = "altair-mon-planning-v1";

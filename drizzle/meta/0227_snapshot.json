@@ -1,5 +1,5 @@
 {
-  "id": "50f7f2b9-9828-4df2-badc-a63b3fa2c34d",
+  "id": "f62b3113-85b0-492d-93ab-a63f3e7f7d17",
   "prevId": "b556cad1-f2c6-4123-8a66-afacb873524f",
   "version": "7",
   "dialect": "postgresql",
@@ -16608,6 +16608,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "witness_samples": {
+          "name": "witness_samples",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -17167,7 +17174,7 @@
       "checkConstraints": {
         "haccp_sealed_exports_kind_ck": {
           "name": "haccp_sealed_exports_kind_ck",
-          "value": "\"haccp_sealed_exports\".\"kind\" IN ('dossier')"
+          "value": "\"haccp_sealed_exports\".\"kind\" IN ('dossier', 'pms')"
         }
       },
       "isRLSEnabled": false
@@ -47021,12 +47028,6 @@
         },
         "validated_at": {
           "name": "validated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "missed_clock_alert_at": {
-          "name": "missed_clock_alert_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
