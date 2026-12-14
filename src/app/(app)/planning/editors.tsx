@@ -117,7 +117,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
       )}
       <form action={pa} onSubmit={paSubmit}>
         <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
-        <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : "Publier la semaine"}</Button>
+        <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : <>Publier<span className="hidden sm:inline"> la semaine</span></>}</Button>
       </form>
       {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-[13px] font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
     </div>
