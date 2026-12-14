@@ -225,6 +225,10 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
       consentEmail: false, consentSms: false, consentWhatsapp: false, consentAt: now, consentSource: "effacement", anonymizedAt: now, updatedAt: now }).where(eq(schema.customers.id, id));
     const res = await tx.update(schema.reservations).set({ name: label, phone: null, email: null, request: null, internalNote: null, updatedAt: now })
       .where(and(eq(schema.reservations.customerId, id), eq(schema.reservations.organizationId, ctx.organizationId))).returning({ id: schema.reservations.id });
+    // WhatsApp : numéro effacé des envois, messages encore en file annulés.
+    const WS = schema.whatsappSends;
+    await tx.update(WS).set({ status: sql`case when ${WS.status} = 'en_attente' then 'annule' else ${WS.status} end`, phone: "", params: [] })
+      .where(and(eq(WS.customerId, id), eq(WS.organizationId, ctx.organizationId)));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "customer.anonymize", entityType: "customer", entityId: id, after: { reservations: res.length } });
     return { reservations: res.length };
   });
@@ -285,6 +289,7 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
     moved.leads = (await tx.update(schema.leads).set({ customerId: keepId }).where(and(eq(schema.leads.organizationId, org), eq(schema.leads.customerId, dropId))).returning({ id: schema.leads.id })).length;
     // Fidélité : les mouvements suivent la fiche conservée (les visites suivent déjà les réservations).
     await tx.update(schema.loyaltyEvents).set({ customerId: keepId }).where(and(eq(schema.loyaltyEvents.organizationId, org), eq(schema.loyaltyEvents.customerId, dropId)));
+    await tx.update(schema.whatsappSends).set({ customerId: keepId }).where(and(eq(schema.whatsappSends.organizationId, org), eq(schema.whatsappSends.customerId, dropId)));
     // Un même envoi ne peut pas compter deux fois le client : on garde la ligne de la fiche conservée.
     const cr = schema.campaignRecipients;
     moved.campaigns = (await tx.update(cr).set({ customerId: keepId })

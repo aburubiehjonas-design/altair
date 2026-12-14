@@ -17,6 +17,7 @@ import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/service
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations-google";
 import { connectCloud, deliverWhatsappPending, disconnectCloud, getWhatsapp, queueAnnouncement, saveContactPhone, saveMonthlyCap } from "@/lib/services/whatsapp";
+import { anonymizeCustomer } from "@/lib/services/customers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 process.env.ALTAIR_ENCRYPTION_KEY = process.env.ALTAIR_ENCRYPTION_KEY ?? "a".repeat(64);
@@ -215,5 +216,11 @@ describe("WhatsApp", () => {
     expect(await getWhatsapp(A.ctx, est)).toMatchObject({ connected: false });
     const actions = (await db.select({ a: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId))).map((r) => r.a);
     expect(actions).toEqual(expect.arrayContaining(["whatsapp.contact", "whatsapp.connect", "whatsapp.cap", "whatsapp.announce", "whatsapp.disconnect"]));
+    // Effacement du client : son numéro disparaît aussi des envois WhatsApp.
+    const [lea] = await db.select().from(schema.customers).where(and(eq(schema.customers.organizationId, A.ctx.organizationId), eq(schema.customers.lastName, "Martin")));
+    await anonymizeCustomer(A.ctx, lea!.id);
+    const hers = await db.select().from(schema.whatsappSends).where(eq(schema.whatsappSends.customerId, lea!.id));
+    expect(hers.length).toBeGreaterThan(0);
+    expect(hers.every((x) => x.phone === "" && x.status !== "en_attente")).toBe(true);
   });
 });
