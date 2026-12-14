@@ -9,7 +9,7 @@ import { SetupImportForm } from "../../configuration/import-form";
 export const metadata: Metadata = { title: "Importer son équipe" };
 
 /**
- * Audit RH R-22 (v0.437) : toute l'équipe en une fois depuis un fichier (export de l'ancien logiciel, de la paie ou un
+ * Audit RH R-22 (v0.438) : toute l'équipe en une fois depuis un fichier (export de l'ancien logiciel, de la paie ou un
  * tableur). Aperçu d'abord, puis import tout ou rien ; le contrat est créé quand la ligne donne poste, type et entrée.
  */
 export default async function ImportTeamPage() {

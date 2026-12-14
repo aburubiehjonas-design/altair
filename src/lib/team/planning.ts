@@ -292,7 +292,7 @@ export function isoWeekNumber(iso: string) {
 }
 
 /**
- * Besoin en personnel heure par heure (audit RH R-21, v0.437) : nombre de personnes présentes sur chaque créneau d'une heure
+ * Besoin en personnel heure par heure (audit RH R-21, v0.438) : nombre de personnes présentes sur chaque créneau d'une heure
  * de `fromHour` à `toHour` (au-delà de 24 = après minuit). Un shift compte pour une heure s'il la couvre au moins 30 min ;
  * la pause n'a pas d'heure fixe, elle n'est pas retirée. Les shifts à pourvoir sont comptés à part.
  */

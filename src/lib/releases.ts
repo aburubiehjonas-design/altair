@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.437.0",
+    version: "0.438.0",
     date: "2026-12-14",
     title: "RH & Planning : le mois prêt, l'équipe en un fichier",
     highlights: [

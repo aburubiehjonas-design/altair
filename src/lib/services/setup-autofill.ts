@@ -153,7 +153,7 @@ const firstIssue = (e: unknown) => {
 /**
  * Salariés depuis un fichier (export du logiciel de paie, tableur). Aperçu (dryRun) puis création, tout ou rien.
  * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier. NIR et IBAN ne sont jamais lus
- * depuis un fichier. Audit RH R-22 (v0.437) : quand la ligne donne le poste, le type de contrat et la date d'entrée, le contrat
+ * depuis un fichier. Audit RH R-22 (v0.438) : quand la ligne donne le poste, le type de contrat et la date d'entrée, le contrat
  * est créé avec (heures, taux, fin, motif) et l'équipe suit le poste ; sans ces colonnes, le contrat se complète sur la fiche.
  */
 export async function importEmployeesFile(ctx: AccessContext, input: { establishmentId: string; fileName: string; bytes: Uint8Array; defaultTeam?: string; dryRun: boolean }, dbx: DB = defaultDb): Promise<ImportReport> {

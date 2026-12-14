@@ -1,6 +1,6 @@
 # Feuille de route
 
-**14/12/2026 (v0.437)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
+**14/12/2026 (v0.438)** : RH & Planning lot 3, « Le mois est prêt », import de toute l'équipe avec les contrats, présents par heure dans le planning du jour, document à signer notifié au salarié.
 
 **14/12/2026 (v0.436)** : RH & Planning lot 2, embauche en 8 champs (le salarié complète sa fiche), fin de mois en un geste, oubli de pointage signalé, Mon planning hors ligne.
 **14/12/2026 (v0.434)** : RH & Planning lot 1, barre du bas du module, plus de code PIN, RH en 5 onglets, planning plus dense (7 jours sur tablette), fiche salarié compacte sur téléphone.

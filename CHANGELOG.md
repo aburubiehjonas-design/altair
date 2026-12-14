@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.437.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
+## [0.438.0] — 14/12/2026 — RH & Planning lot 3 : le mois prêt, l'équipe en un fichier
 
 ### Ajouté (audit RH & Planning v0.430, lot 3 ; Jonas, carte du 14/12/2026 : « Les 3 lots, un par un »)
 - R-20 RH › Fin de mois : quand il ne reste aucun point rouge ou orange ni journée pointée à valider, grand bandeau vert « Le mois est prêt » avec « Télécharger l'Excel » et « C'est envoyé » (enregistre l'envoi, comme avant). Rien ne part tout seul à la comptable.

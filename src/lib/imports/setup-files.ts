@@ -23,7 +23,7 @@ export const EMPLOYEE_FIELDS: FieldDef[] = [
   { key: "postalCode", label: "Code postal", aliases: ["code postal", "cp", "postal code"] },
   { key: "city", label: "Ville", aliases: ["ville", "commune", "city"] },
   { key: "gender", label: "Sexe", aliases: ["sexe", "genre", "civilite"] },
-  // Audit RH R-22 (v0.437) : le contrat vient avec le salarié quand le fichier le donne (poste, type, entrée, heures, taux).
+  // Audit RH R-22 (v0.438) : le contrat vient avec le salarié quand le fichier le donne (poste, type, entrée, heures, taux).
   { key: "position", label: "Poste", aliases: ["poste", "emploi", "fonction", "intitule du poste", "poste occupe", "job"] },
   { key: "contractKind", label: "Type de contrat", aliases: ["type de contrat", "contrat", "nature du contrat", "type contrat"] },
   { key: "startDate", label: "Date d'entrée", aliases: ["date d entree", "entree", "date d embauche", "embauche", "debut du contrat", "date de debut", "debut"] },
