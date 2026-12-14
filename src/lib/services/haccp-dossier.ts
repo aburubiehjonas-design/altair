@@ -25,6 +25,7 @@ import { thermoActionLabel } from "@/lib/haccp/thermometers";
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { sortCurve } from "@/lib/haccp/cooling";
 import { requireEstablishment } from "./scope";
+import { personnelBoard } from "./haccp-personnel";
 
 const MAX_DAYS = 366;
 /** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
@@ -98,6 +99,7 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
   ];
   const none = (label: string): Block => ({ kind: "para", text: `Aucun enregistrement sur la période (${label}) : donnée manquante.` });
 
+  const personnel = await personnelBoard(ctx, establishmentId, period.to, dbx);
   const blocks: Block[] = [
     { kind: "title", text: "Dossier HACCP" },
     { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
@@ -169,8 +171,10 @@ export async function haccpDossier(ctx: AccessContext, establishmentId: string, 
       rows: pests.map(({ v, provider, cert }) => [fr(v.visitOn) + (v.kind === "curatif" ? "\ncuratif" : ""), join(provider, cert ? `Certibiocide ${cert}` : null, v.technicianName) || "-",
         join(v.activity === null ? "non renseignée" : v.activity === "aucune" ? "aucune activité" : `activité ${v.activity}`, v.pests.join(", ")),
         (join(v.findings, v.actions, v.recommendations, v.products) || "-") + cancelled(v), v.signedAt ? `signé par ${v.signerName} le ${fmtDateTime(v.signedAt)}` : "non signé"]) }] : [none("nuisibles")]),
+    // H-15 (audit HACCP v0.429) : formation hygiène et règles d'hygiène signées de l'équipe, dans le dossier remis au contrôleur.
+    ...personnelBlocks(personnel),
     { kind: "space", size: 10 },
-    { kind: "para", text: "Les photos d'étiquettes sont consultables dans ALTAIR (HACCP, Traçabilité).", size: 8 },
+    { kind: "para", text: "Les photos (étiquettes, nettoyage, listes de contrôle) et les attestations de formation sont consultables dans ALTAIR et par le lien contrôleur.", size: 8 },
   ];
   const bytes = await renderPdf(blocks, { title: `Dossier HACCP · ${est.name}`, author: est.org, subject: `Du ${period.from} au ${period.to}`, footer: `${est.name} · Dossier HACCP du ${fr(period.from)} au ${fr(period.to)}` });
   return { bytes, establishmentName: est.name, counts, allergens: { dishes: allergens.dishes.length, toComplete: allergens.dishes.filter((d) => d.undeclared.length).length } };
@@ -194,3 +198,14 @@ export function allergenDossierBlocks(dishes: readonly MatrixDish[], updatedAt: 
 }
 
 function fr(iso: string) { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}/${m}/${y}`; }
+
+/** Personnel (H-15) : formation hygiène la plus récente, attestation déposée, règles d'hygiène signées. */
+function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>): Block[] {
+  const heading: Block = { kind: "heading", text: "Personnel : formation à l'hygiène et règles d'hygiène signées" };
+  if (!p.rows.length) return [heading, { kind: "para", text: "Aucun salarié enregistré dans l'équipe de l'établissement : donnée manquante." }];
+  return [heading, { kind: "table", columns: [{ label: "Salarié", width: 2.4 }, { label: "Formation hygiène", width: 3.2 }, { label: "Attestation", width: 1.4 }, { label: "Règles d'hygiène", width: 2.6 }],
+    rows: p.rows.map((r) => [r.name,
+      r.training ? join(r.training.title, r.training.doneOn ? `le ${fr(r.training.doneOn)}` : null, r.training.validUntil ? `à renouveler le ${fr(r.training.validUntil)}` : null) : "Aucune enregistrée",
+      r.training?.hasFile ? "Déposée" : "-",
+      r.signedAt ? `Signées le ${fmtDateTime(r.signedAt)}${r.signedVersion && r.signedVersion !== p.version ? " (ancienne version)" : ""}` : "Non signées"]) }];
+}

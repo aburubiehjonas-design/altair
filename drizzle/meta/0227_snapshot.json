@@ -1,5 +1,5 @@
 {
-  "id": "e444fa2f-aa3d-4ba5-b1ea-f793d7827429",
+  "id": "f62b3113-85b0-492d-93ab-a63f3e7f7d17",
   "prevId": "b556cad1-f2c6-4123-8a66-afacb873524f",
   "version": "7",
   "dialect": "postgresql",
@@ -17174,7 +17174,7 @@
       "checkConstraints": {
         "haccp_sealed_exports_kind_ck": {
           "name": "haccp_sealed_exports_kind_ck",
-          "value": "\"haccp_sealed_exports\".\"kind\" IN ('dossier')"
+          "value": "\"haccp_sealed_exports\".\"kind\" IN ('dossier', 'pms')"
         }
       },
       "isRLSEnabled": false

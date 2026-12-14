@@ -146,11 +146,13 @@ export async function validatePms(ctx: AccessContext, establishmentId: string, b
 }
 
 /** PDF du plan : mêmes sections que la page, marques « À valider » et « Donnée manquante » comprises. */
-export async function haccpPmsPdf(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
+export async function haccpPmsPdf(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb, seal: { qr: Uint8Array; lines: string[] } | null = null) {
   const plan = await haccpPms(ctx, establishmentId, now, dbx);
   const blocks: Block[] = [
     { kind: "title", text: "Plan de maîtrise sanitaire" },
     { kind: "subtitle", text: plan.establishmentName },
+    // H-15 : PMS scellé (QR de vérification, comme le dossier HACCP).
+    ...(seal ? [{ kind: "seal" as const, qr: seal.qr, lines: seal.lines }] : []),
     { kind: "para", size: 9, text: `Édité le ${fmtDateTime(now)} avec ALTAIR. ${plan.validation
       ? `Validé par ${plan.validation.by} le ${fmtDateTime(plan.validation.at)}${plan.validation.upToDate ? "." : " ; le plan a changé depuis : NOUVELLE VALIDATION NÉCESSAIRE."}`
       : "PLAN NON VALIDÉ par le responsable."}` },
