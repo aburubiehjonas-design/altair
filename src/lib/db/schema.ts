@@ -6319,7 +6319,7 @@ export const socialSettings = pgTable("social_settings", {
   repeatDays: integer("repeat_days").notNull().default(14),
   /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
   autoBestTimes: boolean("auto_best_times").notNull().default(false),
-  /** Ma photothèque (v0.447) : N photos par semaine publiées seules, jamais deux fois la même avant que toutes aient servi. */
+  /** Ma photothèque (v0.449) : N photos par semaine publiées seules, jamais deux fois la même avant que toutes aient servi. */
   autoPhotos: boolean("auto_photos").notNull().default(false),
   photosPerWeek: integer("photos_per_week").notNull().default(3),
   photoTime: text("photo_time").notNull().default("12:00"),
@@ -6348,9 +6348,9 @@ export const socialPosts = pgTable("social_posts", {
   visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
   /** manuel, menu_du_jour, evenement, fermeture, avis, photo */
   source: text("source").notNull(),
-  /** post (une image), carrousel (2 à 10 photos), story (v0.447). */
+  /** post (une image), carrousel (2 à 10 photos), story (v0.449). */
   kind: text("kind").notNull().default("post"),
-  /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.447). */
+  /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.449). */
   mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),

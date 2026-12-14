@@ -45,7 +45,7 @@ export type RenderFormat = "carre" | "portrait" | "facebook" | "story";
 export const isRenderFormat = (f: string): f is RenderFormat => isPostableFormat(f) || f === "story";
 
 /**
- * Type de publication (v0.447) : photo (une image), carrousel (2 à 10 photos de la photothèque, Instagram et Facebook) ou
+ * Type de publication (v0.449) : photo (une image), carrousel (2 à 10 photos de la photothèque, Instagram et Facebook) ou
  * story (une image plein écran, sans légende : Meta n'en affiche pas). Les reels demandent une vidéo : pas proposés.
  */
 export const POST_KINDS = [

@@ -1,5 +1,5 @@
 /**
- * Écrans Instagram et Facebook du module Marketing (v0.447) : un même jeu d'écrans, filtré sur un réseau.
+ * Écrans Instagram et Facebook du module Marketing (v0.449) : un même jeu d'écrans, filtré sur un réseau.
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */

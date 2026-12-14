@@ -2,7 +2,7 @@
  * Client Meta Graph API (Instagram professionnel et page Facebook).
  * Il n'est appelé que pour un établissement dont la connexion Meta est enregistrée ET vérifiée (statut « connected »).
  *
- * Connexion (v0.447) : « Relier Facebook et Instagram » = connexion Facebook (code d'autorisation) avec l'application Meta
+ * Connexion (v0.449) : « Relier Facebook et Instagram » = connexion Facebook (code d'autorisation) avec l'application Meta
  * d'ALTAIR (META_APP_ID / META_APP_SECRET), jeton utilisateur longue durée, puis jeton de la page choisie (sans expiration
  * tant que la personne reste administratrice de la page). Le collage manuel d'un jeton de page reste un recours.
  *

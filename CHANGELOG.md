@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.447.0] — 14/12/2026 — Marketing : Instagram et Facebook sous Google
+## [0.449.0] — 14/12/2026 — Marketing : Instagram et Facebook sous Google
 
 ### Ajouté (Jonas, 14/12/2026 : « en dessous de google, mettre Instagram, Facebook, Whatsapp » ; lier les comptes, publication automatique comme Google, base de photos, profil, stats)
 - Deux entrées du menu Marketing après Google : **Instagram** (`/instagram`) et **Facebook** (`/facebook`), modules `instagram` et `facebook` du pack Marketing. Onglets : Publications, Programmer, Mes photos, Statistiques, Profil (Instagram, lecture) ou Ma page (Facebook, modifiable), Connexion. WhatsApp : module du fil « réservations Google, OpenTable » (placé après).

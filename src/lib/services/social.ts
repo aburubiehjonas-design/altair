@@ -113,7 +113,7 @@ export async function getMetaStatus(ctx: AccessContext, establishmentId: string,
     lastError: c?.lastError ?? null, lastSyncAt: c?.lastSyncAt ?? null, appReady: app.ok, appReason: app.ok ? null : app.reason };
 }
 
-/* ──────────────── Connexion Meta en un clic (v0.447) ──────────────── */
+/* ──────────────── Connexion Meta en un clic (v0.449) ──────────────── */
 
 export type MetaAppConfig = { ok: true; appId: string; appSecret: string; redirectUri: string } | { ok: false; reason: string };
 /** Application Meta d'ALTAIR déclarée sur le serveur (META_APP_ID / META_APP_SECRET, secrets GitHub). */

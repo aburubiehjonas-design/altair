@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.447).
+- [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.449).
 - [ ] Instagram/Facebook : première connexion réelle (page de Jonas), dater la vérification Meta ; vérification d'entreprise AJM + examen Meta (accès avancé) pour les autres restaurants, avec l'accord de Jonas.
 - [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).

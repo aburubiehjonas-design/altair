@@ -6,7 +6,7 @@ import { SocialError, beginMetaConnect, metaBack } from "@/lib/services/social";
 const META_FLOW_COOKIE = "altair_meta_oauth";
 const withParam = (path: string, k: string, v: string) => `${path}${path.includes("?") ? "&" : "?"}${k}=${encodeURIComponent(v)}`;
 
-/** « Relier Facebook et Instagram » (v0.447) : demande protégée (état dans un cookie chiffré), puis fenêtre de connexion Facebook. */
+/** « Relier Facebook et Instagram » (v0.449) : demande protégée (état dans un cookie chiffré), puis fenêtre de connexion Facebook. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);

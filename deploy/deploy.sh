@@ -14,7 +14,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
 # Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
-# ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.447).
+# ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
 GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
@@ -65,7 +65,7 @@ elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
 fi
 unset CANVA_ID CANVA_SECRET
 
-# Application Meta d'ALTAIR (v0.447, Instagram et Facebook) : identifiant numérique et clé hexadécimale, même règle.
+# Application Meta d'ALTAIR (v0.449, Instagram et Facebook) : identifiant numérique et clé hexadécimale, même règle.
 if [[ "$META_ID" =~ ^[0-9]{5,25}$ ]] && [[ "$META_SECRET" =~ ^[a-f0-9]{20,64}$ ]]; then
   set_var META_APP_ID "$META_ID"; set_var META_APP_SECRET "$META_SECRET"; echo "Application Meta : identifiants à jour dans .env"
 elif [ -n "$META_ID$META_SECRET" ]; then

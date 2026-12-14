@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 
-/** Marketing › Instagram (v0.447) : publications, programmer, photos, statistiques, profil et connexion. */
+/** Marketing › Instagram (v0.449) : publications, programmer, photos, statistiques, profil et connexion. */
 export default async function InstagramLayout({ children }: { children: ReactNode }) {
   await requirePage("marketing.view");
   return (

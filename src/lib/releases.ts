@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.447.0",
+    version: "0.449.0",
     date: "2026-12-14",
     title: "Marketing : Instagram et Facebook",
     highlights: [

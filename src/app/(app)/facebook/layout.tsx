@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 
-/** Marketing › Facebook (v0.447) : publications, programmer, photos, statistiques, page et connexion. */
+/** Marketing › Facebook (v0.449) : publications, programmer, photos, statistiques, page et connexion. */
 export default async function FacebookLayout({ children }: { children: ReactNode }) {
   await requirePage("marketing.view");
   return (

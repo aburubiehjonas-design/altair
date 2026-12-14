@@ -40,7 +40,7 @@ export const MENU_ALSO: Record<string, readonly string[]> = {
   haccp: [],
   /** Sous-menu Google du module Marketing (v0.280) : le Référencement n'a plus d'entrée à lui. */
   reputation: ["/referencement"],
-  /** Instagram (v0.447) : pages communes des réseaux sociaux (détail d'une publication). */
+  /** Instagram (v0.449) : pages communes des réseaux sociaux (détail d'une publication). */
   instagram: ["/reseaux-sociaux"],
 };
 

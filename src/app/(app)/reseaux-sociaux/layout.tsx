@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
 import { requirePage } from "@/lib/auth/session";
 
-/** Pages communes des réseaux (détail d'une publication, visuel du Studio, idées) : Instagram et Facebook ont leurs entrées (v0.447). */
+/** Pages communes des réseaux (détail d'une publication, visuel du Studio, idées) : Instagram et Facebook ont leurs entrées (v0.449). */
 export default async function SocialLayout({ children }: { children: ReactNode }) {
   await requirePage("marketing.view");
   return (

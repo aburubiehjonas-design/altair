@@ -3227,7 +3227,7 @@ await step("réseaux sociaux : programmer un visuel du Studio, image dessinée, 
   const size = await g.page.locator("[data-post-image]").evaluate(async (img) => { await img.decode(); return `${img.naturalWidth}x${img.naturalHeight}`; });
   assert.equal(size, "1080x1080");
   await shot(g.page, "69-reseaux-sociaux-publication");
-  // v0.447 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
+  // v0.449 : Instagram et Facebook dans le menu Marketing ; les anciennes adresses redirigent.
   await g.page.goto(BASE + "/reseaux-sociaux/reglages");
   await g.page.waitForURL(/\/instagram\/connexion/);
   await g.page.locator('[data-meta-state="awaiting"]').waitFor();

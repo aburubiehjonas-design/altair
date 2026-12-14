@@ -257,7 +257,7 @@ describe("réseaux sociaux : génération automatique", () => {
   });
 });
 
-describe("Instagram et Facebook (v0.447) : connexion en un clic, photothèque, carrousel, story, page", () => {
+describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, carrousel, story, page", () => {
   const ENV = { META_APP_ID: process.env.META_APP_ID, META_APP_SECRET: process.env.META_APP_SECRET, APP_URL: process.env.APP_URL };
   let photos: string[] = [];
   beforeAll(async () => {
