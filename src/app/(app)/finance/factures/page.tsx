@@ -7,7 +7,9 @@ import { INVOICE_STATE_LABELS, invoiceBoard, invoiceTotals, type InvoiceRow, typ
 import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { cn } from "@/components/ui/cn";
+import { DISPUTE_REASONS, type DisputeReason } from "@/lib/services/pennylane-write";
 import { loadScope } from "../../scope-data";
+import { disputeAction } from "./actions";
 
 export const metadata: Metadata = { title: "Factures" };
 
@@ -30,7 +32,35 @@ function Tile({ label, value, tone, href, active }: { label: string; value: Reac
 }
 
 /** Une facture : fournisseur, numéro, montant, commande reliée et état, sur une ligne (empilée sur téléphone). */
-function Row({ r, multi, names, canCredit }: { r: InvoiceRow; multi: boolean; names: Map<string, string>; canCredit: boolean }) {
+/** Résultat d'une écriture dans Pennylane (codes fixes : aucun texte venu de l'adresse n'est affiché). */
+const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  contestee: { ok: true, text: "Facture contestée dans Pennylane." },
+  lecture_seule: { ok: false, text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR." },
+  refusee: { ok: false, text: "Pennylane refuse : facture déjà payée, archivée ou déjà contestée." },
+  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+};
+
+/** Motif proposé pour une contestation, d'après la raison de l'écart. */
+function suggested(r: InvoiceRow): DisputeReason {
+  if (r.state === "doublon" || /port|franco/i.test(r.reason ?? "")) return "incorrect_billed_item";
+  return /quantit/i.test(r.reason ?? "") && !/prix/i.test(r.reason ?? "") ? "incorrect_billed_quantity" : "incorrect_unit_prices";
+}
+
+/** Contester dans Pennylane : motif + bouton, un clic de la personne (lot 6). */
+function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
+  if (r.eInvoiceStatus === "disputed") return <span className="basis-full text-xs font-semibold text-warning sm:text-right">Contestée dans Pennylane</span>;
+  return (
+    <form action={disputeAction} className="flex basis-full flex-wrap items-center gap-1.5 sm:justify-end" data-dispute>
+      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
+      <select name="reason" defaultValue={suggested(r)} aria-label="Motif" className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
+        {DISPUTE_REASONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+      </select>
+      <button type="submit" className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-fg hover:border-border-strong hover:bg-surface-2">Contester dans Pennylane</button>
+    </form>
+  );
+}
+
+function Row({ r, multi, names, canCredit, canDispute, back }: { r: InvoiceRow; multi: boolean; names: Map<string, string>; canCredit: boolean; canDispute: boolean; back: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border/70 px-1 py-3 last:border-0" data-invoice={r.state}>
       <div className="min-w-0 flex-1 basis-56">
@@ -47,6 +77,7 @@ function Row({ r, multi, names, canCredit }: { r: InvoiceRow; multi: boolean; na
         <Badge tone={TONE[r.state]} title={r.reason ?? undefined}>{INVOICE_STATE_LABELS[r.state]}</Badge>
         {r.reason && r.state !== "conforme" && <span className="basis-full text-[11px] text-muted sm:text-right">{r.reason}</span>}
         {r.state === "ecart" && r.order && canCredit && <Link href={`/achats/avoirs/nouvelle?commande=${r.order.id}`} className="basis-full text-xs font-semibold text-accent hover:underline sm:text-right">Demander l&apos;avoir</Link>}
+        {(r.state === "ecart" || r.state === "doublon") && canDispute && <Dispute r={r} back={back} />}
       </div>
     </li>
   );
@@ -64,12 +95,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const shown = rows.filter((r) => !filter || (filter === "ecart" ? r.state === "ecart" || r.state === "doublon" : r.state === filter));
   const q = (voir: string) => `/finance/factures?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(voir ? { voir } : {}) })}`;
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
+  const back = q(filter);
+  const pl = typeof sp.pl === "string" ? PL_MESSAGES[sp.pl] ?? null : null;
 
   return (
     <>
       <PageHeader eyebrow="Finance" title="Factures" description="Chaque facture Pennylane reliée à sa commande."
         actions={<ScopeFilter action="/finance/factures" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} hidden={filter ? { voir: filter } : undefined} />} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {pl && <div className="mb-4"><Alert tone={pl.ok ? "success" : "warning"} title={pl.text} /></div>}
       {!canPurchases && <Alert tone="warning" title="Il faut aussi le droit « Achats » pour relier les factures aux commandes." />}
       {board && (
         <>
@@ -87,7 +121,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           </nav>
           {shown.length ? (
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4" data-section="invoice-list">
-              {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} />)}
+              {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} canDispute={hasPermission(s.ctx, "bank.manage")} back={back} />)}
             </ul>
           ) : (
             <EmptyState title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}>

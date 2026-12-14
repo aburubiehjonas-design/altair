@@ -4,10 +4,10 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, type Money } from "@/lib/finance";
 import { DUE_BUCKET_LABELS, payableTotals, payables, type DueBucket, type Payable } from "@/lib/services/payables";
-import { Badge, EmptyState, PageHeader, Select } from "@/components/ui/primitives";
+import { Alert, Badge, EmptyState, PageHeader, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
-import { payDecisionAction } from "./actions";
+import { markPaidAction, payDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "À payer" };
 
@@ -26,6 +26,14 @@ function Tile({ label, value, sub, tone }: { label: string; value: Money; sub?: 
     </div>
   );
 }
+
+/** Résultat d'une écriture dans Pennylane (codes fixes). */
+const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
+  payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
+  lecture_seule: { ok: false, text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR." },
+  refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
+  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+};
 
 function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back: string }) {
   const hidden = (<><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={back} /></>);
@@ -57,6 +65,12 @@ function Row({ p, canManage, multi, names, back }: { p: Payable; canManage: bool
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-64 sm:justify-end">
         {p.paymentDetail ? <Badge tone={p.onItsWay ? "info" : "warning"}>{p.paymentDetail}</Badge> : <Decision p={p} canManage={canManage} back={back} />}
         {p.decision === "hold" && p.decisionReason && <span className="basis-full text-[11px] text-muted sm:text-right">{p.decisionReason}</span>}
+        {canManage && !p.onItsWay && (
+          <form action={markPaidAction} className="basis-full sm:text-right" data-mark-paid>
+            <input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={back} />
+            <button type="submit" className="text-[11px] font-medium text-muted underline-offset-2 hover:text-success hover:underline">Payée hors Pennylane</button>
+          </form>
+        )}
       </div>
     </li>
   );
@@ -72,6 +86,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
   const back = `/finance/a-payer?e=${encodeURIComponent(scope.selection)}`;
   const multi = scope.establishmentIds.length > 1;
+  const pl = typeof sp.pl === "string" ? PL_MESSAGES[sp.pl] ?? null : null;
 
   return (
     <>
@@ -90,6 +105,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
             <a href={PENNYLANE_APP} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Payer dans Pennylane</a>
           </div>
         } />
+      {pl && <div className="mb-4"><Alert tone={pl.ok ? "success" : "warning"} title={pl.text} /></div>}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="payable-tiles">
         <Tile label="En retard" value={t.late} sub={t.lateCount ? `${t.lateCount} facture${t.lateCount > 1 ? "s" : ""}` : undefined} tone="danger" />
         <Tile label="Cette semaine" value={t.week} />

@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PayableError, setPayDecision } from "@/lib/services/payables";
+import { PennylaneError } from "@/lib/pennylane/client";
+import { markPaidInPennylane } from "@/lib/services/pennylane-write";
 
 /** « Bon à payer », « Ne pas payer » ou « Auto » sur une facture : un clic, retour à la même liste. */
 export async function payDecisionAction(f: FormData): Promise<void> {
@@ -17,4 +19,21 @@ export async function payDecisionAction(f: FormData): Promise<void> {
   }
   revalidatePath("/finance/a-payer");
   redirect(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer");
+}
+
+/** « Payée hors Pennylane » (chèque, espèces) : marque la facture payée dans Pennylane, sur un clic (lot 6). */
+export async function markPaidAction(f: FormData): Promise<void> {
+  const s = await requirePage("bank.manage");
+  const back = String(f.get("back") ?? "/finance/a-payer");
+  let code = "payee";
+  try {
+    await markPaidInPennylane(s.ctx, String(f.get("id") ?? ""));
+  } catch (e) {
+    if (!(e instanceof PennylaneError)) throw e;
+    code = e.status === 403 ? "lecture_seule" : e.status === 422 ? "refusee" : "erreur";
+  }
+  revalidatePath("/finance/a-payer");
+  const url = new URL(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer", "http://x");
+  url.searchParams.set("pl", code);
+  redirect(`${url.pathname}${url.search}`);
 }
