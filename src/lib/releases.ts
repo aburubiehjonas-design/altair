@@ -24,6 +24,9 @@ export const RELEASES = [
       { text: "ALTAIR retrouve votre page TheFork, Facebook… grâce à votre fiche Google : un clic sur « C'est ma page ».", href: "/reputation/partout" },
       { text: "Sinon, « Trouver ma page » cherche avec le nom et l'adresse de votre fiche : collez le lien, le lien d'avis du QR code se remplit tout seul." },
       { text: "Uber Eats et Deliveroo retirés de la page." },
+    ],
+  },
+  {
     version: "0.429.0",
     date: "2026-12-14",
     title: "Planning fournisseurs : cas particulier écrit sur place, franco en bouteilles ou en litres",
