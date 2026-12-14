@@ -25,6 +25,26 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.441.0",
+    date: "2026-12-14",
+    title: "Achats : le bon de commande se télécharge",
+    highlights: [
+      { text: "« Télécharger le bon de commande » enregistre le PDF sous son numéro, le fournisseur et la date de commande (par exemple BC-2026-0012-Metro-2026-12-14.pdf).", href: "/achats/commandes" },
+    ],
+    fixes: ["Le bon de commande ne s'ouvrait pas dans l'application Commande du téléphone : il s'ouvre maintenant dans le navigateur du téléphone, prêt à enregistrer ou partager."],
+  },
+  {
+    version: "0.440.0",
+    date: "2026-12-14",
+    title: "Photothèque produits : ranger et lier plus de produits",
+    highlights: [
+      { text: "Administration ALTAIR › Photothèque : cochez une ou plusieurs photos pour les déplacer vers une autre catégorie ou les supprimer ; créez, renommez ou supprimez une catégorie ; ajoutez un produit avec sa photo.", href: "/plateforme/phototheque" },
+      { text: "« Autres noms » sur chaque photo (patate pour pomme de terre) : la photo va aussi sur ces produits, dans tous les restaurants." },
+      { text: "« Produits sans photo » : les noms les plus fréquents encore sans photo dans les restaurants, avec « Photo » pour l'ajouter tout de suite." },
+    ],
+    fixes: ["Rappel : un produit sans photo prend tout seul celle de la photothèque, même si la mercuriale était déjà importée ; la photo mise par le restaurant n'est jamais remplacée."],
+  },
+  {
     version: "0.439.0",
     date: "2026-12-14",
     title: "Site : les applications sur Google Play, bientôt sur l'App Store",

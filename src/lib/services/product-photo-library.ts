@@ -8,8 +8,9 @@
  * Écritures : administrateur ALTAIR seulement, journal d'audit. Lecture : tout utilisateur connecté (photos de produits génériques).
  */
 import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
@@ -17,6 +18,7 @@ import { assertPlatformAdmin } from "./platform";
 import { fileProductName, isLotImage, nameWords } from "./product-photo-lot-rules";
 
 const L = schema.productPhotoLibrary;
+const F = schema.productPhotoFolders;
 const M = schema.mediaAssets;
 const I = schema.purchaseItems;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -35,7 +37,7 @@ export function libraryFolder(path: string) {
 export type LibraryEntry = { id: string; words: string[] };
 
 /**
- * Photo de la photothèque pour un produit : celle dont tous les mots sont dans le nom du produit, la plus précise d'abord
+ * Photo de la photothèque pour un produit : celle dont tous les mots (du nom ou d'un autre nom, v0.440) sont dans le nom du produit, la plus précise d'abord
  * (moins de mots en plus dans le nom du produit, puis le plus de mots). Deux photos aussi proches : aucune (jamais au hasard).
  */
 export function libraryMatch(productName: string, entries: readonly LibraryEntry[]): string | null {
@@ -47,9 +49,19 @@ export function libraryMatch(productName: string, entries: readonly LibraryEntry
     if (!e.words.length || !e.words.every((w) => words.has(w))) continue;
     const c = { id: e.id, extra: words.size - e.words.length, size: e.words.length };
     if (!best || c.extra < best.extra || (c.extra === best.extra && c.size > best.size)) { best = c; tie = false; }
-    else if (c.extra === best.extra && c.size === best.size) tie = true;
+    else if (c.extra === best.extra && c.size === best.size && c.id !== best.id) tie = true;
   }
   return best && !tie ? best.id : null;
+}
+
+/** Entrées de rapprochement d'une photo : son nom, puis chacun de ses autres noms (v0.440). */
+export function libraryEntries(rows: readonly { id: string; key: string; aliases?: readonly string[] | null }[]): LibraryEntry[] {
+  const out: LibraryEntry[] = [];
+  for (const r of rows) {
+    out.push({ id: r.id, words: r.key.split(" ").filter(Boolean) });
+    for (const a of r.aliases ?? []) { const w = nameWords(a); if (w.length) out.push({ id: r.id, words: w }); }
+  }
+  return out;
 }
 
 /** Index en mémoire (mots de chaque photo), relu après chaque ajout ou retrait et au plus toutes les 5 minutes. */
@@ -58,8 +70,8 @@ const INDEX_TTL = 5 * 60_000;
 export function forgetLibraryIndex() { index = null; }
 async function libraryIndex(dbx: DB): Promise<LibraryEntry[]> {
   if (index && Date.now() - index.at < INDEX_TTL) return index.entries;
-  const rows = await dbx.select({ id: L.id, key: L.nameKey }).from(L);
-  index = { at: Date.now(), entries: rows.map((r) => ({ id: r.id, words: r.key.split(" ").filter(Boolean) })) };
+  const rows = await dbx.select({ id: L.id, key: L.nameKey, aliases: L.aliases }).from(L);
+  index = { at: Date.now(), entries: libraryEntries(rows) };
   return index.entries;
 }
 
@@ -129,7 +141,7 @@ export async function addLibraryPhotos(adminUserId: string, images: { file: stri
 /** Photos de la photothèque, rangées par dossier puis par nom (administrateur ALTAIR). */
 export async function listLibrary(adminUserId: string, dbx: DB = defaultDb) {
   await assertPlatformAdmin(adminUserId, dbx);
-  return dbx.select({ id: L.id, name: L.name, folder: L.folder, size: L.size, createdAt: L.createdAt }).from(L).orderBy(asc(L.folder), asc(L.name));
+  return dbx.select({ id: L.id, name: L.name, folder: L.folder, aliases: L.aliases, size: L.size, createdAt: L.createdAt }).from(L).orderBy(asc(L.folder), asc(L.name));
 }
 
 /** Retire une photo de la photothèque (elle disparaît des produits qui l'affichaient ; la photo du restaurant n'est pas touchée). */
@@ -143,4 +155,188 @@ export async function deleteLibraryPhoto(adminUserId: string, id: string, dbx: D
   });
   if (done) forgetLibraryIndex();
   return done;
+}
+
+// ——— Gestion de la photothèque (v0.440, demande du porteur du 14/12/2026) ———
+// Déplacer une ou plusieurs photos vers une autre catégorie, créer, renommer ou supprimer produits et catégories, ajouter
+// d'autres noms à une photo. Administrateur ALTAIR seulement, journal d'audit à chaque écriture. Rien n'est copié chez les
+// restaurants : le rapprochement par le nom reste fait à l'affichage, la photo mise par un restaurant passe toujours avant.
+
+export class LibraryError extends Error {}
+
+const MAX_ALIASES = 20;
+const cleanLabel = (v: string) => v.replace(/\s+/g, " ").trim().slice(0, 60);
+/** Clé d'une catégorie tirée de son nom : « Fruits et légumes » → « fruits-et-legumes » (comme les dossiers du ZIP). */
+export function folderKey(label: string) {
+  return label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+}
+/** Nom affiché d'un dossier sans nom enregistré : « fruits-et-legumes » → « Fruits et legumes ». */
+export const defaultFolderLabel = (f: string) => (f ? f.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : "Sans catégorie");
+
+/** Autres noms saisis (séparés par des virgules ou des retours à la ligne), sans doublon ni nom vide. */
+export function parseAliases(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const a of raw.split(/[,;\n]+/)) {
+    const v = cleanLabel(a).slice(0, 120);
+    const k = libraryKey(v);
+    if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(v);
+  }
+  return out.slice(0, MAX_ALIASES);
+}
+
+export type LibraryFolder = { folder: string; label: string; count: number };
+
+/** Catégories de la photothèque : celles créées ici (même vides) et celles des photos, « Sans catégorie » en dernier. */
+export async function listLibraryFolders(adminUserId: string, dbx: DB = defaultDb): Promise<LibraryFolder[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const [named, counts] = await Promise.all([
+    dbx.select({ folder: F.folder, label: F.label }).from(F),
+    dbx.select({ folder: L.folder, n: sql<number>`count(*)::int` }).from(L).groupBy(L.folder),
+  ]);
+  const map = new Map<string, LibraryFolder>();
+  for (const r of named) map.set(r.folder, { folder: r.folder, label: r.label, count: 0 });
+  for (const r of counts) { const e = map.get(r.folder) ?? { folder: r.folder, label: defaultFolderLabel(r.folder), count: 0 }; e.count = r.n; map.set(r.folder, e); }
+  return [...map.values()].sort((a, b) => (a.folder === "" ? 1 : b.folder === "" ? -1 : a.label.localeCompare(b.label, "fr")));
+}
+
+/** Crée une catégorie vide. Nom déjà pris (même clé) : refusé. */
+export async function createLibraryFolder(adminUserId: string, rawLabel: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const label = cleanLabel(rawLabel);
+  const folder = folderKey(label);
+  if (!folder) throw new LibraryError("Donnez un nom à la catégorie.");
+  const [inUse] = await dbx.select({ id: L.id }).from(L).where(eq(L.folder, folder)).limit(1);
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx.insert(F).values({ folder, label }).onConflictDoNothing().returning({ folder: F.folder });
+    if (!r || inUse) throw new LibraryError(`La catégorie « ${label} » existe déjà.`);
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_folder_create", entityType: "product_photo_folders", entityId: null, after: { folder, label } });
+    return folder;
+  });
+}
+
+/** Renomme une catégorie (son nom affiché ; les photos restent rangées dedans). */
+export async function renameLibraryFolder(adminUserId: string, folder: string, rawLabel: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const label = cleanLabel(rawLabel);
+  if (!label) throw new LibraryError("Donnez un nom à la catégorie.");
+  if (!folder) throw new LibraryError("« Sans catégorie » ne se renomme pas.");
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx.select({ label: F.label }).from(F).where(eq(F.folder, folder));
+    await tx.insert(F).values({ folder, label }).onConflictDoUpdate({ target: F.folder, set: { label } });
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_folder_rename", entityType: "product_photo_folders", entityId: null, before: { folder, label: before?.label ?? defaultFolderLabel(folder) }, after: { folder, label } });
+  });
+}
+
+/** Supprime une catégorie : ses photos vont dans `moveTo` (une autre catégorie, ou « Sans catégorie »), jamais perdues. */
+export async function deleteLibraryFolder(adminUserId: string, folder: string, moveTo: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!folder) throw new LibraryError("« Sans catégorie » ne se supprime pas.");
+  if (moveTo === folder) throw new LibraryError("Choisissez une autre catégorie pour ses photos.");
+  return dbx.transaction(async (tx) => {
+    const moved = await tx.update(L).set({ folder: moveTo }).where(eq(L.folder, folder)).returning({ id: L.id });
+    await tx.delete(F).where(eq(F.folder, folder));
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_folder_delete", entityType: "product_photo_folders", entityId: null, before: { folder }, after: { moveTo, moved: moved.length } });
+    return moved.length;
+  });
+}
+
+/** Range une ou plusieurs photos dans une catégorie (créée si elle n'existe pas encore). */
+export async function moveLibraryPhotos(adminUserId: string, ids: readonly string[], folder: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const list = [...new Set(ids.filter(isUuid))];
+  if (!list.length) throw new LibraryError("Cochez au moins une photo.");
+  const target = folder.slice(0, 60);
+  return dbx.transaction(async (tx) => {
+    const moved = await tx.update(L).set({ folder: target }).where(inArray(L.id, list)).returning({ id: L.id });
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_move", entityType: "product_photo_library", entityId: null, after: { folder: target, ids: moved.map((m) => m.id) } });
+    return moved.length;
+  });
+}
+
+/** Retire une ou plusieurs photos (les produits qui les affichaient reviennent à la photo automatique). */
+export async function deleteLibraryPhotos(adminUserId: string, ids: readonly string[], dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const list = [...new Set(ids.filter(isUuid))];
+  if (!list.length) throw new LibraryError("Cochez au moins une photo.");
+  const n = await dbx.transaction(async (tx) => {
+    const gone = await tx.delete(L).where(inArray(L.id, list)).returning({ id: L.id, name: L.name });
+    for (const r of gone) await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_delete", entityType: "product_photo_library", entityId: r.id, before: { name: r.name } });
+    return gone.length;
+  });
+  if (n) forgetLibraryIndex();
+  return n;
+}
+
+/**
+ * Modifie une photo : nom, autres noms, catégorie. Un nom (ou autre nom) déjà porté par une autre photo est refusé :
+ * deux photos pour le même produit ne s'afficheraient jamais (règle « jamais au hasard »).
+ */
+export async function updateLibraryPhoto(adminUserId: string, id: string, input: { name: string; aliases: string; folder: string }, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!isUuid(id)) throw new LibraryError("Photo introuvable.");
+  const name = cleanLabel(input.name).slice(0, 120);
+  const key = libraryKey(name);
+  if (!key) throw new LibraryError("Donnez le nom du produit.");
+  const aliases = parseAliases(input.aliases).filter((a) => libraryKey(a) !== key);
+  const others = await dbx.select({ id: L.id, name: L.name, key: L.nameKey, aliases: L.aliases }).from(L);
+  const me = others.find((o) => o.id === id);
+  if (!me) throw new LibraryError("Photo introuvable.");
+  const taken = new Map<string, string>();
+  for (const o of others) if (o.id !== id) { taken.set(o.key, o.name); for (const a of o.aliases) taken.set(libraryKey(a), o.name); }
+  for (const n of [name, ...aliases]) {
+    const owner = taken.get(libraryKey(n));
+    if (owner) throw new LibraryError(`« ${n} » est déjà le nom de la photo « ${owner} ».`);
+  }
+  await dbx.transaction(async (tx) => {
+    await tx.update(L).set({ name, nameKey: key, aliases, folder: input.folder.slice(0, 60) }).where(eq(L.id, id));
+    await writeAudit(tx, { organizationId: null, userId: adminUserId, action: "platform.product_photo_update", entityType: "product_photo_library", entityId: id, before: { name: me.name, aliases: me.aliases }, after: { name, aliases, folder: input.folder } });
+  });
+  forgetLibraryIndex();
+}
+
+/** Ajoute une photo de produit à la main : nom et catégorie choisis (même contrôle de doublon que le ZIP). */
+export async function addLibraryProduct(adminUserId: string, input: { name: string; folder: string; bytes: Uint8Array }, dbx: DB = defaultDb) {
+  const name = cleanLabel(input.name).replace(/[\\/]/g, " ").slice(0, 120);
+  if (!libraryKey(name)) throw new LibraryError("Donnez le nom du produit.");
+  const mime = sniffMime(input.bytes);
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  const path = `${input.folder ? `${input.folder}/` : ""}${name}.${ext}`;
+  const r = await addLibraryPhotos(adminUserId, [{ file: path, bytes: input.bytes }], dbx);
+  if (r.added.length) return;
+  throw new LibraryError(r.duplicates[0] ? `Pas ajoutée : ${r.duplicates[0].reason}.` : r.failed[0]?.reason ?? "Photo non ajoutée.");
+}
+
+export type MissingPhoto = { name: string; restaurants: number; products: number };
+
+/**
+ * Produits des restaurants encore sans photo (ni la leur, ni la photothèque), regroupés par nom, les plus fréquents
+ * d'abord : la liste des photos à ajouter en priorité. Traverse volontairement tous les comptes (hors démonstration),
+ * d'où `withoutTenant` ; seuls des noms de produits génériques et des nombres sortent, jamais un nom de restaurant.
+ */
+export async function missingLibraryPhotos(adminUserId: string, limit = 30, dbx: DB = defaultDb): Promise<{ total: number; covered: number; top: MissingPhoto[] }> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return withoutTenant(async () => {
+    const O = schema.organizations;
+    const [items, own, entries] = await Promise.all([
+      dbx.select({ id: I.id, org: I.organizationId, name: I.name }).from(I).innerJoin(O, eq(O.id, I.organizationId)).where(and(isNull(I.archivedAt), eq(O.isDemo, false))),
+      dbx.selectDistinct({ itemId: M.itemId }).from(M).where(and(isNotNull(M.itemId), isNull(M.archivedAt))),
+      libraryIndex(dbx),
+    ]);
+    const withOwn = new Set(own.map((r) => r.itemId));
+    const groups = new Map<string, { name: string; orgs: Set<string>; products: number }>();
+    let covered = 0;
+    for (const it of items) {
+      if (withOwn.has(it.id) || libraryMatch(it.name, entries)) { covered++; continue; }
+      const k = libraryKey(it.name);
+      if (!k) continue;
+      const g = groups.get(k) ?? { name: cleanLabel(it.name), orgs: new Set<string>(), products: 0 };
+      g.orgs.add(it.org); g.products++;
+      groups.set(k, g);
+    }
+    const top = [...groups.values()].map((g) => ({ name: g.name, restaurants: g.orgs.size, products: g.products }))
+      .sort((a, b) => b.restaurants - a.restaurants || b.products - a.products || a.name.localeCompare(b.name, "fr")).slice(0, limit);
+    return { total: items.length, covered, top };
+  });
 }
