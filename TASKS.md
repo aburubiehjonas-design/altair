@@ -4,6 +4,8 @@
 
 - [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.449).
 - [ ] Instagram/Facebook : première connexion réelle (page de Jonas), dater la vérification Meta ; vérification d'entreprise AJM + examen Meta (accès avancé) pour les autres restaurants, avec l'accord de Jonas.
+- [x] Accueil « À faire » par priorité à la place de « Mes modules » : RH, fin de mois, HACCP, Achats, avis ; filtre de temps (v0.448 provisoire).
+- [ ] Accueil « À faire » : brancher les factures à payer quand le lot Finance « À payer » sera en ligne.
 - [x] Marketing : Réservations Google (bouton de la fiche, couverts par jour), accords cochés en réservant, Newsletter, WhatsApp sans frais et automatique plafonné (v0.447).
 - [ ] Réservations Google : activer « My Business Place Actions API » dans Google Cloud puis poser le bouton (K-504).
 - [x] Planning : météo de chaque jour (observée / prévue) à l'adresse de l'établissement (v0.446 provisoire). Reste : vérifier le journal « météo du planning » après mise en ligne (K-503).

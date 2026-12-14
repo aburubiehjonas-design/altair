@@ -21,6 +21,14 @@
 - Migration `0233_reseaux_meta` : `social_posts.kind`, `media_ids`, source `photo`, format `story`, légende vide permise (story) ; `social_settings.auto_photos`, `photos_per_week`, `photo_time`.
 - Tests : `tests/unit/social-rules.test.ts` (carrousel, story, Facebook multi-photos, connexion, page, portée, image entière), `tests/integration/social.test.ts` (connexion en un clic, choix de page, photothèque, JPEG, photos automatiques), smoke e2e.
 
+## [0.448.0] — 14/12/2026 — Accueil « À faire » par priorité
+
+### Modifié (Jonas, 14/12/2026 : « au lieu de mes modules, ça met les tâches à effectuer par importance […] quand il a 2 h de temps libre il voit ce qu'il doit faire » ; maquette validée par carte)
+- Accueil (`src/app/(app)/packs-home.tsx`) : « À faire » remplace les grandes cartes « Mes modules ». Trois niveaux (Urgent : la loi ou de l'argent ; Cette semaine : une échéance arrive ; Quand vous avez le temps), puis date la plus proche, puis plus gros montant (`rankTodos`, `src/lib/home/todo.ts`). Durée estimée fixe par type de tâche. Filtre « J'ai 15 min / 30 min / 1 h / Tout » (`?temps=`, `fitInTime`). État vide « Rien à faire ».
+- Sources réutilisées sans nouvelle donnée (`src/lib/services/home-todo.ts`) : RH `rhWatch` (+ fin de mois à envoyer du 1er au 10, `monthAlreadySent`), HACCP `haccpNow` (en retard / maintenant, regroupés par type), Achats `orderPlan`, `receptionsByDate`, `pendingApprovals`, `pendingCredits`, `priceRiseAlerts`, avis `listReviews` (à répondre). Seulement les modules cochés et les droits de modification de chaque module (`team.manage`, `haccp.record`, `purchases.manage`/`approve`, `reviews.manage`, `clock.manage`). Une source en erreur est sautée.
+- « Mes modules » : rangée de tuiles (nombre de tâches par module) ; cases des modules sous « Gérer mes modules » (`#gerer-modules`).
+- Factures à payer : branchées quand le lot Finance « À payer » sera en ligne.
+- Test : `tests/unit/home-todo.test.ts`.
 ## [0.447.0] — 14/12/2026 — Marketing : réservations Google, newsletter et WhatsApp
 
 ### Ajouté (Jonas, 14/12/2026 : « met Google, bouton « Réserver » de la fiche, Onglet Newsletter, Envoi des e-mails, WhatsApp : annonces sans frais, WhatsApp : envois automatiques depuis ALTAIR je vais pas depasser 500 par mois »)
