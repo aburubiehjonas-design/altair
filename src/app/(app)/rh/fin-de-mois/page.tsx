@@ -48,6 +48,9 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
   // Audit RH R-17 : journées pointées comme prévu, validables d'un geste (responsables qui gèrent le planning seulement).
   const canValidate = canSend && hasPermission(s.ctx, "team.manage");
   const matching = canValidate ? await matchingShifts(s.ctx, est.id, v.extras.from, v.extras.to).catch(() => []) : [];
+  // Audit RH R-20 : plus aucun point rouge ou orange ni journée à valider → « Le mois est prêt », un seul bouton.
+  const ready = v.rows.length > 0 && !v.checks.some((c) => c.severity !== "bleu") && matching.length === 0;
+  const toSend = !last || v.changes.length > 0;
   return (
     <RhShell ctx={s.ctx} est={est} ests={scope.establishments} active="fin" title="Fin de mois"
       description="Ce que la comptable reçoit pour faire les bulletins.">
@@ -63,6 +66,21 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
             : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
         </div>
       </div>
+      {ready && toSend && (
+        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-[16px] bg-[#D9EEDD] px-5 py-4 text-[#1F4D2E]" data-month-ready>
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1F6B3A] text-xl font-bold text-white">✓</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold">Le mois est prêt</p>
+            <p className="text-sm">{v.rows.length} salarié{v.rows.length > 1 ? "s" : ""}, rien à corriger. Téléchargez l&apos;Excel, envoyez-le à la comptable, puis notez-le ici.</p>
+          </div>
+          {v.sensitive && canSend && (
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("secondary", "md")}>Télécharger l&apos;Excel</a>
+              <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé" : "C'est envoyé"} />
+            </div>
+          )}
+        </div>
+      )}
       <p className="mb-4 text-xs text-muted">Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.{v.extras.hourBank ? " Bande d'heures activée." : ""}</p>
 
       <section className="mb-6" aria-labelledby="fm-checks">

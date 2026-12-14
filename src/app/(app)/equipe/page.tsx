@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Plus, Search } from "lucide-react";
+import { Download, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission, type Role } from "@/lib/auth/permissions";
 import { listEmployees, teamAccounts } from "@/lib/services/team";
@@ -56,6 +56,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">Équipe</h1>
         <div className="flex flex-wrap items-center gap-2">
           <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}><Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel</a>
+          {canManage && <Link href="/equipe/importer" className={buttonClass("secondary", "md") + " rounded-full"} data-team-import-link><Upload className="h-4 w-4" aria-hidden /> Importer</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "md") + " rounded-full"}><Plus className="h-4 w-4" aria-hidden /> Ajouter un collaborateur</Link>}
         </div>
       </div>

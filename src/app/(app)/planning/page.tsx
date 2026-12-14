@@ -12,7 +12,7 @@ import { leaveBalancesFor } from "@/lib/services/leave";
 import { planningCostStrip, planningMonthTotals, planningRealStrip } from "@/lib/services/planning-strip";
 import { PlanningStatsDock, StatsDockToggle } from "@/components/planning/stats-dock";
 import { D, formatEUR, Money } from "@/lib/finance";
-import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, templateHours, workedMinutes } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, addDays, fmtHours, isoWeekNumber, mondayOf, realWorkedMinutes, shiftColor, shortDate, span, staffByHour, templateHours, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { notableDatesOn, publicHolidayOn, schoolHolidayOn, schoolZoneOf } from "@/lib/forecast/calendar";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -457,6 +457,45 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   }
 
   /** Téléphone (RH-005) : la journée en cartes, une ligne par personne, boutons de 44 px ; toucher un horaire l'ouvre. */
+  /**
+   * Audit RH R-21 : présents heure par heure sur la journée (équipes affichées), pour voir d'un coup d'œil un creux ou un
+   * trop-plein. Plus la case est foncée, plus il y a de monde ; « + N » = shifts encore à pourvoir.
+   */
+  function StaffStrip({ compact = false }: { compact?: boolean }) {
+    const shown = new Set(shownTeams);
+    const slots = staffByHour(allShifts.filter((x) => x.date === jour && shown.has(x.team)), 6, 26);
+    const used = slots.filter((x) => x.count || x.open);
+    if (!used.length) return null;
+    const max = Math.max(...slots.map((x) => x.count), 1);
+    const first = compact ? slots.indexOf(used[0]!) : 0, last = compact ? slots.indexOf(used[used.length - 1]!) : slots.length - 1;
+    const view = slots.slice(first, last + 1);
+    const tone = (n: number) => !n ? "bg-surface-2 text-muted" : n / max > 0.75 ? "bg-[#0C2D5E] text-white" : n / max > 0.4 ? "bg-[#3E6AA8] text-white" : "bg-[#C9D8EE] text-[#0C2D5E]";
+    const title = (x: (typeof slots)[number]) => `${x.hour % 24}h-${(x.hour + 1) % 24}h : ${x.count} présent(s)${Object.keys(x.teams).length ? ` (${Object.entries(x.teams).map(([t, n]) => `${t} ${n}`).join(", ")})` : ""}${x.open ? `, ${x.open} à pourvoir` : ""}`;
+    const cells = (
+      <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${view.length}, minmax(0, 1fr))` }}>
+        {view.map((x) => (
+          <div key={x.hour} title={title(x)} data-staff-hour={x.hour} data-staff-count={x.count}
+            className={cn("num flex min-h-8 flex-col items-center justify-center rounded-[4px] text-[11px] font-semibold leading-none", tone(x.count))}>
+            <span>{x.count}</span>{x.open > 0 && <span className="mt-0.5 text-[9px] font-medium opacity-80">+{x.open}</span>}
+          </div>
+        ))}
+      </div>
+    );
+    if (compact) return (
+      <section className="mb-4" data-staff-strip aria-label="Présents par heure">
+        <p className="mb-1 text-[13px] font-semibold text-muted">Présents par heure</p>
+        {cells}
+        <div className="num mt-0.5 flex justify-between text-[10px] text-muted"><span>{view[0]!.hour % 24}h</span><span>{(view[view.length - 1]!.hour + 1) % 24}h</span></div>
+      </section>
+    );
+    return (
+      <div className="mb-5 grid grid-cols-[9rem_1fr] items-center gap-2 text-xs" data-staff-strip>
+        <span className="font-semibold text-fg">Présents par heure</span>
+        {cells}
+      </div>
+    );
+  }
+
   function PhoneDay() {
     const dayShifts = allShifts.filter((x) => x.date === jour);
     const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
@@ -472,6 +511,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           ))}
         </nav>
         <p className="mb-3 text-[13px] text-muted">{dayShifts.length} shift(s) · {fmtHours(dayMinutes(jour))}</p>
+        <StaffStrip compact />
         <div className="space-y-4">
           {shownTeams.map((team) => {
             const people = w.rows.filter((r) => r.employee.team === team && !r.employee.archivedAt);
@@ -548,6 +588,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`}>
           Qui travaille le {dayLabel}
         </CardTitle>
+        <StaffStrip />
         {canManage && <p className="mb-3 text-[12px] text-muted" data-day-help>Glissez sur une ligne vide pour dessiner un shift, glissez une barre pour la décaler, tirez ses bords pour changer le début ou la fin. Tout s&apos;enregistre au lâcher.</p>}
         <div className="space-y-5" data-day-view>
           {shownTeams.map((team) => {

@@ -13,10 +13,11 @@ import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { saveRecipe, COURSES } from "./stock";
 import { setProductMapping } from "./sales-recipes";
 import { createSupplier, supplierSchema } from "./purchases";
-import { createEmployee, employeeSchema, type EmployeeInput } from "./team";
+import { contractSchema, createEmployee, employeeSchema, type ContractInput, type EmployeeInput } from "./team";
+import { contractKindLabel, hcrPosition, HCR_POSITIONS } from "@/lib/team/hr";
 import { requireEstablishment } from "./scope";
 import { ZodError, type z } from "zod";
-import { EMPLOYEE_FIELDS, SUPPLIER_FIELDS, nameKey, parseFrDate, parseGender, parseSetupFile, personKey } from "@/lib/imports/setup-files";
+import { EMPLOYEE_FIELDS, SUPPLIER_FIELDS, nameKey, parseCddReason, parseContractKind, parseFrDate, parseFrDecimal, parseGender, parseSetupFile, personKey } from "@/lib/imports/setup-files";
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "./audit";
@@ -151,8 +152,9 @@ const firstIssue = (e: unknown) => {
 
 /**
  * Salariés depuis un fichier (export du logiciel de paie, tableur). Aperçu (dryRun) puis création, tout ou rien.
- * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier. Aucun contrat n'est créé :
- * il se complète sur la fiche (type, heures, salaire). NIR et IBAN ne sont jamais lus depuis un fichier.
+ * Doublon = même prénom et nom déjà présents dans l'organisation ou plus haut dans le fichier. NIR et IBAN ne sont jamais lus
+ * depuis un fichier. Audit RH R-22 (v0.437) : quand la ligne donne le poste, le type de contrat et la date d'entrée, le contrat
+ * est créé avec (heures, taux, fin, motif) et l'équipe suit le poste ; sans ces colonnes, le contrat se complète sur la fiche.
  */
 export async function importEmployeesFile(ctx: AccessContext, input: { establishmentId: string; fileName: string; bytes: Uint8Array; defaultTeam?: string; dryRun: boolean }, dbx: DB = defaultDb): Promise<ImportReport> {
   assertPermission(ctx, "team.manage");
@@ -161,22 +163,25 @@ export async function importEmployeesFile(ctx: AccessContext, input: { establish
   const existing = await dbx.select({ f: schema.employees.firstName, l: schema.employees.birthName, u: schema.employees.lastName }).from(schema.employees).where(eq(schema.employees.organizationId, ctx.organizationId));
   const seen = new Set(existing.flatMap((e) => [personKey(e.f, e.l), personKey(e.f, e.u)]));
   const team = (input.defaultTeam ?? "").trim() || "Salle";
-  const plan: { line: ImportLine; input: EmployeeInput | null }[] = parsed.rows.map((r) => {
+  const plan: { line: ImportLine; input: (EmployeeInput & { contract?: ContractInput }) | null }[] = parsed.rows.map((r) => {
     const v = r.values;
     const label = `${v.firstName ?? ""} ${v.birthName ?? ""}`.trim() || `Ligne ${r.line}`;
     const key = personKey(v.firstName ?? "", v.birthName ?? "");
     if (seen.has(key)) return { line: { line: r.line, label, status: "duplicate", message: "Déjà présent : ignoré." }, input: null };
     const birthDate = parseFrDate(v.birthDate ?? "");
     if (birthDate === undefined) return { line: { line: r.line, label, status: "error", message: `Date de naissance illisible : « ${v.birthDate} » (JJ/MM/AAAA).` }, input: null };
-    const candidate: EmployeeInput = {
-      establishmentId: input.establishmentId, team: (v.team || team).slice(0, 40), firstName: v.firstName ?? "", birthName: v.birthName ?? "", lastName: v.lastName || null,
+    const contract = importedContract(v);
+    if (typeof contract === "string") return { line: { line: r.line, label, status: "error", message: contract }, input: null };
+    const pole = contract ? hcrPosition(contract.position)?.pole : undefined;
+    const candidate: EmployeeInput & { contract?: ContractInput } = {
+      establishmentId: input.establishmentId, team: (pole || v.team || team).slice(0, 40), ...(contract ? { contract } : {}), firstName: v.firstName ?? "", birthName: v.birthName ?? "", lastName: v.lastName || null,
       email: v.email || null, phone: v.phone || null, birthDate, addressLine: v.addressLine || null, postalCode: v.postalCode || null, city: v.city || null,
       gender: parseGender(v.gender ?? ""),
-    } as EmployeeInput;
+    } as EmployeeInput & { contract?: ContractInput };
     const check = employeeSchema.safeParse(candidate);
     if (!check.success) return { line: { line: r.line, label, status: "error", message: check.error.issues[0]?.message ?? "Ligne invalide" }, input: null };
     seen.add(key);
-    return { line: { line: r.line, label, status: "new", message: null }, input: candidate };
+    return { line: { line: r.line, label, status: "new", message: contract ? `Avec contrat : ${contractKindLabel(contract.kind)}, ${contract.position}` : "Sans contrat : à compléter sur la fiche." }, input: candidate };
   });
   const report: ImportReport = { lines: plan.map((p) => p.line), created: 0, dryRun: input.dryRun, columns: parsed.columns };
   if (input.dryRun) return report;
@@ -191,6 +196,33 @@ export async function importEmployeesFile(ctx: AccessContext, input: { establish
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "onboarding.employees_import", entityType: "establishment", entityId: input.establishmentId, after: { file: input.fileName, created: todo.length } });
   });
   return { ...report, created: todo.length };
+}
+
+const posKey = (s: string) => personKey(s, "");
+/** Contrat d'une ligne importée : null sans colonnes de contrat, un message d'erreur si incomplet ou illisible. */
+function importedContract(v: Record<string, string>) {
+  const given = ["position", "contractKind", "startDate", "endDate", "weeklyHours", "hourlyRateGross", "cddReason"].filter((k) => (v[k] ?? "").trim());
+  if (!given.length) return null;
+  const missing = [["position", "le poste"], ["contractKind", "le type de contrat"], ["startDate", "la date d'entrée"]].filter(([k]) => !(v[k!] ?? "").trim()).map(([, l]) => l);
+  if (missing.length) return `Contrat incomplet : il manque ${missing.join(", ")}.`;
+  const kind = parseContractKind(v.contractKind!);
+  if (!kind) return `Type de contrat inconnu : « ${v.contractKind} » (CDI, CDD, Extra, Saisonnier, Apprentissage, Stage…).`;
+  const startDate = parseFrDate(v.startDate!);
+  if (!startDate) return `Date d'entrée illisible : « ${v.startDate} » (JJ/MM/AAAA).`;
+  const endDate = parseFrDate(v.endDate ?? "");
+  if (endDate === undefined) return `Date de fin illisible : « ${v.endDate} » (JJ/MM/AAAA).`;
+  const weeklyHours = parseFrDecimal(v.weeklyHours ?? "");
+  if (weeklyHours === undefined) return `Heures par semaine illisibles : « ${v.weeklyHours} ».`;
+  const hourlyRateGross = parseFrDecimal(v.hourlyRateGross ?? "");
+  if (hourlyRateGross === undefined) return `Taux horaire illisible : « ${v.hourlyRateGross} ».`;
+  const cddReason = parseCddReason(v.cddReason ?? "");
+  if (cddReason === undefined) return `Motif du CDD inconnu : « ${v.cddReason} » (remplacement, accroissement, saisonnier, usage).`;
+  // Le poste de la liste HCR (sans accents ni casse) impose sa classification ; un autre intitulé est gardé tel quel.
+  const position = HCR_POSITIONS.find((p) => posKey(p.label) === posKey(v.position!))?.label ?? v.position!.trim();
+  const candidate = { kind, startDate, endDate, position, weeklyHours, hourlyRateGross, cddReason: cddReason ?? (kind === "extra" ? "usage" : kind === "saisonnier" ? "saisonnier" : null) };
+  const check = contractSchema.safeParse(candidate);
+  if (!check.success) return check.error.issues[0]?.message ?? "Contrat invalide";
+  return candidate as ContractInput & { kind: string; position: string };
 }
 
 /** Fournisseurs depuis un fichier (export comptable, ancien logiciel, tableur). Aperçu puis création, tout ou rien. */
