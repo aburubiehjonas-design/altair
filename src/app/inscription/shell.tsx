@@ -8,22 +8,22 @@ const POINTS = ["Votre SIRET suffit : la fiche de la société se remplit seule"
 
 /**
  * Cadre commun des pages publiques de compte (connexion, inscription, mot de passe) :
- * panneau d'encre marine avec le slogan sur grand écran, formulaire sur papier clair. `title` remplace le titre de niveau 1 par défaut.
+ * panneau d'encre marine avec le slogan en haut, sous le logo, et qui reste à l'écran pendant le défilement (Jonas, 14/12/2026), formulaire sur papier clair. `title` remplace le titre de niveau 1 par défaut.
  */
 export function AuthShell({ subtitle, children, wide, brandTitle = false, footer }: { subtitle: string; children: ReactNode; wide?: boolean; brandTitle?: boolean; footer?: ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="ink relative hidden overflow-hidden bg-side lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <aside className="ink relative hidden overflow-hidden bg-side lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:self-start lg:p-12">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_55%_at_85%_5%,var(--ink-glow),transparent_70%),radial-gradient(45%_45%_at_0%_100%,rgb(242_179_76/0.14),transparent_70%)]" />
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
         <Link href="/" className="relative w-fit" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
-        <div className="relative">
+        <div className="relative mt-14 xl:mt-20">
           <p className="text-[44px] font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-[54px]">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
           <ul className="mt-8 space-y-3 text-sm text-muted">
             {POINTS.map((t) => <li key={t} className="flex items-start gap-2.5"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />{t}</li>)}
           </ul>
         </div>
-        <div className="relative text-xs text-muted"><p>{ALTAIR_COPYRIGHT} · Restaurant Operating System</p><p className="mt-1" data-brand-origin>{ALTAIR_ORIGIN}</p></div>
+        <div className="relative mt-auto pt-10 text-xs text-muted"><p>{ALTAIR_COPYRIGHT} · Restaurant Operating System</p><p className="mt-1" data-brand-origin>{ALTAIR_ORIGIN}</p></div>
       </aside>
       <div className="relative flex items-center justify-center px-4 py-10 sm:px-8">
         <div aria-hidden className="halo pointer-events-none absolute inset-x-0 top-0 h-72 lg:hidden" />
