@@ -24,6 +24,7 @@ import { runHaccpLateAlerts } from "@/lib/services/haccp-now";
 import { runClockAutoApply } from "@/lib/services/clock";
 import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
+import { runWeatherSync } from "@/lib/services/weather";
 import { runRecallWatch } from "@/lib/services/product-recalls";
 import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
@@ -167,6 +168,11 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "données publiques", module: "benefice", run: async () => {
       const cx = await runContextSync(now, { hour: parisHour(now) });
       if (cx.insee !== null || cx.meteo !== null) info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
+    } },
+    // Météo du planning (v0.446) : position des établissements, prévisions MET Norway, observations Météo-France.
+    { name: "météo du planning", run: async () => {
+      const w = await runWeatherSync(now, { hour: parisHour(now) });
+      if (w.located || w.forecasts || w.observed || w.errors.length) info(`météo du planning : ${w.located} adresse(s), ${w.forecasts} jour(s) prévus, ${w.observed} jour(s) observés${w.errors.length ? `, erreurs : ${w.errors.join(" ; ")}` : ""}`);
     } },
     // Veille RappelConso (v0.172) : un produit concerné ouvre une action corrective HACCP et prévient les responsables.
     { name: "RappelConso", run: async () => {
