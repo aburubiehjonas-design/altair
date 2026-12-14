@@ -102,7 +102,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
       {(status === "sent" || status === "confirmed") && canManage && (
         <Card className="mb-6 scroll-mt-20" id="reception" data-reception-first>
-          <CardTitle hint="Cochez seulement ce qui ne va pas">Réceptionner la livraison</CardTitle>
+          <CardTitle hint="Touchez un produit seulement s'il y a un écart">Réceptionner la livraison</CardTitle>
           <ReceptionForm key={bl?.scan?.id ?? "commande"} orderId={id} today={todayParis()} prefill={bl?.prefill ?? null} deliveryNoteNumber={bl?.number ?? null} haccp={hasPermission(s.ctx, "haccp.record")}
             lines={lines.map((l) => {
               const cat = RECEPTION_CATEGORIES.find((c) => c.code === guessReceptionCategory(l.name, l.family, l.category));

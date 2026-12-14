@@ -233,7 +233,6 @@ export function ReceptionForm({ orderId, lines, today, prefill, deliveryNoteNumb
         <div><Label htmlFor="r-comment">Commentaire</Label><Input id="r-comment" name="comment" /></div>
       </div>
       </details>
-      <p className="text-[13px] text-muted">Touchez un produit seulement s&apos;il y a un écart (quantité, prix, température). Les autres sont conformes.</p>
       {prefill && <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.</Alert>}
       {/* v0.257 (demande du porteur, maquette validée le 07/12/2026) : on touche chaque produit, une fenêtre s'ouvre au centre. */}
       <ul className="space-y-2" data-reception-lines>
