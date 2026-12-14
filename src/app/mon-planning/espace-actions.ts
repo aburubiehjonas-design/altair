@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SpaceError, cancelAbsenceRequest, requestAbsence, updateMyContact } from "@/lib/services/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/onboarding";
+import { TeamError } from "@/lib/services/team";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
@@ -15,7 +17,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
     return { status: "success", message: ok };
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).slice(0, 3).join(" · ") };
-    if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof SpaceError || e instanceof TeamError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[mon espace]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -35,4 +37,10 @@ export async function cancelMyRequestAction(_p: FormState, f: FormData): Promise
 export async function updateMyContactAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   return run(() => updateMyContact(s.ctx, Object.fromEntries(["phone", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone"].map((k) => [k, str(f, k)]))), "Coordonnées enregistrées.", "/mon-planning/moi");
+}
+
+/** Audit RH R-13 : le salarié complète ce qui manque sur sa fiche (jamais d'écrasement). */
+export async function completeMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  return run(() => completeMyFile(s.ctx, Object.fromEntries(SELF_FILL_FIELDS.filter((k) => f.has(k)).map((k) => [k, str(f, k)]))), "Merci : votre fiche est complétée, votre responsable va la vérifier.", "/mon-planning/moi");
 }

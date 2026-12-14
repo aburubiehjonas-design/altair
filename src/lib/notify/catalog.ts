@@ -33,9 +33,9 @@ const off = { mode: "choice", default: false } as const;
 const none = { mode: "none" } as const;
 
 export const CATEGORIES: readonly Category[] = [
-  { code: "planning", label: "Planning", description: "Semaine publiée ou modifiée, vos horaires.", kinds: ["planning"],
+  { code: "planning", label: "Planning", description: "Semaine publiée ou modifiée, vos horaires, oubli de pointage.", kinds: ["planning", "oubli_pointage"],
     channels: { in_app: on, email: on, push: on, sms: off } },
-  { code: "absences", label: "Congés et absences", description: "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande.", kinds: ["absence_demande", "absence_reponse"],
+  { code: "absences", label: "Congés et absences", description: "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié.", kinds: ["absence_demande", "absence_reponse", "fiche_completee"],
     channels: { in_app: on, email: on, push: on, sms: off } },
   { code: "documents_rh", label: "Bulletins de paie et documents", description: "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification).", kinds: ["bulletin_disponible"],
     channels: { in_app: on, email: off, push: on, sms: none } },

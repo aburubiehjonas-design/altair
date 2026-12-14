@@ -6,6 +6,9 @@ import { createShift } from "@/lib/services/planning";
 import { punch } from "@/lib/services/clock";
 import { matchingShifts, validateMatching } from "@/lib/services/emargement";
 import { runMissedClockAlerts } from "@/lib/services/missed-clock";
+import { completeMyFile, myMissingFields, quickHire } from "@/lib/services/onboarding";
+import { acceptInvite } from "@/lib/services/employee-space";
+import { loadAccessContext } from "@/lib/services/access";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -75,5 +78,32 @@ describe("Oubli de pointage signalé (R-18)", () => {
     expect(notes[0]!.title).toContain("Ana EXEMPLE");
     const [s] = await db.select().from(schema.shifts).where(and(eq(schema.shifts.employeeId, ana), eq(schema.shifts.date, DAY)));
     expect(s!.missedClockAlertAt).not.toBeNull();
+  });
+});
+
+describe("Embauche en 8 champs, le salarié complète sa fiche (R-13)", () => {
+  it("crée salarié et contrat depuis le poste, ouvre l'accès, puis le salarié remplit seulement ce qui manque", async () => {
+    await expect(quickHire(as("staff"), { establishmentId: est, firstName: "Eli", birthName: "Rapide", position: "Chef de partie", kind: "cdi", startDate: "2026-12-01", weeklyHours: "35", hourlyRateGross: "12,50", email: "eli.rapide@test.local", sendAccess: true }))
+      .rejects.toThrow(PermissionDeniedError);
+    const r = await quickHire(A.ctx, { establishmentId: est, firstName: "Eli", birthName: "Rapide", position: "Chef de partie", kind: "cdi", startDate: "2026-12-01", weeklyHours: "35", hourlyRateGross: "12,50", email: "eli.rapide@test.local", sendAccess: true });
+    expect(r.employee.team).toBe("Cuisine");
+    expect(r.access?.token).toBeTruthy();
+    const [k] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, r.employee.id));
+    expect(k).toMatchObject({ position: "Chef de partie", level: "III", step: "1", kind: "cdi" });
+    const s = await acceptInvite(r.access!.token!, "MotDePasseEli-2026", { ip: "203.0.113.9", userAgent: "vitest" });
+    const me = (await loadAccessContext(s.userId, A.ctx.organizationId))!;
+    expect(await myMissingFields(me)).toEqual(["birthDate", "birthPlace", "nationality", "addressLine", "postalCode", "city", "emergencyContact", "emergencyPhone", "socialSecurity", "iban"]);
+    await expect(completeMyFile(me, { socialSecurity: "123" })).rejects.toThrow(/sécurité sociale invalide/);
+    const filled = await completeMyFile(me, { birthDate: "1995-04-12", city: "Paris", iban: "FR76 3000 6000 0112 3456 7890 189" });
+    expect(filled).toEqual(["birthDate", "city", "iban"]);
+    const [row] = await db.select().from(schema.employees).where(eq(schema.employees.id, r.employee.id));
+    expect(row!.ibanEnc).toBeTruthy();
+    expect(row!.ibanEnc).not.toContain("FR76");
+    // Déjà rempli : jamais écrasé par le salarié.
+    await expect(completeMyFile(me, { city: "Lyon" })).rejects.toThrow(/Rien de nouveau/);
+    expect((await db.select().from(schema.employees).where(eq(schema.employees.id, r.employee.id)))[0]!.city).toBe("Paris");
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.organizationId, A.ctx.organizationId), eq(schema.notifications.kind, "fiche_completee")));
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes[0]!.href).toBe(`/equipe/${r.employee.id}`);
   });
 });
