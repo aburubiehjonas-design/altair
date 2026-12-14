@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.442.0",
+    date: "2026-12-14",
+    title: "Site : l'icône de chaque application",
+    highlights: [
+      { text: "Sur le site public, chaque application ALTAIR est présentée avec sa vraie icône, celle des boutiques, devant son nom.", href: "/decouvrir#applications" },
+    ],
+  },
+  {
     version: "0.439.0",
     date: "2026-12-14",
     title: "Site : les applications sur Google Play, bientôt sur l'App Store",

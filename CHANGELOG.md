@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## [0.442.0] — 14/12/2026 — Site public : icônes des applications
+
+- Modifié (Jonas, 14/12/2026 : « met logo des application devant les texte pas les point en couleurs ») : l'encart « applications » de l'accueil affiche l'icône publiée de chaque application devant son nom, à la place du point de couleur. Icônes 144 px dans `public/brand/apps/store/` (copie des icônes des boutiques).
+- Test : chaque application de `store-apps.json` a son icône.
+
 ## [0.439.0] — 14/12/2026 — Site public : applications sur Google Play, bientôt sur l'App Store
 
 - Ajouté : `src/lib/site/stores.ts`, réglage unique par boutique (`appUrl: null` = « Bientôt », sans lien). Google Play publié : lien `details?id=<bundleId>` pour les 5 applications (fiches vérifiées le 14/12/2026). App Store : « Bientôt ». Le badge officiel n'est utilisé que pour une boutique publiée et une fois son fichier déposé dans `public/stores/` (règles Apple et Google lues le 14/12/2026).

@@ -43,6 +43,11 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
   return <span className={pill} data-store={store.id} data-store-soon aria-label={`Bientôt sur ${store.name} (${store.devices})`}>{body}</span>;
 }
 
+/** Icône de l'application sur les boutiques (copie 144 px de l'icône publiée, `public/brand/apps/store/`). */
+export function storeAppIcon(code: string): string {
+  return `/brand/apps/store/${code}-144.webp`;
+}
+
 /** Encart de la section « Les applications » : les boutiques, puis chaque application avec son lien de téléchargement. */
 export function StoreAppsPanel() {
   const live = anyStoreLive();
@@ -61,8 +66,8 @@ export function StoreAppsPanel() {
       <ul className="mt-8 grid gap-2.5 text-left sm:grid-cols-2">
         {STORE_APPS.map((a) => (
           <li key={a.code} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3">
-            <span className="inline-flex items-center gap-2.5 font-medium">
-              <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: a.color }} />ALTAIR {a.shortName}
+            <span className="inline-flex items-center gap-3 font-medium">
+              <img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[11px] shadow-pop" />ALTAIR {a.shortName}
             </span>
             <span className="flex flex-wrap gap-2">
               {STORES.map((s) => s.appUrl
