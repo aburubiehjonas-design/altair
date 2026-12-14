@@ -83,6 +83,11 @@ export function CatalogueImport() {
             <strong>{state.preview.suppliers.length}</strong> fournisseurs ({state.preview.newSuppliers} nouveaux) et <strong>{state.preview.articles}</strong> articles reconnus.
             {" "}Les fournisseurs déjà présents sont complétés, jamais dupliqués.
           </p>
+          {/* Tout cocher / Tout décocher (Jonas, 13/12/2026). */}
+          <div className="flex gap-2" data-catalogue-check-all>
+            <button type="button" onClick={() => setSkip(new Set())} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong">Tout cocher</button>
+            <button type="button" onClick={() => setSkip(new Set(state.preview.suppliers.map((s) => s.key)))} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong" data-catalogue-uncheck-all>Tout décocher</button>
+          </div>
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
@@ -113,7 +118,7 @@ export function CatalogueImport() {
               <span>Remplacer l&apos;ancienne mercuriale de ces fournisseurs<span className="block text-xs text-muted">Les prix absents des nouveaux fichiers sont retirés de Commandes ; l&apos;historique reste intact.</span></span>
             </label>
           )}
-          <Button type="button" onClick={run} disabled={pending} data-catalogue-import>
+          <Button type="button" onClick={run} disabled={pending || skip.size >= state.preview.suppliers.length} data-catalogue-import>
             <CheckCircle2 className="h-4 w-4" /> {pending ? "Import en cours…" : `Importer ${state.preview.suppliers.length - skip.size} fournisseurs et leurs articles`}
           </Button>
         </div>

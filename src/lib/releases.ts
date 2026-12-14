@@ -17,11 +17,49 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.424.0",
-    date: "2026-12-13",
+    version: "0.428.0",
+    date: "2026-12-14",
     title: "Surveillance du site plus fiable",
     highlights: [
       { text: "Le serveur vérifie lui-même toutes les 5 minutes que altair.paris répond, et prévient Healthchecks : plus de fausses alertes « altair-site »." },
+    ],
+  },
+  {
+    version: "0.427.0",
+    date: "2026-12-14",
+    title: "Importer une mercuriale depuis Mercuriales",
+    highlights: [
+      { text: "Mercuriales › Importer : Excel, photo ou PDF, le fournisseur est reconnu tout seul (ou choisi dans la liste), puis vous vérifiez avant d'appliquer.", href: "/achats/mercuriales/importer" },
+      { text: "Import d'une mercuriale ou de fournisseurs : boutons « Tout cocher » et « Tout décocher »." },
+    ],
+  },
+  {
+    version: "0.426.0",
+    date: "2026-12-13",
+    title: "HACCP : photos en rafale, on voit et on retire avant d'enregistrer",
+    highlights: [
+      { text: "Traçabilité en rafale : chaque photo prise s'affiche aussitôt en vignette. Touchez la croix pour retirer une photo ratée, puis « Enregistrer » crée une étiquette par photo.", href: "/haccp/tracabilite?mode=rafale" },
+      { text: "Rien n'est enregistré avant d'appuyer sur « Enregistrer » : quitter la page avec des photos en attente demande confirmation." },
+      { text: "Nettoyage : la croix pour retirer la photo d'une tâche est plus facile à toucher." },
+    ],
+  },
+  {
+    version: "0.425.0",
+    date: "2026-12-13",
+    title: "Achats : cocher plusieurs références fournisseurs et agir en une fois",
+    highlights: [
+      { text: "Mercuriales › Références fournisseurs : bouton « Sélectionner », puis cochez les lignes (ou « Tout cocher », sur la page ou sur toutes les pages).", href: "/achats/mercuriales?vue=references" },
+      { text: "Une barre en bas : masquer ou réafficher dans Commandes, changer de catégorie, changer de type (boissons, alimentaire, ménager, autre) ou supprimer, avec confirmation. Les commandes et factures passées restent intactes." },
+    ],
+  },
+  {
+    version: "0.424.0",
+    date: "2026-12-13",
+    title: "Adresses proposées dans les fiches société et établissement",
+    highlights: [
+      { text: "Fiche établissement : tapez le début de l'adresse, touchez la bonne, le code postal et la ville se remplissent seuls.", href: "/administration" },
+      { text: "Fiche société : le siège social se choisit de la même façon, en une ligne complète." },
+      { text: "Même recherche dans Mentions employeur. La saisie à la main reste possible." },
     ],
   },
   {

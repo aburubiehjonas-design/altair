@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AddressDirectoryError, departmentFromInsee, parseAddressResponse, searchAddresses, type AddressFetcher } from "@/lib/structure/address-directory";
+import { AddressDirectoryError, departmentFromInsee, oneLineAddress, parseAddressResponse, searchAddresses, type AddressFetcher } from "@/lib/structure/address-directory";
 
 // Réponse réduite au format GeoJSON de l'API Adresse (Géoplateforme IGN) : features[].properties.
 const SAMPLE = {
@@ -51,5 +51,15 @@ describe("suggestions d'adresses (Base Adresse Nationale)", () => {
     await expect(searchAddresses("rue de rivoli", "address", async () => { throw new Error("réseau"); })).rejects.toThrow(AddressDirectoryError);
     await expect(searchAddresses("rue de rivoli", "address", async () => ({ ok: false, status: 429, json: async () => ({}) }))).rejects.toThrow(/sollicité/);
     await expect(searchAddresses("rue de rivoli", "address", async () => ({ ok: false, status: 503, json: async () => ({}) }))).rejects.toThrow(/503/);
+  });
+});
+
+describe("oneLineAddress (siège social d'une société, v0.424)", () => {
+  it("met la voie puis le code postal et la ville sur une ligne", () => {
+    expect(oneLineAddress({ label: "8 Boulevard du Port 80000 Amiens", street: "8 Boulevard du Port", postalCode: "80000", city: "Amiens" })).toBe("8 Boulevard du Port, 80000 Amiens");
+  });
+  it("sans voie : code postal et ville seuls ; sans rien : le libellé", () => {
+    expect(oneLineAddress({ label: "Ajaccio", street: null, postalCode: "20000", city: "Ajaccio" })).toBe("20000 Ajaccio");
+    expect(oneLineAddress({ label: "sans ville", street: null, postalCode: null, city: null })).toBe("sans ville");
   });
 });

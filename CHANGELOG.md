@@ -1,11 +1,40 @@
 # Journal des modifications
 
-## [0.424.0] — 13/12/2026 — Surveillance : contrôle du site depuis le serveur
+## [0.428.0] — 14/12/2026 — Surveillance : contrôle du site depuis le serveur
 
 ### Corrigé
 - Les exécutions planifiées de `surveillance.yml` ne partaient jamais (aucune en 5 h, même après cron décalé et réactivation) : fausses alertes « altair-site ».
 - `deploy/watchdog.sh` ouvre l'adresse publique (`APP_URL/api/health`) toutes les 5 min et prévient `altair-site` (`/fail` si échec) ; `deploy.sh` écrit `SITE_HEARTBEAT_URL` avec les autres signaux de vie (ADR-284).
 
+## [0.427.0] — 14/12/2026 — Achats : importer une mercuriale depuis Mercuriales
+
+### Ajouté (Jonas, 13/12/2026 : « Dans mercuriale la possibilité d'ajouter une mercuriale par import »)
+- Mercuriales : bouton « Importer » (remplace la liste « Fournisseur… » + « Déposer une mercuriale ») vers `/achats/mercuriales/importer` : Excel, CSV, photo ou PDF, fournisseur choisi dans la liste ou « Reconnaître tout seul » (le fournisseur filtré est présélectionné). L'ancienne adresse `/achats/mercuriales/deposer` y renvoie.
+- Reconnaissance du fournisseur (`recognizeSupplier`, `src/lib/imports/price-list-text.ts`) : son nom, sans accents ni majuscules, en mots entiers dans le nom du fichier ou dans le document (40 premières lignes d'un tableau, texte lu sur une photo ou un PDF) ; le nom le plus long l'emporte, égalité ou rien trouvé : « Fournisseur non reconnu : choisissez-le dans la liste. ». L'aperçu affiche « Fournisseur reconnu : … » et applique au fournisseur reconnu.
+- Boutons « Tout cocher » et « Tout décocher » dans l'aperçu d'une mercuriale (prix et nouveaux produits) et dans l'import des fournisseurs (Fournisseurs › Importer) ; le bouton d'import est grisé quand rien n'est coché (Jonas, 13/12/2026 : « je souhaite de tout décocher direct aussi »).
+- Même aperçu et même application que Fournisseurs › Tarifs (`PriceImportForm`, option `suppliers`). Retrait de l'`encType` du formulaire (avertissement React).
+- Sans migration. K-490. Tests : `tests/unit/price-list-text.test.ts`, étape e2e « Mercuriales › Importer ».
+## [0.426.0] — 13/12/2026 — HACCP : rafale de photos visible et modifiable avant l'enregistrement
+
+### Modifié (Jonas, 13/12/2026 : « quand je mets rafale de photos […] ça met les photos prises et ensuite je peux supprimer ou pas »)
+- Traçabilité en rafale (`src/app/(app)/haccp/tracabilite/burst-form.tsx`) : les photos ne sont plus enregistrées une à une dès la prise. Chaque photo (réduite dans le navigateur, `LABEL_PHOTO`) s'ajoute à une bande de vignettes 96 px avec une croix de 44 px ; bouton « Tout retirer » ; bouton « Enregistrer les N étiquettes » qui appelle `recordTraceQuickAction` photo par photo (en cas d'erreur, les photos non enregistrées restent). Tuile « Galerie » pour en choisir plusieurs. 40 photos au plus par série. Avertissement en quittant la page avec des photos en attente. Les enregistrements HACCP restent non supprimables une fois enregistrés (annulation seulement).
+- Seule saisie « en rafale » du site ; la saisie détaillée (`photo-picker.tsx`) avait déjà ce fonctionnement. Nettoyage : croix de retrait de la photo portée à 44 px.
+- Sans migration.
+## [0.425.0] — 13/12/2026 — Achats : références fournisseurs en lot
+
+### Ajouté (Jonas, 13/12/2026 : « dans Références fournisseurs, la possibilité de cocher des produits et de supprimer, changer de familles, changer de catégories… ou de masquer »)
+- Mercuriales › Références fournisseurs : mode « Sélectionner » (cases par ligne, Tout cocher / Tout décocher sur la page, cocher toutes les références du filtre sur toutes les pages) et barre d'actions : Masquer, Afficher, Catégorie (famille des pastilles), Type (catégorie de la fiche produit : boissons, alimentaire, ménager, autre), Supprimer (confirmation).
+- Service `bulkOffers()` (`src/lib/services/supplier-offers.ts`) : une transaction, filtrage `organization_id`, un audit `supplier_offer.bulk_*` par lot ; masquer/supprimer = `purchases.manage`, catégorie/type = `stock.manage` ou `purchases.manage`. Suppression = offres archivées + fournisseur habituel retiré comme `archiveOffer`. Catégorie ramenée à une catégorie existante (`orgFamily`, exportée de `products.ts`). Au plus 5 000 références par lot.
+- Composant `src/components/purchasing/offer-bulk.tsx`, action `src/app/(app)/achats/mercuriales/actions.ts`, test `tests/integration/offer-bulk.test.ts`. Pas de migration.
+
+## [0.424.0] — 13/12/2026 — Adresses proposées dans les fiches société et établissement
+
+### Ajouté (Jonas, 13/12/2026 : « dans coordonnées fiche établissement ou société pareille recherche prédéfinie des adresses »)
+- Administration › fiche établissement (création et modification) : le champ Adresse reprend `AddressField` (Base Adresse Nationale via la Géoplateforme IGN, sans clé) et remplit code postal et ville.
+- Fiche société (création et modification) : Siège social avec suggestions, adresse complète sur une ligne (`oneLine`, `oneLineAddress` dans `src/lib/structure/address-directory.ts`).
+- Mentions employeur (fiche complète) : même recherche d'adresse.
+- Action serveur `lookupStructureAddressAction` (`structure.manage`, seul le texte tapé est envoyé). Pas de migration.
+- Tests : `tests/unit/address-directory.test.ts`.
 ## [0.423.0] — 13/12/2026 — Notifications en une ligne, transfert de la direction, bulles « ? »
 
 ### Modifié (audit 360° du 13/12/2026 validé par Jonas ; UX-001, UX-002, AUTONOMIE-005)

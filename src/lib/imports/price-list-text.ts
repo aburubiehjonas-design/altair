@@ -6,7 +6,7 @@
  * Ce qui est lu passe ensuite par le même aperçu qu'un fichier Excel : rien n'est enregistré sans validation.
  */
 import { parseProductLine } from "@/lib/ocr/delivery-note-text";
-import { MAX_PRICE_LIST_ROWS, PriceListError, type PriceList, type PriceListRow } from "./price-list";
+import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
 const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)/g;
 
@@ -33,4 +33,19 @@ export function priceRowsFromText(text: string): PriceList {
   if (!rows.length) throw new PriceListError("Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.");
   if (rows.length > MAX_PRICE_LIST_ROWS) throw new PriceListError(`Trop de lignes (maximum ${MAX_PRICE_LIST_ROWS}).`);
   return { rows, headerLine: 0, columns: { ref: "Référence (lue)", name: "Désignation (lue)", price: "Prix (lu)", unit: null } };
+}
+
+/**
+ * Fournisseur d'une mercuriale déposée sans le choisir (Mercuriales › Importer) : son nom, comparé sans accents ni
+ * majuscules, dans le nom du fichier ou dans le document. Le nom le plus long l'emporte (« Metro Cash » avant « Metro ») ;
+ * deux fournisseurs de même longueur trouvés, ou aucun : null, l'utilisateur choisit.
+ */
+export function recognizeSupplier<T extends { id: string; name: string }>(suppliers: T[], fileName: string, text: string): T | null {
+  const hay = ` ${normalizeLabel(`${fileName.replace(/[._-]+/g, " ")} ${text}`)} `;
+  const hits = suppliers
+    .map((s) => ({ s, n: normalizeLabel(s.name) }))
+    .filter((x) => x.n.length >= 3 && hay.includes(` ${x.n} `))
+    .sort((a, b) => b.n.length - a.n.length);
+  if (!hits.length || (hits[1] && hits[1].n.length === hits[0]!.n.length)) return null;
+  return hits[0]!.s;
 }

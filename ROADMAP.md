@@ -1,5 +1,8 @@
 # Feuille de route
 
+**14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
+
+**13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).
 **13/12/2026 (v0.420)** : Achats, prix du colis repris pour les anciennes saisies ; recherche Commander par début de mot.
 **13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
 
@@ -12,6 +15,8 @@
 
 **13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.
 **13/12/2026 (v0.405)** : Ma charte (logo, couleurs prises du logo, polices) appliquée aux affiches, aux formats réseaux et Google, à Ma carte ; un visuel en 7 formats ; retouche photo naturelle automatique.
+
+**13/12/2026 (v0.424)** : Fiches société et établissement, adresse proposée pendant la saisie (code postal et ville remplis seuls), comme pour les salariés et les fournisseurs.
 
 **13/12/2026 (v0.404)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
 

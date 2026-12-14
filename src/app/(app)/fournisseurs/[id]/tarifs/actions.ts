@@ -9,7 +9,8 @@ import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform-price-list";
-import { priceRowsFromText } from "@/lib/imports/price-list-text";
+import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { listSuppliers } from "@/lib/services/purchases";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 
 /** Photo ou PDF de mercuriale (audit ACHATS-001) : lu sur le serveur par l'OCR locale, sans service payant. */
@@ -29,7 +30,7 @@ export type PreviewRow = {
 export type PriceImportState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "preview"; fileName: string; effectiveDate: string; basis: "unit" | "pack"; accounts: string[]; columns: { ref: string | null; name: string | null; price: string }; headerLine: number; rows: PreviewRow[] };
+  | { status: "preview"; supplierId: string; supplierName: string | null; fileName: string; effectiveDate: string; basis: "unit" | "pack"; accounts: string[]; columns: { ref: string | null; name: string | null; price: string }; headerLine: number; rows: PreviewRow[] };
 export type ApplyState = { status: "idle" | "success" | "error"; message: string | null };
 
 /** Établissements cochés pour une mercuriale de la Base Achats (v0.302) ; aucun = tous, au prix de la base. */
@@ -45,7 +46,8 @@ const fail = (e: unknown, scope: string): string => {
 
 export async function previewPriceListAction(_p: PriceImportState, f: FormData): Promise<PriceImportState> {
   const s = await requirePage("stock.manage");
-  const supplierId = String(f.get("supplierId") ?? "");
+  let supplierId = String(f.get("supplierId") ?? "");
+  let supplierName: string | null = null;
   const file = f.get("file");
   const basis = f.get("basis") === "pack" ? "pack" : "unit";
   const effectiveDate = String(f.get("effectiveDate") ?? "");
@@ -56,13 +58,21 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const list = mime ? priceRowsFromText(await ocrDocument(bytes, mime)) : extractPriceRows(readTable(file.name, bytes));
+    const text = mime ? await ocrDocument(bytes, mime) : null;
+    const table = mime ? null : readTable(file.name, bytes);
+    const list = text !== null ? priceRowsFromText(text) : extractPriceRows(table!);
+    // Mercuriales › Importer : sans fournisseur choisi, il est reconnu par son nom dans le nom du fichier ou dans le document.
+    if (!supplierId && !f.get("baseSupplierId")) {
+      const found = recognizeSupplier((await listSuppliers(s.ctx)).map((x) => ({ id: x.id, name: x.name })), file.name, text ?? table!.slice(0, 40).map((r) => r.join(" ")).join("\n"));
+      if (!found) return { status: "error", message: "Fournisseur non reconnu : choisissez-le dans la liste." };
+      supplierId = found.id; supplierName = found.name;
+    }
     // Fournisseur de la Base Achats (v0.238) : l'aperçu se fait sur les prix de la base, partagés avec tous les restaurants.
     const baseId = String(f.get("baseSupplierId") ?? "");
     if (baseId && (!BASE_ACHATS_ACTIVE || !isCentralPurchasing(s.user))) return { status: "error", message: "Réservé à l'administration ALTAIR." };
     const lines = baseId ? await previewCatalogPriceList(s.user.id, baseId, list.rows, basis, await priceListThreshold(s.ctx), undefined, accountsOf(f)) : await previewPriceList(s.ctx, supplierId, list.rows, basis);
     return {
-      status: "preview", fileName: file.name, effectiveDate, basis, accounts: baseId ? accountsOf(f) : [], columns: list.columns, headerLine: list.headerLine,
+      status: "preview", supplierId, supplierName, fileName: file.name, effectiveDate, basis, accounts: baseId ? accountsOf(f) : [], columns: list.columns, headerLine: list.headerLine,
       rows: lines.map((l) => ({
         line: l.line, ref: l.ref, name: l.name, rawPrice: l.rawPrice, itemId: l.item?.id ?? null, itemName: l.item?.name ?? null, unit: l.item?.unit ?? null,
         matchedBy: l.matchedBy, newPrice: l.newPrice, filePrice: l.filePrice, oldPrice: l.oldPrice, variation: l.variation?.toString() ?? null, status: l.status, proposal: l.proposal,

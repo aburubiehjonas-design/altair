@@ -1800,8 +1800,13 @@ await step("HACCP comme sur tablette : étiquettes en rafale complétées, suivi
   await p.waitForURL(/mode=rafale/);
   await p.waitForLoadState("networkidle");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=", "base64");
-  await p.setInputFiles("#tr-burst", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]);
-  await p.getByText("2 étiquette(s) enregistrée(s) dans cette série.").waitFor();
+  // v0.426 : chaque photo prise s'affiche en vignette, on retire une ratée, puis on enregistre la série.
+  for (const n of ["a", "b", "c"]) await p.setInputFiles("#tr-burst", [{ name: `${n}.png`, mimeType: "image/png", buffer: png }]);
+  await p.getByText("3 photos à enregistrer").waitFor();
+  await p.getByRole("button", { name: "Retirer la photo 2", exact: true }).click();
+  await p.getByText("2 photos à enregistrer").waitFor();
+  await p.click("button:has-text('Enregistrer les 2 étiquettes')");
+  await p.getByText("2 étiquettes enregistrées.").waitFor();
   await p.reload();
   await p.locator("a:has-text('Compléter')").first().click();
   await p.waitForURL(/completer=/);
@@ -3827,6 +3832,23 @@ await step("téléphone 320 px : accueil Achats sans débordement, Affichage une
   await q.locator('[data-template-thumb="wifi"]').waitFor({ state: "visible" });
   await shot(q, "09c-affichage-telephone");
   await m.close();
+});
+
+await step("Mercuriales › Importer : fournisseur reconnu tout seul par le nom du fichier, même aperçu, tout décocher", async () => {
+  const g = await loginAs("demo.direction@altair.local");
+  await g.page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await g.page.goto(BASE + "/achats/mercuriales");
+  await g.page.locator("[data-mercuriale-import]").click();
+  await g.page.waitForURL(/\/achats\/mercuriales\/importer/);
+  assert.equal(await g.page.locator("#t-supplier").inputValue(), "");
+  await g.page.setInputFiles("#t-file", { name: "tarifs grossiste fictif demo.csv", mimeType: "text/csv", buffer: Buffer.from("Désignation;Prix HT\nProduit import E2E;4,20\n") });
+  await g.page.locator("[data-price-recognized]").getByText("Grossiste fictif").waitFor();
+  await g.page.locator("[data-price-apply]").waitFor();
+  await g.page.locator("[data-price-uncheck-all]").click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), true, "rien de coché");
+  await g.page.locator("[data-price-check-all]").getByRole("button", { name: "Tout cocher" }).click();
+  assert.equal(await g.page.locator("[data-price-apply]").isDisabled(), false);
+  await g.ctx.close();
 });
 
 await browser.close();
