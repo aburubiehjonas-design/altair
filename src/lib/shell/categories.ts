@@ -30,7 +30,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { code: "achats", label: "Achats", icon: "PackageSearch", modules: ["achats", "fournisseurs", "stocks", "menus"] },
   { code: "finance", label: "Finance", icon: "LineChart", modules: ["benefice", "finance", "banque", "ventes", "comptabilite", "budget", "charges", "clotures", "investissements", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"] },
   { code: "clients", label: "Salle & clients", icon: "CalendarCheck", modules: ["service", "reservations", "plan-de-salle", "commercial", "devis", "gmail"] },
-  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "reservations-google", "clientele", "marketing", "whatsapp", "studio", "reseaux-sociaux", "reputation", "referencement"] },
+  { code: "marketing", label: "Marketing", icon: "Megaphone", modules: ["ma-carte", "affichage", "calendrier-marketing", "reservations-google", "clientele", "marketing", "studio", "reputation", "instagram", "facebook", "whatsapp", "referencement"] },
   { code: "reglages", label: "Réglages", icon: "Settings", modules: ["documents", "conformite", "automatisations", "configuration", "integrations", "administration"] },
 ];
 

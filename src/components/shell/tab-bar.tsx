@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { Bell, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
+import { Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -29,6 +29,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/moi/profil": { label: "Profil", icon: UserRound },
   "/reputation": { label: "Avis", icon: Star },
   "/reseaux-sociaux": { label: "Réseaux", icon: Share2 },
+  "/instagram": { label: "Instagram", icon: Camera },
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
   "/pointeuse/borne": { label: "Pointer", icon: Timer },

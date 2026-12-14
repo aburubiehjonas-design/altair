@@ -7,6 +7,7 @@
 import { existsSync } from "node:fs";
 import { layoutVisual, parseContent, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint, type StudioImages } from "@/lib/studio/paint";
+import { imageLooksWhole } from "@/lib/social/rules";
 
 type CanvasModule = typeof import("@napi-rs/canvas");
 let mod: CanvasModule | null | undefined;
@@ -51,7 +52,7 @@ export type RenderInput = { template: StudioTemplate; format: StudioFormat; cont
 export async function renderVisualPng(input: RenderInput): Promise<Buffer | null> {
   const m = await canvasModule();
   if (!m) return null;
-  const load = async (b: Buffer | null) => { if (!b) return null; try { return await m.loadImage(b); } catch { return null; } };
+  const load = async (b: Buffer | null) => { if (!b || !imageLooksWhole(b)) return null; try { return await m.loadImage(b); } catch { return null; } };
   const [photo, logo] = await Promise.all([load(input.photo), load(input.logo)]);
   const probe = m.createCanvas(10, 10).getContext("2d") as unknown as CanvasRenderingContext2D;
   const content = parseContent(input.template, input.content);

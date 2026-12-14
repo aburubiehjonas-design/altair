@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.449.0",
+    date: "2026-12-14",
+    title: "Marketing : Instagram et Facebook",
+    highlights: [
+      { text: "Instagram et Facebook ont leur place dans Marketing, juste sous Google. Un bouton relie votre page Facebook et votre compte Instagram en une fois.", href: "/instagram/connexion" },
+      { text: "Publiez une photo, un carrousel ou une story à partir de vos photos, celles que vous utilisez déjà pour Google.", href: "/instagram/programmer" },
+      { text: "« Publier seul » : ALTAIR publie vos photos au rythme choisi, sans jamais répéter la même avant d'avoir tout montré.", href: "/instagram/photos" },
+      { text: "Modifiez votre page Facebook (à propos, téléphone, site, horaires) et suivez vues, portée et j'aime.", href: "/facebook/page" },
+    ],
+  },
+  {
     version: "0.448.0",
     date: "2026-12-14",
     title: "Accueil « À faire » : l'important d'abord",
