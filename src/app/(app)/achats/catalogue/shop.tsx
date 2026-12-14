@@ -1,4 +1,5 @@
 "use client";
+import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
 import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
@@ -107,12 +108,14 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   // (plus à chaque « + »), et seuls les premiers produits sont dessinés, la suite arrive en faisant défiler.
   const dq = useDeferredValue(q);
   const favSet = useMemo(() => new Set(favs), [favs]);
-  const nameKey = useMemo(() => new Map(items.map((it) => [it.itemId, `${it.name} ${it.family ?? ""}`.toLowerCase()])), [items]);
+  // Recherche au fil de la frappe (v0.420) : seuls les produits dont un mot commence par la saisie restent, le nom qui commence par elle d'abord.
   const base = useMemo(() => {
-    const t = dq.trim().toLowerCase();
-    return items.filter((it) => (!onlySup.length || it.offers.some((o) => onlySup.includes(o.supplierId)))
-      && (!t || nameKey.get(it.itemId)!.includes(t)) && (!favOnly || favSet.has(it.itemId)));
-  }, [items, onlySup, dq, nameKey, favOnly, favSet]);
+    const t = dq.trim();
+    const kept = items.map((it) => ({ it, r: t ? searchRank(it.name, it.family, t) : 0 }))
+      .filter(({ it, r }) => r !== null && (!onlySup.length || it.offers.some((o) => onlySup.includes(o.supplierId))) && (!favOnly || favSet.has(it.itemId)));
+    if (t) kept.sort((a, b) => a.r! - b.r!);
+    return kept.map((k) => k.it);
+  }, [items, onlySup, dq, favOnly, favSet]);
   const shown = useMemo(() => base.filter((it) => {
     if (filter === "proposes") return !!it.suggested;
     if (filter === "carte") return it.dishes.length > 0;

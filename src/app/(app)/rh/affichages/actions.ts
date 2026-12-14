@@ -4,7 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
 import { ComplianceError } from "@/lib/services/compliance";
-import { fillPostingFields, savePosting } from "@/lib/services/compliance-postings";
+import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance-postings";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -36,6 +37,20 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
     const n = await fillPostingFields(s.ctx, str(f, "establishmentId"), entries, undefined, { rh: true });
     revalidatePath("/rh/affichages");
     return { status: "success", message: n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour." };
+  } catch (e) {
+    if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[rh affichages]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  }
+}
+
+/** REG-008 : « C'est au mur » pour une affiche (champ code) ou toutes les affiches prêtes. */
+export async function markRhPostedAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try {
+    const n = await markPostingsPosted(s.ctx, str(f, "establishmentId"), str(f, "code") || null, todayParis(), undefined, { rh: true });
+    revalidatePath("/rh/affichages");
+    return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
   } catch (e) {
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[rh affichages]", e);

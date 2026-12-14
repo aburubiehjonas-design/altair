@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { payrollMonth } from "@/lib/services/payroll";
@@ -87,7 +88,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                   ))}</tbody>
                 </table>
               </div>
-              <p className="mt-3 text-[11px] text-muted">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p>
+              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted" data-ot-help>Majorations HCR <Hint rule="heures_sup" /></div>
+              <details className="mt-1 text-[11px] text-muted"><summary className="cursor-pointer">Détails du calcul</summary><p className="mt-1">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p></details>
             </Card>
           )}
           {hasPermission(s.ctx, "team.sensitive") && <DeductionsCard ctx={s.ctx} establishmentId={est.id} month={month} employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))} />}

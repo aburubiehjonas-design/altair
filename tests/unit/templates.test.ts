@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { D } from "@/lib/finance";
-import type { ContractData, Employer, Person } from "@/lib/team/documents";
+import { contractDoc, missingFor, type ContractData, type Employer, type Person } from "@/lib/team/documents";
 import {
   advanceRequestDoc, amountInWords, cdiDoc, displayName, extraDoc, hoursAmendmentDoc, jobFamily, placeAndTime, renewedTrialEnd, titleAmendmentDoc,
   trialEndDoc, trialLength, trialRenewalDoc, warningDoc, workAttestationDoc,
@@ -11,7 +11,7 @@ import { renderPdf } from "@/lib/documents/pdf";
 const em: Employer = { companyName: "Exemple Restauration", legalForm: "SAS", siren: null, siret: "12345678900011", apeCode: "5610A", establishmentName: "Le Bistrot Exemple",
   address: "1 rue de l'Exemple 75000 Paris", city: "Paris", representativeName: "DUPONT Alex", representativeTitle: "co-gérant", representativeCivility: "Monsieur", rcsCity: "Paris",
   urssaf: "URSSAF Île-de-France", urssafNumber: "000000000000000000", pensionFund: "Caisse retraite fictive, 1 rue Fictive 75000 Paris", welfareFund: "Prévoyance fictive",
-  healthInsurer: null, occupationalHealth: null };
+  healthInsurer: null, occupationalHealth: null, videoSurveillance: "oui" };
 const p: Person = { gender: "F", firstName: "Lucie", lastName: "Martin", birthName: "Martin", birthDate: "1995-03-01", birthPlace: "Lyon", birthCountry: null, nationality: "française",
   address: "2 avenue Fictive 75000 Paris", workPermitType: null, workPermitNumber: null, workPermitExpiry: null, socialSecurity: "2 95 03 69 123 456 78" };
 const base: ContractData = { id: "c1", kind: "cdi", startDate: "2026-02-01", endDate: null, trialEndDate: "2026-03-31", position: "Serveuse", level: "I", step: "2", category: "employe",
@@ -121,7 +121,7 @@ describe("modèles du porteur", () => {
     expect(r).toContain("l'application ALTAIR");
     const v = text(warningDoc(em, p, { kind: "vol", rank: 1, date: "2026-11-20", detail: "Une bouteille fictive emportée sans autorisation." }, NOW));
     expect(v).toContain("Une bouteille fictive emportée");
-    expect(v).toContain("licenciement pour faute grave");
+    expect(v).toContain("pouvant aller jusqu'au licenciement, ainsi que");
     const f = text(trialEndDoc(em, p, base, "2026-03-10", NOW));
     expect(f).toContain("d'une durée de 2 mois, devait initialement prendre fin le 31 mars 2026");
     expect(f).toContain("prendra fin le 10 mars 2026 au soir");
@@ -141,5 +141,43 @@ describe("modèles du porteur", () => {
       const pdf = await renderPdf(blocks, { title: "t", author: "a" });
       expect(Buffer.from(pdf.slice(0, 5)).toString()).toBe("%PDF-");
     }
+  });
+  it("RH-003 (audit 13/12/2026) : vidéo selon les caméras, temps partiel réparti, caisse de retraite dans le CDD", () => {
+    const cdi = (e: Employer) => text(cdiDoc(e, p, base, { team: "Salle" }, NOW));
+    expect(cdi(em)).toContain("CAMÉRAS DE SURVEILLANCE");
+    expect(cdi({ ...em, videoSurveillance: "non" })).not.toContain("vidéosurveillance");
+    expect(cdi({ ...em, videoSurveillance: null })).toContain("vidéosurveillance");
+    const part = { ...base, weeklyHours: "20", monthlyGross: null, hourlyRateGross: "12" };
+    expect(missingFor("contrat", em, p, part).some((m) => m.includes("L3123-6"))).toBe(true);
+    const filled = { ...part, partTimeSchedule: "mardi au vendredi, 5 h par jour, de 11 h à 16 h" };
+    expect(missingFor("contrat", em, p, filled)).toEqual([]);
+    const t = text(cdiDoc(em, p, filled, { team: "Salle" }, NOW));
+    expect(t).toContain("comme suit : mardi au vendredi, 5 h par jour, de 11 h à 16 h.");
+    expect(t).toContain("7 jours ouvrés à l'avance (C. trav. L3123-11)");
+    expect(text(contractDoc(em, p, { ...filled, kind: "cdd", endDate: "2026-06-30", cddReason: "accroissement" }))).toContain("comme suit : mardi au vendredi");
+    const x = { ...base, kind: "extra", endDate: "2026-12-31", trialEndDate: null, monthlyGross: null, hourlyRateGross: "13.5", weeklyHours: null };
+    const extra = text(extraDoc(em, p, x, { team: "Salle" }, NOW));
+    expect(extra).toContain("La caisse de retraite complémentaire dont dépendra MARTIN est Caisse retraite fictive, 1 rue Fictive 75000 Paris. L'organisme de prévoyance est Prévoyance fictive.");
+    expect(missingFor("contrat", { ...em, pensionFund: null }, p, x).some((m) => m.includes("L1242-12"))).toBe(true);
+  });
+});
+
+describe("rédaction conforme au droit français, HCR (Jonas 13/12/2026)", () => {
+  const bad = [/autorise la Société à collecter/, /cadre public comme privé/, /tâches ménagères/, /pour faute grave\./, /sera de nature à constituer une faute grave/, /demande expressément à bénéficier de cette dispense/, /règlement intérieur de l'établissement/, /adaptée ou prolongée/];
+  it("CDI, extra et avertissements sans clause à risque", () => {
+    const docs = [
+      text(cdiDoc(em, p, base, { team: "Salle" }, NOW)),
+      text(extraDoc(em, p, { ...base, kind: "extra", endDate: "2026-02-01" }, { team: "Salle", vacationHours: "6" }, NOW)),
+      text(warningDoc(em, p, { kind: "retard", date: "2026-02-10", detail: null } as never, NOW)),
+      text(warningDoc(em, p, { kind: "vol", date: "2026-02-10", detail: "fait fictif" } as never, NOW)),
+    ];
+    for (const d of docs) for (const r of bad) expect(d, String(r)).not.toMatch(r);
+    expect(docs[0]).toContain("RGPD, art. 6.1 b et c");
+    expect(docs[1]).toContain("en fait la demande écrite à la Société");
+  });
+  it("caméras : « non » rend la clause sans objet, même dans une trame", async () => {
+    const { legalWording } = await import("@/lib/team/documents");
+    expect(legalWording("Le Salarié est informé que l'établissement est équipé de caméras de vidéo protection.", { videoSurveillance: "non" })).toBe("Sans objet : l'établissement n'est pas équipé de caméras de vidéoprotection.");
+    expect(legalWording("Le Salarié est informé que l'établissement est équipé de caméras de vidéo protection.", { videoSurveillance: null })).toContain("équipé de caméras");
   });
 });

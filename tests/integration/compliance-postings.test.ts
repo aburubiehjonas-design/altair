@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { ComplianceError, saveRegulatoryProfile } from "@/lib/services/compliance";
-import { listPostings, postingsPdf, readPostingPhoto, savePosting, setPostingPhoto, validatePosting } from "@/lib/services/compliance-postings";
+import { listPostings, markPostingsPosted, postingsPdf, readPostingPhoto, savePosting, setPostingPhoto, validatePosting } from "@/lib/services/compliance-postings";
 import { POSTINGS } from "@/lib/compliance/postings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -116,5 +116,18 @@ describe("affichages (§15.10)", () => {
     await expect(readPostingPhoto(B.ctx, paris, "mediation")).rejects.toThrow(PermissionDeniedError);
     await expect(savePosting(A.ctx, { establishmentId: paris, code: "inconnue", values: {} })).rejects.toThrow(ComplianceError);
     await expect(db.update(schema.postingRecords).set({ validatedAt: new Date() }).where(eq(schema.postingRecords.code, "mediation"))).rejects.toThrow();
+  });
+  it("REG-008 : « C'est au mur » note la date des affiches prêtes ; une modification l'efface (à réimprimer)", async () => {
+    await expect(markPostingsPosted({ ...A.ctx, role: "chef" }, lyon, null, T, undefined, { rh: true })).rejects.toThrow(PermissionDeniedError);
+    const before = await listPostings(A.ctx, lyon, undefined, { rh: true });
+    const ready = before.postings.filter((p) => p.applies && !p.missing.length);
+    expect(ready.length).toBeGreaterThan(0);
+    expect(await markPostingsPosted(A.ctx, lyon, null, T, undefined, { rh: true })).toBe(ready.length);
+    const after = await listPostings(A.ctx, lyon, undefined, { rh: true });
+    expect(after.postings.filter((p) => p.record?.installedOn === T)).toHaveLength(ready.length);
+    expect((await audits("posting.posted")).length).toBe(ready.length);
+    const one = ready[0]!;
+    await savePosting(A.ctx, { establishmentId: lyon, code: one.model.code, values: one.record?.values ?? {} }, undefined, { rh: true });
+    expect((await listPostings(A.ctx, lyon, undefined, { rh: true })).postings.find((p) => p.model.code === one.model.code)!.record!.installedOn).toBeNull();
   });
 });

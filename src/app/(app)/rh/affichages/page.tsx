@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
-import { fillRhPostingsAction, saveRhPostingAction } from "./actions";
+import { fillRhPostingsAction, markRhPostedAction, saveRhPostingAction } from "./actions";
 
 export const metadata: Metadata = { title: "RH · Affichage obligatoire" };
 const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
@@ -40,6 +40,8 @@ export default async function RhAffichagesPage({ searchParams }: { searchParams:
   const l = await listPostings(s.ctx, est.id, undefined, { rh: true });
   const due = l.postings.filter((p) => p.applies);
   const ready = due.filter((p) => p.state !== "a_preparer" && p.state !== "a_completer").length;
+  // REG-008 : affiches au mur (date notée, effacée dès qu'une affiche change : elle est alors à réimprimer).
+  const onWall = due.filter((p) => p.record?.installedOn).length;
   const pdf = (q: string) => `/rh/affichages/pdf?e=${est.id}${q}`;
   // « À compléter » : seulement ce qu'aucune source ne donne, toutes affiches confondues, en un seul envoi.
   const toFill = due.flatMap((p) => p.model.fields.filter((f) => p.missing.includes(f.key) && !f.derived).map((f) => ({ p, f })));
@@ -53,12 +55,16 @@ export default async function RhAffichagesPage({ searchParams }: { searchParams:
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-base font-semibold">{ready}/{due.length} affiches prêtes</p>
-            <p className="text-xs text-muted">{l.headcount} salarié{l.headcount > 1 ? "s" : ""} sous contrat dans ALTAIR</p>
+            <p className="text-xs text-muted">{onWall}/{due.length} au mur · {l.headcount} salarié{l.headcount > 1 ? "s" : ""} sous contrat dans ALTAIR</p>
           </div>
           <a href={pdf("&format=A4")} target="_blank" rel="noopener" className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong" data-affichages-print>
-            <Printer className="h-4 w-4" aria-hidden />Tout imprimer
+            <Printer className="h-4 w-4" aria-hidden />Imprimer en A4
           </a>
+          {manage && ready > 0 && onWall < due.length && (
+            <ActionForm action={markRhPostedAction} hidden={{ establishmentId: est.id }} submit="C'est au mur" buttonClass={small} />
+          )}
         </div>
+        {onWall < due.length && <p className="mt-3 text-xs text-warning" data-affichages-reminder>À imprimer et afficher au mur : l&apos;application ne remplace pas l&apos;affichage papier.</p>}
       </Card>
       {manage && toFill.length > 0 && (
         <Card className="mb-5 border-warning/40" data-affichages-fill>
@@ -86,7 +92,10 @@ export default async function RhAffichagesPage({ searchParams }: { searchParams:
                     </div>
                     {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
                     <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
-                    {p.applies && <a href={pdf(`&code=${p.model.code}&format=A4`)} target="_blank" rel="noopener" className={small}>PDF</a>}
+                    {p.applies && (p.record?.installedOn
+                      ? <Badge tone="success">Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}</Badge>
+                      : <Badge tone="warning">À afficher</Badge>)}
+                    {p.applies && <a href={pdf(`&code=${p.model.code}&format=A4`)} target="_blank" rel="noopener" className={small}>Imprimer</a>}
                   </div>
                   {p.applies && legal?.check && <p className="mt-1 text-[11px] text-warning">{legal.check}</p>}
                   {p.applies && legal && (

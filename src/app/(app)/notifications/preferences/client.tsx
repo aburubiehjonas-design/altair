@@ -16,7 +16,6 @@ export function PrefToggle({ category, channel, enabled, label }: { category: st
           setOn(next); setErr(null);
           start(async () => { const r = await togglePreferenceAction(category, channel, next); if (r.status === "error") { setOn(!next); setErr(r.message); } });
         }} />
-      <span className="sr-only">{label}</span>
       {err && <span role="alert" className="text-xs text-danger">{err}</span>}
     </label>
   );

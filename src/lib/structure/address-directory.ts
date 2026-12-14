@@ -92,3 +92,10 @@ export async function searchAddresses(raw: string, kind: AddressKind = "address"
   try { return parseAddressResponse(await res.json(), kind); }
   catch { throw new AddressDirectoryError("Réponse illisible du service des adresses : saisissez à la main."); }
 }
+
+/** « 12 rue de la Paix, 75002 Paris » : voie puis code postal et ville, pour un champ d'adresse sur une ligne. */
+export function oneLineAddress(r: Pick<AddressSuggestion, "label" | "street" | "postalCode" | "city">): string {
+  const town = [r.postalCode, r.city].filter(Boolean).join(" ");
+  if (!r.street) return town || r.label;
+  return town ? `${r.street}, ${town}` : r.street;
+}

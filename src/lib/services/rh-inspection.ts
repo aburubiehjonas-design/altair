@@ -22,7 +22,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
 import { fileSensitivity } from "@/lib/team/file-rules";
-import { registerCsv } from "@/lib/team/register-csv";
+import { internRows, isIntern, registerCsv } from "@/lib/team/register-csv";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import {
   PACK_DISCLAIMER, PACK_PIECES, PIECE_STATUS_LABEL, employeePieces, isPackInspector, monthEnd, monthLabel, monthStart, packGaps, packInspectorLabel, packMonths,
@@ -121,7 +121,9 @@ export async function rhInspectionCheck(ctx: AccessContext, establishmentId: str
 type Check = Awaited<ReturnType<typeof rhInspectionCheck>>;
 
 /** Registre unique du personnel en PDF (colonnes principales ; le CSV joint contient toutes les mentions). */
-async function registerPdf(rows: Awaited<ReturnType<typeof personnelRegister>>, est: string, permitHidden: boolean, today: string) {
+async function registerPdf(allRows: Awaited<ReturnType<typeof personnelRegister>>, est: string, permitHidden: boolean, today: string) {
+  // RH-004 : les stagiaires vont dans une partie à part (tuteur, lieu de présence).
+  const rows = allRows.filter((r) => !isIntern(r)), interns = internRows(allRows);
   const blocks: Block[] = [
     { kind: "title", text: "Registre unique du personnel" },
     { kind: "subtitle", text: `${est} · édité le ${fr(today)} · une ligne par embauche, dans l'ordre des entrées` },
@@ -131,6 +133,11 @@ async function registerPdf(rows: Awaited<ReturnType<typeof personnelRegister>>, 
     rows: rows.map((r, i) => [String(i + 1), `${r.e.birthName}${r.e.lastName !== r.e.birthName ? ` (${r.e.lastName})` : ""} ${r.e.firstName}`, r.e.gender ?? "", fr(r.e.birthDate), r.e.nationality ?? "",
       [r.c.position, r.c.level ? `niv. ${r.c.level}${r.c.step ? ` éch. ${r.c.step}` : ""}` : "", categoryLabel(r.c.category)].filter(Boolean).join(" · "), contractKindLabel(r.c.kind), fr(r.c.startDate), fr(r.lastEndDate),
       permitHidden ? "Non communiqué" : [r.e.workPermitType, r.e.workPermitNumber, r.e.workPermitExpiry ? `fin ${fr(r.e.workPermitExpiry)}` : ""].filter(Boolean).join(" ")]) },
+    ...(interns.length ? [
+      { kind: "heading" as const, text: "Stagiaires" },
+      { kind: "table" as const, size: 7, columns: [{ label: "N°", width: 0.5 }, { label: "Nom, prénom", width: 2.4 }, { label: "Début", width: 1 }, { label: "Fin", width: 1 }, { label: "Tuteur", width: 2 }, { label: "Lieu de présence", width: 2.6 }],
+        rows: interns.map((x, i) => [String(i + 1), x.name, x.start, x.end, x.tutor, x.place]) },
+    ] : []),
     { kind: "para", size: 7, text: "Mentions reprises des fiches salariés saisies dans ALTAIR. Liste des mentions du registre à valider par un professionnel (C. trav. L1221-13, D1221-23 à D1221-26)." },
   ];
   return renderPdf(blocks, { title: `Registre unique du personnel · ${est}`, author: "ALTAIR", subject: est, footer: `${est} · registre unique du personnel` });

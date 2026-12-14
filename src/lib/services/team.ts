@@ -106,6 +106,9 @@ export const contractSchema = z.object({
   monthlyGross: optDecimal("Salaire mensuel brut", 2),
   cddReason: z.enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   replacedPerson: optText(120),
+  partTimeSchedule: optText(300),
+  internTutor: optText(120),
+  internPlace: optText(200),
   mealBenefit: z.enum(["nature", "indemnite", "aucun"]).optional().nullable().or(z.literal("")).transform((v) => v || null),
   /** Heure d'embauche (DPAE), HH:MM. */
   hireTime: z.string().trim().optional().nullable().transform((v) => v || null).refine((v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v), "Heure d'embauche invalide (HH:MM)"),
@@ -117,6 +120,7 @@ export const contractSchema = z.object({
   if (c.trialEndDate && c.trialEndDate < c.startDate) ctx.addIssue({ code: "custom", path: ["trialEndDate"], message: "La période d'essai finit avant le début" });
   if (c.kind === "cdd" && !c.cddReason) ctx.addIssue({ code: "custom", path: ["cddReason"], message: "Motif du CDD obligatoire" });
   if (c.cddReason === "remplacement" && !c.replacedPerson) ctx.addIssue({ code: "custom", path: ["replacedPerson"], message: "Nom de la personne remplacée obligatoire" });
+  // RH-004 : le tuteur du stagiaire va dans la partie « stagiaires » du registre (economie.gouv.fr) ; demandé dans le formulaire, « À compléter » au registre s'il manque.
   // v0.298 : la durée hebdomadaire vient du contrat lui-même (contrats, DPAE, planning) ; seuls l'extra, le stage et le dirigeant s'en passent.
   if (!c.weeklyHours && !["extra", "stage", "dirigeant"].includes(c.kind)) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "Durée hebdomadaire du contrat obligatoire (ex. 35, 39 ou 42 h)" });
   if (c.weeklyHours && Number(c.weeklyHours) > 48) ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "48 h par semaine au maximum" });

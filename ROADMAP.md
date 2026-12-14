@@ -1,7 +1,12 @@
 # Feuille de route
 
-**13/12/2026 (v0.420)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
+**14/12/2026 (v0.427)** : Achats, importer une mercuriale directement depuis Mercuriales (fournisseur reconnu tout seul).
 
+**13/12/2026 (v0.425)** : Achats, références fournisseurs en lot (cocher puis masquer, ranger, changer de type, supprimer).
+**13/12/2026 (v0.420)** : Achats, prix du colis repris pour les anciennes saisies ; recherche Commander par début de mot.
+**13/12/2026 (v0.419)** : Achats, bouton « Catégories » toujours visible dans Mercuriales ; catégories proposées Vins et champagne et Consommables.
+
+**13/12/2026 (v0.417)** : Achats, conditionnement saisi sur l'offre (prix à l'unité ou au colis) : le panier, le bon et le franco prennent le prix du colis.
 **13/12/2026 (v0.415)** : hébergement plus fiable, tests de bout en bout bloquants, surveillance extérieure gratuite prête, alerte de taille de la base, tâches des modules masqués suspendues.
 **13/12/2026 (v0.413)** : corrections de l'audit 360° pour Achats (démarrage guidé, mercuriale en photo, téléphone 320 px, test colis → kilo) et Affichage (une famille de modèles à la fois sur téléphone).
 **13/12/2026 (v0.412)** : audit 360°, points critiques : photo de pointage au choix (CNIL), mentions légales et textes juridiques finaux, mots de passe trop faciles refusés.
@@ -10,6 +15,8 @@
 
 **13/12/2026 (v0.407)** : Achats, tableau de bord des dépenses (semaine, mois, N-1, fournisseurs, familles, top 10 produits, 12 mois) d'après les réceptions.
 **13/12/2026 (v0.405)** : Ma charte (logo, couleurs prises du logo, polices) appliquée aux affiches, aux formats réseaux et Google, à Ma carte ; un visuel en 7 formats ; retouche photo naturelle automatique.
+
+**13/12/2026 (v0.424)** : Fiches société et établissement, adresse proposée pendant la saisie (code postal et ville remplis seuls), comme pour les salariés et les fournisseurs.
 
 **13/12/2026 (v0.404)** : Ma carte, cartes de l'année (dates, carte du jour toute seule, un QR des tables pour toute l'année), menu envoyé sur la fiche Google, prix par rubrique et historique des prix.
 
@@ -199,8 +206,19 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Objectifs du planning depuis le CA visé (v0.408)
 - ✓ RH › Objectifs : CA HT visé semaine et mois + masse salariale max en % remplissent coût max, heures max et productivité ; le CA visé sert de ventes budgétées du planning à défaut. Reste possible : tenir compte des majorations moyennes des semaines passées (K-451).
 
+## Valider un shift en un clic (v0.422)
+- ✓ Bouton « Valider le shift » dans la petite fenêtre de la grille (shift validé tel que prévu). Les heures réelles différentes restent dans « Plus d'options ».
+
+## Corrections RH de l'audit 360° (v0.418)
+- ✓ Alertes légales du planning, planning sur téléphone, fin de mois comptable, stagiaires au registre, contrats (temps partiel, retraite CDD, caméras), affichage A4. Rédaction conforme au droit français (HCR) appliquée aussi aux trames de l'avocat, sans relecture (choix de Jonas) : `docs/rh-conformite-contrats.md`.
+
+## Autonomie des restaurants (audit 360° du 13/12, v0.416)
+- ✓ Export complet du compte (ZIP), fermeture du compte seul (30 jours annulables), archive obligatoire avant toute suppression. Suite : UX-001 (notifications en une ligne), UX-002 (transférer la direction), AUTONOMIE-005 (bulles « ? » d'une phrase).
 ## Applications des stores, audit APP-001 à APP-004 (v0.414)
 - Fait : applications sur altair.paris (klencio permis), notifications natives Android (Firebase) et iPhone (APNs) prêtes à activer, CI qui compile les deux variantes, grille de test sur vrais appareils.
 - À faire avec Jonas : créer le projet Firebase et la clé APNs (gratuits), les mettre dans les secrets GitHub, lancer « apple-notifications », publier la nouvelle version (accord), remplir la grille.
 ## Audit 360° v0.410, points HACCP (v0.411)
 - ✓ HACCP-001 à 004 : accueil téléphone minimal, « Pour démarrer » sur compte neuf, boutons de 44 px en traçabilité, « Obligation remplie » (une personne formée suffit). Reste : essai sur un vrai téléphone (K-453).
+
+## Simplicité (audit 360° du 13/12, v0.417)
+- ✓ UX-001 notifications en une ligne, UX-002 transférer la direction, AUTONOMIE-005 bulles « ? » d'une phrase avec source.

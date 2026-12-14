@@ -21,6 +21,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
+import { assertRecentExport } from "./export-archive-gate";
 import { assertCanDeleteStructure, fullScope } from "./structure-deletion-rights";
 
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -46,6 +47,12 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
   { key: "tasks", label: "Tâches, service et maintenance", tables: { task_definitions: "tâches", task_completions: "tâches faites", maintenance_issues: "pannes signalées", maintenance_interventions: "interventions", maintenance_quotes: "devis de réparation", maintenance_invoices: "factures de réparation et d'entretien", cash_counts: "comptages de caisse", cash_withdrawals: "sorties d'espèces", logbook_entries: "messages du cahier de liaison", incidents: "incidents" } },
 ];
 const TABLE_GROUP = new Map(GROUPS.flatMap((g) => Object.entries(g.tables).map(([t, label]) => [t, { group: g.key, label }] as const)));
+const GROUP_LABEL = new Map(GROUPS.map((g) => [g.key, g.label]));
+/** Libellé lisible d'une table et de son thème (export complet, AUTONOMIE-001) ; null si la table n'est pas décrite ici. */
+export function tableLabel(table: string): { group: string; label: string } | null {
+  const m = TABLE_GROUP.get(table);
+  return m ? { group: GROUP_LABEL.get(m.group)!, label: m.label } : null;
+}
 /** Hors résumé : la fiche de l'établissement (évidente) et les accès des membres (comptés à part). */
 export const INTERNAL = new Set(["establishments", "membership_establishments"]);
 
@@ -182,6 +189,7 @@ export async function deleteEstablishment(ctx: AccessContext, input: { establish
   return dbx.transaction(async (tx) => {
     const { e } = await guard(ctx, input.establishmentId, tx);
     if (input.confirmName.trim() !== e.name.trim()) throw new EstablishmentDeletionError(`Pour confirmer, retapez exactement le nom de l'établissement : « ${e.name} ».`);
+    await assertRecentExport(ctx.organizationId, tx as unknown as DB); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
     await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
     const { counts, blockers } = await purgeScope(tx, { table: "establishments", id: e.id, organizationId: ctx.organizationId }, [e.id]);

@@ -189,6 +189,10 @@ export const rectifySchema = z.object({
   timeMeasure: z.enum(["heures", "jours"]),
   cddReason: z.string().optional().nullable().transform((v) => v || null).refine((v) => v === null || CDD_REASONS.some((m) => m.code === v), "Motif de CDD invalide"),
   replacedPerson: z.string().trim().max(120).optional().nullable().transform((v) => v || null),
+  // RH-003 / RH-004 : non transmis = inchangé ; chaîne vide = effacé.
+  partTimeSchedule: z.string().trim().max(300).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  internTutor: z.string().trim().max(120).optional().transform((v) => (v === undefined ? undefined : v || null)),
+  internPlace: z.string().trim().max(200).optional().transform((v) => (v === undefined ? undefined : v || null)),
   reason: z.string().trim().min(5, "Indiquez le motif de la rectification").max(500),
 }).transform((c) => {
   // v0.264 : un poste de la liste impose sa classification HCR.

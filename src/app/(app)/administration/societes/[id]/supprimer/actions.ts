@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { ArchiveRequiredError } from "@/lib/services/export-archive-gate";
 import { CompanyDeletionError, deleteCompany } from "@/lib/services/company-deletion";
 import { EstablishmentDeletionError } from "@/lib/services/establishment-deletion";
 
@@ -15,6 +16,7 @@ export async function deleteCompanyAction(_p: DeleteCompanyState, f: FormData): 
     await deleteCompany(s.ctx, { companyId: String(f.get("companyId") ?? ""), confirmName: String(f.get("confirmName") ?? "") });
   } catch (e) {
     if (e instanceof CompanyDeletionError || e instanceof EstablishmentDeletionError) return { status: "error", message: e.message };
+    if (e instanceof ArchiveRequiredError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError) return { status: "error", message: DELETE_RIGHT_MESSAGE };
     console.error("[société] suppression", e);
     return { status: "error", message: "Erreur technique : rien n'a été effacé." };

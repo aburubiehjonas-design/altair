@@ -24,7 +24,7 @@ export function PositionSelect({ id, name, value, onChange, invalid }: { id: str
   );
 }
 
-export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "mealBenefit" | "hireTime", string | null>>;
+export type ContractValues = Partial<Record<"kind" | "startDate" | "endDate" | "trialEndDate" | "position" | "level" | "step" | "category" | "weeklyHours" | "hourlyRateGross" | "monthlyGross" | "cddReason" | "replacedPerson" | "partTimeSchedule" | "internTutor" | "internPlace" | "mealBenefit" | "hireTime", string | null>>;
 const dec = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
 
 /** Champs d'un contrat (ou d'un avenant). `prefix` distingue le contrat initial dans le formulaire de création. */
@@ -161,6 +161,13 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         </div>
       ) : null}
       {reason === "remplacement" && (kind === "cdd" || kind === "extra" || kind === "saisonnier") && f("replacedPerson", "Personne remplacée (nom, poste)", {}, true)}
+      {/* RH-003 : temps partiel, la répartition par jour est écrite dans le contrat (L3123-6). */}
+      {["cdi", "cdd", "saisonnier"].includes(kind) && Number(raw(pay.weeklyHours) || "35") < 35 && (
+        <div className="sm:col-span-2">{f("partTimeSchedule", "Répartition par jour (temps partiel)", { placeholder: "Ex. mardi au samedi, 4 h par jour, de 11 h à 15 h" }, true)}</div>
+      )}
+      {/* RH-004 : partie stagiaires du registre du personnel. */}
+      {kind === "stage" && f("internTutor", "Tuteur du stage (nom, prénom)", {}, true)}
+      {kind === "stage" && f("internPlace", "Lieu de présence", { placeholder: "Vide = cet établissement" })}
     </div>
   );
 }

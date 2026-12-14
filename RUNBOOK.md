@@ -118,6 +118,12 @@ Les lignes de ventes sont immuables (pas de modification). Depuis v0.51.0, un im
      `altair-site` 10 min, grâce 1 h (les tâches planifiées de GitHub ont parfois du retard) ; `altair-restauration` 7 jours, grâce 1 jour ;
      `altair-sauvegarde` 1 jour, grâce 2 h (défaut presque bon).
   Le site qui répond mal envoie `/fail` : alerte immédiate. Plus aucun signal : alerte à la fin du délai de grâce.
+- Relance automatique (ADR-283) : `deploy/watchdog.sh`, chaque minute (crontab altair, posée par `deploy.sh`). 3 échecs de
+  `/api/health` en local → redémarrage du conteneur application ; encore en échec dans les 15 min → base + application ;
+  au plus 3 relances par heure. Journal : `/opt/altair/backups/watchdog.log`. Couper : retirer sa ligne de la crontab altair.
+- Site bloqué et serveur injoignable en SSH (panne du 13/12/2026, K-482) : redémarrer le VPS depuis le manager OVH
+  (Bare Metal Cloud › Serveurs privés virtuels › le VPS › « Redémarrer », jamais « mode rescue »). ALTAIR repart seul
+  (linger + `restart: unless-stopped`), Postgres rejoue son journal. Diagnostic en lecture seule : workflow `server-stats`.
 - Console : ligne « Taille de la base » (alerte au-delà de 20 Go, `DB_SIZE_ALERT_GB`) : sortir alors les photos et documents de la
   base vers un stockage objet (TECH-004, ADR-282).
 - Modules masqués (TECH-006) : leurs étapes du planificateur sont suspendues (réservations, challenges, boîtes mail, réseaux sociaux,
