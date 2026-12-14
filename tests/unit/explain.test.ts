@@ -17,9 +17,9 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
     expect(e[0]!.text).toContain("1 530,00 €");
     expect(e[0]!.text).toContain("15,3 %");
     expect(e[1]).toMatchObject({ tone: "bad" });
-    expect(e[1]!.text).toMatch(/en baisse de 1 200,00 € : surtout parce que le chiffre d'affaires a baissé \(−1 000,00 €\) et les achats de marchandises ont augmenté \(\+200,00 €\)/);
-    expect(e.find((x) => x.text.includes("marchandises coûtent"))).toMatchObject({ tone: "warning" });
-    expect(e.find((x) => x.text.includes("masse salariale représente"))).toMatchObject({ tone: "good" });
+    expect(e[1]!.text).toMatch(/Avant impôt : −1 200,00 € vs la même période l'an dernier \(CA −1 000,00 €, marchandises \+200,00 €\)/);
+    expect(e.find((x) => x.text.startsWith("Marchandises :"))).toMatchObject({ tone: "warning" });
+    expect(e.find((x) => x.text.startsWith("Salaires :"))).toMatchObject({ tone: "good" });
   });
 
   it("sans vente : une seule phrase, aucun chiffre inventé", () => {
@@ -36,7 +36,7 @@ describe("explications en langage simple (FIN-EXPLAIN-001)", () => {
         { key: "b", label: "Salade", group: "Entrées", quantity: "5", revenueHt: "50", materialCost: "40", margin: "10", overhead: "20", profitBeforeTax: "-10", tax: "0", profitAfterTax: "-10", unitPrice: "10", unitProfitBeforeTax: "-2", unitProfitAfterTax: "-2.00" },
       ], overheadRatePct: "40", taxRatePct: "15", totals: { revenueHt: "300", materialCost: "120", margin: "180", profitBeforeTax: "60", profitAfterTax: "50" }, materialGap: { theoretical: "120", actual: "150", diff: "30" }, revenueCoveragePct: "30" },
     }).map((x) => norm(x.text));
-    expect(e[0]).toMatch(/perd 100,00 €/);
+    expect(e[0]).toMatch(/Perte : 100,00 €/);
     expect(e.some((x) => /Entrecôte, 60,00 € après impôt \(6,00 € par assiette\)/.test(x))).toBe(true);
     expect(e.some((x) => /Salade fait perdre de l'argent : 2,00 € par assiette/.test(x))).toBe(true);
     expect(e.some((x) => /30,00 € de marchandises de plus/.test(x))).toBe(true);

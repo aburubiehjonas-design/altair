@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Planning : météo de chaque jour (observée / prévue) à l'adresse de l'établissement (v0.446 provisoire). Reste : vérifier le journal « météo du planning » après mise en ligne (K-502).
+- [x] Planning : météo de chaque jour (observée / prévue) à l'adresse de l'établissement (v0.446 provisoire). Reste : vérifier le journal « météo du planning » après mise en ligne (K-503).
+- [x] Finance lot 0 : module Finance à cocher, menu de 5 entrées, vérification complète de Pennylane (v0.445 provisoire). Suivent les lots 1 (factures reliées aux commandes), 2 (à payer), 3 (mon argent), 4 (vrais chiffres, SIG), 5 (HACCP et Marketing en euros), 6 (écrire dans Pennylane).
 - [x] Site public : icône de chaque application devant son nom dans l'encart « applications » ; slogan en haut du panneau d'inscription/connexion (v0.443).
 - [x] Photothèque produits : cocher et déplacer ou supprimer, catégories créées/renommées/supprimées, ajout d'un produit, autres noms, liste des produits sans photo (v0.440).
 - [x] Site public : applications sur Google Play (lien par appli) et « Bientôt sur l'App Store » (accroche, section Applications, pied de page, FAQ), réglage unique `src/lib/site/stores.ts` (v0.439).

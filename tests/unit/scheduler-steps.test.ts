@@ -32,8 +32,8 @@ describe("planificateur : modules masqués", () => {
     const { schedulerSteps, activeSchedulerSteps } = await import("@/lib/scheduler");
     const { run, paused } = activeSchedulerSteps(schedulerSteps(new Date()));
     const names = run.map((s) => s.name);
-    expect(paused).toEqual(expect.arrayContaining(["réservations des plateformes", "rappels de réservation", "challenges", "boîtes mail", "réseaux sociaux", "rapports programmés", "données publiques"]));
-    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "calendrier marketing", "actualités Google", "commandes du jour", "automatisations"]));
+    expect(paused).toEqual(expect.arrayContaining(["réservations des plateformes", "rappels de réservation", "challenges", "boîtes mail", "réseaux sociaux", "rapports programmés"]));
+    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "calendrier marketing", "actualités Google", "commandes du jour", "automatisations", "données publiques"]));
     expect(names.some((n) => paused.includes(n))).toBe(false);
   });
 
