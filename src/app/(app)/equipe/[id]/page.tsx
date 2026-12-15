@@ -104,7 +104,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {role ? <Badge tone={LEAD_ROLES.includes(role) ? "accent" : "neutral"} className="px-3 py-1 text-[13px] font-medium">{ROLE_LABEL[role]}</Badge> : <Badge className="px-3 py-1 text-[13px] font-medium">Sans accès</Badge>}
+            {role ? <Badge tone={LEAD_ROLES.includes(role) ? "accent" : "neutral"} className="px-3 py-1 text-meta font-medium">{ROLE_LABEL[role]}</Badge> : <Badge className="px-3 py-1 text-meta font-medium">Sans accès</Badge>}
             {canPrivacyExport && (
               <details className="text-sm" data-privacy-export>
                 <summary className="cursor-pointer font-medium text-accent hover:underline">Export RGPD (ZIP)</summary>
@@ -200,7 +200,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="BIC">{e.bic}</Row>
               <Row label="Titulaire du compte">{e.accountHolder}</Row>
             </dl>
-            {sp.voir === "1" && data.canSeeSensitive && <p className="mt-2 text-[11px] text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>}
+            {sp.voir === "1" && data.canSeeSensitive && <p className="mt-2 text-xs text-muted">Cette consultation est inscrite au journal d&apos;audit.</p>}
           </Card>
           <Card>
             <CardTitle>Santé et urgence</CardTitle>

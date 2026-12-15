@@ -38,13 +38,13 @@ export default async function CorrectivePage({ searchParams }: { searchParams: P
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-fg">{a.title}</p>
-                    <p className="text-[11px] text-muted">{correctiveSourceLabel(a.source)} · détecté le {fmtDateTime(new Date(a.detectedAt))}{createdByName ? ` par ${createdByName}` : " automatiquement"}</p>
+                    <p className="text-xs text-muted">{correctiveSourceLabel(a.source)} · détecté le {fmtDateTime(new Date(a.detectedAt))}{createdByName ? ` par ${createdByName}` : " automatiquement"}</p>
                   </div>
                   {a.closedAt ? <Badge tone="success">close</Badge> : <Badge tone="danger">à traiter</Badge>}
                 </div>
                 {a.detail && <p className="mt-2 text-sm text-muted">{a.detail}</p>}
                 {a.closedAt ? (
-                  <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm"><span className="font-medium">Action menée :</span> {a.actionTaken}<span className="block text-[11px] text-muted">{closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}</span></p>
+                  <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm"><span className="font-medium">Action menée :</span> {a.actionTaken}<span className="block text-xs text-muted">{closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}</span></p>
                 ) : canRecord && (
                   <ActionForm action={closeCorrectiveActionAction} hidden={{ id: a.id }} submit="Clore avec cette action" className="mt-3">
                     <Label htmlFor={`ca-${a.id}`} required>Action menée</Label>
@@ -61,7 +61,7 @@ export default async function CorrectivePage({ searchParams }: { searchParams: P
                 <div><Label htmlFor="ca-title" required>Écart constaté</Label><Input id="ca-title" name="title" required maxLength={200} placeholder="Ex. colis de viande ouvert à la réception" /></div>
                 <div><Label htmlFor="ca-detail">Précisions</Label><Input id="ca-detail" name="detail" maxLength={1000} /></div>
               </ActionForm>
-              <p className="mt-3 text-[11px] text-muted">Les mesures à prendre et les délais restent à définir dans votre plan de maîtrise sanitaire, à valider par un professionnel.</p>
+              <p className="mt-3 text-xs text-muted">Les mesures à prendre et les délais restent à définir dans votre plan de maîtrise sanitaire, à valider par un professionnel.</p>
             </Card>
           )}
         </div>

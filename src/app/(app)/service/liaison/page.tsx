@@ -43,7 +43,7 @@ export default async function LogbookPage({ searchParams }: { searchParams: Prom
       )}
       {e.doneAt && <p className="mt-1 text-xs text-success">Traité par {e.doneBy} le {fmtDateTime(e.doneAt)} : {e.doneNote}</p>}
       {e.category === "a_traiter" && !e.doneAt && <LogbookDoneForm id={e.id} />}
-      {e.readBy.length > 0 && <p className="mt-1 text-[11px] text-muted">Lu par {e.readBy.join(", ")}</p>}
+      {e.readBy.length > 0 && <p className="mt-1 text-xs text-muted">Lu par {e.readBy.join(", ")}</p>}
     </li>
   );
   return (

@@ -102,7 +102,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
               <div><Label htmlFor="pr-chan" required>Reçue par</Label><Select id="pr-chan" name="channel" required defaultValue="email">{REQUEST_CHANNELS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
               <div><Label htmlFor="pr-recv" required>Reçue le</Label><Input id="pr-recv" name="receivedOn" type="date" required defaultValue={today} max={today} /></div>
               <div><Label htmlFor="pr-target">Date visée (facultatif)</Label><Input id="pr-target" name="targetOn" type="date" />
-                <p className="mt-1 text-[11px] text-muted">Date que vous vous fixez. Le délai de réponse applicable est à confirmer avec un professionnel.</p></div>
+                <p className="mt-1 text-xs text-muted">Date que vous vous fixez. Le délai de réponse applicable est à confirmer avec un professionnel.</p></div>
             </div>
           </ActionForm>
         </Card>
@@ -117,7 +117,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
               <summary className="cursor-pointer text-sm font-medium text-fg">{t.label} <Badge tone="warning">Modèle à valider</Badge></summary>
               <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-surface-2/60 p-4 text-xs">{t.text}</pre>
             </details>
-            <a href={`/conformite/rgpd/modeles/${t.slug}`} className="mt-2 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger (.txt)</a>
+            <a href={`/conformite/rgpd/modeles/${t.slug}`} className="mt-2 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Télécharger (.txt)</a>
           </li>
         ))}</ul>
       </Card>

@@ -50,13 +50,13 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
         description="Le compte de résultat de l'année, calculé tout seul à partir des ventes, des achats, des factures Pennylane, du planning et des charges, présenté comme chez l'expert-comptable, avec l'année précédente. Pour préparer la clôture sans chercher de factures. Ce n'est ni le bilan officiel ni la liasse fiscale."
         actions={
           <form method="get" action="/finance/pre-bilan" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'année et l'établissement">
-            <div><label htmlFor="pb-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="pb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
+            <div><label htmlFor="pb-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="pb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
                 {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
-            <div><label htmlFor="pb-y" className="mb-1 block text-[11px] text-muted">Exercice</label>
-              <Select id="pb-y" name="annee" defaultValue={String(year)} className="h-9 text-[13px]">
+            <div><label htmlFor="pb-y" className="mb-1 block text-xs text-muted">Exercice</label>
+              <Select id="pb-y" name="annee" defaultValue={String(year)} className="h-9 text-meta">
                 {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
               </Select></div>
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>

@@ -29,11 +29,11 @@ export function TransferForm({ establishments, items, today }: { establishments:
               </Select>
               <Input aria-label={`Quantité ${i + 1}`} name="quantity" inputMode="decimal" placeholder="Quantité" />
               <Select aria-label={`Unité ${i + 1}`} name="unit" key={r.itemId} defaultValue={it?.unit}>{(it?.units ?? [""]).map((u) => <option key={u} value={u}>{u || "—"}</option>)}</Select>
-              <button type="button" className="inline-flex h-10 items-center justify-center justify-self-start rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg" onClick={() => setRows((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== r.key) : xs))}>Retirer</button>
+              <button type="button" className="inline-flex h-10 items-center justify-center justify-self-start rounded-[10px] px-3 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg" onClick={() => setRows((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== r.key) : xs))}>Retirer</button>
             </div>
           );
         })}
-        <button type="button" className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-accent hover:bg-accent-soft" onClick={() => setRows((xs) => [...xs, { key: Math.max(...xs.map((x) => x.key)) + 1, itemId: "" }])}>Ajouter un produit</button>
+        <button type="button" className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-meta font-semibold text-accent hover:bg-accent-soft" onClick={() => setRows((xs) => [...xs, { key: Math.max(...xs.map((x) => x.key)) + 1, itemId: "" }])}>Ajouter un produit</button>
       </div>
       <div><Label htmlFor="tr-comment">Commentaire</Label><Input id="tr-comment" name="comment" maxLength={500} /></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allowBeyondStock" className="h-4 w-4 accent-[var(--accent)]" /> Dépasser le stock connu (stock inconnu ou insuffisant dans l&apos;établissement de départ)</label>

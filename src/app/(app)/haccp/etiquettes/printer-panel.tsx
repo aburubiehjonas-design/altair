@@ -14,7 +14,7 @@ export function PrinterPanel({ printer, onChange }: { printer: PrinterSettings; 
   const opt = (on: boolean) => cn("w-full rounded-xl border p-3 text-left text-sm touch-manipulation", on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:bg-surface-2");
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} data-printer-settings
+      <button type="button" onClick={() => ref.current?.showModal()} data-printer-settings aria-label="Imprimante de cet appareil"
         className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">
         <Printer className="h-5 w-5" aria-hidden /><span className="hidden sm:inline">{printer.mode === "brother" ? "Brother directe" : "Imprimante"}</span>
       </button>
@@ -37,14 +37,14 @@ export function PrinterPanel({ printer, onChange }: { printer: PrinterSettings; 
           </div>
 
           <div>
-            <p className="mb-1.5 text-[13px] font-medium">Rouleau dans l&apos;imprimante</p>
+            <p className="mb-1.5 text-meta font-medium">Rouleau dans l&apos;imprimante</p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" aria-pressed={printer.roll === "prdecoupe"} onClick={() => onChange({ roll: "prdecoupe" })} className={opt(printer.roll === "prdecoupe")}>Étiquettes prédécoupées</button>
               <button type="button" aria-pressed={printer.roll === "continu"} onClick={() => onChange({ roll: "continu" })} className={opt(printer.roll === "continu")}>Rouleau continu</button>
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[13px] font-medium">Format par défaut</p>
+            <p className="mb-1.5 text-meta font-medium">Format par défaut</p>
             <div className="grid gap-2">
               {LABEL_FORMATS.map((f) => (
                 <button key={f.code} type="button" aria-pressed={printer.format === f.code} onClick={() => onChange({ format: f.code as LabelFormat })} className={opt(printer.format === f.code)}>

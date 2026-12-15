@@ -22,7 +22,7 @@ function isActive(path: string, t: (typeof TABS)[number]) {
 export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "rail"; toSign: number; otherTools: string | null }) {
   const path = usePathname();
   const badge = (t: (typeof TABS)[number], cls: string) => t.href === "/mon-planning/documents" && toSign > 0
-    ? <span className={cn("rounded-full bg-[#de3a3a] px-1.5 text-[10px] font-bold leading-4 text-white", cls)} aria-label={`${toSign} à signer`}>{toSign}</span> : null;
+    ? <span className={cn("rounded-full bg-[#de3a3a] px-1.5 text-xs font-bold leading-4 text-white", cls)} aria-label={`${toSign} à signer`}>{toSign}</span> : null;
   if (variant === "bar") return (
       <nav aria-label="Application salarié" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <ul className="mx-auto flex max-w-xl">
@@ -32,7 +32,7 @@ export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "r
             return (
               <li key={t.href} className="flex-1">
                 <Link href={t.href} aria-current={active ? "page" : undefined}
-                  className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent" : "text-muted hover:text-fg")}>
+                  className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold", active ? "text-accent" : "text-muted hover:text-fg")}>
                   <I className="h-5 w-5" aria-hidden />{t.label}{badge(t, "absolute right-[calc(50%-1.4rem)] top-1.5")}
                 </Link>
               </li>

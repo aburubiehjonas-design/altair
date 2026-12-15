@@ -174,9 +174,9 @@ function PunchTime({ p }: { p: EmargementPunch }) {
 
 function Thumb({ p, label }: { p: EmargementPunch | null; label: string }) {
   // Audit RH R-12 : une vignette parlante (photo, sinon signature, sinon un mot), plus de sablier.
-  if (!p) return <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-center text-[10px] leading-tight text-muted" title={`Pas de pointage de ${label}`}>{label === "départ" ? "Pas de départ" : "Pas d'arrivée"}</span>;
+  if (!p) return <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-center text-xs leading-tight text-muted" title={`Pas de pointage de ${label}`}>{label === "départ" ? "Pas de départ" : "Pas d'arrivée"}</span>;
   if (!p.photo) return p.signature
     ? <img src={`/pointeuse/signature/${p.id}`} alt={`Signature de l'${label} à ${p.time}`} loading="lazy" className="h-11 w-11 rounded-lg border border-border bg-white object-contain p-0.5" />
-    : <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-[10px] text-muted" title={`Pas de photo à l'${label}`}>Sans photo</span>;
+    : <span className="grid h-11 w-11 place-items-center rounded-lg border border-dashed border-border text-xs text-muted" title={`Pas de photo à l'${label}`}>Sans photo</span>;
   return <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/photo/${p.id}`} alt={`Photo de l'${label} à ${p.time}`} loading="lazy" className="h-11 w-11 rounded-lg object-cover" /></a>;
 }

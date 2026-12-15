@@ -33,7 +33,7 @@ export default async function ChecklistResultPage({ params, searchParams }: { pa
         <ol className="divide-y divide-border/60">
           {r.answers.map((a, i) => (
             <li key={i} className="flex items-start justify-between gap-3 py-2.5">
-              <div><p className="text-sm">{i + 1}. {a.label}</p>{a.comment && <p className="text-[11px] text-muted">{a.comment}</p>}
+              <div><p className="text-sm">{i + 1}. {a.label}</p>{a.comment && <p className="text-xs text-muted">{a.comment}</p>}
                 {photos.includes(i) && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <a href={`/haccp/checklists/resultats/${r.id}/photo/${i}`} target="_blank" rel="noreferrer"><img src={`/haccp/checklists/resultats/${r.id}/photo/${i}`} alt={`Photo de preuve : ${a.label}`} className="mt-2 h-24 w-32 rounded-xl border border-border object-cover" /></a>

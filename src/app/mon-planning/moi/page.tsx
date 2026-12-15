@@ -71,7 +71,7 @@ export default async function MyProfilePage() {
             <Row label="IBAN">{p.iban}</Row>
             <Row label="Matricule">{String(e.registryNumber)}</Row>
           </dl>
-          <p className="mt-2 text-[11px] text-muted">Une erreur ? Signalez-la à votre responsable, qui corrige votre fiche.</p>
+          <p className="mt-2 text-xs text-muted">Une erreur ? Signalez-la à votre responsable, qui corrige votre fiche.</p>
         </section>
 
         <section className={card}>

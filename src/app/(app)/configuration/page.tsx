@@ -25,16 +25,16 @@ function StepRow({ step, next }: { step: GuideStep; next: boolean }) {
   const finished = step.status === "done" || step.status === "skipped";
   return (
     <li data-step={step.key} data-status={step.status} className={`flex flex-wrap items-start gap-x-3 gap-y-2.5 rounded-xl border px-4 py-3 ${next ? "border-accent bg-accent-soft/40" : "border-border"}`}>
-      <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${step.status === "done" ? "border-success bg-success/12 text-success" : "border-border text-muted"}`}>{st.mark}</span>
+      <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-xs ${step.status === "done" ? "border-success bg-success/12 text-success" : "border-border text-muted"}`}>{st.mark}</span>
       <div className="min-w-0 grow basis-[calc(100%-2.25rem)] sm:basis-0">
         <p className={`text-sm ${finished ? "text-muted" : "text-fg"}`}>
-          {step.spec !== null && <span className="mr-1 text-[11px] text-muted">{step.spec}.</span>}
+          {step.spec !== null && <span className="mr-1 text-xs text-muted">{step.spec}.</span>}
           {step.label}
           {step.optional && step.status === "todo" && <Badge className="ml-2">facultatif</Badge>}
         </p>
         <p className="mt-0.5 text-xs leading-relaxed text-muted">{step.hint}</p>
         {step.missing.length > 0 && step.status === "todo" && (
-          <ul className="mt-1 list-disc pl-4 text-[11px] text-warning">{step.missing.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>
+          <ul className="mt-1 list-disc pl-4 text-xs text-warning">{step.missing.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:pl-8">
@@ -80,7 +80,7 @@ export default async function ConfigurationPage() {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft/40 p-4" data-next-step={g.next.key}>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">Prochaine étape</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Prochaine étape</p>
               <p className="text-[15px] font-semibold text-fg">{g.next.label}</p>
               {g.next.missing.length > 0 && <p className="text-xs text-muted">{g.next.missing.slice(0, 3).join(" · ")}</p>}
             </div>
@@ -115,7 +115,7 @@ export default async function ConfigurationPage() {
                 </div>
                 {!e.hasHours && canHours && (
                   <fieldset className="min-w-0 space-y-3">
-                    <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Jours d&apos;ouverture</legend>
+                    <legend className="mb-1.5 text-meta font-medium text-fg/90">Jours d&apos;ouverture</legend>
                     <div className="flex flex-wrap gap-2">
                       {DAYS.map(([n, l]) => (
                         <label key={n} className="flex items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2.5 py-1.5 text-xs font-medium">
@@ -130,7 +130,7 @@ export default async function ConfigurationPage() {
                         <div><Label htmlFor={`${k}To-${e.id}`}>Dernière arrivée</Label><Input id={`${k}To-${e.id}`} name={`${k}To`} type="time" defaultValue={b} /></div>
                       </div>
                     ))}
-                    <p className="text-[11px] text-muted">Créneaux de 30 minutes, sans limite de couverts : à affiner ensuite dans <Link className="underline" href="/reservations/horaires">Horaires et capacité</Link>.</p>
+                    <p className="text-xs text-muted">Créneaux de 30 minutes, sans limite de couverts : à affiner ensuite dans <Link className="underline" href="/reservations/horaires">Horaires et capacité</Link>.</p>
                   </fieldset>
                 )}
               </ActionForm>

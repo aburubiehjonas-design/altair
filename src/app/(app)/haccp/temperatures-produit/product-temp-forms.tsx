@@ -31,10 +31,10 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Contrôle</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
         <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-[13px] leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-[11px] leading-snug text-muted">{k.rule}</span>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
           </button>
         ))}</div>
       </fieldset>

@@ -2,8 +2,8 @@
 import { useEffect } from "react";
 
 /**
- * Zoom impossible sur téléphone et tablette (v0.258, demande de Jonas du 07/12/2026), comme une application.
- * La fenêtre est déjà bloquée à l'échelle 1 (viewport de src/app/layout.tsx) et le double-tap désactivé en CSS
+ * Zoom impossible sur les tablettes appairées et dans les applications des stores, comme une application (v0.258 ;
+ * depuis UX-14, le site et le navigateur gardent le pincement). La fenêtre y est déjà bloquée à l'échelle 1 (viewport de src/app/layout.tsx) et le double-tap désactivé en CSS
  * (`touch-action`, globals.css) ; Safari sur iPhone et iPad ignore ces réglages pour le pincement : les gestes
  * à deux doigts sont donc annulés ici. Un seul doigt (défilement, signature, glisser-déposer) n'est jamais touché.
  */

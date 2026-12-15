@@ -68,7 +68,7 @@ function HaccpDemo() {
       <div className="lg:col-span-2 flex items-center gap-5 rounded-[22px] border border-border bg-surface p-5 shadow-xs">
         <Ring pct={pct} />
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">HACCP du jour · Brasserie Démo</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">HACCP du jour · Brasserie Démo</p>
           <p className="mt-1 font-display text-xl font-bold tracking-[-0.02em]">{done === total ? "Tout est fait pour aujourd'hui." : `Il reste ${total - done} tâche(s) à faire aujourd'hui.`}</p>
           <p className="text-sm text-muted">{done} faite(s) sur {total}</p>
         </div>
@@ -156,7 +156,7 @@ function PlanningDemo() {
                   <th scope="row" className="w-[190px] p-3 font-normal">
                     <p className="font-semibold text-accent">{s.name}</p>
                     <p className="num text-xs text-muted">{s.team} · {hm(worked)} / {s.contract}h</p>
-                    {diff !== 0 && <span className={`num mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${diff > 0 ? "bg-warning/12 text-warning" : "bg-danger/12 text-danger"}`}>{diff > 0 ? "+" : "−"}{hm(Math.abs(diff))}</span>}
+                    {diff !== 0 && <span className={`num mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${diff > 0 ? "bg-warning/12 text-warning" : "bg-danger/12 text-danger"}`}>{diff > 0 ? "+" : "−"}{hm(Math.abs(diff))}</span>}
                   </th>
                   {(grid[r] ?? []).map((v, d) => {
                     const sh = SHIFTS[v];
@@ -254,8 +254,8 @@ function ClockDemo() {
                 <div><p className="text-sm font-semibold">{c.name}</p><p className="num text-xs text-muted">{c.team} · prévu à {c.planned}</p></div>
               </div>
               <dl className="num mt-4 grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-xl bg-surface-2 p-2.5"><dt className="text-[11px] text-muted">Arrivée</dt><dd className="font-semibold">{st.in ?? "—"}</dd></div>
-                <div className="rounded-xl bg-surface-2 p-2.5"><dt className="text-[11px] text-muted">Départ</dt><dd className="font-semibold">{st.out ?? "—"}</dd></div>
+                <div className="rounded-xl bg-surface-2 p-2.5"><dt className="text-xs text-muted">Arrivée</dt><dd className="font-semibold">{st.in ?? "—"}</dd></div>
+                <div className="rounded-xl bg-surface-2 p-2.5"><dt className="text-xs text-muted">Départ</dt><dd className="font-semibold">{st.out ?? "—"}</dd></div>
               </dl>
               <button type="button" disabled={!!st.out} onClick={() => punch(c.name)} className={`mt-4 h-11 w-full rounded-full text-sm font-semibold text-white disabled:bg-surface-3 disabled:text-muted ${st.in ? "bg-[var(--mod-achats)]" : "bg-accent shadow-accent"}`}>{st.out ? "Journée terminée" : st.in ? "Pointer le départ" : "Pointer l'arrivée"}</button>
             </li>

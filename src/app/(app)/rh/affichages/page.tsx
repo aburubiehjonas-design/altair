@@ -82,7 +82,7 @@ export default async function RhAffichagesPage({ searchParams }: { searchParams:
             {g.rows.map((p) => {
               const legal = p.model.legal;
               return (
-                <li key={p.model.code} className={`py-3 text-sm ${p.applies ? "" : "opacity-60"}`} data-posting={p.model.code} data-state={p.state}>
+                <li key={p.model.code} className={`py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`} data-posting={p.model.code} data-state={p.state}>
                   <div className="flex flex-wrap items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{p.model.title}</p>
@@ -97,11 +97,11 @@ export default async function RhAffichagesPage({ searchParams }: { searchParams:
                       : <Badge tone="warning">À afficher</Badge>)}
                     {p.applies && <a href={pdf(`&code=${p.model.code}&format=A4`)} target="_blank" rel="noopener" className={small}>Imprimer</a>}
                   </div>
-                  {p.applies && legal?.check && <p className="mt-1 text-[11px] text-warning">{legal.check}</p>}
+                  {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
                   {p.applies && legal && (
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs font-semibold text-accent">{manage && p.model.fields.length ? "Sources et modifier" : "Sources"}</summary>
-                      <p className="mt-1 text-[11px] text-muted" data-sources>
+                      <p className="mt-1 text-xs text-muted" data-sources>
                         {LEGAL_LEVEL_LABEL[legal.level]} · {legal.refs.map((r, i) => <span key={r.url + i}>{i > 0 && " · "}<a href={r.url} target="_blank" rel="noopener" className="underline">{r.label}</a></span>)}
                       </p>
                       {manage && p.model.fields.length > 0 && (

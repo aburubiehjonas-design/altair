@@ -24,7 +24,7 @@ export function BulkAccessForm({ eligible }: { eligible: number }) {
             {s.rows.map((r, i) => (
               <li key={i} className={r.ok ? "" : "text-danger"}>
                 <span className="font-medium">{r.name}</span> : {r.note}
-                {r.link && <input readOnly value={r.link} aria-label={`Lien pour ${r.name}`} onFocus={(e) => e.currentTarget.select()} className="mt-1 block h-8 w-full rounded-[10px] border border-border px-2 font-mono text-[11px] text-fg" />}
+                {r.link && <input readOnly value={r.link} aria-label={`Lien pour ${r.name}`} onFocus={(e) => e.currentTarget.select()} className="mt-1 block h-8 w-full rounded-[10px] border border-border px-2 font-mono text-xs text-fg" />}
               </li>
             ))}
           </ul>

@@ -37,12 +37,12 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
       <form method="get" action="/haccp/temperatures" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={scope.selection} /><input type="hidden" name="from" value={scope.period.from} /><input type="hidden" name="to" value={scope.period.to} />
         <div>
-          <label htmlFor="t-eq" className="mb-1 block text-[11px] text-muted">Équipement</label>
-          <select id="t-eq" name="eq" defaultValue={equipmentId ?? ""} className="h-9 min-w-48 rounded-[10px] border border-border px-3 pr-8 text-[13px] text-fg shadow-xs">
+          <label htmlFor="t-eq" className="mb-1 block text-xs text-muted">Équipement</label>
+          <select id="t-eq" name="eq" defaultValue={equipmentId ?? ""} className="h-9 min-w-48 rounded-[10px] border border-border px-3 pr-8 text-meta text-fg shadow-xs">
             <option value="">Tous</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.name}{e.archivedAt ? " (archivé)" : ""}</option>)}
           </select>
         </div>
-        <label className="flex h-9 items-center gap-2 px-1 text-[13px] font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="nc" value="1" defaultChecked={nc} />Hors plage seulement</label>
+        <label className="flex h-9 items-center gap-2 px-1 text-meta font-medium text-fg"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" name="nc" value="1" defaultChecked={nc} />Hors plage seulement</label>
         <button type="submit" className="h-9 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Filtrer</button>
         <a href={`/haccp/temperatures/export?${qs}`} className="ml-auto inline-flex h-9 items-center gap-2 rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><Download className="h-4 w-4" aria-hidden />Export CSV</a>
       </form>
@@ -55,16 +55,16 @@ export default async function TemperaturesPage({ searchParams }: { searchParams:
               <tbody>
                 {rows.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
                   <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap">{fmtDateTime(r.readAt)}{scope.establishments.length > 1 && <p className="text-[11px] text-muted">{establishmentName}</p>}</td>
-                    <td>{equipmentName}<p className="text-[11px] text-muted">{equipmentKindLabel(equipmentKind)}</p></td>
+                    <td className="num whitespace-nowrap">{fmtDateTime(r.readAt)}{scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}</td>
+                    <td>{equipmentName}<p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p></td>
                     <td className={`num text-right font-medium ${r.conform ? "" : "text-danger"}`}>{formatTemperature(r.temperature)}</td>
                     <td className="text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
                     <td>
                       {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                      {r.correctiveAction && <p className="mt-1 max-w-64 text-[11px] text-muted">Action : {r.correctiveAction}</p>}
-                      {r.comment && <p className="mt-1 max-w-64 text-[11px] text-muted">{r.comment}</p>}
-                      {r.enteredOffline && <p className="mt-1 text-[11px] text-warning">Saisi hors ligne (heure de l&apos;appareil), reçu le {r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>}
-                      {r.cancelledAt && <p className="mt-1 text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}
+                      {r.correctiveAction && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>}
+                      {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                      {r.enteredOffline && <p className="mt-1 text-xs text-warning">Saisi hors ligne (heure de l&apos;appareil), reçu le {r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</p>}
+                      {r.cancelledAt && <p className="mt-1 text-xs"><Badge>annulé</Badge> {r.cancelReason}</p>}
                     </td>
                     <td className="text-xs">{by}</td>
                     <td className="text-right">{canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}</td>

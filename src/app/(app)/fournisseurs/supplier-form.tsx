@@ -47,7 +47,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         <div><Label htmlFor="s-ordernote">Cas particulier</Label><Input id="s-ordernote" name="orderNote" maxLength={300} defaultValue={supplier?.orderNote ?? ""} placeholder="Ex. commande le dimanche pour le lundi" /></div>
       </div>
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-fg/90">Jours de livraison</p>
+        <p className="mb-1.5 text-meta font-medium text-fg/90">Jours de livraison</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de livraison">{WEEKDAYS.map((d) => (
           <label key={d.n} className="flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 text-sm text-fg hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft lg:h-9">
             <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}

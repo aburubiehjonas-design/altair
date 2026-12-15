@@ -25,12 +25,12 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="equipmentId" value={fryer} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Friteuse</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Friteuse</legend>
         <div className="grid grid-cols-2 gap-2">{fryers.map((f) => (
           <button key={f.id} type="button" aria-pressed={fryer === f.id} onClick={() => setFryer(f.id)} className={`h-12 rounded-[10px] border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}>{f.name}</button>
         ))}</div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Type</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
         <div className="grid grid-cols-3 gap-2">{kinds.map((k) => (
           <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-12 rounded-[10px] border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>{k.label.split(" (")[0]}</button>
         ))}</div>

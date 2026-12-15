@@ -27,7 +27,7 @@ function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: stri
   return (
     <td className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
       {f.value === null ? <span className="text-xs text-muted">Donnée manquante</span> : <span className={tone}>{formatFigure(f)}</span>}
-      {sub && <p className="text-[11px] text-muted">{sub}</p>}
+      {sub && <p className="text-xs text-muted">{sub}</p>}
     </td>
   );
 }

@@ -57,7 +57,7 @@ export default async function MyDocuments() {
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const lastContract = profile?.contracts[0];
   const left = !profile?.current && !!lastContract?.endDate && lastContract.endDate <= todayParis();
-  const gen = "inline-flex h-9 shrink-0 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  const gen = "inline-flex h-9 shrink-0 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
   const contracts = files.filter((f) => f.category === "contrat");
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
@@ -72,7 +72,7 @@ export default async function MyDocuments() {
             {toSign.map((x) => (
               <li key={x.id} className="flex items-center gap-3 py-2.5">
                 <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold text-fg">{x.title}</span><span className="block text-xs text-muted">À signer avant le {day(x.expiresAt)}</span></span>
-                <Link href={`/mon-planning/documents/signer/${x.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white shadow-accent hover:bg-accent-strong"><PenLine className="h-4 w-4" aria-hidden />Lire et signer</Link>
+                <Link href={`/mon-planning/documents/signer/${x.id}`} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-meta font-semibold text-white shadow-accent hover:bg-accent-strong"><PenLine className="h-4 w-4" aria-hidden />Lire et signer</Link>
               </li>
             ))}
           </ul>

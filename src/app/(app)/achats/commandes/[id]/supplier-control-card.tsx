@@ -17,14 +17,14 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
         <tbody>
           {m.lines.map((l, i) => (
             <tr key={l.expected?.lineId ?? `x${i}`} data-gap={l.gaps.join(" ") || "ok"} className={l.gaps.some((g) => g !== "a_verifier") ? "bg-warning/8" : ""}>
-              <td>{l.expected?.name ?? <span className="italic">{l.doc?.label}</span>}{l.expected && l.doc && l.doc.label !== l.expected.name && <span className="block text-[11px] text-muted">lu : {l.doc.label}</span>}</td>
+              <td>{l.expected?.name ?? <span className="italic">{l.doc?.label}</span>}{l.expected && l.doc && l.doc.label !== l.expected.name && <span className="block text-xs text-muted">lu : {l.doc.label}</span>}</td>
               <td className="num text-right">{l.expected ? `${formatQuantity(l.expected.quantity)} ${l.expected.unit}` : "—"}</td>
               <td className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}>{!l.doc ? "absent" : l.docQuantity === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${formatQuantity(l.docQuantity)} ${l.expected?.unit ?? l.doc.unit ?? ""}`}</td>
               <td className="num text-right">{l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}</td>
               <td className={`num text-right ${l.gaps.includes("prix") ? "font-semibold text-warning" : ""}`}>{l.docUnitPrice === null ? (l.doc ? <span className="text-xs text-muted">Donnée manquante</span> : "—") : formatUnitPrice(l.docUnitPrice)}</td>
               <td className="num text-right">{l.impactHt === null ? "—" : signed(l.impactHt, formatEUR(l.impactHt))}</td>
               <td>{l.gaps.length ? <span className="flex flex-wrap gap-1">{l.gaps.map((g) => <Badge key={g} tone={g === "a_verifier" ? "neutral" : "warning"}>{GAP_LABELS[g]}</Badge>)}</span> : <Badge tone="success">OK</Badge>}
-                {l.note && <span className="block text-[11px] text-muted">{l.note}</span>}</td>
+                {l.note && <span className="block text-xs text-muted">{l.note}</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -68,7 +68,7 @@ export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt
           {ackAt ? <p className="text-xs text-muted">Écarts marqués traités le {ackAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.</p> : (
             <form action={acknowledgeSupplierGapsAction}><input type="hidden" name="id" value={orderId} /><Button type="submit" variant="secondary" size="sm">Écarts vus et traités</Button></form>
           )}
-          <p className="text-[11px] text-muted">Une demande d&apos;avoir reprend les manquants et les erreurs de quantité.</p>
+          <p className="text-xs text-muted">Une demande d&apos;avoir reprend les manquants et les erreurs de quantité.</p>
         </div>
       )}
     </section>

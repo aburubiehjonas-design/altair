@@ -40,7 +40,7 @@ export function QuoteClientView() {
   return (
     <div className="space-y-5">
       <header className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
         <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.title}</h1>
         <p className="mt-1 text-sm text-muted">Devis {info.number} pour {info.clientName} · valable jusqu&apos;au {day(info.validUntil)}</p>
         <p className="mt-1 text-sm">{eventKindLabel(info.eventKind)}{info.eventDate ? ` · ${day(info.eventDate)}` : ""}{info.eventTime ? ` à ${info.eventTime.replace(":", " h ")}` : ""}{info.guests ? ` · ${info.guests} personnes` : ""}</p>
@@ -101,7 +101,7 @@ export function QuoteClientView() {
             )}
           </section>
         )}
-      <p className="text-center text-[11px] text-muted">Votre réponse est horodatée et transmise au restaurant.</p>
+      <p className="text-center text-xs text-muted">Votre réponse est horodatée et transmise au restaurant.</p>
     </div>
   );
 }

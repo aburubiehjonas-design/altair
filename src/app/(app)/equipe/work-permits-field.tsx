@@ -75,7 +75,7 @@ function Row({ label, htmlFor, children, hint }: { label: string; htmlFor: strin
     <div className="grid gap-1.5 border-b border-border/70 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-4">
       <div>
         <Label htmlFor={htmlFor}>{label}</Label>
-        {hint && <p className="text-[11px] text-muted">{hint}</p>}
+        {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </div>

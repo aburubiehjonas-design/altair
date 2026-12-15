@@ -71,11 +71,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <div className="space-y-5">
               <p className="text-sm text-muted">Activée le {fmt(st.totpEnabledAt)}. Chaque connexion demande un code de votre application d&apos;authentification.</p>
               <div>
-                <p className="mb-2 text-[13px] font-medium text-fg">Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10</p>
+                <p className="mb-2 text-meta font-medium text-fg">Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10</p>
                 <RegenerateCodes />
               </div>
               <div className="border-t border-border pt-4">
-                <p className="mb-2 text-[13px] font-medium text-fg">{adminMfa ? "Changer de téléphone" : "Désactiver la double authentification"}</p>
+                <p className="mb-2 text-meta font-medium text-fg">{adminMfa ? "Changer de téléphone" : "Désactiver la double authentification"}</p>
                 {adminMfa && <p className="mb-2 text-xs text-muted">Le code reste obligatoire : après la désactivation, ALTAIR vous demande aussitôt de scanner un nouveau QR code avec le nouveau téléphone.</p>}
                 <DisableMfa />
               </div>

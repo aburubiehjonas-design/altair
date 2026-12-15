@@ -54,7 +54,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
           )}
           <Card className="min-w-0">
             <CardTitle hint={q ? "3 dernières années" : "30 derniers jours"}
-              action={todayIds.length > 1 ? <ReprintButton ids={todayIds} copies={null} format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)} label={`Réimprimer celles du jour (${todayIds.length})`} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline" /> : undefined}>
+              action={todayIds.length > 1 ? <ReprintButton ids={todayIds} copies={null} format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)} label={`Réimprimer celles du jour (${todayIds.length})`} className="inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline" /> : undefined}>
               {q ? `Recherche « ${q} »` : "Étiquettes imprimées"}
             </CardTitle>
             <form method="get" action="/haccp/etiquettes" className="mb-4 flex gap-2" role="search">
@@ -74,8 +74,8 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                         {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}{r.service && ` · ${r.service}`}{r.quantity && ` · ${r.quantity}`}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}{r.originalDlc && ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
                       </p>
                       {r.allergens.length > 0 && <p className="text-xs"><span className="text-muted">Allergènes </span><strong>{r.allergens.map(allergenLabel).join(", ")}</strong></p>}
-                      <p className="text-[11px] text-muted">{fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} × {r.copies}</p>
-                      {r.cancelledAt && <p className="text-[11px] text-danger">Annulée : {r.cancelReason}</p>}
+                      <p className="text-xs text-muted">{fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} × {r.copies}</p>
+                      {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
                     </div>
                     {!r.cancelledAt && (
                       <div className="flex shrink-0 flex-col items-end gap-1">

@@ -40,7 +40,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
     <form action={submit} onSubmit={keptSubmit} className="space-y-4">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">C&apos;est…</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">C&apos;est…</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{kinds.map((k) => (
           <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-xl border px-3 py-2 text-left ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
             <span className="block text-sm font-semibold text-fg">{k.label}</span><span className="block text-xs text-muted">{k.hint}</span>

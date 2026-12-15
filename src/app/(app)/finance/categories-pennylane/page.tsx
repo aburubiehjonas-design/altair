@@ -53,8 +53,8 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                     {o.rows.map((r) => (
                       <tr key={r.key} data-category={r.key}>
                         <td>{r.label}</td>
-                        <td className="num text-right">{r.invoices ? <>{formatEUR(Money.of(r.invoicesHt))}<span className="block text-[11px] text-muted">{r.invoices} facture(s)</span></> : "—"}</td>
-                        <td className="num text-right">{r.transactions ? <>{formatEUR(Money.of(r.transactionsAmount))}<span className="block text-[11px] text-muted">{r.transactions} opération(s)</span></> : "—"}</td>
+                        <td className="num text-right">{r.invoices ? <>{formatEUR(Money.of(r.invoicesHt))}<span className="block text-xs text-muted">{r.invoices} facture(s)</span></> : "—"}</td>
+                        <td className="num text-right">{r.transactions ? <>{formatEUR(Money.of(r.transactionsAmount))}<span className="block text-xs text-muted">{r.transactions} opération(s)</span></> : "—"}</td>
                         <td>
                           {r.uncategorized ? <Badge tone="warning">Non catégorisé : à catégoriser dans Pennylane</Badge>
                             : r.target === null ? <Badge tone="warning">À ranger</Badge>

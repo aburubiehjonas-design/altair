@@ -17,7 +17,7 @@ export function CategorySelect({ id, value, negative, locked }: { id: string; va
         <option value="">À classer</option>
         {options.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
       </select>
-      {msg && <span role="alert" className="text-[11px] text-danger">{msg}</span>}
+      {msg && <span role="alert" className="text-xs text-danger">{msg}</span>}
     </span>
   );
 }

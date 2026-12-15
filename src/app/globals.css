@@ -89,6 +89,13 @@
   color: var(--text);
 }
 
+/* Lisibilité (UX-11, audit UX v0.462) : trois tailles de petit texte seulement. Plus rien sous 12 px (text-xs) ;
+   text-meta (13 px) remplace les anciennes valeurs écrites en dur. Sur ordinateur, ces tailles sont compensées du zoom de densité (plus bas). */
+@theme {
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: calc(18 / 13);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-canvas: var(--canvas);
@@ -306,6 +313,15 @@ html { touch-action: manipulation; }
 }
 @media (min-width: 1440px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.875; } }
 @media (min-width: 1920px) and (hover: hover) and (pointer: fine) { :root:has(.app-grid) { --app-zoom: 0.9; } }
+/* Plancher de lecture (UX-11) : le zoom de densité réduit marges et icônes, pas les petits textes. Une légende s'affiche
+   toujours à 12 px réels au moins (12 / 12,5 / 13 px affichés pour text-xs / text-meta / text-sm), quel que soit le zoom. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :root:has(.app-grid) {
+    --text-xs: calc(12px / var(--app-zoom));
+    --text-meta: calc(12.5px / var(--app-zoom));
+    --text-sm: calc(13px / var(--app-zoom));
+  }
+}
 
 /* Applications des stores sur téléphone (v0.365) : le bouton « Restaurant » du bandeau choisit déjà l'établissement ; le
    sélecteur « Établissement + Afficher » répété en haut des pages disparaît pour aller droit au contenu. */
@@ -320,4 +336,18 @@ html { touch-action: manipulation; }
 @media (pointer: coarse) {
   [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
   [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
+}
+/* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
+   (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
+   agrandies. Souris inchangée. Une petite pastille garde sa taille et étend sa zone de toucher (data-touch-halo). Une grille volontairement dense s'exclut avec data-dense (ses cellules ouvrent un panneau). */
+@media (pointer: coarse) {
+  .app-grid :is(button, a.inline-flex, a.flex, [role=tab], summary, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range])):not([data-dense] *, [data-touch-halo]) { min-height: 44px; }
+  .app-grid :is(button, a.inline-flex, [role=tab]):not([data-dense] *, [data-touch-halo]) { min-width: 44px; }
+  .app-grid summary:not([data-dense] *) { display: flex; align-items: center; }
+  .app-grid :is(input[type=checkbox], input[type=radio]) { width: 24px; height: 24px; }
+}
+/* Lien texte isolé au doigt (« ← Retour », « Ouvrir le planning ») : zone de toucher de 44 px par un rembourrage vertical
+   qui ne change pas la mise en page (élément en ligne). Un lien dans une phrase (p, li, td, dd, label) n'est pas touché. */
+@media (pointer: coarse) {
+  .app-grid main a:not(:is(p, li, td, dd, label, h1, h2, h3) a):not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]) { padding-block: 12px; }
 }

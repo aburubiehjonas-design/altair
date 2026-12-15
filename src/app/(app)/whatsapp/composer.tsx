@@ -10,7 +10,7 @@ export function Composer({ initial, bookingUrl }: { initial: string; bookingUrl:
   const full = useMemo(() => announcement({ text, bookingUrl: link ? bookingUrl : null }), [text, link, bookingUrl]);
   return (
     <div className="space-y-3">
-      <label htmlFor="wa-text" className="block text-[13px] font-medium text-fg">Votre message</label>
+      <label htmlFor="wa-text" className="block text-meta font-medium text-fg">Votre message</label>
       <textarea id="wa-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={WA_TEXT_MAX} rows={6}
         placeholder="Ex. Vendredi soir, soirée jazz à partir de 20 h ! Menu spécial à 35 €." className="w-full rounded-[10px] border border-border bg-surface p-3 text-base text-fg lg:text-sm" />
       {bookingUrl && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} className="h-5 w-5" />Ajouter le lien pour réserver</label>}

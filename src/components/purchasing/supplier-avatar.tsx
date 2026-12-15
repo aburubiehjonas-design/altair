@@ -7,7 +7,7 @@ export const supplierInitials = (name: string) =>
 
 /** Logo du fournisseur (déposé par le restaurant), sinon ses initiales sur une pastille de couleur stable. */
 export function SupplierAvatar({ id, name, logo, size = "md", className }: { id: string; name: string; logo?: number | null; size?: "sm" | "md" | "lg"; className?: string }) {
-  const dim = size === "sm" ? "h-8 w-8 text-[11px]" : size === "lg" ? "h-14 w-14 text-base" : "h-10 w-10 text-xs";
+  const dim = size === "sm" ? "h-8 w-8 text-xs" : size === "lg" ? "h-14 w-14 text-base" : "h-10 w-10 text-xs";
   if (logo) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={`/fournisseurs/${id}/logo?v=${logo}`} alt="" className={cn(dim, "shrink-0 rounded-xl border border-border bg-white object-contain p-0.5", className)} data-supplier-logo />;

@@ -52,7 +52,7 @@ export default async function CalendrierPage() {
                           <p className="min-w-0"><span className="num mr-2 font-medium">{fr(d.date)}</span>{d.title}</p>
                           <span className="flex gap-1.5"><Badge tone={KIND_TONE[d.kind]}>{DEADLINE_KIND_LABEL[d.kind]}</Badge>{n <= 7 && <Badge tone="warning">{n === 0 ? "Aujourd'hui" : `Dans ${n} j`}</Badge>}</span>
                         </div>
-                        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{d.companyName}{d.establishmentName ? ` · ${d.establishmentName}` : ""} · {d.detail}</p>
+                        <p className="mt-1.5 text-meta leading-relaxed text-muted">{d.companyName}{d.establishmentName ? ` · ${d.establishmentName}` : ""} · {d.detail}</p>
                         <p className="mt-1 text-xs leading-relaxed text-muted">Règle : {d.source}</p>
                       </li>
                     );

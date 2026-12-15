@@ -102,7 +102,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <div className="overflow-x-auto" data-team-list>
           <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[14px]">
             <thead>
-              <tr className="text-left text-[13px] font-semibold text-fg">
+              <tr className="text-left text-meta font-semibold text-fg">
                 <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
                 <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
                 <th className="bg-surface-2 px-3 py-3.5">Email</th>
@@ -120,21 +120,21 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <tr key={e.id} className="[&>td]:border-b [&>td]:border-border">
                     <td className="py-3.5 pl-6 pr-3">
                       <div className="flex items-center gap-3">
-                        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[13px] font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
+                        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-meta font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
                         <span className="min-w-0">
                           <Link href={`/equipe/${e.id}`} className="font-medium text-fg underline-offset-2 hover:text-accent hover:underline">{e.firstName} {e.lastName.toUpperCase()}</Link>
                           {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">{r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-[12px] font-medium">{ROLE_LABEL[r]}</Badge> : <span className="text-muted">Sans accès</span>}</td>
+                    <td className="px-3 py-3.5">{r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">{ROLE_LABEL[r]}</Badge> : <span className="text-muted">Sans accès</span>}</td>
                     <td className="px-3 py-3.5 [overflow-wrap:anywhere]">{e.email ? <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a> : <span className="text-muted">Non renseigné</span>}</td>
                     <td className="num whitespace-nowrap px-3 py-3.5">{e.phone ? <a href={`tel:${e.phone}`} className="hover:text-accent">{formatPhone(e.phone)}</a> : <span className="text-muted">Non renseigné</span>}</td>
                     <td className="px-3 py-3.5">{establishmentName}{e.team ? ` / ${e.team}` : ""}</td>
                     <td className="py-3.5 pl-3 pr-6">
-                      {account ? (account.accepted ? <Badge tone="success" className="text-[12px] font-medium">Acceptée</Badge> : <Badge tone="info" className="text-[12px] font-medium">Envoyée</Badge>) : (
+                      {account ? (account.accepted ? <Badge tone="success" className="text-xs font-medium">Acceptée</Badge> : <Badge tone="info" className="text-xs font-medium">Envoyée</Badge>) : (
                         <span className="inline-flex items-center gap-1">
-                          <Badge className="text-[12px] font-medium">Non envoyée</Badge>
+                          <Badge className="text-xs font-medium">Non envoyée</Badge>
                           {canManage && !e.archivedAt && e.email && <InviteButton employeeId={e.id} name={name} />}
                         </span>
                       )}

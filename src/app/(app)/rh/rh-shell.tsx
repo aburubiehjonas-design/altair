@@ -47,7 +47,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
   const groups = GROUPS.map((g) => ({ ...g, tabs: g.keys.map((k) => visible.find((t) => t.key === k)).filter((t): t is (typeof TABS)[number] => !!t) }))
     .map((g) => g.key === "masse" && !g.tabs.some((t) => t.key === "masse") ? { ...g, label: "Objectifs" } : g).filter((g) => g.tabs.length);
   const activeGroup = groups.find((g) => g.tabs.some((t) => t.key === active)) ?? groups[0]!;
-  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-[11px] font-bold text-white" data-badge>{n}</span> : null);
+  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-xs font-bold text-white" data-badge>{n}</span> : null);
   return (
     <>
       <PageHeader eyebrow="RH & Planning" title={`RH · ${title}`} description={description}
@@ -69,7 +69,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
         <nav aria-label={activeGroup.label} className="mb-6 -mx-4 flex gap-1 overflow-x-auto px-4 print:hidden lg:mx-0 lg:px-0" data-rh-subtabs>
           {activeGroup.tabs.map((t) => (
             <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
-              className={cn("inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold", t.key === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>
+              className={cn("inline-flex h-10 shrink-0 items-center rounded-full px-3 text-meta font-semibold", t.key === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>
               {t.label}{t.key === "acomptes" ? badge(pending) : null}
             </Link>
           ))}

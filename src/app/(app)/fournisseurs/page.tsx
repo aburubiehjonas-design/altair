@@ -137,18 +137,18 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                     <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="md" />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="truncate pr-6 text-sm font-semibold leading-snug">{x.name}{x.archivedAt && <Badge className="ml-2">Archivé</Badge>}</p>
-                      <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-muted">
+                      <p className="flex min-w-0 items-center gap-1 truncate text-xs text-muted">
                         {x.phone && <Phone className="h-3 w-3 shrink-0" aria-hidden />}
                         <span className="truncate">{[formatPhone(x.phone), x.contactName, x.city].filter(Boolean).join(" · ") || "Coordonnées à compléter"}</span>
                       </p>
-                      <p className="num text-[11px] text-fg/80" data-supplier-terms>{rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}</p>
+                      <p className="num text-xs text-fg/80" data-supplier-terms>{rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}</p>
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex gap-0.5" aria-label={`Livre : ${days.length === 7 ? "tous les jours" : WEEKDAYS.filter((d) => days.includes(d.n)).map((d) => d.short).join(", ")}`} data-supplier-days>
                           {WEEKDAYS.map((d) => (
-                            <span key={d.n} aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded text-[10px] font-semibold", days.includes(d.n) ? "bg-accent-soft text-accent" : "text-muted/60")}>{d.short.charAt(0)}</span>
+                            <span key={d.n} aria-hidden className={cn("grid h-[18px] w-[18px] place-items-center rounded text-xs font-semibold", days.includes(d.n) ? "bg-accent-soft text-accent" : "text-muted/60")}>{d.short.charAt(0)}</span>
                           ))}
                         </span>
-                        <span className="shrink-0 text-[11px]">{r ? <span className="text-accent">{r.refs} réf.</span> : <span className="text-muted">Sans mercuriale</span>}</span>
+                        <span className="shrink-0 text-xs">{r ? <span className="text-accent">{r.refs} réf.</span> : <span className="text-muted">Sans mercuriale</span>}</span>
                       </div>
                       {/* Note fournisseur seulement quand elle existe : la carte reste courte (détail et « Donnée manquante » sur la fiche). */}
                       {ratings.get(x.id)?.score && <div className="pt-0.5"><SupplierScoreBadge rating={ratings.get(x.id)} /></div>}
@@ -183,11 +183,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                           <SupplierAvatar id={x.id} name={x.name} logo={logos.get(x.id) ?? null} size="sm" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold">{x.name}</span>
-                            <span className="block text-[12px] text-muted">{rhythm(x.leadTimeDays, x.orderCutoff)}{fr ? ` · franco ${francoLabel(fr).replace(/ HT$/, "")}` : ""}</span>
+                            <span className="block text-xs text-muted">{rhythm(x.leadTimeDays, x.orderCutoff)}{fr ? ` · franco ${francoLabel(fr).replace(/ HT$/, "")}` : ""}</span>
                             <span className="mt-1 flex gap-1" aria-label={`Livré : ${days.length ? WEEKDAYS.filter((d) => days.includes(d.n)).map((d) => d.label).join(", ") : "tous les jours"}`}>
-                              {WEEKDAYS.map((d) => <span key={d.n} aria-hidden className={cn("grid h-6 w-7 place-items-center rounded-md text-[10px] font-semibold", !days.length || days.includes(d.n) ? "bg-success text-white" : "bg-surface-2 text-muted", d.n === todayW && "ring-2 ring-accent/40")}>{d.short.slice(0, 2)}</span>)}
+                              {WEEKDAYS.map((d) => <span key={d.n} aria-hidden className={cn("grid h-6 w-7 place-items-center rounded-md text-xs font-semibold", !days.length || days.includes(d.n) ? "bg-success text-white" : "bg-surface-2 text-muted", d.n === todayW && "ring-2 ring-accent/40")}>{d.short.slice(0, 2)}</span>)}
                             </span>
-                            {x.orderNote && <span className="mt-1 block text-[12px] font-medium text-danger">{x.orderNote}</span>}
+                            {x.orderNote && <span className="mt-1 block text-xs font-medium text-danger">{x.orderNote}</span>}
                           </span>
                         </Link>
                       </li>
@@ -196,13 +196,13 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                 </ul>
                 <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs lg:block">
                   <table className="w-full min-w-[900px] text-sm">
-                    <thead><tr className="bg-side text-left text-[11px] uppercase tracking-wider text-white">
+                    <thead><tr className="bg-side text-left text-xs uppercase tracking-wider text-white">
                       <th className="px-4 py-3">Fournisseur</th><th className="px-3 py-3">Commande</th><th className="px-3 py-3">Franco</th><th className="px-3 py-3">Cas particulier</th>
                       {WEEKDAYS.map((d) => <th key={d.n} className={cn("w-16 px-1 py-3 text-center", d.n === todayW && "underline decoration-2 underline-offset-4")}>{d.short}</th>)}
                     </tr></thead>
                     {sec.families.map((fam) => (
                       <tbody key={fam.label}>
-                        <tr className="bg-surface-2"><td colSpan={4 + WEEKDAYS.length} className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg/80">
+                        <tr className="bg-surface-2"><td colSpan={4 + WEEKDAYS.length} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-fg/80">
                           <span className="flex justify-between"><span>{fam.label}</span><span className="text-muted">{fam.rows.length}</span></span>
                         </td></tr>
                         {fam.rows.map((x) => {

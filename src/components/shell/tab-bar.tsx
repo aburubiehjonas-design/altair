@@ -105,7 +105,7 @@ export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance =
   const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
-  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";
+  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
   return (
     <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden">
       {tabs.map((t) => {
@@ -135,7 +135,7 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
         const Icon = TAB_DEFS[href]!.icon;
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-[10px] font-semibold tracking-tighter min-[360px]:text-[10.5px] sm:text-[13px] sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
             {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
             <span className="max-w-full truncate sm:px-0.5">{label(href)}</span>
           </Link>

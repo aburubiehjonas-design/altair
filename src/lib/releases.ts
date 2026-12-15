@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.470.0",
+    date: "2026-12-15",
+    title: "Plus lisible, plus facile au doigt",
+    highlights: [
+      { text: "Plus aucun texte sous 12 px : les petites légendes, heures et montants sont plus faciles à lire, surtout sur ordinateur." },
+      { text: "Sur téléphone et tablette, boutons, champs et liens sont plus grands : moins de touches ratées en service." },
+      { text: "Vous pouvez de nouveau zoomer avec deux doigts sur le site. Les tablettes appairées et les applications gardent l'écran fixe." },
+      { text: "Planning : une pastille « ? » explique les compteurs sous chaque nom.", href: "/planning" },
+    ],
+    fixes: ["Tableaux larges utilisables au clavier, contrastes et libellés corrigés pour les lecteurs d'écran."],
+  },
+  {
     version: "0.463.0",
     date: "2026-12-15",
     title: "Code plus sûr, contrôlé à chaque mise à jour",

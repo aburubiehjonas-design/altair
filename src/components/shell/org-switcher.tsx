@@ -15,7 +15,7 @@ export function OrgSwitcher({ action, current, groups, back }: { action: (form: 
       <label htmlFor="org" className="sr-only">Restaurant</label>
       <select id="org" name="organizationId" defaultValue={current} title="Changer de restaurant ou de société" data-org-switcher
         onChange={() => form.current?.requestSubmit()}
-        className="h-9 min-w-0 flex-1 rounded-full border border-border bg-surface pl-3.5 font-display text-[13px] font-semibold text-fg shadow-xs">
+        className="h-9 min-w-0 flex-1 rounded-full border border-border bg-surface pl-3.5 font-display text-meta font-semibold text-fg shadow-xs">
         {groups.map((g, i) => g.label ? (
           <optgroup key={i} label={g.label}>
             {g.options.map((o) => <option key={o.id} value={o.id} disabled={o.disabled}>{o.label}</option>)}

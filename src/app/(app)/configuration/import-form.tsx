@@ -25,7 +25,7 @@ export function SetupImportForm({ action, children, hint }: { action: (s: Import
       <div>
         <Label htmlFor="setup-file" required>Fichier CSV ou Excel (.xlsx)</Label>
         <Input id="setup-file" name="file" type="file" required accept=".csv,.txt,.xlsx,text/csv" className="py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-3 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg" />
-        <p className="mt-1 text-[11px] text-muted">{hint}</p>
+        <p className="mt-1 text-xs text-muted">{hint}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Lecture…" : "Voir l'aperçu"}</button>

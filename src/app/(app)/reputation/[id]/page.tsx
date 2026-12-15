@@ -41,7 +41,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <GoogleReplyBadge origin={r.replyOrigin} pub={pub} />
               {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Voir sur {sourceLabel(r.source)}</a>}</div>
             <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
-            {themesOf(r.text).length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>Thèmes repérés :{themesOf(r.text).map((t) => <Link key={t} href={`/reputation?t=${t}`} className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold hover:text-accent">{themeLabel(t)}</Link>)}</p>}
+            {themesOf(r.text).length > 0 && <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>Thèmes repérés :{themesOf(r.text).map((t) => <Link key={t} href={`/reputation?t=${t}`} className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold hover:text-accent">{themeLabel(t)}</Link>)}</p>}
           </Card>
           {r.repliedAt && r.replyText && (
             <Card><CardTitle hint={r.replyOrigin === "auto" ? `Publiée automatiquement sur Google le ${stamp(r.repliedAt)}` : r.replyOrigin === "google" ? `Lue sur Google (réponse du ${stamp(r.repliedAt)})` : `Enregistrée le ${stamp(r.repliedAt)}`}>Votre réponse</CardTitle><p className="whitespace-pre-line text-sm">{r.replyText}</p></Card>

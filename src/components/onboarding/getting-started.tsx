@@ -20,10 +20,10 @@ export function GettingStarted({ steps, done, total }: { steps: StartStep[]; don
         {steps.map((s) => {
           const body = (
             <>
-              <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] ${s.done ? "border-success bg-success/15 text-success" : "border-border text-muted"}`}>{s.done ? "✓" : ""}</span>
+              <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-xs ${s.done ? "border-success bg-success/15 text-success" : "border-border text-muted"}`}>{s.done ? "✓" : ""}</span>
               <span className="min-w-0">
                 <span className={`block text-sm ${s.done ? "text-muted line-through" : "text-fg"}`}>{s.label}</span>
-                <span className="block text-[11px] text-muted">{s.hint}</span>
+                <span className="block text-xs text-muted">{s.hint}</span>
               </span>
               {s.soon && <Badge className="ml-auto shrink-0">bientôt</Badge>}
               {s.optional && !s.soon && !s.done && <Badge className="ml-auto shrink-0">facultatif</Badge>}
