@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.464.0] — 15/12/2026 — WhatsApp : annonces gratuites seulement
+## [0.465.0] — 15/12/2026 — WhatsApp : annonces gratuites seulement
 
 ### Retiré (Jonas, 15/12/2026 : « je veux que le META gratuit des 500 messages par mois max », « du coup enlève les messages promotionnels »)
 - Marketing › WhatsApp : l'envoi automatique par l'API Cloud de Meta (payant à chaque message promotionnel) est retiré : connexion du compte Meta, choix du modèle, plafond mensuel, derniers envois, action d'envoi, étape « WhatsApp » du planificateur, `src/lib/whatsapp/cloud.ts`. ALTAIR n'envoie plus rien sur WhatsApp.

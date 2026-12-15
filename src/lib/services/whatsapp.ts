@@ -2,7 +2,7 @@
  * Marketing › WhatsApp (v0.447, demande du porteur du 14/12/2026 : annoncer une soirée jazz, faire réserver le menu de la
  * Saint-Valentin…). Gratuit seulement : numéro du restaurant pour le bouton « Écrire sur WhatsApp » et annonce prête à
  * partager depuis l'application WhatsApp Business (lien wa.me). Rien n'est envoyé par ALTAIR.
- * v0.464 (Jonas, 15/12/2026 : « enlève les messages promotionnels ») : l'envoi automatique par l'API Cloud de Meta (payant par
+ * v0.465 (Jonas, 15/12/2026 : « enlève les messages promotionnels ») : l'envoi automatique par l'API Cloud de Meta (payant par
  * message) est retiré. Les tables `whatsapp_settings` (identifiants Meta) et `whatsapp_sends` sont gardées telles quelles, sans
  * plus aucun envoi (le planificateur ne les lit plus).
  * Droits : lecture `marketing.view`, réglage du numéro `marketing.manage` ; établissement vérifié ; réglage audité.
