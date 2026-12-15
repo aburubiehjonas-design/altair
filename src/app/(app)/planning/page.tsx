@@ -192,13 +192,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       publishLabel={w.status === "brouillon" ? "Planning non publié" : w.status === "modifie" ? "Modifié depuis la publication" : w.publishedTeams ? `Publié pour ${w.publishedTeams.join(", ")}` : "Planning publié"} baseHref={`${base}&semaine=${monday}${vue === "jour" ? `&vue=jour&jour=${jour}` : vue === "heures" ? "&vue=heures" : ""}`}>
       <h1 className="sr-only">Planning</h1>
       <div className="mb-3 flex flex-wrap items-center gap-2" data-planning-toolbar>
-        {/* v0.431 (audit R-08) : sur téléphone, restaurant et boutons sur une ligne, la semaine dessous ; la vue Jour y est la seule lisible. */}
+        {/* v0.431 (audit R-08) puis lot 1 UX (Jonas 15/12) : sur téléphone, restaurant et recherche sur une ligne, puis les boutons
+            d'un bord à l'autre, puis la semaine sur toute la largeur, sans vide à gauche ni à droite. */}
         {scope.establishments.length > 1 && (
           <EstablishmentSelect options={scope.establishments.map((e) => ({ id: e.id, name: e.name }))} value={est.id}
             hrefFor={Object.fromEntries(scope.establishments.map((e) => [e.id, `/planning?e=${e.id}&semaine=${monday}${vue !== "semaine" ? `&vue=${vue}` : ""}`]))} />
         )}
         {vue === "semaine" && <EmployeeSearch />}
-        <div className="order-3 flex items-center gap-1 sm:order-none">
+        <div className="order-3 flex items-center gap-1 sm:order-none max-sm:w-full max-sm:justify-between">
           <Link href={weekHref(addDays(monday, -7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine précédente"><ChevronLeft className="h-4 w-4" /></Link>
           <WeekPicker label={weekLabel} value={vue === "jour" ? jour : monday} base={base} vue={vue} />
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
@@ -209,7 +210,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={seg(vue === "jour")}>Jour</Link>
           {vue === "heures" && <span aria-current="page" className={seg(true)}>Heures et budget</span>}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-nowrap max-sm:[&>[data-week-actions]]:ml-auto">
           {vue === "semaine" && <SelectionBar />}
           <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />
           <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print

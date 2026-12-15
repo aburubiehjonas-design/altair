@@ -1,6 +1,6 @@
 import { cn } from "@/components/ui/cn";
 
-const TONES = ["bg-accent-soft text-accent", "bg-amber-500/15 text-amber-700", "bg-emerald-500/15 text-emerald-700", "bg-sky-500/15 text-sky-700", "bg-violet-500/15 text-violet-700", "bg-rose-500/15 text-rose-700"];
+const TONES = ["bg-accent-soft text-accent", "bg-amber-500/15 text-amber-800", "bg-emerald-500/15 text-emerald-800", "bg-sky-500/15 text-sky-800", "bg-violet-500/15 text-violet-800", "bg-rose-500/15 text-rose-800"];
 
 export const supplierInitials = (name: string) =>
   name.replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";

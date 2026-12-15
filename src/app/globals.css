@@ -341,7 +341,7 @@ html { touch-action: manipulation; }
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
    agrandies. Souris inchangée. Une petite pastille garde sa taille et étend sa zone de toucher (data-touch-halo). Une grille volontairement dense s'exclut avec data-dense (ses cellules ouvrent un panneau). */
 @media (pointer: coarse) {
-  .app-grid :is(button, a.inline-flex, a.flex, [role=tab], summary, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range])):not([data-dense] *, [data-touch-halo]) { min-height: 44px; }
+  .app-grid :is(button, a.inline-flex, a.flex, [role=tab], summary, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range])):not([data-dense] *, [data-touch-halo]) { min-height: 44px; }
   .app-grid :is(button, a.inline-flex, [role=tab]):not([data-dense] *, [data-touch-halo]) { min-width: 44px; }
   .app-grid summary:not([data-dense] *) { display: flex; align-items: center; }
   .app-grid :is(input[type=checkbox], input[type=radio]) { width: 24px; height: 24px; }

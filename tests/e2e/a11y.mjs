@@ -81,7 +81,9 @@ async function audit(page, url, scheme) {
   const res = await page.evaluate(async () => {
     // Toutes les règles WCAG sont bloquantes, « meta-viewport » compris depuis UX-14 (zoom rendu au site le 15/12/2026 ;
     // il ne reste bloqué que sur les tablettes appairées et dans les applications des stores, hors de ce contrôle).
-    const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, resultTypes: ["violations"] });
+    // « target-size » d'axe est remplacé par la mesure des cibles ci-dessus : axe compte comme trop petite une cible
+    // momentanément cachée par une barre collante (« Enregistrer les relevés »), selon la hauteur des données de la page.
+    const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "target-size": { enabled: false } }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length, target: v.nodes[0]?.target?.join(" ") ?? "" }));
   });
   for (const v of res) {

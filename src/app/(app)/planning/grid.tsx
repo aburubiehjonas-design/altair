@@ -769,7 +769,7 @@ export function EmployeeSearch() {
   return (
     <>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur"
-        className="h-9 w-56 rounded-[10px] border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none" />
+        className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-[10px] border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none" />
       {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}
     </>
   );
@@ -816,10 +816,10 @@ export function WeekPicker({ label, value, base, vue }: { label: string; value: 
     router.push(`${base}&semaine=${d}${vue === "jour" ? `&vue=jour&jour=${d}` : vue === "heures" ? "&vue=heures" : ""}`, { scroll: false });
   };
   return (
-    <span className="relative inline-flex" data-week-picker>
+    <span className="relative inline-flex max-sm:flex-1" data-week-picker>
       <button type="button" title="Choisir une date" aria-label={`Semaine affichée : ${label}. Choisir une autre date`}
         onClick={() => { const i = ref.current; if (!i) return; try { i.showPicker(); } catch { i.focus(); } }}
-        className="num flex h-9 items-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2">
+        className="num flex h-9 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2 max-sm:w-full">
         {label}
       </button>
       <input ref={ref} type="date" defaultValue={value} aria-label="Aller à la date" tabIndex={-1} onChange={(e) => go(e.target.value)}

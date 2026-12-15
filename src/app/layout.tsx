@@ -32,7 +32,8 @@ export const metadata: Metadata = {
 async function zoomLocked(): Promise<boolean> {
   const [h, c] = await Promise.all([headers(), cookies()]);
   if (/\bAltairApp\//.test(h.get("user-agent") ?? "")) return true;
-  return ["__Host-altair_tablet", "altair_tablet"].some((n) => c.has(n));
+  // Témoin d'appairage d'un module (altair_tablet_haccp, _achats, _pointeuse…) ou ancien témoin unique.
+  return c.getAll().some(({ name }) => /^(__Host-)?altair_tablet(_|$)/.test(name));
 }
 
 export async function generateViewport(): Promise<Viewport> {
