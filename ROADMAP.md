@@ -1,5 +1,6 @@
 # Feuille de route
 
+**15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
 **15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
 **15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
 **15/12/2026 (v0.476)** : vitesse lot 2 sur 4 : avec 20 restaurants et un an d'historique, clic médian 0,12 s en plein service, 0 erreur.
@@ -158,7 +159,7 @@
 
 **05/12/2026 (v0.194)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
 
-Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
+Le [plan du restaurant pilote V2](docs/produit/ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
 
 | Phase | Contenu | État |
 |---|---|---|

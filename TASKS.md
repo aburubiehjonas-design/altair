@@ -16,7 +16,8 @@
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
 - [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).
-- [ ] Audit du code lots 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
+- [x] Audit du code lot 5 « Accueil développeur » : README, ARCHITECTURE, CONTRIBUTING réécrits, racine 28 → 16 documents (docs/ par thème), AGENTS.md sans accord permanent, module Admin ALTAIR › Développeurs (carte du code mesurée au build, note de qualité 78/100) (v0.485).
+- [ ] Audit du code lot 6 puis lot 4 (moment calme) : tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
 - [ ] Base de données lots 3 à 6 : RGPD (catalogue + purges), module Base de données (/plateforme), cube, alertes de sécurité (chacun avec l'accord de Jonas).
@@ -211,7 +212,7 @@
 - [ ] Passer le bloc Nginx d'ALTAIR en HTTP/2 sur le serveur (`http2 on;`), avec l'accord du porteur.
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
-- [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
+- [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](docs/produit/ALTAIR_V2_PILOTE.md).
 - [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
 - [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.

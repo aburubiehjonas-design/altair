@@ -5,7 +5,7 @@ import { Money } from "./money";
  * Taux de TVA applicables en France métropolitaine (CGI art. 278 et s.).
  * Versionnés par date d'effet. Source à re-vérifier par l'expert-comptable :
  * https://www.impots.gouv.fr — BOFiP TVA-LIQ-TAUX.
- * Statut : RÈGLE À VALIDER (voir FINANCIAL_RULES.md §4).
+ * Statut : RÈGLE À VALIDER (voir docs/regles/FINANCIAL_RULES.md §4).
  */
 export const FR_VAT_RATES = [
   { code: "normal", rate: "0.20", label: "Taux normal 20 %", effectiveFrom: "2014-01-01", usage: "Boissons alcoolisées, ventes à emporter de boissons alcoolisées, prestations hors restauration" },

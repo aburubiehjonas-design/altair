@@ -2,7 +2,7 @@
 
 État du code examiné le 4 décembre 2026 à partir de `main` (`cb78ab3e`, version 0.187.0). La lecture couvre les 43 chapitres, les modules, les tests et les documents d'exploitation correspondants. « Présent » désigne un parcours repéré dans le code. Les tests cités sont des preuves disponibles dans le dépôt. Les résultats effectivement rejoués figurent dans le suivi des lots. Les accès fournisseurs, usages terrain et volumes de 50 ou 100 établissements demandent des mesures séparées. La note historique de 54/100 correspond à la v0.177.0 et ne sert pas de note V2.
 
-Les captures Flash et demandes de groupes ainsi que les exemples de rapports sont mentionnés dans le cahier des charges. Seul le texte est joint à l'audit initial. Les détails d'ergonomie qui en dépendent restent à comparer. [Audit historique](AUDIT_ALTAIR.md) · [Plan 90/100](ALTAIR_ROADMAP_90.md) · [Registre des intégrations](INTEGRATION_REGISTRY.md)
+Les captures Flash et demandes de groupes ainsi que les exemples de rapports sont mentionnés dans le cahier des charges. Seul le texte est joint à l'audit initial. Les détails d'ergonomie qui en dépendent restent à comparer. [Audit historique](../suivi/AUDIT_ALTAIR.md) · [Plan 90/100](../suivi/ALTAIR_ROADMAP_90.md) · [Registre des intégrations](../../INTEGRATION_REGISTRY.md)
 
 ## Priorités et critères de passage
 

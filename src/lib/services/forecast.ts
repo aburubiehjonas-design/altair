@@ -2,7 +2,7 @@
  * Prévisions (cahier des charges §18) : CA prévu jour par jour, seuil de rentabilité et simulateur « et si ».
  * Lecture seule (aucune écriture, donc aucun journal d'audit) ; droit « finance.view », filtrage par organisation et
  * contrôle de chaque établissement. Les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client).
- * Règles FIN-FORECAST-001 à 004 (FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
+ * Règles FIN-FORECAST-001 à 004 (docs/regles/FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
  */
 import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";

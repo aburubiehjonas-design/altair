@@ -6,7 +6,7 @@ import { serviceAt, type ServicePeriod } from "./service-periods";
 import { NOT_PROVIDED, coverageReliability, normalizeLabelKey, type SaleLineInput, type SalePaymentInput } from "./sales-metrics";
 
 /**
- * Ventes détaillées (règles FIN-SALES-006 à 009, FINANCIAL_RULES.md §7 quater) : analyse par ticket, par produit, par
+ * Ventes détaillées (règles FIN-SALES-006 à 009, docs/regles/FINANCIAL_RULES.md §7 quater) : analyse par ticket, par produit, par
  * service, par heure et jour de semaine, par serveur, par table et par canal, à partir des seules lignes importées au
  * format ALTAIR v2 (ou v1 pour ce qui ne dépend pas du détail). Aucune valeur n'est inventée : un champ absent des
  * ventes de la période donne « Donnée manquante » avec son motif. Lecture seule : Cashpad reste la caisse officielle.

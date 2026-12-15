@@ -12,7 +12,7 @@ import { addDays } from "./recurrence";
 
 /**
  * Défaut du cahier des charges : « Si une facture fournisseur augmente de plus de 5 %, générer une alerte »
- * (ALTAIR_MASTER_PLAN.md l. 1284 et 2293, comparaison stricte) et « … a augmenté de 12 % en trois mois » (l. 270 et 1891, fenêtre de 3 mois = 90 jours).
+ * (docs/produit/ALTAIR_MASTER_PLAN.md l. 1284 et 2293, comparaison stricte) et « … a augmenté de 12 % en trois mois » (l. 270 et 1891, fenêtre de 3 mois = 90 jours).
  */
 export const DEFAULT_PRICE_RISE = { pct: "5", windowDays: 90 } as const;
 

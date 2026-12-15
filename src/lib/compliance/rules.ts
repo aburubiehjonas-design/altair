@@ -24,7 +24,7 @@ export const DOMAINS = [
 export type Domain = (typeof DOMAINS)[number]["code"];
 export const domainLabel = (c: string) => DOMAINS.find((d) => d.code === c)?.label ?? c;
 
-/** Libellés repris de ALTAIR_MASTER_PLAN.md §15.8 (aucune règle d'attribution n'est déduite par ALTAIR). */
+/** Libellés repris de docs/produit/ALTAIR_MASTER_PLAN.md §15.8 (aucune règle d'attribution n'est déduite par ALTAIR). */
 export const ALCOHOL_LICENCES = [
   { code: "aucune", label: "Aucune licence (pas de vente d'alcool)" },
   { code: "petite_licence_restaurant", label: "Petite licence restaurant" },
@@ -213,7 +213,7 @@ export function readinessScore(states: ItemState[]): Readiness {
 
 /* ───────────── Suivi RH (dates saisies par le restaurateur) ───────────── */
 
-/** Rappel ALTAIR, d'après l'exemple du cahier des charges (ALTAIR_MASTER_PLAN.md l.754) : ce n'est PAS un délai légal. */
+/** Rappel ALTAIR, d'après l'exemple du cahier des charges (docs/produit/ALTAIR_MASTER_PLAN.md l.754) : ce n'est PAS un délai légal. */
 export const HR_REMINDER_DAYS = 30;
 
 export type DateState = "depassee" | "proche" | "a_venir" | "non_saisie";

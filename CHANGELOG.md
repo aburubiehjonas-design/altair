@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.485.0] — 15/12/2026 — Audit du code, lot 5 : accueil du développeur
+
+### Ajouté (audit du code du 15/12/2026, C-20 à C-23, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
+- **Admin ALTAIR › Développeurs** (`/plateforme/developpeurs`, super-administrateur seulement, 404 sinon) : « Par où commencer » (README, Architecture, Contribuer, règles), note de qualité du code par axe (audit 67/100 → 78/100 après les lots 1, 2, 3 et 5), mesures du code de la version en ligne (fichiers, lignes, pages, services, cas de test, migrations, `any`, exceptions de lint sans raison, gros fichiers), carte du code par bloc avec son rôle, taille de chaque module, plus gros services, liste de tous les documents avec lien vers le dépôt.
+- **Carte du code** : `pnpm code:map` (`scripts/code-map.ts`, `src/lib/platform/code-map-build.ts`) mesure le dépôt ; lancée dans le Dockerfile après le build, jamais commitée (`code-map.json`). Absente : la page affiche « Donnée manquante ».
+- **CONTRIBUTING.md** : branche, règles d'écriture, vérifications, fichiers à mettre à jour à chaque version, suivi du déploiement.
+
+### Modifié
+- **C-20 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
+- **C-21 ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
+- **C-22 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
+- **C-23 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
+- Tests : `tests/unit/developer-docs.test.ts`. Décision : ADR-301. Limites : K-533.
+
 ## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
 
 ### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)

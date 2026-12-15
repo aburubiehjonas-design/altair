@@ -1,5 +1,5 @@
 /**
- * Prévisions de gestion (cahier des charges §18, FINANCIAL_RULES.md §19, règles FIN-FORECAST-001 à 004).
+ * Prévisions de gestion (cahier des charges §18, docs/regles/FINANCIAL_RULES.md §19, règles FIN-FORECAST-001 à 004).
  *
  * - FIN-FORECAST-001 : prévision du CA HT d'un jour = moyenne du CA HT des jours de référence, c'est-à-dire le même
  *   jour de semaine un an avant (J − 364) et les trois semaines avant et après (7 jours au plus). Fourchette

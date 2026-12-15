@@ -34,7 +34,7 @@ export function overlapDays(a: Period, b: Period): number {
 
 /**
  * Fraction d'une charge (période `charge`) imputable à la période analysée,
- * au prorata des jours calendaires (règle FIN-ALLOC-001, FINANCIAL_RULES.md).
+ * au prorata des jours calendaires (règle FIN-ALLOC-001, docs/regles/FINANCIAL_RULES.md).
  */
 export function prorataFactor(charge: Period, window: Period): D {
   const total = daysInPeriod(charge);

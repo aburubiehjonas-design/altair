@@ -16,6 +16,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM deps AS build
 COPY . .
 RUN pnpm build
+# Carte du code pour Admin ALTAIR › Développeurs (v0.485) : mesurée ici, jamais commitée.
+RUN node_modules/.bin/tsx scripts/code-map.ts /app/code-map.json
 # Modèle de détourage des photos (v0.239, U²-Netp, Apache-2.0) : téléchargé ici, empreinte vérifiée.
 RUN node scripts/fetch-cutout-model.mjs /app/models
 
@@ -39,6 +41,7 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/models ./models
 # Trames de contrats de l'avocat intégrées (v0.271, ADR-237).
 COPY --from=build --chown=node:node /app/trames ./trames
+COPY --from=build --chown=node:node /app/code-map.json ./code-map.json
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 # Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).

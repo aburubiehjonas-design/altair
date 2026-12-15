@@ -15,4 +15,4 @@ for f in "$BASE" env; do
 done
 chmod 600 "$OUT/env" "$OUT/$BASE"
 (cd "$OUT" && sha256sum -c SHA256SUMS)
-echo "Déchiffré dans $OUT : $BASE (restaurer avec RUNBOOK.md, « Reprise après sinistre ») et env (copie du .env du serveur)."
+echo "Déchiffré dans $OUT : $BASE (restaurer avec docs/exploitation/RUNBOOK.md, « Reprise après sinistre ») et env (copie du .env du serveur)."

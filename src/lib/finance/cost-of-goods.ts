@@ -4,7 +4,7 @@ import { addDays } from "./recurrence";
 import type { ExpenseCategory, ExpenseInput } from "./operating-result";
 
 /**
- * Coût des marchandises (règle FIN-RESULT-001, FINANCIAL_RULES.md §7 bis).
+ * Coût des marchandises (règle FIN-RESULT-001, docs/regles/FINANCIAL_RULES.md §7 bis).
  * Quand des inventaires validés encadrent la période, la consommation (stock initial + achats nets − stock final)
  * remplace les achats datés du jour de la facture. Sinon, repli sur les achats (FIN-PURCH-001), avec le motif.
  * Aucun flottant : montants en chaînes décimales et `Money`.

@@ -797,3 +797,10 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - En-tête du site : `RestaurantSwitcher compact` (sm et plus) ; une règle CSS masque `[data-establishment-picker]` dans la page quand l'en-tête montre un restaurant précis. Au téléphone, l'en-tête garde la place du module.
 - `Breadcrumbs` (client) : catégorie › entrée › sous-pages actives (magasin de sous-pages, ADR-297), seulement quand l'adresse n'est pas elle-même une page de la navigation.
 
+## ADR-301 — Accueil développeur : carte du code mesurée au build, documentation rangée par thème (v0.485, 15/12/2026)
+- Contexte : audit du code lot 5 (C-20 à C-23) et demande de Jonas d'un module « Développeurs » dans Admin ALTAIR.
+- La carte du code est produite par `pnpm code:map` au build de l'image (Dockerfile) et lue à l'exécution (`code-map.json`, ou `ALTAIR_CODE_MAP`) : jamais commitée, donc jamais périmée en production et sans conflit entre branches. Le serveur autonome ne contient pas les sources : les mesurer au build est la seule façon d'avoir des chiffres justes.
+- La note de qualité n'est pas calculée en direct : ce sont des évaluations datées (`src/lib/platform/quality.ts`) sur les dix axes de l'audit, la note étant la moyenne × 10. Les mesures en direct sont affichées à côté, sans les mélanger.
+- Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
+- AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
+

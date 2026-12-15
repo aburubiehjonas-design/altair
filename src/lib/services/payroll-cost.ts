@@ -1,5 +1,5 @@
 /**
- * Masse salariale chargée estimée (v0.82, FINANCIAL_RULES.md §16) : lecture des heures (shifts, semaines publiées,
+ * Masse salariale chargée estimée (v0.82, docs/regles/FINANCIAL_RULES.md §16) : lecture des heures (shifts, semaines publiées,
  * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
