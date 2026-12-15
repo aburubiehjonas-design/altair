@@ -27,6 +27,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     } catch { /* toujours sans réseau : on réessaiera */ }
   }, [send, storeKey]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi du formulaire gardé hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     window.addEventListener("online", flush);
     return () => window.removeEventListener("online", flush);

@@ -87,6 +87,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
     const off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     return () => { clearInterval(poll); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, [establishmentId, flush, refresh]);

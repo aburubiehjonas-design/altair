@@ -107,6 +107,7 @@ export function StudioEditor(p: EditorProps) {
   }
 
   // Photo reprise de la médiathèque à l'ouverture (idée de contenu) : chargée comme une photo choisie, donc enregistrée avec le visuel.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- photo de la fiche technique chargée une fois à l'ouverture
   useEffect(() => { if (!p.id && p.photoUrl?.startsWith("/media/")) void photoFromUrl(p.photoUrl); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const payload = JSON.stringify({ id: p.id, establishmentId: p.establishmentId, template: p.template, format, content: data, caption: caption === null || caption === autoCaption ? null : caption });

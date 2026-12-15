@@ -109,6 +109,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
       local = Array.isArray(raw) ? { lines: raw, version: 0, dirty: raw.length > 0 } : raw;
     } catch { /* panier illisible : vide */ }
     sync.current.version = local.version; sync.current.dirty = local.dirty; sync.current.fromServer = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
     void (async () => {
       const server = await loadSharedCartAction(establishmentId).catch(() => null);
