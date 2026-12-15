@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
+
+### Ajouté (audit du code du 15/12/2026, 67/100 ; Jonas : « Les 6 lots, un par un »)
+- **C-01 Règles de code** : ESLint 9 avec `eslint-config-next` (Core Web Vitals, React, hooks React, TypeScript), `eslint.config.mjs`. `pnpm lint` tourne en CI (job `checks`) : 0 erreur, avertissements plafonnés à 129 (`--max-warnings`) ; les règles des écrans React en avertissement sont la dette du lot 3, puis repassent en erreur. Apostrophes françaises du JSX autorisées.
+- **C-12 / C-13 Règles d'architecture** vérifiées sur le code (`tests/unit/architecture.test.ts`) : chaque service qui écrit vérifie un droit et filtre par organisation (exceptions écrites avec leur raison) ; les écrans ne lisent ni n'écrivent la base directement (3 fichiers en écart listés, la liste ne peut que rétrécir).
+- **C-18 Outils** : `.nvmrc` (Node 24), `.editorconfig`, Dependabot une fois par mois (mises à jour mineures regroupées, 2 propositions ouvertes au plus, majeures exclues).
+
+### Modifié
+- **C-22 Node 24 partout** : site, CI, image Docker (`node:24-bookworm-slim`) et applications des stores lisent la même version (`node-version-file: .nvmrc`) ; `/node` 24.
+- Fonction serveur `useSupplierForAccount` renommée `linkSupplierToAccount` (ce n'est pas un hook React) ; variables nommées `module` renommées (réservé par Node).
+
+### Retiré
+- 77 imports, variables et paramètres inutilisés (code et tests), 4 directives ESLint devenues inutiles, une fonction TOTP morte du parcours e2e.
+- Décision : ADR-290. Limites : K-519.
+
 ## [0.462.0] — 15/12/2026 — Base de données, lot 2 : qui a fait quoi, partout
 
 ### Ajouté (Jonas, 15/12/2026 : « savoir qui a fait quoi » ; lots un par un, chacun avec son feu vert)

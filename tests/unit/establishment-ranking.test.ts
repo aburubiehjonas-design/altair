@@ -5,7 +5,7 @@ import { COMPARISON_KPIS, comparisonFlags, rankEstablishments, shareOfRevenue, w
 const P = { from: "2026-11-30", to: "2026-12-06" };
 const fig = (value: string | null, unit: Figure["unit"] = "EUR"): Figure => ({ key: "k", label: "Montant", value, unit, status: value === null ? "missing" : "estimated", reliability: value === null ? "none" : "medium",
   formula: "f", sources: ["s"], period: P, lastSyncAt: null, computedAt: "", validation: "not_validated", evidence: [], warnings: [], isDemo: false });
-const row = (id: string, food: string | null, gap: string | null = null): ComparisonRow => ({
+const row = (id: string, _food: string | null, _gap: string | null = null): ComparisonRow => ({
   establishmentId: id, name: id, revenue: fig("1000.00"), stockGapPeriod: null,
   figures: Object.fromEntries(COMPARISON_KPIS.map((k) => [k.key, fig(null)])) as ComparisonRow["figures"] & object,
 } as ComparisonRow);

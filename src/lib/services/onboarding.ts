@@ -14,7 +14,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { hcrPosition } from "@/lib/team/hr";
-import { TeamError, contractSchema, createEmployee, employeeSchema, sealSensitive } from "./team";
+import { TeamError, createEmployee, employeeSchema, sealSensitive } from "./team";
 import { SpaceError, grantEmployeeAccess, myEmployee } from "./employee-space";
 import { dispatchNotification, membersWith } from "./notification-center";
 import { writeAudit } from "./audit";

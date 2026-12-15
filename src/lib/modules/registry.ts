@@ -28,8 +28,6 @@ export interface ModuleDef {
   menu?: false;
 }
 
-const ns = (slug: string, label: string, group: ModuleDef["group"], icon: string, phase: number, specSection: number, summary: string): ModuleDef =>
-  ({ slug, label, group, icon, phase, status: "not_developed", href: `/modules/${slug}`, specSection, summary });
 
 /** Modules proposés dans le menu et la liste des modules (sans ceux retirés à la demande du porteur). */
 export const visibleModules = (): ModuleDef[] => MODULES.filter((m) => !m.hidden);

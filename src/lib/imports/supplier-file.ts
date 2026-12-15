@@ -172,7 +172,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
  * « Bocal x1,7kg » → bocal de 1,7 kg ; « Boite 800g » → boîte de 0,8 kg ; « Colis x6l » → colis de 6 L ; « Boite » avec une
  * équivalence de 40 → boîte de 40 pièces. Sinon : vendu à l'unité (pièce).
  */
-export function readPackaging(label: string, equivalence: string | null, name: string): { unit: string; packLabel: string | null; packSize: string | null } {
+export function readPackaging(label: string, equivalence: string | null, _name: string): { unit: string; packLabel: string | null; packSize: string | null } {
   const l = label.trim().replace(/\s+/g, " ");
   const direct = unitFromText(l);
   if (direct && !["colis", "carton", "lot"].includes(direct)) return { unit: direct, packLabel: null, packSize: null };
@@ -240,7 +240,7 @@ const num = (raw: string) => { const p = parsePriceCell(raw); return p === null 
 export function baseQuantity(text: string): { unit: "kg" | "L" | "pièce"; qty: D } | null {
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèêàç]+)\.?\s*$/.exec(text.trim());
   if (!m) return null;
-  let qty = new D(m[1]!.replace(",", "."));
+  const qty = new D(m[1]!.replace(",", "."));
   const u = normalizeLabel(m[2]!);
   if (!qty.gt(0)) return null;
   if (["kg", "kilo", "kilos"].includes(u)) return { unit: "kg", qty };

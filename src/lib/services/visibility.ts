@@ -14,7 +14,6 @@ import { compareNap, hasHours, isNapField, NAP_FIELDS, weekFromServices, type Fi
 import { weeklyTasks, isoWeek, type WeeklyTask } from "@/lib/seo/weekly";
 import { restaurantSlug, SLUG_RE } from "@/lib/seo/public-page";
 import { isDirectory, openingHours } from "@/lib/seo/rules";
-import { DIRECTORY_CATALOG } from "@/lib/seo/directories";
 import type { WeekHours } from "@/lib/google/fiche-edit";
 import type { GoogleInsights } from "@/lib/google/insights";
 import { siteUrl } from "@/lib/site/url";
