@@ -14,6 +14,7 @@ import { PENNYLANE_KINDS, PennylaneError, mapLines, mapRecord, parseMe, pennylan
 import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
 import { parseDiagnostic } from "@/lib/pennylane/diagnostic";
+import { INVOICE_FILE_MAX_BYTES, linesHaveQuantities, readInvoiceFile } from "@/lib/pennylane/invoice-file";
 import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "./pennylane-prices";
 import { autoLinkInvoices } from "./maintenance-repairs";
@@ -25,7 +26,7 @@ export const PENNYLANE_PROVIDER = "pennylane";
 
 export interface KindSync { count: number; error: string | null; truncated: boolean }
 export interface LineSync { read: number; pending: number; error: string | null }
-export interface PennylaneConfig { companyId: string | null; companyName: string | null; tokenHint: string | null; lastDiagnostic?: unknown; lastSync?: Partial<Record<PennylaneKind, KindSync>>; lastLineSync?: LineSync; lastCategorySync?: LineSync }
+export interface PennylaneConfig { companyId: string | null; companyName: string | null; tokenHint: string | null; lastDiagnostic?: unknown; lastSync?: Partial<Record<PennylaneKind, KindSync>>; lastLineSync?: LineSync; lastCategorySync?: LineSync; lastFileSync?: LineSync }
 
 /** Factures fournisseurs dont les catégories sont lues (jours) : 13 mois, pour la comparaison avec l'an dernier. */
 export const CATEGORY_SYNC_DAYS = 400;
@@ -58,6 +59,63 @@ async function syncInvoiceLines(organizationId: string, establishmentId: string,
     }
   }
   return { read, pending: todo.length - read, error: null };
+}
+
+/** Factures dont le fichier est lu à chaque synchronisation (le reste à la suivante). */
+export const FILE_SYNC_MAX = 40;
+
+/** Téléchargement d'un fichier de facture : octets, ou null si refusé ou trop lourd. */
+export type FileFetcher = (url: string) => Promise<Uint8Array | null>;
+
+function defaultFileFetcher(): FileFetcher {
+  if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") return mockInvoiceFile;
+  return async (url) => {
+    if (!/^https:\/\//.test(url)) return null;
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    if (!r.ok) return null;
+    const len = Number(r.headers.get("content-length") ?? "0");
+    if (len > INVOICE_FILE_MAX_BYTES) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    return buf.length > INVOICE_FILE_MAX_BYTES ? null : buf;
+  };
+}
+
+/** Transport fictif : une facture PDF de démonstration pour la pièce 9003 (boissons), avec des frais de port. */
+async function mockInvoiceFile(url: string): Promise<Uint8Array | null> {
+  if (!/facture-9003\.pdf$/.test(url)) return null;
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  ["Boissons Démo", "Facture PL-F-003", "Désignation Qté PU HT Montant HT", "Eau minérale 1L 24 bt 0,85 20,40", "Jus d'orange 1L 12 bt 2,10 25,20", "Sirop de grenadine 6 bt 4,50 27,00", "Frais de port 12,00", "Total HT 84,60"]
+    .forEach((t, i) => page.drawText(t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), { x: 40, y: 800 - i * 20, size: 11, font }));
+  return doc.save();
+}
+
+/**
+ * Finance lot 1 : quand Pennylane ne donne ni quantité ni prix unitaire, ALTAIR lit le fichier de la facture
+ * (`public_file_url`, valable 30 minutes : lu juste après la liste). Factur-X d'abord, sinon texte du PDF. Une facture
+ * lue n'est plus relue ; une facture sans fichier, ou dont le lien a expiré, est réessayée à la synchronisation suivante.
+ */
+export async function syncInvoiceFiles(organizationId: string, establishmentId: string, dbx: DB, fileFetcher: FileFetcher = defaultFileFetcher()): Promise<LineSync> {
+  const R = schema.pennylaneRecords;
+  const since = addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()), -LINE_SYNC_DAYS);
+  const rows = await dbx.select({ id: R.id, lines: R.lines, raw: R.raw, fileSource: R.fileSource }).from(R).where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId),
+    eq(R.kind, "supplier_invoice"), gte(R.date, since), sql`(${R.fileReadAt} IS NULL OR ${R.fileSource} IN ('absent', 'erreur'))`)).orderBy(desc(R.date));
+  const todo = rows.filter((r) => r.lines !== null && !linesHaveQuantities(r.lines));
+  let read = 0;
+  for (const r of todo.slice(0, FILE_SYNC_MAX)) {
+    const raw = r.raw as Record<string, unknown>;
+    const url = typeof raw.public_file_url === "string" ? raw.public_file_url : typeof raw.source_file_url === "string" ? raw.source_file_url : null;
+    if (!url) { if (r.fileSource !== "absent") await dbx.update(R).set({ fileSource: "absent", fileReadAt: new Date() }).where(eq(R.id, r.id)); continue; }
+    let bytes: Uint8Array | null = null;
+    try { bytes = await fileFetcher(url); } catch { bytes = null; }
+    if (!bytes) { await dbx.update(R).set({ fileSource: "erreur", fileReadAt: new Date() }).where(eq(R.id, r.id)); continue; }
+    const f = await readInvoiceFile(bytes);
+    await dbx.update(R).set({ fileLines: f.lines.length ? f.lines : null, fileSource: f.source, fileReadAt: new Date(), deliveryFeeHt: f.deliveryFeeHt }).where(eq(R.id, r.id));
+    read++;
+  }
+  return { read, pending: Math.max(0, todo.length - FILE_SYNC_MAX), error: null };
 }
 
 /**
@@ -160,7 +218,7 @@ export async function syncPennylane(ctx: AccessContext, establishmentId: string,
  * (integration_sync_runs), met à jour la santé (échecs consécutifs) et la prochaine lecture automatique.
  * Le planificateur l'appelle sans personne connectée : la connexion vient d'une requête filtrée par organisation.
  */
-export async function runPennylaneSync(c: Connection, by: { userId: string | null; trigger: "manual" | "auto" }, dbx: DB = defaultDb, fetcher?: Fetcher, now: Date = new Date()) {
+export async function runPennylaneSync(c: Connection, by: { userId: string | null; trigger: "manual" | "auto" }, dbx: DB = defaultDb, fetcher?: Fetcher, now: Date = new Date(), fileFetcher?: FileFetcher) {
   if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   const establishmentId = c.establishmentId;
   const token = open(c.secretEnc);
@@ -190,9 +248,11 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
     }
   }
   let categorySync: LineSync | null = null;
+  let fileSync: LineSync | null = null;
   if (result.supplier_invoice && !result.supplier_invoice.error) {
     lineSync = await syncInvoiceLines(c.organizationId, establishmentId, token, dbx, fetcher);
     categorySync = await syncInvoiceCategories(c.organizationId, establishmentId, token, dbx, fetcher);
+    fileSync = await syncInvoiceFiles(c.organizationId, establishmentId, dbx, fileFetcher).catch((e) => { console.error("[pennylane] fichiers des factures", e); return { read: 0, pending: 0, error: "Erreur technique." }; });
     // Prix des articles (et donc coût des fiches techniques) recalculés depuis les lignes lues.
     try { await refreshPennylanePricesUnchecked(c.organizationId, establishmentId, dbx, { userId: by.userId }); }
     catch (e) { console.error("[pennylane] prix des articles", e); }
@@ -206,7 +266,7 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
   const finished = new Date();
   await dbx.transaction(async (tx) => {
     await tx.update(schema.integrationConnections).set({
-      publicConfig: { ...(c.publicConfig as PennylaneConfig), lastSync: result, ...(lineSync ? { lastLineSync: lineSync } : {}), ...(categorySync ? { lastCategorySync: categorySync } : {}) },
+      publicConfig: { ...(c.publicConfig as PennylaneConfig), lastSync: result, ...(lineSync ? { lastLineSync: lineSync } : {}), ...(categorySync ? { lastCategorySync: categorySync } : {}), ...(fileSync ? { lastFileSync: fileSync } : {}) },
       consecutiveFailures: failures,
       nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),
       ...(okAny ? { lastSyncAt: finished, status: "connected" as const, lastError: null } : { status: "error" as const, lastError: fatal ?? "Aucune liste n'a pu être lue." }),
@@ -216,7 +276,7 @@ export async function runPennylaneSync(c: Connection, by: { userId: string | nul
       counts: Object.fromEntries(PENNYLANE_KINDS.map((k, i) => [k.kind, parts[i]!.count])),
       errors: Object.fromEntries(PENNYLANE_KINDS.flatMap((k, i) => (parts[i]!.error ? [[k.kind, parts[i]!.error]] : []))),
     });
-    await writeAudit(tx, { organizationId: c.organizationId, userId: by.userId, action: "pennylane.sync", entityType: "integration", entityId: c.id, after: { establishmentId, trigger: by.trigger, outcome, result, lineSync, categorySync } });
+    await writeAudit(tx, { organizationId: c.organizationId, userId: by.userId, action: "pennylane.sync", entityType: "integration", entityId: c.id, after: { establishmentId, trigger: by.trigger, outcome, result, lineSync, categorySync, fileSync } });
   });
   return result;
 }

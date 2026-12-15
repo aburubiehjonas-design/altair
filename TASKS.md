@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance lot 1 : Finance › Factures, chaque facture Pennylane reliée à sa commande (écart, port malgré franco, sans commande, doublon) ; lignes lues dans la facture électronique ou le PDF (v0.451 provisoire, migration 0235).
 - [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.450). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.
 - [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.449).
 - [ ] Instagram/Facebook : première connexion réelle (page de Jonas), dater la vérification Meta ; vérification d'entreprise AJM + examen Meta (accès avancé) pour les autres restaurants, avec l'accord de Jonas.

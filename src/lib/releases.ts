@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.451.0",
+    date: "2026-12-15",
+    title: "Finance : chaque facture reliée à sa commande",
+    highlights: [
+      { text: "Finance › Factures : chaque facture Pennylane reliée à sa commande, avec l'écart à récupérer, les factures sans commande et les doublons.", href: "/finance/factures" },
+      { text: "Quand Pennylane ne donne pas les quantités, ALTAIR les lit dans la facture électronique ou le PDF, frais de port compris.", href: "/finance/factures" },
+    ],
+  },
+  {
     version: "0.450.0",
     date: "2026-12-14",
     title: "Achats : commander comme d'habitude, un panier pour tout le restaurant",

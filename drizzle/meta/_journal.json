@@ -1646,6 +1646,13 @@
       "when": 1797288916102,
       "tag": "0234_panier_partage",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797300561217,
+      "tag": "0235_finance_factures",
+      "breakpoints": true
     }
   ]
 }

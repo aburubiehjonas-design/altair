@@ -3797,6 +3797,16 @@ export const pennylaneRecords = pgTable("pennylane_records", {
    * (factures fournisseurs : GET /supplier_invoices/{id}/categories ; transactions : embarquées dans la liste).
    */
   categories: jsonb("categories").$type<{ id: string; label: string; weight: string | null; groupId: string | null }[]>(),
+  /**
+   * Finance lot 1 (v0.451) : lignes lues dans le fichier de la facture (facture électronique Factur-X, sinon texte du PDF),
+   * quand Pennylane ne donne ni quantité ni prix unitaire. Null = pas encore lu ; `fileSource` dit d'où elles viennent.
+   */
+  fileLines: jsonb("file_lines").$type<{ label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null; vatRate: string | null }[]>(),
+  /** facturx, pdf_texte, illisible (PDF scanné ou abîmé), absent (pas de fichier), erreur (téléchargement refusé). */
+  fileSource: text("file_source"),
+  fileReadAt: timestamp("file_read_at", { withTimezone: true }),
+  /** Frais de port ou de livraison lus sur la facture (HT) ; null = aucun ou non lu. */
+  deliveryFeeHt: money("delivery_fee_ht"),
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
