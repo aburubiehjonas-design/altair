@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance lot 2 : Finance › À payer, factures par échéance, bon à payer ou ne pas payer (blocage automatique sur écart ou doublon), un clic pour changer (v0.453, migration 0236).
+- [x] Finance lot 1 : Finance › Factures, chaque facture Pennylane reliée à sa commande (écart, port malgré franco, sans commande, doublon) ; lignes lues dans la facture électronique ou le PDF (v0.451, migration 0235).
 - [x] Achats sur téléphone : photos cassées remplacées par l'illustration, photothèque relue dès qu'elle change, pack lu dans le nom (« 6×1.5L »), lignes Commander compactes, barres d'action alignées (v0.452).
 - [x] Finance lot 1 : Finance › Factures, chaque facture Pennylane reliée à sa commande (écart, port malgré franco, sans commande, doublon) ; lignes lues dans la facture électronique ou le PDF (v0.451 provisoire, migration 0235).
 - [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.450). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.

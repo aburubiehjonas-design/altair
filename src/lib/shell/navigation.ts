@@ -17,7 +17,7 @@ import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   accueil: ["dashboard.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
   intelligence: ["ai.use"],
-  finance: ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
+  finance: ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "a-payer": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
   "pre-bilan": ["finance.view"], "commissions-redevances": ["finance.view"], budget: ["finance.view"], previsions: ["finance.view"],
   simulations: ["finance.view"], abonnements: ["finance.view"], "masse-salariale": ["finance.view"],
   charges: ["expenses.view"], comptabilite: ["bank.view"], banque: ["bank.view"], investissements: ["investments.view"],
