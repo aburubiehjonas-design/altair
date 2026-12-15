@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
@@ -83,8 +84,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                     </button>
                     {on && (shot ? (
                       <span className="relative my-3 mr-4 shrink-0 self-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={shot.url} alt={`Photo : ${t.name}`} className="h-16 w-16 rounded-xl border border-border object-cover" data-cleaning-photo={t.id} />
+                        <Img src={shot.url} alt={`Photo : ${t.name}`} className="h-16 w-16 rounded-xl border border-border object-cover" data-cleaning-photo={t.id} />
                         <button type="button" onClick={() => dropShot(t.id)} aria-label={`Retirer la photo de ${t.name}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
                       </span>
                     ) : (

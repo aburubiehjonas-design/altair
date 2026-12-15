@@ -4,6 +4,7 @@
  * zone « Pour la Société », puis un clic sur « Signer et tamponner ». Les décalages partent en points PDF (sigDx, sigDy,
  * stampDx, stampDy) et sont bornés côté PDF (±120 en largeur, ±40 en hauteur).
  */
+import { Img } from "@/components/ui/img";
 import { useRef, useState } from "react";
 import { pageZoom } from "@/lib/web/page-zoom";
 
@@ -54,13 +55,13 @@ export function SignPlacement({ marks, today }: { marks: EmployerMarksPreview; t
             <div className="relative mt-6 h-[60px]" style={{ width: ZONE_W }}>
               {marks.signature && (
                 <Draggable label="Signature" pos={sig} onMove={(p) => setSig(limit(p))} testId="signature">
-                  <img src={marks.signature} alt="" className="h-[50px] max-w-[150px] object-contain" draggable={false} />
+                  <Img src={marks.signature} alt="" className="h-[50px] max-w-[150px] object-contain" draggable={false} />
                 </Draggable>
               )}
               {marks.stamp && useStamp && (
                 <div className="absolute" style={{ left: 120 / PT_PER_PX }}>
                   <Draggable label="Tampon" pos={st} onMove={(p) => setSt(limit(p))} testId="tampon">
-                    <img src={marks.stamp} alt="" className="max-h-[70px] max-w-[110px] object-contain opacity-90" draggable={false} />
+                    <Img src={marks.stamp} alt="" className="max-h-[70px] max-w-[110px] object-contain opacity-90" draggable={false} />
                   </Draggable>
                 </div>
               )}

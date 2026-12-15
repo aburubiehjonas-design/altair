@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
@@ -26,8 +27,7 @@ export function RecipePhoto({ recipeId, name, photoUrl, canManage }: { recipeId:
   return (
     <div>
       {photoUrl
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={photoUrl} alt={`Photo du plat : ${name}`} className="aspect-[4/3] w-full rounded-2xl border border-border bg-surface-2 object-cover" data-recipe-photo />
+        ? <Img src={photoUrl} alt={`Photo du plat : ${name}`} className="aspect-[4/3] w-full rounded-2xl border border-border bg-surface-2 object-cover" data-recipe-photo />
         : <div className="grid aspect-[4/3] w-full place-items-center rounded-2xl border border-dashed border-border-strong bg-surface/60 text-sm text-muted">Aucune photo du plat</div>}
       {canManage && (
         <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">

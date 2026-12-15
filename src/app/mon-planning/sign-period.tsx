@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { signMyPeriodAction } from "./actions";
@@ -15,8 +16,7 @@ export function SignPeriodForm({ period, start, onFile }: { period: string; star
       {onFile ? (
         <div className="rounded-[12px] border border-border bg-surface-2 px-3 py-2" data-signature-on-file>
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Votre signature</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={onFile} alt="Votre signature enregistrée" className="mx-auto h-16 object-contain" />
+          <Img src={onFile} alt="Votre signature enregistrée" className="mx-auto h-16 object-contain" />
         </div>
       ) : (
         <>

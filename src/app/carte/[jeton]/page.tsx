@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { AltairMark } from "@/components/brand/logo";
 import { publicMenuCard } from "@/lib/services/menu-cards";
@@ -46,8 +47,7 @@ export default async function PublicMenuCardPage({ params }: { params: Promise<{
       <div className="space-y-4">
         {card.pages.map((pg) => (
           <div key={pg.n} className="relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" style={{ aspectRatio: `${pg.w} / ${pg.h}` }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/carte/${jeton}/page/${pg.n}?v=${v}`} alt={`${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading={pg.n > 1 ? "lazy" : "eager"} />
+            <Img src={`/carte/${jeton}/page/${pg.n}?v=${v}`} alt={`${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading={pg.n > 1 ? "lazy" : "eager"} />
             {boxes.filter((b) => b.page === pg.n).map((b) => (
               <span key={b.id} className="absolute" aria-hidden style={{ left: pct(b.x, pg.w), top: pct(b.y, pg.h), width: pct(b.w, pg.w), height: pct(b.h, pg.h) }}>
                 <span className="absolute inset-0 bg-white/55" />

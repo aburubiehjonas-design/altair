@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -101,8 +102,7 @@ export default async function QualitePage({ searchParams }: { searchParams: Prom
                         {c.comment && <p className="text-xs text-muted">{c.comment}</p>}</div>
                       <div className="flex items-center gap-2">
                         {c.hasPhoto && <a href={`/haccp/qualite/photo?id=${c.id}`} target="_blank" rel="noreferrer">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={`/haccp/qualite/photo?id=${c.id}`} alt={`Assiette ${c.recipeName}`} className="h-14 w-20 rounded-xl border border-border object-cover" /></a>}
+                          <Img src={`/haccp/qualite/photo?id=${c.id}`} alt={`Assiette ${c.recipeName}`} className="h-14 w-20 rounded-xl border border-border object-cover" /></a>}
                         <Badge tone={c.conform ? "success" : "danger"}>{c.conform ? "Conforme" : "Non conforme"}</Badge>
                       </div>
                     </li>

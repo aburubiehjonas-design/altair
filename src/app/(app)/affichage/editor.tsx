@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { loadImage, useLoadedImage } from "@/lib/react/use-loaded-image";
 import { Download, FileDown, ImagePlus, LayoutGrid, Palette, Save, Sparkles } from "lucide-react";
@@ -492,8 +493,7 @@ export function PosterEditor(p: PosterEditorProps) {
                   {themeBackgrounds.map((b) => (
                     <button key={b.id} type="button" title={b.title} aria-label={`Fond : ${b.title}`} aria-pressed={backgroundId === b.id} onClick={() => { setBackgroundId(b.id); setDirty(true); }}
                       className={`overflow-hidden rounded-[8px] border ${backgroundId === b.id ? "border-accent ring-2 ring-accent" : "border-border"}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={b.thumbUrl} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
+                      <Img src={b.thumbUrl} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                     </button>
                   ))}
                 </div>

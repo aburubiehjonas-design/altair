@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
@@ -129,8 +130,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       {!initial.id && (
         <div className="flex items-center gap-4">
           <label className="relative grid h-24 w-24 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-2xl border border-dashed border-border-strong bg-surface-2/60 text-muted hover:border-accent hover:text-accent" data-recipe-photo-pick>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {photo ? <img src={photo.url} alt="Photo du plat" className="h-full w-full object-cover" /> : <ImagePlus className="h-7 w-7" aria-hidden />}
+            {photo ? <Img src={photo.url} alt="Photo du plat" className="h-full w-full object-cover" /> : <ImagePlus className="h-7 w-7" aria-hidden />}
             <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" aria-label="Photo du plat" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
           </label>
           <input ref={photoInput} type="file" name="photo" className="hidden" tabIndex={-1} aria-hidden />
@@ -154,8 +154,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
         {categories.length > 0 && (
           <div className="lg:col-span-2"><Label htmlFor="r-category">Catégorie</Label>
             <div className="flex items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={recipeCategoryIconUrl(shownCategory?.icon)} alt="" className="h-9 w-9 shrink-0" aria-hidden />
+              <Img src={recipeCategoryIconUrl(shownCategory?.icon)} alt="" className="h-9 w-9 shrink-0" aria-hidden />
               <Select id="r-category" value={head.categoryId} onChange={(e) => setHead({ ...head, categoryId: e.target.value })} data-recipe-category>
                 <option value="">Automatique{guessedCategory ? ` : ${guessedCategory.name}` : ""}</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

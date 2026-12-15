@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -42,8 +43,7 @@ export default async function PlatformBackgroundsPage() {
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
                 {items.filter((i) => i.theme === t).map((i) => (
                   <li key={i.id} className="space-y-2" data-background={i.title}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/plateforme/affichage/fond/${i.id}?mini=1`} alt={i.title} loading="lazy" className="aspect-[3/4] w-full rounded-[10px] border border-border object-cover" />
+                    <Img src={`/plateforme/affichage/fond/${i.id}?mini=1`} alt={i.title} loading="lazy" className="aspect-[3/4] w-full rounded-[10px] border border-border object-cover" />
                     <p className="truncate text-sm font-medium">{i.title}</p>
                     <p className="text-xs text-muted">{i.width} × {i.height} px · <Badge tone={i.audience === "tous" ? "success" : "info"}>{AUDIENCES[i.audience as Audience] ?? i.audience}</Badge></p>
                     <p className="line-clamp-2 text-xs text-muted">{who(i)}</p>

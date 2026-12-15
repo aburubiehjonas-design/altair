@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </dl>
           {d.fileName ? (
             <div className="space-y-2">
-              {isImage && <img src={`/documents/${d.id}/fichier`} alt={d.title} className="max-h-96 rounded-xl border border-border object-contain" />}
+              {isImage && <Img src={`/documents/${d.id}/fichier`} alt={d.title} className="max-h-96 rounded-xl border border-border object-contain" />}
               <div className="flex flex-wrap gap-2">
                 <a href={`/documents/${d.id}/fichier`} target="_blank" rel="noopener" className={`${small} inline-flex items-center gap-1.5`}><FileDown className="h-4 w-4" aria-hidden />Ouvrir {d.fileName}</a>
                 <a href={`/documents/${d.id}/fichier?dl=1`} className={`${small} inline-flex items-center`}>Télécharger</a>

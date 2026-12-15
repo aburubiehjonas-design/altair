@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { completeTraceAction, readTraceLabelAction, recordTraceAction, traceItemByBarcodeAction } from "../actions";
@@ -76,8 +77,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       {complete ? (
         complete.photoIds.length ? (
           <div className="flex flex-wrap gap-2">{complete.photoIds.map((id, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <a key={id} href={`/haccp/tracabilite/photo/${id}`} target="_blank" rel="noopener"><img src={`/haccp/tracabilite/photo/${id}`} alt={`Photo ${i + 1} de l'étiquette à compléter`} className="h-28 w-28 rounded-xl border border-border object-cover" /></a>
+            <a key={id} href={`/haccp/tracabilite/photo/${id}`} target="_blank" rel="noopener"><Img src={`/haccp/tracabilite/photo/${id}`} alt={`Photo ${i + 1} de l'étiquette à compléter`} className="h-28 w-28 rounded-xl border border-border object-cover" /></a>
           ))}</div>
         ) : <p className="text-sm text-muted">Étiquette sans photo.</p>
       ) : <PhotoPicker picker={shots} busy={busy} onFiles={onFiles} />}

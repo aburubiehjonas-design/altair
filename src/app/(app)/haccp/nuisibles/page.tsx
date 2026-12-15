@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -60,8 +61,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                 {v.products && <p className="mt-1 text-sm text-muted"><span className="font-medium text-fg">Produits utilisés :</span> {v.products}</p>}
                 {v.hasSignature && (
                   <div className="mt-2 flex items-end gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/haccp/nuisibles/signature/${v.id}`} alt={`Signature de ${v.signerName ?? "technicien"}`} className="h-12 rounded-lg border border-border bg-white p-1" />
+                    <Img src={`/haccp/nuisibles/signature/${v.id}`} alt={`Signature de ${v.signerName ?? "technicien"}`} className="h-12 rounded-lg border border-border bg-white p-1" />
                     <p className="text-[11px] text-muted">Signé par {v.signerName} le {fmtDateTime(new Date(v.signedAt!))}</p>
                   </div>
                 )}

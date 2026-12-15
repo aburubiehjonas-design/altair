@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
@@ -177,8 +178,7 @@ export function CreditPhotoForm({ id }: { id: string }) {
     <form action={submit} className="space-y-2" data-credit-photo-form>
       <input type="hidden" name="id" value={id} />
       <input id="cr-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" /><label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
+      {preview ? <div className="flex items-center gap-3"><Img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" /><label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
         : <label htmlFor="cr-photo" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border-strong text-sm font-medium text-muted hover:bg-surface-2 touch-manipulation">Prendre ou choisir une photo</label>}
       {photo && <Button type="submit" size="sm" disabled={pending}>{pending ? "Envoi…" : "Joindre la photo"}</Button>}
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>

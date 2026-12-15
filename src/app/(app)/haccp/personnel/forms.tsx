@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
@@ -53,8 +54,7 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
         {shot ? (
           <div className="flex items-center gap-3">
             {shot.blob.type === "application/pdf" ? <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF : {shot.name}</span>
-              // eslint-disable-next-line @next/next/no-img-element
-              : <img src={shot.url} alt="Attestation photographiée" className="h-24 w-24 rounded-xl border border-border object-cover" />}
+              : <Img src={shot.url} alt="Attestation photographiée" className="h-24 w-24 rounded-xl border border-border object-cover" />}
             <button type="button" onClick={() => setShot(null)} className="text-sm text-danger underline">Retirer</button>
           </div>
         ) : (

@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordTraceQuickAction } from "../actions";
@@ -106,8 +107,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
           <ul className="flex flex-wrap gap-3" data-burst-strip>{shots.map((s, i) => (
             <li key={s.url} className="relative">
               <a href={s.url} target="_blank" rel="noopener">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={s.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
+                <Img src={s.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
               </a>
               <button type="button" onClick={() => remove(s.url)} disabled={saving} aria-label={`Retirer la photo ${i + 1}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50" data-burst-remove><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
             </li>

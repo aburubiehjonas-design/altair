@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalendarCheck, MapPin, Phone, UtensilsCrossed } from "lucide-react";
@@ -95,8 +96,7 @@ export default async function RestaurantPage({ params }: Props) {
           </div>
           <div className="space-y-4">{card.pages.map((pg) => (
             <div key={pg.n} className="relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" style={{ aspectRatio: `${pg.w} / ${pg.h}` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/carte/${r.menu!.token}/page/${pg.n}?v=${v}`} alt={`${r.name}, ${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading="lazy" />
+              <Img src={`/carte/${r.menu!.token}/page/${pg.n}?v=${v}`} alt={`${r.name}, ${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading="lazy" />
             </div>
           ))}</div>
           {menuLines.length > 0 && (

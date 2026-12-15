@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   Ban, Bold, CalendarDays, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
@@ -411,8 +412,7 @@ export function CardEditor(p: CardEditorProps) {
           <div key={pg.n} ref={(el) => { if (el) pageEls.current.set(pg.n, el); else pageEls.current.delete(pg.n); }}
             className="relative w-full overflow-hidden rounded-md border border-border bg-white shadow-sm" style={{ containerType: "inline-size", aspectRatio: `${pg.w} / ${pg.h}` }} data-card-page={pg.n}
             onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "IMG") setSel(null); }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/ma-carte/${p.id}/page/${pg.n}`} alt={`Page ${pg.n} de la carte d'origine`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+            <Img src={`/ma-carte/${p.id}/page/${pg.n}`} alt={`Page ${pg.n} de la carte d'origine`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
             {ops.masks.filter((m) => m.page === pg.n).map((m, k) => (
               <span key={`m${k}`} aria-hidden className="absolute" style={{ left: pct(m.x, pg.w), top: pct(m.y, pg.h), width: pct(m.w, pg.w), height: pct(m.h, pg.h), background: m.color }} />
             ))}

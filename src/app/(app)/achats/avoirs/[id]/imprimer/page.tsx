@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,8 +60,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
         <section className="mt-6 break-inside-avoid">
           <p className="mb-2 text-[11px] uppercase tracking-wider text-gray-500">Photos ({photos.length})</p>
           <div className="grid grid-cols-2 gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {photos.map((p, i) => <img key={p.id} src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1}`} className="max-h-72 w-full rounded border border-gray-300 object-contain" />)}
+            {photos.map((p, i) => <Img key={p.id} src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1}`} className="max-h-72 w-full rounded border border-gray-300 object-contain" />)}
           </div>
         </section>
       )}

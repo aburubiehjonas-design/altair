@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { pageZoom } from "@/lib/web/page-zoom";
 
@@ -67,7 +68,7 @@ export function SignaturePad({ name, label = "Tracez votre signature", initial =
   return (
     <div>
       <p className="mb-1 text-sm font-medium">{label}</p>
-      {initial && empty && <p className="mb-1 text-xs text-muted">Signature enregistrée : <img src={initial} alt="Signature enregistrée" className="inline h-8 rounded bg-white px-1 align-middle" /></p>}
+      {initial && empty && <p className="mb-1 text-xs text-muted">Signature enregistrée : <Img src={initial} alt="Signature enregistrée" className="inline h-8 rounded bg-white px-1 align-middle" /></p>}
       <canvas ref={canvas} aria-label={label} role="img" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
         className={`${canvasClassName} w-full touch-none rounded-lg border border-dashed border-border bg-white`} />
       <div className="mt-1 flex items-center justify-between text-xs text-muted">

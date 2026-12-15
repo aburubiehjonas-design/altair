@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -47,8 +48,7 @@ export default async function MediathequePage({ searchParams }: { searchParams: 
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5" data-media-count={items.length}>
           {items.map((m) => (
             <li key={m.id} className="overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs" data-media={m.title}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/media/${m.id}`} alt={m.title} loading="lazy" className="aspect-square w-full bg-surface-2 object-cover" />
+              <Img src={`/media/${m.id}`} alt={m.title} loading="lazy" className="aspect-square w-full bg-surface-2 object-cover" />
               <div className="space-y-1 p-3 text-xs">
                 <p className="truncate text-sm font-medium" title={m.title}>{m.title}</p>
                 <p className="text-muted">{MEDIA_SOURCES[m.source as MediaSource] ?? m.source}{m.recipeId && m.recipeName ? <> · <Link href={`/menus/${m.recipeId}`} className="text-accent hover:underline">{m.recipeName}</Link></> : null}{m.establishmentId ? ` · ${estName.get(m.establishmentId) ?? ""}` : ""}</p>

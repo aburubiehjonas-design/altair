@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -76,8 +77,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       </div>
       <div>
         <input id="fb-shot" name="screenshotInput" type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
+        {preview ? <div className="flex items-center gap-3"><Img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
           : <label htmlFor="fb-shot" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Joindre une capture d&apos;écran ou une photo (facultatif)</label>}
         {kind === "probleme" && <p className="mt-1.5 text-xs text-muted">Un problème n&apos;est visible que par vous et la direction.</p>}
       </div>

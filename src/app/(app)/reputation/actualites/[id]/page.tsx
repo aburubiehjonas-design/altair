@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -74,8 +75,7 @@ export default async function GooglePostPage({ params, searchParams }: { params:
           <Card data-gpost-preview>
             <CardTitle hint="Aperçu indicatif : l'affichage exact dépend de Google.">Aperçu</CardTitle>
             {p.hasImage
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="Image de l'actualité" className="mb-2 max-h-72 w-auto rounded-xl" />
+              ? <Img src={`/reputation/actualites/image/${p.id}?v=${p.updatedAt.getTime()}`} alt="Image de l'actualité" className="mb-2 max-h-72 w-auto rounded-xl" />
               : <p className="mb-2 text-xs text-muted">Sans image.</p>}
             {p.eventTitle && <p className="text-sm font-semibold">{p.eventTitle}</p>}
             {p.eventStartDate && <p className="text-xs text-muted">Du {p.eventStartDate}{p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate}{p.eventEndTime ? ` ${p.eventEndTime}` : ""}</p>}
