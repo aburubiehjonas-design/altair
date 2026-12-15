@@ -35,6 +35,7 @@ import { DevelopmentCard } from "@/components/team/development-card";
 import { transferTargets } from "@/lib/services/employee-transfer";
 import { transferEmployeeAction } from "../transfer-actions";
 import { formatPhone } from "@/lib/contact";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -94,6 +95,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <div className="min-w-0">
               <h1 className="break-words text-[22px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
               <p className="mt-1 text-sm text-muted">Matricule {e.registryNumber}{current ? ` · ${current.position}` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</p>
+              <RowHistory ctx={s.ctx} entityType="employee" entityId={e.id} className="mt-1" />
               {hierarchy.supervised.length > 0 && (
                 <Link href={`/equipe/${e.id}?onglet=${tab}&fenetre=supervises`} scroll={false} data-supervises
                   className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--mod-rh-soft)] px-3 py-1 text-sm font-medium text-[var(--mod-rh)] hover:brightness-95">

@@ -4,6 +4,7 @@
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**15/12/2026 (v0.462)** : base de données lot 2 sur 6 : qui a fait quoi sur chaque fiche, journal partout, contrôle du journal chaque nuit.
 **15/12/2026 (v0.461)** : base de données lot 1 sur 6 : listes fermées, unités et heures rangées, e-mail/téléphone/SIRET sous une seule forme, 286 index de liens, argent au même format.
 **15/12/2026 (v0.460)** : audit Finance, lot 3 sur 3 : Finance lisible en 10 secondes sur téléphone (barre Finance, bénéfice après impôt, « En bref »).
 

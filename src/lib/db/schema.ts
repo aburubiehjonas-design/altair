@@ -590,7 +590,28 @@ export const auditLog = pgTable("audit_log", {
   chainSeq: bigint("chain_seq", { mode: "number" }),
   prevHash: text("prev_hash"),
   rowHash: text("row_hash"),
-}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq)]);
+}, (t) => [index("audit_org_idx").on(t.organizationId, t.createdAt), index("audit_org_est_idx").on(t.organizationId, t.establishmentId, t.createdAt), uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
+  // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.
+  index("audit_log_entity_idx").on(t.organizationId, t.entityType, t.entityId, t.createdAt)]);
+
+/**
+ * Contrôle de la chaîne du journal d'audit chaque nuit (v0.462, lot 2 Base de données, ADR-289) : une ligne par
+ * organisation et par contrôle. La dernière ligne vue (numéro + empreinte complète) est gardée pour voir, au contrôle
+ * suivant, si des lignes ont disparu à la fin de la chaîne (ce que la vérification seule ne voit pas). L'application n'y fait qu'ajouter.
+ */
+export const auditChainChecks = pgTable("audit_chain_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  ok: boolean("ok").notNull(),
+  lines: integer("lines").notNull(),
+  lastSeq: bigint("last_seq", { mode: "number" }),
+  lastHash: text("last_hash"),
+  brokenSeq: bigint("broken_seq", { mode: "number" }),
+  reason: text("reason"),
+  durationMs: integer("duration_ms").notNull().default(0),
+}, (t) => [index("audit_chain_checks_org_idx").on(t.organizationId, t.checkedAt),
+  check("audit_chain_checks_ok_ck", sql`${t.ok} = (${t.reason} IS NULL)`), check("audit_chain_checks_lines_ck", sql`${t.lines} >= 0`)]);
 
 /** Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). */
 export const mfaChallenges = pgTable("mfa_challenges", {

@@ -121,7 +121,7 @@ describe("consultation du journal", () => {
   });
 
   it("filtres d'adresse : valeurs invalides ignorées", () => {
-    expect(parseAuditFilters({ du: "2026-12-01", au: "hier", etablissement: "x", auteur: est1, objet: "a b", action: "purchase.", page: "-3" }))
-      .toEqual({ from: "2026-12-01", to: null, establishmentId: null, userId: est1, entityType: null, action: "purchase.", page: 1 });
+    expect(parseAuditFilters({ du: "2026-12-01", au: "hier", etablissement: "x", auteur: est1, objet: "a b", action: "purchase.", ligne: "pas-un-uuid", page: "-3" }))
+      .toEqual({ from: "2026-12-01", to: null, establishmentId: null, userId: est1, entityType: null, action: "purchase.", entityId: null, page: 1 });
   });
 });

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.462.0] — 15/12/2026 — Base de données, lot 2 : qui a fait quoi, partout
+
+### Ajouté (Jonas, 15/12/2026 : « savoir qui a fait quoi » ; lots un par un, chacun avec son feu vert)
+- **Historique d'une fiche** : sous le titre d'un salarié, d'un fournisseur, d'une commande, d'un client, d'un équipement ou d'un devis, « Créé par … le … · modifié par … le … · Historique (n) » ; le lien ouvre le journal d'audit filtré sur cette seule fiche (`?ligne=`). Visible avec le droit « Journal d'audit » seulement (`RowHistory`, `rowHistory` dans `src/lib/services/audit-journal.ts`, index `audit_log_entity_idx`).
+- **Contrôle du journal chaque nuit** (à partir de 3 h) : la chaîne d'empreintes de chaque organisation est recalculée et sa fin comparée au contrôle précédent (lignes supprimées ou réécrites à la fin = échec). Un échec prévient aussitôt les membres qui voient le journal (sujet « Sécurité du compte ») ; le dernier contrôle s'affiche en haut du journal. Table `audit_chain_checks` (migration 0239, RLS).
+- **Journal partout** : le compte technique créé pour une tablette HACCP ou Achats (et son changement de nom) est inscrit au journal. Un test (`tests/unit/audit-coverage.test.ts`) refuse tout nouveau service qui écrit sans journal, sauf exception écrite avec sa raison (données publiques en cache, traces techniques).
+- Tests : `tests/integration/audit-lot2.test.ts`, `tests/unit/audit-coverage.test.ts`. Décision : ADR-289. Limites : K-518.
+
 ## [0.461.0] — 15/12/2026 — Base de données, lot 1 : une base rangée et homogène
 
 ### Modifié (Jonas, 15/12/2026 : « Garder ma base, lancer les 6 lots », PostgreSQL gardé, pas de Supabase)

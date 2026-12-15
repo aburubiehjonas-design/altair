@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.462.0",
+    date: "2026-12-15",
+    title: "Qui a fait quoi, sur chaque fiche",
+    highlights: [
+      { text: "Sur une fiche salarié, fournisseur, commande, client, équipement ou devis : qui l'a créée, qui l'a modifiée, et son historique complet en un clic.", href: "/administration/journal" },
+      { text: "Chaque nuit, ALTAIR vérifie que le journal d'audit n'a pas été touché, et vous prévient tout de suite sinon.", href: "/administration/journal" },
+    ],
+    fixes: ["Le compte technique d'une tablette est maintenant inscrit au journal."],
+  },
+  {
     version: "0.461.0",
     date: "2026-12-15",
     title: "Base de données rangée et homogène",
