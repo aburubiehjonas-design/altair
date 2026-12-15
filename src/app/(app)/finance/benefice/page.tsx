@@ -93,9 +93,9 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
     try { return await getProfitBreakdown(s.ctx, scope.establishmentIds, p, { granularity: "month", compare: yearMode }); }
     catch (e) { if (e instanceof ProfitError) return null; throw e; }
   };
-  const y1 = data ? (compare === yearMode ? data : await sideCall(data.period)) : null;
+  // Test de charge 20 restaurants (v0.468) : les deux années de comparaison se calculent en même temps.
   const p1 = data ? comparisonPeriod(data.period, yearMode) : null;
-  const y2 = p1 ? await sideCall(p1) : null;
+  const [y1, y2] = await Promise.all([data ? (compare === yearMode ? data : sideCall(data.period)) : null, p1 ? sideCall(p1) : null]);
   const yearOf = (p: { from: string; to: string } | null | undefined) => (!p ? undefined : p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`);
   const n1 = y1?.total.compare?.line, n2 = y2?.total.compare?.line;
   const n1Label = yearOf(y1?.comparePeriod), n2Label = yearOf(y2?.comparePeriod);

@@ -50,19 +50,44 @@ async function loadOrder(ctx: AccessContext, id: string, dbx: DB) {
  * quantités reçues si la commande est reçue, prix commandés (facture). Libellés déjà vus sur les factures du produit et
  * références fournisseur servent d'alias. Sans contrôle de droits.
  */
-async function expectedLines(ctx: AccessContext, o: Order, basis: "commande" | "facture", dbx: DB): Promise<ExpectedLine[]> {
+async function expectedLines(ctx: AccessContext, o: Order, basis: "commande" | "facture", dbx: DB, pre?: ExpectedPrefetch): Promise<ExpectedLine[]> {
+  const data = pre ?? await prefetchExpected(ctx, [o], dbx);
+  return buildExpected(o, basis, data);
+}
+
+/**
+ * Test de charge 20 restaurants (v0.468) : lignes, alias et références de plusieurs commandes lus en 3 requêtes au lieu
+ * de 3 par commande (À payer, Factures, Contrôle des commandes lisaient jusqu'à 1 200 requêtes par page).
+ */
+export interface ExpectedPrefetch {
+  lines: { line: typeof schema.purchaseOrderLines.$inferSelect; name: string; unit: string; barcode: string | null; supplierRef: string | null; packSize: string | null }[];
+  aliases: { itemId: string | null; label: string }[];
+  offers: { itemId: string; supplierId: string; ref: string | null; label: string | null }[];
+}
+
+async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<ExpectedPrefetch> {
+  if (!orders.length) return { lines: [], aliases: [], offers: [] };
   const L = schema.purchaseOrderLines, I = schema.purchaseItems;
   const lines = await dbx.select({ line: L, name: I.name, unit: I.unit, barcode: I.barcode, supplierRef: I.supplierRef, packSize: I.packSize })
-    .from(L).innerJoin(I, eq(I.id, L.itemId)).where(and(eq(L.orderId, o.id), eq(L.organizationId, ctx.organizationId))).orderBy(L.position);
-  const ids = lines.map((l) => l.line.itemId);
-  const aliases = ids.length ? await dbx.selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label }).from(schema.purchaseInvoiceLines)
-    .where(and(eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), inArray(schema.purchaseInvoiceLines.itemId, ids))).limit(500) : [];
-  const offers = ids.length ? await dbx.select({ itemId: schema.supplierOffers.itemId, ref: schema.supplierOffers.supplierRef, label: schema.supplierOffers.label }).from(schema.supplierOffers)
-    .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), eq(schema.supplierOffers.supplierId, o.supplierId), inArray(schema.supplierOffers.itemId, ids), isNull(schema.supplierOffers.archivedAt))) : [];
+    .from(L).innerJoin(I, eq(I.id, L.itemId)).where(and(inArray(L.orderId, orders.map((o) => o.id)), eq(L.organizationId, ctx.organizationId))).orderBy(L.orderId, L.position);
+  const ids = [...new Set(lines.map((l) => l.line.itemId))];
+  const sups = [...new Set(orders.map((o) => o.supplierId))];
+  const [aliases, offers] = ids.length ? await Promise.all([
+    dbx.selectDistinct({ itemId: schema.purchaseInvoiceLines.itemId, label: schema.purchaseInvoiceLines.label }).from(schema.purchaseInvoiceLines)
+      .where(and(eq(schema.purchaseInvoiceLines.organizationId, ctx.organizationId), inArray(schema.purchaseInvoiceLines.itemId, ids))).limit(Math.max(500, ids.length * 20)),
+    dbx.select({ itemId: schema.supplierOffers.itemId, supplierId: schema.supplierOffers.supplierId, ref: schema.supplierOffers.supplierRef, label: schema.supplierOffers.label }).from(schema.supplierOffers)
+      .where(and(eq(schema.supplierOffers.organizationId, ctx.organizationId), inArray(schema.supplierOffers.supplierId, sups), inArray(schema.supplierOffers.itemId, ids), isNull(schema.supplierOffers.archivedAt))),
+  ]) : [[], []];
+  return { lines, aliases, offers };
+}
+
+function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
+  const own = data.lines.filter((l) => l.line.orderId === o.id).sort((a, b) => a.line.position - b.line.position);
+  const offers = data.offers.filter((x) => x.supplierId === o.supplierId);
   const received = basis === "facture" && o.status === "received";
-  return lines.map(({ line: l, name, unit, barcode, supplierRef, packSize }) => ({
+  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize }) => ({
     lineId: l.id, itemId: l.itemId, name, unit,
-    aliases: [...aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label), ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!)],
+    aliases: [...data.aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label), ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!)],
     references: [barcode, supplierRef, ...offers.filter((x) => x.itemId === l.itemId).map((x) => x.ref)].filter((x): x is string => !!x),
     packSize: l.packSize ?? packSize,
     quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
@@ -181,18 +206,33 @@ export function gapSummary(m: DocumentMatch): string {
   return (txt || "aucun écart") + impact;
 }
 
+const scanColumns = () => {
+  const S = schema.deliveryNoteScans;
+  return { id: S.id, orderId: S.orderId, status: S.status, extracted: S.extracted, error: S.error, mime: S.mime, size: S.size, createdAt: S.createdAt, createdBy: S.createdBy };
+};
+type ScanRow = typeof schema.deliveryNoteScans.$inferSelect;
+type Scan = Pick<ScanRow, "id" | "orderId" | "status" | "extracted" | "error" | "mime" | "size" | "createdAt" | "createdBy">;
+
 async function latestScan(ctx: AccessContext, orderId: string, dbx: DB) {
   const S = schema.deliveryNoteScans;
-  const [s] = await dbx.select({ id: S.id, status: S.status, extracted: S.extracted, error: S.error, mime: S.mime, size: S.size, createdAt: S.createdAt, createdBy: S.createdBy })
-    .from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.orderId, orderId))).orderBy(desc(S.createdAt)).limit(1);
+  const [s] = await dbx.select(scanColumns()).from(S).where(and(eq(S.organizationId, ctx.organizationId), eq(S.orderId, orderId))).orderBy(desc(S.createdAt)).limit(1);
   return s ?? null;
 }
 
-export async function deliveryNoteControlUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
-  const scan = await latestScan(ctx, o.id, dbx);
+/** Dernier bon de livraison de chaque commande, en une requête (tableaux de contrôle). */
+export async function prefetchLatestScans(ctx: AccessContext, orderIds: readonly string[], dbx: DB): Promise<Map<string, Scan>> {
+  if (!orderIds.length) return new Map();
+  const S = schema.deliveryNoteScans;
+  const rows = await dbx.selectDistinctOn([S.orderId], scanColumns()).from(S)
+    .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.orderId, [...orderIds]))).orderBy(S.orderId, desc(S.createdAt));
+  return new Map<string, Scan>(rows.map((r) => [r.orderId, r]));
+}
+
+export async function deliveryNoteControlUnchecked(ctx: AccessContext, o: Order, dbx: DB, pre?: { scans: Map<string, Scan>; expected: ExpectedPrefetch }) {
+  const scan = pre ? pre.scans.get(o.id) ?? null : await latestScan(ctx, o.id, dbx);
   if (!scan) return { scan: null, match: null, prefill: null };
   if (scan.status !== "lu" || !scan.extracted) return { scan, match: null, prefill: null };
-  const expected = await expectedLines(ctx, o, "commande", dbx);
+  const expected = await expectedLines(ctx, o, "commande", dbx, pre?.expected);
   const match = matchDocument(expected, scan.extracted.lines as DocumentLine[]);
   // Préremplissage de la réception : quantité et prix lus, ligne par ligne (0 pour un manquant).
   const prefill: Record<string, { quantity: string; unitPriceHt: string | null }> = {};
@@ -236,15 +276,17 @@ export interface InvoicePrefetch {
   records: { id: string; establishmentId: string; number: string | null; thirdParty: string | null; date: string | null; amount: string | null; lines: unknown; fileLines: unknown; deliveryFeeHt: string | null; label: string | null }[];
   numbers: Map<string, string[]>;
   suppliers: Map<string, string>;
+  /** Lignes attendues de toutes les commandes du tableau (test de charge 20 restaurants, v0.468). */
+  expected: ExpectedPrefetch;
 }
 
 export async function prefetchPennylaneInvoices(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<InvoicePrefetch> {
-  const empty: InvoicePrefetch = { connected: new Set(), records: [], numbers: new Map(), suppliers: new Map() };
+  const empty: InvoicePrefetch = { connected: new Set(), records: [], numbers: new Map(), suppliers: new Map(), expected: { lines: [], aliases: [], offers: [] } };
   if (!orders.length) return empty;
   const R = schema.pennylaneRecords, C = schema.integrationConnections, P = schema.purchaseInvoices;
   const ests = [...new Set(orders.map((o) => o.establishmentId))];
   const refs = orders.map((o) => o.receivedDate ?? o.expectedDate).sort();
-  const [conns, records, nums, sups] = await Promise.all([
+  const [conns, records, nums, sups, expected] = await Promise.all([
     dbx.select({ est: C.establishmentId }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, "pennylane"), inArray(C.establishmentId, ests))),
     dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
       .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, ests), eq(R.kind, "supplier_invoice"),
@@ -252,10 +294,11 @@ export async function prefetchPennylaneInvoices(ctx: AccessContext, orders: read
     dbx.select({ orderId: P.purchaseOrderId, n: P.invoiceNumber }).from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.purchaseOrderId, orders.map((o) => o.id)), isNull(P.cancelledAt))),
     dbx.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers).where(inArray(schema.suppliers.id, [...new Set(orders.map((o) => o.supplierId))])),
+    prefetchExpected(ctx, orders, dbx),
   ]);
   const numbers = new Map<string, string[]>();
   for (const x of nums) if (x.orderId) numbers.set(x.orderId, [...(numbers.get(x.orderId) ?? []), normalizeLabel(x.n ?? "").replace(/ /g, "")].filter(Boolean));
-  return { connected: new Set(conns.map((c) => c.est).filter((e): e is string => !!e)), records, numbers, suppliers: new Map(sups.map((x) => [x.id, x.name])) };
+  return { connected: new Set(conns.map((c) => c.est).filter((e): e is string => !!e)), records, numbers, suppliers: new Map(sups.map((x) => [x.id, x.name])), expected };
 }
 
 export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, pre?: InvoicePrefetch) {
@@ -285,7 +328,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   const records = raw.map((r) => ({ ...r, lines: effectiveLines(r as Parameters<typeof effectiveLines>[0]) }));
   if (!connected && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
   const sup = supName ? { name: supName } : null;
-  const expected = await expectedLines(ctx, o, "facture", dbx);
+  const expected = await expectedLines(ctx, o, "facture", dbx, pre?.expected);
   const byNumber = records.find((r) => r.number && numbers.includes(normalizeLabel(r.number).replace(/ /g, "")));
   type Rec = (typeof records)[number];
   let chosen: { r: Rec; how: string } | null = byNumber ? { r: byNumber, how: "numéro de facture" } : null;
