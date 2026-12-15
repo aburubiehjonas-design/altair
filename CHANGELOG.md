@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.472.0] — 15/12/2026 — Achats : plus de rappels « à commander »
+
+### Retiré (Jonas, 15/12/2026 : « tout ce qui est lié à commandes ça sert à rien, on sait ce qu'on doit commander et quand »)
+- Accueil « À faire » : plus de tâche « Commander <fournisseur> » (`src/lib/services/home-todo.ts`).
+- Accueil Achats « À faire maintenant » : plus de « Commander <fournisseur> » ni de bouton « Comme d'habitude » ; restent les livraisons du jour et en retard.
+- Notification du matin « fournisseurs à commander aujourd'hui » : retirée du planificateur (la catégorie garde les commandes récurrentes).
+- Restent : « Recevoir <fournisseur> », avoirs à relancer, hausses de prix, commandes à valider ; « D'habitude » dans Commander.
+- Aucune migration.
 ## [0.471.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
 
 ### Corrigé
