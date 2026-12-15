@@ -21,7 +21,7 @@ export const RELEASES = [
     date: "2026-12-15",
     title: "Choisir son restaurant une seule fois",
     highlights: [
-      { text: "Le bouton « Restaurant » est en haut à droite : le restaurant choisi vaut pour tous les modules, et aussi quand vous le choisissez dans une page." },
+      { text: "Le bouton « Restaurant » est en haut à droite : le restaurant choisi vaut pour tous les modules, et aussi quand vous le changez dans une page." },
       { text: "Sur une commande, un salarié ou un fournisseur ouverts, un fil « Module › Page » en haut montre où vous êtes et ramène en arrière." },
       { text: "Structure et administration commence par un sommaire : sociétés, établissements, membres, journal, données, mon compte." },
     ],

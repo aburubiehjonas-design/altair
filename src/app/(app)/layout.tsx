@@ -33,7 +33,7 @@ import { TabletTabs } from "../tablette/tablet-tabs";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { listEstablishments } from "@/lib/services/structure";
-import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, PAGE_ESTABLISHMENT_HEADER, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
@@ -193,7 +193,9 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const others = s.orgs.filter((o) => o.id !== s.org.id);
   if (ests.length < 2 && !others.length) return null;
-  const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ests.map((e) => e.id));
+  // L'en-tête montre le restaurant de la page (« ?e= », UX-10), sinon le choix retenu.
+  const ids = ests.map((e) => e.id);
+  const remembered = rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ?? rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
   const groups: RestaurantGroup[] = [{ label: s.org.name, options: [
     // « Tous » (audit ACHATS-002) : le bouton reste lisible sur un téléphone étroit.
     ...(ests.length > 1 ? [{ value: "e:all", label: "Tous" }] : []),

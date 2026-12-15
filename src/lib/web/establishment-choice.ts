@@ -3,6 +3,8 @@
  * précise pas « e ». La valeur n'est prise que si elle fait partie des établissements accessibles au compte.
  */
 export const ESTABLISHMENT_COOKIE = "altair_etablissement";
+/** Établissement demandé par l'adresse de la page (« ?e= »), posé par le proxy pour le bouton « Restaurant » de l'en-tête. */
+export const PAGE_ESTABLISHMENT_HEADER = "x-altair-etablissement-page";
 
 /** Choix retenu applicable aux établissements accessibles, sinon null. */
 export function rememberedEstablishment(value: string | null | undefined, accessible: readonly string[]): string | null {
