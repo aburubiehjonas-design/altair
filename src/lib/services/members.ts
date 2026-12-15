@@ -26,7 +26,6 @@ const FOREIGN_ACCOUNT = "Ce compte a aussi accès à une autre organisation : po
 
 /** Rôles qu'on peut donner depuis l'administration (le Propriétaire reste celui qui a créé l'organisation). */
 export const GRANTABLE_ROLES = ["admin", "director", "manager", "rh", "controller", "purchasing", "accountant", "chef", "viewer", "staff", "cuisine"] as const satisfies readonly Role[];
-export type GrantableRole = (typeof GRANTABLE_ROLES)[number];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 
 /**
@@ -255,8 +254,6 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "member.remove", entityType: "membership", entityId: membershipId, before: { userId: m.m.userId, role: m.m.role, email: m.email } });
   });
 }
-
-
 
 /**
  * Transférer la direction (UX-002, v0.413) : en un clic, un membre déjà connecté devient propriétaire (tous les établissements,

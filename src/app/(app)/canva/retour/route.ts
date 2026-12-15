@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { CanvaError, resolveCanvaReturn } from "@/lib/services/canva";
+import { redirectTo } from "@/lib/http/redirect";
 
 /**
  * Bouton « Retour » de l'éditeur Canva (adresse de retour déclarée chez Canva, v0.279) : jeton vérifié, puis page qui
@@ -8,7 +9,7 @@ import { CanvaError, resolveCanvaReturn } from "@/lib/services/canva";
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const s = await routeSession();
-  if (!s?.ctx) return Response.redirect(new URL(`/login?suite=${encodeURIComponent(u.pathname + u.search)}`, req.url), 302);
+  if (!s?.ctx) return redirectTo(`/login?suite=${encodeURIComponent(u.pathname + u.search)}`, 302);
   let target: string;
   try {
     const d = await resolveCanvaReturn(s.ctx, u.searchParams.get("correlation_jwt") ?? "");

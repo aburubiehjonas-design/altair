@@ -206,19 +206,6 @@ export async function deleteRoom(ctx: AccessContext, id: string, dbx: DB = defau
   });
 }
 
-/** Ordre des salles (onglets) : la liste complète des identifiants, dans l'ordre voulu. */
-export async function reorderRooms(ctx: AccessContext, establishmentId: string, ids: string[], dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const rooms = await dbx.select({ id: schema.floorRooms.id }).from(schema.floorRooms).where(and(eq(schema.floorRooms.establishmentId, establishmentId), eq(schema.floorRooms.organizationId, ctx.organizationId)));
-  const known = new Set(rooms.map((r) => r.id));
-  if (ids.some((id) => !known.has(id))) throw new FloorError("Salle introuvable.");
-  await dbx.transaction(async (tx) => {
-    for (const [i, id] of ids.entries()) await tx.update(schema.floorRooms).set({ sortOrder: i }).where(eq(schema.floorRooms.id, id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "floor_room.reorder", entityType: "floor_room", after: { ids } });
-  });
-}
-
 /** Tables actives d'un établissement (pour les réservations). */
 export async function establishmentTables(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "floor.view");

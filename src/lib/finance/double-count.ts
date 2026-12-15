@@ -106,12 +106,6 @@ export function detectDoubleCounting(expenses: readonly ExpenseForDedup[], purch
   return { kept, flags: out };
 }
 
-/** Résumé d'une exclusion pour les avertissements (« 2 charge(s) exclue(s)… : 300,00 € »). */
-export function excludedSummary(flags: readonly DoubleCountFlag[]): { count: number; amount: Money } {
-  const ex = flags.filter((f) => f.excluded);
-  return { count: ex.length, amount: Money.sum(ex.map((f) => Money.of(f.amountHt))) };
-}
-
 /* ── Masse salariale : charge « salaires et cotisations » saisie / estimation du planning (FIN-PAYROLL-003) ── */
 
 /** Recoupement entre une charge « payroll » et la masse salariale estimée des mêmes jours. */

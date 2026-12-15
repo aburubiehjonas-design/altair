@@ -1,15 +1,4 @@
-/**
- * Textes officiels reproduits sur les affichages RH (v0.409, ADR-AFFICHAGES-AUTO).
- *
- * Règles :
- * - Seuls des textes relevés dans la base LEGI de la DILA (version en vigueur) sont reproduits, avec leur identifiant
- *   Légifrance et leur date d'entrée en vigueur. Relevé : paquet npm @socialgouv/legi-data 2.587.0 (base LEGI publiée le
- *   12/12/2026), lu le 13/12/2026. Aucun texte n'est réécrit de mémoire.
- * - Les articles du Code pénal (222-33, 222-33-2, 225-1 à 225-4) ne figurent pas dans ce relevé : l'affiche donne leur lien
- *   officiel Légifrance (version toujours à jour) en QR code. À faire valider par un professionnel.
- */
 
-export const LEGAL_TEXTS_CHECKED_ON = "2026-12-13";
 
 export interface LegalArticle { num: string; id: string; since: string; text: string }
 

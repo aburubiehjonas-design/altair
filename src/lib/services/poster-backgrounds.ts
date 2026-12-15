@@ -12,7 +12,7 @@ import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { withoutTenant } from "@/lib/db/tenant";
-import { RESTAURANT_STYLES, isPosterTemplate, isRestaurantStyle, posterTemplate, type RestaurantStyle } from "@/lib/affichage/rules";
+import { isPosterTemplate, isRestaurantStyle, posterTemplate, type RestaurantStyle } from "@/lib/affichage/rules";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
 import { PlatformActionError, assertPlatformAdmin } from "./platform";
@@ -200,6 +200,4 @@ export async function backgroundBytesUnchecked(id: string, dbx: DB = defaultDb) 
   const [r] = await dbx.select({ data: BG.data, mime: BG.mime }).from(BG).where(eq(BG.id, id));
   return r ?? null;
 }
-
-export const STYLE_OPTIONS = Object.entries(RESTAURANT_STYLES).map(([value, label]) => ({ value, label }));
 

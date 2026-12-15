@@ -20,7 +20,6 @@ export function addMonths(iso: string, months: number): string {
   const ny = Math.floor(total / 12), nm = (total % 12) + 1;
   return fmt(ny, nm, Math.min(d, daysIn(ny, nm)));
 }
-export const addYears = (iso: string, years: number) => addMonths(iso, years * 12);
 export function addDays(iso: string, days: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -56,7 +55,6 @@ export const CANDIDATE_SOURCES = [
   { code: "ecole", label: "École hôtelière" },
   { code: "autre", label: "Autre" },
 ] as const;
-export type CandidateSource = (typeof CANDIDATE_SOURCES)[number]["code"];
 export const sourceLabel = (c: string) => CANDIDATE_SOURCES.find((s) => s.code === c)?.label ?? c;
 
 export const OPENING_STATUSES = [
@@ -64,7 +62,6 @@ export const OPENING_STATUSES = [
   { code: "pourvu", label: "Pourvu" },
   { code: "ferme", label: "Fermé" },
 ] as const;
-export type OpeningStatus = (typeof OPENING_STATUSES)[number]["code"];
 
 /**
  * Conservation des candidatures non retenues : 2 ans après le dernier contact, sauf accord du candidat pour plus longtemps.
@@ -158,7 +155,6 @@ export const TRAINING_CATEGORIES = [
   { code: "langues", label: "Langues", validityMonths: null },
   { code: "autre", label: "Autre", validityMonths: null },
 ] as const;
-export type TrainingCategory = (typeof TRAINING_CATEGORIES)[number]["code"];
 export const trainingCategoryLabel = (c: string) => TRAINING_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 export const TRAINING_VALIDITY_SOURCE = "SST : INRS (24 mois) ; permis d'exploitation : C. santé publ. L3332-1-1 (10 ans). Vérifié le 01/12/2026, à faire valider.";
 

@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, EXPENSE_CATEGORIES, Money, toDecimal, valuationLabel, type ExpenseCategory, type Figure, type Period } from "@/lib/finance";
 import { getOperatingResult } from "./reporting";
-import { getProfitBreakdown, type ProfitBreakdown } from "./profit";
+import { getProfitBreakdown } from "./profit";
 import { requireEstablishment } from "./scope";
 import { getValuationMethod } from "./valuation";
 
@@ -85,4 +85,4 @@ export async function getPreBilan(ctx: AccessContext, establishmentIds: string[]
 }
 
 export type PreBilan = Awaited<ReturnType<typeof getPreBilan>>;
-export type { ProfitBreakdown };
+;

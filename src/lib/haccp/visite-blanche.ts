@@ -25,7 +25,6 @@ export const LEVELS: readonly { code: VisiteLevel; label: string; hint: string }
   { code: "a_ameliorer", label: "À améliorer", hint: "Des points à corriger." },
   { code: "a_corriger_urgence", label: "À corriger d'urgence", hint: "À traiter avant le prochain service." },
 ];
-export const levelLabel = (c: VisiteLevel) => LEVELS.find((l) => l.code === c)!.label;
 
 export const DOMAINS: Record<VisiteDomain, string> = {
   froid: "Chaîne du froid",

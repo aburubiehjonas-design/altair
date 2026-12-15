@@ -104,4 +104,3 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
     responseRate, completeness: ficheCompleteness(items),
   };
 }
-export type GoogleFiche = Awaited<ReturnType<typeof getGoogleFiche>>;

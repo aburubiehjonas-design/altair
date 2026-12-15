@@ -22,7 +22,6 @@ import { proofPhoto } from "./photo-proof";
 export { CashError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const minusDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 export const cashCountSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -201,4 +200,4 @@ export async function readCashPhoto(ctx: AccessContext, id: string, dbx: DB = de
   return { data: r.photo, mime: r.mime };
 }
 
-export { minusDay };
+;

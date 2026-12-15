@@ -56,11 +56,6 @@ export const HCR_GRID_HISTORY: readonly { from: string; reference: string; grid:
   },
 ];
 
-export const HCR_GRID_REFERENCE = {
-  verifiedOn: "2026-12-05",
-  source: "GHR, Juristique et Panoraveille (avenant n° 36, en vigueur le 1er novembre 2026)",
-} as const;
-
 /** Minimum conventionnel HCR d'un niveau et d'un échelon à une date ; null si inconnu (pas de grille, niveau ou échelon absent). */
 export function hcrMinimumOn(level: string | null | undefined, step: string | null | undefined, on: string): { hourlyGross: string; reference: string } | null {
   if (!level || !step) return null;

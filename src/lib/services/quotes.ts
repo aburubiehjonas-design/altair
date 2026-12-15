@@ -269,19 +269,6 @@ export async function setDepositReceived(ctx: AccessContext, id: string, on: str
   });
 }
 
-/** Lien avec la réservation créée pour l'événement. */
-export async function linkReservation(ctx: AccessContext, id: string, reservationId: string | null, dbx: DB = defaultDb) {
-  assertPermission(ctx, "quotes.manage");
-  const q = await load(ctx, id, dbx);
-  if (reservationId) {
-    if (!isUuid(reservationId)) throw new QuoteError("Réservation introuvable.");
-    const [r] = await dbx.select({ id: schema.reservations.id }).from(schema.reservations).where(and(eq(schema.reservations.id, reservationId), eq(schema.reservations.organizationId, ctx.organizationId), eq(schema.reservations.establishmentId, q.establishmentId)));
-    if (!r) throw new QuoteError("Réservation introuvable.");
-  }
-  await dbx.update(schema.quotes).set({ reservationId, updatedAt: new Date() }).where(eq(schema.quotes.id, id));
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.reservation", entityType: "quote", entityId: id, after: { reservationId } });
-}
-
 /* ───────── Côté client (lien personnel) ───────── */
 
 async function byToken(token: string, dbx: DB) {

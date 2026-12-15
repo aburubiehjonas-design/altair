@@ -7,8 +7,6 @@ import { D, Money, toDecimal, type DecimalInput } from "@/lib/finance";
 
 export type AiActionKind = "negotiation_email" | "price_change";
 export type AiActionStatus = "pending" | "sent" | "applied" | "done_manual" | "discarded";
-
-export const AI_ACTION_KIND_LABEL: Record<AiActionKind, string> = { negotiation_email: "E-mail de négociation fournisseur", price_change: "Nouveau prix de vente d'un plat" };
 export const AI_ACTION_STATUS_LABEL: Record<AiActionStatus, string> = {
   pending: "À valider", sent: "Envoyé (file Gmail)", applied: "Appliqué à la fiche", done_manual: "Traité hors ALTAIR", discarded: "Écarté",
 };

@@ -49,14 +49,6 @@ export function signupVerifyMail(o: { link: string; expiresAt: Date; sender: str
   };
 }
 
-/** Aucun nom : le nom d'un compte peut être choisi par un restaurant (invitation), jamais repris dans un e-mail de la plateforme. */
-export function signupExistingMail(o: { loginLink: string; forgotLink: string; sender: string }) {
-  return {
-    subject: "ALTAIR : tentative d'inscription avec votre adresse",
-    text: `Bonjour,\n\nQuelqu'un vient d'essayer de créer un nouveau compte ALTAIR avec votre adresse e-mail. Votre adresse a déjà un compte : aucun nouveau compte n'a été créé et rien n'a changé sur le vôtre.\n\nSi c'était vous, connectez-vous ici :\n${o.loginLink}\n\nMot de passe oublié ? Choisissez-en un nouveau ici :\n${o.forgotLink}\n\nSi ce n'était pas vous, ignorez cet e-mail.${sign(o.sender)}`,
-  };
-}
-
 export interface PlanningLine { date: string; text: string }
 export function planningMail(o: { firstName: string; monday: string; sunday: string; changed: boolean; lines: PlanningLine[]; total: string; link: string; sender: string; changedDays?: string[] }) {
   // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.

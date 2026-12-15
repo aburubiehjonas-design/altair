@@ -176,10 +176,3 @@ export async function createItemFromInvoiceLabel(ctx: AccessContext, input: z.in
   return { itemId: item.id, ...res };
 }
 
-/** Établissements de l'organisation reliés à Pennylane (pour recalculer après un changement d'article ou de fiche). */
-export async function pennylaneEstablishmentsUnchecked(organizationId: string, dbx: DB = defaultDb) {
-  const R = schema.pennylaneRecords;
-  const rows = await dbx.selectDistinct({ id: R.establishmentId }).from(R).where(and(eq(R.organizationId, organizationId), eq(R.kind, "supplier_invoice"), sql`(${R.lines} IS NOT NULL OR ${R.fileLines} IS NOT NULL)`));
-  return rows.map((r) => r.id);
-}
-

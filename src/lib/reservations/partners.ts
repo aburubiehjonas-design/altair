@@ -20,7 +20,6 @@ export const partnerProvider = (p: BookingPartner) => BOOKING_PARTNERS.find((x) 
 
 /** État d'une réservation côté plateforme, traduit dans le vocabulaire ALTAIR. */
 export const PARTNER_STATES = ["confirmee", "en_attente", "annulee", "no_show"] as const;
-export type PartnerState = (typeof PARTNER_STATES)[number];
 
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue").refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v, "Date inexistante");
 const opt = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
