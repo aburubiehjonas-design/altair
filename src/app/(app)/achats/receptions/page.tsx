@@ -65,7 +65,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
                         <p className="truncate text-[17px] font-bold">{o.supplierName}</p>
                         <p className="truncate text-sm text-muted">{[o.number ?? "Sans numéro", scope.establishments.length > 1 ? o.establishmentName : null].filter(Boolean).join(" · ")}
                           {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}</p>
-                        <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold ${CHIP[o.state]}`}><Clock className="h-4 w-4" aria-hidden />{chipLabel(o.state, d.day, o.confirmed)}</span>
+                        <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}><Clock className="h-4 w-4" aria-hidden />{chipLabel(o.state, d.day, o.confirmed)}</span>
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="num text-lg font-bold">{formatEUR(Money.of(o.totalHt))}</p>
@@ -94,7 +94,7 @@ function ReceptionTable({ rows, logos, multi }: { rows: { o: import("@/lib/servi
   return (
     <div className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs lg:block" data-reception-table>
       <table className="w-full text-sm">
-        <thead><tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+        <thead><tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
           <th className="px-5 py-3">Fournisseur et commande</th><th className="px-3 py-3">Commandée le</th><th className="px-3 py-3">Livraison prévue</th><th className="px-3 py-3">Statut</th><th className="px-3 py-3 text-right">Montant HT</th><th className="w-10" />
         </tr></thead>
         <tbody>
@@ -106,9 +106,9 @@ function ReceptionTable({ rows, logos, multi }: { rows: { o: import("@/lib/servi
                   <span className="block truncate text-xs text-muted">{[o.number ?? "Sans numéro", `${o.lines} référence${o.lines > 1 ? "s" : ""}`, multi ? o.establishmentName : null].filter(Boolean).join(" · ")}</span></span>
               </Link></td>
               <td className="px-3 py-4 text-muted">{o.orderedOn ? shortDay(o.orderedOn) : "Non datée"}</td>
-              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${CHIP[o.state]}`}><Clock className="h-3.5 w-3.5" aria-hidden />{o.state === "recue" ? `Reçue le ${shortDay(day)}` : `Prévue le ${shortDay(o.expectedDate)}`}</span></td>
-              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${STATUS[o.state].cls}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}</span></td>
-              <td className="num px-3 py-4 text-right"><span className="text-base font-bold">{formatEUR(Money.of(o.totalHt))}</span><span className="block text-[11px] text-muted">HT</span></td>
+              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}><Clock className="h-3.5 w-3.5" aria-hidden />{o.state === "recue" ? `Reçue le ${shortDay(day)}` : `Prévue le ${shortDay(o.expectedDate)}`}</span></td>
+              <td className="px-3 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}><span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />{o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}</span></td>
+              <td className="num px-3 py-4 text-right"><span className="text-base font-bold">{formatEUR(Money.of(o.totalHt))}</span><span className="block text-xs text-muted">HT</span></td>
               <td className="pr-4 text-muted"><ChevronRight className="h-5 w-5" aria-hidden /></td>
             </tr>
           ))}

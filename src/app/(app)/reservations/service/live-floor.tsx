@@ -218,7 +218,7 @@ function TablePanel({ table, customers, unassigned, establishmentId, now, canMan
 
       {canManage && !cur && fits.length > 0 && (
         <div className="mt-3">
-          <h3 className="mb-1.5 text-[13px] font-semibold text-fg">Placer une réservation sans table</h3>
+          <h3 className="mb-1.5 text-meta font-semibold text-fg">Placer une réservation sans table</h3>
           <ul className="space-y-1.5">{fits.slice(0, 6).map((b) => (
             <li key={b.id}><button type="button" disabled={pending} onClick={() => run(assignAction(b.id, [table.id]))} className="flex min-h-11 w-full items-center justify-between rounded-[10px] border border-border bg-surface px-3 text-left text-sm shadow-xs hover:border-accent hover:bg-surface-2">
               <span><span className="font-semibold num">{b.time}</span> {b.name}</span><span className="text-muted">{b.covers} couv.</span>
@@ -229,7 +229,7 @@ function TablePanel({ table, customers, unassigned, establishmentId, now, canMan
 
       {later.length > 0 && (
         <div className="mt-3">
-          <h3 className="mb-1.5 text-[13px] font-semibold text-fg">Plus tard sur cette table</h3>
+          <h3 className="mb-1.5 text-meta font-semibold text-fg">Plus tard sur cette table</h3>
           <ul className="divide-y divide-border text-sm">{later.map((b) => (
             <li key={b.id} className="py-1.5"><Link href={`/reservations/${b.id}`} className="hover:text-accent"><span className="font-semibold num">{b.time}</span> {b.name} · {b.covers} couv.</Link></li>
           ))}</ul>

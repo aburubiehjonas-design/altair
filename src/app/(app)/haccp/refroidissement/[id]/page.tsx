@@ -42,7 +42,7 @@ export default async function CoolingDetailPage({ params, searchParams }: { para
                   <tr key={x.id} className={x.cancelledAt ? "opacity-50" : undefined}>
                     <td className="num">{fmtTime(x.measuredAt)}</td><td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
                     <td className="num text-right">{formatMinutes(Math.round((new Date(x.measuredAt).getTime() - new Date(p.startAt).getTime()) / 60_000))}</td>
-                    <td>{x.note ?? "Point intermédiaire"}{x.cancelledAt && <span className="block text-[11px]"><Badge>annulée</Badge> {x.cancelReason}</span>}</td><td className="text-xs">{by}</td>
+                    <td>{x.note ?? "Point intermédiaire"}{x.cancelledAt && <span className="block text-xs"><Badge>annulée</Badge> {x.cancelReason}</span>}</td><td className="text-xs">{by}</td>
                   </tr>
                 ))}
                 {p.endAt && p.endTemp && <tr><td className="num">{fmtTime(p.endAt)}</td><td className="num text-right">{p.endTemp.replace(".", ",")} °C</td>
@@ -61,7 +61,7 @@ export default async function CoolingDetailPage({ params, searchParams }: { para
               {p.correctiveAction && <p className="mt-1 text-xs">Action corrective : {p.correctiveAction}</p>}</dd></div>
             {a.remarks.length > 0 && <div><dt className="text-xs text-muted">Remarques</dt><dd className="text-xs">{a.remarks.join(" · ")}</dd></div>}
             {p.comment && <div><dt className="text-xs text-muted">Commentaire</dt><dd>{p.comment}</dd></div>}
-            <p className="border-t border-border pt-3 text-[11px] leading-relaxed text-muted">Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.</p>
+            <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted">Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.</p>
           </dl>
         </Card>
       </div>

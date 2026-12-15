@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-525 | Faible | Lot 1 UX v0.475 : les miniatures d'affiches et d'aperçus (Affichage, charte) gardent un texte sous 12 px (image réduite d'un document) ; au téléphone, 6 % des cibles restent sous 44 px (liens dans des phrases, cases de tableaux denses, planning) ; les liens texte isolés reçoivent une zone de toucher qui peut chevaucher celle d'un lien voisin à la ligne suivante ; la règle 44 px s'applique à tout bouton au doigt, un écran dense non repéré peut s'allonger (exclure avec data-dense). Le contrôle de nuit n'a pas encore tourné sur GitHub. | Contrôle de nuit ux-nuit.yml ; lots 2 à 5 de l'audit UX. |
 | K-521 | Faible | Bons de livraison v0.473 : lecture locale par règles (OCR gratuit, sans IA payante) ; une photo floue ou un bon manuscrit reste mal lu, la ligne passe alors « À vérifier ». « Compter en L » ne convertit pas les inventaires et réceptions passés (ils gardent leur nombre). | Photo bien à plat ou PDF du fournisseur ; « Retirer ce bon » puis reprendre la photo. |
 | K-522 | Faible | Audit du code lot 2 v0.471 : 127 avertissements ESLint restent (lot 3) ; le serveur autonome pèse encore 268 Mo (dépendances natives : onnxruntime, canvas, sharp) ; 10 anciennes PR (#168 à #214) et ~210 branches attendent la décision de Jonas. | Lot 3 pour les avertissements ; fermeture des PR et branches seulement avec l'accord de Jonas. |
 | K-520 | Moyen | Vitesse lot 1 v0.468 (test de charge 20 restaurants, base de 12 mois) : Bénéfice et Mon argent recalculent la masse salariale de l'année à partir de tous les pointages et shifts (~1 s par page, 8-18 s en plein service) ; Planning (800 Ko), Commander et l'accueil relisent tout l'historique des prix. | Lot 2 vitesse : totaux par jour et historique des prix borné. |
@@ -454,7 +455,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Le « RH & Planning » en lecture seule montre aussi les heures pointées (droit `clock.view`) ; la pointeuse sur tablette n'est ouverte qu'en « Lecture et modification ».
 - Un module masqué pour le compte (Finance, Réservations…) n'a pas encore de rôle par module : il en aura un quand il sera réactivé. En attendant, le rôle complet ou « Ajouter ou retirer des accès » (propriétaire) reste possible.
 - v0.253 : un même téléphone peut être appairé à plusieurs modules (un témoin par module). Sur Android, les icônes partagent les témoins de Chrome ; sur iPhone, chaque icône a son propre stockage (connexion ou appairage à refaire une fois dans l'icône si besoin).
-- v0.258 : zoom bloqué partout sur téléphone et tablette (choix de Jonas) ; une personne malvoyante ne peut plus agrandir la page, seulement la taille du texte du téléphone (réglages d'accessibilité).
+- v0.258 : zoom bloqué partout sur téléphone et tablette (choix de Jonas). Depuis v0.475 (UX-14, accord de Jonas du 15/12) : rendu au site ; bloqué seulement sur les tablettes appairées et dans les applications des stores.
 - v0.267 : sur un appareil appairé, un compte peut maintenant se connecter (pour une autre application). Sur une tablette partagée, penser à se déconnecter après usage.
 
 ## Société remplie au SIRET (v0.282)
@@ -477,7 +478,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 - Prix du comparateur : relevés le 10/12/2026. Plusieurs viennent de comparateurs tiers (Combo, Octopus HACCP, Melba, Koust, Yokitup, Guest Suite) faute d'accès direct à la page de l'éditeur ; à confirmer sur le site de chaque éditeur et à relire régulièrement.
 - « Mis à jour chaque semaine » et « ne sera jamais payant » sont des engagements du porteur, affichés tels quels.
 - Sauvegardes : le site annonce la sauvegarde quotidienne sur le serveur (14 jours). La copie hors serveur n'est pas annoncée tant qu'elle n'est pas en service.
-- Le zoom par pincement reste bloqué sur le site public comme dans l'application (v0.258, demande du porteur) : point d'accessibilité à revoir avec lui.
+- Zoom par pincement rendu au site public et à l'application dans le navigateur depuis v0.475 (UX-14).
 - Sans JavaScript, le menu déroulant et les outils interactifs (calculateur, démonstration, choix du métier) ne fonctionnent pas ; le contenu et les liens du pied de page restent accessibles.
 
 ## Police d'origine dans Ma carte (v0.312)

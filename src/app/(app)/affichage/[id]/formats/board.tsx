@@ -84,7 +84,7 @@ export function FormatsBoard(p: {
                 {img ? <Preview d={d} fields={p.fields} style={p.style} img={img} /> : <span className="text-xs text-muted">…</span>}
               </div>
               <figcaption className="flex flex-1 flex-col gap-2 border-t border-border p-3">
-                <span className="text-[13px] font-semibold">{d.label}<span className="block text-xs font-normal text-muted">{d.hint} · {px.w} × {px.h}</span></span>
+                <span className="text-meta font-semibold">{d.label}<span className="block text-xs font-normal text-muted">{d.hint} · {px.w} × {px.h}</span></span>
                 <div className="mt-auto flex flex-wrap gap-1.5">
                   <button type="button" className={`${small} flex-1`} disabled={!img} onClick={() => void download(d)} aria-label={`Image ${d.label}`} data-format-png={d.code}><Download size={15} aria-hidden />PNG</button>
                   {!d.png && <a className={`${small} flex-1`} href={`/affichage/${p.id}/pdf?format=${d.format}&orientation=portrait&fond=3&traits=1`} aria-label={`PDF ${d.label}`}><FileDown size={15} aria-hidden />PDF</a>}

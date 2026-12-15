@@ -33,7 +33,7 @@ export function PlatformTabs({ active, admin = true, achats = true, rh = false, 
   const current = groups.find((g) => g.pages.some((p) => p[0] === active));
   const pill = (on: boolean, href: string, label: string, small = false) => (
     <Link key={href} href={href} aria-current={on ? "page" : undefined}
-      className={on ? `rounded-full ${small ? "bg-accent-soft text-accent" : "bg-accent text-white"} px-3.5 py-1.5 text-[13px] font-semibold` : "rounded-full px-3.5 py-1.5 text-[13px] font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
+      className={on ? `rounded-full ${small ? "bg-accent-soft text-accent" : "bg-accent text-white"} px-3.5 py-1.5 text-meta font-semibold` : "rounded-full px-3.5 py-1.5 text-meta font-medium text-muted hover:bg-surface-2 hover:text-fg"}>{label}</Link>
   );
   return (
     <nav aria-label="Administration ALTAIR" className="mb-6 space-y-2">

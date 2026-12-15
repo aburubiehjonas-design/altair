@@ -51,22 +51,22 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
       )}
 
       <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-[13px] font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
-          <p className="mt-1 text-[11px] text-muted">{CANDIDATE_STAGES.filter((x) => x.open && stats.byStage[x.code]).map((x) => `${stats.byStage[x.code]} ${x.label.toLowerCase()}`).join(" · ") || "Aucun"}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Embauches</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Délai moyen d&apos;embauche</p>
+        <Card><p className="text-meta font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
+          <p className="mt-1 text-xs text-muted">{CANDIDATE_STAGES.filter((x) => x.open && stats.byStage[x.code]).map((x) => `${stats.byStage[x.code]} ${x.label.toLowerCase()}`).join(" · ") || "Aucun"}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Embauches</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Délai moyen d&apos;embauche</p>
           <p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
-          <p className="mt-1 text-[11px] text-muted">De la candidature à l&apos;embauche, candidats suivis dans ALTAIR.</p></Card>
+          <p className="mt-1 text-xs text-muted">De la candidature à l&apos;embauche, candidats suivis dans ALTAIR.</p></Card>
       </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
         <Card>
           <CardTitle hint={showClosed ? "Toutes les étapes" : "En cours"} action={<Link href={qs(showClosed ? {} : { tous: "1" })} className="text-xs text-accent hover:underline">{showClosed ? "Voir seulement en cours" : "Voir aussi les clôturés"}</Link>}>Candidats</CardTitle>
           <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les candidats">
-            {scope.establishments.length > 1 && <div><label htmlFor="r-e" className={fieldLabel}>Établissement</label><Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-            <div><label htmlFor="r-p" className={fieldLabel}>Poste</label><Select id="r-p" name="poste" defaultValue={p("poste")} className="h-9 text-[13px]"><option value="">Tous</option>{openings.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</Select></div>
-            <div><label htmlFor="r-s" className={fieldLabel}>Étape</label><Select id="r-s" name="etape" defaultValue={p("etape")} className="h-9 text-[13px]"><option value="">En cours</option>{CANDIDATE_STAGES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
+            {scope.establishments.length > 1 && <div><label htmlFor="r-e" className={fieldLabel}>Établissement</label><Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 text-meta"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+            <div><label htmlFor="r-p" className={fieldLabel}>Poste</label><Select id="r-p" name="poste" defaultValue={p("poste")} className="h-9 text-meta"><option value="">Tous</option>{openings.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</Select></div>
+            <div><label htmlFor="r-s" className={fieldLabel}>Étape</label><Select id="r-s" name="etape" defaultValue={p("etape")} className="h-9 text-meta"><option value="">En cours</option>{CANDIDATE_STAGES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
             <button className={small + " !h-10"}>Filtrer</button>
           </form>
           {!rows.length ? <EmptyState title="Aucun candidat">{canManage ? "Ajoutez chaque CV reçu (Indeed, France Travail, candidature déposée…) avec le formulaire à droite." : undefined}</EmptyState> : (
@@ -78,15 +78,15 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                     <tr key={c.id} data-candidate={c.id}>
                       <td>
                         <p className="font-medium">{c.firstName} {c.lastName}</p>
-                        <p className="text-[11px] text-muted">{sourceLabel(c.source)} · reçu le {frDate(c.createdAt.toISOString().slice(0, 10))}{scope.establishments.length > 1 ? ` · ${c.establishmentName}` : ""}</p>
-                        {(c.phone || c.email) && <p className="text-[11px]">{c.phone && <a href={`tel:${c.phone}`} className="hover:text-accent">{formatPhone(c.phone)}</a>}{c.phone && c.email ? " · " : ""}{c.email && <a href={`mailto:${c.email}`} className="hover:text-accent">{c.email}</a>}</p>}
+                        <p className="text-xs text-muted">{sourceLabel(c.source)} · reçu le {frDate(c.createdAt.toISOString().slice(0, 10))}{scope.establishments.length > 1 ? ` · ${c.establishmentName}` : ""}</p>
+                        {(c.phone || c.email) && <p className="text-xs">{c.phone && <a href={`tel:${c.phone}`} className="hover:text-accent">{formatPhone(c.phone)}</a>}{c.phone && c.email ? " · " : ""}{c.email && <a href={`mailto:${c.email}`} className="hover:text-accent">{c.email}</a>}</p>}
                         {c.expired && <Badge tone="warning" className="mt-1">Plus de 2 ans : à effacer</Badge>}
                       </td>
                       <td className="text-xs">{c.opening ?? <span className="text-muted">Candidature spontanée</span>}</td>
                       <td>
                         <Badge tone={c.stage === "embauche" ? "success" : isOpenStage(c.stage) ? "neutral" : "warning"}>{stageLabel(c.stage)}</Badge>
-                        {c.refusalReason && <p className="mt-1 text-[11px] text-muted">{c.refusalReason}</p>}
-                        {c.employeeId && <p className="mt-1 text-[11px]"><Link href={`/equipe/${c.employeeId}`} className="text-accent hover:underline">Fiche salarié</Link></p>}
+                        {c.refusalReason && <p className="mt-1 text-xs text-muted">{c.refusalReason}</p>}
+                        {c.employeeId && <p className="mt-1 text-xs"><Link href={`/equipe/${c.employeeId}`} className="text-accent hover:underline">Fiche salarié</Link></p>}
                       </td>
                       <td className="text-xs">{frDateTime(c.interviewAt) || <span className="text-muted">—</span>}</td>
                       <td className="num text-xs">{c.rating ? `${c.rating} / 5` : <span className="text-muted">—</span>}</td>
@@ -114,7 +114,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                               </ActionForm>
                               {isOpenStage(c.stage) && (
                                 <ActionForm action={hireCandidateAction} hidden={{ id: c.id }} submit="Embaucher" buttonClass={buttonClass("primary", "sm")}>
-                                  <p className="text-[11px] text-muted">Crée la fiche salarié et démarre son intégration. Le contrat et la DPAE se saisissent ensuite sur la fiche.</p>
+                                  <p className="text-xs text-muted">Crée la fiche salarié et démarre son intégration. Le contrat et la DPAE se saisissent ensuite sur la fiche.</p>
                                   <label className={fieldLabel} htmlFor={`hd-${c.id}`}>Date d&apos;arrivée</label>
                                   <Input id={`hd-${c.id}`} type="date" name="startDate" required defaultValue={today} className="h-8 w-full text-xs" />
                                   <label className={fieldLabel} htmlFor={`ht-${c.id}`}>Équipe</label>
@@ -165,8 +165,8 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-medium">{o.title}</p>
-                        <p className="text-[11px] text-muted">{o.team} · {contractKindLabel(o.contractKind)}{o.weeklyHours ? ` · ${String(Number(o.weeklyHours)).replace(".", ",")} h` : ""}{o.startWanted ? ` · dès le ${frDate(o.startWanted)}` : ""}{scope.establishments.length > 1 ? ` · ${o.establishmentName}` : ""}</p>
-                        <p className="text-[11px]"><Link href={qs({ poste: o.id, tous: "1" })} className="text-accent hover:underline">{o.candidates} candidat(s), {o.inProgress} en cours</Link></p>
+                        <p className="text-xs text-muted">{o.team} · {contractKindLabel(o.contractKind)}{o.weeklyHours ? ` · ${String(Number(o.weeklyHours)).replace(".", ",")} h` : ""}{o.startWanted ? ` · dès le ${frDate(o.startWanted)}` : ""}{scope.establishments.length > 1 ? ` · ${o.establishmentName}` : ""}</p>
+                        <p className="text-xs"><Link href={qs({ poste: o.id, tous: "1" })} className="text-accent hover:underline">{o.candidates} candidat(s), {o.inProgress} en cours</Link></p>
                       </div>
                       <Badge tone={o.status === "ouvert" ? "success" : "neutral"}>{OPENING_STATUSES.find((x) => x.code === o.status)?.label}</Badge>
                     </div>
@@ -196,7 +196,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
               </details>
             )}
           </Card>
-          <p className="text-[11px] text-muted">Publication automatique sur Indeed ou France Travail : pas de connexion vérifiée à ce jour, copiez le texte de l&apos;annonce. {CANDIDATE_RETENTION_SOURCE}</p>
+          <p className="text-xs text-muted">Publication automatique sur Indeed ou France Travail : pas de connexion vérifiée à ce jour, copiez le texte de l&apos;annonce. {CANDIDATE_RETENTION_SOURCE}</p>
         </div>
       </div>
     </>

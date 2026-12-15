@@ -38,9 +38,9 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
                 <li key={t.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
-                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">coupure</span>}{t.meals > 0 && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted" data-template-meal-badge>🍽️ repas compris</span>}
+                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">coupure</span>}{t.meals > 0 && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted" data-template-meal-badge>🍽️ repas compris</span>}
                     <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(templateMinutes(t))} · {t.team ?? "toutes équipes"}</span>
-                    {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
+                    {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
                   {canManage && editId === t.id && <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-4"><TemplateForm c={c} teams={teams} template={t} /></div>}
                 </li>
@@ -56,7 +56,7 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
             </Card>
             <Card data-favorite-absences-card>
               <CardTitle hint="Glissez-les sur la grille comme un shift prédéfini">Absences en favori</CardTitle>
-              <p className="mb-3 text-[13px] text-muted">Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un clic dans le volet « + ».</p>
+              <p className="mb-3 text-meta text-muted">Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un clic dans le volet « + ».</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {ABSENCE_KINDS.map((k) => <FavoriteAbsenceToggle key={k.code} c={c} kind={k.code} label={k.label} on={favorites.includes(k.code)} />)}
               </div>

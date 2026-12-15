@@ -12,7 +12,7 @@ import { applyPriceChangeAction, discardAiActionAction, markActionDoneAction, va
 export const metadata: Metadata = { title: "Action à valider" };
 
 const FIGURE_LABEL: Record<string, string> = { prix_avant: "Prix avant (€ HT)", prix_actuel: "Prix actuel (€ HT)", hausse_pct: "Hausse (%)", impact_annuel: "Impact annuel estimé (€ HT)", meilleure_offre: "Meilleure offre (€ HT)", base: "Base de comparaison", economie_12_mois: "Économie estimée sur 12 mois (€ HT)" };
-const area = "min-h-72 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs font-mono text-[13px] leading-relaxed";
+const area = "min-h-72 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs font-mono text-meta leading-relaxed";
 
 export default async function AiActionPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("ai.use");

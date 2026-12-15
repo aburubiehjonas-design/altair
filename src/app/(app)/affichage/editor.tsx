@@ -424,7 +424,7 @@ export function PosterEditor(p: PosterEditorProps) {
         <div className="flex border-b border-border px-1" role="tablist" aria-label="Réglages de l'affiche">
           {TABS.filter(([t]) => !ro || t === "imprimer").map(([t, label]) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-poster-tab={t}
-              className={`-mb-px flex-1 border-b-2 px-2 py-2.5 text-[13px] font-semibold transition ${tab === t ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>{label}</button>
+              className={`-mb-px flex-1 border-b-2 px-2 py-2.5 text-meta font-semibold transition ${tab === t ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>{label}</button>
           ))}
         </div>
         <div className="space-y-4 p-4" role="tabpanel">

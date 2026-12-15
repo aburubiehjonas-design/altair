@@ -128,7 +128,7 @@ export default async function GoogleFichePage({ searchParams }: { searchParams: 
                       <div className="w-full rounded-t bg-accent/45" style={{ height: `${(x.search / maxMonth) * 100}%` }} />
                       <div className="w-full bg-accent" style={{ height: `${(x.maps / maxMonth) * 100}%` }} />
                     </div>
-                    <span className="text-[11px] text-muted">{mLabel(x.month)}</span>
+                    <span className="text-xs text-muted">{mLabel(x.month)}</span>
                   </div>
                 ))}
               </div>

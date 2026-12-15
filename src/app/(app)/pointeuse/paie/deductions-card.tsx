@@ -33,7 +33,7 @@ export async function DeductionsCard({ ctx, establishmentId, month, employees }:
       {active.length ? (
         <ul className="mb-4 divide-y divide-border text-sm">{active.map((r) => (
           <li key={r.d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span><span className={`mr-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.d.kind === "saisie" ? "bg-[#E6E0F3] text-[#4B3A7A]" : "bg-[#D9EEDD] text-[#1F6B3A]"}`}>{r.d.kind === "saisie" ? "Saisie" : "Acompte"}</span>
+            <span><span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold ${r.d.kind === "saisie" ? "bg-[#E6E0F3] text-[#4B3A7A]" : "bg-[#D9EEDD] text-[#1F6B3A]"}`}>{r.d.kind === "saisie" ? "Saisie" : "Acompte"}</span>
               <b>{r.firstName} {r.lastName}</b> · {fmtAmount(r.d.amount)}{r.d.kind === "saisie" ? ` par mois · ${r.d.creditor ?? ""} · de ${ml(r.d.monthFrom)}${r.d.monthTo ? ` à ${ml(r.d.monthTo)}` : " jusqu'à nouvel ordre"}` : ` · ${ml(r.d.monthFrom)}`}</span>
             <ActionForm action={deleteDeductionAction} hidden={{ id: r.d.id }} submit="Supprimer" buttonClass={`${small} text-danger`} />
           </li>
@@ -50,7 +50,7 @@ export async function DeductionsCard({ ctx, establishmentId, month, employees }:
           <div><Label htmlFor="d-cred">Créancier (saisie)</Label><Input id="d-cred" name="creditor" maxLength={160} placeholder="Ex. Trésor public" /></div>
         </ActionForm>
       </details>
-      <p className="mt-3 text-[11px] text-muted">Le montant d&apos;une saisie vient de l&apos;acte reçu (greffe, Trésor public) : ALTAIR ne calcule pas la quotité saisissable. Acomptes et saisies apparaissent dans l&apos;export du mois.</p>
+      <p className="mt-3 text-xs text-muted">Le montant d&apos;une saisie vient de l&apos;acte reçu (greffe, Trésor public) : ALTAIR ne calcule pas la quotité saisissable. Acomptes et saisies apparaissent dans l&apos;export du mois.</p>
     </Card>
   );
 }

@@ -78,9 +78,9 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/ma-carte/${r.id}/page/1`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]" />
                   <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-                    {r.publicToken && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-success shadow-xs" data-card-online-badge><span className="size-1.5 rounded-full bg-success" />En ligne</span>}
-                    {link?.today?.id === r.id && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs" data-card-today-badge>Aujourd&apos;hui</span>}
-                    {r.soldOut.length > 0 && <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs">{r.soldOut.length} épuisé{r.soldOut.length > 1 ? "s" : ""}</span>}
+                    {r.publicToken && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-success shadow-xs" data-card-online-badge><span className="size-1.5 rounded-full bg-success" />En ligne</span>}
+                    {link?.today?.id === r.id && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white shadow-xs" data-card-today-badge>Aujourd&apos;hui</span>}
+                    {r.soldOut.length > 0 && <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-semibold text-white shadow-xs">{r.soldOut.length} épuisé{r.soldOut.length > 1 ? "s" : ""}</span>}
                   </div>
                 </div>
                 <div className="space-y-1 p-3">

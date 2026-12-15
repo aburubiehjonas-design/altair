@@ -35,11 +35,11 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         description={`${list.total} opération(s) · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`} />
       <form method="get" action="/banque/operations" className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
         <input type="hidden" name="e" value={est.id} />
-        <label className="text-[11px] text-muted">Compte<select name="a" defaultValue={f.a} className={`${field} mt-1 block w-full`}><option value="">Tous</option>{accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}</select></label>
-        <label className="text-[11px] text-muted">Catégorie<select name="c" defaultValue={f.c} className={`${field} mt-1 block w-full`}><option value="">Toutes</option><option value="a_classer">À classer</option>{BANK_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-        <label className="text-[11px] text-muted">Du<input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} /></label>
-        <label className="text-[11px] text-muted">Au<input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} /></label>
-        <label className="col-span-2 text-[11px] text-muted sm:col-span-1">Libellé<input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} /></label>
+        <label className="text-xs text-muted">Compte<select name="a" defaultValue={f.a} className={`${field} mt-1 block w-full`}><option value="">Tous</option>{accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}</select></label>
+        <label className="text-xs text-muted">Catégorie<select name="c" defaultValue={f.c} className={`${field} mt-1 block w-full`}><option value="">Toutes</option><option value="a_classer">À classer</option>{BANK_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+        <label className="text-xs text-muted">Du<input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} /></label>
+        <label className="text-xs text-muted">Au<input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} /></label>
+        <label className="col-span-2 text-xs text-muted sm:col-span-1">Libellé<input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} /></label>
         <button type="submit" className="col-span-2 h-11 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-9">Filtrer</button>
       </form>
       {list.rows.length === 0 ? <EmptyState title="Aucune opération">Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations.</EmptyState> : (

@@ -53,7 +53,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                 <td className="whitespace-nowrap text-xs">{r.category}</td>
                 <td className="whitespace-nowrap text-xs">{channelLabel(r.channel)}{r.target ? ` · ${r.target}` : ""}</td>
                 <td className="min-w-64 text-sm">{r.title}</td>
-                <td><Badge tone={tone(r.status)} title={r.error ?? undefined}>{deliveryStatusLabel(r.status)}</Badge>{r.error && <span className="mt-0.5 block max-w-xs text-[11px] text-muted">{r.error}</span>}</td>
+                <td><Badge tone={tone(r.status)} title={r.error ?? undefined}>{deliveryStatusLabel(r.status)}</Badge>{r.error && <span className="mt-0.5 block max-w-xs text-xs text-muted">{r.error}</span>}</td>
               </tr>
             ))}</tbody>
           </table>

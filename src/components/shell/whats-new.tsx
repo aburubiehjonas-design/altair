@@ -26,7 +26,7 @@ export function WhatsNewLink({ version, seen, active, className, tile }: { versi
     <Link href="/nouveautes" aria-current={active ? "page" : undefined} title="Nouveautés" className={className}>
       <span className={tile}><Sparkles className={`h-4 w-4 shrink-0 ${active || unseen ? "text-aube" : ""}`} aria-hidden /></span>
       <span className="nav-label flex-1 truncate">Nouveautés</span>
-      {unseen ? <span className="nav-extra rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-bold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="nav-extra text-[10px] text-muted">v{version}</span>}
+      {unseen ? <span className="nav-extra rounded-full bg-accent px-1.5 py-0.5 text-xs font-bold text-white" aria-label="Nouvelle mise à jour">v{version}</span> : <span className="nav-extra text-xs text-muted">v{version}</span>}
     </Link>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Inter, Outfit } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
 import { NoZoom } from "@/components/shell/no-zoom";
@@ -24,18 +24,33 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },
 };
-// Zoom impossible sur téléphone et tablette (v0.258, demande de Jonas) : échelle fixe, complétée par <NoZoom /> pour Safari.
-export const viewport: Viewport = { themeColor: "#f4f0e6", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover" };
+/**
+ * Zoom (UX-14, audit UX v0.462, accord de Jonas du 15/12/2026, revient sur la décision du 07/12) : le pincement est rendu
+ * au site et au navigateur (WCAG 1.4.4). Il reste bloqué, comme une application, seulement sur les tablettes appairées
+ * (HACCP, pointeuse, commande) et dans les applications des stores, où le geste gêne le travail au doigt.
+ */
+async function zoomLocked(): Promise<boolean> {
+  const [h, c] = await Promise.all([headers(), cookies()]);
+  if (/\bAltairApp\//.test(h.get("user-agent") ?? "")) return true;
+  // Témoin d'appairage d'un module (altair_tablet_haccp, _achats, _pointeuse…) ou ancien témoin unique.
+  return c.getAll().some(({ name }) => /^(__Host-)?altair_tablet(_|$)/.test(name));
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const base: Viewport = { themeColor: "#f4f0e6", width: "device-width", initialScale: 1, viewportFit: "cover" };
+  return (await zoomLocked()) ? { ...base, maximumScale: 1, userScalable: false } : base;
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const locked = await zoomLocked();
   return (
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}><NoZoom />{children}</body>
+      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}>{locked && <NoZoom />}{children}</body>
     </html>
   );
 }

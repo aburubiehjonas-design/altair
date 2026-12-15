@@ -41,7 +41,7 @@ export default async function ReservePage({ params, searchParams }: { params: Pr
             {info.groups && <p className="mt-4 text-center text-sm">Groupe, privatisation ou séminaire ? <Link href={`/reserver/${jeton}/groupe`} className="text-accent underline" data-group-link>Faites une demande</Link></p>}
           </>
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
       </div>
     </main>
   );

@@ -62,18 +62,18 @@ function Preview({ state, establishments, defaultEstablishmentId, today, items }
             return (
               <tr key={i} className={usable(r, c) ? "" : "bg-surface-2/40 text-muted"}>
                 <td className="px-3 py-2"><input type="checkbox" aria-label={`Garder ${r.label}`} checked={c.include} disabled={r.quantity === null} onChange={(e) => set(i, { include: e.target.checked })} className="h-5 w-5" /></td>
-                <td className="px-3 py-2"><span className="font-medium text-fg">{r.label}</span><span className="block text-[11px] text-muted">ligne {r.line}</span></td>
+                <td className="px-3 py-2"><span className="font-medium text-fg">{r.label}</span><span className="block text-xs text-muted">ligne {r.line}</span></td>
                 <td className="num px-3 py-2 text-right">{r.rawQuantity} {r.rawUnit ?? ""}</td>
                 <td className="px-3 py-2">
-                  <Select aria-label={`Produit pour ${r.label}`} value={c.itemId ?? (c.create ? "__create" : "")} onChange={(e) => set(i, e.target.value === "__create" ? { itemId: null, create: true, include: true } : { itemId: e.target.value || null, create: false, include: !!e.target.value })} className="h-9 w-64 text-[13px]">
+                  <Select aria-label={`Produit pour ${r.label}`} value={c.itemId ?? (c.create ? "__create" : "")} onChange={(e) => set(i, e.target.value === "__create" ? { itemId: null, create: true, include: true } : { itemId: e.target.value || null, create: false, include: !!e.target.value })} className="h-9 w-64 text-meta">
                     <option value="">Ne pas importer</option>
                     {r.create && <option value="__create">Créer « {r.label} » ({r.create.unit}, {r.create.category === "beverage" ? "boisson" : "alimentaire"})</option>}
                     {items.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}
                   </Select>
-                  {r.matchedBy === "ressemblance" && c.itemId === r.itemId && <span className="block text-[11px] text-warning">Rapproché par ressemblance : vérifiez.</span>}
+                  {r.matchedBy === "ressemblance" && c.itemId === r.itemId && <span className="block text-xs text-warning">Rapproché par ressemblance : vérifiez.</span>}
                 </td>
                 <td className="num px-3 py-2 text-right">{c.itemId && c.itemId !== r.itemId ? `${fr(r.quantity)} ${it?.unit ?? ""}` : r.quantity !== null ? `${fr(r.quantity)} ${r.itemUnit ?? r.create?.unit ?? ""}` : "—"}</td>
-                <td className="px-3 py-2"><Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>{r.note && <span className="block text-[11px] text-muted">{r.note}</span>}</td>
+                <td className="px-3 py-2"><Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge>{r.note && <span className="block text-xs text-muted">{r.note}</span>}</td>
               </tr>
             );
           })}</tbody>

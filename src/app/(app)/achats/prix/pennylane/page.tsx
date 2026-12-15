@@ -40,8 +40,8 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
       {err && <div className="mb-4"><Alert tone="danger" title={err} /></div>}
       {scope.establishments.length > 1 && (
         <form className="mb-4 flex items-end gap-2">
-          <div><label htmlFor="pp-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-            <Select id="pp-e" name="e" defaultValue={est ?? undefined} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+          <div><label htmlFor="pp-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
+            <Select id="pp-e" name="e" defaultValue={est ?? undefined} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
           <button className={buttonClass("secondary", "sm")}>Afficher</button>
         </form>
       )}
@@ -67,7 +67,7 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
                             <>
                               <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
                                 <input type="hidden" name="establishmentId" value={est!} /><input type="hidden" name="supplier" value={r.supplier ?? ""} /><input type="hidden" name="label" value={r.label} />
-                                <Select name="itemId" defaultValue={r.suggestions[0]?.itemId ?? ""} aria-label={`Article pour ${r.label}`} className="h-9 max-w-[16rem] text-[13px]" required>
+                                <Select name="itemId" defaultValue={r.suggestions[0]?.itemId ?? ""} aria-label={`Article pour ${r.label}`} className="h-9 max-w-[16rem] text-meta" required>
                                   <option value="" disabled>Choisir un article…</option>
                                   {r.suggestions.length > 0 && <optgroup label="Suggestions">{r.suggestions.map((x) => <option key={x.itemId} value={x.itemId}>{x.name} ({x.unit}) · {Math.round(x.score * 100)} %</option>)}</optgroup>}
                                   <optgroup label="Tous les articles">{review.items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</optgroup>
@@ -79,9 +79,9 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
                                 <summary className="cursor-pointer text-accent">Créer l&apos;article</summary>
                                 <form action={createItemAction} className="mt-2 flex flex-wrap items-center gap-2">
                                   <input type="hidden" name="establishmentId" value={est!} /><input type="hidden" name="supplier" value={r.supplier ?? ""} /><input type="hidden" name="label" value={r.label} />
-                                  <Input name="name" defaultValue={suggestName(r.label)} aria-label="Nom de l'article" className="h-9 w-48 text-[13px]" required minLength={2} maxLength={120} />
-                                  <Select name="unit" defaultValue={guessUnit(r.unit)} aria-label="Unité de stock" className="h-9 text-[13px]">{PURCHASE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</Select>
-                                  <Select name="category" defaultValue="food" aria-label="Catégorie" className="h-9 text-[13px]"><option value="food">Alimentaire</option><option value="beverage">Boisson</option></Select>
+                                  <Input name="name" defaultValue={suggestName(r.label)} aria-label="Nom de l'article" className="h-9 w-48 text-meta" required minLength={2} maxLength={120} />
+                                  <Select name="unit" defaultValue={guessUnit(r.unit)} aria-label="Unité de stock" className="h-9 text-meta">{PURCHASE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</Select>
+                                  <Select name="category" defaultValue="food" aria-label="Catégorie" className="h-9 text-meta"><option value="food">Alimentaire</option><option value="beverage">Boisson</option></Select>
                                   <button className={buttonClass("secondary", "sm")}>Créer et relier</button>
                                 </form>
                               </details>

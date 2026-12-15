@@ -35,7 +35,7 @@ export default async function PunchPage({ searchParams }: { searchParams: Promis
               <p className="text-lg font-semibold">Bonjour {info.firstName}</p>
               <p className="text-sm text-muted">{info.establishmentName} · {CLOCK_STATE_LABEL[info.state]}{info.since ? ` depuis ${info.since.replace(":", " h ")}` : ""}</p>
               <QrPunch establishmentId={est} token={token} next={info.next} />
-              <p className="mt-4 text-[11px] text-muted">L&apos;heure enregistrée est celle du serveur ALTAIR, pas celle du téléphone.</p>
+              <p className="mt-4 text-xs text-muted">L&apos;heure enregistrée est celle du serveur ALTAIR, pas celle du téléphone.</p>
             </Card>
           )}
         </div>

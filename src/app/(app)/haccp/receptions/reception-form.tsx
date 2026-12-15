@@ -154,7 +154,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {photoUrl ? <img src={photoUrl} alt="" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6" aria-hidden />}
             </button>
-            <input ref={photoRef} id="rc-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" tabIndex={-1} data-reception-photo
+            <input ref={photoRef} id="rc-photo" aria-label="Photo du bon de livraison" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" tabIndex={-1} data-reception-photo
               onChange={(e) => { const f = e.target.files?.[0]; setPhotoUrl((old) => { if (old) URL.revokeObjectURL(old); return f ? URL.createObjectURL(f) : null; }); }} />
           </div>
           {photoUrl ? <p className="mt-1 text-xs text-success">Photo du bon prise · toucher l&apos;image pour la reprendre</p>

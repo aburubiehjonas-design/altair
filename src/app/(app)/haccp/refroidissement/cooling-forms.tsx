@@ -35,10 +35,10 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
       <input type="hidden" name="methodId" value={methodId} />
       <div><Label htmlFor="cr-p" required>Produit</Label><Input id="cr-p" name="productLabel" required maxLength={160} list="cr-products" className={big} placeholder="Ex. blanquette de veau" /></div>
       <datalist id="cr-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Méthode</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Méthode</legend>
         <div className="grid grid-cols-2 gap-2">{methods.map((k) => (
-          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-[13px] leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold">{k.name}</span><span className="mt-0.5 block text-[11px] leading-snug text-muted">{k.hint}</span>
+          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold">{k.name}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.hint}</span>
           </button>
         ))}</div>
       </fieldset>

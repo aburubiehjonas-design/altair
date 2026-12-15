@@ -55,7 +55,7 @@ export default async function CleaningPage({ searchParams }: { searchParams: Pro
                   <tbody>{history.map(({ record: r, task, zone, by, hasPhoto }) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
-                      <td>{task}{hasPhoto && <a href={`/haccp/nettoyage/photo/${r.id}`} target="_blank" rel="noopener" className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-accent underline underline-offset-2" data-cleaning-photo-link><Camera className="h-3.5 w-3.5" aria-hidden />photo</a>}<p className="text-[11px] text-muted">{zone}{r.comment ? ` · ${r.comment}` : ""}</p>{r.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
+                      <td>{task}{hasPhoto && <a href={`/haccp/nettoyage/photo/${r.id}`} target="_blank" rel="noopener" className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2" data-cleaning-photo-link><Camera className="h-3.5 w-3.5" aria-hidden />photo</a>}<p className="text-xs text-muted">{zone}{r.comment ? ` · ${r.comment}` : ""}</p>{r.cancelledAt && <p className="text-xs"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
                       <td className="text-xs">{by}</td>
                       <td className="text-right">{canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}</td>
                     </tr>

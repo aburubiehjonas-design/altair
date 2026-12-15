@@ -107,7 +107,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
           <input type="hidden" name={prefix + "category"} value={cls.category} />
           <div className="sm:col-span-2 grid gap-3 rounded-[12px] border border-border bg-surface-2/60 p-3 sm:grid-cols-4" data-position-locked>
             {[["Pôle", locked.pole], ["Statut", CATEGORIES.find((c) => c.code === locked.category)?.label ?? ""], ["Niveau-échelon", `${locked.level}-${locked.step}`], ["Convention", "HCR (IDCC 1979)"]].map(([l, v]) => (
-              <div key={l}><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{l}</p><p className="text-sm font-semibold">{v}</p></div>
+              <div key={l}><p className="text-xs font-semibold uppercase tracking-wide text-muted">{l}</p><p className="text-sm font-semibold">{v}</p></div>
             ))}
             <p className="text-xs text-muted sm:col-span-4">Rempli automatiquement d&apos;après le poste, non modifiable.</p>
           </div>
@@ -147,7 +147,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <div className="flex items-end justify-between gap-2">
           <Label htmlFor={`${prefix}k-hourlyRateGross`}>Taux horaire brut (€)</Label>
           <button type="button" onClick={applyMinimum} data-smic-button
-            className="mb-1.5 rounded-full border border-accent/40 bg-accent-soft/50 px-2.5 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent-soft touch-manipulation">SMIC</button>
+            className="mb-1.5 rounded-full border border-accent/40 bg-accent-soft/50 px-2.5 py-0.5 text-xs font-semibold text-accent hover:bg-accent-soft touch-manipulation">SMIC</button>
         </div>
         <Input id={`${prefix}k-hourlyRateGross`} name={prefix + "hourlyRateGross"} value={pay.hourlyRateGross} onChange={(e) => onPay("hourlyRateGross", e.target.value)} inputMode="decimal" aria-invalid={!!err("hourlyRateGross")} />
         {err("hourlyRateGross") && <p className="mt-1 text-xs text-danger">{err("hourlyRateGross")}</p>}

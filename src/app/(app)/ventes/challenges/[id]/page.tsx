@@ -80,7 +80,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ id: 
 
       {hasPermission(s.ctx, "team.manage") && (
         <div className="mt-6">
-          <ActionForm action={deleteChallengeAction} hidden={{ id: c.id }} submit="Supprimer ce challenge" confirm="Supprimer ce challenge et son historique ?" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-danger hover:bg-danger/8 hover:text-danger" />
+          <ActionForm action={deleteChallengeAction} hidden={{ id: c.id }} submit="Supprimer ce challenge" confirm="Supprimer ce challenge et son historique ?" buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-danger hover:bg-danger/8 hover:text-danger" />
         </div>
       )}
       <p className="mt-4 text-xs text-muted">Ventes attribuées par la caisse ; récompenses à valider avec votre expert-comptable (traitement social et fiscal). ALTAIR ne verse rien.</p>

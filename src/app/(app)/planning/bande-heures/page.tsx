@@ -64,7 +64,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   <tr key={e.id} data-hour-bank-row={e.name} className={cn(sel?.id === e.id && "[&_td]:bg-surface-2/70")}>
                     <td><Link href={`/planning/bande-heures?e=${est.id}&salarie=${e.id}`} scroll={false} className="font-medium hover:underline">{e.name}</Link><span className="block text-xs text-muted">{e.team}</span></td>
                     <td className="num text-right">{e.contractMinutes ? fmtHours(e.contractMinutes) : "—"}</td>
-                    <td className="text-right"><span className={pill(e.balance)} data-balance>{signed(e.balance)}</span>{Math.abs(e.balance) >= 480 && <span className="block text-[11px] text-muted" data-balance-days>soit {inDays(e.balance)}</span>}</td>
+                    <td className="text-right"><span className={pill(e.balance)} data-balance>{signed(e.balance)}</span>{Math.abs(e.balance) >= 480 && <span className="block text-xs text-muted" data-balance-days>soit {inDays(e.balance)}</span>}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -87,10 +87,10 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   <tbody>{sel.weeks.map((w) => (
                     <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
                       <td className="whitespace-nowrap">{w.label} <span className="text-xs text-muted">{w.monday.slice(8)}/{w.monday.slice(5, 7)}</span>
-                        {w.rbDays > 0 && <span className="ml-1.5 rounded bg-[#DCE6F5] px-1 text-[11px] font-bold text-[#0C3974]">RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}</span>}</td>
+                        {w.rbDays > 0 && <span className="ml-1.5 rounded bg-[#DCE6F5] px-1 text-xs font-bold text-[#0C3974]">RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}</span>}</td>
                       <td><div className="flex gap-1" data-week-days>{w.days.map((d, i) => (
-                        <span key={d.date} title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`} className={cn("w-11 rounded-md border border-border px-1 py-0.5 text-center text-[11px] leading-tight", d.absence && "bg-surface-2")}>
-                          <span className="block text-[10px] text-muted">{WEEKDAYS[i]}</span><span className="num block font-semibold">{d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}</span>
+                        <span key={d.date} title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`} className={cn("w-11 rounded-md border border-border px-1 py-0.5 text-center text-xs leading-tight", d.absence && "bg-surface-2")}>
+                          <span className="block text-xs text-muted">{WEEKDAYS[i]}</span><span className="num block font-semibold">{d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}</span>
                         </span>))}</div></td>
                       <td className="num text-right">{fmtHours(w.base)}</td>
                       <td className="num text-right">{fmtHours(w.done)}</td>

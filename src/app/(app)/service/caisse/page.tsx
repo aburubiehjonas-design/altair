@@ -45,10 +45,10 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
                 <thead><tr><th>Serveur</th>{buckets.map((b) => <th key={b.code} className="num">{b.label}</th>)}<th className="num">Total</th><th></th></tr></thead>
                 <tbody>{tills.rows.map((r) => (
                   <tr key={r.key}>
-                    <td>{r.label}{r.onDuty && !r.amounts && <span className="block text-[11px] text-muted">au planning</span>}</td>
+                    <td>{r.label}{r.onDuty && !r.amounts && <span className="block text-xs text-muted">au planning</span>}</td>
                     {buckets.map((b) => <td key={b.code} className="num">{r.amounts ? formatEUR(r.amounts[b.code].round()) : missing}</td>)}
                     <td className="num font-semibold">{r.total ? formatEUR(r.total.round()) : missing}
-                      {r.gap && !r.gap.round().isZero() && <span className="block text-[11px] font-normal text-warning">écart / caisse : {formatEUR(r.gap.round())}</span>}</td>
+                      {r.gap && !r.gap.round().isZero() && <span className="block text-xs font-normal text-warning">écart / caisse : {formatEUR(r.gap.round())}</span>}</td>
                     <td className="text-xs">{r.source === "caisse" ? <Badge>caisse</Badge> : r.source === "saisie" ? <span><Badge>saisi</Badge> {r.manual?.by}{finance && r.manual && <CancelForm id={r.manual.id} action={cancelWaiterClosingAction} />}</span> : null}</td>
                   </tr>
                 ))}</tbody>
@@ -111,7 +111,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
                   <thead><tr><th>Journée</th><th>Compté</th><th>Par</th><th></th></tr></thead>
                   <tbody>{history.map((r) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                      <td className="whitespace-nowrap">{frDay(r.businessDay)} <span className="text-xs text-muted">{fmtDateTime(r.countedAt).split(" ").pop()}</span>{r.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
+                      <td className="whitespace-nowrap">{frDay(r.businessDay)} <span className="text-xs text-muted">{fmtDateTime(r.countedAt).split(" ").pop()}</span>{r.cancelledAt && <p className="text-xs"><Badge>annulé</Badge> {r.cancelReason}</p>}</td>
                       <td className="num">{eur(r.countedTotal)}{r.hasPhoto && <> · <a href={`/service/photo?type=caisse&id=${r.id}`} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">photo</a></>}</td>
                       <td className="text-xs">{r.by}</td>
                       <td>{!r.cancelledAt && <CancelForm id={r.id} action={cancelCashCountAction} />}</td>

@@ -55,14 +55,14 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
         className={cn("flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border text-center touch-manipulation",
           activeId === "" ? "border-accent bg-accent/8 text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
         <LayoutGrid className="h-8 w-8 text-accent" aria-hidden />
-        <span className="text-[12px] font-semibold leading-tight">Toutes <span className="num">{recipes.length}</span></span>
+        <span className="text-xs font-semibold leading-tight">Toutes <span className="num">{recipes.length}</span></span>
       </Link>
       {groups.map((g) => (
         <Link key={g.id} href={href(g.id)} aria-current={activeId === g.id ? "page" : undefined} data-recipe-category-tab={g.name}
           className={cn("flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-center touch-manipulation",
             activeId === g.id ? "border-accent bg-accent/8 text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
           <CategoryIcon icon={g.icon} className="h-8 w-8" />
-          <span className="line-clamp-2 text-[12px] font-semibold leading-tight">{g.name} <span className="num">{g.rows.length}</span></span>
+          <span className="line-clamp-2 text-xs font-semibold leading-tight">{g.name} <span className="num">{g.rows.length}</span></span>
         </Link>
       ))}
       {canManage && (
@@ -150,14 +150,14 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                       <span className="relative block aspect-square bg-surface-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <img src={fallback} alt="" className={fallback.startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
-                        {cost.missingPrices > 0 && <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-[12px] font-bold text-warning">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</span>}
+                        {cost.missingPrices > 0 && <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</span>}
                       </span>
                       <span className="flex flex-1 flex-col p-4">
                         <span className="text-[17px] font-bold leading-snug">{r.name}</span>
-                        <span className="mt-1 text-[13px] text-muted">{lines.length} ingrédient{lines.length > 1 ? "s" : ""}</span>
+                        <span className="mt-1 text-meta text-muted">{lines.length} ingrédient{lines.length > 1 ? "s" : ""}</span>
                         <span className="mt-auto block border-t border-border pt-3">
-                          <span className="block text-[13px] text-muted">Coût par portion</span>
-                          <span className="num text-xl font-bold">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}</span>{cost.costPerPortion && <span className="text-[13px] text-muted"> HT</span>}
+                          <span className="block text-meta text-muted">Coût par portion</span>
+                          <span className="num text-xl font-bold">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : "Donnée manquante"}</span>{cost.costPerPortion && <span className="text-meta text-muted"> HT</span>}
                         </span>
                       </span>
                     </Link>

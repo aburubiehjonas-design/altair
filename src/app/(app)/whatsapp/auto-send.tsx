@@ -22,14 +22,14 @@ export function AutoSend({ establishmentId, templates, audience, left }: { estab
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="template" value={t?.name ?? ""} /><input type="hidden" name="language" value={t?.language ?? ""} />
       <input type="hidden" name="values" value={JSON.stringify(vals)} />
-      <div><label htmlFor="wa-tpl" className="mb-1 block text-[13px] font-medium text-fg">Modèle</label>
+      <div><label htmlFor="wa-tpl" className="mb-1 block text-meta font-medium text-fg">Modèle</label>
         <select id="wa-tpl" value={key} onChange={(e) => setKey(e.target.value)} className="h-11 w-full rounded-[10px] border border-border bg-surface px-3 text-base lg:h-9 lg:text-sm">
           {templates.map((x) => <option key={`${x.name}|${x.language}`} value={`${x.name}|${x.language}`}>{x.name} ({x.language})</option>)}
         </select></div>
       {t && t.variables.map((v) => {
         const k = `${key}:${v}`, first = values[k] === FIRST_NAME;
         return (
-          <div key={k}><label htmlFor={`wa-v-${v}`} className="mb-1 block text-[13px] font-medium text-fg">Partie {`{{${v}}}`}</label>
+          <div key={k}><label htmlFor={`wa-v-${v}`} className="mb-1 block text-meta font-medium text-fg">Partie {`{{${v}}}`}</label>
             <div className="flex gap-2">
               <input id={`wa-v-${v}`} value={first ? "Prénom du client" : values[k] ?? ""} disabled={first} onChange={(e) => setValues({ ...values, [k]: e.target.value })} maxLength={500}
                 className="h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 text-base disabled:text-muted lg:h-9 lg:text-sm" />

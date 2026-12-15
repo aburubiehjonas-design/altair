@@ -37,7 +37,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
                         {e.status === "a_valider" && <Badge tone="warning">À valider</Badge>}
                         {canManage && b.photos.includes(e.id) && <a href={`/pointeuse/photo/${e.id}`} target="_blank" rel="noopener" className="text-accent underline-offset-2 hover:underline">Photo</a>}
                         {e.status === "annule" && e.cancelReason && <span className="no-underline">({e.cancelReason})</span>}
-                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-[11px] bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
+                        {canManage && e.status === "a_valider" && <ActionForm action={approveEventAction} hidden={{ id: e.id }} submit="Valider" className="inline-block space-y-0" buttonClass="h-6 rounded-md border border-border px-2 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
                         {canManage && e.status !== "annule" && <CancelForm id={e.id} action={cancelEventAction} />}
                       </li>
                     ))}{!r.events.length && <li className="text-xs text-muted">Aucun</li>}</ul>);
@@ -56,7 +56,7 @@ export default async function ClockDayPage({ searchParams }: { searchParams: Pro
           {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
             {[["Présents", b.present, false], ["En pause", b.onBreak, false], ["À regarder", b.withIssues, b.withIssues > 0]].map(([l, v, warn]) => (
-              <Card key={String(l)} className="p-3 sm:p-6"><p className="truncate text-[12px] font-medium text-muted sm:text-[13px]">{l}</p><p className={`num mt-1 text-[22px] font-bold leading-none tracking-[-0.035em] sm:mt-2 sm:text-[28px] ${warn ? "text-warning" : "text-fg"}`}>{v}</p></Card>
+              <Card key={String(l)} className="p-3 sm:p-6"><p className="truncate text-xs font-medium text-muted sm:text-meta">{l}</p><p className={`num mt-1 text-[22px] font-bold leading-none tracking-[-0.035em] sm:mt-2 sm:text-[28px] ${warn ? "text-warning" : "text-fg"}`}>{v}</p></Card>
             ))}
           </div>
           {!b.rows.length ? (

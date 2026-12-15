@@ -27,7 +27,7 @@ function evo(cur: string, prev: string | undefined) {
   const c = Money.of(cur), p = Money.of(prev);
   if (p.isZero()) return null;
   const pct = c.sub(p).amount.div(p.amount.abs()).times(100).toDecimalPlaces(1);
-  return <span className={`text-[11px] ${pct.isZero() ? "text-muted" : pct.isNegative() ? "text-danger" : "text-success"}`}>{pct.isNegative() ? "" : "+"}{pct.toFixed(1).replace(".", ",")} %</span>;
+  return <span className={`text-xs ${pct.isZero() ? "text-muted" : pct.isNegative() ? "text-danger" : "text-success"}`}>{pct.isNegative() ? "" : "+"}{pct.toFixed(1).replace(".", ",")} %</span>;
 }
 
 export default async function AccountantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

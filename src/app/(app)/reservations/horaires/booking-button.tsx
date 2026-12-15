@@ -29,7 +29,7 @@ export function BookingButtonCard({ data, establishmentId, origin, canEdit }: { 
                 : <Badge tone="danger">Aucun canal disponible</Badge>}
             </div>
             {link(p.code) && <input readOnly value={link(p.code)!} aria-label={`Lien à coller (${p.label})`} data-button-link={p.code}
-              className="mt-2 h-8 w-full rounded-[10px] border border-border px-3 font-mono text-[11px] text-fg" />}
+              className="mt-2 h-8 w-full rounded-[10px] border border-border px-3 font-mono text-xs text-fg" />}
             <p className="mt-1 text-xs text-muted">{p.howTo} · {clicksOf(p.code)} clic(s) en 30 jours</p>
           </li>
         ))}
