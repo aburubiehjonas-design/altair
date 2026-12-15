@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert } from "@/components/ui/primitives";
 import { answerAction, priceRequestInfoAction, type AnswerState } from "./actions";
 
@@ -11,15 +12,12 @@ const field = "h-10 w-full rounded-[10px] border border-border px-3 text-sm text
 
 /** Demande de prix vue par le fournisseur : liste, quantités, et réponse ligne par ligne (prix HT par unité). */
 export function PriceRequestView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<Info | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void priceRequestInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void priceRequestInfoAction(token).then(setInfo);
+  }, [token]);
   const [state, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement de la demande…</p>;

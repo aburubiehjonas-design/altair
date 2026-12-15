@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { archiveCoolingMethodAction, coolingMeasureAction, saveCoolingMethodAction, startCoolingAction } from "./actions";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
@@ -26,7 +27,7 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") setTemp(""); }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); }
   const m = methods.find((x) => x.id === methodId);
   const low = temp !== "" && !Number.isNaN(num(temp)) && num(temp) < 63;
   return (
@@ -68,7 +69,7 @@ export function MeasureForm({ id, establishmentId, startAt, lastAt, exitAt, targ
   const [note, setNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (s.status === "success") { setTemp(""); setNote(""); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); setNote(""); }
   const start = Date.parse(startAt);
   const elapsed = Math.max(0, Math.round((now - start) / 60_000));
   const target = num(targetTemp);

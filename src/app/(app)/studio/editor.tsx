@@ -1,5 +1,6 @@
 "use client";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { Download, ImagePlus, Plus, Share2, Trash2, Copy } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -39,7 +40,7 @@ export function StudioEditor(p: EditorProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [s, action, pending] = useActionState(saveVisualAction, idle);
-  useEffect(() => { if (s.status === "success") setPhoto((ph) => ({ blob: null, url: ph.removed ? null : ph.url, removed: false })); }, [s]);
+  if (useChanged(s) && s.status === "success") { setPhoto((ph) => ({ blob: null, url: ph.removed ? null : ph.url, removed: false })); }
 
   const content = useMemo<StudioContent>(() => {
     try { return parseContent(p.template, data); } catch { return { template: p.template, data } as StudioContent; }

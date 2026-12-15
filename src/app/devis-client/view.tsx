@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
@@ -13,15 +14,12 @@ const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC",
 
 /** Devis vu par le client : lecture, PDF, accord en ligne (« Bon pour accord ») ou refus. */
 export function QuoteClientView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<Info | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void quoteInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void quoteInfoAction(token).then(setInfo);
+  }, [token]);
   const [answer, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
   const actSubmit = useKeptSubmit(answer, act);
   const [refusing, setRefusing] = useState(false);
