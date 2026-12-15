@@ -64,14 +64,19 @@ export function libraryEntries(rows: readonly { id: string; key: string; aliases
   return out;
 }
 
-/** Index en mémoire (mots de chaque photo), relu après chaque ajout ou retrait et au plus toutes les 5 minutes. */
-let index: { at: number; entries: LibraryEntry[] } | null = null;
-const INDEX_TTL = 5 * 60_000;
+/**
+ * Index en mémoire (mots de chaque photo). Le serveur tourne en plusieurs processus : une photo supprimée, renommée ou déplacée
+ * dans l'un ne l'était pas dans les autres pendant 5 minutes, d'où des photos cassées (bug porteur 14/12). Chaque lecture compare
+ * maintenant une empreinte légère de la photothèque (sans lire les images) et relit l'index dès qu'elle change.
+ */
+let index: { key: string; entries: LibraryEntry[] } | null = null;
 export function forgetLibraryIndex() { index = null; }
 async function libraryIndex(dbx: DB): Promise<LibraryEntry[]> {
-  if (index && Date.now() - index.at < INDEX_TTL) return index.entries;
+  const [fp] = await dbx.select({ n: sql<number>`count(*)::int`, h: sql<string>`coalesce(sum(hashtext(${L.id}::text || ${L.nameKey} || array_to_string(${L.aliases}, '|'))), 0)::text` }).from(L);
+  const key = `${fp?.n ?? 0}:${fp?.h ?? "0"}`;
+  if (index && index.key === key) return index.entries;
   const rows = await dbx.select({ id: L.id, key: L.nameKey, aliases: L.aliases }).from(L);
-  index = { at: Date.now(), entries: libraryEntries(rows) };
+  index = { key, entries: libraryEntries(rows) };
   return index.entries;
 }
 

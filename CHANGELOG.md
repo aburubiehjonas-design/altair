@@ -9,6 +9,17 @@
 - Migration `0236_finance_a_payer` : `pennylane_records.pay_decision`, `pay_decision_reason`, `pay_decision_by`, `pay_decision_at`.
 - Tests : `tests/unit/payables.test.ts`, `tests/integration/payables.test.ts`. Limites : K-509.
 
+## [0.452.0] — 14/12/2026 — Achats sur téléphone : photos, prix au pack, affichage et fluidité
+
+### Corrigé (Jonas, 14/12/2026, capture iPhone : photos « ? » de Coca cola, « 1,56 € / bouteille » pour un pack de 6 ; « améliore-moi tout ça sans bug, rapidité, fluidité »)
+- Photos cassées : `ProductThumb` passe côté client (`src/components/purchasing/product-thumb.tsx`) et remplace une image qui ne se charge pas par l'illustration du produit. Cause probable côté serveur : l'index de la photothèque était gardé 5 minutes dans chaque processus (serveur en grappe) ; une photo supprimée, déplacée ou renommée dans l'un restait proposée par les autres (route 404). L'index compare maintenant une empreinte légère (nombre + hachage des noms, sans lire les images) à chaque lecture.
+- Pack lu dans le nom : `namePackSize` (`src/lib/purchasing/pack-count.ts`) : un produit compté à l'unité (bouteille, pièce…), sans colis saisi sur l'offre ni sur la fiche, dont le nom dit « 6×1.5L », se commande par pack de 6 (catalogue, bon de commande, réception). Jamais pour kg/L.
+- Commander : prix du colis en premier (« 9,36 € / pack de 6 »), l'unité dessous ; ligne produit compacte sur téléphone (vignette 64 px, prix et bouton sur une ligne), `content-visibility: auto` sur les lignes (défilement plus fluide sur longue liste).
+- En-tête du module : titre jamais coupé (« Comma… »), sélecteur d'établissement réduit sur téléphone.
+- Réception et inventaire : barre d'action collante alignée sur la carte (débordait de 4 px), « Tout est conforme » pleine largeur sur téléphone, compteur d'inventaire sur une ligne.
+- Fiche technique : boutons (Modifier, Fiche de fabrication, Repas du personnel, Imprimer, Dupliquer) sur une ligne défilante au lieu de trois lignes.
+- Tests : `tests/integration/pack-from-name.test.ts`. Limites : K-507.
+
 ## [0.451.0] — 15/12/2026 — Finance lot 1 : chaque facture reliée à sa commande
 
 ### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)

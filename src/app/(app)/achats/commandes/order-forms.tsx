@@ -168,7 +168,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
           <Button type="button" variant="secondary" size="sm" onClick={addOther} disabled={!toAdd}>Ajouter</Button>
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-6" aria-live="polite">
@@ -346,9 +346,9 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
           {backorder && <div className="mt-2 pl-8"><Label htmlFor="r-bo-date">Livraison du reliquat prévue le</Label><Input id="r-bo-date" type="date" name="backorderDate" min={today} className="h-11 w-44! lg:h-9" /></div>}
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
-        <Button type="submit" disabled={p} data-reception-submit>{p ? "Enregistrement…" : anyGap || lines.some((l) => tooWarm(l)) ? "Valider la réception" : "Tout est conforme"}</Button>
+        <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>{p ? "Enregistrement…" : anyGap || lines.some((l) => tooWarm(l)) ? "Valider la réception" : "Tout est conforme"}</Button>
       </div>
       <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
       <Result s={s} />

@@ -63,7 +63,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
     <>
       <PageHeader eyebrow="ALTAIR Menus" title={r.name}
         description={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
-        actions={<div className="flex flex-wrap items-center gap-2 print:hidden">
+        actions={<div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 print:hidden" data-recipe-actions>
           {canManage && opts && <Link href={`/menus/${r.id}?modifier=1`} className={buttonClass("primary", "sm")} data-recipe-edit><Pencil className="h-4 w-4" /> Modifier</Link>}
           <Link href={`/menus/${r.id}/fabrication`} className={buttonClass("secondary", "sm")}><ChefHat className="h-4 w-4" /> Fiche de fabrication</Link>
           {hasPermission(s.ctx, "stock.manage") && r.course !== "preparation" && <Link href={`/menus/repas-personnel?fiche=${r.id}`} className={buttonClass("secondary", "sm")}><UtensilsCrossed className="h-4 w-4" /> Repas du personnel</Link>}

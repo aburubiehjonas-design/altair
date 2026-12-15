@@ -37,7 +37,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
   return (
     <>
       <ModuleHeader title="Réceptions" addHref="/achats/catalogue" addLabel="Commander">{scope.establishments.length > 1 ? (
-          <AutoForm className="flex items-center gap-2" label="Établissement"><Select name="e" defaultValue={scope.selection} className="h-10 text-[14px]" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></AutoForm>
+          <AutoForm className="flex items-center gap-2" label="Établissement"><Select name="e" defaultValue={scope.selection} className="h-10 max-w-[9.5rem] truncate text-[14px] sm:max-w-none" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></AutoForm>
         ) : null}</ModuleHeader>
       <StatusTabs label="État des réceptions" active={etat} items={[
         { key: "", label: "Toutes", count: flat.length, href: href("") },

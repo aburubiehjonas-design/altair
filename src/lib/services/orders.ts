@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { namePackSize } from "@/lib/purchasing/pack-count";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
@@ -117,8 +118,9 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
     const it = byId.get(l.itemId);
     if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
     const op = offerPacks.get(it.id);
-    const packSize = op?.packSize ? new D(op.packSize) : it.packSize ? new D(it.packSize) : null;
-    const packLabel = op?.packSize ? op.packLabel ?? it.packLabel ?? "colis" : it.packLabel ?? "colis";
+    const fromName = op?.packSize ? null : namePackSize(it);
+    const packSize = op?.packSize ? new D(op.packSize) : it.packSize ? new D(it.packSize) : fromName ? new D(fromName) : null;
+    const packLabel = op?.packSize ? op.packLabel ?? it.packLabel ?? "colis" : fromName ? "Pack" : it.packLabel ?? "colis";
     const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
     const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
     return {

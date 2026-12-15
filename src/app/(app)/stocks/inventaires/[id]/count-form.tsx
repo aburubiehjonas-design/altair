@@ -199,10 +199,10 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
       </div>
       <p className="text-xs text-muted">Estimation au dernier prix{estimate.noPrice ? ` · ${estimate.noPrice} sans prix` : ""}. Vide = non compté, 0 = absent.</p>
 
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-40 flex-1">
-            <p className="num text-sm font-medium">{counted} / {rows.length} produits comptés</p>
+      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="num truncate text-sm font-medium">{counted} / {rows.length} <span className="hidden min-[400px]:inline">produits </span>comptés</p>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden><div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${rows.length ? Math.round((counted / rows.length) * 100) : 0}%` }} /></div>
           </div>
           <div className="flex gap-2">
