@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.476.0",
+    date: "2026-12-15",
+    title: "Écrans plus stables, erreurs mieux contenues",
+    highlights: [
+      { text: "Si un module rencontre une erreur, seul ce module affiche un message avec « Réessayer » et « Retour » : le menu et les autres modules restent utilisables." },
+      { text: "Formulaires, recherches et réglages gardés sur l'appareil se mettent à jour sans clignoter ni se recharger deux fois." },
+    ],
+    fixes: ["127 points des écrans corrigés ; ALTAIR refuse désormais toute mise à jour qui en réintroduirait un."],
+  },
+  {
     version: "0.475.0",
     date: "2026-12-15",
     title: "Plus lisible, plus facile au doigt",
