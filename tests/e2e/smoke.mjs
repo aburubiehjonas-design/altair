@@ -2344,7 +2344,7 @@ await step("banque sur téléphone : trésorerie, import d'un relevé sans doubl
   await p.goto(BASE + "/login");
   await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
   await p.waitForURL(BASE + "/");
-  await p.goto(BASE + "/banque");
+  await p.goto(BASE + "/banque/releves"); // v0.459 : relevés importés = secours sans Pennylane
   await p.locator("[data-figure='bank.balance']").waitFor();
   await p.getByText(/Solde prévu sur 30 jours/).waitFor();
   await shot(p, "34-tresorerie-telephone");
@@ -2385,7 +2385,7 @@ await step("banque sur téléphone : trésorerie, import d'un relevé sans doubl
   await ctx.close();
   const ro = await loginAs("demo.lecture@altair.local");
   await ro.page.waitForURL(BASE + "/");
-  await ro.page.goto(BASE + "/banque");
+  await ro.page.goto(BASE + "/banque/releves");
   await ro.page.locator("[data-figure='bank.balance']").waitFor();
   assert.equal(await ro.page.getByRole("link", { name: /Importer un relevé/ }).count(), 0, "lecture seule : pas d'import");
   await ro.ctx.close();
@@ -2413,7 +2413,8 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   await p.getByRole("button", { name: "Lire Pennylane maintenant" }).click();
   await p.getByText(/Lecture terminée/).waitFor();
   // Trésorerie automatique (v0.144) : solde, transactions classées et échéancier lus dans Pennylane.
-  await p.goto(BASE + "/banque/tresorerie");
+  await p.goto(BASE + "/banque/tresorerie"); // ancienne adresse : renvoie vers la Trésorerie unique /banque
+  await p.waitForURL(/\/banque(\?|$)/);
   await p.locator("[data-figure='cash.balance']").getByText(/18\s?450,25/).waitFor();
   await p.getByText("Compte courant démo").first().waitFor();
   await p.getByText("PRLV URSSAF").waitFor();

@@ -27,6 +27,17 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.459.0",
+    date: "2026-12-15",
+    title: "Finance : une seule vérité, sans import",
+    highlights: [
+      { text: "Une seule Trésorerie, lue dans Pennylane. Plus d'import de relevé quand Pennylane est relié.", href: "/banque" },
+      { text: "Mon argent : food cost sur le CA nourriture, liquide sur le CA boissons, « moyenne » quand un coût est réparti.", href: "/finance/mon-argent" },
+      { text: "Chiffres du comptable : comparaison sur les mêmes établissements, écart dit en une phrase.", href: "/finance/comptable" },
+    ],
+    fixes: ["Écrire dans Pennylane est réservé à la direction.", "Le total de Mon argent tombe juste au centime."],
+  },
+  {
     version: "0.458.0",
     date: "2026-12-15",
     title: "Finance : prêt pour votre vrai Pennylane",

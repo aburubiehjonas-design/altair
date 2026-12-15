@@ -25,7 +25,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "?");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title="Importer un relevé" actions={<EstablishmentPicker action="/banque/import" establishments={scope.establishments} selected={est.id} />}
+      <PageHeader eyebrow="Finance" title="Importer un relevé" actions={<EstablishmentPicker action="/banque/import" establishments={scope.establishments} selected={est.id} />}
         description="Téléchargez le relevé depuis votre banque en ligne (format CSV/Excel ou OFX), puis déposez-le ici. Une opération déjà importée n'est jamais ajoutée deux fois." />
       {removed !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Relevé supprimé : ${removed} opération(s) retirée(s)${reopened ? `, ${reopened} facture(s) remise(s) à payer` : ""}.`} /></div>}
       {!accounts.length ? (

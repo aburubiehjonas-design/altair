@@ -54,7 +54,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
   );
 }
 
-function Row({ p, canManage, multi, names, back }: { p: Payable; canManage: boolean; multi: boolean; names: Map<string, string>; back: string }) {
+function Row({ p, canManage, canWrite, multi, names, back }: { p: Payable; canManage: boolean; canWrite: boolean; multi: boolean; names: Map<string, string>; back: string }) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border/70 px-1 py-3 last:border-0" data-payable={p.decision}>
       <div className="min-w-0 flex-1 basis-56">
@@ -65,7 +65,7 @@ function Row({ p, canManage, multi, names, back }: { p: Payable; canManage: bool
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-64 sm:justify-end">
         {p.paymentDetail ? <Badge tone={p.onItsWay ? "info" : "warning"}>{p.paymentDetail}</Badge> : <Decision p={p} canManage={canManage} back={back} />}
         {p.decision === "hold" && p.decisionReason && <span className="basis-full text-[11px] text-muted sm:text-right">{p.decisionReason}</span>}
-        {canManage && !p.onItsWay && (
+        {canWrite && !p.onItsWay && (
           <form action={markPaidAction} className="basis-full sm:text-right" data-mark-paid>
             <input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={back} />
             <button type="submit" className="text-[11px] font-medium text-muted underline-offset-2 hover:text-success hover:underline">Payée hors Pennylane</button>
@@ -83,6 +83,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const list = scope.error ? [] : await payables(s.ctx, scope.establishmentIds, todayParis());
   const t = payableTotals(list);
   const canManage = hasPermission(s.ctx, "bank.manage");
+  const canWrite = hasPermission(s.ctx, "pennylane.write");
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
   const back = `/finance/a-payer?e=${encodeURIComponent(scope.selection)}`;
   const multi = scope.establishmentIds.length > 1;
@@ -119,7 +120,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
           <section key={b} className="mb-5" data-bucket={b}>
             <h2 className={cn("mb-2 text-sm font-semibold", b === "retard" ? "text-danger" : "text-fg")}>{DUE_BUCKET_LABELS[b]}</h2>
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
-              {rows.map((p) => <Row key={p.id} p={p} canManage={canManage} multi={multi} names={names} back={back} />)}
+              {rows.map((p) => <Row key={p.id} p={p} canManage={canManage} canWrite={canWrite} multi={multi} names={names} back={back} />)}
             </ul>
           </section>
         );

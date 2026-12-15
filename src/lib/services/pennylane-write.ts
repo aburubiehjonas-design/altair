@@ -3,7 +3,7 @@
  * automatiques ni rejoués : contester une facture fournisseur (PUT /supplier_invoices/{id}/e_invoice_status, motif
  * normalisé de la facturation électronique) et la marquer payée (PUT /supplier_invoices/{id}/payment_status, pour un
  * paiement fait hors Pennylane : chèque, espèces). Références lues le 15/12/2026 sur pennylane.readme.io (scope
- * supplier_invoices:all, jeton « Lecture et écriture »). Droit « bank.manage », établissement contrôlé, organisation
+ * supplier_invoices:all, jeton « Lecture et écriture »). Droit « pennylane.write » (direction, audit F-10), établissement contrôlé, organisation
  * filtrée, journal d'audit. La fiche locale est mise à jour ; la synchronisation suivante relit l'état réel.
  */
 import { and, eq, sql } from "drizzle-orm";
@@ -29,7 +29,7 @@ export type DisputeReason = (typeof DISPUTE_REASONS)[number]["code"];
 export const isDisputeReason = (v: unknown): v is DisputeReason => DISPUTE_REASONS.some((r) => r.code === v);
 
 async function target(ctx: AccessContext, recordId: string, dbx: DB) {
-  assertPermission(ctx, "bank.manage");
+  assertPermission(ctx, "pennylane.write");
   const R = schema.pennylaneRecords;
   const [r] = await dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "supplier_invoice")));
   if (!r) throw new PennylaneError("Facture Pennylane introuvable.");

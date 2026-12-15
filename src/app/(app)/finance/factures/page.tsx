@@ -149,7 +149,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           </nav>
           {shown.length ? (
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4" data-section="invoice-list">
-              {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} canDispute={hasPermission(s.ctx, "bank.manage")} back={back} />)}
+              {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} canDispute={hasPermission(s.ctx, "pennylane.write")} back={back} />)}
             </ul>
           ) : (
             <EmptyState title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}>

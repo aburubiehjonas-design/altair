@@ -11,6 +11,18 @@
 - **Date de création** ajoutée à 6 tables de liens ou de lignes (lignes déjà présentes : date vide, jamais inventée).
 - **Tables mortes supprimées** : `haccp_access_codes` ; `shift_swaps` seulement si vide (échanges retirés le 01/12).
 - Tests : `tests/integration/db-regles.test.ts` (clés indexées, aucun flottant, argent en 19 chiffres, dates avec fuseau, chaque table datée, contrôles présents, coordonnées rangées), `tests/unit/value-lists.test.ts`, `tests/unit/contact.test.ts`. Décision : ADR-288. Limites : K-516.
+## [0.459.0] — 15/12/2026 — Audit Finance, lot 2 : une seule vérité
+
+### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un », et « le moins d'import dans ALTAIR »)
+- **F-01, F-16, F-30** : une seule **Trésorerie** (`/banque`), lue dans Pennylane (solde, échéancier, TVA, transactions) ; l'ancienne page « Prévision et échéances » y renvoie. Les relevés importés à la main passent en secours (`/banque/releves`) : quand Pennylane répond, le menu n'a plus que Trésorerie, Flux prévus et Pennylane (plus d'« Importer un relevé », d'« Opérations » ni de « Comptes et règles »). Titre « Finance » au lieu de « ALTAIR Banque ».
+- **F-09** : Chiffres du comptable : ALTAIR est comparé sur les seuls établissements reliés à Pennylane ; écart écrit en phrase (« ALTAIR compte 500 € de moins que le comptable »).
+- **F-10** : nouveau droit « Écrire dans Pennylane » (`pennylane.write`) : propriétaire, administrateur et directeur ; plus le rôle Comptable ni le rôle module Finance. Peut être donné à une personne.
+- **F-12** : Mon argent : une colonne au même montant chaque jour (charge du mois répartie) est marquée « moyenne ».
+- **F-13** : le total du tableau reprend les cartes du haut, au centime.
+- **F-14** : au-delà de +200 %, l'évolution s'écrit « × 4 » (jamais sur une base négative).
+- **F-15** : food cost en % du CA nourriture et liquide en % du CA boissons quand la caisse donne les catégories (au moins 95 % du CA rangé), sinon en % du CA total.
+- **F-17** : plus de lien « Saisir dans ALTAIR » sur les factures Pennylane absentes d'ALTAIR.
+- Tests : `tests/unit/finance-une-verite.test.ts`, `tests/integration/accounting-balance.test.ts`, `pennylane-write.test.ts`. Limites : K-515.
 
 ## [0.458.0] — 15/12/2026 — Audit Finance, lot 1 : brancher le vrai Pennylane
 

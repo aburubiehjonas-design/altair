@@ -21,6 +21,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "investments.manage", label: "Créer et modifier les simulations d'investissement" },
     { code: "bank.view", label: "Voir la banque et la trésorerie", sensitive: true },
     { code: "bank.manage", label: "Gérer la banque (relevés, rapprochement)", sensitive: true },
+    { code: "pennylane.write", label: "Écrire dans Pennylane (contester, marquer payée)", sensitive: true },
   ] },
   { module: "Achats, stocks et cuisine", items: [
     { code: "purchases.view", label: "Voir les achats et fournisseurs" },

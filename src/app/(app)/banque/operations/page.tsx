@@ -31,7 +31,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const field = "h-11 rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title="Opérations"
+      <PageHeader eyebrow="Finance" title="Opérations"
         description={`${list.total} opération(s) · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`} />
       <form method="get" action="/banque/operations" className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
         <input type="hidden" name="e" value={est.id} />

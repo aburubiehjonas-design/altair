@@ -12,7 +12,7 @@ const ACTIONS: Record<EInvoiceAction, string> = { dispute: "contestee", refuse_d
  * confirmation affichée (champ « confirm »), jamais automatique. Audit Finance F-06/F-07.
  */
 export async function disputeAction(f: FormData): Promise<void> {
-  const s = await requirePage("bank.manage");
+  const s = await requirePage("pennylane.write");
   const back = String(f.get("back") ?? "/finance/factures");
   const action = String(f.get("action") ?? "dispute") as EInvoiceAction;
   const reason = f.get("reason");
