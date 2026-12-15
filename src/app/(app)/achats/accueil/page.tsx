@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, ChefHat, ChevronRight, ClipboardList, Clock, LayoutDashboard, Repeat, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listOrders, orderCounts } from "@/lib/services/orders";
+import { orderCounts } from "@/lib/services/orders";
 import { orderPlan } from "@/lib/services/order-planning";
 import { establishmentOrderHabits } from "@/lib/services/order-habits";
 import type { Habit } from "@/lib/purchasing/order-habits";
@@ -33,8 +33,8 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   const scope = await loadScope(s.ctx, sp);
   const canStock = hasPermission(s.ctx, "stock.view");
   const central = isCentralPurchasing(s.user);
-  const [counts, recent, rec, invs, refs, sups] = await Promise.all([
-    orderCounts(s.ctx, scope.establishmentIds), listOrders(s.ctx, scope.establishmentIds, { byDate: true }),
+  const [counts, rec, invs, refs, sups] = await Promise.all([
+    orderCounts(s.ctx, scope.establishmentIds),
     receptionsByDate(s.ctx, scope.establishmentIds), canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
     supplierReferenceCounts(s.ctx), listSuppliers(s.ctx),
   ]);
@@ -72,7 +72,8 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   // Premier démarrage (audit ACHATS-001) : un compte neuf n'a ni fournisseur ni prix. Trois étapes, cochées toutes seules,
   // jusqu'à la première commande envoyée ; la carte disparaît ensuite.
   const canSetUp = hasPermission(s.ctx, "purchases.manage") && hasPermission(s.ctx, "stock.manage");
-  const firstSent = recent.some((o) => o.order.status !== "draft");
+  // Lu dans les compteurs par statut : plus besoin de charger tout l'historique des commandes.
+  const firstSent = counts.sent + counts.confirmed + counts.received + counts.cancelled > 0;
   const noPrices = sups.find((x) => !refs.get(x.id)?.refs);
   const start = canSetUp && !firstSent ? [
     { done: sups.length > 0, title: "Mes fournisseurs", links: [{ href: "/fournisseurs/importer", label: "Importer" }, { href: "/fournisseurs?nouveau=1#nouveau", label: "Ajouter" }] },

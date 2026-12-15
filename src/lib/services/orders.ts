@@ -434,11 +434,11 @@ export async function deleteDraftOrder(ctx: AccessContext, id: string, dbx: DB =
 
 /* ───────────── Lecture ───────────── */
 
-export async function listOrders(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string; byDate?: boolean } = {}, dbx: DB = defaultDb) {
+export async function listOrders(ctx: AccessContext, establishmentIds: string[], opts: { status?: string; supplierId?: string; byDate?: boolean; limit?: number } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   if (!establishmentIds.length) return [];
   const t = today();
-  const rows = await dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, invoiceId: schema.purchaseInvoices.id,
+  const query = dbx.select({ order: schema.purchaseOrders, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name, invoiceId: schema.purchaseInvoices.id,
     lineCount: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${schema.purchaseOrders.id})` })
     .from(schema.purchaseOrders)
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
@@ -452,7 +452,10 @@ export async function listOrders(ctx: AccessContext, establishmentIds: string[],
     .orderBy(...(opts.byDate
       // Historique (v0.196) : de la plus récente à la plus ancienne, date de commande (ou de création pour un brouillon).
       ? [desc(sql`coalesce(${schema.purchaseOrders.orderedAt}, ${schema.purchaseOrders.createdAt})`)]
-      : [sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt)]));
+      : [sql`case ${schema.purchaseOrders.status} when 'draft' then 0 when 'sent' then 1 when 'confirmed' then 1 else 2 end`, desc(schema.purchaseOrders.expectedDate), desc(schema.purchaseOrders.createdAt)]))
+    .$dynamic();
+  // Historique long (12 mois, 20 restaurants) : la page n'affiche que les plus récentes, le reste à la demande.
+  const rows = await (opts.limit && opts.limit > 0 ? query.limit(opts.limit) : query);
   return rows.map((r) => ({ ...r, late: (r.order.status === "sent" || r.order.status === "confirmed") && r.order.expectedDate < t, daysLate: Math.max(0, Math.round((Date.parse(t) - Date.parse(r.order.expectedDate)) / 86_400_000)) }));
 }
 
