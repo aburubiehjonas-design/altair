@@ -3,6 +3,7 @@ import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/p
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Printer } from "lucide-react";
+import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, scanDeliveryNoteAction, type OrderState } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -203,6 +204,7 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
   /** Quantités et prix lus sur le bon de livraison photographié (null : valeurs de la commande). */
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null; deliveryNoteNumber?: string | null }) {
   const [s, a, p] = useActionState(receiveOrderAction, idle);
+  const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
   const [vals, setVals] = useState(() => Object.fromEntries(lines.map((l) => {
@@ -229,7 +231,8 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
   const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const quarter = (() => { const [h, m] = now.split(":").map(Number); const mm = Math.floor((m ?? 0) / 15) * 15; return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; })();
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-4">
+    <form action={a} onSubmit={(e) => { if (!offline.keepIfOffline(e)) aSubmit(e); }} className="space-y-4">
+      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="la réception" />
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>

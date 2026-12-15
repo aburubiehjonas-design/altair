@@ -117,6 +117,7 @@ export default async function CalendrierMarketingPage({ searchParams }: { search
                     {e.posterId && <Link className={small} href={`/affichage/${e.posterId}`}>Affiche</Link>}
                     {e.socialPosterId && <Link className={small} href={`/affichage/${e.socialPosterId}`}>Image Instagram</Link>}
                     {e.caption && <CopyButton text={e.caption} label="Copier la légende" />}
+                    {!past && <Link className={small} href={`/whatsapp?evenement=${e.id}`} data-whatsapp-event>WhatsApp</Link>}
                     {e.googlePostId && <Link className={small} href={`/reputation/actualites/${e.googlePostId}`}>Actualité Google</Link>}
                   </div>
                 )}

@@ -98,7 +98,8 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   if (!p) return null;
   const today = todayParis(now);
   const address = [p.e.addressLine, [p.e.postalCode, p.e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  return { restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
+  const [wa] = await dbx.select({ phone: schema.whatsappSettings.contactPhone }).from(schema.whatsappSettings).where(eq(schema.whatsappSettings.establishmentId, p.e.id));
+  return { whatsapp: wa?.phone ?? null, restaurant: p.e.name, address, maxCovers: p.s.onlineMaxCovers, firstDay: today, lastDay: addDays(today, p.s.onlineDays - 1), message: p.s.onlineMessage, autoConfirm: p.s.onlineAutoConfirm,
     groups: p.s.onlineGroups && hasPermission(p.ctx, "quotes.manage"), establishmentId: p.e.id, organizationId: p.e.organizationId };
 }
 
@@ -132,6 +133,9 @@ export const publicBookingSchema = z.object({
   request: z.string().trim().max(300).optional().nullable().transform((v) => v || null),
   /** Champ piège invisible : rempli seulement par les robots. */
   website: z.string().optional().nullable(),
+  /** Accords cochés par le client (cases jamais cochées d'avance) : nouvelles du restaurant par e-mail et par WhatsApp. */
+  consentEmail: z.union([z.boolean(), z.literal("1"), z.literal("")]).optional().transform((v) => v === true || v === "1"),
+  consentWhatsapp: z.union([z.boolean(), z.literal("1"), z.literal("")]).optional().transform((v) => v === true || v === "1"),
 });
 
 export class PublicBookingError extends Error {}
@@ -153,6 +157,12 @@ export async function publicBook(token: string, input: z.input<typeof publicBook
     internalNote: isBookingPlacement(via) && via !== "site" ? `Réservation en ligne (bouton ${via === "google" ? "Google" : "Instagram"})` : "Réservation en ligne", sendEmail: status === "confirmee" && !!d.email,
   }, dbx);
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
+  // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
+  const email = d.consentEmail && !!d.email, whatsapp = d.consentWhatsapp;
+  if ((email || whatsapp) && reservation.customerId) {
+    await dbx.update(schema.customers).set({ ...(email ? { consentEmail: true } : {}), ...(whatsapp ? { consentWhatsapp: true } : {}), consentAt: now, consentSource: "reservation_en_ligne", updatedAt: now })
+      .where(and(eq(schema.customers.id, reservation.customerId), eq(schema.customers.organizationId, p.s.organizationId)));
+  }
   // Accusé de réception au client quand la réservation attend la confirmation de l'équipe.
   if (status === "en_attente" && d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);

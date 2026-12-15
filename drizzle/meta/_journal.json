@@ -1629,8 +1629,29 @@
     {
       "idx": 232,
       "version": "7",
-      "when": 1797282956712,
-      "tag": "0232_finance_factures",
+      "when": 1797282730275,
+      "tag": "0232_reservations_google_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1797286167151,
+      "tag": "0233_reseaux_meta",
+      "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797288916102,
+      "tag": "0234_panier_partage",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1797300561217,
+      "tag": "0235_finance_factures",
       "breakpoints": true
     }
   ]

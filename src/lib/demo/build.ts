@@ -32,6 +32,7 @@ import { createGooglePost, saveGooglePostSettings } from "@/lib/services/google-
 import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing";
 import { addManualEvent, setPin } from "@/lib/services/clock";
+import { serviceDay } from "@/lib/team/clock";
 import { addDocument } from "@/lib/services/business-docs";
 import { saveBudget } from "@/lib/services/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchases";
@@ -162,8 +163,11 @@ export async function populateDemoOrganization(ctx: AccessContext, today: string
       await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), ...evening, tag: "Matin" });
       await createShift(ctx, { establishmentId: p.est.id, employeeId: emp.id, date: addDays(monday, i), startTime: "18:30", endTime: "23:00", tag: "Fermeture" });
     }
-    // Pointages fictifs de la veille (saisis comme corrections, motif « démo »).
-    const yesterday = addDays(today, -1);
+    // Pointages fictifs de la veille (saisis comme corrections, motif « démo »). Avant 5h à Paris, la journée de service
+    // en cours est encore celle de la veille (règle de la pointeuse) : la démo prend alors l'avant-veille, pour que ses
+    // pointages ne se mélangent pas à ceux de la journée en cours (e2e de nuit, 15/12/2026).
+    const service = serviceDay(new Date());
+    const yesterday = addDays(service < today ? service : today, -1);
     if (p.firstName === "Camille") {
       for (const [kind, time] of [["in", "09:34"], ["break_start", "12:00"], ["break_end", "12:30"], ["out", "14:41"]] as const) {
         await addManualEvent(ctx, { employeeId: emp.id, kind, day: yesterday, time, reason: "Pointage de démonstration" });

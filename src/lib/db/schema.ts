@@ -1386,6 +1386,20 @@ export const purchaseBudgets = pgTable("purchase_budgets", {
   check("purchase_budgets_amount_ck", sql`${t.weeklyHt} > 0`),
 ]);
 
+/**
+ * Panier partagé (lot 2 Achats, A-16) : un panier par établissement, commencé sur la tablette, fini sur le téléphone.
+ * Lignes { produit, fournisseur, quantité dans les colis du fournisseur } ; la dernière écriture gagne (version = updated_at).
+ */
+export const purchaseCarts = pgTable("purchase_carts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  lines: jsonb("lines").$type<{ itemId: string; supplierId: string; amount: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchase_carts_establishment_uq").on(t.establishmentId), index("purchase_carts_org_idx").on(t.organizationId)]);
+
 export const purchaseOrderLines = pgTable("purchase_order_lines", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -3517,6 +3531,8 @@ export const customers = pgTable("customers", {
   /** Consentements marketing (RGPD) : accord explicite, date et origine. Sans accord, aucun envoi promotionnel. */
   consentEmail: boolean("consent_email").notNull().default(false),
   consentSms: boolean("consent_sms").notNull().default(false),
+  /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
+  consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   consentSource: text("consent_source"),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
@@ -4783,6 +4799,9 @@ export const bookingChannels = pgTable("booking_channels", {
   theforkUrl: text("thefork_url"),
   opentableUrl: text("opentable_url"),
   zenchefUrl: text("zenchef_url"),
+  /** Lien « Réserver une table » posé par ALTAIR sur la fiche Google (Place Actions, v0.447) : nom de la ressource Google et date. */
+  googleLinkName: text("google_link_name"),
+  googleLinkAt: timestamp("google_link_at", { withTimezone: true }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6336,6 +6355,10 @@ export const socialSettings = pgTable("social_settings", {
   repeatDays: integer("repeat_days").notNull().default(14),
   /** Horaires automatiques (v0.164) : événements et avis publiés au meilleur horaire calculé du jour plutôt qu'à l'heure fixe. */
   autoBestTimes: boolean("auto_best_times").notNull().default(false),
+  /** Ma photothèque (v0.449) : N photos par semaine publiées seules, jamais deux fois la même avant que toutes aient servi. */
+  autoPhotos: boolean("auto_photos").notNull().default(false),
+  photosPerWeek: integer("photos_per_week").notNull().default(3),
+  photoTime: text("photo_time").notNull().default("12:00"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -6345,6 +6368,7 @@ export const socialSettings = pgTable("social_settings", {
   check("social_settings_times_ck", sql`${t.menuTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.eventTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.reviewTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("social_settings_rating_ck", sql`${t.reviewMinRating} BETWEEN 4 AND 5`),
   check("social_settings_days_ck", sql`${t.closureDaysBefore} BETWEEN 0 AND 14`),
+  check("social_settings_photos_ck", sql`${t.photosPerWeek} BETWEEN 1 AND 7 AND ${t.photoTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
 ]);
 
 /**
@@ -6358,8 +6382,12 @@ export const socialPosts = pgTable("social_posts", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   visualId: uuid("visual_id").references(() => studioVisuals.id, { onDelete: "set null" }),
-  /** manuel, menu_du_jour, evenement, fermeture, avis */
+  /** manuel, menu_du_jour, evenement, fermeture, avis, photo */
   source: text("source").notNull(),
+  /** post (une image), carrousel (2 à 10 photos), story (v0.449). */
+  kind: text("kind").notNull().default("post"),
+  /** Photos de la photothèque publiées (dans l'ordre) quand la publication ne vient pas d'un visuel du Studio (v0.449). */
+  mediaIds: uuid("media_ids").array().notNull().default(sql`'{}'::uuid[]`),
   /** Origine d'une publication automatique (visuel, avis, fermeture) : jamais deux publications pour la même. */
   sourceKey: text("source_key"),
   networks: text("networks").array().notNull(),
@@ -6389,12 +6417,13 @@ export const socialPosts = pgTable("social_posts", {
   index("social_posts_due_idx").on(t.status, t.scheduledAt),
   uniqueIndex("social_posts_source_uq").on(t.establishmentId, t.source, t.sourceKey).where(sql`${t.sourceKey} IS NOT NULL`),
   uniqueIndex("social_posts_token_uq").on(t.publicToken),
-  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis')`),
+  check("social_posts_source_ck", sql`${t.source} IN ('manuel', 'menu_du_jour', 'evenement', 'fermeture', 'avis', 'photo')`),
+  check("social_posts_kind_ck", sql`${t.kind} IN ('post', 'carrousel', 'story') AND cardinality(${t.mediaIds}) <= 10 AND (${t.kind} <> 'carrousel' OR cardinality(${t.mediaIds}) >= 2)`),
   check("social_posts_status_ck", sql`${t.status} IN ('a_valider', 'planifie', 'publie', 'partiel', 'echec', 'annule')`),
   check("social_posts_networks_ck", sql`${t.networks} <@ ARRAY['instagram','facebook']::text[] AND cardinality(${t.networks}) >= 1`),
   check("social_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL) AND (${t.imageMime} IS NULL OR ${t.imageMime} = 'image/png')`),
-  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook')`),
-  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 1 AND 2200`),
+  check("social_posts_format_ck", sql`${t.imageFormat} IS NULL OR ${t.imageFormat} IN ('carre', 'portrait', 'facebook', 'story')`),
+  check("social_posts_caption_ck", sql`char_length(${t.caption}) BETWEEN 0 AND 2200`),
 ]);
 
 /* ──────────────── Actualités Google (v0.136, ADR-144) ──────────────── */
@@ -7464,3 +7493,54 @@ export const purchasingWeeklyDigests = pgTable("purchasing_weekly_digests", {
   recipients: integer("recipients").notNull().default(0),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("purchasing_weekly_digests_uq").on(t.organizationId, t.weekFrom), check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`)]);
+
+/**
+ * WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et,
+ * en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois automatiques. Le jeton
+ * est chiffré (secret-box) ; chaque message promotionnel est facturé au restaurant par Meta : plafond mensuel obligatoire.
+ */
+export const whatsappSettings = pgTable("whatsapp_settings", {
+  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  /** Numéro WhatsApp du restaurant au format international sans « + » (ex. 33612345678). */
+  contactPhone: text("contact_phone"),
+  wabaId: text("waba_id"),
+  phoneNumberId: text("phone_number_id"),
+  tokenEnc: text("token_enc"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }),
+  /** Messages automatiques au plus par mois civil (heure de Paris). */
+  monthlyCap: integer("monthly_cap").notNull().default(500),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("whatsapp_settings_org_idx").on(t.organizationId),
+  check("whatsapp_settings_cap_ck", sql`${t.monthlyCap} BETWEEN 1 AND 10000`),
+  check("whatsapp_settings_phone_ck", sql`${t.contactPhone} IS NULL OR ${t.contactPhone} ~ '^[1-9][0-9]{7,14}$'`),
+]);
+
+/** Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. */
+export const whatsappSends = pgTable("whatsapp_sends", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** Envoi groupé (un clic « Envoyer ») auquel appartient le message. */
+  batchId: uuid("batch_id").notNull(),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  phone: text("phone").notNull(),
+  template: text("template").notNull(),
+  language: text("language").notNull(),
+  /** Paramètres du corps du modèle, dans l'ordre (ou nommés). */
+  params: jsonb("params").notNull().default(sql`'[]'::jsonb`),
+  status: text("status").notNull().default("en_attente"),
+  messageId: text("message_id"),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+}, (t) => [
+  index("whatsapp_sends_est_idx").on(t.establishmentId, t.createdAt),
+  index("whatsapp_sends_pending_idx").on(t.status, t.createdAt),
+  index("whatsapp_sends_org_idx").on(t.organizationId),
+  index("whatsapp_sends_customer_idx").on(t.customerId),
+  check("whatsapp_sends_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec', 'annule')`),
+]);

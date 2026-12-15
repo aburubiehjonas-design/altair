@@ -1,22 +1,35 @@
 /**
- * Client Meta Graph API (Instagram professionnel et page Facebook), prêt à s'activer.
- * Il n'est appelé que pour un établissement dont la connexion Meta est enregistrée ET vérifiée (statut « connected ») :
- * tant que l'application Meta n'est pas créée et validée par Meta, aucune requête ne part et les publications restent
- * « planifiées, en attente d'accès ».
+ * Client Meta Graph API (Instagram professionnel et page Facebook).
+ * Il n'est appelé que pour un établissement dont la connexion Meta est enregistrée ET vérifiée (statut « connected »).
  *
- * Points d'accès utilisés (documentation publique Graph API, structure à revérifier à l'activation, voir INTEGRATION_REGISTRY.md) :
- * - vérification : GET /{page-id}?fields=name,instagram_business_account{id,username}
- * - Instagram : POST /{ig-user-id}/media (image_url, caption) puis POST /{ig-user-id}/media_publish (creation_id),
- *   GET /{media-id}?fields=permalink, GET /{media-id}/insights?metric=reach,likes,comments,shares,saved
- * - Facebook : POST /{page-id}/photos (url, message), GET /{post-id}?fields=permalink_url,shares,comments.summary(true).limit(0),reactions.summary(true).limit(0),
- *   GET /{post-id}/insights?metric=post_impressions_unique
+ * Connexion (v0.449) : « Relier Facebook et Instagram » = connexion Facebook (code d'autorisation) avec l'application Meta
+ * d'ALTAIR (META_APP_ID / META_APP_SECRET), jeton utilisateur longue durée, puis jeton de la page choisie (sans expiration
+ * tant que la personne reste administratrice de la page). Le collage manuel d'un jeton de page reste un recours.
+ *
+ * Points d'accès (documentation Meta vérifiée le 14/12/2026, voir INTEGRATION_REGISTRY.md) :
+ * - connexion : www.facebook.com/{v}/dialog/oauth, GET /oauth/access_token (code, puis fb_exchange_token),
+ *   GET /me/accounts?fields=id,name,access_token,instagram_business_account{id,username}
+ * - Instagram : POST /{ig}/media (image_url | is_carousel_item | media_type=CAROUSEL + children | media_type=STORIES),
+ *   GET /{container}?fields=status_code, POST /{ig}/media_publish ; JPEG seulement ; 100 publications par 24 h ;
+ *   statistiques GET /{media}/insights?metric=views,reach,likes,comments,shares,saved (« impressions » retirée)
+ * - Facebook : POST /{page}/photos (url, message | published=false), POST /{page}/feed (attached_media) pour plusieurs
+ *   photos, POST /{page}/photo_stories (photo_id) ; statistiques GET /{post}/insights?metric=post_total_media_view_unique
+ *   (post_impressions_unique supprimée par Meta en juin 2026)
+ * - page : GET/POST /{page} (about, phone, website, emails, hours) ; Instagram : GET /{ig}?fields=username,biography,...
+ *   (la bio et la photo de profil Instagram ne se modifient pas par l'API)
  *
  * ALTAIR_META_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
 import { cleanStats } from "./rules";
 
-export const META_GRAPH_VERSION = "v23.0";
+export const META_GRAPH_VERSION = "v25.0";
 const BASE = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
+export const META_DIALOG_URL = `https://www.facebook.com/${META_GRAPH_VERSION}/dialog/oauth`;
+/** Autorisations demandées à la connexion (pages + Instagram : publication, statistiques, infos de la page). */
+export const META_SCOPES = [
+  "pages_show_list", "pages_read_engagement", "pages_manage_posts", "pages_manage_metadata", "read_insights", "business_management",
+  "instagram_basic", "instagram_content_publish", "instagram_manage_insights",
+] as const;
 
 export class MetaError extends Error {
   constructor(message: string, readonly retryable = false) { super(message); }
@@ -27,13 +40,14 @@ export type MetaFetcher = (url: string, init: { method: "GET" | "POST"; headers:
 export type MetaConnection = { token: string; pageId: string; igUserId: string | null };
 
 const isId = (v: unknown): v is string => typeof v === "string" && /^\d{3,30}$/.test(v);
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
-async function call(fetcher: MetaFetcher, token: string, method: "GET" | "POST", path: string, params: Record<string, string>): Promise<Record<string, unknown>> {
+async function call(fetcher: MetaFetcher, token: string | null, method: "GET" | "POST", path: string, params: Record<string, string>): Promise<Record<string, unknown>> {
   const qs = new URLSearchParams(params).toString();
   const url = method === "GET" ? `${BASE}${path}${qs ? `?${qs}` : ""}` : `${BASE}${path}`;
   let res;
   try {
-    res = await fetcher(url, { method, headers: { Authorization: `Bearer ${token}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) }, ...(method === "POST" ? { body: qs } : {}) });
+    res = await fetcher(url, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) }, ...(method === "POST" ? { body: qs } : {}) });
   } catch {
     throw new MetaError("Meta injoignable (réseau).", true);
   }
@@ -43,9 +57,45 @@ async function call(fetcher: MetaFetcher, token: string, method: "GET" | "POST",
   if (res.status >= 200 && res.status < 300) return body;
   const err = (body.error ?? {}) as { message?: unknown; code?: unknown };
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
-  if (res.status === 401 || err.code === 190) throw new MetaError(`Accès Meta refusé ou expiré : reconnectez la page (${msg}).`);
+  if (res.status === 401 || err.code === 190) throw new MetaError(`Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`);
   if (res.status === 403 || err.code === 10 || err.code === 200) throw new MetaError(`Permission Meta manquante (${msg}).`);
+  if (err.code === 9 || err.code === 4 || err.code === 32) throw new MetaError(`Limite de Meta atteinte, nouvel essai plus tard (${msg}).`, true);
   throw new MetaError(`Meta a refusé la requête (${msg}).`, res.status === 429 || res.status >= 500);
+}
+
+/* ──────────────── Connexion (OAuth) ──────────────── */
+
+/** Adresse de la fenêtre de connexion Facebook (code d'autorisation, Instagram proposé dans la même fenêtre). */
+export function metaLoginUrl(appId: string, redirectUri: string, state: string): string {
+  const q = new URLSearchParams({
+    client_id: appId, redirect_uri: redirectUri, state, response_type: "code", display: "page",
+    scope: META_SCOPES.join(","), extras: JSON.stringify({ setup: { channel: "IG_API_ONBOARDING" } }),
+  });
+  return `${META_DIALOG_URL}?${q}`;
+}
+
+/** Code de retour → jeton utilisateur longue durée (environ 60 jours ; les jetons de page qui en découlent n'expirent pas). */
+export async function exchangeMetaCode(app: { appId: string; appSecret: string; redirectUri: string }, code: string, fetcher: MetaFetcher = defaultFetcher()): Promise<string> {
+  const short = await call(fetcher, null, "GET", "/oauth/access_token", { client_id: app.appId, client_secret: app.appSecret, redirect_uri: app.redirectUri, code });
+  const shortToken = str(short.access_token, 1000);
+  if (!shortToken) throw new MetaError("Meta n'a pas rendu d'accès : relancez la connexion.");
+  const long = await call(fetcher, null, "GET", "/oauth/access_token", { grant_type: "fb_exchange_token", client_id: app.appId, client_secret: app.appSecret, fb_exchange_token: shortToken });
+  return str(long.access_token, 1000) ?? shortToken;
+}
+
+export type MetaPage = { id: string; name: string; token: string; igUserId: string | null; igUsername: string | null };
+
+/** Pages Facebook que la personne administre, avec leur jeton et le compte Instagram professionnel relié. */
+export async function listMetaPages(userToken: string, fetcher: MetaFetcher = defaultFetcher()): Promise<MetaPage[]> {
+  const b = await call(fetcher, userToken, "GET", "/me/accounts", { fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50" });
+  const out: MetaPage[] = [];
+  for (const p of Array.isArray(b.data) ? b.data as Record<string, unknown>[] : []) {
+    const token = str(p.access_token, 1000);
+    if (!isId(p.id) || !token) continue;
+    const ig = p.instagram_business_account as { id?: unknown; username?: unknown } | undefined;
+    out.push({ id: p.id, name: str(p.name, 120) ?? "Page Facebook", token, igUserId: isId(ig?.id) ? ig.id : null, igUsername: str(ig?.username, 40) });
+  }
+  return out;
 }
 
 /** Vérifie le jeton de page et retrouve le compte Instagram professionnel relié. */
@@ -56,12 +106,47 @@ export async function verifyPage(token: string, pageId: string, fetcher: MetaFet
   return { pageName: typeof b.name === "string" ? b.name.slice(0, 120) : "Page Facebook", igUserId: isId(ig?.id) ? ig.id : null, igUsername: typeof ig?.username === "string" ? ig.username.slice(0, 40) : null };
 }
 
-/** Publie une image et sa légende sur Instagram (conteneur puis publication). */
-export async function publishInstagram(c: MetaConnection, imageUrl: string, caption: string, fetcher: MetaFetcher = defaultFetcher()): Promise<{ id: string; permalink: string | null }> {
+/* ──────────────── Publication ──────────────── */
+
+export type PublishKind = "post" | "carrousel" | "story";
+export type Published = { id: string; permalink: string | null };
+type Wait = (ms: number) => Promise<void>;
+const realWait: Wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Attend qu'un conteneur Instagram soit prêt (images : presque toujours immédiat). */
+async function waitContainer(fetcher: MetaFetcher, token: string, id: string, wait: Wait) {
+  for (let i = 0; i < 6; i++) {
+    const s = await call(fetcher, token, "GET", `/${id}`, { fields: "status_code" });
+    if (s.status_code === undefined || s.status_code === "FINISHED") return;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED") throw new MetaError("Instagram n'a pas pu lire l'image (JPEG public attendu).");
+    await wait(5000);
+  }
+  throw new MetaError("Instagram prépare encore la publication : nouvel essai plus tard.", true);
+}
+
+/** Publie sur Instagram : photo (1 image), carrousel (2 à 10 images) ou story (1 image, sans légende). Images JPEG publiques. */
+export async function publishInstagram(c: MetaConnection, imageUrls: string[], caption: string, kind: PublishKind = "post", fetcher: MetaFetcher = defaultFetcher(), wait: Wait = realWait): Promise<Published> {
   if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
-  const container = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, { image_url: imageUrl, caption });
-  if (!isId(container.id)) throw new MetaError("Réponse Meta inattendue (conteneur Instagram).", true);
-  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: container.id });
+  if (!imageUrls.length) throw new MetaError("Aucune image à publier.");
+  let creation: string;
+  if (kind === "carrousel") {
+    const children: string[] = [];
+    for (const url of imageUrls.slice(0, 10)) {
+      const item = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, { image_url: url, is_carousel_item: "true" });
+      if (!isId(item.id)) throw new MetaError("Réponse Meta inattendue (photo du carrousel).", true);
+      children.push(item.id);
+    }
+    const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption });
+    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (carrousel Instagram).", true);
+    creation = box.id;
+  } else {
+    const params: Record<string, string> = kind === "story" ? { image_url: imageUrls[0]!, media_type: "STORIES" } : { image_url: imageUrls[0]!, caption };
+    const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, params);
+    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (conteneur Instagram).", true);
+    creation = box.id;
+  }
+  await waitContainer(fetcher, c.token, creation, wait);
+  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation });
   if (!isId(pub.id)) throw new MetaError("Réponse Meta inattendue (publication Instagram).", true);
   let permalink: string | null = null;
   try {
@@ -71,18 +156,41 @@ export async function publishInstagram(c: MetaConnection, imageUrl: string, capt
   return { id: pub.id, permalink };
 }
 
-/** Publie une photo et sa légende sur la page Facebook. */
-export async function publishFacebook(c: MetaConnection, imageUrl: string, caption: string, fetcher: MetaFetcher = defaultFetcher()): Promise<{ id: string; permalink: string | null }> {
-  const b = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url: imageUrl, message: caption });
-  const postId = typeof b.post_id === "string" && /^[\d_]{3,60}$/.test(b.post_id) ? b.post_id : isId(b.id) ? b.id : null;
+/** Publie sur la page Facebook : photo, plusieurs photos dans une publication (carrousel) ou story photo. */
+export async function publishFacebook(c: MetaConnection, imageUrls: string[], caption: string, kind: PublishKind = "post", fetcher: MetaFetcher = defaultFetcher()): Promise<Published> {
+  if (!imageUrls.length) throw new MetaError("Aucune image à publier.");
+  let postId: string | null;
+  if (kind === "story") {
+    const photo = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url: imageUrls[0]!, published: "false" });
+    if (!isId(photo.id)) throw new MetaError("Réponse Meta inattendue (photo de la story).", true);
+    const st = await call(fetcher, c.token, "POST", `/${c.pageId}/photo_stories`, { photo_id: photo.id });
+    postId = typeof st.post_id === "string" && /^[\d_]{3,60}$/.test(st.post_id) ? st.post_id : photo.id;
+  } else if (kind === "carrousel") {
+    const media: Record<string, string> = {};
+    let i = 0;
+    for (const url of imageUrls.slice(0, 10)) {
+      const ph = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url, published: "false" });
+      if (!isId(ph.id)) throw new MetaError("Réponse Meta inattendue (photo de la publication).", true);
+      media[`attached_media[${i++}]`] = JSON.stringify({ media_fbid: ph.id });
+    }
+    const b = await call(fetcher, c.token, "POST", `/${c.pageId}/feed`, { message: caption, ...media });
+    postId = typeof b.id === "string" && /^[\d_]{3,60}$/.test(b.id) ? b.id : null;
+  } else {
+    const b = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url: imageUrls[0]!, message: caption });
+    postId = typeof b.post_id === "string" && /^[\d_]{3,60}$/.test(b.post_id) ? b.post_id : isId(b.id) ? b.id : null;
+  }
   if (!postId) throw new MetaError("Réponse Meta inattendue (publication Facebook).", true);
   let permalink: string | null = null;
-  try {
-    const m = await call(fetcher, c.token, "GET", `/${postId}`, { fields: "permalink_url" });
-    permalink = typeof m.permalink_url === "string" && m.permalink_url.startsWith("https://") ? m.permalink_url : null;
-  } catch { /* idem */ }
+  if (kind !== "story") {
+    try {
+      const m = await call(fetcher, c.token, "GET", `/${postId}`, { fields: "permalink_url" });
+      permalink = typeof m.permalink_url === "string" && m.permalink_url.startsWith("https://") ? m.permalink_url : null;
+    } catch { /* idem */ }
+  }
   return { id: postId, permalink };
 }
+
+/* ──────────────── Statistiques ──────────────── */
 
 /** Valeur d'un indicateur dans une réponse « insights » (values[0].value ou total_value.value). */
 function insightValues(b: Record<string, unknown>): Record<string, unknown> {
@@ -98,11 +206,11 @@ function insightValues(b: Record<string, unknown>): Record<string, unknown> {
 
 /** Statistiques d'une publication Instagram (seuls les entiers rendus par Meta sont gardés). */
 export async function instagramStats(c: MetaConnection, mediaId: string, fetcher: MetaFetcher = defaultFetcher()): Promise<Record<string, string>> {
-  const b = await call(fetcher, c.token, "GET", `/${mediaId}/insights`, { metric: "reach,likes,comments,shares,saved" });
+  const b = await call(fetcher, c.token, "GET", `/${mediaId}/insights`, { metric: "views,reach,likes,comments,shares,saved" });
   return cleanStats(insightValues(b));
 }
 
-/** Statistiques d'une publication Facebook : réactions, commentaires, partages, personnes touchées. */
+/** Statistiques d'une publication Facebook : réactions, commentaires, partages, personnes qui l'ont vue. */
 export async function facebookStats(c: MetaConnection, postId: string, fetcher: MetaFetcher = defaultFetcher()): Promise<Record<string, string>> {
   const b = await call(fetcher, c.token, "GET", `/${postId}`, { fields: "shares,comments.summary(true).limit(0),reactions.summary(true).limit(0)" });
   const raw: Record<string, unknown> = {
@@ -111,27 +219,83 @@ export async function facebookStats(c: MetaConnection, postId: string, fetcher: 
     shares: (b.shares as { count?: unknown } | undefined)?.count ?? (b.shares === undefined ? 0 : undefined),
   };
   try {
-    const ins = insightValues(await call(fetcher, c.token, "GET", `/${postId}/insights`, { metric: "post_impressions_unique" }));
-    raw.reach = ins.post_impressions_unique;
-  } catch { /* la portée demande une permission de plus : indicateur laissé manquant */ }
+    const ins = insightValues(await call(fetcher, c.token, "GET", `/${postId}/insights`, { metric: "post_total_media_view_unique" }));
+    raw.reach = ins.post_total_media_view_unique;
+  } catch { /* la portée demande read_insights : indicateur laissé manquant */ }
   return cleanStats(raw);
+}
+
+/* ──────────────── Profil et page ──────────────── */
+
+export type InstagramProfile = { username: string | null; name: string | null; biography: string | null; website: string | null; followers: number | null; posts: number | null; picture: string | null };
+
+/** Profil Instagram professionnel (lecture seule : Meta ne permet pas de modifier la bio ni la photo par l'API). */
+export async function instagramProfile(c: MetaConnection, fetcher: MetaFetcher = defaultFetcher()): Promise<InstagramProfile> {
+  if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
+  const b = await call(fetcher, c.token, "GET", `/${c.igUserId}`, { fields: "username,name,biography,website,followers_count,media_count,profile_picture_url" });
+  const int = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
+  const pic = str(b.profile_picture_url, 2000);
+  return { username: str(b.username, 40), name: str(b.name, 120), biography: str(b.biography, 300), website: str(b.website, 300),
+    followers: int(b.followers_count), posts: int(b.media_count), picture: pic?.startsWith("https://") ? pic : null };
+}
+
+/** Horaires de la page Facebook : clés « mon_1_open » … « sun_2_close » → « HH:MM ». */
+export type PageHours = Record<string, string>;
+export type PageInfo = { name: string | null; about: string | null; phone: string | null; website: string | null; email: string | null; hours: PageHours; followers: number | null; link: string | null };
+export const PAGE_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const HOURS_KEY = /^(mon|tue|wed|thu|fri|sat|sun)_[12]_(open|close)$/;
+
+/** Infos publiques de la page Facebook. */
+export async function readPageInfo(c: MetaConnection, fetcher: MetaFetcher = defaultFetcher()): Promise<PageInfo> {
+  const b = await call(fetcher, c.token, "GET", `/${c.pageId}`, { fields: "name,about,phone,website,emails,hours,followers_count,link" });
+  const hours: PageHours = {};
+  if (b.hours && typeof b.hours === "object") for (const [k, v] of Object.entries(b.hours as Record<string, unknown>)) if (HOURS_KEY.test(k) && typeof v === "string" && /^\d{2}:\d{2}$/.test(v)) hours[k] = v;
+  const emails = Array.isArray(b.emails) ? b.emails : [];
+  const link = str(b.link, 300);
+  return { name: str(b.name, 120), about: str(b.about, 255), phone: str(b.phone, 40), website: str(b.website, 300), email: str(emails[0], 120),
+    hours, followers: typeof b.followers_count === "number" && Number.isSafeInteger(b.followers_count) ? b.followers_count : null, link: link?.startsWith("https://") ? link : null };
+}
+
+/** Modifie les infos de la page Facebook (seuls les champs fournis sont envoyés). */
+export async function updatePageInfo(c: MetaConnection, info: { about?: string; phone?: string; website?: string; email?: string; hours?: PageHours }, fetcher: MetaFetcher = defaultFetcher()): Promise<void> {
+  const p: Record<string, string> = {};
+  if (info.about !== undefined) p.about = info.about;
+  if (info.phone !== undefined) p.phone = info.phone;
+  if (info.website !== undefined) p.website = info.website;
+  if (info.email !== undefined) p.emails = JSON.stringify(info.email ? [info.email] : []);
+  if (info.hours !== undefined) p.hours = JSON.stringify(info.hours);
+  if (!Object.keys(p).length) return;
+  const b = await call(fetcher, c.token, "POST", `/${c.pageId}`, p);
+  if (b.success === false) throw new MetaError("Facebook n'a pas enregistré la modification.");
 }
 
 /* ──────────────── Transport fictif (tests, e2e, développement) ──────────────── */
 
 let mockSeq = 1000;
-function mockResponse(method: string, url: URL): { status: number; body: unknown } {
+function mockResponse(method: string, url: URL, body: URLSearchParams): { status: number; body: unknown } {
   const p = url.pathname.replace(/^\/v[\d.]+/, "");
-  if (method === "GET" && /^\/\d+$/.test(p) && url.searchParams.get("fields")?.includes("instagram_business_account"))
+  const fields = url.searchParams.get("fields") ?? "";
+  if (p === "/oauth/access_token") return { status: 200, body: { access_token: `EAAmock${"x".repeat(40)}${url.searchParams.get("grant_type") ? "long" : "short"}`, token_type: "bearer", expires_in: 5_184_000 } };
+  if (method === "GET" && p === "/me/accounts")
+    return { status: 200, body: { data: [{ id: "100200300", name: "Page de test", access_token: `EAAPage${"y".repeat(40)}`, instagram_business_account: { id: "17841400000000001", username: "altair_test" } }] } };
+  if (method === "GET" && /^\/\d+$/.test(p) && fields.includes("instagram_business_account"))
     return { status: 200, body: { id: p.slice(1), name: "Page de test", instagram_business_account: { id: "17841400000000001", username: "altair_test" } } };
+  if (method === "GET" && /^\/\d+$/.test(p) && fields.startsWith("username"))
+    return { status: 200, body: { username: "altair_test", name: "Restaurant de test", biography: "Cuisine maison", followers_count: 1312, media_count: 87 } };
+  if (method === "GET" && /^\/\d+$/.test(p) && fields.startsWith("name,about"))
+    return { status: 200, body: { name: "Page de test", about: "Brasserie de test", phone: "+33 1 23 45 67 89", website: "https://altair.paris", emails: ["contact@example.com"], hours: { tue_1_open: "12:00", tue_1_close: "14:30" }, followers_count: 640, link: "https://www.facebook.com/100200300" } };
+  if (method === "GET" && fields === "status_code") return { status: 200, body: { status_code: "FINISHED" } };
+  if (method === "POST" && /^\/\d+$/.test(p)) return { status: 200, body: { success: true } };
   if (method === "POST" && /\/media$/.test(p)) return { status: 200, body: { id: String(++mockSeq) } };
   if (method === "POST" && /\/media_publish$/.test(p)) return { status: 200, body: { id: `1790000000${++mockSeq}` } };
-  if (method === "POST" && /\/photos$/.test(p)) { const id = String(++mockSeq); return { status: 200, body: { id, post_id: `${p.split("/")[1]}_${id}` } }; }
-  if (method === "GET" && /\/insights$/.test(p) && url.searchParams.get("metric")?.startsWith("reach"))
-    return { status: 200, body: { data: [{ name: "reach", values: [{ value: 120 }] }, { name: "likes", values: [{ value: 14 }] }, { name: "comments", values: [{ value: 2 }] }, { name: "shares", values: [{ value: 1 }] }, { name: "saved", values: [{ value: 3 }] }] } };
-  if (method === "GET" && /\/insights$/.test(p)) return { status: 200, body: { data: [{ name: "post_impressions_unique", values: [{ value: 80 }] }] } };
-  if (method === "GET" && url.searchParams.get("fields") === "permalink") return { status: 200, body: { permalink: `https://www.instagram.com/p/test${p.slice(1)}/` } };
-  if (method === "GET" && url.searchParams.get("fields") === "permalink_url") return { status: 200, body: { permalink_url: `https://www.facebook.com/${p.slice(1)}` } };
+  if (method === "POST" && /\/photos$/.test(p)) { const id = String(++mockSeq); return { status: 200, body: body.get("published") === "false" ? { id } : { id, post_id: `${p.split("/")[1]}_${id}` } }; }
+  if (method === "POST" && /\/feed$/.test(p)) return { status: 200, body: { id: `${p.split("/")[1]}_${++mockSeq}` } };
+  if (method === "POST" && /\/photo_stories$/.test(p)) return { status: 200, body: { success: true, post_id: `${p.split("/")[1]}_${++mockSeq}` } };
+  if (method === "GET" && /\/insights$/.test(p) && url.searchParams.get("metric")?.startsWith("views"))
+    return { status: 200, body: { data: [{ name: "views", values: [{ value: 180 }] }, { name: "reach", values: [{ value: 120 }] }, { name: "likes", values: [{ value: 14 }] }, { name: "comments", values: [{ value: 2 }] }, { name: "shares", values: [{ value: 1 }] }, { name: "saved", values: [{ value: 3 }] }] } };
+  if (method === "GET" && /\/insights$/.test(p)) return { status: 200, body: { data: [{ name: "post_total_media_view_unique", values: [{ value: 80 }] }] } };
+  if (method === "GET" && fields === "permalink") return { status: 200, body: { permalink: `https://www.instagram.com/p/test${p.slice(1)}/` } };
+  if (method === "GET" && fields === "permalink_url") return { status: 200, body: { permalink_url: `https://www.facebook.com/${p.slice(1)}` } };
   if (method === "GET") return { status: 200, body: { shares: { count: 2 }, comments: { summary: { total_count: 1 } }, reactions: { summary: { total_count: 9 } } } };
   return { status: 404, body: { error: { message: "Inconnu (transport fictif)" } } };
 }
@@ -139,7 +303,7 @@ function mockResponse(method: string, url: URL): { status: number; body: unknown
 function defaultFetcher(): MetaFetcher {
   if (process.env.ALTAIR_META_TRANSPORT === "mock") {
     return async (url, init) => {
-      const { status, body } = mockResponse(init.method, new URL(url));
+      const { status, body } = mockResponse(init.method, new URL(url), new URLSearchParams(init.body ?? ""));
       return { status, text: async () => JSON.stringify(body) };
     };
   }
