@@ -10,6 +10,8 @@ export function EstablishmentSelect({ action, establishments, selected }: { acti
   const form = useRef<HTMLFormElement>(null);
   return (
     <form ref={form} method="get" action={action} className="establishment-picker flex items-center" data-establishment-picker>
+      {/* Choix fait ici : retenu pour tous les modules (UX-10, lot 2c), pas seulement pour cette page. */}
+      <input type="hidden" name="choix" value="1" />
       <label className="flex min-h-11 min-w-0 max-w-[80vw] items-center gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Établissement</span>
