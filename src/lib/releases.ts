@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.476.0",
+    date: "2026-12-15",
+    title: "Des pages qui restent rapides avec un an d'historique",
+    highlights: [
+      { text: "Planning, Commander, Commandes, Réceptions, Bénéfice et Mon argent ne relisent plus toute l'année : testé avec 20 restaurants et 400 salariés, la plupart des pages s'ouvrent en moins d'un quart de seconde.", href: "/planning" },
+      { text: "Commandes affiche les 100 plus récentes ; « Voir toutes les commandes » ou la recherche montrent le reste.", href: "/achats/commandes" },
+      { text: "Réceptions : une commande jamais reçue depuis plus de 60 jours est signalée avec un lien vers Commandes, au lieu d'encombrer la page.", href: "/achats/receptions" },
+    ],
+  },
+  {
     version: "0.475.0",
     date: "2026-12-15",
     title: "Plus lisible, plus facile au doigt",

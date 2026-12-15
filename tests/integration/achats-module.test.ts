@@ -113,6 +113,20 @@ describe("Commander au catalogue", () => {
     const hist = await listOrders(A.ctx, [est], { byDate: true });
     expect(hist[0]!.lineCount).toBeGreaterThan(0);
     expect((await listOrders(A.ctx, [est], { status: "a_recevoir" })).every((o) => ["sent", "confirmed"].includes(o.order.status))).toBe(true);
+    // Historique long : la page ne charge que les plus récentes (limit), dans le même ordre.
+    const first = await listOrders(A.ctx, [est], { byDate: true, limit: 1 });
+    expect(first.map((o) => o.order.id)).toEqual([hist[0]!.order.id]);
+  });
+
+  it("réceptions : une commande en retard de plus de 60 jours quitte la page et est comptée", async () => {
+    const open = (await listOrders(A.ctx, [est], { status: "a_recevoir" }))[0];
+    const later = new Date(Date.parse(`${open?.order.expectedDate ?? "2026-12-08"}T09:00:00Z`) + 61 * 86_400_000);
+    const rec = await receptionsByDate(A.ctx, [est], later);
+    if (open) {
+      expect(rec.stale).toBeGreaterThan(0);
+      expect(rec.days.flatMap((d) => d.orders).some((o) => o.id === open.order.id)).toBe(false);
+    } else expect(rec.stale).toBe(0);
+    expect((await receptionsByDate(A.ctx, [est], NOW)).stale).toBe(0);
   });
 });
 

@@ -21,9 +21,16 @@ const TABS = [
   { key: "", label: "Toutes" }, { key: "draft", label: "Brouillons" }, { key: "a_recevoir", label: "À recevoir" },
   { key: "received", label: "Livrées" }, { key: "cancelled", label: "Annulées" },
 ] as const;
-const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: iso.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined, timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
+// Formateurs créés une fois (et non à chaque ligne) : l'historique peut compter des milliers de commandes.
+const SHORT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+const HEADING = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const HEADING_YEAR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const short = (iso: string) => SHORT.format(new Date(`${iso}T12:00:00Z`));
+const parisDay = (d: Date) => PARIS_DAY.format(d);
+const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : (iso.slice(0, 4) !== today.slice(0, 4) ? HEADING_YEAR : HEADING).format(new Date(`${iso}T12:00:00Z`)).replace(/^./, (c) => c.toUpperCase());
+/** Commandes affichées par défaut (les plus récentes) ; « Voir toutes les commandes » ou une recherche les affiche toutes. */
+const RECENT_ORDERS = 100;
 
 /** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -32,11 +39,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const scope = await loadScope(s.ctx, sp);
   const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+  const showAll = sp.tout === "1" || !!q;
   const [all, counts, templates, logos] = await Promise.all([
-    listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, byDate: true }),
+    listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, byDate: true, limit: showAll ? undefined : RECENT_ORDERS + 1 }),
     orderCounts(s.ctx, scope.establishmentIds), listOrderTemplates(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx),
   ]);
-  const orders = q ? all.filter((o) => `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q)) : all;
+  const truncated = !showAll && all.length > RECENT_ORDERS;
+  const listed = truncated ? all.slice(0, RECENT_ORDERS) : all;
+  const orders = q ? listed.filter((o) => `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q)) : listed;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const today = parisDay(new Date());
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -104,6 +114,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </ul>
             </section>
           ))}
+          {truncated && (
+            <p className="text-center">
+              <Link href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}tout=1`} className={buttonClass("secondary", "sm")} data-orders-more>Voir toutes les commandes</Link>
+            </p>
+          )}
         </div>
       )}
     </>
