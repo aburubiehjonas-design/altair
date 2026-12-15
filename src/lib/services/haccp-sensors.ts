@@ -34,6 +34,13 @@ async function loadSensor(ctx: AccessContext, id: string, dbx: DB) {
   return s;
 }
 
+/** Société de démonstration (base de test) : les sondes simulées y sont proposées. */
+export async function sensorsDemoMode(ctx: AccessContext, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "haccp.view");
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return !!o?.isDemo;
+}
+
 export async function listSensors(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);

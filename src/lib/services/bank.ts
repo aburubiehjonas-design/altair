@@ -311,6 +311,18 @@ export async function setCategory(ctx: AccessContext, id: string, category: stri
 }
 
 /** Factures fournisseurs candidates au rapprochement d'une opération (montant exact), les plus probables d'abord. */
+/** Fiche d'une opération bancaire (compte, facture rapprochée, fournisseur), ou null si elle n'est pas dans la société. */
+export async function getBankTransaction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  const [row] = await dbx.select({ t: schema.bankTransactions, account: schema.bankAccounts.name, invoiceNumber: schema.purchaseInvoices.invoiceNumber, supplier: schema.suppliers.name })
+    .from(schema.bankTransactions).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.accountId))
+    .leftJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.bankTransactions.purchaseInvoiceId)).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, ctx.organizationId)));
+  if (!row) return null;
+  await requireEstablishment(ctx, row.t.establishmentId);
+  return row;
+}
+
 export async function matchSuggestions(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");
   const t = await loadTx(ctx, id, dbx);
