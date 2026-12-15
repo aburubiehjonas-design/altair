@@ -6,7 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { SupplierControlError, acknowledgeSupplierGaps, scanDeliveryNote } from "@/lib/services/supplier-control";
+import { SupplierControlError, acknowledgeSupplierGaps, removeDeliveryNoteScan, scanDeliveryNote } from "@/lib/services/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/credit-auto";
 import { recordReceptionTemperatures } from "@/lib/services/reception-haccp";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
@@ -133,6 +133,16 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
   if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
   const m = r.control?.match;
   return { status: "success", message: !m ? "Bon de livraison lu." : m.status === "ok" ? "Bon de livraison lu : conforme à la commande, au détail près." : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).` };
+}
+
+/** Retirer le bon de livraison lu (mauvaise photo, mauvais document). */
+export async function removeDeliveryNoteScanAction(f: FormData): Promise<void> {
+  return quietAction("removeDeliveryNoteScanAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const id = str(f, "id");
+    await removeDeliveryNoteScan(s.ctx, id, str(f, "scan"));
+    revalidatePath(`/achats/commandes/${id}`);
+  });
 }
 
 export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> {

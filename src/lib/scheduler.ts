@@ -9,7 +9,6 @@ import { runAllAutomations } from "@/lib/services/automations";
 import { runChallengeClosing } from "@/lib/services/challenges";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
-import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
@@ -163,7 +162,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "alertes de planning modifié", run: async () => { const pn = await runPlanningNotices(now); if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`); } },
     // Audit RH R-18 : un quart d'heure après le début d'un shift publié sans pointage, rappel au salarié et aux responsables.
     { name: "oublis de pointage", run: async () => { const mc = await runMissedClockAlerts(now); if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`); } },
-    { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
+    // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
