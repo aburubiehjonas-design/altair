@@ -1,6 +1,8 @@
 # Audit UX/UI d'ALTAÏR — 15/12/2026 (v0.462)
 
-Audit complet de l'expérience utilisateur, de l'ergonomie, du design et de l'accessibilité, demandé par le porteur le 15/12/2026. **Audit seulement : aucune interface n'a été modifiée.** Les améliorations seront faites lot par lot après son choix.
+Rapport lisible en ligne : https://claude.ai/artifact/T5EEvLknacjNebYjPFLE23
+
+Audit complet de l’expérience utilisateur, de l'ergonomie, du design et de l'accessibilité, demandé par le porteur le 15/12/2026. **Audit seulement : aucune interface n'a été modifiée.** Les améliorations seront faites lot par lot après son choix.
 
 **Note actuelle : 63/100 · note cible ≈ 88–90/100 après 5 lots.** 38 problèmes : 0 P0, 5 P1, 19 P2, 12 P3, 2 P4.
 
