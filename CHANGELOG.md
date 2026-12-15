@@ -11,7 +11,7 @@
 
 ### Ajouté
 - **UX-36 Contrôle automatique** : `pnpm test:a11y` échoue aussi sur un texte affiché sous 12 px et, au téléphone, sur une cible sous 24 px ; règles WCAG 2.2 AA et `meta-viewport` réactivées ; 16 pages de plus à l'ordinateur, 6 au téléphone. Contrôle complet chaque nuit (`.github/workflows/ux-nuit.yml`, `A11Y_FULL=1` : toutes les pages atteintes par les liens, ordinateur et téléphone), sans mise en ligne.
-- Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-521.
+- Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-525.
 ## [0.473.0] — 15/12/2026 — Achats : lecture des bons de livraison, unités et fûts en litres
 
 ### Corrigé (Jonas, 15/12/2026 : « il lit mal le bon, il différencie pas les unités de mesure » ; « 90 litres pour 3 fûts » ; priorité absolue)
