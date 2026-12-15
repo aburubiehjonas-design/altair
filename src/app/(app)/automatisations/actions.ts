@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { triggerLabel } from "@/lib/automations/rules";
 import { AutomationError, createRule, deleteRule, previewRule, setPaused, setRuleEnabled, updateRule, type RuleInput } from "@/lib/services/automations";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";

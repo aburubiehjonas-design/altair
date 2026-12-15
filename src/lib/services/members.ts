@@ -16,7 +16,7 @@ import { memberInvitationMail } from "@/lib/mail/messages";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 import { hashPassword, hashToken } from "./auth";
-import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
+import { teamMailConfig, enqueueMail } from "./mail";
 import { INVITE_DAYS } from "./employee-space";
 import { RESET_ADMIN_HOURS, assertAttachable, createResetToken, hasMembershipOutside } from "./password-reset";
 

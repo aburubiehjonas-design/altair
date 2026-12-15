@@ -22,7 +22,7 @@ import { stockLevels } from "./products";
 import { purchaseControlFor } from "./purchase-settings";
 import { offerPricesFor } from "./supplier-offers";
 import type { PriceSource } from "./stock";
-import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
+import { teamMailConfig, enqueueMail } from "./mail";
 import { orderMailboxes } from "./purchases";
 import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";

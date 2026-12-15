@@ -9,7 +9,7 @@ import { ScenarioError, getScenario } from "@/lib/services/investments";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { duplicateScenarioAction, scenarioStatusAction } from "../actions";
-import { STATUS_TONE, VERDICT_TONE, eur, fr } from "../ui";
+import { STATUS_TONE, eur, fr } from "../ui";
 
 export const metadata: Metadata = { title: "Simulation" };
 const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm disabled:opacity-50 lg:h-9";

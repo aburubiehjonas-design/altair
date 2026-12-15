@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 const [DUR = 120, SPEED = 1, COPIES = 1] = process.argv.slice(2).map(Number);
-const PORTS = (process.env.PORTS ?? "3000").split(","); let rr = 0; const BASE = "http://127.0.0.1:3000";
+const PORTS = (process.env.PORTS ?? "3000").split(","); let rr = 0
 const R = JSON.parse(readFileSync(new URL("./restaurants.json", import.meta.url)));
 const A = JSON.parse(readFileSync(new URL("./actions.json", import.meta.url)));
-const PHOTO = readFileSync("/tmp/kiosk.jpg").toString("base64"), SIGN = readFileSync("/tmp/sign.png").toString("base64"), TRACE = readFileSync("/tmp/trace.jpg");
+const PHOTO = readFileSync("/tmp/kiosk.jpg").toString("base64"), SIGN = readFileSync("/tmp/sign.png").toString("base64");
 const stats = new Map(); const errs = new Map();
 const rec = (k, ms, ok, why) => { if (!stats.has(k)) stats.set(k, []); stats.get(k).push(ms); if (!ok) errs.set(k + " " + why, (errs.get(k + " " + why) ?? 0) + 1); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

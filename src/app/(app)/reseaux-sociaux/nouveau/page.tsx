@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { formatOf, isTemplate, missingFields, parseContent, suggestCaption, templateLabel } from "@/lib/studio/rules";
-import { SOCIAL_NETWORKS, isPostableFormat, isRenderFormat, nextSlot, parisDay, parisTime, parseHashtags, withHashtags } from "@/lib/social/rules";
+import { SOCIAL_NETWORKS, isRenderFormat, nextSlot, parisDay, parisTime, parseHashtags, withHashtags } from "@/lib/social/rules";
 import { getBrand, getVisual, listVisuals } from "@/lib/services/studio";
 import { getSocialSettings } from "@/lib/services/social";
 import { ActionForm } from "@/components/ui/action-form";

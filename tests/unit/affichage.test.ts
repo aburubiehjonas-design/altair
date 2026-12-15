@@ -76,7 +76,8 @@ describe("Affichage : règles", () => {
 
   it("planche à découper : 4 A6 ou 2 A5 sur une feuille A4", () => {
     expect(sheetLayout("a6", "portrait")).toMatchObject({ cols: 2, rows: 2 });
-    expect(sheetLayout("a5", "portrait")?.cols! * sheetLayout("a5", "portrait")?.rows!).toBe(2);
+    const a5 = sheetLayout("a5", "portrait");
+    expect(a5 && a5.cols * a5.rows).toBe(2);
     expect(sheetLayout("a3", "portrait")).toBeNull();
   });
 

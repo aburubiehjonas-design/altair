@@ -12,7 +12,6 @@ import { PrinterPanel } from "./printer-panel";
 
 const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
-const frDay = (iso: string) => iso.split("-").reverse().join("/");
 const frDayLong = (iso: string) => `${WEEKDAY[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

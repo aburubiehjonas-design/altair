@@ -1,4 +1,4 @@
-import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check, ChefHat, ChevronRight, ClipboardList, Clock, LayoutDashboard, Repeat, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";

@@ -22,10 +22,10 @@ export async function suggestSuppliers(ctx: AccessContext, q: string, fetcher?: 
 }
 
 export const LOGO_MAX_BYTES = 300 * 1024;
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+type LogoType = "image/png" | "image/jpeg" | "image/webp";
 
 /** Reconnaît le format par sa signature (le type annoncé par le navigateur n'est pas cru). */
-export function sniffImage(bytes: Uint8Array): (typeof LOGO_TYPES)[number] | null {
+export function sniffImage(bytes: Uint8Array): LogoType | null {
   if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";

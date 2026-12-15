@@ -26,7 +26,6 @@ export const metadata: Metadata = { title: "Contrôle des commandes" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const MISSING = <span className="text-xs text-muted">Donnée manquante</span>;
-const eur = (m: Money | null) => (m ? formatEUR(m) : MISSING);
 
 const tone: Record<OrderControlStatus, "warning" | "info" | "success" | "neutral"> = { ecart: "warning", avoir: "info", traite: "neutral", a_completer: "neutral", conforme: "success" };
 const TABS: { key: "" | OrderControlStatus; label: string }[] = [

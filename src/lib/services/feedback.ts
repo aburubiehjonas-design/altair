@@ -12,7 +12,6 @@ import { CURRENT_RELEASE } from "@/lib/releases";
 import { KIND_CODES, PULSE_GAP_HOURS, RESPONSE_DAYS, ROADMAP_DELIVERED_DAYS, STATUS_CODES, contributionLevel, contributionPoints, moduleForPath, moduleLabel, moduleOptions, pulseModuleFor, rankSimilar, safePagePath, statusDef, type FeedbackStatus } from "@/lib/feedback/rules";
 import { feedbackStatusMail } from "@/lib/mail/messages";
 import { sniffMime } from "./employee-space";
-import { activeMailConfig, enqueueMail } from "./mail";
 import { writeAudit } from "./audit";
 import { isPlatformAdminInTestOrg } from "./platform";
 import { dispatchNotification, type NotificationInput } from "./notification-center";
@@ -50,12 +49,12 @@ export async function submitFeedback(ctx: AccessContext, input: z.input<typeof s
     mime = sniffMime(screenshot);
     if (!mime || !mime.startsWith("image/")) throw new FeedbackError("La capture doit être une image JPEG, PNG ou WebP.");
   }
-  const module = d.module ?? moduleForPath(d.pagePath);
+  const moduleCode = d.module ?? moduleForPath(d.pagePath);
   return dbx.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"feedback:" + ctx.organizationId}))`);
     const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${F.number}), 0)::int + 1` }).from(F).where(eq(F.organizationId, ctx.organizationId)) as [{ next: number }];
     const [row] = await tx.insert(F).values({
-      organizationId: ctx.organizationId, number: next, kind: d.kind, title: d.title, body: d.body, module, pagePath: d.pagePath,
+      organizationId: ctx.organizationId, number: next, kind: d.kind, title: d.title, body: d.body, module: moduleCode, pagePath: d.pagePath,
       appVersion: CURRENT_RELEASE.version, authorRole: ctx.role, userAgent: meta.userAgent?.slice(0, 300) ?? null,
       screenshot: mime ? Buffer.from(screenshot!) : null, screenshotMime: mime, authorId: ctx.userId,
     }).returning({ id: F.id, number: F.number });
@@ -67,7 +66,7 @@ export async function submitFeedback(ctx: AccessContext, input: z.input<typeof s
       kind: "feedback_nouveau", title: `${d.kind === "probleme" ? "Problème signalé" : d.kind === "question" ? "Question" : "Nouvelle idée"} n°${row!.number} : ${d.title}`,
       body: `Envoyé par ${me?.name ?? "un membre de l'équipe"}.`, href: `/idees/${row!.id}`,
     });
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.submit", entityType: "feedback", entityId: row!.id, after: { ...d, module, screenshot: !!mime } });
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.submit", entityType: "feedback", entityId: row!.id, after: { ...d, module: moduleCode, screenshot: !!mime } });
     return row!;
   });
 }
@@ -457,14 +456,14 @@ const P = schema.feedbackPulses;
 /** Faut-il poser la micro-question sur cette page ? Une fois par partie et par version, et au plus une fois toutes les PULSE_GAP_HOURS heures. */
 export async function pulseDue(ctx: AccessContext, pagePath: string, now: Date = new Date(), dbx: DB = defaultDb) {
   if (!hasPermission(ctx, "feedback.use")) return null;
-  const module = pulseModuleFor(pagePath);
-  if (!module) return null;
+  const moduleCode = pulseModuleFor(pagePath);
+  if (!moduleCode) return null;
   const [r] = await dbx.select({
-    same: sql<number>`count(*) filter (where ${P.module} = ${module} and ${P.appVersion} = ${CURRENT_RELEASE.version})::int`,
+    same: sql<number>`count(*) filter (where ${P.module} = ${moduleCode} and ${P.appVersion} = ${CURRENT_RELEASE.version})::int`,
     recent: sql<number>`count(*) filter (where ${P.createdAt} >= ${new Date(now.getTime() - PULSE_GAP_HOURS * 36e5)})::int`,
   }).from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.userId, ctx.userId)));
   if (Number(r?.same ?? 0) > 0 || Number(r?.recent ?? 0) > 0) return null;
-  return { module, label: moduleLabel(module) };
+  return { module: moduleCode, label: moduleLabel(moduleCode) };
 }
 
 export const pulseSchema = z.object({
@@ -477,14 +476,14 @@ export const pulseSchema = z.object({
 export async function recordPulse(ctx: AccessContext, input: z.input<typeof pulseSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "feedback.use");
   const d = pulseSchema.parse(input);
-  const module = pulseModuleFor(d.pagePath);
-  if (!module) throw new FeedbackError("Pas de question sur cette page.");
+  const moduleCode = pulseModuleFor(d.pagePath);
+  if (!moduleCode) throw new FeedbackError("Pas de question sur cette page.");
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.insert(P).values({ organizationId: ctx.organizationId, userId: ctx.userId, module, answer: d.answer, comment: d.comment, appVersion: CURRENT_RELEASE.version })
+    const [row] = await tx.insert(P).values({ organizationId: ctx.organizationId, userId: ctx.userId, module: moduleCode, answer: d.answer, comment: d.comment, appVersion: CURRENT_RELEASE.version })
       .onConflictDoNothing().returning({ id: P.id });
     if (!row) throw new FeedbackError("Vous avez déjà répondu pour cette partie : merci !");
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.pulse", entityType: "feedback_pulse", entityId: row.id, after: { module, answer: d.answer, comment: !!d.comment } });
-    return { id: row.id, module };
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "feedback.pulse", entityType: "feedback_pulse", entityId: row.id, after: { module: moduleCode, answer: d.answer, comment: !!d.comment } });
+    return { id: row.id, module: moduleCode };
   });
 }
 
