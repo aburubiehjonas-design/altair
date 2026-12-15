@@ -16,7 +16,7 @@ export default async function PublicAllergensPage({ params }: { params: Promise<
       ) : (
         <>
           <header className="mb-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Allergènes de la carte</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Allergènes de la carte</p>
             <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.establishmentName}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Les 14 allergènes à déclaration obligatoire, plat par plat.
@@ -25,7 +25,7 @@ export default async function PublicAllergensPage({ params }: { params: Promise<
           </header>
           <AllergenFilter dishes={info.dishes} />
           <p className="mt-6 text-xs leading-relaxed text-muted">Une recette ou un fournisseur peut changer : en cas d&apos;allergie, signalez-la toujours au personnel avant de commander. « Traces » = peut contenir.</p>
-          <p className="mt-6 flex items-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.</p>
+          <p className="mt-6 flex items-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.</p>
         </>
       )}
     </main>

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Envoyer à signer" };
 
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
-const pill = "inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const pill = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold";
 function StateBadge({ st, reason }: { st: SignatureState; reason: string | null }) {
   if (reason) return <span className={cn(pill, "bg-[#F8D5D6] text-[#A3242A]")}>{reason}</span>;
   if (st.status === "signe") return <span className={cn(pill, "bg-[#D9EEDD] text-[#1F6B3A]")} title={st.signedAt ? `Signé le ${at(st.signedAt)}` : undefined}>{st.via === "mois" ? "déjà signé (mois)" : "déjà signé"}</span>;
@@ -52,19 +52,19 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
     <div className="mx-auto max-w-xl">
       <Link href={`/planning?e=${est.id}&semaine=${period === "semaine" ? start : mondayOf(start)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-accent"><ChevronLeft className="h-4 w-4" />Planning</Link>
       <PageHeader eyebrow={est.name} title="Envoyer à signer" description="Chaque salarié reçoit un e-mail avec un lien pour signer ses horaires dans Mon planning." />
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Période</p>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Période</p>
       <div className="mb-4 flex gap-2" data-period-toggle>
         <Link href={q("semaine")} className={toggle(period === "semaine")} aria-current={period === "semaine" ? "page" : undefined}>Une semaine<span className="block text-xs font-normal text-muted">lundi → dimanche</span></Link>
         <Link href={q("mois")} className={toggle(period === "mois")} aria-current={period === "mois" ? "page" : undefined}>Un mois<span className="block text-xs font-normal text-muted">1er → fin du mois</span></Link>
       </div>
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{period === "semaine" ? "Semaine" : "Mois"}</p>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">{period === "semaine" ? "Semaine" : "Mois"}</p>
       <div className="mb-5 flex flex-wrap gap-1.5" data-period-pick>
         {options.map((o) => (
           <Link key={o.start} href={q(period, o.start)} aria-current={o.start === start ? "page" : undefined}
             className={cn("rounded-full border px-3 py-1 text-xs first-letter:uppercase", o.start === start ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2")}>{o.label}</Link>
         ))}
       </div>
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Salariés (ceux qui ont travaillé sur la période)</p>
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted">Salariés (ceux qui ont travaillé sur la période)</p>
       {!candidates.length ? <EmptyState title="Personne au planning sur cette période">Choisissez une autre {period === "semaine" ? "semaine" : "période"}.</EmptyState> : (
         <ActionForm key={period + start} action={sendForSignatureAction} hidden={{ establishmentId: est.id, periode: period, debut: start }}
           submit={checkable.length ? "Envoyer à signer aux salariés cochés" : "Tout le monde a signé"} pending="Envoi…" className="space-y-4"

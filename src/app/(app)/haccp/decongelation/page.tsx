@@ -63,8 +63,8 @@ export default async function ThawPage({ searchParams }: { searchParams: Promise
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-medium text-fg">{r.productLabel}{r.quantity && <span className="font-normal text-muted"> · {r.quantity}</span>}{state && <Badge tone={state.tone} className="ml-2">{state.t}</Badge>}</p>
                       <p className="text-xs text-muted">Mis à décongeler le {fmtDateTime(r.producedAt)} · à consommer jusqu&apos;au <strong className="text-fg">{frDay(r.dlc)}</strong> (J+{r.shelfLifeDays})</p>
-                      <p className="text-[11px] text-muted"><span className="font-mono">{r.lotNumber}</span> · {r.by}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}{r.originalDlc && ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}</p>
-                      {r.cancelledAt && <p className="text-[11px] text-danger">Annulée : {r.cancelReason}</p>}
+                      <p className="text-xs text-muted"><span className="font-mono">{r.lotNumber}</span> · {r.by}{r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}{r.originalDlc && ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}</p>
+                      {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
                     </div>
                     {!r.cancelledAt && (
                       <div className="flex shrink-0 flex-col items-end gap-1">

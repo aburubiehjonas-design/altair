@@ -17,7 +17,7 @@ import { DocFields } from "../fields";
 export const metadata: Metadata = { title: "Document" };
 const TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
-const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-[13px]";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("documents.view");

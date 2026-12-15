@@ -36,9 +36,9 @@ export async function TempsTab({ ctx, employeeId, canManage, archived, sp, contr
             {avail.map((d) => (
               <li key={d.weekday} className="flex items-center justify-between gap-3 px-2 py-3 text-sm">
                 <span>{WEEKDAY_LABELS[d.weekday - 1]}{d.note && <span className="block text-xs text-muted">{d.note}</span>}</span>
-                {d.status === "disponible" ? <Badge tone="success" className="px-3 py-1 text-[13px]">✓ Disponible</Badge>
-                  : d.status === "partiel" ? <Badge tone="info" className="px-3 py-1 text-[13px]">De {d.fromTime} à {d.toTime}</Badge>
-                  : <Badge tone="danger" className="px-3 py-1 text-[13px]">Indisponible</Badge>}
+                {d.status === "disponible" ? <Badge tone="success" className="px-3 py-1 text-meta">✓ Disponible</Badge>
+                  : d.status === "partiel" ? <Badge tone="info" className="px-3 py-1 text-meta">De {d.fromTime} à {d.toTime}</Badge>
+                  : <Badge tone="danger" className="px-3 py-1 text-meta">Indisponible</Badge>}
               </li>
             ))}
           </ul>

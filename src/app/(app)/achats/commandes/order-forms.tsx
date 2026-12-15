@@ -29,7 +29,7 @@ export function NewOrderForm({ establishments, suppliers, defaults }: { establis
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div><Label htmlFor="o-sup" required>Fournisseur</Label><Select id="o-sup" name="supplierId" value={sup} onChange={(e) => setSup(e.target.value)}>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
-          {cur && (cur.cutoff || cur.lead !== null) && <p className="mt-1 text-[11px] text-muted">{cur.cutoff ? `Commande avant ${cur.cutoff}` : ""}{cur.cutoff && cur.lead !== null ? " · " : ""}{cur.lead !== null ? `livraison en ${cur.lead} j` : ""}</p>}</div>
+          {cur && (cur.cutoff || cur.lead !== null) && <p className="mt-1 text-xs text-muted">{cur.cutoff ? `Commande avant ${cur.cutoff}` : ""}{cur.cutoff && cur.lead !== null ? " · " : ""}{cur.lead !== null ? `livraison en ${cur.lead} j` : ""}</p>}</div>
         <div><Label htmlFor="o-est" required>Établissement</Label><Select id="o-est" name="establishmentId" defaultValue={defaults.establishmentId}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         <div><Label htmlFor="o-date" required>Livraison souhaitée le</Label><Input id="o-date" type="date" name="expectedDate" defaultValue={defaults.expectedDate} required /></div>
         <div><Label htmlFor="o-comment">Commentaire pour le fournisseur</Label><Input id="o-comment" name="comment" placeholder="Ex. livrer avant 10 h" /></div>
@@ -118,7 +118,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={loadSuggestions} disabled={!suggestions} title="Stock cible − stock − en cours de livraison, arrondi au colis">Charger les recommandations ({suggestions})</Button>
         <Button type="button" variant="secondary" size="sm" onClick={() => setOnlyFilled((x) => !x)}>{onlyFilled ? "Afficher tous les produits" : "Masquer les produits sans quantité"}</Button>
-        <Input aria-label="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit" className="h-9 w-56 text-[13px]" />
+        <Input aria-label="Rechercher un produit" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un produit" className="h-9 w-56 text-meta" />
       </div>
       {!rows.length && <Alert tone="info" title="Aucun produit rattaché à ce fournisseur">Choisissez-le comme fournisseur habituel sur vos fiches produit, ou ajoutez un produit ci-dessous.</Alert>}
       {rows.length > 0 && (
@@ -135,36 +135,36 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
               return (
                 <li key={r.itemId} className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}>
                   <div className="order-1 min-w-0 lg:order-none">
-                    <span className="font-medium">{r.name}</span>{r.supplierRef && <span className="ml-2 text-[11px] text-muted">{r.supplierRef}</span>}
-                    {r.family && <p className="text-[11px] text-muted">{r.family}</p>}
-                    <p className="text-[11px] text-muted lg:hidden">
+                    <span className="font-medium">{r.name}</span>{r.supplierRef && <span className="ml-2 text-xs text-muted">{r.supplierRef}</span>}
+                    {r.family && <p className="text-xs text-muted">{r.family}</p>}
+                    <p className="text-xs text-muted lg:hidden">
                       Stock : {r.stock === null ? "inconnu" : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}
                       {!new D(r.incoming).isZero() && ` · en livraison ${fmtQ(r.incoming)} ${r.unit}`}
                       {r.suggested && <> · conseillé <button type="button" className="font-medium text-accent underline underline-offset-2" onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}>{fmtQ(r.suggested)} {r.packSize ? r.packLabel ?? "colis" : r.unit}</button></>}
                     </p>
                   </div>
-                  <span className="num hidden text-right lg:block">{r.stock === null ? <span className="text-[11px] text-muted">inconnu</span> : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}</span>
+                  <span className="num hidden text-right lg:block">{r.stock === null ? <span className="text-xs text-muted">inconnu</span> : <span className={r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""}>{fmtQ(r.stock)} {r.unit}</span>}</span>
                   <span className="num hidden text-right text-muted lg:block">{new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}</span>
                   <span className="num hidden text-right lg:block">{r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? r.packLabel ?? "colis" : r.unit}` : "—"}</span>
                   <div className="order-3 min-w-0 lg:order-none">
                     <Stepper label={`Quantité ${r.name}`} value={v.amount} onChange={(x) => set(r.itemId, { amount: x })} invalid={bad} />
-                    <p className="mt-0.5 text-[11px] text-muted">{orderUnit}</p>
+                    <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
                   </div>
                   <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
                     <Input aria-label={`Prix ${r.name}`} value={v.price} onChange={(e) => set(r.itemId, { price: e.target.value })} inputMode="decimal" className="h-11 w-20! text-right lg:h-8 lg:w-24!" placeholder="0,00" />
-                    {r.priceSource && <span className={`text-[11px] ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`} title={r.priceHint ?? undefined}>{PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}</span>}
+                    {r.priceSource && <span className={`text-xs ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`} title={r.priceHint ?? undefined}>{PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}</span>}
                   </div>
                   <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">{ht ? formatEUR(ht) : ""}</span>
                 </li>
               );
             })}
           </ul>
-          <p className="border-t border-border px-3 py-2 text-[11px] text-muted">Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »), sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.</p>
+          <p className="border-t border-border px-3 py-2 text-xs text-muted">Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »), sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.</p>
         </div>
       )}
       {others.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
-          <div><Label htmlFor="e-add">Ajouter un autre produit</Label><Select id="e-add" value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-9 w-64 text-[13px]"><option value="">Choisir…</option>{others.filter((o) => !rows.some((r) => r.itemId === o.itemId)).map((o) => <option key={o.itemId} value={o.itemId}>{o.name}</option>)}</Select></div>
+          <div><Label htmlFor="e-add">Ajouter un autre produit</Label><Select id="e-add" value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-9 w-64 text-meta"><option value="">Choisir…</option>{others.filter((o) => !rows.some((r) => r.itemId === o.itemId)).map((o) => <option key={o.itemId} value={o.itemId}>{o.name}</option>)}</Select></div>
           <Button type="button" variant="secondary" size="sm" onClick={addOther} disabled={!toAdd}>Ajouter</Button>
         </div>
       )}
@@ -263,12 +263,12 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
                 className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left touch-manipulation ${bad ? "border-danger/50 bg-danger/5" : done.has(l.id) ? "border-success/40 bg-success/5" : "border-border bg-surface hover:border-accent"}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
-                  <span className="num block text-[12px] text-muted">Commandé {fmtQ(l.quantity)} {l.unit}{l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {fmtQ(l.unitPriceHt)} € HT{l.size && ` le ${l.unit}`}
+                  <span className="num block text-xs text-muted">Commandé {fmtQ(l.quantity)} {l.unit}{l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {fmtQ(l.unitPriceHt)} € HT{l.size && ` le ${l.unit}`}
                     {(gap || priceGap) && <> · reçu {v.q} {l.unit} à {v.p} €</>}{x.note && <> · « {x.note} »</>}</span>
                 </span>
-                {bad ? <span className="flex items-center gap-1 text-[12px] font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
-                  : done.has(l.id) ? <span className="text-[12px] font-bold text-success">✓ Conforme</span>
-                  : <span className="text-[12px] font-semibold text-muted">Conforme</span>}
+                {bad ? <span className="flex items-center gap-1 text-xs font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
+                  : done.has(l.id) ? <span className="text-xs font-bold text-success">✓ Conforme</span>
+                  : <span className="text-xs font-semibold text-muted">Conforme</span>}
               </button>
             </li>
           );
@@ -287,9 +287,9 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
               <h3 className="text-lg font-bold">{l.name}</h3>
               <p className="mb-4 text-xs text-muted">{l.size ? `Reçu en ${l.unit} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix du ${l.unit}` : `unité : ${l.unit}`}</p>
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-border p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Quantité commandée</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.quantity)} {l.unit}</p></div>
+                <div className="rounded-2xl border border-border p-3"><p className="text-xs font-bold uppercase tracking-wider text-muted">Quantité commandée</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.quantity)} {l.unit}</p></div>
                 <div className={`rounded-2xl border p-3 ${diffQ?.lt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
-                  <p className={`text-[11px] font-bold uppercase tracking-wider ${diffQ?.lt(0) ? "text-danger" : "text-muted"}`}>Quantité reçue</p>
+                  <p className={`text-xs font-bold uppercase tracking-wider ${diffQ?.lt(0) ? "text-danger" : "text-muted"}`}>Quantité reçue</p>
                   <div className="mt-1 flex items-center justify-between gap-1">
                     <button type="button" onClick={() => step(-1)} aria-label="Moins" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-lg font-bold text-accent">−</button>
                     <input aria-label={`Quantité reçue ${l.name}`} inputMode="decimal" value={v.q} onChange={(e) => setV({ q: e.target.value })} className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none ${diffQ?.lt(0) ? "text-danger" : ""}`} />
@@ -297,21 +297,21 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
                   </div>
                 </div>
               </div>
-              {diffQ && !diffQ.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-[12px] font-semibold ${diffQ.lt(0) ? "text-danger" : "text-info"}`}>{diffQ.lt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffQ.lt(0) ? `${fmtQ(diffQ.abs().toString())} ${l.unit} en moins : ajouté à la demande d'avoir` : `${fmtQ(diffQ.toString())} ${l.unit} en plus`}</p>}
+              {diffQ && !diffQ.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${diffQ.lt(0) ? "text-danger" : "text-info"}`}>{diffQ.lt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffQ.lt(0) ? `${fmtQ(diffQ.abs().toString())} ${l.unit} en moins : ajouté à la demande d'avoir` : `${fmtQ(diffQ.toString())} ${l.unit} en plus`}</p>}
               <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <div className="rounded-2xl border border-border p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Prix commandé HT</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.unitPriceHt)} €</p></div>
+                <div className="rounded-2xl border border-border p-3"><p className="text-xs font-bold uppercase tracking-wider text-muted">Prix commandé HT</p><p className="num mt-1.5 text-xl font-extrabold">{fmtQ(l.unitPriceHt)} €</p></div>
                 <label className={`rounded-2xl border p-3 ${diffP?.gt(0) ? "border-danger bg-danger/8" : "border-border"}`}>
-                  <span className={`block text-[11px] font-bold uppercase tracking-wider ${diffP?.gt(0) ? "text-danger" : "text-muted"}`}>Prix reçu HT</span>
+                  <span className={`block text-xs font-bold uppercase tracking-wider ${diffP?.gt(0) ? "text-danger" : "text-muted"}`}>Prix reçu HT</span>
                   <span className="mt-1 flex items-center"><input aria-label={`Prix reçu ${l.name}`} inputMode="decimal" value={v.p} onChange={(e) => setV({ p: e.target.value })} className={`num w-full bg-transparent text-xl font-extrabold outline-none ${diffP?.gt(0) ? "text-danger" : ""}`} /><span className="text-xl font-extrabold">€</span></span>
                 </label>
               </div>
-              {diffP && !diffP.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-[12px] font-semibold ${diffP.gt(0) ? "text-danger" : "text-success"}`}>{diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffP.gt(0) ? `${fmtQ(diffP.toString())} € de plus par ${l.unit} : ajouté à la demande d'avoir` : `${fmtQ(diffP.abs().toString())} € de moins par ${l.unit}`}</p>}
+              {diffP && !diffP.isZero() && <p className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${diffP.gt(0) ? "text-danger" : "text-success"}`}>{diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}{diffP.gt(0) ? `${fmtQ(diffP.toString())} € de plus par ${l.unit} : ajouté à la demande d'avoir` : `${fmtQ(diffP.abs().toString())} € de moins par ${l.unit}`}</p>}
               {haccp && l.temp && (
                 <div className="mt-3 flex items-center gap-2 text-sm" data-reception-temp={l.name}>
                   <span className="text-muted" title={l.temp.label}>Température (≤ {l.temp.max.replace(".", ",")} °C)</span>
                   {Number(l.temp.max) < 0 && <span className="font-semibold text-muted" aria-hidden>−</span>}
                   <Input aria-label={`Température ${l.name}`} inputMode="decimal" value={temps[l.id] ?? ""} onChange={(e) => setTemps((y) => ({ ...y, [l.id]: e.target.value }))} className={`h-10 w-20! text-right ${tooWarm(l) ? "border-danger" : ""}`} placeholder="°C" />
-                  {tooWarm(l) && <span className="text-[12px] font-semibold text-danger">Trop chaud</span>}
+                  {tooWarm(l) && <span className="text-xs font-semibold text-danger">Trop chaud</span>}
                 </div>
               )}
               <textarea aria-label={`Commentaire ${l.name}`} value={x.note ?? ""} onChange={(e) => setX({ note: e.target.value.slice(0, 200) })} placeholder="Commentaire (facultatif)" rows={2}
@@ -327,7 +327,7 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
                 <Button type="button" variant="secondary" onClick={() => setOpenId(null)}>Annuler</Button>
                 <Button type="button" disabled={!okNum(v.q) || !okNum(v.p)} onClick={() => { setDone((d) => new Set(d).add(l.id)); setOpenId(null); }} data-reception-save>Enregistrer</Button>
               </div>
-              <p className="mt-2 text-center text-[11px] text-muted">Les écarts vont dans la demande d&apos;avoir de cette réception à la validation ; vous la relisez puis l&apos;envoyez en un clic.</p>
+              <p className="mt-2 text-center text-xs text-muted">Les écarts vont dans la demande d&apos;avoir de cette réception à la validation ; vous la relisez puis l&apos;envoyez en un clic.</p>
             </div>
           </div>
         );
@@ -350,7 +350,7 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
         <p className="text-sm">Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT <span className="text-muted">· commandé {formatEUR(ordered)}</span>{!total.equals(ordered) && <Badge tone="warning" className="ml-2">écart {formatEUR(total.sub(ordered))}</Badge>}</p>
         <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>{p ? "Enregistrement…" : anyGap || lines.some((l) => tooWarm(l)) ? "Valider la réception" : "Tout est conforme"}</Button>
       </div>
-      <p className="text-[11px] text-muted">Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
+      <p className="text-xs text-muted">Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent l&apos;alerte de péremption (Stocks › Dates limites).</p>
       <Result s={s} />
     </form>
   );
@@ -426,7 +426,7 @@ export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasSca
         <input ref={input} type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" className="sr-only" disabled={p || busy}
           aria-label="Photo ou PDF du bon de livraison" onChange={(e) => void onFile(e.target.files?.[0])} />
       </label>
-      <p className="text-[11px] text-muted">Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants, quantités et prix au centime.</p>
+      <p className="text-xs text-muted">Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants, quantités et prix au centime.</p>
       <Result s={s} />
     </div>
   );

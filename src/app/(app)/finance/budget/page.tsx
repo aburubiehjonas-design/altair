@@ -61,12 +61,12 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         description="Vos objectifs du mois face au réalisé estimé d'ALTAIR (ventes importées, achats et charges saisis). Un objectif n'est pas un résultat ; la comptabilité officielle reste Pennylane."
         actions={
           <form method="get" action="/finance/budget" className="flex flex-wrap items-end gap-2" aria-label="Choisir le mois et l'établissement">
-            <div><label htmlFor="b-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="b-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
+            <div><label htmlFor="b-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="b-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
                 {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
-            <div><label htmlFor="b-m" className="mb-1 block text-[11px] text-muted">Mois</label><Input id="b-m" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" /></div>
+            <div><label htmlFor="b-m" className="mb-1 block text-xs text-muted">Mois</label><Input id="b-m" name="m" type="month" defaultValue={month} className="h-9 text-meta" /></div>
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
@@ -74,7 +74,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
 
       <Card className="max-sm:[&>header]:flex-col" data-budget-vs-actual>
         <CardTitle hint={b.current ? `Mois en cours : ${b.elapsed} jour(s) sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.` : "Mois complet."}
-          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
+          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
           Budget et réalisé — {monthLabel(month)}
         </CardTitle>
         {!b.complete && (
@@ -101,7 +101,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Ratios en % du CA HT ; écart en points.</p>
+        <p className="mt-2 text-xs text-muted">Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Ratios en % du CA HT ; écart en points.</p>
       </Card>
 
       {single && (
@@ -111,9 +111,9 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
           </CardTitle>
           <form method="get" action="/finance/budget" className="flex flex-wrap items-end gap-2" aria-label="Calculer les objectifs depuis l'historique">
             <input type="hidden" name="m" value={month} /><input type="hidden" name="e" value={single.id} />
-            <div><label htmlFor="h-b" className="mb-1 block text-[11px] text-muted">Comparer à</label>
-              <Select id="h-b" name="hb" defaultValue={hb} className="h-9 min-w-56 text-[13px]">{BUDGET_BASES.map((x) => <option key={x} value={x}>{BUDGET_BASIS_LABEL[x]}</option>)}</Select></div>
-            <div><label htmlFor="h-g" className="mb-1 block text-[11px] text-muted">Évolution visée (%)</label><Input id="h-g" name="hg" inputMode="decimal" defaultValue={hg} placeholder="ex. 5 ou -3" className="h-9 w-32 text-[13px]" /></div>
+            <div><label htmlFor="h-b" className="mb-1 block text-xs text-muted">Comparer à</label>
+              <Select id="h-b" name="hb" defaultValue={hb} className="h-9 min-w-56 text-meta">{BUDGET_BASES.map((x) => <option key={x} value={x}>{BUDGET_BASIS_LABEL[x]}</option>)}</Select></div>
+            <div><label htmlFor="h-g" className="mb-1 block text-xs text-muted">Évolution visée (%)</label><Input id="h-g" name="hg" inputMode="decimal" defaultValue={hg} placeholder="ex. 5 ou -3" className="h-9 w-32 text-meta" /></div>
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Calculer</button>
           </form>
           {previewError && <div className="mt-3"><Alert tone="warning" title={previewError} /></div>}
@@ -133,7 +133,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
                   </tbody>
                 </table>
               </div>
-              {preview.targets.chargesHt && <p className="text-[11px] text-muted">Charges visées = charges fixes {eur(preview.targets.fixedChargesHt!)} + charges variables {eur(preview.targets.variableChargesHt!)} (food, beverage et salaires au même ratio que la base).</p>}
+              {preview.targets.chargesHt && <p className="text-xs text-muted">Charges visées = charges fixes {eur(preview.targets.fixedChargesHt!)} + charges variables {eur(preview.targets.variableChargesHt!)} (food, beverage et salaires au même ratio que la base).</p>}
               {preview.targets.missing.length > 0 && <Alert tone="info" title="Certaines valeurs n'ont pas de base : Donnée manquante.">Sans ventes, couverts ou charges sur la période de base, ALTAIR ne calcule pas d&apos;objectif pour cette ligne et garde la valeur déjà saisie.</Alert>}
               {canEdit && (
                 <ActionForm action={applyHistoryAction} hidden={{ establishmentId: single.id, month, basis: preview.basis, growthPct: preview.growthPct }} submit="Enregistrer ces objectifs" className="space-y-2">
@@ -142,7 +142,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
               )}
               <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-history-days>
                 <summary className="cursor-pointer text-sm font-medium">Objectif jour par jour ({preview.daysTotalHt ? `total ${eur(preview.daysTotalHt)}` : "Donnée manquante"}) — même jour de la semaine il y a 364 jours, {signed(preview.growthPct)} %</summary>
-                {preview.daysWithoutBase > 0 && <p className="mt-2 text-[11px] text-muted">{preview.daysWithoutBase} jour(s) sans vente l&apos;an dernier : Donnée manquante.</p>}
+                {preview.daysWithoutBase > 0 && <p className="mt-2 text-xs text-muted">{preview.daysWithoutBase} jour(s) sans vente l&apos;an dernier : Donnée manquante.</p>}
                 <div className="mt-2 overflow-x-auto">
                   <table className={tableClass}>
                     <thead><tr><th>Jour</th><th>Comparé au</th><th className="text-right">CA HT l&apos;an dernier</th><th className="text-right">Objectif CA HT</th></tr></thead>
@@ -154,7 +154,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
                   </table>
                 </div>
               </details>
-              <p className="text-[11px] text-muted">Un objectif n&apos;est pas un résultat. La base est le réalisé estimé d&apos;ALTAIR ; la comptabilité officielle reste Pennylane.</p>
+              <p className="text-xs text-muted">Un objectif n&apos;est pas un résultat. La base est le réalisé estimé d&apos;ALTAIR ; la comptabilité officielle reste Pennylane.</p>
             </div>
           )}
         </Card>

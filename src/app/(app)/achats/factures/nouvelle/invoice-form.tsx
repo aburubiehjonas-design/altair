@@ -17,7 +17,7 @@ type Line = { key: number; label: string; category: string; quantity: string; un
 const UNITS = ["kg", "g", "L", "cl", "pièce", "botte", "carton", "colis", "bouteille", "fût", "lot", "heure", "forfait"];
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
 const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food" ? "0.055" : "0.20");
-const cell = "h-9 text-[13px]";
+const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
 const lab = "max-sm:p-0 max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted";
 
@@ -102,7 +102,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
         <div>
           <Label htmlFor="i-due">Échéance</Label>
           <Input id="i-due" type="date" value={head.dueDate} onChange={(e) => setHead({ ...head, dueDate: e.target.value })} aria-describedby="i-due-hint" />
-          <p id="i-due-hint" className="mt-1 text-[11px] text-muted">{supplier?.paymentTermsDays != null ? `Vide = date + ${supplier.paymentTermsDays} jours (délai du fournisseur)` : "Facultatif"}</p>
+          <p id="i-due-hint" className="mt-1 text-xs text-muted">{supplier?.paymentTermsDays != null ? `Vide = date + ${supplier.paymentTermsDays} jours (délai du fournisseur)` : "Facultatif"}</p>
         </div>
         <div>
           <Label htmlFor="i-printed">TTC imprimé sur la pièce</Label>
@@ -149,7 +149,7 @@ export function InvoiceForm({ establishments, suppliers, items, defaults, prefil
               <dt>Total TVA</dt><dd className="num text-right">{formatEUR(preview.t.vat)}</dd>
               <dt className="font-semibold">Total TTC</dt><dd className="num text-right font-semibold">{formatEUR(preview.t.ttc)}</dd>
             </dl>
-          ) : <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-[13px] leading-snug text-muted">Totaux : {preview.error}</p>}
+          ) : <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-meta leading-snug text-muted">Totaux : {preview.error}</p>}
           {preview.ok && preview.gap && !preview.gap.isZero() && (
             <p className="mt-2 rounded-xl border border-warning/25 bg-warning/8 px-3 py-2 text-xs text-warning">Écart de {formatEUR(preview.gap)} avec le TTC imprimé. Vérifiez les lignes ; l&apos;écart sera conservé et signalé si vous enregistrez.</p>
           )}

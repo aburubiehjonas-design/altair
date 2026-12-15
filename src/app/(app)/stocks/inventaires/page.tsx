@@ -77,21 +77,21 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
                             <span className={`absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface text-white ${done ? "bg-accent" : "bg-warning"}`} aria-hidden><ClipboardList className="h-3.5 w-3.5" /></span>
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{done ? "Terminé" : "Brouillon"}</span>
+                            <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted">{done ? "Terminé" : "Brouillon"}</span>
                             <span className="block text-[17px] font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
                             <span className="block text-sm text-muted">{establishmentName}</span>
                           </span>
                           <span className="w-full shrink-0 sm:w-48">
-                            <span className="block text-[13px] font-semibold">{lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
+                            <span className="block text-meta font-semibold">{lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté{lines > 1 ? "s" : ""}</span>
                             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round((lines / Math.max(1, Math.max(lines, totalItems))) * 100))}%` }} /></span>
-                            <span className="num mt-1.5 block text-[13px] text-muted">{inv.totalValue ? `${formatEUR(Money.of(inv.totalValue))} HT` : done ? "Valeur : Donnée manquante" : "Valeur calculée à la validation"}</span>
+                            <span className="num mt-1.5 block text-meta text-muted">{inv.totalValue ? `${formatEUR(Money.of(inv.totalValue))} HT` : done ? "Valeur : Donnée manquante" : "Valeur calculée à la validation"}</span>
                             {done && inv.totalValue && (
-                              <span className="num mt-1 block text-[11px] leading-relaxed text-muted" data-inventory-groups>
+                              <span className="num mt-1 block text-xs leading-relaxed text-muted" data-inventory-groups>
                                 Liquide {formatEUR(Money.of(liquide ?? "0"))} · Solide alim. {formatEUR(Money.of(solideAlimentaire ?? "0"))} · Non alim. {formatEUR(Money.of(solideNonAlimentaire ?? "0"))}
                               </span>
                             )}
                           </span>
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-[13px] font-semibold">{done ? "Voir l'inventaire" : "Consulter le brouillon"}<ArrowRight className="h-4 w-4" aria-hidden /></span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-meta font-semibold">{done ? "Voir l'inventaire" : "Consulter le brouillon"}<ArrowRight className="h-4 w-4" aria-hidden /></span>
                         </Link>
                       </li>
                     );
@@ -111,8 +111,8 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
             <>
               <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
                 {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-                <div><label htmlFor="c-a" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
-                <div><label htmlFor="c-b" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-[13px]">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
+                <div><label htmlFor="c-a" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire initial</label><Select id="c-a" name="debut" defaultValue={a} className="h-9 text-meta">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
+                <div><label htmlFor="c-b" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire final</label><Select id="c-b" name="fin" defaultValue={b} className="h-9 text-meta">{validated.map((i) => <option key={i.inv.id} value={i.inv.id}>{day(i.inv.countDate)} · {i.establishmentName}</option>)}</Select></div>
                 <button className={buttonClass("secondary", "sm") + " h-9"}>Calculer</button>
               </form>
               {calcError && <Alert tone="warning" title={calcError} />}

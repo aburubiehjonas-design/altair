@@ -31,9 +31,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
       <PageHeader eyebrow="ALTAIR Commercial" title="Devis" description="Privatisations, repas de groupe, séminaires : devis en PDF, envoyés par e-mail, acceptés en ligne par le client."
         actions={manage ? <Link href="/devis/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau devis</Link> : undefined} />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card><p className="text-[13px] font-medium text-muted">En attente de réponse</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{eur(list.stats.pending)}</p><p className="mt-2 text-xs text-muted">{list.stats.pendingCount} devis envoyé(s), TTC</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Acceptés ce mois-ci</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-success">{eur(list.stats.accepted)}</p><p className="mt-2 text-xs text-muted">{list.stats.acceptedCount} devis, TTC</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Acomptes à recevoir</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{list.stats.depositsDue}</p><p className="mt-2 text-xs text-muted">devis accepté(s) sans acompte noté</p></Card>
+        <Card><p className="text-meta font-medium text-muted">En attente de réponse</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{eur(list.stats.pending)}</p><p className="mt-2 text-xs text-muted">{list.stats.pendingCount} devis envoyé(s), TTC</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Acceptés ce mois-ci</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-success">{eur(list.stats.accepted)}</p><p className="mt-2 text-xs text-muted">{list.stats.acceptedCount} devis, TTC</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Acomptes à recevoir</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{list.stats.depositsDue}</p><p className="mt-2 text-xs text-muted">devis accepté(s) sans acompte noté</p></Card>
       </div>
       <form method="get" action="/devis" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />

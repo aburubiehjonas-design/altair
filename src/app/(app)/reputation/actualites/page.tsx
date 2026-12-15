@@ -25,7 +25,7 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
         <span className="block text-xs font-semibold">{frLongDay(p.day, today)} · {p.time}{showEst ? ` · ${p.establishmentName}` : ""}</span>
         <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
-        <span className="block text-[11px] text-muted">{TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}</span>
+        <span className="block text-xs text-muted">{TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType} · {sourceLabel(p.source)}</span>
       </Link>
       <div className="mt-1.5 flex flex-wrap items-center gap-1">
         <Badge tone={st.tone}>{st.label}</Badge>
@@ -33,7 +33,7 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
         {p.generator === "modele" && <Badge tone="neutral" title={p.rationale ?? undefined}>Modèle ALTAIR</Badge>}
         {p.status === "planifie" && p.lastError && <Badge tone="neutral" title={p.lastError}>en attente d&apos;accès</Badge>}
       </div>
-      {p.rationale && p.status === "brouillon" && <p className="mt-1 line-clamp-3 text-[11px] text-muted">Pourquoi : {p.rationale}</p>}
+      {p.rationale && p.status === "brouillon" && <p className="mt-1 line-clamp-3 text-xs text-muted">Pourquoi : {p.rationale}</p>}
       {manage && p.status === "brouillon" && (
         <div className="mt-2 flex flex-wrap gap-2">
           <ActionForm action={approveGooglePostAction} hidden={{ id: p.id }} submit="Valider" pending="…" buttonClass={small} className="space-y-0" />

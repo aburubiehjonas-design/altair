@@ -128,7 +128,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
       <MercurialeFiltersForm>
         {view === "references" && <input type="hidden" name="vue" value="references" />}
         {famille && <input type="hidden" name="famille" value={famille} />}
-        <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-[13px]" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+        <Select name="fournisseur" defaultValue={sp.fournisseur ?? ""} className="h-11 text-meta" aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Produit, référence, fournisseur</span>
@@ -158,7 +158,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
             <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
               className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-[14px] font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
               {c.key && c.key !== "Autres" && <ProductThumb src={familyVisual(c.key, familySettings, familyIcons)} size="sm" />}{c.label}
-              <span className={cn("num rounded-full px-2 py-0.5 text-[12px]", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
+              <span className={cn("num rounded-full px-2 py-0.5 text-xs", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
             </Link>
           ))}
         </nav>

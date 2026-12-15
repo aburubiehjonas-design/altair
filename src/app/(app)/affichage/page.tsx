@@ -109,7 +109,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
                       className="max-h-full max-w-full shadow-md transition group-hover:scale-[1.02]" />
                   </span>
                   <span className="block border-t border-border px-3 py-2">
-                    <span className="block truncate text-[13px] font-semibold text-fg">{r.title}</span>
+                    <span className="block truncate text-meta font-semibold text-fg">{r.title}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
                       {soon && <Badge tone="info">{eventLabel(r.eventDate!)}</Badge>}
                       {!soon && <>{formatLabel(r.format, r.customSize).replace(/ \(.*\)$/, "")} · {frDate(r.updatedAt)}</>}
@@ -148,9 +148,9 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
                       submit={<span className="flex w-full flex-col" data-template-thumb={t.code} data-template-background={bgs[0] ? "" : undefined}>
                         <span className="relative block">
                           <PosterThumb fields={start.fields} style={t.qr ? { ...start.style, qr: { cible: t.qr, url: "https://altair.paris" } } : start.style} photo={!bgs[0] && t.photo !== "aucune"} background={bgs[0]?.thumbUrl} logo={brand?.configured && start.style.logo ? logoUrl : null} className="block aspect-[210/297] w-full" />
-                          {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">{bgs.length} fonds</span>}
+                          {bgs.length > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-1.5 py-0.5 text-xs font-semibold text-white">{bgs.length} fonds</span>}
                         </span>
-                        <span className="truncate border-t border-border px-3 py-2 text-[13px] font-semibold text-fg">{t.label}</span>
+                        <span className="truncate border-t border-border px-3 py-2 text-meta font-semibold text-fg">{t.label}</span>
                       </span>}
                       pending="Création…" buttonClass={tile} />
                   );
@@ -171,7 +171,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
             <li key={d.id}><Link href={`/affichage/canva/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2" data-canva-design={d.title}>
               {d.hasPng
                 ? <img src={`/affichage/canva/${d.id}/fichier?type=png`} alt="" className="h-12 w-12 shrink-0 rounded-sm border border-border object-contain" />
-                : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-border text-[10px] text-muted">Canva</span>}
+                : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-border text-xs text-muted">Canva</span>}
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{d.title}</span>
               <span className="text-xs text-muted">{d.width && d.height ? `${d.width} × ${d.height} px · ` : ""}{d.lastImportAt ? `rapportée le ${frDate(d.lastImportAt)}` : "pas encore rapportée"}</span>
             </Link></li>

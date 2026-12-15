@@ -23,7 +23,7 @@ function Field({ id, name, label, hint, value, placeholder }: { id: string; name
     <div>
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} name={name} inputMode="decimal" defaultValue={value} placeholder={placeholder} />
-      {hint && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -53,7 +53,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         actions={scope.establishments.length > 1 ? (
           <form method="get" action="/finance/simulations" className="flex items-end gap-2">
             {hiddenExcept(["e"])}
-            <Select name="e" defaultValue={scope.selection} aria-label="Établissement" className="h-9 min-w-48 text-[13px]">
+            <Select name="e" defaultValue={scope.selection} aria-label="Établissement" className="h-9 min-w-48 text-meta">
               <option value="all">Tous les établissements</option>
               {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
@@ -108,7 +108,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
         <Figures figures={goal.value.figures} />
         <p className="mt-3 text-sm text-muted">Pour passer à l&apos;action : <Link className="text-accent hover:underline" href="/intelligence/recommandations">recommandations</Link> (achats, carte, prix) et <Link className="text-accent hover:underline" href="/finance/previsions">simulateur « et si »</Link> pour combiner les leviers.</p>
       </Card>
-      <p className="mt-4 text-[11px] text-muted">{STRATEGY_DISCLAIMER}</p>
+      <p className="mt-4 text-xs text-muted">{STRATEGY_DISCLAIMER}</p>
     </>
   );
 }

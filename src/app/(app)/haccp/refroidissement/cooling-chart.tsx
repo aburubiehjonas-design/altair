@@ -32,7 +32,7 @@ export function CoolingChart({ curve, targetTemp, maxMinutes, nowMinutes, compac
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-auto w-full" data-cooling-chart>
         {/* Zone de danger : de la T° cible à 63 °C */}
         <rect x={pad.l} y={y(63)} width={W - pad.l - pad.r} height={y(target) - y(63)} fill="var(--warning)" opacity={0.08} />
-        {!compact && <text x={W - pad.r - 4} y={y(63) + 12} textAnchor="end" fontSize={10} fill="var(--text-muted)">zone de danger ({degText(targetTemp)} à 63 °C)</text>}
+        {!compact && <text x={W - pad.r - 4} y={y(63) + 12} textAnchor="end" fontSize={12} fill="var(--text-muted)">zone de danger ({degText(targetTemp)} à 63 °C)</text>}
         {yTicks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray={v === target ? "4 3" : undefined} />
@@ -42,7 +42,7 @@ export function CoolingChart({ curve, targetTemp, maxMinutes, nowMinutes, compac
         {/* Délai maximal */}
         <line x1={x(maxMinutes)} x2={x(maxMinutes)} y1={pad.t} y2={H - pad.b} stroke="var(--danger)" strokeDasharray="4 3" opacity={0.6} />
         <text x={x(maxMinutes) - 3} y={pad.t + 9} textAnchor="end" fontSize={compact ? 9 : 10} fill="var(--danger)">{tl(maxMinutes)}</text>
-        {!compact && xTicks.map((m) => <text key={m} x={x(m)} y={H - pad.b + 14} textAnchor="middle" fontSize={10} fill="var(--text-muted)">{tl(m)}</text>)}
+        {!compact && xTicks.map((m) => <text key={m} x={x(m)} y={H - pad.b + 14} textAnchor="middle" fontSize={12} fill="var(--text-muted)">{tl(m)}</text>)}
         {nowMinutes !== undefined && nowMinutes !== null && <line x1={x(nowMinutes)} x2={x(nowMinutes)} y1={pad.t} y2={H - pad.b} stroke="var(--text-muted)" strokeWidth={1} opacity={0.5} />}
         <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => (
@@ -54,8 +54,8 @@ export function CoolingChart({ curve, targetTemp, maxMinutes, nowMinutes, compac
             <circle cx={x(p.m)} cy={y(p.v)} r={12} fill="transparent"><title>{`${fmtTime(p.at)} · ${p.temp.replace(".", ",")} °C`}</title></circle>
           </g>
         ))}
-        {!compact && exit && <text x={x(exit.m) > W * 0.6 ? x(exit.m) - 7 : x(exit.m) + 7} textAnchor={x(exit.m) > W * 0.6 ? "end" : "start"} y={y(exit.v) - 9} fontSize={11} fontWeight={600} fill="var(--text)">sous {degText(targetTemp)} °C à {fmtTime(exit.at)}</text>}
-        {!compact && !exit && <text x={x(last.m) > W * 0.6 ? x(last.m) - 7 : x(last.m) + 7} textAnchor={x(last.m) > W * 0.6 ? "end" : "start"} y={y(last.v) - 9} fontSize={11} fill="var(--text)">{last.temp.replace(".", ",")} °C à {fmtTime(last.at)}</text>}
+        {!compact && exit && <text x={x(exit.m) > W * 0.6 ? x(exit.m) - 7 : x(exit.m) + 7} textAnchor={x(exit.m) > W * 0.6 ? "end" : "start"} y={y(exit.v) - 9} fontSize={12} fontWeight={600} fill="var(--text)">sous {degText(targetTemp)} °C à {fmtTime(exit.at)}</text>}
+        {!compact && !exit && <text x={x(last.m) > W * 0.6 ? x(last.m) - 7 : x(last.m) + 7} textAnchor={x(last.m) > W * 0.6 ? "end" : "start"} y={y(last.v) - 9} fontSize={12} fill="var(--text)">{last.temp.replace(".", ",")} °C à {fmtTime(last.at)}</text>}
       </svg>
     </figure>
   );

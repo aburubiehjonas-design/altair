@@ -12,7 +12,7 @@ const variants: Record<Variant, string> = {
 /** Bouton du design system : 40 px (md) ou 32 px (sm), rayon 10 px, libellé en 14/13 px demi-gras. */
 export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
   cn("inline-flex select-none items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
-    size === "sm" ? "h-8 px-3 text-[13px]" : "h-10 px-4 text-sm", variants[variant]);
+    size === "sm" ? "h-8 px-3 text-meta pointer-coarse:h-11" : "h-10 px-4 text-sm pointer-coarse:h-12", variants[variant]);
 
 export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {
   return <button className={cn(buttonClass(variant, size), className)} {...props} />;
@@ -27,7 +27,7 @@ export function CardTitle({ children, hint, action }: { children: ReactNode; hin
     <header className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-[15px] font-semibold leading-snug text-fg">{children}</h2>
-        {hint && <p className="mt-1 text-[13px] leading-snug text-muted">{hint}</p>}
+        {hint && <p className="mt-1 text-meta leading-snug text-muted">{hint}</p>}
       </div>
       {action}
     </header>
@@ -45,13 +45,13 @@ const tones: Record<Tone, string> = {
   demo: "bg-demo/12 text-demo",
 };
 export function Badge({ tone = "neutral", children, className, title }: { tone?: Tone; children: ReactNode; className?: string; title?: string }) {
-  return <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 py-0.5 text-[11px] font-semibold leading-4", tones[tone], className)}>{children}</span>;
+  return <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2 py-0.5 text-xs font-semibold leading-4", tones[tone], className)}>{children}</span>;
 }
 
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
-  return <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-fg/90">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
+  return <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg/90">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
 }
-const field = "h-10 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
+const field = "h-10 pointer-coarse:h-12 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -71,7 +71,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
     <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:gap-5 2xl:flex-row 2xl:items-end 2xl:justify-between">
       <div className="min-w-0">
         {eyebrow && (
-          <p data-page-eyebrow className="mb-2 hidden items-start gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent sm:flex">
+          <p data-page-eyebrow className="mb-2 hidden items-start gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent sm:flex">
             <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />{eyebrow}
           </p>
         )}

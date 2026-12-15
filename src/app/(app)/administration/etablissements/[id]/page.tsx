@@ -43,7 +43,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
           <dl className="mt-3 grid grid-cols-[130px_1fr] gap-x-3 gap-y-1.5 text-sm">
             <dt className="text-muted">SIRET</dt><dd className="num">{e.siret ? `${e.siret}${isValidSiret(e.siret) ? "" : " (clé de contrôle invalide)"}` : "Donnée manquante"}</dd>
             <dt className="text-muted">Code APE</dt><dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
-            <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-[11px] text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
+            <dt className="text-muted">Convention</dt><dd>{idccLabel(e.idcc) ?? "Donnée manquante"}{e.idcc && <span className="block text-xs text-muted">À confirmer avec votre expert-comptable.</span>}</dd>
           </dl>
           {employer && (() => {
             // v0.298 : ce que les contrats réclament, à saisir ici (plus bas, « Mentions employeur »).

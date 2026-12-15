@@ -39,8 +39,8 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         actions={scope.establishments.length > 1 ? (
           <AutoForm className="flex items-end gap-2" label="Choisir l'établissement">
             <div>
-              <label htmlFor="tb-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="tb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
+              <label htmlFor="tb-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="tb-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
                 <option value="all">Tous les établissements</option>
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select>
@@ -65,7 +65,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         <FigureCard figure={d.month} previous={d.monthLastYear} previousLabel="N-1" lowerIsBetter />
         <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
         <Link href="/achats/receptions" className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-pending-orders>
-          <span className="flex items-center gap-2 text-[13px] font-medium text-muted"><Truck className="h-4 w-4" aria-hidden />En commande, pas encore reçu</span>
+          <span className="flex items-center gap-2 text-meta font-medium text-muted"><Truck className="h-4 w-4" aria-hidden />En commande, pas encore reçu</span>
           <span className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{formatEUR(d.pending.ht)}</span>
           <span className="mt-3 text-xs text-muted">{d.pending.count ? `${d.pending.count} commande${d.pending.count > 1 ? "s" : ""} envoyée${d.pending.count > 1 ? "s" : ""}, montant commandé HT (livraison comprise)` : "Aucune commande en attente de livraison"}</span>
           <span className="mt-auto pt-4 text-xs font-medium text-accent">Voir les réceptions</span>
@@ -77,9 +77,9 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         <div className="flex h-48 items-end gap-1.5 sm:gap-2.5" role="list" aria-label="Achats des douze derniers mois" data-months>
           {d.months.map((m) => (
             <div key={m.period.from} role="listitem" className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${day(m.period.from)} → ${day(m.period.to)} : ${m.ht ? formatEUR(m.ht) : "Donnée manquante"}`}>
-              <span className="num hidden text-[10px] text-muted sm:block">{m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}</span>
+              <span className="num hidden text-xs text-muted sm:block">{m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}</span>
               <div className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"} style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }} />
-              <span className="text-[10px] text-muted">{monthLabel(m.period.from)}</span>
+              <span className="text-xs text-muted">{monthLabel(m.period.from)}</span>
             </div>
           ))}
         </div>
@@ -172,7 +172,7 @@ function Change({ previous, change, compact = false }: { previous?: Money | null
   const pctText = change ? `${change.isPositive() && !change.isZero() ? "+" : ""}${change.toFixed(1).replace(".", ",")} %` : null;
   if (compact) return <span className="num whitespace-nowrap text-xs" data-n1>{previous === null ? <span className="text-muted">Donnée manquante</span> : <>{formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}</>}</span>;
   return (
-    <span className="num mt-0.5 block text-[11px] text-muted" data-n1>
+    <span className="num mt-0.5 block text-xs text-muted" data-n1>
       N-1 : {previous === null ? "Donnée manquante" : formatEUR(previous)}{pctText && <span className={`ml-1 font-semibold ${tone}`}>{pctText}</span>}
     </span>
   );

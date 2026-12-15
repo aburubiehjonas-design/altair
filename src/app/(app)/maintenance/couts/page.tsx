@@ -31,8 +31,8 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
       <PageHeader eyebrow="ALTAIR Maintenance" title="Coûts de réparation et d'entretien" description="Ce que vos pannes, réparations et entretiens vous coûtent, par mois, par année, par équipement et par réparateur. Montants HT, factures rattachées en priorité."
         actions={
           <form method="get" action="/maintenance/couts" className="flex flex-wrap items-end gap-2">
-            {scope.establishments.length > 1 && <label className="text-[13px] font-medium text-fg/90">Établissement<select name="e" defaultValue={est?.id} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
-            <label className="text-[13px] font-medium text-fg/90">Année<select name="y" defaultValue={String(year)} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
+            {scope.establishments.length > 1 && <label className="text-meta font-medium text-fg/90">Établissement<select name="e" defaultValue={est?.id} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+            <label className="text-meta font-medium text-fg/90">Année<select name="y" defaultValue={String(year)} className="mt-1.5 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></label>
             <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
@@ -42,14 +42,14 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
             <FigureCard figure={r.totalFigure} emphasis previous={r.prevFigure} lowerIsBetter previousLabel={`${year - 1}`} />
             {year === thisYear ? <FigureCard figure={r.monthFigure} /> : <FigureCard figure={{ ...r.totalFigure, key: "maintenance_cost_prev_full", label: `Toute l'année ${year - 1}`, value: r.prevFull.total.count ? r.prevFull.total.totalHt : null, status: r.prevFull.total.count ? "real_unvalidated" : "missing", reliability: r.prevFull.total.count ? "medium" : "none", period: { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` }, warnings: [] }} />}
             <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-committed>
-              <h3 className="text-[13px] font-medium leading-snug text-muted">Devis validés, facture pas encore reçue</h3>
+              <h3 className="text-meta font-medium leading-snug text-muted">Devis validés, facture pas encore reçue</h3>
               <p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{r.committed.length ? formatEUR(Money.of(committed.toFixed(2))) : "—"}</p>
               <p className="mt-3 text-xs leading-snug text-muted">{r.committed.length ? `${r.committed.length} réparation(s) engagée(s), comptée(s) à l'arrivée de la facture.` : "Aucune réparation engagée en attente de facture."}</p>
             </article>
             {r.finance ? (
               r.finance.sharePct !== null ? (
                 <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-share>
-                  <h3 className="text-[13px] font-medium leading-snug text-muted">Part du chiffre d&apos;affaires HT</h3>
+                  <h3 className="text-meta font-medium leading-snug text-muted">Part du chiffre d&apos;affaires HT</h3>
                   <p className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em] text-fg">{r.finance.sharePct.replace(".", ",")} %</p>
                   <p className="mt-3 text-xs leading-snug text-muted">{r.report.total.count ? eur(r.report.total.totalHt) : "0 €"} sur {eur(r.finance.revenueHt!)} de CA HT ({r.from.split("-").reverse().join("/")} → {r.to.split("-").reverse().join("/")}).</p>
                 </article>
@@ -69,7 +69,7 @@ export default async function MaintenanceCostsPage({ searchParams }: { searchPar
               {r.report.months.map((b, i) => (
                 <div key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end">
                   <div className="rounded-t bg-accent/80" style={{ height: max.gt(0) ? `${new D(b.totalHt).div(max).times(100).toDecimalPlaces(0).toString()}%` : "0%" }} title={`${MONTHS[i]} : ${cell(b)}`} />
-                  <span className="mt-1 truncate text-center text-[10px] text-muted max-sm:shrink-0 max-sm:rotate-180 max-sm:self-center max-sm:[writing-mode:vertical-rl]">{MONTHS[i]}</span>
+                  <span className="mt-1 truncate text-center text-xs text-muted max-sm:shrink-0 max-sm:rotate-180 max-sm:self-center max-sm:[writing-mode:vertical-rl]">{MONTHS[i]}</span>
                 </div>
               ))}
             </div>

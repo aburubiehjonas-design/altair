@@ -43,7 +43,7 @@ export function SignerFlow({ id }: { id?: string }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">{info.organization}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{info.organization}</p>
         <h2 className="mt-1.5 text-[17px] font-bold leading-snug text-fg">{info.title}</h2>
         <p className="mt-1 text-sm text-muted">Signataire : {info.fullName} · {info.email}</p>
       </div>

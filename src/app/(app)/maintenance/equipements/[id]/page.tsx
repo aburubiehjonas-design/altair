@@ -50,11 +50,11 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           <CardTitle hint="12 derniers mois : factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture.">Coût sur 12 mois</CardTitle>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div><p className="text-xs text-muted">Coût HT</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
-              {r.interventions12 > r.priced12 && <p className="text-[11px] text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
+              {r.interventions12 > r.priced12 && <p className="text-xs text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
             <div><p className="text-xs text-muted">Interventions</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.interventions12}</p></div>
             <div><p className="text-xs text-muted">Réparations (pannes)</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.repairs12}</p></div>
             <div><p className="text-xs text-muted">Part du prix d&apos;achat</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.verdict ? `${r.verdict.ratioPct} %` : "Donnée manquante"}</p>
-              {!e.purchasePriceHt && <p className="text-[11px] text-muted">Renseignez le prix d&apos;achat dans la fiche.</p>}</div>
+              {!e.purchasePriceHt && <p className="text-xs text-muted">Renseignez le prix d&apos;achat dans la fiche.</p>}</div>
           </div>
           {r.verdict?.replace && <p className="mt-4 rounded-[14px] border border-warning/25 bg-warning/8 px-4 py-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
         </Card>
@@ -92,7 +92,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
                 <tbody>{interventions.map(({ i, by }) => (
                   <tr key={i.id} className={i.cancelledAt ? "opacity-50" : undefined}>
                     <td className="num whitespace-nowrap">{fr(i.performedOn)}</td><td className="text-xs">{interventionKindLabel(i.kind)}</td>
-                    <td>{i.description}<p className="text-[11px] text-muted">{i.invoiceRef && `Facture ${i.invoiceRef} · `}saisi par {by}</p>{i.cancelledAt && <p className="text-[11px]"><Badge>annulée</Badge> {i.cancelReason}</p>}</td>
+                    <td>{i.description}<p className="text-xs text-muted">{i.invoiceRef && `Facture ${i.invoiceRef} · `}saisi par {by}</p>{i.cancelledAt && <p className="text-xs"><Badge>annulée</Badge> {i.cancelReason}</p>}</td>
                     <td className="text-xs">{i.provider ?? "—"}</td>
                     <td className="num text-right">{i.costHt ? formatEUR(Money.of(i.costHt)) : "Donnée manquante"}</td>
                     <td className="num">{fr(i.nextDueOn) ?? "—"}</td>

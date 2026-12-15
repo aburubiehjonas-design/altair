@@ -90,7 +90,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                     <GoogleReplyBadge origin={r.replyOrigin} pub={pubs.get(r.id)} />
                     <span className="ml-auto">{r.repliedAt ? <Badge tone="success">Répondu</Badge> : <Badge tone={sentimentOf(r.rating) === "negatif" ? "danger" : "warning"}>À répondre</Badge>}</span></span>
                   {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
-                  {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-muted">{themeLabel(t)}</span>)}</span>}
+                  {r.themes.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{r.themes.map((t) => <span key={t} className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">{themeLabel(t)}</span>)}</span>}
                 </Link></li>
               ))}</ul>
             </Card>

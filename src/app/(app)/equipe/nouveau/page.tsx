@@ -19,7 +19,7 @@ export default async function NewEmployeePage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="RH & Planning" title="Nouveau salarié" description={full ? "Le matricule est attribué automatiquement. Le contrat saisi ici servira à générer le contrat de travail et le registre du personnel." : "8 champs pour le contrat. Le salarié complète le reste lui-même depuis Mon espace."}
-        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <Card className={full ? "max-w-4xl" : "max-w-2xl"}>
         {full
           ? <EmployeeForm establishments={ests.map((r) => ({ id: r.e.id, name: r.e.name }))} teams={[...new Set([...teams, ...DEFAULT_TEAMS])]} canSensitive={hasPermission(s.ctx, "team.sensitive")} />

@@ -18,4 +18,4 @@ export function DevelopmentNav({ canManage }: { canManage: boolean }) {
 }
 
 export const textareaClass = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
-export const fieldLabel = "mb-1.5 block text-[13px] font-medium text-fg/90";
+export const fieldLabel = "mb-1.5 block text-meta font-medium text-fg/90";

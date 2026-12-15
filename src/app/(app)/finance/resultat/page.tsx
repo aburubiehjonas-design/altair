@@ -50,7 +50,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
     return (
       <tr key={c.code}>
         <td className="pl-6">{c.label}{c.line && <span className="ml-1 text-xs text-muted">({c.line.entries})</span>}
-          {c.code === "payroll" && payrollInjected && <span className="block text-[11px] text-muted">dont masse salariale chargée estimée ({r.payrollLoaded.value ? formatEUR(Money.of(r.payrollLoaded.value)) : r.payrollMethod.detail.some((d) => d.confidential) ? "montant non communiqué" : "Donnée manquante"}), coefficient à valider par l&apos;expert-comptable</span>}</td>
+          {c.code === "payroll" && payrollInjected && <span className="block text-xs text-muted">dont masse salariale chargée estimée ({r.payrollLoaded.value ? formatEUR(Money.of(r.payrollLoaded.value)) : r.payrollMethod.detail.some((d) => d.confidential) ? "montant non communiqué" : "Donnée manquante"}), coefficient à valider par l&apos;expert-comptable</span>}</td>
         <td className="num text-right">{amount ? (amount.isNegative() ? `+${formatEUR(amount.negate())}` : `−${formatEUR(amount)}`) : "Donnée manquante"}</td>
         <td className="num text-right text-muted">{pctOf(amount)}</td>
         <td>{c.line ? <StatusBadge status="estimated" /> : <StatusBadge status="missing" />}</td>
@@ -135,7 +135,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                       <td>{d.name ?? "Salarié"}</td>
                       {scope.establishmentIds.length > 1 && <td className="text-xs">{estName.get(d.establishmentId)}</td>}
                       <td className="num text-right">{fmtPayrollHours(d.minutes)}</td>
-                      <td className="num text-right">{d.grossHt ? formatEUR(Money.of(d.grossHt)) : "Donnée manquante"}{d.missingMinutes > 0 && d.grossHt && <span className="block text-[11px] text-warning">{fmtPayrollHours(d.missingMinutes)} sans taux</span>}</td>
+                      <td className="num text-right">{d.grossHt ? formatEUR(Money.of(d.grossHt)) : "Donnée manquante"}{d.missingMinutes > 0 && d.grossHt && <span className="block text-xs text-warning">{fmtPayrollHours(d.missingMinutes)} sans taux</span>}</td>
                       <td className="text-xs">{d.rateMethod === "hourly" ? "Taux horaire du contrat" : d.rateMethod === "monthly_converted" ? "Salaire mensuel converti" : "Donnée manquante"}</td>
                     </tr>
                   ))}
@@ -265,7 +265,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                     <thead><tr><th>Mode</th><th className="text-right">Encaissé TTC</th><th className="text-right">Part</th></tr></thead>
                     <tbody>{sales.paymentSplit.map((p) => <tr key={p.method}><td>{p.method}</td><td className="num text-right">{formatFigure(p.ttc)}</td><td className="num text-right">{p.sharePct.value === null ? "Donnée manquante" : formatFigure(p.sharePct)}</td></tr>)}</tbody>
                   </table>
-                  {sales.paymentSingleMethodLimit && <p className="mt-2 text-[11px] text-muted">Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1 (un mode par ligne) : importez au format ALTAIR v2 avec des lignes de paiement.</p>}
+                  {sales.paymentSingleMethodLimit && <p className="mt-2 text-xs text-muted">Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1 (un mode par ligne) : importez au format ALTAIR v2 avec des lignes de paiement.</p>}
                 </div>
               )}
             </Card>
@@ -292,7 +292,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                   <li key={u.key} className="rounded-xl border border-dashed border-border-strong bg-surface/60 p-4 text-sm" data-unavailable={u.key}>
                     <p className="font-medium">{u.label}</p>
                     <p className="mt-1"><StatusBadge status="missing" /></p>
-                    <p className="mt-1 text-[11px] text-muted">{u.reason}</p>
+                    <p className="mt-1 text-xs text-muted">{u.reason}</p>
                   </li>
                 ))}
               </ul>

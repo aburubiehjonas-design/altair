@@ -24,7 +24,7 @@ export default async function EcosystemPage() {
               <h2 id={`m-${m.slug}`} className="st-h2 mt-5 !text-[clamp(1.9rem,4vw,3.2rem)]">{m.tagline}</h2>
               <p className="st-lead mt-5">{m.intro}</p>
               <ul className="mt-6 flex flex-wrap gap-2">
-                {m.features.map((f) => <li key={f.title} className="rounded-full px-3 py-1.5 text-[13px] font-medium" style={{ background: m.soft, color: m.color }}>{f.title}</li>)}
+                {m.features.map((f) => <li key={f.title} className="rounded-full px-3 py-1.5 text-meta font-medium" style={{ background: m.soft, color: m.color }}>{f.title}</li>)}
               </ul>
               <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-navy mt-8">Découvrir {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
             </div>
@@ -54,7 +54,7 @@ export default async function EcosystemPage() {
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
               <img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
-              <p className="mt-4 font-display text-base font-bold">{a.name}</p><p className="mt-1 text-[13px] leading-snug text-muted">{a.text}</p>
+              <p className="mt-4 font-display text-base font-bold">{a.name}</p><p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
             </li>
           ))}
         </ul>
@@ -67,7 +67,7 @@ export default async function EcosystemPage() {
           <ul className="mx-auto mt-14 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {COMING_SOON.map((c, i) => (
               <li key={c.name} className="st-glass rounded-3xl p-6" data-reveal style={delay((i % 3) * 90)}>
-                <p className="flex items-center justify-between font-display text-lg font-semibold">{c.name}<span className="rounded-full border border-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-white/70">Bientôt</span></p>
+                <p className="flex items-center justify-between font-display text-lg font-semibold">{c.name}<span className="rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white/70">Bientôt</span></p>
                 <p className="mt-2 text-sm leading-relaxed text-white/60">{c.text}</p>
               </li>
             ))}

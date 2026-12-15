@@ -29,14 +29,14 @@ export function RatingChart({ points }: { points: { month: string; count: number
         {[1, 2, 3, 4, 5].map((v) => (
           <g key={v}>
             <line x1={left} x2={W} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray={v === 1 || v === 5 ? undefined : "3 4"} />
-            <text x={left - 8} y={y(v) + 3} textAnchor="end" fontSize="10" fill="var(--text-muted)">{v}</text>
+            <text x={left - 8} y={y(v) + 3} textAnchor="end" fontSize="12" fill="var(--text-muted)">{v}</text>
           </g>
         ))}
         {segs.map((d, i) => <path key={i} d={d} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" />)}
         {points.map((p, i) => p.figure.value === null
           ? <text key={p.month} x={x(i)} y={y(3) + 4} textAnchor="middle" fontSize="12" fill="var(--text-muted)"><title>{title(p)}</title>—</text>
           : <circle key={p.month} cx={x(i)} cy={y(Number(p.figure.value))} r={4} fill="var(--accent)" data-month={p.month}><title>{title(p)}</title></circle>)}
-        {points.map((p, i) => <text key={`l${p.month}`} x={x(i)} y={H + 14} textAnchor="middle" fontSize="10" fill="var(--text-muted)">{monthLabel(p.month)}</text>)}
+        {points.map((p, i) => <text key={`l${p.month}`} x={x(i)} y={H + 14} textAnchor="middle" fontSize="12" fill="var(--text-muted)">{monthLabel(p.month)}</text>)}
       </svg>
       <figcaption className="sr-only">
         <table>

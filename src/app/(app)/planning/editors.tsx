@@ -47,7 +47,7 @@ export function ShiftEditor({ c, employees, teams, shift, defaults, templates = 
           </div>
           <div><Label htmlFor="sh-date" required>Jour</Label><Input id="sh-date" name="date" type="date" defaultValue={v.date} aria-invalid={!!fe.date} /></div>
           <div><Label htmlFor="sh-start" required>Début</Label><Input id="sh-start" name="startTime" type="time" defaultValue={v.startTime} aria-invalid={!!fe.startTime} /></div>
-          <div><Label htmlFor="sh-end" required>Fin</Label><Input id="sh-end" name="endTime" type="time" defaultValue={v.endTime} aria-invalid={!!fe.endTime} /><p className="mt-1 text-[11px] text-muted">Avant le début = après minuit</p></div>
+          <div><Label htmlFor="sh-end" required>Fin</Label><Input id="sh-end" name="endTime" type="time" defaultValue={v.endTime} aria-invalid={!!fe.endTime} /><p className="mt-1 text-xs text-muted">Avant le début = après minuit</p></div>
           <div><Label htmlFor="sh-break">Pause (minutes)</Label><Input id="sh-break" name="breakMinutes" inputMode="numeric" defaultValue={String(v.breakMinutes || "")} placeholder="0" aria-invalid={!!fe.breakMinutes} /></div>
           <div>
             <Label htmlFor="sh-tag">Étiquette</Label>
@@ -119,7 +119,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
         <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
         <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : <><span className="sm:hidden">Publier</span><span className="hidden sm:inline">Publier la semaine</span></>}</Button>
       </form>
-      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-[13px] font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
+      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
     </div>
   );
 }
@@ -132,7 +132,7 @@ export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
     <form action={da} onSubmit={daSubmit}>
       <Hidden c={c} /><input type="hidden" name="week" value={week} />
       <button type="submit" disabled={dp} className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-surface-2 disabled:opacity-50">{dp ? "Copie…" : "Dupliquer la semaine précédente"}</button>
-      {ds.message && <p className={cn("px-2.5 pb-1 text-[11px]", ds.status === "success" ? "text-success" : "text-danger")}>{ds.message}</p>}
+      {ds.message && <p className={cn("px-2.5 pb-1 text-xs", ds.status === "success" ? "text-success" : "text-danger")}>{ds.message}</p>}
     </form>
   );
 }
@@ -144,8 +144,8 @@ export function TeamPublishButton({ c, week, team, published }: { c: Ctx; week: 
   return (
     <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
       <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="team" value={team} /><input type="hidden" name="publish" value={published ? "0" : "1"} />
-      <button type="submit" disabled={p} className="rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
-      {s.message && <span role="status" className={cn("text-[11px] font-normal", s.status === "success" ? "text-success" : "text-danger")}>{s.message}</span>}
+      <button type="submit" disabled={p} className="rounded-md border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">{published ? `Dépublier ${team}` : `Publier ${team}`}</button>
+      {s.message && <span role="status" className={cn("text-xs font-normal", s.status === "success" ? "text-success" : "text-danger")}>{s.message}</span>}
     </form>
   );
 }
@@ -159,8 +159,8 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <input name="text" defaultValue={text} maxLength={500} placeholder="+ note" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
         className="h-7 w-full min-w-0 rounded-[8px] border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none" />
-      <button type="submit" disabled={p} className="rounded px-1 text-[11px] text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
-      {s.status === "error" && <span role="status" className="text-[11px] text-danger">{s.message}</span>}
+      <button type="submit" disabled={p} className="rounded px-1 text-xs text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
+      {s.status === "error" && <span role="status" className="text-xs text-danger">{s.message}</span>}
     </form>
   );
 }
@@ -204,10 +204,10 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
     <form action={a} onSubmit={aSubmit} className="space-y-1">
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
-        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-[11px]"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
-        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-[11px]">Valider {pending} shift(s)</Button>
+        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-xs">Valider {pending} shift(s)</Button>
       </div>
-      {s.message && <p className={s.status === "success" ? "text-[11px] text-success" : "text-[11px] text-danger"}>{s.message}</p>}
+      {s.message && <p className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}>{s.message}</p>}
     </form>
   );
 }
@@ -232,8 +232,8 @@ export function BudgetForm({ c, week, salesForecastHt, hoursBudget }: { c: Ctx; 
 export function ColorPicker({ name, value }: { name: string; value: string | null }) {
   return (
     <fieldset className="sm:col-span-3">
-      <legend className="mb-1.5 text-[13px] font-medium text-fg">Couleur</legend>
-      <div className="flex flex-wrap gap-2 text-[13px] font-medium text-fg">
+      <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
+      <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
         {SHIFT_COLORS.map((c) => (
           <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
@@ -252,7 +252,7 @@ function TemplateQuickAdd({ c, templates, defaults }: { c: Ctx; templates: { id:
       <Hidden c={c} />
       <input type="hidden" name="date" value={defaults.date} />
       {defaults.employeeId ? <input type="hidden" name="employeeId" value={defaults.employeeId} /> : <input type="hidden" name="team" value={defaults.team ?? ""} />}
-      <p className="text-[13px] font-medium text-fg">Horaires types : un clic suffit</p>
+      <p className="text-meta font-medium text-fg">Horaires types : un clic suffit</p>
       <div className="flex flex-wrap gap-1.5">
         {templates.map((t) => (
           <button key={t.id} type="submit" name="templateId" value={t.id} disabled={p} className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50">
@@ -275,7 +275,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
       <Hidden c={c} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">
-          <legend className="mb-1.5 text-[13px] font-medium text-fg">Salariés</legend>
+          <legend className="mb-1.5 text-meta font-medium text-fg">Salariés</legend>
           {teams.map((t) => (
             <div key={t}>
               <p className="text-xs font-semibold text-muted">{t}</p>
@@ -287,7 +287,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
           <label className="flex items-center gap-1.5"><input type="checkbox" name="unassigned" /> Shifts à pourvoir</label>
         </fieldset>
         <fieldset className="space-y-1 text-sm">
-          <legend className="mb-1.5 text-[13px] font-medium text-fg">Jours</legend>
+          <legend className="mb-1.5 text-meta font-medium text-fg">Jours</legend>
           {days.map((d) => <label key={d.date} className="flex items-center gap-1.5"><input type="checkbox" name="dates" value={d.date} defaultChecked /> {d.label}</label>)}
         </fieldset>
       </div>
@@ -317,15 +317,15 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
       </div>
       {/* v0.273 : coupure, second service du même jour (laisser vide sans coupure). */}
       <fieldset className="grid gap-3 rounded-xl border border-dashed border-border p-3 sm:grid-cols-3" data-template-coupure>
-        <legend className="px-1 text-[12px] font-semibold text-muted">Coupure (facultatif)</legend>
+        <legend className="px-1 text-xs font-semibold text-muted">Coupure (facultatif)</legend>
         <div><Label htmlFor={`${pre}-rstart`}>Reprise</Label><Input id={`${pre}-rstart`} name="resumeStart" type="time" defaultValue={template?.resumeStart ?? ""} /></div>
         <div><Label htmlFor={`${pre}-rend`}>Fin</Label><Input id={`${pre}-rend`} name="resumeEnd" type="time" defaultValue={template?.resumeEnd ?? ""} /></div>
-        <p className="self-end text-[11px] text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
+        <p className="self-end text-xs text-muted sm:pb-2">Posé sur le planning en deux shifts le même jour.</p>
       </fieldset>
       {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
       <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>
         <input type="checkbox" name="meals" value="1" defaultChecked={(template?.meals ?? 0) > 0} className="h-4 w-4 accent-[var(--accent)]" />
-        🍽️ Repas sur place compris <span className="text-[12px] text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+        🍽️ Repas sur place compris <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
       </label>
       <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
       <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
@@ -342,10 +342,10 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
     <form action={a} onSubmit={aSubmit} data-favorite-toggle={kind}>
       <Hidden c={c} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="on" value={on ? "0" : "1"} />
       <button type="submit" disabled={p} aria-pressed={on} title={on ? "Retirer des favoris" : "Mettre en favori"}
-        className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium disabled:opacity-50", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2")}>
+        className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2")}>
         <span aria-hidden className="text-[15px] leading-none">{on ? "★" : "☆"}</span>{label}
       </button>
-      {s.status === "error" && <p className="text-[11px] text-danger">{s.message}</p>}
+      {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
     </form>
   );
 }
@@ -357,7 +357,7 @@ export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
     <form action={a} onSubmit={aSubmit}>
       <Hidden c={c} /><input type="hidden" name="id" value={id} />
       <Button type="submit" size="sm" variant="ghost" disabled={p}>Supprimer</Button>
-      {s.status === "error" && <p className="text-[11px] text-danger">{s.message}</p>}
+      {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
     </form>
   );
 }

@@ -47,7 +47,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
             {board.planned.map((r) => (
               <li key={r.id} className="py-2" data-planned-review={r.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span><span className="font-medium">{r.employee.firstName} {r.employee.lastName}</span> · {reviewKindLabel(r.kind)} · <span className={r.scheduledOn! < today ? "text-danger" : ""}>{frDate(r.scheduledOn)}</span>{r.reviewer ? <span className="text-[11px] text-muted"> · avec {r.reviewer}</span> : null}</span>
+                  <span><span className="font-medium">{r.employee.firstName} {r.employee.lastName}</span> · {reviewKindLabel(r.kind)} · <span className={r.scheduledOn! < today ? "text-danger" : ""}>{frDate(r.scheduledOn)}</span>{r.reviewer ? <span className="text-xs text-muted"> · avec {r.reviewer}</span> : null}</span>
                   <ActionForm action={cancelReviewAction} hidden={{ id: r.id }} submit="Annuler" buttonClass={buttonClass("ghost", "sm")} className="space-y-0" />
                 </div>
                 <details className="mt-1"><summary className="cursor-pointer text-xs text-accent">Écrire le compte rendu</summary>
@@ -69,19 +69,19 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                 {board.rows.map((row) => (
                   <tr key={row.employee.id} data-review-row={row.employee.id}>
                     <td><Link href={`/equipe/${row.employee.id}`} className="font-medium hover:text-accent">{row.employee.firstName} {row.employee.lastName}</Link>
-                      <p className="text-[11px] text-muted">{row.position ?? row.employee.team}{row.hiredOn ? ` · embauché(e) le ${frDate(row.hiredOn)}` : ""}</p></td>
+                      <p className="text-xs text-muted">{row.position ?? row.employee.team}{row.hiredOn ? ` · embauché(e) le ${frDate(row.hiredOn)}` : ""}</p></td>
                     <td className="text-xs">
                       {!row.hiredOn ? <span className="text-muted">Date d&apos;embauche : Donnée manquante (aucun contrat)</span> : row.due.map((d) => (
                         <p key={d.kind} className="mb-1">
                           {reviewKindLabel(d.kind)} : <span className={d.late && !d.planned ? "font-semibold text-danger" : ""}>{frDate(d.dueOn)}</span>
                           {d.planned ? <Badge tone="info" className="ml-1">planifié le {frDate(d.planned.scheduledOn)}</Badge> : d.late ? <Badge tone="danger" className="ml-1">en retard</Badge> : null}
-                          <span className="block text-[11px] text-muted">{d.basis}</span>
+                          <span className="block text-xs text-muted">{d.basis}</span>
                         </p>
                       ))}
                     </td>
                     <td className="text-xs">{!row.history.length ? <span className="text-muted">Aucun</span> : row.history.map((h) => (
                       <p key={h.id} className="mb-1">{reviewKindLabel(h.kind)} · {h.status === "realise" ? frDate(h.doneOn) : `prévu ${frDate(h.scheduledOn)}`}
-                        {h.status === "realise" && (h.fileId ? <span className="text-[11px] text-muted"> · remis au salarié</span>
+                        {h.status === "realise" && (h.fileId ? <span className="text-xs text-muted"> · remis au salarié</span>
                           : <ActionForm action={shareReviewAction} hidden={{ id: h.id }} submit="Remettre au salarié" buttonClass={buttonClass("ghost", "sm")} className="inline-block space-y-0" />)}
                       </p>
                     ))}</td>
@@ -105,7 +105,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-[11px] text-muted">{REVIEW_RULES.source} L&apos;entretien annuel d&apos;évaluation n&apos;est pas obligatoire : ses échéances s&apos;affichent dès que vous en enregistrez un.</p>
+          <p className="mt-3 text-xs text-muted">{REVIEW_RULES.source} L&apos;entretien annuel d&apos;évaluation n&apos;est pas obligatoire : ses échéances s&apos;affichent dès que vous en enregistrez un.</p>
         </Card>
       )}
     </>
