@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.473.0",
+    date: "2026-12-15",
+    title: "Bons de livraison mieux lus, fûts comptés en litres",
+    highlights: [
+      { text: "La lecture du bon de livraison distingue les unités : 500 g = 0,5 kg, 50 cl = 0,5 L, 2 sacs de 25 kg = 50 kg, 3 fûts de 30 L = 90 L.", href: "/achats/receptions" },
+      { text: "Fiche d'un produit au fût (BIB, sac…) : « Compter en L » d'un geste, 3 fûts commandés = 90 L en stock et à la réception.", href: "/achats/mercuriales" },
+      { text: "Un bon de livraison mal photographié se retire de la commande." },
+    ],
+  },
+  {
     version: "0.468.0",
     date: "2026-12-15",
     title: "Finance plus rapide quand l'historique grandit",

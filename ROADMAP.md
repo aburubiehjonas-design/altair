@@ -1,5 +1,6 @@
 # Feuille de route
 
+**15/12/2026 (v0.473)** : Achats, lecture des bons de livraison par unité (g/kg, cl/L, fûts, sacs, cartons), « Compter en L » pour les fûts, bon retirable.
 **15/12/2026 (v0.468)** : vitesse lot 1 sur 4 : test de charge 20 restaurants et 400 salariés, Finance (Factures, À payer, Contrôle des commandes) rapide même avec un an d'historique.
 **15/12/2026 (v0.463)** : audit du code lot 1 sur 6 : ESLint bloquant en CI, règles d'architecture testées, Dependabot, Node 24 partout.
 **14/12/2026 (v0.452)** : Achats sur téléphone, plus de photo cassée, prix au pack, Commander plus compact et fluide, réception et inventaire alignés.

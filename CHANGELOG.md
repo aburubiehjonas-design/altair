@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.473.0] — 15/12/2026 — Achats : lecture des bons de livraison, unités et fûts en litres
+
+### Corrigé (Jonas, 15/12/2026 : « il lit mal le bon, il différencie pas les unités de mesure » ; « 90 litres pour 3 fûts » ; priorité absolue)
+- Lecture du bon (`src/lib/ocr/delivery-note-text.ts`) : unité collée ou non au nombre (« 90L », « 3 fûts », « 2 sacs », « 500 g »), nouvelles unités (fût, BIB, caisse, pack, sac, seau, bidon, boîte, barquette, plateau, filet, lot, sachet), contenance gardée dans le libellé (« FUT BIERE 30L », « FARINE 25KG », « COCA 6X1,5L »).
+- Conversion vers l'unité de stock (`toStock`, `src/lib/finance/document-match.ts`) : g→kg, cl→L ; colis, carton, fût, sac… × le conditionnement ; à défaut × la contenance du libellé ; L ou kg ÷ la contenance d'un produit compté au fût ; sans unité écrite, 3 lu pour 90 L attendus en fûts de 30 L = 3 fûts. Poids ↔ volume jamais deviné.
+- Contrôle : la quantité lue sur le bon s'affiche sous la quantité convertie.
+- « Retirer ce bon de livraison » sur la commande (photo ratée, mauvais document), inscrit au journal.
+
+### Ajouté
+- « Compter en L » (ou en kg) sur la fiche d'un produit compté au fût, au BIB, au sac… dont la contenance est connue : unité de stock L, conditionnement « Fût » de 30 L, offres et commandes pas encore reçues converties au même montant (`src/lib/services/product-content-unit.ts`). Une offre déjà au colis de 30 n'est pas multipliée deux fois. Inventaires et réceptions passés inchangés.
+- Tests : `tests/unit/bon-unites.test.ts`, `tests/integration/futs-en-litres.test.ts`. Sans migration.
+
 ## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
 
 ### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)
