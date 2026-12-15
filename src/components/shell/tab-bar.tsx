@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
+import { activeEntry as activeCategoryEntry, type NavCategory } from "@/lib/shell/categories";
+import { NavIcon } from "./sidebar";
+import { Sparkles, Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -36,7 +38,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/clients": { label: "Clients", icon: Contact },
   "/maintenance/panne": { label: "Panne", icon: Wrench },
   "/pointeuse/borne": { label: "Pointer", icon: Timer },
-  "/achats/accueil": { label: "Menu", icon: Boxes },
+  "/achats/accueil": { label: "Achats", icon: Boxes },
   "/achats/catalogue": { label: "Commandes", icon: ShoppingCart },
   "/achats/receptions": { label: "Réceptions", icon: Truck },
   "/menus": { label: "Recettes", icon: UtensilsCrossed },
@@ -44,6 +46,8 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/pointeuse/semaine": { label: "Semaine", icon: CalendarRange },
   "/pointeuse/emargement": { label: "Émargement", icon: ClipboardCheck },
   "/haccp/historique": { label: "Historique", icon: History },
+  "/haccp/receptions": { label: "Livraisons", icon: Truck },
+  "/haccp/nettoyage": { label: "Nettoyage", icon: Sparkles },
   "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
   "/ma-carte": { label: "Ma carte", icon: UtensilsCrossed },
   "/affichage": { label: "Affiches", icon: Image },
@@ -82,6 +86,17 @@ export function financeTabs(path: string, opts: FinanceTabsOptions | null): stri
   return ["/finance/mon-argent", "/finance/factures", "/finance/a-payer", ...(opts.bank ? ["/banque"] : [])];
 }
 
+/**
+ * HACCP et Marketing (UX-02, audit UX v0.462) : une barre par module, comme RH, Achats et Finance, au lieu des raccourcis
+ * de la fonction. HACCP : les gestes de terrain (Aujourd'hui, Relevés, Livraisons, Nettoyage) ; Marketing : les 4 premières
+ * pages de sa catégorie (droits et modules cochés déjà appliqués). Toujours « Plus » à droite, qui ouvre le menu.
+ * Une fonction de terrain dont la barre contient déjà HACCP (cuisine : HACCP, Relevés, Service, Panne, Pointer) la garde.
+ */
+export function haccpTabs(path: string, record: boolean): string[] | null {
+  if (path !== "/haccp" && !path.startsWith("/haccp/")) return null;
+  return ["/haccp", ...(record ? ["/haccp/releves"] : []), "/haccp/receptions", "/haccp/nettoyage"];
+}
+
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
   const hits = tabs.filter((h) => path === h || (h !== "/" && h !== "/moi" && path.startsWith(`${h}/`)));
@@ -95,35 +110,47 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   if (href === "/pointeuse/borne" && hrefs.includes("/moi/pointer")) return { label: "Borne" };
   if (href === "/pointeuse" && hrefs.includes("/pointeuse/semaine")) return { label: "Aujourd'hui" };
   if (href === "/haccp" && hrefs.includes("/haccp/historique")) return { label: "Accueil" };
+  if (href === "/haccp" && hrefs.includes("/haccp/nettoyage")) return { label: "Aujourd'hui" };
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null }) {
+export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null, haccpRecord = null, categories = [] }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null; haccpRecord?: boolean | null; categories?: readonly NavCategory[] }) {
   const path = usePathname();
   const moduleHrefs = purchasingTabs(path, purchasing);
   if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
-  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? baseTabs;
+  const cat = activeCategoryEntry(path, categories)?.category ?? null;
+  const marketing = cat === "marketing" ? categories.find((c) => c.code === "marketing")?.entries.slice(0, 4) ?? null : null;
+  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? (haccpRecord !== null && cat === "haccp" && !baseTabs.includes("/haccp") ? haccpTabs(path, haccpRecord) : null) ?? (marketing?.length ? marketing.map((e) => e.href) : null) ?? baseTabs;
   const current = activeTab(path, hrefs);
-  const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
-  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
+  type Tab = { href: string; label: string; icon: LucideIcon | null; iconName: string | null; match: () => boolean };
+  const tabs = hrefs.flatMap((href): Tab[] => {
+    const m = marketing?.find((e) => e.href === href);
+    if (m) return [{ href, label: SHORT_LABELS[m.label] ?? (m.label.length > 12 ? m.label.split(" ")[0]! : m.label), iconName: m.icon, icon: null, match: () => href === current }];
+    const d = TAB_DEFS[href];
+    return d ? [{ href, icon: d.icon, iconName: null, label: tabLabel(href, hrefs).label, match: () => href === current }] : [];
+  });
+  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
   return (
     <nav aria-label="Raccourcis" className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] border-t border-border bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] backdrop-blur-xl lg:hidden">
       {tabs.map((t) => {
         const active = t.match();
         return (
           <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={`${item} relative ${active ? "text-accent" : "text-muted"}`}>
-            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}><t.icon className="h-5 w-5" aria-hidden /></span>{t.label}
+            <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}>{t.icon ? <t.icon className="h-5 w-5" aria-hidden /> : <NavIcon name={t.iconName ?? ""} className="h-5 w-5" />}</span><span className="max-w-full truncate px-0.5">{t.label}</span>
           </Link>
         );
       })}
-      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><span className="grid h-7 w-12 place-items-center"><Menu className="h-5 w-5" aria-hidden /></span>Menu</label>
+      <label htmlFor="nav-toggle" className={`${item} cursor-pointer text-muted`}><span className="grid h-7 w-12 place-items-center"><Menu className="h-5 w-5" aria-hidden /></span>Plus</label>
     </nav>
   );
 }
 
+/** Libellés courts de la barre Marketing (UX-02) : un mot lisible sous l'icône, même à 360 px. */
+const SHORT_LABELS: Record<string, string> = { "Réservations Google": "Résas", "Calendrier marketing": "Calendrier" };
+
 const MODULE_LABELS: Record<string, string> = { "/achats/catalogue": "Commande", "/achats/receptions": "Réception", "/stocks/inventaires": "Inventaire" };
 
-/** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Menu » au centre avec le logo. */
+/** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
 function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   const current = activeTab(path, hrefs) ?? (path.startsWith("/achats/commandes") ? "/achats/catalogue" : path.startsWith("/fournisseurs") || path.startsWith("/achats") ? "/achats/accueil" : null);
   // Libellés courts (audit ACHATS-002) : entiers sur un téléphone de 320 px, sans « Récepti… ».
@@ -135,12 +162,15 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
         const Icon = TAB_DEFS[href]!.icon;
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-1 max-[359px]:flex-auto flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
             {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
             <span className="max-w-full truncate sm:px-0.5">{label(href)}</span>
           </Link>
         );
       })}
+      <label htmlFor="nav-toggle" className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation" data-module-more>
+        <Menu className="h-6 w-6 shrink-0" aria-hidden /><span className="max-w-full truncate sm:px-0.5">Plus</span>
+      </label>
     </nav>
   );
 }

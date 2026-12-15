@@ -1429,7 +1429,8 @@ await step("téléphone : module Achats, onglets du bas du module, catalogue en 
   await p.waitForURL(BASE + "/");
   await p.goto(BASE + "/achats/catalogue");
   const tabs = p.locator('nav[aria-label="Module Achats"]');
-  for (const name of ["Commande", "Réception", "Menu", "Inventaire", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
+  for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Recettes"]) await tabs.getByRole("link", { name }).waitFor();
+  await tabs.locator("[data-module-more]").getByText("Plus").waitFor(); // UX-02 : « Plus » ouvre le menu
   await shot(p, "18i-commander-telephone");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `catalogue : pas de défilement horizontal (${overflow} px)`);
@@ -1444,7 +1445,7 @@ await step("téléphone : module Achats, onglets du bas du module, catalogue en 
   await p.waitForURL(/\/menus/);
   await p.locator("[data-recipe-cards]").waitFor();
   await shot(p, "18l-recettes-telephone");
-  await tabs.getByRole("link", { name: "Menu" }).click();
+  await tabs.getByRole("link", { name: "Achats" }).click();
   await p.waitForURL(/\/achats\/accueil/);
   await ctx.close();
 });

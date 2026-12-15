@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.479.0",
+    date: "2026-12-15",
+    title: "Une navigation plus simple",
+    highlights: [
+      { text: "« Accueil » est maintenant dans le menu, et l'accueil montre vos modules à gauche." },
+      { text: "Sur téléphone, un bouton au nom du module en cours ouvre la liste des modules : plus de noms coupés en haut." },
+      { text: "HACCP et Marketing ont leur propre barre en bas, comme RH, Achats et Finance ; « Plus » ouvre toujours le menu." },
+      { text: "Votre pastille en haut à droite ouvre Mon compte, Aide et Se déconnecter." },
+    ],
+  },
+  {
     version: "0.476.0",
     date: "2026-12-15",
     title: "Des pages qui restent rapides avec un an d'historique",

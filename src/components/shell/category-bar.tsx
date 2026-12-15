@@ -1,36 +1,79 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, LayoutDashboard } from "lucide-react";
 import { activeEntry, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon, toneStyle } from "./sidebar";
 
 /**
  * Catégories en haut de l'écran (design v4) : un clic ouvre la première page de la catégorie, dont les pages
- * s'affichent dans la colonne de gauche. Sur téléphone la bande défile et la catégorie active est amenée au centre.
+ * s'affichent dans la colonne de gauche. « Accueil » vient en premier (UX-04, audit UX v0.462).
+ * Téléphone et tablette en portrait (UX-03) : plus de bande qui défile avec des noms coupés ; un bouton
+ * « Module en cours ▾ » ouvre la liste des modules, une ligne de 56 px par module.
  */
 export function CategoryBar({ categories }: { categories: readonly NavCategory[] }) {
   const path = usePathname();
-  const active = activeEntry(path, categories)?.category ?? null;
-  const nav = useRef<HTMLElement>(null);
+  const home = path === "/";
+  const active = home ? null : activeEntry(path, categories)?.category ?? null;
+  // Ouvert pour une page donnée : changer de page le referme sans effet ni état en double.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const open = openAt === path;
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenAt((typeof v === "function" ? v(open) : v) ? path : null);
   useEffect(() => {
-    const el = nav.current;
-    const cur = el?.querySelector<HTMLElement>("[aria-current='page']");
-    if (el && cur && el.scrollWidth > el.clientWidth) el.scrollLeft = cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2;
-  }, [path]);
+    if (!open) return;
+    const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpenAt(null); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
   if (categories.length < 2) return null;
+  const current = categories.find((c) => c.code === active) ?? null;
+  const pill = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-[14px] ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
-    <nav ref={nav} aria-label="Catégories" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [mask-image:linear-gradient(90deg,transparent,#000_1rem,#000_calc(100%-1.5rem),transparent)] [scrollbar-width:none] lg:[mask-image:none]">
-      {categories.map((c) => {
-        const on = c.code === active;
-        return (
-          <Link key={c.code} href={c.href} aria-current={on ? "page" : undefined} style={toneStyle(c.code)} data-category={c.code}
-            className={`flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-[14px] ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`}>
-            <span className={`grid h-6 w-6 place-items-center rounded-full ${on ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "text-[var(--tone)]"}`}><NavIcon name={c.icon} className="h-3.5 w-3.5" /></span>
-            {c.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav aria-label="Catégories" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:flex">
+        <Link href="/" aria-current={home ? "page" : undefined} data-category="accueil" className={pill(home)}>
+          <span className={`grid h-6 w-6 place-items-center rounded-full ${home ? "bg-surface-2 text-fg" : "text-fg/70"}`}><LayoutDashboard className="h-3.5 w-3.5" aria-hidden /></span>
+          Accueil
+        </Link>
+        {categories.map((c) => {
+          const on = c.code === active;
+          return (
+            <Link key={c.code} href={c.href} aria-current={on ? "page" : undefined} style={toneStyle(c.code)} data-category={c.code} className={pill(on)}>
+              <span className={`grid h-6 w-6 place-items-center rounded-full ${on ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "text-[var(--tone)]"}`}><NavIcon name={c.icon} className="h-3.5 w-3.5" /></span>
+              {c.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div ref={box} className="relative min-w-0 lg:hidden" data-module-switcher>
+        <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)} style={current ? toneStyle(current.code) : undefined}
+          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full bg-surface pl-2 pr-3 font-display text-[15px] font-semibold text-fg shadow-xs">
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}>
+            {current ? <NavIcon name={current.icon} className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" aria-hidden />}
+          </span>
+          <span className="truncate">{current?.label ?? "Accueil"}</span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        {open && (
+          <nav aria-label="Changer de module" className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 max-h-[70dvh] overflow-y-auto rounded-3xl border border-border bg-surface p-2 shadow-float" data-module-sheet>
+            <Link href="/" aria-current={home ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 font-display text-base ${home ? "bg-surface-2 font-semibold" : "font-medium"}`}>
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-2 text-fg"><LayoutDashboard className="h-5 w-5" aria-hidden /></span>Accueil
+            </Link>
+            {categories.map((c) => {
+              const on = c.code === active;
+              return (
+                <Link key={c.code} href={c.href} aria-current={on ? "page" : undefined} style={toneStyle(c.code)} data-category={c.code}
+                  className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 font-display text-base ${on ? "bg-surface-2 font-semibold" : "font-medium"}`}>
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><NavIcon name={c.icon} className="h-5 w-5" /></span>{c.label}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+      </div>
+    </>
   );
 }

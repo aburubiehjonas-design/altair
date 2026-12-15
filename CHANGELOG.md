@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.479.0] — 15/12/2026 — Expérience utilisateur, lot 2a : une seule navigation (en-tête et barre du bas)
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », première étape ; autorisation totale de Jonas)
+- **UX-04 Accueil dans le menu** : « Accueil » en tête des catégories (ordinateur) et du menu (téléphone) ; sur l'accueil, la colonne de gauche liste « Mes modules » au lieu des pages HACCP.
+- **UX-03 Module en cours ▾** : au téléphone et sur tablette en portrait, la bande de catégories qui défilait (« ning », « nats ») est remplacée par un bouton au nom du module, qui ouvre la liste des modules (lignes de 56 px).
+- **UX-02 Une barre du bas par module** : HACCP (Aujourd'hui, Relevés, Livraisons, Nettoyage) et Marketing (ses 4 premières pages) ont leur barre, comme RH, Achats et Finance ; une fonction de terrain dont la barre contient déjà HACCP (cuisine) garde la sienne. Le dernier onglet s'appelle « Plus » partout et ouvre le menu ; dans Achats, l'onglet central s'appelle « Achats » et « Plus » est ajouté. Largeur des onglets selon leur libellé (plus de « Comma… »).
+- **UX-29 Menu du compte** : la pastille aux initiales ouvre « Mon compte », « Aide » et « Se déconnecter » en toutes lettres ; l'icône de déconnexion collée à la pastille disparaît de l'en-tête (au téléphone, la déconnexion reste aussi en bas du menu).
+- Décision : ADR-296. Limites : K-528.
+
 ## [0.476.0] — 15/12/2026 — Vitesse lot 2 : des pages qui ne ralentissent pas avec l'historique
 
 ### Amélioré (test de charge 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas, carte « Les 4 lots, un par un »)
