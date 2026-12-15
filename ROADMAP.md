@@ -1,6 +1,6 @@
 # Feuille de route
 
-**15/12/2026 (v0.469)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
+**15/12/2026 (v0.474)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
 **15/12/2026 (v0.463)** : audit du code lot 1 sur 6 : ESLint bloquant en CI, règles d'architecture testées, Dependabot, Node 24 partout.
 **14/12/2026 (v0.452)** : Achats sur téléphone, plus de photo cassée, prix au pack, Commander plus compact et fluide, réception et inventaire alignés.
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
