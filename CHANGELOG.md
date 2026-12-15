@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.464.0] — 15/12/2026 — WhatsApp : annonces gratuites seulement
+
+### Retiré (Jonas, 15/12/2026 : « je veux que le META gratuit des 500 messages par mois max », « du coup enlève les messages promotionnels »)
+- Marketing › WhatsApp : l'envoi automatique par l'API Cloud de Meta (payant à chaque message promotionnel) est retiré : connexion du compte Meta, choix du modèle, plafond mensuel, derniers envois, action d'envoi, étape « WhatsApp » du planificateur, `src/lib/whatsapp/cloud.ts`. ALTAIR n'envoie plus rien sur WhatsApp.
+- Restent : l'annonce préparée (aussi depuis un événement du calendrier) ouverte dans l'application WhatsApp Business, le bouton « Écrire sur WhatsApp » de la page de réservation, et le nombre de clients d'accord.
+- Données gardées : tables `whatsapp_settings` et `whatsapp_sends` inchangées (aucune migration), export RGPD et effacement du client inchangés. ADR-290, K-519.
+- Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
+
 ## [0.462.0] — 15/12/2026 — Base de données, lot 2 : qui a fait quoi, partout
 
 ### Ajouté (Jonas, 15/12/2026 : « savoir qui a fait quoi » ; lots un par un, chacun avec son feu vert)
