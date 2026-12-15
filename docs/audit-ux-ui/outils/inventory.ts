@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { pathHidden, viewFor, PACK_CODES, packOf } from "@/lib/modules/packs";
+import { pathHidden, viewFor, PACK_CODES } from "@/lib/modules/packs";
 const root = "src/app";
 const pages: string[] = [];
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (f === "page.tsx") pages.push(p); } };
