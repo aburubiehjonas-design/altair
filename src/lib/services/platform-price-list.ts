@@ -15,7 +15,7 @@ import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/p
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformActionError } from "./platform";
 import { assertCatalogManager, subscriberIds, type Meta, type Tx } from "./platform-catalog-common";
-import { accountPrices, addItemsToOrganization, addSuppliersAndOffers, propagateOfferUpdate, setAccountOfferPriceInTx, useSupplierForAccount, type POffer } from "./platform-catalog-suppliers";
+import { accountPrices, addItemsToOrganization, addSuppliersAndOffers, propagateOfferUpdate, setAccountOfferPriceInTx, linkSupplierToAccount, type POffer } from "./platform-catalog-suppliers";
 import type { PriceBasis, PreviewLine } from "./price-import";
 import { PURCHASE_UNITS } from "./purchases";
 import { writeAudit } from "./audit";
@@ -111,7 +111,7 @@ export async function applyCatalogPriceListUnscoped(userId: string, supplierId: 
     const accounts = await validAccounts(tx, data.organizationIds);
     if (data.organizationIds.length && !accounts.length) throw new PlatformActionError("Établissement introuvable.");
     // Les établissements cochés utilisent ce fournisseur (coché pour un compte limité, plus masqué).
-    for (const org of accounts) await useSupplierForAccount(tx, supplier, org, userId);
+    for (const org of accounts) await linkSupplierToAccount(tx, supplier, org, userId);
     // 1. Produits inconnus : créés une seule fois (même nom + unité déjà dans la base = repris).
     const freshItems: (typeof schema.platformCatalogItems.$inferSelect)[] = [];
     const lines = [...data.lines.map((l) => ({ ...l, ref: l.ref?.trim() || null }))];

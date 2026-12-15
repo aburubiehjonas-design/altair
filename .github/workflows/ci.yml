@@ -46,7 +46,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Base neuve : toutes les migrations passent dans une seule transaction (drizzle) et chaque table de plus prend des verrous ;
@@ -61,7 +61,7 @@ jobs:
       - run: node scripts/fetch-cutout-model.mjs
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
-  # Typage, construction (cache Next.js) et dépendances de production sans faille connue.
+  # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,10 +72,12 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # Règles de code (ESLint : Next.js, React, TypeScript) : 0 erreur, avertissements plafonnés (audit du code C-01).
+      - run: pnpm lint
       - name: Failles connues des dépendances de production (niveau élevé ou critique)
         run: pnpm audit --prod --audit-level high
       - uses: actions/cache@v4
@@ -133,7 +135,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Base neuve : toutes les migrations passent dans une seule transaction (drizzle) et chaque table de plus prend des verrous ;

@@ -15,7 +15,6 @@ import { reportQuery } from "./query";
 export const metadata: Metadata = { title: "Rapports" };
 const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
 const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
-const fr = (iso: string) => iso.split("-").reverse().join("/");
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

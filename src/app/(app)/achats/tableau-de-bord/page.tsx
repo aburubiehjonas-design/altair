@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { purchaseDashboard } from "@/lib/services/purchase-dashboard";
 import { Money, formatEUR, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import type { Breakdown } from "@/lib/purchasing/dashboard";
 import { loadScope } from "../../scope-data";

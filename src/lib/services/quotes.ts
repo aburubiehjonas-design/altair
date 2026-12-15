@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { renderPdf } from "@/lib/documents/pdf";
-import { DEFAULT_TERMS, EVENT_KINDS, canMove, computeQuote, isExpired, nextQuoteNumber, quoteDoc, type QuoteStatus } from "@/lib/quotes/rules";
+import { DEFAULT_TERMS, canMove, computeQuote, isExpired, nextQuoteNumber, quoteDoc, type QuoteStatus } from "@/lib/quotes/rules";
 import { quoteAnsweredMail, quoteMail } from "@/lib/mail/messages";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { hashToken } from "./auth";

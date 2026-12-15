@@ -9,7 +9,6 @@ import { strToU8, zipSync } from "fflate";
 import { GRID_CODES, SIGNATURE_TONE, fmtCount, gridStyle, gridSummary, type MonthGridInput } from "./planning-month-pdf";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-  // eslint-disable-next-line no-control-regex
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 const argb = (hex: string) => `FF${hex.slice(1).toUpperCase()}`;
 function col(i: number) {

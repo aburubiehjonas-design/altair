@@ -100,8 +100,8 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
 
 export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null }) {
   const path = usePathname();
-  const module = purchasingTabs(path, purchasing);
-  if (module) return <ModuleTabBar hrefs={module} path={path} />;
+  const moduleHrefs = purchasingTabs(path, purchasing);
+  if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
   const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));

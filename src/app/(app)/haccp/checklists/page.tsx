@@ -7,7 +7,6 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp-routines";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
-import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";

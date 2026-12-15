@@ -8,7 +8,6 @@ import { strToU8, zipSync } from "fflate";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
   // Caractères de contrôle interdits en XML.
-  // eslint-disable-next-line no-control-regex
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 
 /** « 1234,56 », « -12 », 3 : écrit comme nombre ; le reste (dates, codes, libellés, « 10 % ») reste du texte. */

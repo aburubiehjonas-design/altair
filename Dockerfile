@@ -2,7 +2,7 @@
 #   cible « app »   : serveur Next.js autonome (utilisateur non root)
 #   cible « tools » : migrations et création de compte administrateur
 
-ARG NODE_IMAGE=node:22-bookworm-slim
+ARG NODE_IMAGE=node:24-bookworm-slim
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1

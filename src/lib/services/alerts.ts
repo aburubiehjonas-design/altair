@@ -15,7 +15,6 @@ import { priceRises } from "./price-rises";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "./stock";
 import { listEstablishments } from "./structure";
 import { haccpDashboard } from "./haccp";
-import { openCorrectiveCount } from "./haccp-corrective";
 import { openedProductsWatch } from "./haccp-opened";
 import { routineStats } from "./haccp-routines";
 import { traceStats } from "./haccp-trace";
