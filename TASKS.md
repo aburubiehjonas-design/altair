@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Une seule vérité » : une Trésorerie lue dans Pennylane, import de relevé en secours seulement, comparaison comptable sur les mêmes établissements, droit « Écrire dans Pennylane », Mon argent juste (moyenne, centime, × N, food cost sur CA nourriture) (v0.459). Suit le lot 3 « Directeur en 10 s ».
 - [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.
 - [x] Finance lot 6 : contester une facture dans Pennylane et marquer « payée hors Pennylane », sur un clic, jamais automatique (v0.457).

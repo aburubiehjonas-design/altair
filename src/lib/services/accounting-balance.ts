@@ -13,6 +13,7 @@ import { Money, addMonthsClamped, computeSig, parseTrialBalanceLine, type Figure
 import { connection, type PennylaneConfig } from "./pennylane";
 import { getOperatingResult } from "./reporting";
 import { requireEstablishment } from "./scope";
+import { TtlCache } from "@/lib/cache/ttl";
 
 /** Toutes les pages de la balance d'une période (pagination par curseur, seule documentée par Pennylane, lue le 15/12/2026). */
 export async function readTrialBalance(token: string, period: Period, fetcher?: Fetcher): Promise<{ lines: TrialBalanceLine[]; truncated: boolean }> {
@@ -32,7 +33,7 @@ export async function readTrialBalance(token: string, period: Period, fetcher?: 
 
 /** Cache court en mémoire (10 min) : la page se recharge sans redemander la balance à Pennylane. */
 const CACHE_MS = 10 * 60 * 1000;
-const cache = new Map<string, { at: number; lines: TrialBalanceLine[] }>();
+const cache = new TtlCache<TrialBalanceLine[]>(CACHE_MS, 100); // audit F-25 : entrées expirées retirées, taille bornée
 
 export interface AccountingCompany { name: string; establishments: number; error: string | null; accounts: number }
 export interface AccountingCompare { key: string; label: string; accountant: string; altair: string | null; diff: string | null }
@@ -75,11 +76,11 @@ export async function accountingView(ctx: AccessContext, establishmentIds: strin
 
   const read = async (g: { secret: string; connId: string }, p: Period) => {
     const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
-    const hit = cache.get(k);
-    if (hit && now - hit.at < CACHE_MS && !opts.fetcher) return hit.lines;
+    const hit = opts.fetcher ? undefined : cache.get(k, now);
+    if (hit) return hit;
     const r = await readTrialBalance(open(g.secret), p, opts.fetcher);
     if (r.truncated) throw new PennylaneError("Balance trop longue : lue en partie seulement.");
-    if (!opts.fetcher) cache.set(k, { at: now, lines: r.lines });
+    if (!opts.fetcher) cache.set(k, r.lines, now);
     return r.lines;
   };
   const companies: AccountingCompany[] = [];

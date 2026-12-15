@@ -19,7 +19,7 @@ import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type DocumentMatch, type Period } from "@/lib/finance";
-import { deliveryNoteControlUnchecked, pennylaneInvoiceUnchecked, type PennylaneInvoiceState } from "./supplier-control";
+import { deliveryNoteControlUnchecked, pennylaneInvoiceUnchecked, prefetchPennylaneInvoices, type PennylaneInvoiceState } from "./supplier-control";
 
 /** Une demande d'avoir sans réponse depuis plus de 7 jours est à relancer. */
 export const PENDING_CREDIT_DAYS = 7;
@@ -107,8 +107,9 @@ export async function orderControlBoard(ctx: AccessContext, establishmentIds: st
   // proche en date) : les autres commandes du même fournisseur restent « facture pas encore dans Pennylane ».
   const invoices = new Map<string, Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>>();
   const owner = new Map<string, { orderId: string; received: boolean; dist: number }>();
+  const pre = await prefetchPennylaneInvoices(ctx, list.map((x) => x.order), dbx); // audit Finance F-22 : une lecture pour tout le tableau
   for (const { order: o } of list) {
-    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx);
+    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, pre);
     invoices.set(o.id, pl);
     if (!pl.invoice) continue;
     const cand = { orderId: o.id, received: o.status === "received", dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(o.receivedDate ?? o.expectedDate)) };

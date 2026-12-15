@@ -13,6 +13,7 @@ import { LOSS_REASONS } from "./products";
 import { priceRiseAlerts } from "./price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "./profit";
 import { requireEstablishment } from "./scope";
+import { TtlCache } from "@/lib/cache/ttl";
 
 export interface MoneyYear { label: string; period: Period; cards: MoneyCard[]; marketingHt: string | null }
 export interface MyMoney {
@@ -29,7 +30,9 @@ export interface MyMoney {
 /* ───────────── Lot 5 (v0.456) : HACCP, Achats et Marketing en euros ───────────── */
 
 export interface LossReasonRow { reason: string; label: string; amountHt: string | null; count: number; previousHt: string | null }
-export interface MarketingYear { label: string; spendHt: string | null; revenueHt: string | null; tickets: number | null }
+export interface MarketingYear { label: string; spendHt: string | null; revenueHt: string | null; tickets: number | null; groupedSales?: boolean }
+/** Ticket moyen TTC au-delà duquel la caisse envoie des ventes regroupées, pas des tickets (audit F-28). */
+export const GROUPED_TICKET_TTC = "300";
 export interface DishToReview { id: string; name: string; extraPerPortion: string; marginAfter: string | null; foodCostAfter: string | null; products: string[] }
 export interface MoneyLinks {
   /** Pertes par motif (péremption DLC, casse…), période et même période un an plus tôt ; null sans « stock.view ». */
@@ -59,7 +62,10 @@ export async function moneyLinks(ctx: AccessContext, establishmentIds: string[],
   const tickets = await Promise.all(data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(() => null)));
   const marketing: MarketingYear[] = data.years.map((y, i) => {
     const t = tickets[i]?.tickets.value;
-    return { label: y.label, spendHt: y.marketingHt, revenueHt: y.cards.find((c) => c.key === "revenue")?.amount.value ?? null, tickets: t == null ? null : Number(t) };
+    const avg = tickets[i]?.averageTicketTtc.value;
+    // Audit Finance F-28 : un « ticket » moyen au-delà de 300 € TTC est une vente regroupée (journée, service), pas un ticket.
+    const grouped = avg != null && Money.of(avg).compare(Money.of(GROUPED_TICKET_TTC)) > 0;
+    return { label: y.label, spendHt: y.marketingHt, revenueHt: y.cards.find((c) => c.key === "revenue")?.amount.value ?? null, tickets: t == null || grouped ? null : Number(t), groupedSales: grouped };
   });
 
   let dishes: DishToReview[] | null = null;
@@ -119,6 +125,8 @@ async function revenueSplit(ctx: AccessContext, establishmentIds: string[], p: P
   return { foodHt: food.toFixed(), drinksHt: drinks.toFixed() };
 }
 
+const PAST_YEARS = new TtlCache<MoneyYear>(10 * 60 * 1000, 300);
+
 export async function myMoney(
   ctx: AccessContext, establishmentIds: string[], period: Period,
   opts: { granularity: ProfitGranularity; hourDate?: string | null },
@@ -139,8 +147,18 @@ export async function myMoney(
     const mk = r.chargesByCategory.find((c) => c.category === "marketing");
     return { label: yearLabel(p), period: p, cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"), marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null };
   };
+  // Audit Finance F-23 : les deux années passées ne bougent presque plus ; gardées 10 minutes (clé : organisation,
+  // établissements, période, droit pertes). L'année en cours est toujours recalculée.
+  const pastKey = (p: Period) => `${ctx.organizationId}|${[...establishmentIds].sort().join(",")}|${p.from}|${p.to}|${canSeeLosses ? 1 : 0}`;
+  const pastYear = async (p: Period) => {
+    const hit = PAST_YEARS.get(pastKey(p));
+    if (hit) return hit;
+    const y = await yearOf(p);
+    PAST_YEARS.set(pastKey(p), y);
+    return y;
+  };
   const [years, breakdown, dayLosses] = await Promise.all([
-    Promise.all([period, p1, p2].map(yearOf)),
+    Promise.all([yearOf(period), pastYear(p1), pastYear(p2)]),
     getProfitBreakdown(ctx, establishmentIds, period, { granularity: opts.granularity, compare, hourDate: opts.hourDate ?? null }, dbx)
       .then((b) => ({ b, e: null as string | null }))
       .catch((e: unknown) => { if (e instanceof ProfitError) return { b: null, e: e.message }; throw e; }),
