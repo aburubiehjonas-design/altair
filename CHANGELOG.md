@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.463.0] — 15/12/2026 — RH : plus d'entretiens
+
+### Retiré (Jonas, 15/12/2026 : « Entretiens tu peux enlever ces des choses inutile et pas obligatoire »)
+- Onglet RH › Contrôle › Entretiens retiré ; `/rh/entretiens` renvoie au suivi RH (`src/app/(app)/rh/entretiens/layout.tsx`). Code, services et entretiens déjà saisis gardés.
+- Plus d'alerte « Entretien professionnel » dans RH › À surveiller ni dans « À faire » de l'accueil (`watchItems`, `src/lib/team/rh.ts`).
+- Type de document « Compte rendu d'entretien » retiré de la liste d'ajout de la fiche salarié (les documents déjà classés gardent leur libellé).
+- Rappel donné au porteur : l'entretien de parcours professionnel reste une obligation de l'employeur (C. trav. L6315-1, loi 2025-989) ; la décision de ne plus le suivre dans ALTAIR est la sienne.
+
 ## [0.462.0] — 15/12/2026 — Base de données, lot 2 : qui a fait quoi, partout
 
 ### Ajouté (Jonas, 15/12/2026 : « savoir qui a fait quoi » ; lots un par un, chacun avec son feu vert)

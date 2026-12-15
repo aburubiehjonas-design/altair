@@ -75,7 +75,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
           <input type="hidden" name="onglet" value="documents" />
           <Select name="type_doc" defaultValue={type} aria-label="Type de document" className="h-10 w-auto rounded-full">
             <option value="">Type de document ({usedTypes}/{FILE_CATEGORIES.length - 1})</option>
-            {FILE_CATEGORIES.filter((c) => c.code !== "bulletin" && (c.code !== "sante" || canSensitive)).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+            {FILE_CATEGORIES.filter((c) => c.code !== "bulletin" && c.code !== "entretien" && (c.code !== "sante" || canSensitive)).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </Select>
           <Input name="q_doc" type="search" defaultValue={sp.q_doc ?? ""} placeholder="Rechercher par nom de document" aria-label="Rechercher par nom de document" className="h-10 min-w-0 flex-1 rounded-full" />
           <button type="submit" className="inline-flex h-10 items-center rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Filtrer</button>
