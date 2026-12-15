@@ -143,7 +143,7 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           <Label htmlFor={`${prefix}-ape`}>Code APE</Label>
           <Input id={`${prefix}-ape`} name="apeCode" placeholder="Ex. 56.10A" list={`${prefix}-ape-list`} defaultValue={values.apeCode ?? ""} />
           <datalist id={`${prefix}-ape-list`}>{COMMON_APE.map((a) => <option key={a.code} value={a.code}>{a.label}</option>)}</datalist>
-          <p className="mt-1 text-[11px] text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
+          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
         </div>
       </div>
       <div className="-mt-2">
@@ -167,7 +167,7 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           </div>
         )}
       </div>
-      <p className="text-[11px] text-muted">{IDCC_DISCLAIMER}</p>
+      <p className="text-xs text-muted">{IDCC_DISCLAIMER}</p>
     </fieldset>
   );
 }

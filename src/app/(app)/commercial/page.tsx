@@ -45,11 +45,11 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
       <PageHeader eyebrow="ALTAIR Commercial" title="Demandes commerciales" description="Groupes, privatisations, séminaires et traiteur : chaque demande suivie de l'appel au devis accepté, avec ses relances."
         actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card><p className="text-[13px] font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.openCount}</p><p className="mt-2 text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Devis en attente</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{eur(st.openQuotedTtc)}</p>
+        <Card><p className="text-meta font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.openCount}</p><p className="mt-2 text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Devis en attente</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{eur(st.openQuotedTtc)}</p>
           <p className="mt-2 text-xs text-muted">TTC{hasBudget ? ` · + ${eur(st.openBudgetTtc)} de budgets annoncés (estimation)` : ""}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Signé sur 12 mois</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-success">{eur(st.wonTtc)}</p><p className="mt-2 text-xs text-muted">devis acceptés, TTC · {st.wonCount} demande(s)</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Taux de transformation</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="mt-2 text-xs text-muted">{st.wonCount} gagnée(s), {st.lostCount} perdue(s)</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Signé sur 12 mois</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-success">{eur(st.wonTtc)}</p><p className="mt-2 text-xs text-muted">devis acceptés, TTC · {st.wonCount} demande(s)</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Taux de transformation</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="mt-2 text-xs text-muted">{st.wonCount} gagnée(s), {st.lostCount} perdue(s)</p></Card>
       </div>
       <form method="get" action="/commercial" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
@@ -79,7 +79,7 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
             const items = list.leads.filter((l) => l.stage === g.code);
             return (
               <section key={g.code} aria-label={g.label} className="w-72 shrink-0 rounded-2xl border border-border bg-surface-2/60 p-3">
-                <h2 className="mb-3 flex items-center justify-between px-1 text-[13px] font-semibold text-fg">{g.label}<Badge tone={STAGE_TONE[g.code] ?? "neutral"}>{items.length}</Badge></h2>
+                <h2 className="mb-3 flex items-center justify-between px-1 text-meta font-semibold text-fg">{g.label}<Badge tone={STAGE_TONE[g.code] ?? "neutral"}>{items.length}</Badge></h2>
                 <ul className="space-y-2">{items.map((l) => (
                   <li key={l.id}>
                     <Link href={`/commercial/${l.id}`} className="lift block rounded-xl border border-border bg-surface p-3 shadow-xs hover:border-border-strong" data-lead={l.title}>

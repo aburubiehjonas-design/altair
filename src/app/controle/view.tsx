@@ -38,7 +38,7 @@ export function InspectionShareView() {
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
         </form>
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }
@@ -89,7 +89,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
         </form>
         <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }
@@ -124,7 +124,7 @@ function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>
           </ul>
         )}
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }

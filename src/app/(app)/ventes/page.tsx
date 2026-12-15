@@ -128,7 +128,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                           <ActionForm action={revertImportAction} hidden={{ id: b.id }} submit="Retirer ces ventes" pending="Annulation…" className="mt-2"
                             confirm={`Retirer les ${b.rowCount} ligne(s) de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
                             buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8">
-                            <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">Motif (gardé au journal)</label>
+                            <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">Motif (gardé au journal)</label>
                             <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full min-w-44 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs" />
                           </ActionForm>
                         </details>

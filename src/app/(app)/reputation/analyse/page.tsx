@@ -16,7 +16,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Cellule : la Figure, ou « Donnée manquante » avec son motif. */
 function Cell({ f, suffix = "" }: { f: Figure; suffix?: string }) {
-  if (f.value === null) return <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>Donnée manquante<span className="block text-[11px]">{f.warnings[0]}</span></span>;
+  if (f.value === null) return <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>Donnée manquante<span className="block text-xs">{f.warnings[0]}</span></span>;
   return <><FigureInline figure={f} />{suffix}</>;
 }
 

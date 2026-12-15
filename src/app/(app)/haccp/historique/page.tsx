@@ -37,7 +37,7 @@ export default async function HaccpHistoryPage({ searchParams }: { searchParams:
       <form method="get" action="/haccp/historique" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="e" value={scope.selection} /><input type="hidden" name="from" value={scope.period.from} /><input type="hidden" name="to" value={scope.period.to} /><input type="hidden" name="m" value={m} />
         <div className="min-w-0 flex-1">
-          <label htmlFor="h-q" className="mb-1.5 block text-[13px] font-medium text-fg">Recherche</label>
+          <label htmlFor="h-q" className="mb-1.5 block text-meta font-medium text-fg">Recherche</label>
           <input id="h-q" name="q" defaultValue={q} maxLength={80} placeholder={mod.search} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
         </div>
         <button type="submit" className="h-10 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white">Rechercher</button>
@@ -54,14 +54,14 @@ export default async function HaccpHistoryPage({ searchParams }: { searchParams:
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap">{fmtDateTime(r.at)}{scope.establishments.length > 1 && <p className="text-[11px] text-muted">{r.establishmentName}</p>}</td>
-                    <td>{r.item}{r.detail && <p className="text-[11px] text-muted">{r.detail}</p>}</td>
+                    <td className="num whitespace-nowrap">{fmtDateTime(r.at)}{scope.establishments.length > 1 && <p className="text-xs text-muted">{r.establishmentName}</p>}</td>
+                    <td>{r.item}{r.detail && <p className="text-xs text-muted">{r.detail}</p>}</td>
                     <td className="num">{r.value || "—"}</td>
                     <td>
                       {r.conform === null ? <span className="text-xs text-muted">—</span> : r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                      {r.action && <p className="mt-1 max-w-64 text-[11px] text-muted">Action : {r.action}</p>}
-                      {r.comment && <p className="mt-1 max-w-64 text-[11px] text-muted">{r.comment}</p>}
-                      {r.cancelledAt && <p className="mt-1 text-[11px]"><Badge>annulé</Badge> {r.cancelReason}</p>}
+                      {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
+                      {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                      {r.cancelledAt && <p className="mt-1 text-xs"><Badge>annulé</Badge> {r.cancelReason}</p>}
                     </td>
                     <td className="text-xs">{r.by}</td>
                   </tr>

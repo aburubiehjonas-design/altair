@@ -46,9 +46,9 @@ export default async function QualitePage({ searchParams }: { searchParams: Prom
                   <div><Label htmlFor="q-r" required>Plat</Label><Select id="q-r" name="recipeId" required className="h-12 text-base"><option value="">Choisir…</option>
                     {dishes.map((d) => <option key={d.id} value={d.id}>{d.name}{d.portionWeightG ? ` (${d.portionWeightG} g)` : ""}</option>)}</Select></div>
                   <div><Label htmlFor="q-w">Poids pesé (g)</Label><Input id="q-w" name="weightG" type="number" inputMode="numeric" min={1} max={20000} className="h-12 text-lg" placeholder="Ex. 320" /></div>
-                  <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg">Dressage conforme ? <span className="text-danger">*</span></legend>
+                  <fieldset><legend className="mb-1.5 text-meta font-medium text-fg">Dressage conforme ? <span className="text-danger">*</span></legend>
                     <div className="flex gap-2"><label className={radio}><input type="radio" name="platingOk" value="oui" required defaultChecked /> Oui</label><label className={radio}><input type="radio" name="platingOk" value="non" /> Non</label></div></fieldset>
-                  <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg">Température de service conforme ?</legend>
+                  <fieldset><legend className="mb-1.5 text-meta font-medium text-fg">Température de service conforme ?</legend>
                     <div className="flex gap-2"><label className={radio}><input type="radio" name="temperatureOk" value="oui" /> Oui</label><label className={radio}><input type="radio" name="temperatureOk" value="non" /> Non</label><label className={radio}><input type="radio" name="temperatureOk" value="" defaultChecked /> Non contrôlée</label></div></fieldset>
                   <div><Label htmlFor="q-c">Remarque (obligatoire si le dressage ne va pas)</Label><textarea id="q-c" name="comment" rows={2} maxLength={1000} className={area} placeholder="Ex. sauce débordante, garniture manquante" /></div>
                   <div><Label htmlFor="q-p">Photo de l&apos;assiette</Label><input id="q-p" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm" /></div>

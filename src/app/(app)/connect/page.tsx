@@ -64,7 +64,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
                   {item.connections.length > 0 && <Badge tone={HEALTH_TONE[item.health]}>{HEALTH_LABEL[item.health]}</Badge>}
                 </div>
               </div>
-              <dl className="mt-4 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px] leading-snug [overflow-wrap:anywhere]">
+              <dl className="mt-4 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-meta leading-snug [overflow-wrap:anywhere]">
                 <dt className="text-muted">API officielle</dt><dd className="line-clamp-3">{c.officialApi}</dd>
                 <dt className="text-muted">Authentification</dt><dd>{c.auth}</dd>
                 <dt className="text-muted">Données visées</dt><dd>{c.dataScope}</dd>
@@ -79,7 +79,7 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
                 <Link href={`/connect/${c.provider}`} className={buttonClass(item.actionable ? "primary" : "secondary", "sm")} data-connector-link>{item.actionable ? (live ? "Gérer la connexion" : "Connecter") : "Voir la fiche"}</Link>
                 {c.fallbackHref && !item.actionable && <Link href={c.fallbackHref} className={buttonClass("secondary", "sm") + " h-auto! min-h-8 max-w-full justify-start whitespace-normal py-1.5 text-left leading-snug"}>Utiliser : {c.fallback}</Link>}
                 {c.docsUrl && <a href={c.docsUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>Documentation officielle ↗</a>}
-                {!c.fallbackHref && !item.actionable && <span className="self-center text-[11px] text-muted">Connexion non disponible tant que l&apos;accès n&apos;est pas vérifié.</span>}
+                {!c.fallbackHref && !item.actionable && <span className="self-center text-xs text-muted">Connexion non disponible tant que l&apos;accès n&apos;est pas vérifié.</span>}
               </div>
             </Card>
           );

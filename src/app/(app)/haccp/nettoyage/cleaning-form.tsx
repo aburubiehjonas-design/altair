@@ -77,9 +77,9 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-4 text-left touch-manipulation">
                       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 ${on ? "border-success bg-success text-white" : "border-border-strong"}`}>{on && <Check className="h-5 w-5" aria-hidden />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span>}</span>
-                        <span className="block text-[11px] text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
-                        {t.last && <span className="block text-[11px] text-muted">Dernier : {t.last}</span>}
+                        <span className="block font-medium text-fg">{t.name}{t.late && <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">En retard</span>}</span>
+                        <span className="block text-xs text-muted">{t.frequency}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}{t.method ? ` · ${t.method}` : ""}</span>
+                        {t.last && <span className="block text-xs text-muted">Dernier : {t.last}</span>}
                       </span>
                     </button>
                     {on && (shot ? (

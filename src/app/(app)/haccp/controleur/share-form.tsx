@@ -16,14 +16,14 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="hours" value={hours} />
       <fieldset>
-        <legend className="mb-1.5 block text-[13px] font-medium text-fg">Période des relevés à montrer</legend>
+        <legend className="mb-1.5 block text-meta font-medium text-fg">Période des relevés à montrer</legend>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs text-muted">Du<input name="from" type="date" required defaultValue={defaultFrom} max={today} className={`${input} mt-1`} /></label>
           <label className="text-xs text-muted">Au<input name="to" type="date" required defaultValue={today} max={today} className={`${input} mt-1`} /></label>
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1.5 block text-[13px] font-medium text-fg">Accès valable</legend>
+        <legend className="mb-1.5 block text-meta font-medium text-fg">Accès valable</legend>
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Durée de l'accès">
           {durations.map((d) => (
             <button key={d.hours} type="button" role="radio" aria-checked={hours === d.hours} onClick={() => setHours(d.hours)}
@@ -31,7 +31,7 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
           ))}
         </div>
       </fieldset>
-      <label className="block text-[13px] font-medium text-fg">Pour (facultatif)
+      <label className="block text-meta font-medium text-fg">Pour (facultatif)
         <input name="label" maxLength={120} placeholder="Ex. : DDPP, nom du contrôleur, date de visite" className={`${input} mt-1.5 font-normal`} />
       </label>
       <button type="submit" disabled={pending} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
@@ -45,7 +45,7 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
             <div className="min-w-0 flex-1 text-xs">
               <p className="mb-1 font-medium text-fg">Lien en lecture seule, valable jusqu&apos;au {s.until} :</p>
               <div className="flex gap-2">
-                <input readOnly value={s.link} aria-label="Lien à copier" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-[11px]" onFocus={(e) => e.currentTarget.select()} />
+                <input readOnly value={s.link} aria-label="Lien à copier" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                 <button type="button" className="h-9 rounded-md border border-border bg-surface px-3 hover:border-accent" onClick={() => void navigator.clipboard?.writeText(s.link!)}>Copier</button>
               </div>
               <p className="mt-2 text-muted">Le contrôleur scanne le QR code avec son téléphone, ou vous lui envoyez le lien. Aucun compte n&apos;est nécessaire.</p>

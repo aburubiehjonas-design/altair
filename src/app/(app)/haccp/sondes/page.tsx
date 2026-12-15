@@ -78,9 +78,9 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                     <tbody>
                       {sensors.map(({ sensor: x, equipmentName, range, silent, lastConform }) => (
                         <tr key={x.id} className={x.archivedAt ? "opacity-50" : undefined}>
-                          <td className="font-medium">{x.name}<p className="text-[11px] font-normal text-muted">jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min</p></td>
-                          <td className="text-sm">{equipmentName}<p className="text-[11px] text-muted">{range}</p></td>
-                          <td className="text-sm">{x.lastSeenAt ? <>{x.lastTemperature?.replace(".", ",")} °C<p className="text-[11px] text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p></> : <span className="text-muted">jamais reçue</span>}</td>
+                          <td className="font-medium">{x.name}<p className="text-xs font-normal text-muted">jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min</p></td>
+                          <td className="text-sm">{equipmentName}<p className="text-xs text-muted">{range}</p></td>
+                          <td className="text-sm">{x.lastSeenAt ? <>{x.lastTemperature?.replace(".", ",")} °C<p className="text-xs text-muted">{fmtDateTime(new Date(x.lastSeenAt))}</p></> : <span className="text-muted">jamais reçue</span>}</td>
                           <td>{x.archivedAt ? <Badge>archivée</Badge> : silent ? <Badge tone="danger">muette</Badge> : lastConform === false ? <Badge tone="danger">hors plage</Badge> : <Badge tone="success">active</Badge>}</td>
                           {canManage && (
                             <td className="space-y-2 text-right">
@@ -109,7 +109,7 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                       <Select id="sn-eq" name="equipmentId" required>{tracked.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
                     <div><Label htmlFor="sn-name" required>Nom de la sonde</Label><Input id="sn-name" name="name" required maxLength={80} placeholder="Ex. Sonde frigo 1" /></div>
                     <div><Label htmlFor="sn-keep">Garder un relevé conforme toutes les (minutes)</Label><Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" /></div>
-                    <p className="text-[11px] text-muted">Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle : <code>/api/haccp/sondes</code> (POST, JSON {"{ \"temperature\": \"3.4\" }"}).</p>
+                    <p className="text-xs text-muted">Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle : <code>/api/haccp/sondes</code> (POST, JSON {"{ \"temperature\": \"3.4\" }"}).</p>
                   </ActionForm>
                 )}
               </Card>

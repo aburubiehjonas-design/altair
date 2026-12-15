@@ -27,7 +27,7 @@ export function RecallBanner({ alerts, query, large }: { alerts: readonly OpenRe
               <li key={a.actionId}>
                 <span className="font-semibold">{a.label}</span>{a.brand ? ` · ${a.brand}` : ""}
                 <span className={cn("ml-2 text-xs font-semibold", a.strength === "a_verifier" ? "text-warning" : "text-danger")}>{a.strength === "a_verifier" ? "à vérifier" : a.strength === "probable" ? "probablement concerné" : "concerné"}</span>
-                <span className="ml-2 text-[11px] text-muted">rappel du {day(a.publishedAt)}</span>
+                <span className="ml-2 text-xs text-muted">rappel du {day(a.publishedAt)}</span>
               </li>
             ))}
             {alerts.length > 3 && <li className="text-xs text-muted">et {alerts.length - 3} autre(s)</li>}

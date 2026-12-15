@@ -79,7 +79,7 @@ function CheckSheet({ thermometer, preparers, me, onClose }: { thermometer: { id
       </div>
       <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
         <ol className="space-y-1.5 rounded-2xl bg-sky-500/[0.07] p-4 text-sm">
-          {ICE_BATH_STEPS.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-[11px] font-bold text-white">{i + 1}</span>{t}</li>)}
+          {ICE_BATH_STEPS.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i + 1}</span>{t}</li>)}
         </ol>
         <div>
           <label htmlFor="thermo-value" className="mb-2 block text-sm font-semibold">Valeur lue</label>
@@ -145,12 +145,12 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
 /** Retirer un thermomètre de la liste (cassé, perdu) : ses vérifications restent au registre. */
 export function RetireButton({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(retireThermometerAction, { status: "idle", message: null } as FormState);
-  if (s.status === "success") return <p className="text-[11px] text-success">{s.message}</p>;
+  if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
     <form action={a} onSubmit={(e) => { if (!confirm(`Retirer « ${name} » de la liste ?`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={p} className="text-[12px] text-muted underline-offset-2 hover:text-danger hover:underline">Retirer</button>
-      {s.status === "error" && <span className="ml-2 text-[11px] text-danger">{s.message}</span>}
+      <button type="submit" disabled={p} className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline">Retirer</button>
+      {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}
     </form>
   );
 }

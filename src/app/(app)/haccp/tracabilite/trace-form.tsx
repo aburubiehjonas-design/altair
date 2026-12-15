@@ -81,7 +81,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
           ))}</div>
         ) : <p className="text-sm text-muted">Étiquette sans photo.</p>
       ) : <PhotoPicker picker={shots} busy={busy} onFiles={onFiles} />}
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Moment</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
         <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
           <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
         ))}</div>
@@ -102,7 +102,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       {read !== "idle" && <p data-label-read={read} aria-live="polite" className={`text-xs ${read === "found" ? "font-medium text-success" : "text-muted"}`}>
         {read === "busy" ? "Lecture du lot et de la date sur la photo…" : read === "found" ? "Lu sur la photo : vérifiez le lot et la date." : "Lot ou date illisible sur la photo : complétez si besoin."}
       </p>}
-      {usage !== "reception" && <p className="text-[11px] text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
+      {usage !== "reception" && <p className="text-xs text-muted">Avec cette date, ALTAIR rappelle le produit la veille et le jour de sa DLC sur la page HACCP.</p>}
       {usage === "production" && <div><Label htmlFor="tr-pr">Préparation concernée</Label><Input id="tr-pr" name="productionName" maxLength={120} className={big} placeholder="Ex. blanquette du jour" /></div>}
       <details className="rounded-xl border border-border-strong bg-surface p-4 shadow-xs">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-fg after:mr-1 after:-mt-1 after:h-2 after:w-2 after:shrink-0 after:rotate-45 after:border-b-2 after:border-r-2 after:border-muted after:content-[''] [[open]>&]:after:mt-1 [[open]>&]:after:rotate-[225deg]">Fournisseur, marque, poids</summary>
@@ -113,7 +113,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
         </div>
         <datalist id="tr-sup">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>
       </details>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Allergènes indiqués sur l'étiquette</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Allergènes indiqués sur l'étiquette</legend>
         <div className="flex flex-wrap gap-2">{allergens.map((a) => {
           const on = picked.includes(a.code);
           return (

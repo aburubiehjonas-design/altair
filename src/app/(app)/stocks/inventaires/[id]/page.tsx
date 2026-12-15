@@ -84,13 +84,13 @@ export default async function InventoryPage({ params, searchParams }: { params: 
               <>
                 <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
                   <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
                     <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
                     <p className="text-xs text-muted">{lines.length} produit{lines.length > 1 ? "s" : ""}</p>
                   </div>
                   {t.groups.map((g) => (
                     <div key={g.code} className="rounded-2xl border border-border bg-surface px-4 py-3" data-total={g.code}>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted">{g.label}</p>
                       <p className="num mt-1 text-lg font-bold">{g.lines ? `${formatEUR(g.value)} HT` : "—"}</p>
                       <p className="text-xs text-muted">{g.hint}{g.missing ? ` · ${g.missing} sans prix` : ""}</p>
                     </div>
@@ -100,7 +100,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
                   const z = totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
                   return z.length > 1 || (z[0] && z[0].zone !== "Sans zone") ? (
                     <div className="mb-5 flex flex-wrap gap-2" data-zone-totals>
-                      {z.map((x) => <span key={x.zone} className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px]" data-zone={x.zone}>{x.zone} <span className="num font-semibold">{x.value ? formatEUR(x.value) : "Donnée manquante"}</span></span>)}
+                      {z.map((x) => <span key={x.zone} className="rounded-full border border-border bg-surface px-3 py-1.5 text-meta" data-zone={x.zone}>{x.zone} <span className="num font-semibold">{x.value ? formatEUR(x.value) : "Donnée manquante"}</span></span>)}
                     </div>
                   ) : null;
                 })()}

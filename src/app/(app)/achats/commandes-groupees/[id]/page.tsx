@@ -15,7 +15,7 @@ import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../a
 export const metadata: Metadata = { title: "Commande groupée" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-[13px] font-semibold";
+const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-meta font-semibold";
 
 export default async function OrderGroupPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");
@@ -70,7 +70,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           <ActionForm action={cancelGroupAction} hidden={{ id: g.id }} submit="Annuler" buttonClass={small} confirm="Annuler la commande groupée et supprimer ses brouillons ?" />
         </div>
       )}
-      <p className="mt-4 text-[11px] text-muted">ALTAIR n&apos;envoie rien au fournisseur : après validation, l&apos;e-mail prérempli réunit les listes et adresses de chaque établissement. Chaque établissement réceptionne et reçoit sa facture séparément.</p>
+      <p className="mt-4 text-xs text-muted">ALTAIR n&apos;envoie rien au fournisseur : après validation, l&apos;e-mail prérempli réunit les listes et adresses de chaque établissement. Chaque établissement réceptionne et reçoit sa facture séparément.</p>
     </>
   );
 }

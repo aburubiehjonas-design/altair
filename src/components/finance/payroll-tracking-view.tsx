@@ -58,10 +58,10 @@ export function PayrollTrackingView({ t, est, period, today, resultLink = true }
               <tbody>
                 {t.days.filter((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt).map((d) => (
                   <tr key={d.date} data-day={d.date} className={d.overThreshold ? "bg-warning/10" : undefined}>
-                    <td>{dayLabel(d.date)}{!d.past && <span className="ml-1 text-[11px] text-muted">à venir</span>}</td>
+                    <td>{dayLabel(d.date)}{!d.past && <span className="ml-1 text-xs text-muted">à venir</span>}</td>
                     <td className="num text-right">{d.planned.minutes ? fmtPayrollHours(d.planned.minutes) : "—"}</td>
                     <td className="num text-right">{d.planned.minutes || d.planned.gross !== null ? amt(d.planned) : "—"}</td>
-                    <td className="num text-right">{d.actual ? fmtPayrollHours(d.actual.minutes) : d.past && d.planned.minutes ? <span className="text-warning">Non confirmé</span> : "—"}{d.actual && d.unconfirmedMinutes > 0 && <span className="block text-[11px] text-warning">{fmtPayrollHours(d.unconfirmedMinutes)} non confirmées</span>}</td>
+                    <td className="num text-right">{d.actual ? fmtPayrollHours(d.actual.minutes) : d.past && d.planned.minutes ? <span className="text-warning">Non confirmé</span> : "—"}{d.actual && d.unconfirmedMinutes > 0 && <span className="block text-xs text-warning">{fmtPayrollHours(d.unconfirmedMinutes)} non confirmées</span>}</td>
                     <td className="num text-right">{d.past ? amt(d.actual) : "—"}</td>
                     <td className="num text-right">{d.salesHt ? eur(d.salesHt) : <span className="text-muted">{t.canSales ? "Donnée manquante" : "Non visible"}</span>}</td>
                     <td className={`num text-right ${d.overThreshold ? "font-semibold text-warning" : ""}`}>{pctOrDash(d.ratioActual)}</td>

@@ -14,7 +14,7 @@ export type ManagedPhoto = { id: string; name: string; folder: string; aliases: 
 export type ManagedFolder = { folder: string; label: string; count: number };
 export type MissingRow = { name: string; restaurants: number; products: number };
 
-const small = "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const iconBtn = "grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg";
 
 /** Fenêtre native (dialogue) : Échap, la croix ou un clic à côté ferment. */
@@ -125,7 +125,7 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
                     <button type="button" onClick={() => { setMsg(null); setOpen({ kind: "photo", photo: p }); }} className="block w-full text-left" aria-label={`Modifier ${p.name}`}>
                       <Img src={`/produits/phototheque/${p.id}`} alt="" loading="lazy" className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`} />
                       <span className="mt-1 block truncate text-xs" title={p.name}>{p.name}</span>
-                      {p.aliases.length > 0 && <span className="block truncate text-[11px] text-muted" title={p.aliases.join(", ")}>+ {p.aliases.length} autre{p.aliases.length > 1 ? "s" : ""} nom{p.aliases.length > 1 ? "s" : ""}</span>}
+                      {p.aliases.length > 0 && <span className="block truncate text-xs text-muted" title={p.aliases.join(", ")}>+ {p.aliases.length} autre{p.aliases.length > 1 ? "s" : ""} nom{p.aliases.length > 1 ? "s" : ""}</span>}
                     </button>
                     <label className="absolute left-1 top-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white/90 shadow-xs">
                       <input type="checkbox" checked={selected.has(p.id)} onChange={(e) => toggle([p.id], e.target.checked)} aria-label={`Cocher ${p.name}`} className="h-4 w-4 accent-[var(--accent)]" data-library-check />

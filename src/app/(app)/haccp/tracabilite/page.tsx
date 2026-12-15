@@ -76,8 +76,8 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
                     <p className="text-xs text-muted">{[t.lotNumber && `Lot ${t.lotNumber}`, t.dlc && `DLC ${frDate(t.dlc)}`, t.supplierName, t.weight].filter(Boolean).join(" · ") || "Lot et DLC : donnée manquante"}</p>
                     <p className="mt-1 flex flex-wrap gap-1"><Badge>{traceUsageLabel(t.usage)}</Badge>{t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
                       {(t.allergens ?? []).map((a) => <Badge key={a} tone="warning">{allergenLabel(a)}</Badge>)}</p>
-                    <p className="mt-1 text-[11px] text-muted">{fmtDateTime(t.takenAt)} · {t.by}{t.comment && ` · ${t.comment}`}</p>
-                    {t.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {t.cancelReason}</p>}
+                    <p className="mt-1 text-xs text-muted">{fmtDateTime(t.takenAt)} · {t.by}{t.comment && ` · ${t.comment}`}</p>
+                    {t.cancelledAt && <p className="text-xs"><Badge>annulé</Badge> {t.cancelReason}</p>}
                     <TracePhotos id={t.id} photoIds={t.photoIds} label={t.productLabel} canEdit={canRecord && !t.cancelledAt} />
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">

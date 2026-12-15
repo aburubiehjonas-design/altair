@@ -32,11 +32,11 @@ function Cell({ figure, previous, lowerIsBetter = false, rank, href, suffix = ""
     <td title={title} data-figure={figure.key} data-rank={rank} className="whitespace-nowrap">
       {href ? <Link href={href} className="hover:underline">{value}</Link> : value}
       {c && (
-        <span className="block text-[11px] text-muted" data-change>
+        <span className="block text-xs text-muted" data-change>
           {previous!.value === null ? "comparaison : Donnée manquante" : c.text ? <span className={cn(c.direction === good ? "text-success" : c.direction && c.direction !== "flat" ? "text-danger" : "")}>{c.text}</span> : "stable"}
         </span>
       )}
-      {rank && <span className={cn("block text-[11px] font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
+      {rank && <span className={cn("block text-xs font-medium", rank === "best" ? "text-success" : "text-danger")}>{rank === "best" ? "▲ le meilleur" : "▼ le moins bon"}</span>}
     </td>
   );
 }
@@ -69,9 +69,9 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
     const id = l.establishmentId;
     return (
       <tr key={l.key} className={cn(kind !== "establishment" && "bg-surface-2/60 font-medium")} data-line={kind} data-key={l.key}>
-        <th scope="row" className="!normal-case !tracking-normal !text-[13px] !font-medium !text-fg">
+        <th scope="row" className="!normal-case !tracking-normal !text-meta !font-medium !text-fg">
           {id ? <Link href={`/${q(id)}`} className="text-accent hover:underline" title="Ouvrir le centre de commande de cet établissement">{l.name}</Link> : l.name}
-          {city && <span className="block text-[11px] font-normal text-muted">{city}</span>}
+          {city && <span className="block text-xs font-normal text-muted">{city}</span>}
         </th>
         {g.access.finance
           ? FINANCE_KPIS.map((k) => (
@@ -88,7 +88,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
             <Link href={id ? `/alertes?e=${id}` : "/alertes"} className="hover:underline">
               <span className={cn("num", l.alerts.danger.value !== "0" && "font-semibold text-danger")} data-figure={l.alerts.danger.key}>{l.alerts.danger.value}</span>
               <span className="text-muted"> urgente(s)</span>
-              <span className="block text-[11px] text-muted" data-figure={l.alerts.warning.key}>{l.alerts.warning.value} à surveiller</span>
+              <span className="block text-xs text-muted" data-figure={l.alerts.warning.key}>{l.alerts.warning.value} à surveiller</span>
             </Link>
           )}
         </td>
@@ -108,10 +108,10 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
         description={<>Tous vos établissements et sociétés côte à côte, {periodLabel(g.period)}, comparés {mode === "n1" ? "à la même période un an avant" : "à la période précédente"} ({periodLabel(g.previous)}). Chaque chiffre vient du module qui le calcule ; cliquez pour voir le détail.</>}
         actions={
           <form method="get" action="/groupe" className="flex flex-wrap items-end gap-2" aria-label="Période et comparaison">
-            <div><label htmlFor="g-from" className="mb-1 block text-[11px] text-muted">Du</label><Input id="g-from" type="date" name="from" defaultValue={g.period.from} className="h-9 text-[13px]" required /></div>
-            <div><label htmlFor="g-to" className="mb-1 block text-[11px] text-muted">Au</label><Input id="g-to" type="date" name="to" defaultValue={g.period.to} className="h-9 text-[13px]" required /></div>
-            <div><label htmlFor="g-cmp" className="mb-1 block text-[11px] text-muted">Comparer à</label>
-              <Select id="g-cmp" name="cmp" defaultValue={mode} className="h-9 text-[13px]">{COMPARE_MODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
+            <div><label htmlFor="g-from" className="mb-1 block text-xs text-muted">Du</label><Input id="g-from" type="date" name="from" defaultValue={g.period.from} className="h-9 text-meta" required /></div>
+            <div><label htmlFor="g-to" className="mb-1 block text-xs text-muted">Au</label><Input id="g-to" type="date" name="to" defaultValue={g.period.to} className="h-9 text-meta" required /></div>
+            <div><label htmlFor="g-cmp" className="mb-1 block text-xs text-muted">Comparer à</label>
+              <Select id="g-cmp" name="cmp" defaultValue={mode} className="h-9 text-meta">{COMPARE_MODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
             <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
           </form>
         }
@@ -140,7 +140,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
           </thead>
           <tbody>
             {g.companies.map((c) => [
-              <tr key={`h-${c.id}`} data-company={c.id}><td colSpan={20} className="!pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted">{c.name}</td></tr>,
+              <tr key={`h-${c.id}`} data-company={c.id}><td colSpan={20} className="!pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{c.name}</td></tr>,
               ...c.establishments.map((e) => row(e, "establishment", e.city)),
               ...(c.subtotal ? [row(c.subtotal, "subtotal")] : []),
             ])}

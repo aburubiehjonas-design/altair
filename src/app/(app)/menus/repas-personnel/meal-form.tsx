@@ -52,7 +52,7 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
         <div><Label htmlFor="sm-portions">Portions</Label><Input id="sm-portions" name="portions" inputMode="decimal" defaultValue="1" className={big} /></div>
       </div>
       <fieldset>
-        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-medium text-fg/90">
+        <legend className="mb-1.5 flex w-full items-center justify-between text-meta font-medium text-fg/90">
           <span>Pour qui ?</span>
           <span className="flex gap-3 text-xs font-normal">
             {working.length > 0 && <button type="button" className="font-medium text-accent hover:underline" onClick={() => setPicked(working)}>Toute l&apos;équipe au planning ({working.length})</button>}
@@ -65,7 +65,7 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
               <label key={x.id} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm ${picked.includes(x.id) ? "bg-accent-soft" : "hover:bg-surface-2"}`}>
                 <input type="checkbox" name="employeeId" value={x.id} checked={picked.includes(x.id)} onChange={() => toggle(x.id)} className="h-5 w-5" />
                 <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                {x.working && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-success">au planning</span>}
+                {x.working && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold leading-4 text-success">au planning</span>}
               </label>
             ))}
           </div>
@@ -73,12 +73,12 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
         <Input name="beneficiaryName" maxLength={80} placeholder="Autre bénéficiaire (stagiaire, livreur…)" aria-label="Autre bénéficiaire" className="mt-2 h-11" />
       </fieldset>
       <div>
-        <span className="mb-1.5 block text-[13px] font-medium text-fg/90">Prix</span>
+        <span className="mb-1.5 block text-meta font-medium text-fg/90">Prix</span>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Prix du repas">
           {PRICINGS.map((x) => (
             <button key={x.code} type="button" role="radio" aria-checked={pricing === x.code} onClick={() => setPricing(x.code)}
               className={`min-h-14 rounded-[10px] border px-2 text-sm touch-manipulation ${pricing === x.code ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2"}`}>
-              {x.label}<span className="block text-[11px] font-normal text-muted">{x.hint}</span>
+              {x.label}<span className="block text-xs font-normal text-muted">{x.hint}</span>
             </button>
           ))}
         </div>

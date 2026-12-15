@@ -40,12 +40,12 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
               <tbody>
                 {r.lines.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.label}{receptionCategoryLabel(l.category) !== l.label && <p className="text-[11px] text-muted">{receptionCategoryLabel(l.category)}</p>}</td>
-                    <td className="num text-right">{l.temperature ? formatTemperature(l.temperature) : "—"}{l.tempMax && <p className="text-[11px] text-muted">max {formatTemperature(l.tempMax)}</p>}</td>
+                    <td>{l.label}{receptionCategoryLabel(l.category) !== l.label && <p className="text-xs text-muted">{receptionCategoryLabel(l.category)}</p>}</td>
+                    <td className="num text-right">{l.temperature ? formatTemperature(l.temperature) : "—"}{l.tempMax && <p className="text-xs text-muted">max {formatTemperature(l.tempMax)}</p>}</td>
                     <td className="num">{l.dlc ? day(l.dlc) : "—"}</td>
                     <td className="text-xs">{l.lotNumber ?? "—"}</td>
                     <td>{l.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                      {!l.packagingOk && <p className="text-[11px] text-danger">Emballage abîmé</p>}{!l.labelOk && <p className="text-[11px] text-danger">Étiquetage absent ou illisible</p>}</td>
+                      {!l.packagingOk && <p className="text-xs text-danger">Emballage abîmé</p>}{!l.labelOk && <p className="text-xs text-danger">Étiquetage absent ou illisible</p>}</td>
                   </tr>
                 ))}
               </tbody>

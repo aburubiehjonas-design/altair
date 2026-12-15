@@ -99,7 +99,7 @@ export function PlanningStatsDock(p: DockProps) {
   const maxH = monthly ? p.objectives.maxMonthlyHours : p.objectives.maxWeeklyHours;
   const maxC = monthly ? p.objectives.maxMonthlyCost : p.objectives.maxWeeklyCost;
   const per = monthly ? ` · ${p.month!.label.toLowerCase()}` : "";
-  const seg = (on: boolean) => cn("rounded-full px-3 py-1 text-[12px] font-semibold", on ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg");
+  const seg = (on: boolean) => cn("rounded-full px-3 py-1 text-xs font-semibold", on ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg");
   const tone = (ok: boolean | null) => (ok === null ? "text-fg" : ok ? "text-success" : "text-danger");
   const hoursOk = (c: Cell) => (c.maxMinutes === null || !c.plannedMinutes ? null : !c.overHours);
   const prodOk = (c: Cell) => (!p.objectives.minProductivity || !c.productivity ? null : !c.underProductivity);
@@ -118,7 +118,7 @@ export function PlanningStatsDock(p: DockProps) {
           <button type="button" role="tab" aria-selected={!reel} onClick={() => setMode("budget")} className={seg(!reel)} data-dock-mode="budget">Budget</button>
           <button type="button" role="tab" aria-selected={reel} onClick={() => setMode("reel")} className={seg(reel)} data-dock-mode="reel">Réel</button>
         </div>
-        <h2 className="text-[13px] font-semibold text-fg">{p.title}</h2>
+        <h2 className="text-meta font-semibold text-fg">{p.title}</h2>
         {state === "reduit" && <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />}
         <div className="ml-auto flex items-center gap-1">
           <button type="button" onClick={() => write(state === "reduit" ? "ouvert" : "reduit")} aria-label={state === "reduit" ? "Agrandir le panneau" : "Réduire le panneau"} title={state === "reduit" ? "Agrandir" : "Réduire"}
@@ -132,9 +132,9 @@ export function PlanningStatsDock(p: DockProps) {
       {state === "ouvert" && (
         <>
           <div ref={body} className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] table-fixed border-collapse text-[12px]" data-stats-table>
+            <table className="w-full min-w-[1080px] table-fixed border-collapse text-xs" data-stats-table>
               <thead>
-                <tr className="border-b border-border/60 text-[11px] text-muted">
+                <tr className="border-b border-border/60 text-xs text-muted">
                   <th className="w-40 px-3 py-1 text-left font-medium sm:w-56"><PeriodSwitch {...p} /></th>
                   {s.days.map((d, i) => (
                     <th key={d.date} className="border-l border-border/60 px-2 py-1 text-center font-medium">
@@ -206,7 +206,7 @@ export function PlanningStatsDock(p: DockProps) {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-[11px] text-muted">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-muted">
             <span title={["Contrat de chaque salarié, heures au-delà du contrat majorées (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %), charges patronales du coefficient saisi : estimation à valider par l'expert-comptable, ce n'est pas la paie.", ...s.warnings].join("\n")}
               className="cursor-help underline decoration-dotted underline-offset-2" data-strip-help>Estimation, pas la paie{s.warnings.length ? ` · ${s.warnings.length} donnée(s) à compléter` : ""}</span>
             <span><span className="text-success">●</span> objectif tenu · <span className="text-danger">●</span> objectif dépassé</span>
@@ -223,14 +223,14 @@ export function PlanningStatsDock(p: DockProps) {
 function RowHead({ label, goal, children }: { label: string; goal?: ReactNode; children: ReactNode }) {
   return (
     <th scope="row" className="px-3 py-1 text-left align-middle font-normal">
-      <span className="flex items-center justify-between gap-1.5"><span className="truncate text-[11px] text-muted" title={label}>{label}</span>{goal}</span>
+      <span className="flex items-center justify-between gap-1.5"><span className="truncate text-xs text-muted" title={label}>{label}</span>{goal}</span>
       <span className="flex flex-wrap items-baseline gap-x-1.5 text-[14px] font-bold leading-tight">{children}</span>
     </th>
   );
 }
-const Sub = ({ children, title, inline }: { children: ReactNode; title?: string; inline?: boolean }) => <span title={title} className={cn(inline ? "inline" : "block", "text-[11px] font-normal text-muted underline decoration-dotted underline-offset-2")}>{children}</span>;
-const Pill = ({ children }: { children: ReactNode }) => <span className="rounded-full bg-danger/10 px-2 py-px text-[11px] font-semibold text-danger">{children}</span>;
-const Missing = () => <span className="text-[11px] font-normal text-muted">Donnée manquante</span>;
+const Sub = ({ children, title, inline }: { children: ReactNode; title?: string; inline?: boolean }) => <span title={title} className={cn(inline ? "inline" : "block", "text-xs font-normal text-muted underline decoration-dotted underline-offset-2")}>{children}</span>;
+const Pill = ({ children }: { children: ReactNode }) => <span className="rounded-full bg-danger/10 px-2 py-px text-xs font-semibold text-danger">{children}</span>;
+const Missing = () => <span className="text-xs font-normal text-muted">Donnée manquante</span>;
 
 /** Valeur qui clignote quand elle change (modification d'un shift, d'un budget ou d'un objectif). */
 function Flash({ v, children, className }: { v: string; children: ReactNode; className?: string }) {
@@ -248,7 +248,7 @@ function Flash({ v, children, className }: { v: string; children: ReactNode; cla
 
 function Summary({ c, reel, tone, hoursOk, prodOk, pctOk }: { c: Cell; reel: boolean; tone: (ok: boolean | null) => string; hoursOk: (c: Cell) => boolean | null; prodOk: (c: Cell) => boolean | null; pctOk: (c: Cell) => boolean | null }) {
   return (
-    <span className="num flex flex-wrap items-center gap-x-3 text-[12px]" data-dock-summary>
+    <span className="num flex flex-wrap items-center gap-x-3 text-xs" data-dock-summary>
       <span>{reel ? "Travaillé" : "Planifié"} <Flash v={String(c.plannedMinutes)} className={cn("font-semibold", tone(hoursOk(c)))}>{fmtHours(c.plannedMinutes)}</Flash>{c.maxMinutes !== null && <span className="text-muted"> / {fmtHours(c.maxMinutes)}</span>}</span>
       <span>Productivité <Flash v={c.productivity ?? ""} className={cn("font-semibold", tone(prodOk(c)))}>{c.productivity ? `${num(c.productivity)} €/h` : "—"}</Flash></span>
       <span>Coût <Flash v={c.cost ?? ""} className="font-semibold">{c.cost ? eur(c.cost) : "—"}</Flash></span>
@@ -281,9 +281,9 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
       <span className="sr-only">Ventes budgétées du {date}</span>
       <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
         inputMode="decimal" placeholder={auto || "Donnée manquante"} disabled={pending} data-budget-input={date}
-        className={cn("num h-7 w-full rounded-[8px] border border-border bg-surface pl-2 pr-6 text-center text-[12px] text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
-      <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted">€</span>
-      {err && <span className="mt-0.5 block text-[10px] text-danger" role="alert">{err}</span>}
+        className={cn("num h-7 w-full rounded-[8px] border border-border bg-surface pl-2 pr-6 text-center text-xs text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+      <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted">€</span>
+      {err && <span className="mt-0.5 block text-xs text-danger" role="alert">{err}</span>}
     </label>
   );
 }
@@ -298,7 +298,7 @@ function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canM
     if (v === period || !canManage) return;
     start(async () => { const r = await savePlanningObjectivesAction(establishmentId, monday, { objectivePeriod: v }); if (r.ok) router.refresh(); });
   };
-  const seg = (on: boolean) => cn("rounded-full px-2 py-0.5 text-[11px]", on ? "bg-fg font-semibold text-bg" : "text-muted hover:text-fg", !canManage && !on && "pointer-events-none opacity-50");
+  const seg = (on: boolean) => cn("rounded-full px-2 py-0.5 text-xs", on ? "bg-fg font-semibold text-bg" : "text-muted hover:text-fg", !canManage && !on && "pointer-events-none opacity-50");
   return (
     <span className={cn("inline-flex items-center gap-0.5 rounded-full border border-border p-0.5", pending && "opacity-60")} role="group" aria-label="Objectifs suivis à la semaine ou au mois" data-period={period}>
       <button type="button" onClick={() => set("semaine")} className={seg(period === "semaine")} data-period-set="semaine">Semaine {weekNumber}</button>
@@ -324,17 +324,17 @@ function GoalInput({ establishmentId, monday, weekNumber, field, label, suffix, 
   };
   const title = field === "weekSalesHt" ? `Ventes prévues de la semaine ${weekNumber}, réparties sur les jours sans montant saisi` : `Objectif en vigueur à partir de la semaine ${weekNumber} (les semaines passées gardent le leur)`;
   return (
-    <span className="shrink-0 text-[10px] font-normal text-muted" title={title}>
+    <span className="shrink-0 text-xs font-normal text-muted" title={title}>
       <label className="flex items-center gap-1">
         <span>{label}</span>
         <span className="relative">
           <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
             inputMode="decimal" placeholder={example} disabled={pending} data-goal={field} aria-label={`${label} (${suffix})`}
-            className={cn("num h-6 w-[84px] rounded-[6px] border border-border bg-surface pl-1.5 pr-7 text-[11px] font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
-          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px]">{suffix}</span>
+            className={cn("num h-6 w-[84px] rounded-[6px] border border-border bg-surface pl-1.5 pr-7 text-xs font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs">{suffix}</span>
         </span>
       </label>
-      {err && <span className="mt-0.5 block text-[10px] text-danger" role="alert">{err}</span>}
+      {err && <span className="mt-0.5 block text-xs text-danger" role="alert">{err}</span>}
     </span>
   );
 }

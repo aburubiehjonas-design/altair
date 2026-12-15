@@ -67,13 +67,13 @@ export default async function ProductTempPage({ searchParams }: { searchParams: 
                   <tbody>{history.map(({ row: p, by }) => (
                     <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
-                      <td className="min-w-44">{p.productLabel}<p className="text-[11px] text-muted">{productTempKindLabel(p.kind)}</p></td>
+                      <td className="min-w-44">{p.productLabel}<p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p></td>
                       <td className="num text-right">{formatTemperature(p.startTemp)}</td>
                       <td className="num text-right">{p.endTemp ? formatTemperature(p.endTemp) : "—"}</td>
                       <td className="num text-right">{p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}</td>
                       <td>{p.conform === null ? <Badge>non terminé</Badge> : p.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                        {p.correctiveAction && <p className="text-[11px] text-muted">Action : {p.correctiveAction}</p>}{p.comment && <p className="text-[11px] text-muted">{p.comment}</p>}
-                        {p.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {p.cancelReason}</p>}</td>
+                        {p.correctiveAction && <p className="text-xs text-muted">Action : {p.correctiveAction}</p>}{p.comment && <p className="text-xs text-muted">{p.comment}</p>}
+                        {p.cancelledAt && <p className="text-xs"><Badge>annulé</Badge> {p.cancelReason}</p>}</td>
                       <td className="text-xs">{by}</td>
                       <td className="text-right">{canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}</td>
                     </tr>

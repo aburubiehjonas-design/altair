@@ -89,7 +89,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
         </div>
       )}
 
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Moment</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
         <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
           <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} disabled={saving} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
         ))}</div>

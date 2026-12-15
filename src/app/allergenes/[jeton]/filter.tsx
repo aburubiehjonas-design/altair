@@ -28,7 +28,7 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
         const list = dishes.filter((d) => d.courseLabel === c).sort((a, b) => ["ok", "verifier", "traces", "non"].indexOf(status(a)) - ["ok", "verifier", "traces", "non"].indexOf(status(b)));
         return (
           <section key={c} className="mb-6">
-            <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{c}</h2>
+            <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-muted">{c}</h2>
             <ul className="space-y-2">
               {list.map((d) => {
                 const st = avoid.size ? status(d) : null;
@@ -36,10 +36,10 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
                   <li key={d.id} className={`rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs ${st === "non" ? "border-danger/40 opacity-60" : st === "traces" || st === "verifier" ? "border-warning/40" : "border-border"}`}>
                     <div className="flex items-start justify-between gap-2">
                       <p className={`text-[15px] font-semibold leading-snug text-fg ${st === "non" ? "line-through" : ""}`}>{d.name}</p>
-                      {st === "ok" && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-success">Convient</span>}
-                      {st === "verifier" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-warning">Demandez au personnel</span>}
-                      {st === "traces" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-warning">Traces possibles</span>}
-                      {st === "non" && <span className="whitespace-nowrap rounded-full bg-danger/12 px-2 py-0.5 text-[11px] font-semibold leading-4 text-danger">Contient</span>}
+                      {st === "ok" && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold leading-4 text-success">Convient</span>}
+                      {st === "verifier" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-xs font-semibold leading-4 text-warning">Demandez au personnel</span>}
+                      {st === "traces" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-xs font-semibold leading-4 text-warning">Traces possibles</span>}
+                      {st === "non" && <span className="whitespace-nowrap rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold leading-4 text-danger">Contient</span>}
                     </div>
                     <p className="mt-1 text-sm text-muted">{d.contains.length ? <>Contient : <span className="text-fg">{d.contains.map(label).join(", ")}</span></> : d.unverified ? "" : "Aucun des 14 allergènes"}</p>
                     {d.unverified && <p className="text-sm text-warning">Allergènes non vérifiés pour un ingrédient : demandez au personnel.</p>}

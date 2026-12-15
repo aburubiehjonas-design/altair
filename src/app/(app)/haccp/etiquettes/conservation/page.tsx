@@ -38,13 +38,13 @@ export default async function ShelfLifePage({ searchParams }: { searchParams: Pr
           <CardTitle hint={`${data.items.filter((i) => i.openedShelfLifeDays).length} / ${data.items.length} renseignés`}>Produits entamés (après ouverture)</CardTitle>
           {!items.length ? <EmptyState title="Aucun produit">Les produits viennent de vos factures d&apos;achat.</EmptyState>
             : <ul className="divide-y divide-border">{items.map((i) => <ShelfRow key={i.id} target="item" id={i.id} name={i.name} days={i.openedShelfLifeDays} canManage={canManage} />)}</ul>}
-          <p className="mt-3 text-[11px] leading-relaxed text-muted">La date après ouverture n&apos;est jamais imprimée au-delà de la date d&apos;origine (DLC ou DDM) indiquée à l&apos;ouverture. Respectez aussi la mention du fabricant (« à consommer dans les X jours après ouverture »).</p>
+          <p className="mt-3 text-xs leading-relaxed text-muted">La date après ouverture n&apos;est jamais imprimée au-delà de la date d&apos;origine (DLC ou DDM) indiquée à l&apos;ouverture. Respectez aussi la mention du fabricant (« à consommer dans les X jours après ouverture »).</p>
         </Card>
         <Card className="min-w-0" id="decongelation">
           <CardTitle hint={`${data.items.filter((i) => i.thawedShelfLifeDays).length} / ${data.items.length} renseignés`}>Produits décongelés (après mise en décongélation)</CardTitle>
           {!items.length ? <EmptyState title="Aucun produit">Les produits viennent de vos factures d&apos;achat.</EmptyState>
             : <ul className="divide-y divide-border">{[...items].sort((a, b) => Number(!!b.thawedShelfLifeDays) - Number(!!a.thawedShelfLifeDays)).map((i) => <ShelfRow key={i.id} target="thaw" id={i.id} name={i.name} days={i.thawedShelfLifeDays} canManage={canManage} />)}</ul>}
-          <p className="mt-3 text-[11px] leading-relaxed text-muted">Décongélation au froid (0 à +4 °C), jamais à température ambiante ; un produit décongelé ne se recongèle jamais. Respectez la mention du fabricant si elle existe (« après décongélation, à consommer dans les X jours »).</p>
+          <p className="mt-3 text-xs leading-relaxed text-muted">Décongélation au froid (0 à +4 °C), jamais à température ambiante ; un produit décongelé ne se recongèle jamais. Respectez la mention du fabricant si elle existe (« après décongélation, à consommer dans les X jours »).</p>
         </Card>
       </div>
     </>

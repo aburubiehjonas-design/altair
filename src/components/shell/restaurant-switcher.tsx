@@ -18,7 +18,7 @@ export function RestaurantSwitcher({ action, current, groups, back }: { action: 
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Restaurant</span>
         <select name="restaurant" defaultValue={current} title="Changer de restaurant" onChange={() => form.current?.requestSubmit()}
-          className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-[13px] font-semibold text-fg focus:ring-0">
+          className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0">
           {groups.map((g) => (
             <optgroup key={g.label} label={g.label}>
               {g.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

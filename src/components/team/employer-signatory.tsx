@@ -17,12 +17,12 @@ export function EmployerSignatory({ establishmentId, info }: { establishmentId: 
   return (
     <div className="space-y-5" data-employer-signatory>
       <div>
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Président / gérant qui signe</p>
+        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Président / gérant qui signe</p>
         {who ? <p className="text-sm font-semibold text-fg">{who}{info.representativeTitle ? ` · ${info.representativeTitle}` : ""}</p>
           : <p className="text-sm text-danger">Renseignez d&apos;abord le représentant légal dans les <Link href="/equipe/employeur" className="underline">mentions employeur</Link>.</p>}
       </div>
       <div>
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Signature (tracée une fois)</p>
+        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Signature (tracée une fois)</p>
         <ActionForm key={`sig-${establishmentId}`} action={saveEmployerSignatureAction} hidden={{ establishmentId }} submit={info.dataUrl ? "Remplacer la signature" : "Enregistrer la signature"}>
           <SignaturePad name="drawing" label={`Signature de ${who ?? "votre représentant"}`} initial={info.dataUrl} />
         </ActionForm>
@@ -36,13 +36,13 @@ export function EmployerSignatory({ establishmentId, info }: { establishmentId: 
         </div>
       </ActionForm>
       <div>
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">Tampon de la société (image PNG ou JPEG)</p>
+        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Tampon de la société (image PNG ou JPEG)</p>
         <ActionForm key={`stamp-${establishmentId}`} action={saveEmployerStampAction} hidden={{ establishmentId }} submit="Enregistrer le tampon" className="space-y-2">
           <StampInput name="stamp" initial={info.stampDataUrl} />
         </ActionForm>
         {info.stampDataUrl && <div className="mt-2"><ActionForm action={deleteEmployerStampAction} hidden={{ establishmentId }} submit="Retirer le tampon" confirm="Retirer le tampon ? Les prochains documents sortiront sans tampon." className="space-y-1" buttonClass={small} /></div>}
       </div>
-      <p className="text-[11px] text-muted">La signature et le tampon se placent sur chaque document avant de cliquer « Signer et tamponner ». Le paraphe figure en bas de chaque page des contrats et avenants, à côté de celui du salarié.</p>
+      <p className="text-xs text-muted">La signature et le tampon se placent sur chaque document avant de cliquer « Signer et tamponner ». Le paraphe figure en bas de chaque page des contrats et avenants, à côté de celui du salarié.</p>
     </div>
   );
 }

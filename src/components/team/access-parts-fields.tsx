@@ -13,7 +13,7 @@ export function AccessPartsFields({ defaults: given = ["planning"], form, legend
   const offered = parts.filter((p) => (OFFERED_PARTS as readonly AccessPart[]).includes(p));
   return (
     <fieldset className="w-full text-sm" data-access-parts>
-      <legend className="mb-2 text-[13px] font-medium text-fg/90">{legend} <span className="font-normal text-muted">(cochez un ou plusieurs modules : le salarié ne voit que ceux-là)</span></legend>
+      <legend className="mb-2 text-meta font-medium text-fg/90">{legend} <span className="font-normal text-muted">(cochez un ou plusieurs modules : le salarié ne voit que ceux-là)</span></legend>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {parts.map((p) => {
           const id = `part-${p}${form ? `-${form}` : ""}`;

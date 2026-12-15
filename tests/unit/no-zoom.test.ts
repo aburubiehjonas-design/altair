@@ -3,16 +3,19 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(__dirname, "../..");
+const layout = () => readFileSync(path.join(root, "src/app/layout.tsx"), "utf8");
 
-describe("Zoom impossible sur téléphone et tablette (v0.258)", () => {
-  it("la fenêtre est bloquée à l'échelle 1", () => {
-    const layout = readFileSync(path.join(root, "src/app/layout.tsx"), "utf8");
-    expect(layout).toMatch(/viewport: Viewport = \{[^}]*maximumScale: 1, userScalable: false/);
+describe("Zoom (UX-14) : rendu au site, bloqué sur tablettes appairées et applications des stores", () => {
+  it("la fenêtre n'est bloquée que pour une tablette appairée ou une application des stores", () => {
+    const l = layout();
+    expect(l).not.toMatch(/export const viewport/);
+    expect(l).toMatch(/AltairApp/);
+    expect(l).toMatch(/altair_tablet/);
+    expect(l).toMatch(/\? \{ \.\.\.base, maximumScale: 1, userScalable: false \} : base/);
   });
-  it("double-tap désactivé et pincement bloqué pour Safari", () => {
+  it("double-tap désactivé partout, pincement bloqué pour Safari seulement là où le zoom l'est", () => {
     expect(readFileSync(path.join(root, "src/app/globals.css"), "utf8")).toMatch(/html \{ touch-action: manipulation; \}/);
-    const layout = readFileSync(path.join(root, "src/app/layout.tsx"), "utf8");
-    expect(layout).toContain("<NoZoom />");
+    expect(layout()).toContain("{locked && <NoZoom />}");
     const c = readFileSync(path.join(root, "src/components/shell/no-zoom.tsx"), "utf8");
     expect(c).toContain('"gesturestart"');
     expect(c).toContain("e.touches.length > 1");

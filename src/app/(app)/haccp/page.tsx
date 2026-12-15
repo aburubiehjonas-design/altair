@@ -87,7 +87,7 @@ export default async function HaccpPage({ searchParams }: { searchParams: Promis
             <ul className="divide-y divide-border/60 text-sm">
               {opened.map((o) => (
                 <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span><span className="font-medium">{o.productionName ?? o.productLabel}</span><span className="ml-2 text-[11px] text-muted">{o.usage === "production" ? "préparation" : o.usage === "decongelation" ? "décongelé" : "entamé"} · DLC {o.dlc.split("-").reverse().join("/")}</span></span>
+                  <span><span className="font-medium">{o.productionName ?? o.productLabel}</span><span className="ml-2 text-xs text-muted">{o.usage === "production" ? "préparation" : o.usage === "decongelation" ? "décongelé" : "entamé"} · DLC {o.dlc.split("-").reverse().join("/")}</span></span>
                   <span className={`text-xs font-semibold ${o.status === "demain" ? "text-muted" : o.status === "aujourdhui" ? "text-warning" : "text-danger"}`}>{o.status === "depassee" ? "DLC dépassée" : o.status === "aujourdhui" ? "DLC aujourd'hui" : "DLC demain"}</span>
                 </li>
               ))}

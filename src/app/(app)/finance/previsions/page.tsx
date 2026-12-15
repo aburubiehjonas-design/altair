@@ -75,14 +75,14 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
         description="Chiffre d'affaires attendu jour par jour, seuil de rentabilité et simulateur « et si ». Ce sont des prévisions de gestion : jamais un résultat réalisé ni comptable (Pennylane fait foi)."
         actions={
           <form method="get" action="/finance/previsions" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement et la période de prévision">
-            <div><label htmlFor="p-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="p-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
+            <div><label htmlFor="p-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="p-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
                 {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
-            <div><label htmlFor="p-d" className="mb-1 block text-[11px] text-muted">À partir du</label><Input id="p-d" name="d" type="date" defaultValue={start} className="h-9 text-[13px]" /></div>
-            <div><label htmlFor="p-h" className="mb-1 block text-[11px] text-muted">Horizon</label>
-              <Select id="p-h" name="h" defaultValue={String(horizon)} className="h-9 text-[13px]">{HORIZONS.map((h) => <option key={h} value={h}>{h} jours</option>)}</Select></div>
+            <div><label htmlFor="p-d" className="mb-1 block text-xs text-muted">À partir du</label><Input id="p-d" name="d" type="date" defaultValue={start} className="h-9 text-meta" /></div>
+            <div><label htmlFor="p-h" className="mb-1 block text-xs text-muted">Horizon</label>
+              <Select id="p-h" name="h" defaultValue={String(horizon)} className="h-9 text-meta">{HORIZONS.map((h) => <option key={h} value={h}>{h} jours</option>)}</Select></div>
             <input type="hidden" name="m" value={month} />
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
@@ -98,13 +98,13 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
           <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-forecast-range>
             <h3 className="text-xs font-medium text-muted">Fourchette sur la période</h3>
             <p className="num mt-2 text-xl font-bold tracking-[-0.02em]">{forecast.totalLow === null ? <span className="text-muted">Donnée manquante</span> : `${eur(forecast.totalLow)} – ${eur(forecast.totalHigh)}`}</p>
-            <p className="mt-2 text-[11px] text-muted">Somme des bornes de chaque jour : hypothèse prudente.</p>
-            {forecast.total.value === null && forecast.knownTotal !== null && <p className="mt-1 text-[11px] text-warning">Sur les {forecast.knownDays} jour(s) prévisibles seulement : {eur(forecast.knownTotal)}.</p>}
+            <p className="mt-2 text-xs text-muted">Somme des bornes de chaque jour : hypothèse prudente.</p>
+            {forecast.total.value === null && forecast.knownTotal !== null && <p className="mt-1 text-xs text-warning">Sur les {forecast.knownDays} jour(s) prévisibles seulement : {eur(forecast.knownTotal)}.</p>}
           </article>
           <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <h3 className="text-xs font-medium text-muted">Couverts déjà réservés</h3>
             <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]" data-forecast-reserved>{forecast.reservedCovers.toLocaleString("fr-FR")}</p>
-            <p className="mt-2 text-[11px] text-muted">Réservations en attente ou confirmées ; annulations et non-venues exclues. <Link className="text-accent hover:underline" href="/reservations">Réservations</Link></p>
+            <p className="mt-2 text-xs text-muted">Réservations en attente ou confirmées ; annulations et non-venues exclues. <Link className="text-accent hover:underline" href="/reservations">Réservations</Link></p>
           </article>
         </div>
         {forecast.knownDays === 0 && (
@@ -134,7 +134,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">{FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo n&apos;est pas encore prise en compte. Survolez la colonne « Calendrier » pour le détail de la correction.</p>
+        <p className="mt-2 text-xs text-muted">{FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo n&apos;est pas encore prise en compte. Survolez la colonne « Calendrier » pour le détail de la correction.</p>
       </Card>
 
       <Card className="mt-6" data-forecast-calendar>
@@ -185,7 +185,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
           action={
             <form method="get" action="/finance/previsions" className="flex items-end gap-2" aria-label="Choisir le mois de référence">
               {Object.entries({ e: keep.e, d: keep.d, h: keep.h }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-              <Input aria-label="Mois de référence" name="m" type="month" defaultValue={month} className="h-9 text-[13px]" />
+              <Input aria-label="Mois de référence" name="m" type="month" defaultValue={month} className="h-9 text-meta" />
               <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Changer</button>
             </form>
           }>
@@ -213,7 +213,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <div key={l.key} className="row-span-3 mb-3 grid grid-rows-subgrid gap-0 [&>label]:self-end">
               <Label htmlFor={`sim-${l.param}`}>{l.label}</Label>
               <Input id={`sim-${l.param}`} name={l.param} inputMode="decimal" defaultValue={str(sp[l.param])} placeholder={l.placeholder} />
-              <p className="mt-1 text-[11px] text-muted">{l.hint}</p>
+              <p className="mt-1 text-xs text-muted">{l.hint}</p>
             </div>
           ))}
           <div className="row-span-2 flex items-end gap-2">
@@ -239,7 +239,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">Hypothèses : une hausse de prix ne change pas le coût matière ; une hausse de couverts l&apos;augmente en proportion ; un food cost visé remplace ce calcul. Simulation de gestion, pas un résultat comptable.</p>
+        <p className="mt-2 text-xs text-muted">Hypothèses : une hausse de prix ne change pas le coût matière ; une hausse de couverts l&apos;augmente en proportion ; un food cost visé remplace ce calcul. Simulation de gestion, pas un résultat comptable.</p>
       </Card>
     </>
   );

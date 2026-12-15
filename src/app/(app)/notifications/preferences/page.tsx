@@ -47,7 +47,7 @@ export default async function PreferencesPage() {
             <ul className="mt-3 space-y-2">{p.devices.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2.5 text-sm">
                 <span><span className="font-medium text-fg">{d.label}</span><span className="block text-xs text-muted">Activé le {frDateTime(d.createdAt)}{d.lastSuccessAt ? ` · dernier envoi ${frDateTime(d.lastSuccessAt)}` : ""}</span></span>
-                <ActionForm action={removePushAction} hidden={{ id: d.id }} submit="Retirer" pending="…" className="space-y-1" buttonClass="inline-flex h-8 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />
+                <ActionForm action={removePushAction} hidden={{ id: d.id }} submit="Retirer" pending="…" className="space-y-1" buttonClass="inline-flex h-8 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />
               </li>
             ))}</ul>
           )}

@@ -44,13 +44,13 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
           {PERMISSION_GROUPS.map((g) => (
             <Card key={g.module}>
               <CardTitle>{g.module}</CardTitle>
-              <ul className="space-y-1.5 text-sm">
+              <ul className="space-y-2.5 text-sm">
                 {g.items.map((i) => (
                   <li key={i.code}>
                     <label className="flex items-start gap-2" data-permission={i.code}>
-                      <input type="checkbox" name="permissions" value={i.code} defaultChecked={has(i.code)} className="mt-0.5 accent-[var(--accent)]" />
-                      <span className="flex-1">{i.label}{i.sensitive && <span className="ml-1 text-[11px] text-warning">sensible</span>}</span>
-                      {added.has(i.code) ? <Badge tone="success">ajouté</Badge> : removed.has(i.code) ? <Badge tone="warning">retiré</Badge> : base.has(i.code) ? <span className="text-[11px] text-muted">rôle</span> : null}
+                      <input type="checkbox" name="permissions" value={i.code} defaultChecked={has(i.code)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                      <span className="flex-1">{i.label}{i.sensitive && <span className="ml-1 text-xs text-warning">sensible</span>}</span>
+                      {added.has(i.code) ? <Badge tone="success">ajouté</Badge> : removed.has(i.code) ? <Badge tone="warning">retiré</Badge> : base.has(i.code) ? <span className="text-xs text-muted">rôle</span> : null}
                     </label>
                   </li>
                 ))}
@@ -61,7 +61,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       </ActionForm>
       {(m.added.length > 0 || m.removed.length > 0) && (
         <div className="mt-4">
-          <ActionForm action={resetMemberPermissionsAction} hidden={{ id: m.id }} submit="Revenir aux accès du rôle" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 text-fg" confirm="Retirer tous les accès personnalisés de cette personne ?" />
+          <ActionForm action={resetMemberPermissionsAction} hidden={{ id: m.id }} submit="Revenir aux accès du rôle" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 text-fg" confirm="Retirer tous les accès personnalisés de cette personne ?" />
         </div>
       )}
     </>

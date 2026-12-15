@@ -305,7 +305,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
                 <div><Label htmlFor="r-w">Largeur (m)</Label><Input id="r-w" inputMode="decimal" value={sizeDraft.w} onChange={(e) => setSizeDraft((s) => ({ ...s, w: e.target.value }))} onBlur={applySize} /></div>
                 <div><Label htmlFor="r-h">Profondeur (m)</Label><Input id="r-h" inputMode="decimal" value={sizeDraft.h} onChange={(e) => setSizeDraft((s) => ({ ...s, h: e.target.value }))} onBlur={applySize} /></div>
               </div>
-              <p className="text-[11px] text-muted">Quadrillage : un carreau = 50 cm, un grand carreau = 1 m.</p>
+              <p className="text-xs text-muted">Quadrillage : un carreau = 50 cm, un grand carreau = 1 m.</p>
             </div>
           </div>
         </aside>
@@ -377,9 +377,9 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
       )}
       {isTable && (
         <>
-          <fieldset><legend className="mb-1.5 text-[13px] font-medium text-muted">Forme</legend>
+          <fieldset><legend className="mb-1.5 text-meta font-medium text-muted">Forme</legend>
             <div className="grid grid-cols-3 gap-2">{TABLE_SHAPES.map((s) => (
-              <button key={s.code} type="button" aria-pressed={item.shape === s.code} onClick={() => setShape(s.code)} className={`flex min-h-11 flex-col items-center justify-center rounded-[10px] border text-[11px] font-medium ${item.shape === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+              <button key={s.code} type="button" aria-pressed={item.shape === s.code} onClick={() => setShape(s.code)} className={`flex min-h-11 flex-col items-center justify-center rounded-[10px] border text-xs font-medium ${item.shape === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
                 <PaletteIcon kind="table" shape={s.code} />{s.label}
               </button>
             ))}</div>
@@ -388,7 +388,7 @@ function ItemPanel({ item, onPatch, onRemove, onDuplicate, labelTaken }: { item:
         </>
       )}
       {item.kind === "zone" && (
-        <fieldset><legend className="mb-1.5 text-[13px] font-medium text-muted">Couleur</legend>
+        <fieldset><legend className="mb-1.5 text-meta font-medium text-muted">Couleur</legend>
           <div className="flex gap-2">{ZONE_COLORS.map((c) => (
             <button key={c} type="button" aria-label={`Couleur ${c}`} aria-pressed={item.color === c} onClick={() => onPatch({ color: c })} className={`h-9 w-9 rounded-full border-2 ${item.color === c ? "border-fg" : "border-transparent"}`} style={{ background: c }} />
           ))}</div>

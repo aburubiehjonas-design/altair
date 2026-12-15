@@ -197,7 +197,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
           {notArrived.length ? (
             <ul className="divide-y divide-border">{notArrived.map((c) => (
               <li key={c.employeeId} className="flex items-center gap-3 py-2.5">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent" aria-hidden>{c.initials}</span>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent" aria-hidden>{c.initials}</span>
                 <p className="text-sm text-fg"><span className="font-semibold">{c.name}</span> n&apos;a pas enregistré son arrivée</p>
               </li>
             ))}</ul>
@@ -247,7 +247,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
         </div>
         <nav aria-label="Index alphabétique" className="absolute inset-y-4 right-1.5 hidden flex-col sm:flex items-center justify-between">
           {LETTERS.map((l) => (
-            <button key={l} type="button" disabled={!letters.has(l)} onClick={() => jump(l)} className="w-6 text-[11px] font-semibold leading-none text-fg disabled:text-muted/50">{l}</button>
+            <button key={l} type="button" disabled={!letters.has(l)} onClick={() => jump(l)} className="w-6 text-xs font-semibold leading-none text-fg disabled:text-muted/50">{l}</button>
           ))}
         </nav>
       </section>

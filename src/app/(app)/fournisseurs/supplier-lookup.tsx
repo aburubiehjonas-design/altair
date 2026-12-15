@@ -119,11 +119,11 @@ export function SupplierLookup() {
   };
   return (
     <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3 sm:col-span-2" data-supplier-lookup>
-      <label htmlFor="s-lookup" className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold"><Search className="h-4 w-4 text-accent" aria-hidden />Trouver la fiche du fournisseur</label>
+      <label htmlFor="s-lookup" className="mb-1.5 flex items-center gap-2 text-meta font-semibold"><Search className="h-4 w-4 text-accent" aria-hidden />Trouver la fiche du fournisseur</label>
       <input id="s-lookup" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom de l'entreprise ou SIRET" autoComplete="off"
         className="h-11 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted" />
-      {pending ? <p className="mt-1 text-[11px] text-muted">Recherche dans l&apos;annuaire des entreprises…</p>
-        : !applied && <p className="mt-1 text-[11px] text-muted">Nom, SIRET, TVA et adresse se remplissent depuis l&apos;annuaire public des entreprises.</p>}
+      {pending ? <p className="mt-1 text-xs text-muted">Recherche dans l&apos;annuaire des entreprises…</p>
+        : !applied && <p className="mt-1 text-xs text-muted">Nom, SIRET, TVA et adresse se remplissent depuis l&apos;annuaire public des entreprises.</p>}
       {error && <p className="mt-1 text-xs text-warning" role="status">{error}</p>}
       {results.length > 0 && (
         <ul className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface" role="listbox" aria-label="Entreprises trouvées">
@@ -132,7 +132,7 @@ export function SupplierLookup() {
               <button type="button" onClick={() => pick(r)} className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-surface-2 touch-manipulation" data-suggestion={r.siret}>
                 <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{r.name}{r.closed && <span className="ml-2 text-[11px] font-normal text-danger">fermé</span>}</span>
+                  <span className="block truncate text-sm font-medium">{r.name}{r.closed && <span className="ml-2 text-xs font-normal text-danger">fermé</span>}</span>
                   <span className="block truncate text-xs text-muted">{[r.addressLine, [r.postalCode, r.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Adresse non publiée"} · SIRET {r.siret}</span>
                 </span>
               </button>
@@ -189,7 +189,7 @@ export function SiretLookup() {
   if (!pending && !error && !applied) return null;
   return (
     <div className="-mt-2 sm:col-span-2" data-siret-lookup>
-      {pending ? <p className="text-[11px] text-muted">Recherche du SIRET dans l&apos;annuaire…</p>
+      {pending ? <p className="text-xs text-muted">Recherche du SIRET dans l&apos;annuaire…</p>
         : error ? <p className="text-xs text-warning" role="status">{error}</p>
         : applied && <Proposals {...applied} onDone={(left) => setApplied({ ...applied, conflicts: left })} />}
     </div>

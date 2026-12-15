@@ -71,11 +71,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   })}
                   {canManage && (
                     <details className="mt-3" data-company-edit-toggle={c.legalName}>
-                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
+                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
                       <div className="mt-3"><CompanyEditForm company={{ id: c.id, legalName: c.legalName, legalForm: c.legalForm, siren: c.siren, vatNumber: c.vatNumber, representativeName: c.hrSettings?.representativeName ?? null, representativeTitle: c.hrSettings?.representativeTitle ?? null, registeredAddress: c.hrSettings?.registeredAddress ?? null }} /></div>
                     </details>
                   )}
-                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
+                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}
             </ul>
@@ -100,8 +100,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       Pour remplir les contrats, il manque : {contractNeeds.get(e.id)!.join(", ")}. <Link href={`/administration/etablissements/${e.id}#mentions-employeur`} className="font-semibold underline">Compléter</Link>
                     </p>
                   )}
-                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
-                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
+                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
+                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}
             </ul>
@@ -121,7 +121,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>
             <div className="flex flex-wrap items-center gap-3">
               <a href="/administration/donnees/export" download className={buttonClass("secondary", "sm")} data-export-all>Tout télécharger (ZIP)</a>
-              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
+              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
             </div>
           </Card>
         )}

@@ -49,8 +49,8 @@ export default async function OilsPage({ searchParams }: { searchParams: Promise
                       <td className="num text-right">{c.temperature ? formatTemperature(c.temperature) : "—"}</td>
                       <td className="num text-right">{c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}</td>
                       <td>{c.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                        {c.correctiveAction && <p className="text-[11px] text-muted">Action : {c.correctiveAction}</p>}{c.comment && <p className="text-[11px] text-muted">{c.comment}</p>}
-                        {c.cancelledAt && <p className="text-[11px]"><Badge>annulé</Badge> {c.cancelReason}</p>}</td>
+                        {c.correctiveAction && <p className="text-xs text-muted">Action : {c.correctiveAction}</p>}{c.comment && <p className="text-xs text-muted">{c.comment}</p>}
+                        {c.cancelledAt && <p className="text-xs"><Badge>annulé</Badge> {c.cancelReason}</p>}</td>
                       <td className="text-xs">{by}</td>
                       <td className="text-right">{canManage && !c.cancelledAt && <CancelForm id={c.id} action={cancelOilAction} />}</td>
                     </tr>

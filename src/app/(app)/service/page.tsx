@@ -38,7 +38,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
           <nav aria-label="Raccourcis du service" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {can("logbook.use") && <Link href={`/service/liaison?e=${est.id}`} className="relative lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <BookOpen className="h-5 w-5 text-accent" aria-hidden />Cahier de liaison
-              {!!d.logbookUnread && <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white" aria-label={`${d.logbookUnread} message(s) non lu(s)`}>{d.logbookUnread}</span>}
+              {!!d.logbookUnread && <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white" aria-label={`${d.logbookUnread} message(s) non lu(s)`}>{d.logbookUnread}</span>}
             </Link>}
             {can("cash.count") && <Link href={`/service/caisse?e=${est.id}`} className="lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <Coins className="h-5 w-5 text-accent" aria-hidden />Comptage de caisse

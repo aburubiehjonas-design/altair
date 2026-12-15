@@ -15,8 +15,8 @@ export function DoneButton({ taskId, title, photoRequired = false }: { taskId: s
   return (
     <form action={action} onSubmit={actionSubmit} className="flex shrink-0 flex-col items-end gap-1.5">
       <input type="hidden" name="taskId" value={taskId} />
-      {photoRequired && <label className="flex min-h-10 items-center gap-1.5 rounded-[10px] border border-dashed border-accent bg-accent-soft px-2 text-[11px] font-medium text-fg"><Camera className="h-4 w-4" aria-hidden />Photo exigée
-        <input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={`Photo de preuve : ${title}`} className="max-w-32 text-[11px]" /></label>}
+      {photoRequired && <label className="flex min-h-10 items-center gap-1.5 rounded-[10px] border border-dashed border-accent bg-accent-soft px-2 text-xs font-medium text-fg"><Camera className="h-4 w-4" aria-hidden />Photo exigée
+        <input type="file" name="photo" required accept="image/jpeg,image/png,image/webp" capture="environment" aria-label={`Photo de preuve : ${title}`} className="max-w-32 text-xs" /></label>}
       {note && <input name="comment" maxLength={500} placeholder="Commentaire" aria-label={`Commentaire pour ${title}`} className="h-10 w-44 rounded-[10px] border border-border px-3 text-sm text-fg" />}
       <div className="flex items-center gap-2">
         {!note && <button type="button" onClick={() => setNote(true)} className="text-xs font-medium text-muted hover:text-fg">+ note</button>}
@@ -24,7 +24,7 @@ export function DoneButton({ taskId, title, photoRequired = false }: { taskId: s
           <Check className="h-5 w-5" aria-hidden />{pending ? "…" : "Fait"}
         </button>
       </div>
-      {s.status === "error" && <p role="alert" className="text-[11px] text-danger">{s.message}</p>}
+      {s.status === "error" && <p role="alert" className="text-xs text-danger">{s.message}</p>}
     </form>
   );
 }

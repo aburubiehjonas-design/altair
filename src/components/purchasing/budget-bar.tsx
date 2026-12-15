@@ -15,7 +15,7 @@ export function BudgetBar({ b, adding = "0", compact = false, className }: { b: 
   const spentPct = pctOf(g.spent), afterPct = pctOf(g.after);
   return (
     <div className={cn("min-w-0", className)} data-budget-bar={b.costCenter} data-budget-state={g.state}>
-      <div className="flex items-baseline justify-between gap-2 text-[13px]">
+      <div className="flex items-baseline justify-between gap-2 text-meta">
         <span className="font-semibold">{b.label}{compact ? "" : " · semaine"}</span>
         <span className={cn("num", g.state === "depasse" ? "font-bold text-danger" : "text-muted")}>{formatEUR(g.after)} / {formatEUR(g.budget)}</span>
       </div>
@@ -24,7 +24,7 @@ export function BudgetBar({ b, adding = "0", compact = false, className }: { b: 
         <div className={cn("absolute inset-y-0 left-0", TONE[g.state])} style={{ width: `${spentPct}%` }} />
       </div>
       {!compact && (
-        <p className={cn("mt-1 text-[12px]", g.state === "depasse" ? "text-danger" : "text-muted")}>
+        <p className={cn("mt-1 text-xs", g.state === "depasse" ? "text-danger" : "text-muted")}>
           {g.state === "depasse" ? <>Dépassé de <b className="num">{formatEUR(g.left!.negate())}</b></> : <>Reste <span className="num">{formatEUR(g.left!)}</span></>}
           {b.pendingCount > 0 && <> · {b.pendingCount} à valider</>}
         </p>

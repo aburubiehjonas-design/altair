@@ -59,14 +59,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <input type="hidden" name="p" value="perso" />
         {Object.entries(q.customQs).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {many && <div>
-          <label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-          <Select id="r-e" name="e" defaultValue={q.scope.selection} className="h-11 min-w-48 text-[13px] lg:h-9">
+          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
+          <Select id="r-e" name="e" defaultValue={q.scope.selection} className="h-11 min-w-48 text-meta lg:h-9">
             <option value="all">Tous les établissements (groupe)</option>
             {q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
         </div>}
-        <div><label htmlFor="r-du" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><Input id="r-du" type="date" name="du" defaultValue={q.period.from} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
-        <div><label htmlFor="r-au" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><Input id="r-au" type="date" name="au" defaultValue={q.period.to} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
+        <div><label htmlFor="r-du" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><Input id="r-du" type="date" name="du" defaultValue={q.period.from} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
+        <div><label htmlFor="r-au" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><Input id="r-au" type="date" name="au" defaultValue={q.period.to} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
         <button type="submit" className={small}>Afficher</button>
       </form>
 
@@ -123,9 +123,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                       <li key={i.key} className="flex items-center gap-2" data-indicator={i.key}>
                         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm lg:min-h-9">
                           <input type="checkbox" name="ind" value={i.key} defaultChecked={at >= 0} className="h-4 w-4 shrink-0" />
-                          <span className="min-w-0">{i.label}{i.sensitive && <span className="ml-1 text-[11px] text-muted">(confidentiel)</span>}</span>
+                          <span className="min-w-0">{i.label}{i.sensitive && <span className="ml-1 text-xs text-muted">(confidentiel)</span>}</span>
                         </label>
-                        <Input type="number" name={`rang_${i.key}`} min={1} max={REPORT_INDICATORS.length} defaultValue={at >= 0 ? at + 1 : ""} aria-label={`Rang : ${i.label}`} className="h-11 w-16 shrink-0 px-2 text-center text-[13px] lg:h-9" />
+                        <Input type="number" name={`rang_${i.key}`} min={1} max={REPORT_INDICATORS.length} defaultValue={at >= 0 ? at + 1 : ""} aria-label={`Rang : ${i.label}`} className="h-11 w-16 shrink-0 px-2 text-center text-meta lg:h-9" />
                       </li>
                     );
                   })}</ul>

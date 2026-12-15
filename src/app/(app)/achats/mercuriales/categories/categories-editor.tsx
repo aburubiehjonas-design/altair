@@ -102,7 +102,7 @@ export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[
           <div className="flex flex-wrap gap-2">
             {suggestions.map((sg) => (
               <button key={sg.family} type="button" disabled={pending} onClick={() => addPreset(sg.family)} data-category-suggestion={sg.family}
-                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-[13px] font-semibold hover:border-accent disabled:opacity-50 touch-manipulation">
+                className="flex h-10 items-center gap-2 rounded-full border border-dashed border-border bg-surface pl-1.5 pr-3 text-meta font-semibold hover:border-accent disabled:opacity-50 touch-manipulation">
                 <ProductThumb src={sg.visual} size="sm" /><Plus className="h-3.5 w-3.5 text-muted" aria-hidden />{sg.family}
               </button>
             ))}

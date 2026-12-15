@@ -93,7 +93,7 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
       title={canEdit ? "Glisser pour décaler, bord gauche pour le début, bord droit pour la fin, clic pour ouvrir" : undefined}
       onKeyDown={(e) => { if (e.key === "Enter") router.push(href); }}
       onPointerDown={(ev) => onDown("move", ev)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDelta(null); }}
-      className={cn("absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-[11px]", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
+      className={cn("absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-xs", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
       style={{ left, width: w }}>
       <span className="num pointer-events-none whitespace-nowrap">{delta ? `${hmOf(s0)} - ${hmOf(e0)}` : label}</span>
       {validated && <ValidatedMark className="pointer-events-none ml-1" />}

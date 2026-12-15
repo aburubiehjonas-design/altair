@@ -61,7 +61,7 @@ export default async function SetMenusPage({ searchParams }: { searchParams: Pro
               </Card>
             );
           })}
-          <p className="text-[11px] text-muted">Prix TTC saisis par vous. Coût matière : estimation de gestion depuis les fiches techniques (dernier prix d&apos;achat connu), jamais un résultat comptable.</p>
+          <p className="text-xs text-muted">Prix TTC saisis par vous. Coût matière : estimation de gestion depuis les fiches techniques (dernier prix d&apos;achat connu), jamais un résultat comptable.</p>
         </div>
       )}
     </>

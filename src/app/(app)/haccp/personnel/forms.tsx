@@ -78,7 +78,7 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
               <option value="date">Me le rappeler à une date</option>
             </Select>
             {renew === "date" && <Input name="renewOn" type="date" min={today} required className="mt-2" aria-label="Date du rappel" />}
-            <p className="mt-1 text-[11px] text-muted">Aucune durée légale (à faire valider) : votre choix.</p>
+            <p className="mt-1 text-xs text-muted">Aucune durée légale (à faire valider) : votre choix.</p>
           </div>
         </div>
       </details>

@@ -58,7 +58,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           <CardTitle>Légende, réseaux et heure</CardTitle>
           {editable ? (
             <ActionForm action={updatePostAction} hidden={{ id: p.id }} submit="Enregistrer">
-              <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
+              <fieldset><legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
                   <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={p.networks.includes(n.code)} className="h-5 w-5" />{n.label}</label>
                 ))}</div>

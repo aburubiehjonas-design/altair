@@ -25,14 +25,14 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
     <form action={submit} className="space-y-4">
       <input type="hidden" name="equipmentId" value={eq} />
       <input type="hidden" name="severity" value={sev} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Équipement</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">Équipement</legend>
         <div className="grid grid-cols-2 gap-2">{equipment.map((e) => (
           <button key={e.id} type="button" aria-pressed={eq === e.id} onClick={() => setEq(e.id)} className={`min-h-12 rounded-xl border px-3 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold text-fg">{e.name}</span>{e.location && <span className="block text-[11px] text-muted">{e.location}</span>}
+            <span className="block font-semibold text-fg">{e.name}</span>{e.location && <span className="block text-xs text-muted">{e.location}</span>}
           </button>
         ))}</div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Gravité</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">Gravité</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{severities.map((x) => (
           <button key={x.code} type="button" aria-pressed={sev === x.code} onClick={() => setSev(x.code)}
             className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-semibold leading-tight ${sev === x.code ? (x.code === "bloquant" ? "border-danger bg-danger/10 text-danger" : "border-accent bg-accent-soft text-fg") : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-2"}`}>{x.label}</button>
@@ -124,7 +124,7 @@ export function DetailsForm({ initial }: { initial: DetailsInitial }) {
   );
 }
 
-const fileBox = "block w-full cursor-pointer rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 py-3 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-accent";
+const fileBox = "block w-full cursor-pointer rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 py-3 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-meta file:font-semibold file:text-accent";
 
 /** Devis du réparateur : PDF lu automatiquement (montants, numéro, date) ; la saisie l'emporte toujours sur la lecture. */
 export function QuoteForm({ issueId, today, defaultRepairer }: { issueId: string; today: string; defaultRepairer?: string | null }) {

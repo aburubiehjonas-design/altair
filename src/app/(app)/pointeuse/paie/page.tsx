@@ -38,10 +38,10 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
         actions={
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
-              <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
+              <div><label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
                 <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
             )}
-            <div><label htmlFor="p-m" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
+            <div><label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
             <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
@@ -76,7 +76,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                     <tr key={r.employee.id} data-payroll-row={r.employee.name}>
                       <td className="whitespace-nowrap"><span className="font-medium">{r.employee.name}</span><span className="block text-xs text-muted">{r.employee.team}</span></td>
                       <td className="whitespace-nowrap text-xs">{r.contract ? `${contractKindLabel(r.contract.kind)}${r.contract.weeklyHours ? ` ${r.contract.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}` : <span className="text-warning">Aucun contrat</span>}</td>
-                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-[11px] font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}{r.elsewhereHidden && <span className="block text-[11px] font-normal text-muted">+ heures dans un autre établissement (hors de votre périmètre)</span>}{r.elsewherePendingMin > 0 && <span className="block text-[11px] font-normal text-muted">{hh(r.elsewherePendingMin)} planifiées ailleurs, à valider</span>}</td>
+                      <td className="num text-right font-medium">{hh(r.workedMin)}{r.elsewhereMin > 0 && <span className="block text-xs font-normal text-muted">+ {hh(r.elsewhereMin)} ailleurs</span>}{r.elsewhereHidden && <span className="block text-xs font-normal text-muted">+ heures dans un autre établissement (hors de votre périmètre)</span>}{r.elsewherePendingMin > 0 && <span className="block text-xs font-normal text-muted">{hh(r.elsewherePendingMin)} planifiées ailleurs, à valider</span>}</td>
                       <td className="num text-right">{hh(r.split.comp10)}</td>
                       <td className="num text-right">{hh(r.split.comp25)}</td>
                       <td className="num text-right">{hh(r.split.ot10)}</td>
@@ -89,8 +89,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                   ))}</tbody>
                 </table>
               </div>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted" data-ot-help>Majorations HCR <Hint rule="heures_sup" /></div>
-              <details className="mt-1 text-[11px] text-muted"><summary className="cursor-pointer">Détails du calcul</summary><p className="mt-1">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p></details>
+              <div className="mt-3 flex items-center gap-1.5 text-xs text-muted" data-ot-help>Majorations HCR <Hint rule="heures_sup" /></div>
+              <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Détails du calcul</summary><p className="mt-1">Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.</p></details>
             </Card>
           )}
           {hasPermission(s.ctx, "team.sensitive") && <DeductionsCard ctx={s.ctx} establishmentId={est.id} month={month} employees={p.rows.map((r) => ({ id: r.employee.id, name: r.employee.name }))} />}

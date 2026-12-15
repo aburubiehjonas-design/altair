@@ -69,7 +69,7 @@ type Post = Awaited<ReturnType<typeof listPosts>>[number];
 function Thumb({ p }: { p: Post }) {
   const src = p.mediaIds.length ? `/media/${p.mediaIds[0]}` : p.hasImage ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}` : null;
   return src ? <Img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
-    : <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-[11px] text-muted">image à préparer</span>;
+    : <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs text-muted">image à préparer</span>;
 }
 
 /* ──────────────── Publications ──────────────── */
@@ -154,7 +154,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                   return (
                     <Link key={p.id} href={`/reseaux-sociaux/${p.id}`} className="block hover:opacity-90" data-post={p.visualTitle ?? p.id} data-post-status={p.status}>
                       <Thumb p={p} />
-                      <span className="block text-[11px] text-muted">{p.time} · {p.kind === "post" ? st.label.toLowerCase() : kindLabel(p.kind).toLowerCase()}</span>
+                      <span className="block text-xs text-muted">{p.time} · {p.kind === "post" ? st.label.toLowerCase() : kindLabel(p.kind).toLowerCase()}</span>
                     </Link>
                   );
                 })}</div>
@@ -195,7 +195,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
                 <li key={p.id}>
                   <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
                     <Img src={p.url} alt={p.title} className="aspect-square w-full rounded object-cover" loading="lazy" />
-                    <span className="mt-1 flex items-center gap-1 text-[11px]">
+                    <span className="mt-1 flex items-center gap-1 text-xs">
                       <input type={kind === "carrousel" ? "checkbox" : "radio"} name="mediaIds" value={p.id} className="h-4 w-4" required={kind !== "carrousel"} />
                       <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
                     </span>
@@ -206,7 +206,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
             <p className="mt-2 text-xs"><Link href={`${base(network)}/photos`} className="text-accent hover:underline">Ajouter des photos</Link> · <Link href="/reseaux-sociaux/nouveau" className="text-accent hover:underline">Un visuel du Studio</Link></p>
           </Card>
           <Card>
-            <fieldset className="mb-3"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
+            <fieldset className="mb-3"><legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
               <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
                 <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={n.code === network || settings.networks.includes(n.code)} className={box} />{n.label}</label>
               ))}</div>
@@ -363,7 +363,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                   <div><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" defaultValue={page.email ?? ""} /></div>
                 </div>
                 <div><Label htmlFor="website">Site</Label><Input id="website" name="website" defaultValue={page.website ?? ""} placeholder="https://" /></div>
-                <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Horaires (ex. 12:00-14:30 19:00-22:30, vide = fermé)</legend>
+                <fieldset><legend className="mb-1.5 text-meta font-medium text-fg/90">Horaires (ex. 12:00-14:30 19:00-22:30, vide = fermé)</legend>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{PAGE_DAYS.map((d) => (
                     <label key={d} className="flex items-center gap-2 text-sm"><span className="w-20">{DAY_LABELS[d]}</span><Input name={`h_${d}`} defaultValue={dayValue(d)} aria-label={`Horaires ${DAY_LABELS[d]}`} /></label>
                   ))}</div>

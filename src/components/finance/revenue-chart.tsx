@@ -33,7 +33,7 @@ export function RevenueChart({ data }: { data: { date: string; amountHt: string 
                 <title>{`${d.date.split("-").reverse().join("/")} : ${formatEUR(values[i]!)} HT`}</title>
               </rect>
               {(i === 0 || i === data.length - 1 || data.length <= 14 || i % 7 === 0) && (
-                <text x={pad + i * bw + bw / 2} y={H + 16} textAnchor="middle" fontSize="10.5" fill="var(--text-muted)">{d.date.slice(8)}/{d.date.slice(5, 7)}</text>
+                <text x={pad + i * bw + bw / 2} y={H + 16} textAnchor="middle" fontSize="12" fill="var(--text-muted)">{d.date.slice(8)}/{d.date.slice(5, 7)}</text>
               )}
             </g>
           );

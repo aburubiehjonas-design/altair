@@ -23,8 +23,8 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         description="Ce que vous savez de votre établissement : il sert seulement à proposer quelles obligations semblent le concerner (à confirmer). Tout est facultatif."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="p-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="p-e" name="e" defaultValue={id ?? ""} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+              <Select id="p-e" name="e" defaultValue={id ?? ""} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!data ? <p className="text-sm text-muted">Aucun établissement.</p> : (
@@ -41,10 +41,10 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
                 <div className="flex justify-between gap-3"><dt className="text-muted">Code APE</dt><dd className="text-right">{data.establishment.apeCode ?? "Donnée manquante"}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">Convention collective (IDCC)</dt><dd className="text-right">{data.establishment.idcc ?? "Donnée manquante"}</dd></div>
               </dl>
-              <p className="mt-2 text-[11px] text-muted">IDCC à confirmer avec l&apos;expert-comptable. <Link href="/administration" className="text-accent hover:underline">Modifier dans Administration</Link></p>
+              <p className="mt-2 text-xs text-muted">IDCC à confirmer avec l&apos;expert-comptable. <Link href="/administration" className="text-accent hover:underline">Modifier dans Administration</Link></p>
             </Card>
             <FigureCard figure={data.activeContracts} />
-            <p className="text-[11px] text-muted">Comptage ALTAIR, pas l&apos;effectif légal.</p>
+            <p className="text-xs text-muted">Comptage ALTAIR, pas l&apos;effectif légal.</p>
           </div>
         </div>
       )}

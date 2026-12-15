@@ -16,6 +16,7 @@ import { open } from "@/lib/auth/secret-box";
 import { D, Money, addDays, labelSimilarity, matchDocument, normalizeLabel, type DocumentLine, type DocumentMatch, type ExpectedLine } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
 import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
+import { resolveItemContent } from "@/lib/finance/stock";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "./audit";
@@ -60,7 +61,7 @@ async function expectedLines(ctx: AccessContext, o: Order, basis: "commande" | "
  * de 3 par commande (À payer, Factures, Contrôle des commandes lisaient jusqu'à 1 200 requêtes par page).
  */
 export interface ExpectedPrefetch {
-  lines: { line: typeof schema.purchaseOrderLines.$inferSelect; name: string; unit: string; barcode: string | null; supplierRef: string | null; packSize: string | null }[];
+  lines: { line: typeof schema.purchaseOrderLines.$inferSelect; name: string; unit: string; barcode: string | null; supplierRef: string | null; packSize: string | null; netQuantity: string | null; netUnit: string | null }[];
   aliases: { itemId: string | null; label: string }[];
   offers: { itemId: string; supplierId: string; ref: string | null; label: string | null }[];
 }
@@ -68,7 +69,7 @@ export interface ExpectedPrefetch {
 async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<ExpectedPrefetch> {
   if (!orders.length) return { lines: [], aliases: [], offers: [] };
   const L = schema.purchaseOrderLines, I = schema.purchaseItems;
-  const lines = await dbx.select({ line: L, name: I.name, unit: I.unit, barcode: I.barcode, supplierRef: I.supplierRef, packSize: I.packSize })
+  const lines = await dbx.select({ line: L, name: I.name, unit: I.unit, barcode: I.barcode, supplierRef: I.supplierRef, packSize: I.packSize, netQuantity: I.netQuantity, netUnit: I.netUnit })
     .from(L).innerJoin(I, eq(I.id, L.itemId)).where(and(inArray(L.orderId, orders.map((o) => o.id)), eq(L.organizationId, ctx.organizationId))).orderBy(L.orderId, L.position);
   const ids = [...new Set(lines.map((l) => l.line.itemId))];
   const sups = [...new Set(orders.map((o) => o.supplierId))];
@@ -85,8 +86,8 @@ function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPr
   const own = data.lines.filter((l) => l.line.orderId === o.id).sort((a, b) => a.line.position - b.line.position);
   const offers = data.offers.filter((x) => x.supplierId === o.supplierId);
   const received = basis === "facture" && o.status === "received";
-  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize }) => ({
-    lineId: l.id, itemId: l.itemId, name, unit,
+  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => ({
+    lineId: l.id, itemId: l.itemId, name, unit, content: resolveItemContent({ name, unit, netQuantity, netUnit }),
     aliases: [...data.aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label), ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!)],
     references: [barcode, supplierRef, ...offers.filter((x) => x.itemId === l.itemId).map((x) => x.ref)].filter((x): x is string => !!x),
     packSize: l.packSize ?? packSize,
@@ -154,6 +155,23 @@ export async function scanDeliveryNote(ctx: AccessContext, orderId: string, byte
     });
   }
   return { scanId: scan.id, status, error, control };
+}
+
+/**
+ * Retirer un bon de livraison lu (photo floue, mauvais document : Jonas, 15/12/2026 « impossible de retirer le bon ») : la lecture
+ * et sa photo sont supprimées, la commande revient à « aucun bon lu » (ou au bon précédent). Inscrit au journal d'audit.
+ */
+export async function removeDeliveryNoteScan(ctx: AccessContext, orderId: string, scanId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const o = await loadOrder(ctx, orderId, dbx);
+  if (!o || !isUuid(scanId)) throw new SupplierControlError("Bon de livraison introuvable.");
+  const S = schema.deliveryNoteScans;
+  await dbx.transaction(async (tx) => {
+    const r = await tx.delete(S).where(and(eq(S.id, scanId), eq(S.orderId, o.id), eq(S.organizationId, ctx.organizationId))).returning({ id: S.id, status: S.status });
+    if (!r.length) throw new SupplierControlError("Bon de livraison introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "purchase_order.delivery_note_removed", entityType: "purchase_order", entityId: o.id,
+      before: { scanId, status: r[0]!.status } });
+  });
 }
 
 /**

@@ -34,7 +34,7 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
     <>
       <Icon className="h-6 w-6 shrink-0" aria-hidden />
       <span className="text-left leading-tight">
-        <span className="block text-[11px] font-medium opacity-75">{live ? "Disponible sur" : "Bientôt sur"}</span>
+        <span className="block text-xs font-medium opacity-75">{live ? "Disponible sur" : "Bientôt sur"}</span>
         <span className="block font-display text-[17px] font-bold tracking-[-0.01em]">{store.name}</span>
       </span>
       <span className="st-soon ml-1">{store.devices}</span>

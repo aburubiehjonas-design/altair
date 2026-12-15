@@ -27,7 +27,7 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
       <input type="hidden" name="frequency" value={freq} />
       {days.map((d) => <input key={d} type="hidden" name="weekday" value={d} />)}
       <div><Label htmlFor="t-title" required>Tâche</Label><Input id="t-title" name="title" required maxLength={120} defaultValue={initial.title} placeholder="Ex. Commande boucher, sortir les poubelles" /></div>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Quand</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">Quand</legend>
         <div className="grid grid-cols-2 gap-2">{frequencies.map((f) => (
           <button key={f.code} type="button" aria-pressed={freq === f.code} onClick={() => setFreq(f.code)} className={`min-h-11 rounded-[10px] border px-2 text-xs font-semibold text-fg ${freq === f.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{f.label}</button>
         ))}</div>

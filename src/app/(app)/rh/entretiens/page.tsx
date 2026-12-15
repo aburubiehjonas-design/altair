@@ -109,7 +109,7 @@ export default async function RhInterviewsPage({ searchParams }: { searchParams:
           })}
         </ul>
       )}
-      <p className="mt-4 text-[11px] text-muted">{REVIEW_RULES.source}</p>
+      <p className="mt-4 text-xs text-muted">{REVIEW_RULES.source}</p>
     </RhShell>
   );
 }
