@@ -18,7 +18,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import type { Figure } from "@/lib/finance";
 import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
 import { contractChains } from "@/lib/team/hr";
@@ -416,6 +416,3 @@ export async function revokeValidation(userId: string, code: string, reason: str
 
 /** Alertes transmises à l'assistant IA : jamais les données RH de conformité (ADR-095). */
 export const alertsForAssistant = <T extends { kind: string }>(alerts: T[]): T[] => alerts.filter((a) => a.kind !== "conformite_rh");
-
-/** Ce qui peut servir d'option de justificatif (sélecteur de la page) : hasPermission documents.view requis côté appelant. */
-export const canAttachProof = (ctx: AccessContext) => hasPermission(ctx, "compliance.manage") && hasPermission(ctx, "documents.view");

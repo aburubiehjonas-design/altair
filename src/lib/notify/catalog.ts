@@ -156,7 +156,6 @@ export const DELIVERY_STATUSES = [
   { code: "desactive", label: "Désactivé par la personne" },
   { code: "indisponible", label: "Canal indisponible" },
 ] as const;
-export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number]["code"];
 export const deliveryStatusLabel = (s: string) => DELIVERY_STATUSES.find((x) => x.code === s)?.label ?? s;
 
 /** Numéro de téléphone pour les SMS : format international +33…, 8 à 15 chiffres. Renvoie null si invalide. */

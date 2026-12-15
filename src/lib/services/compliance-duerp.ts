@@ -14,7 +14,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
-  ACTION_STATUSES, DUERP_DISCLAIMER, DUERP_TEMPLATE, GRAVITY, HAZARDS, PRIORITY_LABEL, PROBABILITY, actionStatusLabel, hazardLabel, isHazard, riskPriority,
+  ACTION_STATUSES, DUERP_DISCLAIMER, DUERP_TEMPLATE, GRAVITY, PRIORITY_LABEL, PROBABILITY, actionStatusLabel, hazardLabel, isHazard, riskPriority,
 } from "@/lib/compliance/duerp";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { ComplianceError } from "./compliance";
@@ -253,5 +253,3 @@ export async function duerpPdf(v: { versionNo: number; note: string; publishedAt
   blocks.push({ kind: "space", size: 16 }, { kind: "signatures", left: ["L'employeur", "Nom, date et signature"], right: ["Avis du professionnel consulté", "Nom, qualité, date"] });
   return renderPdf(blocks, { title: `DUERP ${s.establishmentName} v${v.versionNo}`, author: "ALTAIR", subject: "Document unique (modèle à valider)", footer: "ALTAIR · modèle à valider par un professionnel" });
 }
-
-export const DUERP_HAZARDS = HAZARDS;

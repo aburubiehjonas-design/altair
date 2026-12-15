@@ -159,8 +159,6 @@ export async function groupDashboard(ctx: AccessContext, period: Period, mode: C
   };
 }
 
-export type GroupDashboard = Awaited<ReturnType<typeof groupDashboard>>;
-
 const toSummary = (l: GroupLine, companyName: string): SummaryEstablishment => ({
   name: l.name, companyName,
   finance: l.finance, reviewAverage: l.reviews?.average ?? null, reviewCount: l.reviews?.count ?? null, readiness: l.readiness, treasury: l.treasury, budget: l.budget,

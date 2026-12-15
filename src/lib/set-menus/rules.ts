@@ -9,8 +9,6 @@ export const MENU_CATEGORIES = [
   { code: "groupe", label: "Menus de groupe", hint: "Proposés aux groupes, séminaires et privatisations." },
   { code: "evenement", label: "Menus d'événement", hint: "Noël, Saint-Valentin, Nouvel An… actifs à leurs dates." },
 ] as const;
-export type MenuCategory = (typeof MENU_CATEGORIES)[number]["code"];
-export const categoryLabel = (c: string) => MENU_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
 /** Occasions proposées ; les dates restent celles que vous saisissez (aucune date imposée). */
 export const OCCASIONS = [

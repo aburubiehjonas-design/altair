@@ -36,7 +36,6 @@ export type CardItem = {
   /** Largeur disponible (points) avant le texte voisin de la même ligne ou la marge : un texte plus long l'occupe avant d'être réduit. */
   room?: number;
 };
-export type CardPage = { n: number; w: number; h: number };
 /** Modifications d'une version de la carte : nouveau texte par élément (chaîne vide = texte effacé). */
 export type CardEdits = Record<string, string>;
 
@@ -189,8 +188,6 @@ export function cardFileName(title: string): string {
   const slug = title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "carte";
   return `${slug.startsWith("carte") ? "" : "carte-"}${slug}.pdf`;
 }
-
-export const isHex = (v: string) => hex.test(v);
 
 /** Relecture des textes enregistrés (jsonb) : un élément mal formé est écarté, jamais affiché au hasard. */
 const itemSchema = z.object({

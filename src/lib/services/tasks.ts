@@ -104,8 +104,6 @@ export async function listTasks(ctx: AccessContext, establishmentId: string, opt
     .orderBy(sql`${t.dueTime} NULLS LAST`, asc(t.title));
 }
 
-export type DayTask = Awaited<ReturnType<typeof dayTasks>>["tasks"][number];
-
 /** Tâches prévues un jour donné, avec leur état (faite, en retard, à faire). */
 export async function dayTasks(ctx: AccessContext, establishmentId: string, now: Date = new Date(), day?: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "tasks.view");

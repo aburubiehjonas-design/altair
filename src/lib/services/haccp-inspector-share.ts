@@ -114,8 +114,8 @@ export type HaccpCoolingSummary = { done: number; measured: number; maxMinutes: 
 /** Synthèse de la période : nombre d'enregistrements et d'écarts par rubrique (annulés exclus), actions correctives. */
 export async function haccpPeriodSummary(organizationId: string, establishmentId: string, period: { from: string; to: string }, dbx: DB = defaultDb) {
   if (!DAY_RE.test(period.from) || !DAY_RE.test(period.to)) throw new HaccpError("Période invalide.");
-  // Noms de colonnes fixes (ci-dessous), dates vérifiées au format AAAA-MM-JJ juste au-dessus.
-  const between = (col: string) => sql.raw(`(${col} AT TIME ZONE 'Europe/Paris')::date BETWEEN '${period.from}'::date AND '${period.to}'::date`);
+  // Noms de colonnes fixes (ci-dessous) ; dates passées en paramètres (vérifiées au format AAAA-MM-JJ juste au-dessus).
+  const between = (col: string) => sql`(${sql.raw(col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${period.from}::date AND ${period.to}::date`;
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {
     const r = await dbx.execute(sql`SELECT count(*)::int AS total, ${nc ? sql.raw(`count(*) FILTER (WHERE ${nc})::int`) : sql`NULL::int`} AS nc
       FROM ${sql.raw(table)} WHERE organization_id = ${organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL AND ${between(at)}${extra ? sql.raw(` AND ${extra}`) : sql``}`);

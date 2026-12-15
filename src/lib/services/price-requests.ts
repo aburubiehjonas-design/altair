@@ -26,8 +26,6 @@ import { membersWithAccess } from "./reputation-policy";
 import { requireEstablishment } from "./scope";
 
 export class PriceRequestError extends Error {}
-export type PriceRequestStatus = "brouillon" | "envoyee" | "attribuee" | "annulee";
-export const PRICE_REQUEST_STATUS: Record<PriceRequestStatus, string> = { brouillon: "Brouillon", envoyee: "Envoyée", attribuee: "Commandes créées", annulee: "Annulée" };
 
 const R = schema.priceRequests, L = schema.priceRequestLines, RS = schema.priceRequestSuppliers, RO = schema.priceRequestOffers;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];

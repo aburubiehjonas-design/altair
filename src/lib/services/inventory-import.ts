@@ -21,10 +21,6 @@ import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "./purchases";
 export class InventoryImportError extends Error {}
 
 export type ImportStatus = "ok" | "converti" | "a_creer" | "non_reconnu" | "quantite_illisible" | "unite_incompatible" | "doublon";
-export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
-  ok: "Reconnu", converti: "Reconnu, unité convertie", a_creer: "Produit à créer", non_reconnu: "Produit non reconnu",
-  quantite_illisible: "Quantité illisible", unite_incompatible: "Unité incompatible", doublon: "Produit déjà présent plus haut",
-};
 
 export interface ImportPreviewRow {
   line: number; label: string; rawQuantity: string; rawUnit: string | null;

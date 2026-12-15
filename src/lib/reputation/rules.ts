@@ -8,7 +8,7 @@ import { z } from "zod";
 import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
 
-export { findForbiddenWords, normalizeWord } from "./words";
+export { findForbiddenWords,  } from "./words";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" }, { code: "tripadvisor", label: "Tripadvisor" }, { code: "thefork", label: "TheFork" },
@@ -17,7 +17,6 @@ export const REVIEW_SOURCES = [
 ] as const;
 export type ReviewSource = (typeof REVIEW_SOURCES)[number]["code"];
 export const sourceLabel = (c: string) => REVIEW_SOURCES.find((s) => s.code === c)?.label ?? c;
-export const isSource = (c: string): c is ReviewSource => REVIEW_SOURCES.some((s) => s.code === c);
 
 export type Sentiment = "negatif" | "neutre" | "positif";
 export const sentimentOf = (rating: number): Sentiment => (rating <= 2 ? "negatif" : rating === 3 ? "neutre" : "positif");
@@ -74,7 +73,6 @@ export const replyActionLabel = (c: string | null | undefined) => REPLY_ACTIONS.
 
 export type Level = 1 | 2 | 3 | 4 | 5;
 export type LevelKey = "1" | "2" | "3" | "4" | "5";
-export const LEVELS: Level[] = [5, 4, 3, 2, 1];
 export const levelOf = (rating: number): LevelKey => String(Math.min(5, Math.max(1, Math.round(rating)))) as LevelKey;
 /** Défaut : 5 ★ remercier, 4 ★ remercier et inviter, 3 ★ demander un retour, 2 ★ transmettre, 1 ★ alerte immédiate. */
 export const DEFAULT_LEVELS: Record<Level, ReplyAction> = { 5: "remercier", 4: "remercier_inviter", 3: "demander_retour", 2: "transmettre", 1: "alerte" };
@@ -87,8 +85,6 @@ export const TONES = [
 export type Tone = (typeof TONES)[number]["code"];
 export const LANGUAGES = [{ code: "fr", label: "Français" }, { code: "en", label: "English" }] as const;
 export type Lang = (typeof LANGUAGES)[number]["code"];
-export const toneLabel = (c: string) => TONES.find((t) => t.code === c)?.label.replace(/ \(.*$/, "") ?? c;
-export const languageLabel = (c: string) => LANGUAGES.find((l) => l.code === c)?.label ?? c;
 
 /** Une alerte immédiate ou une transmission ne vaut que pour un avis récent (un import d'historique ne réveille personne). */
 export const IMMEDIATE_WINDOW_DAYS = 7;

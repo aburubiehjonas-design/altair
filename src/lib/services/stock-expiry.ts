@@ -22,7 +22,6 @@ export const EXPIRY_KINDS = [
   { code: "dlc", label: "DLC", long: "Date limite de consommation" },
   { code: "ddm", label: "DDM", long: "Date de durabilité minimale (ex-DLUO)" },
 ] as const;
-export type ExpiryKind = (typeof EXPIRY_KINDS)[number]["code"];
 export const CLOSE_REASONS = [
   { code: "ecoule", label: "Écoulé (consommé)" },
   { code: "perte", label: "Jeté (perte déclarée)" },

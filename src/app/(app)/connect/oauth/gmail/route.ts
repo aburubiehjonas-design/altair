@@ -2,11 +2,12 @@ import { cookies } from "next/headers";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { GMAIL_FLOW_COOKIE, MailboxError, beginGmailConnect } from "@/lib/services/mailbox";
+import { redirectTo } from "@/lib/http/redirect";
 
 /** « Relier une boîte Gmail » : demande protégée (état + PKCE dans un cookie chiffré), puis page de Google. ?e= établissement de la boîte. */
 export async function GET(req: Request) {
   const s = await routeSession();
-  if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
+  if (!s?.ctx) return redirectTo("/login", 302);
   if (!hasPermission(s.ctx, "mail.manage")) return new Response("Accès refusé", { status: 403 });
   const e = new URL(req.url).searchParams.get("e");
   try {
@@ -15,6 +16,6 @@ export async function GET(req: Request) {
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
   } catch (err) {
     const msg = err instanceof MailboxError ? err.message : "Connexion Gmail impossible pour le moment.";
-    return Response.redirect(new URL(`/boite-mail/boites?erreur=${encodeURIComponent(msg)}`, req.url), 302);
+    return redirectTo(`/boite-mail/boites?erreur=${encodeURIComponent(msg)}`, 302);
   }
 }

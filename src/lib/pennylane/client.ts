@@ -189,15 +189,6 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   };
 }
 
-/**
- * Identifiant Pennylane du fournisseur (ou du client) d'une facture. La documentation (lue le 15/12/2026) ne donne
- * dans la facture que `supplier: { id, url }` (ou `customer`), sans le nom : le nom est lu à part, GET /suppliers/{id}.
- */
-export function thirdPartyRef(kind: PennylaneKind, o: Record<string, unknown>): string | null {
-  if (kind !== "supplier_invoice" && kind !== "customer_invoice") return null;
-  return text(pick(o, kind === "supplier_invoice" ? ["supplier.id", "supplier_id"] : ["customer.id", "customer_id"]), 40);
-}
-
 /** Nom d'un fournisseur ou d'un client lu par GET /suppliers/{id} ou /customers/{id} (champ « name »). */
 export function parseThirdPartyName(body: unknown): string | null {
   const o = (body ?? {}) as Record<string, unknown>;

@@ -84,7 +84,6 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
     },
   };
 }
-export type MyServiceDay = Awaited<ReturnType<typeof myServiceDay>>;
 
 /** Équipes proposées pour une liste de contrôle ou une tâche : celles des salariés de l'établissement, puis les équipes types. */
 export async function establishmentTeams(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<string[]> {

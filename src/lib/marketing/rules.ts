@@ -11,7 +11,6 @@ export const SEGMENTS = [
   { code: "recompense", label: "Récompense de fidélité à offrir", hint: "Au moins une récompense disponible (programme de fidélité actif)." },
   { code: "presque", label: "À une visite d'une récompense", hint: "Plus qu'une visite avant la prochaine récompense (programme actif)." },
 ] as const;
-export type Segment = (typeof SEGMENTS)[number]["code"];
 export const segmentLabel = (c: string) => {
   const tag = segmentTag(c);
   return tag !== null ? `Clients avec l'étiquette « ${tag} »` : SEGMENTS.find((s) => s.code === c)?.label ?? c;
@@ -109,7 +108,6 @@ export const CAMPAIGN_TEMPLATES = [
     body: "Bonjour {prénom},\n\nMerci d'être venu nous voir récemment, nous espérons que vous avez passé un bon moment.\n\nVotre avis nous aide beaucoup, et nous serons ravis de vous accueillir à nouveau.\n\nÀ bientôt,\nL'équipe",
     sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite." },
 ] as const;
-export type CampaignTemplate = (typeof CAMPAIGN_TEMPLATES)[number];
 export const findTemplate = (code: string | null | undefined) => CAMPAIGN_TEMPLATES.find((t) => t.code === code) ?? null;
 
 /** Suggestions du jour : modèles dont le segment compte au moins un client d'accord, le plus grand public d'abord. */

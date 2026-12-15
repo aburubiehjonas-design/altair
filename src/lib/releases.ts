@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.471.0",
+    date: "2026-12-15",
+    title: "Grand ménage du code, retours plus fiables",
+    highlights: [
+      { text: "Les retours après une connexion Google, Meta ou Canva et le bouton « Réserver » de Google ramènent toujours sur la bonne adresse d'ALTAIR." },
+      { text: "Le serveur d'ALTAIR est deux fois plus léger : mises à jour plus rapides." },
+    ],
+    fixes: ["Plus de 150 fonctions et 5 fichiers inutilisés retirés, sans effet sur vos écrans."],
+  },
+  {
     version: "0.468.0",
     date: "2026-12-15",
     title: "Finance plus rapide quand l'historique grandit",

@@ -29,7 +29,6 @@ export const SOON_MINUTES = 60;
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const isHHMM = (s: string) => HHMM.test(s);
 export const toMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-export const fromMinutes = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** Heures des tournées par défaut, selon le nombre de relevés par jour : avant le service de midi, puis du soir. */
 export const DEFAULT_READING_TIMES: Record<number, string[]> = {
