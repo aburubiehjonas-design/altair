@@ -37,7 +37,7 @@ export class PennylaneError extends Error {
   constructor(message: string, readonly status: number | null = null) { super(message); }
 }
 
-export type Fetcher = (url: string, init: { headers: Record<string, string> }) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
+export type Fetcher = (url: string, init: { headers: Record<string, string>; method?: "GET" | "PUT"; body?: string }) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
   if (status === 401) return "Jeton refusé par Pennylane (invalide, expiré ou supprimé). Créez-en un nouveau.";
@@ -64,6 +64,22 @@ export async function pennylaneGet(token: string, path: string, params: Record<s
     if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
     try { return JSON.parse(await res.text()); } catch { throw new PennylaneError("Réponse illisible de Pennylane."); }
   }
+}
+
+/**
+ * Écriture dans Pennylane (Finance lot 6, v0.457) : PUT JSON, une seule tentative (jamais rejouée toute seule).
+ * Appelée uniquement après un clic d'une personne dans ALTAIR. 403 = jeton en lecture seule.
+ */
+export async function pennylanePut(token: string, path: string, body: Record<string, unknown>, fetcher: Fetcher = defaultFetcher()): Promise<void> {
+  let res;
+  try {
+    res = await fetcher(`${PENNYLANE_BASE}${path}`, { method: "PUT", headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
+  }
+  if (res.status === 403) throw new PennylaneError("Ce jeton Pennylane est en lecture seule. Pour agir depuis ALTAIR, créez un jeton « Lecture et écriture » dans Pennylane et collez-le dans ALTAIR.", 403);
+  if (res.status === 422) throw new PennylaneError("Pennylane refuse ce changement pour cette facture (déjà payée, archivée ou déjà contestée).", 422);
+  if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
 }
 
 /** Toutes les pages d'une liste (curseur), dans la limite de MAX_PAGES. */
@@ -268,12 +284,14 @@ function defaultFetcher(): Fetcher {
   if (process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock") {
     return async (url, init) => {
       const u = new URL(url);
+      // Écriture (lot 6) en mode fictif : jamais de réseau, acceptée telle quelle.
+      if (init.method === "PUT") return { status: /\/payment_status$/.test(u.pathname) ? 204 : 200, headers: { get: () => null }, text: async () => (/\/payment_status$/.test(u.pathname) ? "" : "{}") };
       const { status, body } = mockBody(u.pathname.replace(/^.*\/api\/external\/v2/, ""), init.headers.Authorization!.replace(/^Bearer /, ""), Object.fromEntries(u.searchParams));
       return { status, headers: { get: () => null }, text: async () => JSON.stringify(body) };
     };
   }
   return async (url, init) => {
-    const r = await fetch(url, { headers: init.headers, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    const r = await fetch(url, { method: init.method ?? "GET", headers: init.headers, ...(init.body ? { body: init.body } : {}), signal: AbortSignal.timeout(20_000), cache: "no-store" });
     return { status: r.status, headers: r.headers, text: () => r.text() };
   };
 }

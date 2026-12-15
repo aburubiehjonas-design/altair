@@ -13,7 +13,7 @@
  *
  * Lecture seule : Pennylane reste la comptabilité officielle, ALTAIR n'y écrit rien. Montants au centime (`Money`).
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, labelSimilarity, normalizeLabel, type Period } from "@/lib/finance";
@@ -31,6 +31,8 @@ export const DUPLICATE_DAYS = 3;
 export interface BoardInvoice {
   id: string; establishmentId: string; number: string | null; supplier: string | null; date: string | null; amountTtc: Money | null;
   deliveryFeeHt: Money | null; fileSource: string | null;
+  /** État de facturation électronique lu dans Pennylane (« disputed » après une contestation, lot 6). */
+  eInvoiceStatus?: string | null;
 }
 export interface InvoiceRow extends BoardInvoice {
   state: InvoiceState;
@@ -100,12 +102,12 @@ export async function invoiceBoard(ctx: AccessContext, establishmentIds: string[
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
   if (!scope.length) return { rows: [] as InvoiceRow[], truncated: false };
   const R = schema.pennylaneRecords;
-  const records = await dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, supplier: R.thirdParty, label: R.label, date: R.date, amount: R.amount, deliveryFeeHt: R.deliveryFeeHt, fileSource: R.fileSource })
+  const records = await dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, supplier: R.thirdParty, label: R.label, date: R.date, amount: R.amount, deliveryFeeHt: R.deliveryFeeHt, fileSource: R.fileSource, eInvoiceStatus: sql<string | null>`${R.raw}->'e_invoicing'->>'status'` })
     .from(R).where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, scope), eq(R.kind, "supplier_invoice"), gte(R.date, period.from), lte(R.date, period.to)));
   // Les avoirs (montant négatif) ne sont pas des factures à contrôler.
   const invoices: BoardInvoice[] = records.filter((r) => !r.amount || !Money.of(r.amount).isNegative()).map((r) => ({
     id: r.id, establishmentId: r.establishmentId, number: r.number, supplier: r.supplier ?? r.label, date: r.date,
-    amountTtc: r.amount ? Money.of(r.amount) : null, deliveryFeeHt: r.deliveryFeeHt ? Money.of(r.deliveryFeeHt) : null, fileSource: r.fileSource,
+    amountTtc: r.amount ? Money.of(r.amount) : null, deliveryFeeHt: r.deliveryFeeHt ? Money.of(r.deliveryFeeHt) : null, fileSource: r.fileSource, eInvoiceStatus: r.eInvoiceStatus,
   }));
   // Commandes livrées un peu avant la période ou après (une facture arrive jusqu'à 45 jours après la livraison).
   const board = await orderControlBoard(ctx, scope, { from: addDays(period.from, -45), to: addDays(period.to, 7) }, {}, dbx);

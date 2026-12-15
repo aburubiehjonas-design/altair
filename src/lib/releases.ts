@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.457.0",
+    date: "2026-12-15",
+    title: "Finance : écrire dans Pennylane, sur un clic",
+    highlights: [
+      { text: "Factures : contester une facture en écart directement dans Pennylane, avec le motif.", href: "/finance/factures" },
+      { text: "À payer : marquer une facture « payée hors Pennylane ». Toujours sur votre clic, jamais automatique.", href: "/finance/a-payer" },
+    ],
+  },
+  {
     version: "0.456.0",
     date: "2026-12-15",
     title: "Finance : pertes, marketing et plats en euros",

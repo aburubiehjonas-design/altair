@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.457.0] — 15/12/2026 — Finance lot 6 : écrire dans Pennylane, sur un clic
+
+### Ajouté (Jonas, 14/12/2026 18:43 : lots 0 à 6 avec l'écriture dans Pennylane ; accord permanent pour le module Finance)
+- **Finance › Factures** : « Contester dans Pennylane » sur une facture en écart ou en doublon, avec le motif proposé (prix, quantité, article facturé…) ; la facture électronique passe « contestée » chez Pennylane (`PUT /supplier_invoices/{id}/e_invoice_status`).
+- **Finance › À payer** : « Payée hors Pennylane » pour une facture réglée autrement (`PUT /supplier_invoices/{id}/payment_status`).
+- Toujours un clic d'une personne qui a le droit « Banque : gérer », tracé dans le journal ; jamais automatique. `pennylanePut` dans `src/lib/pennylane/client.ts`, service `src/lib/services/pennylane-write.ts` ; registre des intégrations mis à jour (lu le 15/12/2026).
+- Tests : `tests/integration/pennylane-write.test.ts`. Limites : K-513.
+
 ## [0.456.0] — 15/12/2026 — Finance lot 5 : pertes, marketing et plats en euros
 
 ### Ajouté (Jonas, 14/12/2026 : tous les modules reliés entre eux ; accord permanent pour le module Finance)
