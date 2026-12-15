@@ -770,3 +770,10 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
 - Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
 
+
+## ADR-296 — Navigation : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module, menu du compte (v0.479, 15/12/2026)
+- Contexte : audit UX v0.462, UX-02/03/04/29 (trois modèles de navigation, catégories coupées au téléphone, pas d'entrée Accueil, déconnexion en un clic collée à l'avatar).
+- Accueil : entrée fixe en tête (CategoryBar à l'ordinateur, Sidebar dans le tiroir) ; sur « / », aucune catégorie active et la colonne liste les modules.
+- Téléphone : `CategoryBar` rend un bouton « module ▾ » et une feuille (pas de défilement horizontal).
+- Barre du bas : `haccpTabs` et barre Marketing (4 premières entrées de la catégorie, libellés courts) après RH et Finance, sauf si la barre de la fonction contient déjà /haccp ; « Plus » (ex-« Menu ») ouvre le tiroir partout, Achats compris.
+- `AccountMenu` (client) reçoit le formulaire de déconnexion rendu par la mise en page (action serveur).

@@ -37,6 +37,7 @@ import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establi
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
+import { AccountMenu } from "@/components/shell/account-menu";
 import { switchRestaurantAction } from "./restaurant-actions";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
@@ -87,7 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-xs font-semibold text-info" title="Société qui exploite ALTAIR : ce n'est pas un restaurant client.">Compte ALTAIR</p>}
     </>} />
   );
-  // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; nom et rôle en infobulle.
+  // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
@@ -95,13 +96,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Bell className="h-[18px] w-[18px]" aria-hidden />
         {notes > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">{notes > 99 ? "99+" : notes}</span>}
       </Link>}
-      <Link href="/profil" className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface/70" title={`${s.user.displayName} · ${ROLE_LABEL[s.ctx.role]}`} aria-label={`Mon profil : ${s.user.displayName}, ${ROLE_LABEL[s.ctx.role]}`}>
-        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white">{initials(s.user.displayName)}</span>
-      </Link>
-      <form action={logoutAction}>
-        <InstalledAppField />
-        <button type="submit" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter" title="Se déconnecter"><LogOut className="h-4 w-4" /></button>
-      </form>
+      <AccountMenu initials={initials(s.user.displayName)} name={s.user.displayName} role={ROLE_LABEL[s.ctx.role]} logout={
+        <form action={logoutAction}>
+          <InstalledAppField />
+          <button type="submit" role="menuitem" data-header-logout className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-danger hover:bg-danger/10"><LogOut className="h-4 w-4" aria-hidden />Se déconnecter</button>
+        </form>} />
     </div>
   );
   // Bas du menu (tiroir du téléphone) : qui est connecté et « Se déconnecter » en toutes
@@ -177,7 +176,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
-        finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null} />
+        finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
+        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />
     </div>
   );
 }

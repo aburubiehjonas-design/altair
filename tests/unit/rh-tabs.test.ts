@@ -15,3 +15,13 @@ describe("barre du bas du module RH & Planning", () => {
     expect(rhTabs("/planning", null)).toBeNull();
   });
 });
+
+describe("barre du bas HACCP (UX-02, audit UX v0.462)", () => {
+  it("gestes de terrain dans le module HACCP seulement, Relevés selon le droit de saisie", async () => {
+    const { haccpTabs } = await import("@/components/shell/tab-bar");
+    expect(haccpTabs("/haccp", true)).toEqual(["/haccp", "/haccp/releves", "/haccp/receptions", "/haccp/nettoyage"]);
+    expect(haccpTabs("/haccp/registres", false)).toEqual(["/haccp", "/haccp/receptions", "/haccp/nettoyage"]);
+    expect(haccpTabs("/haccpx", true)).toBeNull();
+    expect(haccpTabs("/planning", true)).toBeNull();
+  });
+});
