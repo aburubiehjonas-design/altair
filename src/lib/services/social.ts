@@ -804,9 +804,8 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
 
-/** Attente entre deux lectures de l'état d'un conteneur Instagram (remplaçable dans les tests). */
-let publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-export function setSocialWaitForTests(w: ((ms: number) => Promise<void>) | null) { publishWait = w ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))); }
+/** Attente entre deux lectures de l'état d'un conteneur Instagram. */
+const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export const AWAITING_ACCESS = "En attente d'accès Meta : rien n'est publié tant que l'application Meta n'est pas validée et reliée.";
 

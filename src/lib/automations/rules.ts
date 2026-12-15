@@ -74,7 +74,6 @@ export const SEVERITIES = [
   { code: "warning", label: "Toutes (à surveiller et urgentes)" },
   { code: "danger", label: "Urgentes seulement" },
 ] as const;
-export type Severity = (typeof SEVERITIES)[number]["code"];
 
 /* ───────── Actions (ALORS) ───────── */
 
@@ -89,7 +88,6 @@ export type DraftAction = Exclude<ActionCode, "notify">;
 export type DraftKind = "purchase_order" | "credit_request" | "maintenance_request";
 export const isAction = (c: string): c is ActionCode => ACTIONS.some((a) => a.code === c);
 export const isDraftAction = (c: string): c is DraftAction => c !== "notify" && isAction(c);
-export const actionLabel = (c: string) => ACTIONS.find((a) => a.code === c)?.label ?? c;
 export const actionCardLabel = (c: string) => ACTIONS.find((a) => a.code === c)?.card ?? c;
 
 /** Droit nécessaire pour créer une règle qui prépare ce brouillon, et pour le valider ou l'écarter. */
@@ -98,7 +96,6 @@ export const ACTION_PERMISSION = {
   draft_credit_request: "purchases.manage",
   draft_maintenance_request: "maintenance.manage",
 } as const satisfies Record<DraftAction, string>;
-export const KIND_ACTION: Record<DraftKind, DraftAction> = { purchase_order: "draft_purchase_order", credit_request: "draft_credit_request", maintenance_request: "draft_maintenance_request" };
 export const KIND_PERMISSION = { purchase_order: "purchases.manage", credit_request: "purchases.manage", maintenance_request: "maintenance.manage" } as const satisfies Record<DraftKind, string>;
 export const DRAFT_KIND_LABEL: Record<DraftKind, string> = { purchase_order: "Bon de commande", credit_request: "Demande d'avoir", maintenance_request: "Demande d'intervention" };
 export const DRAFT_STATUS_LABEL: Record<string, string> = { pending: "À valider", validated: "Validé", discarded: "Écarté", expired: "Expiré" };

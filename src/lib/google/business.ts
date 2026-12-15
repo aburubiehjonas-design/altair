@@ -204,7 +204,6 @@ export type LocalPostTopic = (typeof LOCAL_POST_TOPICS)[number];
 export const LOCAL_POST_ACTIONS = ["BOOK", "ORDER", "SHOP", "LEARN_MORE", "SIGN_UP", "CALL"] as const;
 export type LocalPostAction = (typeof LOCAL_POST_ACTIONS)[number];
 const POST_RE = /^accounts\/[\w-]+\/locations\/[\w-]+\/localPosts\/[\w-]+$/;
-export const isLocalPostName = (s: string) => POST_RE.test(s);
 
 /** Actualité à envoyer (forme ALTAIR, déjà vérifiée par les règles). Dates AAAA-MM-JJ, heures HH:MM (heure locale de la fiche). */
 export interface LocalPostInput {

@@ -17,7 +17,7 @@
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
 import type { Figure, Reliability } from "@/lib/finance/data-status";
-import { FORECAST_DISCLAIMER, weekdayOf, type DailyActual, type RevenueForecast } from "@/lib/finance/forecast";
+import { FORECAST_DISCLAIMER, type DailyActual, type RevenueForecast } from "@/lib/finance/forecast";
 import { dayContext, dayKind, type CalendarEvent, type DayContext, type DayKind, type SchoolZone } from "./calendar";
 
 export const MIN_SAMPLES: Record<"ferie" | "vacances", number> = { ferie: 2, vacances: 5 };
@@ -227,4 +227,4 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
 }
 
 /** Jour de semaine (0 = dimanche) : réexport pratique pour les pages. */
-export { weekdayOf };
+;

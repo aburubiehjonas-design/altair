@@ -7,7 +7,6 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { SupplierControlError, acknowledgeSupplierGaps, removeDeliveryNoteScan, scanDeliveryNote } from "@/lib/services/supplier-control";
-import { prepareOrderFromPlan } from "@/lib/services/order-planning";
 import { autoCreditFromReception } from "@/lib/services/credit-auto";
 import { recordReceptionTemperatures } from "@/lib/services/reception-haccp";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
@@ -152,15 +151,6 @@ export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> 
     await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
     revalidatePath("/", "layout");
   });
-}
-
-/** Commandes du jour (v0.171) : brouillon prérempli avec les quantités proposées, ouvert pour relecture. */
-export async function prepareFromPlanAction(_p: OrderState, f: FormData): Promise<OrderState> {
-  const s = await requirePage("purchases.manage");
-  let id: string;
-  try { id = (await prepareOrderFromPlan(s.ctx, str(f, "establishmentId"), str(f, "supplierId"))).id; } catch (e) { return toError(e); }
-  revalidatePath("/achats/commandes", "layout");
-  redirect(`/achats/commandes/${id}`);
 }
 
 /** Validation en un clic (v0.401) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */

@@ -28,16 +28,6 @@ function toError(e: unknown): FormState {
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-export async function recordTemperaturesAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("haccp.record");
-  const ids = f.getAll("equipmentId").map(String);
-  const entries = ids.map((id) => ({ equipmentId: id, temperature: str(f, `t:${id}`), correctiveAction: str(f, `a:${id}`), comment: str(f, `c:${id}`) }));
-  let r: { count: number; nonConform: number };
-  try { r = await recordTemperatures(s.ctx, { establishmentId: str(f, "establishmentId"), entries }); } catch (e) { return toError(e); }
-  revalidatePath("/haccp", "layout");
-  return { status: "success", message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage avec action corrective` : ", tous conformes"}.` };
-}
-
 /**
  * Tournée envoyée en direct, avec les identifiants créés sur l'appareil : si la réponse se perd (réseau coupé), l'appareil
  * garde la tournée et la renvoie ; le serveur ne la compte jamais deux fois. `retry` : panne technique, l'appareil la garde.

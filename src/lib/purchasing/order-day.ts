@@ -21,7 +21,6 @@ export const WEEKDAYS = [
 
 export const dayAdd = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const isoWeekdayOf = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCDay(); return w === 0 ? 7 : w; };
-export const weekdayLabel = (iso: string) => WEEKDAYS[isoWeekdayOf(iso) - 1]!.label;
 
 export interface SupplierRhythm {
   /** Jours de livraison ISO ; vide = livre tous les jours. */

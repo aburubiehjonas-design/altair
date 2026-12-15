@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
-import { QuoteError, createQuote, duplicateQuote, linkReservation, sendQuote, setDepositReceived, setQuoteStatus, updateQuote, type QuoteInput } from "@/lib/services/quotes";
+import { QuoteError, createQuote, duplicateQuote, sendQuote, setDepositReceived, setQuoteStatus, updateQuote, type QuoteInput } from "@/lib/services/quotes";
 import type { QuoteStatus } from "@/lib/quotes/rules";
 import { attachQuote } from "@/lib/services/commercial";
 import type { FormState } from "@/components/ui/action-form";
@@ -75,11 +75,4 @@ export async function duplicateAction(_p: FormState, f: FormData): Promise<FormS
   try { id = (await duplicateQuote(s.ctx, str(f, "id"), todayParis())).id; } catch (e) { return fail(e); }
   refresh();
   redirect(`/devis/${id}/modifier`);
-}
-
-export async function linkReservationAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("quotes.manage");
-  try { await linkReservation(s.ctx, str(f, "id"), str(f, "reservationId") || null); } catch (e) { return fail(e); }
-  refresh();
-  return { status: "success", message: "Réservation liée." };
 }

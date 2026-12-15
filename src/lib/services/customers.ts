@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "./audit";
-import { MAX_TAGS, TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
+import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
 
 export class CustomerError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -320,4 +320,4 @@ export async function customerTags(ctx: AccessContext, dbx: DB = defaultDb): Pro
     .groupBy(sql`t.tag`).orderBy(sql`count(*) desc`, sql`t.tag`).limit(60);
   return rows;
 }
-export { MAX_TAGS };
+;

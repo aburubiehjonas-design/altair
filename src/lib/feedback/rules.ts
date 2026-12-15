@@ -30,9 +30,6 @@ export const kindDef = (code: string) => FEEDBACK_KINDS.find((k) => k.code === c
 /** Délai promis pour une première réponse de la direction. */
 export const RESPONSE_DAYS = 7;
 
-/** Un statut « ouvert » attend encore quelque chose ; livree et pas_maintenant sont des réponses définitives. */
-export const isOpenStatus = (s: string) => s !== "livree" && s !== "pas_maintenant";
-
 /** Modules proposés dans le formulaire (registre des modules + l'espace personnel et le reste). */
 export function moduleOptions(): { slug: string; label: string }[] {
   return [...MODULES.map((m) => ({ slug: m.slug, label: m.label })), { slug: "espace-salarie", label: "Mon espace" }, { slug: "autre", label: "Autre / général" }];
@@ -98,11 +95,6 @@ export function rankSimilar<T extends { title: string; body: string | null }>(te
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
-
-/* ──────────────── Lot 2 : micro-questions et feuille de route ──────────────── */
-
-/** Nombre de visites d'une partie (pour cette version) avant de poser la micro-question. */
-export const PULSE_MIN_VISITS = 3;
 /** Délai minimal entre deux micro-questions pour une même personne, toutes parties confondues. */
 export const PULSE_GAP_HOURS = 20;
 /** Parties où l'on ne pose pas la question (accueil, la boîte à idées elle-même, le général). */

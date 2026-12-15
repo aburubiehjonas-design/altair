@@ -17,7 +17,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf", "onnxruntime-node"],
   // Détourage des photos (v0.239) : bibliothèques natives d'onnxruntime chargées à l'exécution (sans les pilotes GPU).
   outputFileTracingIncludes: { "/**": ["./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node"] },
-  outputFileTracingExcludes: { "/**": ["./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so", "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**"] },
+  // Audit du code C-05 (v0.467) : rien du dépôt hors du code compilé dans le serveur autonome. public/, models/, trames/ et le journal
+  // des migrations sont copiés à part par le Dockerfile ; le reste (instantanés des migrations, docs, tests…) n'a rien à faire en production.
+  outputFileTracingExcludes: { "/**": [
+    "./node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32}/**", "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime_providers_{cuda,tensorrt}.so", "./node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**",
+    "./drizzle/**", "./docs/**", "./tests/**", "./loadtest/**", "./mobile/**", "./deploy/**", "./scripts/**", "./src/**", "./trames/**", "./public/**", "./*.md",
+  ] },
   experimental: { serverActions: { bodySizeLimit: "5mb" } },
   async headers() {
     return [

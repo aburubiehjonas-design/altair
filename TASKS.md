@@ -3,10 +3,12 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Achats v0.473 : lecture des bons de livraison par unité, « Compter en L » (3 fûts = 90 L), « Retirer ce bon ». Reste à étudier : lecture d'une commande importée en Excel/CSV, règles de lecture par fournisseur.
+- [x] Achats v0.472 : rappels « Commander <fournisseur> » retirés (À faire, accueil Achats, notification du matin) ; audit A-20 « Tout est commandé » abandonné (plus de rappel de commande).
 - [x] Vitesse lot 1 « Finance rapide » (test de charge 20 restaurants × 20 salariés, base de 12 mois) : contrôle des commandes / Factures / À payer en lectures groupées, À payer 50 par échéance (v0.468).
 - [ ] Vitesse lots 2 à 4 : Planning, Commander, Accueil, HACCP sans relire tout l'historique + masse salariale de l'année en totaux par jour (K-520) ; serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
-- [ ] Audit du code lots 2, 3, 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
+- [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
+- [ ] Audit du code lots 3, 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
 - [ ] Base de données lots 3 à 6 : RGPD (catalogue + purges), module Base de données (/plateforme), cube, alertes de sécurité (chacun avec l'accord de Jonas).

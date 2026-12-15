@@ -13,7 +13,6 @@ export const SCENARIO_KINDS = [
   { code: "ouverture", label: "Ouverture d'un nouvel établissement" },
   { code: "autre", label: "Autre projet" },
 ] as const;
-export type ScenarioKind = (typeof SCENARIO_KINDS)[number]["code"];
 export const scenarioKindLabel = (c: string) => SCENARIO_KINDS.find((k) => k.code === c)?.label ?? c;
 
 export const SCENARIO_STATUSES = [

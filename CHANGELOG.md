@@ -12,6 +12,29 @@
 - « Compter en L » (ou en kg) sur la fiche d'un produit compté au fût, au BIB, au sac… dont la contenance est connue : unité de stock L, conditionnement « Fût » de 30 L, offres et commandes pas encore reçues converties au même montant (`src/lib/services/product-content-unit.ts`). Une offre déjà au colis de 30 n'est pas multipliée deux fois. Inventaires et réceptions passés inchangés.
 - Tests : `tests/unit/bon-unites.test.ts`, `tests/integration/futs-en-litres.test.ts`. Sans migration.
 
+## [0.472.0] — 15/12/2026 — Achats : plus de rappels « à commander »
+
+### Retiré (Jonas, 15/12/2026 : « tout ce qui est lié à commandes ça sert à rien, on sait ce qu'on doit commander et quand »)
+- Accueil « À faire » : plus de tâche « Commander <fournisseur> » (`src/lib/services/home-todo.ts`).
+- Accueil Achats « À faire maintenant » : plus de « Commander <fournisseur> » ni de bouton « Comme d'habitude » ; restent les livraisons du jour et en retard.
+- Notification du matin « fournisseurs à commander aujourd'hui » : retirée du planificateur (la catégorie garde les commandes récurrentes).
+- Restent : « Recevoir <fournisseur> », avoirs à relancer, hausses de prix, commandes à valider ; « D'habitude » dans Commander.
+- Aucune migration.
+## [0.471.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
+
+### Corrigé
+- **Redirections internes** : les retours de connexion Google, Meta, Canva et Gmail, le bouton « Réserver » de Google et la sortie du proxy construisaient l'adresse depuis la requête, ce qui donnait `http://0.0.0.0:3000/…` sur le serveur autonome. Nouveau `redirectTo` (`src/lib/http/redirect.ts`) : adresse relative ; un test empêche le retour de l'ancien motif.
+- **C-21 SQL** : les dates et identifiants d'organisation passent en paramètres dans l'export d'organisation et le partage contrôleur HACCP (plus de valeur interpolée dans `sql.raw`).
+
+### Modifié
+- **C-05 Serveur allégé** : 551 → 268 Mo (traçage limité aux fichiers réellement servis, `turbopackIgnore` sur les chemins lus à l'exécution), 0 avertissement de traçage au build.
+
+### Ajouté
+- **C-07 Code mort contrôlé** : knip (`knip.json`, `pnpm lint:dead`) en CI après ESLint.
+
+### Retiré
+- 5 fichiers inutilisés (`bulk-access.tsx`, `header-buttons.tsx`, `pulse.tsx`, `getting-started.tsx`, `tests/e2e/zz-home.mjs`), plus de 150 fonctions et actions serveur jamais appelées, environ 130 exports inutiles.
+- Avertissements ESLint plafonnés à 127. Décision : ADR-292. Limites : K-522.
 ## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
 
 ### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)

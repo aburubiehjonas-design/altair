@@ -517,11 +517,6 @@ export async function listTrainings(ctx: AccessContext, establishmentIds: string
   };
 }
 
-/** Pour le registre du fil Administration et le dossier de contrôle : formations réalisées, toutes, avec attestation. */
-export async function trainingsRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
-  return (await listTrainings(ctx, establishmentIds, todayParis(), { includeExited: true }, dbx)).rows.filter((r) => r.status === "realisee");
-}
-
 /* ═══════════════════════ Entretiens ═══════════════════════ */
 
 const reviewKind = z.enum(REVIEW_KINDS.map((k) => k.code) as [ReviewKind, ...ReviewKind[]], { message: "Type d'entretien obligatoire" });
@@ -853,7 +848,6 @@ export async function teamDevelopmentTile(ctx: AccessContext, establishmentIds: 
     trainingsExpired: tr.summary.expired, trainingsSoon: tr.summary.soon, reviewsLate: rv ? rv.late : null,
   };
 }
-
 
 /* ═══════════════════════ Résumé sur la fiche salarié ═══════════════════════ */
 

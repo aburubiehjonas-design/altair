@@ -6,7 +6,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "./audit";
@@ -186,21 +186,6 @@ export async function removeRecipePhoto(ctx: AccessContext, recipeId: string, db
     const rows = await tx.update(M).set({ recipeId: null }).where(and(eq(M.organizationId, ctx.organizationId), eq(M.recipeId, recipeId))).returning({ id: M.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "recipe.photo_remove", entityType: "recipe", entityId: recipeId, after: { detached: rows.length } });
   });
-}
-
-/**
- * Photos de produits déposées par le restaurant (v0.208) : produit → photo la plus récente. Elles passent avant la photo
- * trouvée automatiquement (`productImage`). Sans `itemIds`, toutes celles de l'organisation.
- */
-export async function itemPhotos(ctx: AccessContext, itemIds?: readonly string[], dbx: DB = defaultDb): Promise<Map<string, string>> {
-  if (!["purchases.view", "stock.view", "recipes.view", "marketing.view"].some((p) => hasPermission(ctx, p as Parameters<typeof hasPermission>[1]))) return new Map();
-  const ids = itemIds?.filter(isUuid);
-  if (ids && !ids.length) return new Map();
-  const rows = await dbx.select({ id: M.id, itemId: M.itemId }).from(M)
-    .where(and(eq(M.organizationId, ctx.organizationId), ids ? inArray(M.itemId, ids) : isNotNull(M.itemId), isNull(M.archivedAt))).orderBy(desc(M.createdAt));
-  const out = new Map<string, string>();
-  for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, r.id);
-  return out;
 }
 
 /** Pose (ou remplace) la photo d'un produit acheté ; l'ancienne reste dans la médiathèque. */

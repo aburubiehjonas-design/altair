@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { ALLERGEN_CODES, mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
+import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
 import { COURSES, loadRecipeGraphUnchecked } from "./stock";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -115,8 +115,6 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
   const { dishes, updatedAt } = await allergenDishesUnchecked(row.page.organizationId, dbx);
   return { establishmentName: row.name, city: row.city, updatedAt, dishes: dishes.map(({ undeclared, ...d }) => ({ ...d, unverified: undeclared.length > 0 })) };
 }
-
-export const ALL_ALLERGENS: readonly AllergenCode[] = ALLERGEN_CODES;
 
 /**
  * Allergènes vus depuis le HACCP (v0.383) : même calcul que la matrice des fiches techniques, ouvert à l'équipe HACCP

@@ -11,9 +11,3 @@ export function otherToolsHref(ctx: AccessContext): string | null {
   if (hasPermission(ctx, "haccp.view")) return "/haccp";
   return "/moi/pointer";
 }
-
-/** Anciennes pages de l'Espace salarié et leur place dans « Mon espace ». */
-export const MY_SPACE_REDIRECTS: Record<string, string> = {
-  "/moi": "/mon-planning",
-  "/moi/profil": "/mon-planning/moi",
-};
