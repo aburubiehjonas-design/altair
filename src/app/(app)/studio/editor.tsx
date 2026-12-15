@@ -1,5 +1,6 @@
 "use client";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useLoadedImage } from "@/lib/react/use-loaded-image";
 import { useChanged } from "@/lib/react/use-changed";
 import { Download, ImagePlus, Plus, Share2, Trash2, Copy } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -26,18 +27,17 @@ const fr = (v: string | null) => (v ? v.replace(".", ",") : "");
 const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson", preparation: "Préparation" };
 const idle: StudioState = { status: "idle", message: null };
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}
 
 export function StudioEditor(p: EditorProps) {
   const [format, setFormat] = useState<StudioFormat>(p.format);
   const [data, setData] = useState<StudioContent["data"]>(p.content);
   const [caption, setCaption] = useState<string | null>(p.caption);
   const [photo, setPhoto] = useState<{ blob: Blob | null; url: string | null; removed: boolean }>({ blob: null, url: p.photoUrl, removed: false });
-  const [images, setImages] = useState<{ photo: HTMLImageElement | null; logo: HTMLImageElement | null }>({ photo: null, logo: null });
   const [fontsReady, setFontsReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const photoImg = useLoadedImage(photo.url && !photo.removed ? photo.url : null, () => setNotice("La photo n'a pas pu être chargée."));
+  const logoImg = useLoadedImage(p.logoUrl);
+  const images = useMemo(() => ({ photo: photoImg, logo: logoImg }), [photoImg, logoImg]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [s, action, pending] = useActionState(saveVisualAction, idle);
   if (useChanged(s) && s.status === "success") { setPhoto((ph) => ({ blob: null, url: ph.removed ? null : ph.url, removed: false })); }
@@ -54,18 +54,6 @@ export function StudioEditor(p: EditorProps) {
   const ready = !missing.length && !parseError;
 
   useEffect(() => { void document.fonts?.ready.then(() => setFontsReady(true)); }, []);
-  useEffect(() => {
-    let live = true;
-    if (!photo.url || photo.removed) { setImages((i) => ({ ...i, photo: null })); return; }
-    loadImage(photo.url).then((img) => { if (live) setImages((i) => ({ ...i, photo: img })); }).catch(() => { if (live) setNotice("La photo n'a pas pu être chargée."); });
-    return () => { live = false; };
-  }, [photo.url, photo.removed]);
-  useEffect(() => {
-    if (!p.logoUrl) return;
-    let live = true;
-    loadImage(p.logoUrl).then((img) => { if (live) setImages((i) => ({ ...i, logo: img })); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [p.logoUrl]);
 
   const layout = useMemo(() => {
     const c = canvas.current?.getContext("2d");

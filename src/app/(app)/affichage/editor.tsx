@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { loadImage, useLoadedImage } from "@/lib/react/use-loaded-image";
 import { Download, FileDown, ImagePlus, LayoutGrid, Palette, Save, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { followsBrand, withBrand, type BrandKit } from "@/lib/charte/rules";
@@ -39,9 +40,7 @@ const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[1
 const pill = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3 text-sm lg:h-8 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`;
 const PHOTO_LABEL: Record<PhotoMode, string> = { cadre: "Dans un cadre", fond: "En fond", aucune: "Sans photo" };
 
-export function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}
+export { loadImage };
 
 /** Peint la mise en page (mm) sur un canvas, `k` pixels par millimètre, avec `pad` mm de fond perdu visibles autour. */
 export function paintPoster(ctx: CanvasRenderingContext2D, ops: PosterOp[], k: number, pad: number, photoImg: HTMLImageElement | null, bgImg: HTMLImageElement | null = null, logoImg: HTMLImageElement | null = null) {
@@ -125,7 +124,6 @@ export function PosterEditor(p: PosterEditorProps) {
   const [marks, setMarks] = useState(true);
   const [sheet, setSheet] = useState(false);
   const [guides, setGuides] = useState(true);
-  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
   /** Polices gratuites chargées : l'aperçu est redessiné une fois la police arrivée (changement de police en direct). */
   const [fontTick, setFontTick] = useState(0);
   const [photos, setPhotos] = useState<Photo[]>(p.photos);
@@ -139,11 +137,12 @@ export function PosterEditor(p: PosterEditorProps) {
   const size = trimSize(format, orientation, doc.custom);
   const photoUrl = photos.find((x) => x.id === photoId)?.url ?? null;
   const [backgroundId, setBackgroundId] = useState<string | null>(p.backgroundId);
-  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
   const [dragTick, setDragTick] = useState(0);
   const bgUrl = p.backgrounds.find((x) => x.id === backgroundId)?.url ?? (backgroundId ? `/affichage/fond/${backgroundId}?e=${p.establishmentId}` : null);
+  const photo = useLoadedImage(photoUrl, () => setMessage({ tone: "danger", text: "La photo n'a pas pu être chargée." }));
+  const bgImg = useLoadedImage(bgUrl, () => setMessage({ tone: "danger", text: "Le fond d'affiche n'a pas pu être chargé." }));
+  const logoImg = useLoadedImage(p.logoUrl && style.logo ? p.logoUrl : null);
   const themeBackgrounds = p.backgrounds.filter((b) => b.theme === doc.template || b.theme === "tous");
-  const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
   const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg, hasLogo: !!logoImg }), [fields, style, size.w, size.h, bleed, photo, bgImg, logoImg]);
   const [tab, setTab] = useState<"textes" | "style" | "qr" | "imprimer">("textes");
   const left = placeholdersLeft(fields);
@@ -151,26 +150,6 @@ export function PosterEditor(p: PosterEditorProps) {
   const photoBox = ops.find((o): o is Extract<PosterOp, { k: "photo" }> => o.k === "photo");
   const dpi = photo && photoBox ? photoDpi({ w: photo.naturalWidth, h: photo.naturalHeight }, { w: photoBox.w, h: photoBox.h }) : null;
 
-  useEffect(() => {
-    let live = true;
-    if (!photoUrl) { setPhoto(null); return; }
-    loadImage(photoUrl).then((img) => { if (live) setPhoto(img); }).catch(() => { if (live) { setPhoto(null); setMessage({ tone: "danger", text: "La photo n'a pas pu être chargée." }); } });
-    return () => { live = false; };
-  }, [photoUrl]);
-
-  useEffect(() => {
-    let live = true;
-    if (!bgUrl) { setBgImg(null); return; }
-    loadImage(bgUrl).then((img) => { if (live) setBgImg(img); }).catch(() => { if (live) { setBgImg(null); setMessage({ tone: "danger", text: "Le fond d'affiche n'a pas pu être chargé." }); } });
-    return () => { live = false; };
-  }, [bgUrl]);
-
-  useEffect(() => {
-    let live = true;
-    if (!p.logoUrl || !style.logo) { setLogoImg(null); return; }
-    loadImage(p.logoUrl).then((img) => { if (live) setLogoImg(img); }).catch(() => { if (live) setLogoImg(null); });
-    return () => { live = false; };
-  }, [p.logoUrl, style.logo]);
 
   useEffect(() => {
     let live = true;
