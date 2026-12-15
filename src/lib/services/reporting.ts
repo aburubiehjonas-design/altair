@@ -280,7 +280,7 @@ export async function pennylaneChargeInputs(ctx: AccessContext, establishmentIds
   const to = addDays(window.to, 31);
   const [rows, maps, spreadRows, altairDocs, decisionRows] = await Promise.all([
     dbx.select({ id: R.id, establishmentId: R.establishmentId, date: R.date, number: R.number, thirdParty: R.thirdParty, raw: R.raw, categories: R.categories }).from(R)
-      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, to))),
+      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, establishmentIds), eq(R.kind, "supplier_invoice"), gte(R.date, from), lte(R.date, to), sql`${R.raw}->>'archived_at' IS NULL`)),
     dbx.select({ key: M.categoryKey, target: M.target }).from(M).where(eq(M.organizationId, ctx.organizationId)),
     dbx.select({ key: S.categoryKey, months: S.months }).from(S).where(eq(S.organizationId, ctx.organizationId)),
     // Factures d'achat ALTAIR sur la même fenêtre (à 3 jours près de chaque bord), pour le seul rapprochement pièce à pièce.

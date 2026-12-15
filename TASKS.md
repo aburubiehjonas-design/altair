@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.
 - [x] Finance lot 6 : contester une facture dans Pennylane et marquer « payée hors Pennylane », sur un clic, jamais automatique (v0.457).
 - [x] Finance lot 5 : Mon argent, pertes par motif en €, marketing face au CA et aux tickets sur trois ans, plats à revoir après une hausse (v0.456).
 - [x] Finance lot 4 : Finance › Chiffres du comptable, balance Pennylane, SIG face aux deux années précédentes, écart avec les estimations ALTAIR (v0.455).

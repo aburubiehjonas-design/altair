@@ -82,12 +82,20 @@ export async function pennylanePut(token: string, path: string, body: Record<str
   if (res.status < 200 || res.status >= 300) throw new PennylaneError(explainStatus(res.status), res.status);
 }
 
+/**
+ * Filtre Pennylane « date ≥ jour » (format documenté : tableau JSON de { field, operator, value } passé en chaîne),
+ * accepté par /supplier_invoices et /transactions (lu le 15/12/2026). Audit Finance F-18.
+ */
+export const sinceFilter = (day: string) => ({ filter: JSON.stringify([{ field: "date", operator: "gteq", value: day }]) });
+/** Listes qui acceptent le filtre de date (les autres sont toujours lues en entier, elles sont courtes). */
+export const DATE_FILTERED_KINDS: readonly PennylaneKind[] = ["supplier_invoice", "transaction"];
+
 /** Toutes les pages d'une liste (curseur), dans la limite de MAX_PAGES. */
-export async function pennylaneList(token: string, path: string, fetcher?: Fetcher): Promise<{ items: Record<string, unknown>[]; truncated: boolean }> {
+export async function pennylaneList(token: string, path: string, fetcher?: Fetcher, params: Record<string, string> = {}): Promise<{ items: Record<string, unknown>[]; truncated: boolean }> {
   const items: Record<string, unknown>[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const body = (await pennylaneGet(token, path, { limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
+    const body = (await pennylaneGet(token, path, { ...params, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
     if (!Array.isArray(body?.items)) throw new PennylaneError("Format de liste inattendu (champ « items » absent).");
     items.push(...(body.items.filter((x) => x && typeof x === "object") as Record<string, unknown>[]));
     cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
@@ -150,7 +158,8 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
   const paidFlag = pick(o, ["paid", "is_paid", "fully_paid"]);
   let paymentStatus: PennylaneRecord["paymentStatus"] = "unknown";
   // Pièces qui ne sont pas des créances ou des dettes (brouillon, annulée, devis, bon de commande, archivée) : jamais comptées.
-  const notDue = /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) || pick(o, ["draft"]) === true;
+  // Facture archivée dans Pennylane (archived_at renseigné, audit Finance F-19) : plus jamais à payer ni à encaisser.
+  const notDue = /^(draft|cancelled|archived|proforma|estimate_\w+|shipping_order|purchasing_order)$/.test(st) || pick(o, ["draft"]) === true || !!pick(o, ["archived_at"]);
   if (kind !== "transaction" && !notDue) {
     if (paidFlag === true || /^(paid|fully_paid|payée?)$/.test(st)) paymentStatus = "paid";
     else if (/partial/.test(st)) paymentStatus = "partial";
@@ -178,6 +187,21 @@ export function mapRecord(kind: PennylaneKind, o: Record<string, unknown>): Penn
     lines: kind === "supplier_invoice" ? embeddedLines(o) : null,
     categories: kind === "transaction" ? embeddedCategories(o) : null,
   };
+}
+
+/**
+ * Identifiant Pennylane du fournisseur (ou du client) d'une facture. La documentation (lue le 15/12/2026) ne donne
+ * dans la facture que `supplier: { id, url }` (ou `customer`), sans le nom : le nom est lu à part, GET /suppliers/{id}.
+ */
+export function thirdPartyRef(kind: PennylaneKind, o: Record<string, unknown>): string | null {
+  if (kind !== "supplier_invoice" && kind !== "customer_invoice") return null;
+  return text(pick(o, kind === "supplier_invoice" ? ["supplier.id", "supplier_id"] : ["customer.id", "customer_id"]), 40);
+}
+
+/** Nom d'un fournisseur ou d'un client lu par GET /suppliers/{id} ou /customers/{id} (champ « name »). */
+export function parseThirdPartyName(body: unknown): string | null {
+  const o = (body ?? {}) as Record<string, unknown>;
+  return text(pick(o, ["name", "label"]), 150);
 }
 
 /* ───────── Lignes d'une facture fournisseur ───────── */
@@ -219,18 +243,27 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
   const iso = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10);
   if (path === "/supplier_invoices") {
     if (!params.cursor) return { status: 200, body: { has_more: true, next_cursor: "page2", items: [
-      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, name: "Primeurs Démo" }, public_file_url: "https://example.invalid/facture-9001.pdf", e_invoicing: null, reconciled: false },
-      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, name: "Boucherie Démo" },
-        invoice_lines: [{ label: "Entrecôte", quantity: "20", unit: "kg", unit_price: "28.50", amount_before_tax: "570.00" }] },
+      { id: 9001, invoice_number: "PL-F-001", label: "Facture Primeurs Démo - PL-F-001", date: iso(20), deadline: iso(-10), amount: "432.60", currency_amount_before_tax: "410.05", remaining_amount_with_tax: "432.60", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 1, url: "https://app.pennylane.com/api/external/v2/suppliers/1" }, public_file_url: "https://example.invalid/facture-9001.pdf", archived_at: null,
+        e_invoicing: { status: "waiting_for_validation", reason: null, flow: { id: "0b9c3f0e-1d7a-4a4b-9a55-4a1f5c2f9001" }, source_file_url: null, electronic_billing_address: null }, reconciled: false },
+      { id: 9002, invoice_number: "PL-F-002", label: "Facture Boucherie Démo - PL-F-002", date: iso(40), deadline: iso(10), amount: "1250.00", currency_amount_before_tax: "1000.00", remaining_amount_with_tax: "0.00", payment_status: "paid", currency: "EUR", supplier: { id: 2, url: "https://app.pennylane.com/api/external/v2/suppliers/2" }, archived_at: null, e_invoicing: null,
+        invoice_lines: { url: "https://app.pennylane.com/api/external/v2/supplier_invoices/9002/invoice_lines" } },
+      // Facture archivée dans Pennylane : jamais à payer (F-19).
+      { id: 9004, invoice_number: "PL-F-004", label: "Facture Boissons Démo - PL-F-004", date: iso(15), deadline: iso(-15), amount: "96.00", currency_amount_before_tax: "80.00", remaining_amount_with_tax: "96.00", payment_status: "to_be_paid", currency: "EUR", supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" }, archived_at: `${iso(2)}T10:00:00Z`, e_invoicing: null },
     ] } };
     return { status: 200, body: { has_more: false, next_cursor: null, items: [
-      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", public_file_url: "https://example.invalid/facture-9003.pdf", supplier: { id: 3, name: "Boissons Démo" } },
+      { id: 9003, invoice_number: "PL-F-003", label: "Facture Boissons Démo - PL-F-003", date: iso(5), deadline: iso(-25), amount: "318.40", currency_amount_before_tax: "265.33", remaining_amount_with_tax: "318.40", payment_status: "upcoming", currency: "EUR", public_file_url: "https://example.invalid/facture-9003.pdf", supplier: { id: 3, url: "https://app.pennylane.com/api/external/v2/suppliers/3" }, archived_at: null, e_invoicing: null },
     ] } };
   }
+  // Lignes telles que documentées (lu le 15/12/2026) : ni quantité ni prix unitaire ; ALTAIR les lit dans le PDF.
   if (path === "/supplier_invoices/9001/invoice_lines") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { id: 1, label: "Tomates grappe cat. 1", quantity: "10", unit: "kg", raw_currency_unit_price: "2.90", currency_amount_before_tax: "29.00", vat_rate: "FR_55" },
-    { id: 2, label: "Salade batavia", quantity: "12", unit: "piece", raw_currency_unit_price: "0.95", currency_amount_before_tax: "11.40", vat_rate: "FR_55" },
+    { id: 1, label: "Tomates grappe cat. 1", description: null, amount: "30.60", currency_amount: "30.60", currency_amount_before_tax: "29.00", currency_tax: "1.60", tax: "1.60", vat_rate: "FR_55", ledger_account: { id: 601, number: "601000", url: "" }, imputation_dates: null, performance_period: null },
+    { id: 2, label: "Salade batavia", description: null, amount: "12.03", currency_amount: "12.03", currency_amount_before_tax: "11.40", currency_tax: "0.63", tax: "0.63", vat_rate: "FR_55", ledger_account: { id: 601, number: "601000", url: "" }, imputation_dates: null, performance_period: null },
   ] } };
+  if (/^\/suppliers\/\d+$/.test(path)) {
+    const names: Record<string, string> = { "1": "Primeurs Démo", "2": "Boucherie Démo", "3": "Boissons Démo" };
+    const id = path.split("/")[2]!;
+    return names[id] ? { status: 200, body: { id: Number(id), name: names[id], establishment_no: null, reg_no: null, emails: [] } } : { status: 404, body: {} };
+  }
   if (/^\/supplier_invoices\/\d+\/invoice_lines$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
   // Catégories (forme documentée le 01/12/2026) : Food 100 % ; Food 70 % + Non catégorisé 30 % ; Beverage.
   if (path === "/supplier_invoices/9001/categories") return { status: 200, body: { has_more: false, next_cursor: null, items: [
@@ -294,4 +327,15 @@ function defaultFetcher(): Fetcher {
     const r = await fetch(url, { method: init.method ?? "GET", headers: init.headers, ...(init.body ? { body: init.body } : {}), signal: AbortSignal.timeout(20_000), cache: "no-store" });
     return { status: r.status, headers: r.headers, text: () => r.text() };
   };
+}
+
+/** F-27 : on ne télécharge une pièce que depuis une adresse https publique (jamais une IP, localhost ou un réseau interne). */
+export function safeFileUrl(url: string): boolean {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
+  const h = u.hostname.toLowerCase();
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || !h.includes(".")) return false;
+  if (/^\d+(\.\d+){3}$/.test(h) || h.startsWith("[") || h.includes(":")) return false;
+  return true;
 }

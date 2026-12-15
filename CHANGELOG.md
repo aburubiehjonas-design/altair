@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.458.0] — 15/12/2026 — Audit Finance, lot 1 : brancher le vrai Pennylane
+
+### Corrigé (audit Finance du 15/12/2026, 62/100 ; Jonas : « Les 3 lots, un par un »)
+- **F-02** : la facture Pennylane ne donne que `{ id, url }` pour le fournisseur ; son nom est lu une fois par fournisseur (`GET /suppliers/{id}`, `syncSupplierNames` dans `src/lib/services/pennylane.ts`), gardé dans la connexion, puis reporté sur les factures.
+- **F-03** : Pennylane fictif aligné sur la documentation relue le 15/12/2026 (fournisseur `{id, url}`, lignes sans quantité ni prix unitaire, `invoice_lines` en `{url}`, `archived_at`, `e_invoicing`, `GET /suppliers/{id}`).
+- **F-04** : guide du jeton avec les droits exacts (lecture + `supplier_invoices:all` pour contester ou marquer payée) ; badge « Connecté, lecture seule » seulement si Pennylane refuse vraiment une écriture (403).
+- **F-05, F-29** : doublon = même numéro chez le même fournisseur seulement (le même montant à quelques jours ne bloque plus une facture légitime).
+- **F-06, F-07** : contestation seulement pour une facture électronique ; deux étapes avec confirmation ; « Refuser dans Pennylane » pour un doublon (`refused` + `duplicate_invoice`) ; « Retirer la contestation » (`approved`) ; facture papier : message clair.
+- **F-08** : la première lecture après le collage du jeton tourne en arrière-plan (plus de page coupée à 60 s).
+- **F-18** : après une lecture complète, factures et transactions relues sur 400 jours seulement (`filter` date `gteq`).
+- **F-19** : facture archivée dans Pennylane (`archived_at`) jamais à payer, ni comptée dans les charges, les factures, les prix ou le contrôle des commandes.
+- **F-24** : rappel 30 jours avant l'année du jeton.
+- **F-26** : balance lue par curseur seulement (plus de paramètre `page` inventé).
+- **F-27** : pièce téléchargée seulement depuis une adresse https publique, chaque redirection revérifiée.
+- Tests : `tests/integration/pennylane-vraie-api.test.ts`, `pennylane-write`, `pennylane-diagnostic`, `tests/unit/pennylane-client`, `invoice-board`. Limites : K-514.
+
 ## [0.457.0] — 15/12/2026 — Finance lot 6 : écrire dans Pennylane, sur un clic
 
 ### Ajouté (Jonas, 14/12/2026 18:43 : lots 0 à 6 avec l'écriture dans Pennylane ; accord permanent pour le module Finance)

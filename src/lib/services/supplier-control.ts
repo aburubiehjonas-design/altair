@@ -237,7 +237,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   const ref = o.receivedDate ?? o.expectedDate;
   const records = (await dbx.select({ id: R.id, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
     .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, o.establishmentId), eq(R.kind, "supplier_invoice"),
-      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after)))))
+      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after)), sql`${R.raw}->>'archived_at' IS NULL`)))
     // Finance lot 1 (v0.451) : lignes de Pennylane si elles ont les quantités, sinon celles lues dans la facture (Factur-X ou PDF).
     .map((r) => ({ ...r, lines: effectiveLines(r) }));
   if (!conn && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };

@@ -31,6 +31,7 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
     if (!r.ok) return { status: "error", message: `Jeton enregistré, mais Pennylane le refuse : ${r.error}` };
     // Vérification complète lancée seule (lot 0) : la page montre ce qui arrive et ce qui manque.
     try { await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis()); refresh(); } catch (e) { console.error("[pennylane] diagnostic", e); }
+    if (r.background) return { status: "success", message: `Connecté à ${r.companyName ?? "Pennylane"}. Première lecture en cours : elle peut prendre quelques minutes, rechargez la page ensuite.` };
     return r.synced ? { ...summary(r.synced), message: `Connecté à ${r.companyName ?? "Pennylane"}. ${summary(r.synced).message}` } : { status: "success", message: "Connecté." };
   } catch (e) { return fail(e); }
 }
