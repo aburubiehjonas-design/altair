@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
@@ -34,11 +35,12 @@ type Entry = { packs: string; units: string };
 const idle: StockState = { status: "idle", message: null };
 const storageKey = (id: string) => `altair.inventaire.${id}`;
 
-function readBackup(id: string): Record<string, Entry> | null {
-  try { const raw = window.localStorage.getItem(storageKey(id)); return raw ? JSON.parse(raw) as Record<string, Entry> : null; } catch { return null; }
+function parseBackup(raw: string | null): Record<string, Entry> | null {
+  try { return raw ? JSON.parse(raw) as Record<string, Entry> : null; } catch { return null; }
 }
 function writeBackup(id: string, v: Record<string, Entry> | null) {
-  try { if (v) window.localStorage.setItem(storageKey(id), JSON.stringify(v)); else window.localStorage.removeItem(storageKey(id)); } catch { /* stockage indisponible : la sauvegarde locale est un confort */ }
+  // Stockage indisponible : la sauvegarde locale est un confort, writeStored l'ignore.
+  writeStored(storageKey(id), v ? JSON.stringify(v) : null);
 }
 
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
@@ -57,7 +59,13 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
   const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.itemId, r.quantity ? splitPacks(normNum(r.quantity), r.packSize) : { packs: "", units: "" }])), [rows]);
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
-  const [backup, setBackup] = useState<Record<string, Entry> | null>(null);
+  // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…), lue une fois à l'ouverture.
+  const storedBackup = useStored(storageKey(id));
+  const [handled, setHandled] = useState(false);
+  const backup = useMemo(() => {
+    const b = parseBackup(storedBackup);
+    return !handled && b && JSON.stringify(b) !== JSON.stringify(initial) ? b : null;
+  }, [storedBackup, handled, initial]);
   const [cat, setCat] = useState<string>("");
   // Comptage zone par zone dès qu'un produit a une zone (chambre froide, réserve, bar, cave…).
   const byZone = rows.some((r) => r.zone);
@@ -73,11 +81,6 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
     setScan({ tone: "success", text: `${r.name} : saisissez la quantité comptée.` });
   };
 
-  // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…).
-  useEffect(() => {
-    const b = readBackup(id);
-    if (b && JSON.stringify(b) !== JSON.stringify(initial)) setBackup(b);
-  }, [id, initial]);
   useEffect(() => { if (s.status === "success") writeBackup(id, null); }, [s, id]);
 
   const set = (itemId: string, patch: Partial<Entry>) => { setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId))); setEntries((v) => {
@@ -129,8 +132,8 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
       {backup && (
         <Alert tone="warning" title="Une saisie non enregistrée a été retrouvée sur cet appareil">
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setEntries(backup); setTouched(new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k])))); setBackup(null); }}>Reprendre cette saisie</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => { writeBackup(id, null); setBackup(null); }}>L&apos;ignorer</Button>
+            <Button type="button" size="sm" onClick={() => { setEntries(backup); setTouched(new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k])))); setHandled(true); }}>Reprendre cette saisie</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { writeBackup(id, null); setHandled(true); }}>L&apos;ignorer</Button>
           </div>
         </Alert>
       )}

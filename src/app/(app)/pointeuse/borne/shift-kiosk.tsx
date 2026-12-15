@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useClientValue } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
@@ -343,7 +344,9 @@ if (typeof window !== "undefined") window.addEventListener("pagehide", closeKios
 function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (jpegBase64: string) => void; onSkip: () => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [cameraFailed, setFailed] = useState(false);
+  const hasCamera = useClientValue(() => !!navigator.mediaDevices, true);
+  const failed = !hasCamera || cameraFailed;
   const finished = useRef(false);
   const done = useRef(onDone);
   done.current = onDone;
@@ -354,7 +357,7 @@ function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (j
   useEffect(() => {
     let alive = true;
     const el = video.current;
-    if (!navigator.mediaDevices) { setFailed(true); return; }
+    if (!hasCamera) return;
     kioskCamera()
       .then((m) => {
         if (!alive) return;
@@ -364,7 +367,7 @@ function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (j
       .catch(() => { if (alive) setFailed(true); });
     // La caméra n'est pas fermée : elle est mise en veille pour la photo suivante (pas de nouvelle autorisation).
     return () => { alive = false; if (el) el.srcObject = null; pauseKioskCamera(); };
-  }, [attempt]);
+  }, [attempt, hasCamera]);
 
   useEffect(() => {
     if (failed || count === null) return;
