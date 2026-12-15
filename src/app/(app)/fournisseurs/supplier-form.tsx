@@ -53,7 +53,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
             <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}
           </label>
         ))}</div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">Avec l&apos;heure limite et le délai, ALTAIR propose la prochaine livraison possible à chaque commande et vous rappelle chaque matin les fournisseurs à commander. Aucun jour coché = livre tous les jours.</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">Avec l&apos;heure limite et le délai, ALTAIR propose la prochaine livraison possible à chaque commande. Aucun jour coché = livre tous les jours.</p>
       </div>
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <div><Label htmlFor="s-feemode">Frais de livraison</Label>

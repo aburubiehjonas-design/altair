@@ -29,6 +29,15 @@ export const RELEASES = [
     fixes: ["Tableaux larges utilisables au clavier, contrastes et libellés corrigés pour les lecteurs d'écran."],
   },
   {
+    version: "0.472.0",
+    date: "2026-12-15",
+    title: "Achats : plus de rappels « à commander »",
+    highlights: [
+      { text: "L'accueil et Achats ne rappellent plus quels fournisseurs commander : vous savez quoi commander et quand. Les livraisons à recevoir restent affichées.", href: "/achats/accueil" },
+      { text: "Plus de notification du matin « fournisseurs à commander aujourd'hui »." },
+    ],
+  },
+  {
     version: "0.471.0",
     date: "2026-12-15",
     title: "Grand ménage du code, retours plus fiables",
