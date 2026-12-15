@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.474.0",
+    version: "0.477.0",
     date: "2026-12-15",
     title: "WhatsApp : annonces gratuites seulement",
     highlights: [

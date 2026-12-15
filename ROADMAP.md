@@ -1,6 +1,6 @@
 # Feuille de route
 
-**15/12/2026 (v0.474)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
+**15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
 **15/12/2026 (v0.471)** : audit du code lot 2 sur 6 : code mort retiré et contrôlé en CI (knip), serveur 551 → 268 Mo, SQL paramétré, redirections internes fiables.
 **15/12/2026 (v0.468)** : vitesse lot 1 sur 4 : test de charge 20 restaurants et 400 salariés, Finance (Factures, À payer, Contrôle des commandes) rapide même avec un an d'historique.
 **15/12/2026 (v0.463)** : audit du code lot 1 sur 6 : ESLint bloquant en CI, règles d'architecture testées, Dependabot, Node 24 partout.
