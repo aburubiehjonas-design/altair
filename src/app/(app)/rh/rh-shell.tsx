@@ -4,6 +4,8 @@ import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/pe
 import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { SubNav } from "@/components/shell/sub-nav";
+import { RegisterSubPages } from "@/components/shell/sub-pages";
 
 export type RhTab = "surveiller" | "fin" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean; clock?: boolean }[] = [
@@ -56,7 +58,14 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
             <Link key={x.id} href={`${TABS.find((t) => t.key === active)!.href}?e=${x.id}`} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", x.id === est.id ? "border-accent bg-accent text-white" : "border-border text-muted hover:text-fg")}>{x.name}</Link>
           ))}</div>
         ) : undefined} />
+      {/* Une seule navigation (UX lot 2b) : à l'ordinateur, les groupes et leurs pages s'affichent dans la colonne de gauche, sous « RH » ;
+          au téléphone, un bouton « Page ▾ » liste toutes les pages RH. Les pastilles ne restent que si la colonne est repliée en icônes. */}
+      <RegisterSubPages label="Sections RH" items={groups.map((g) => ({ href: `${g.tabs[0]!.href}${q}`, label: g.label, match: g.tabs.map((t) => t.href), exact: true,
+        badge: g.key === "faire" ? watchCount : g.tabs.some((t) => t.key === "acomptes") ? pending : undefined }))} />
+      {activeGroup.tabs.length > 1 && <RegisterSubPages label={activeGroup.label} depth={1} items={activeGroup.tabs.map((t) => ({ href: `${t.href}${q}`, label: t.label, match: [t.href], exact: true, badge: t.key === "acomptes" ? pending : undefined }))} />}
+      <SubNav register={false} label="Pages RH" items={groups.flatMap((g) => g.tabs).map((t) => ({ href: `${t.href}${q}`, label: t.label, match: [t.href], exact: true, badge: t.key === "surveiller" ? watchCount : t.key === "acomptes" ? pending : undefined }))} />
       {/* v0.431 (audit R-04) : 13 onglets rangés en 5 groupes ; les pages du groupe ouvert en petites pastilles dessous. */}
+      <div className="page-subnav hidden">
       <nav aria-label="Sections RH" className="mb-2 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 print:hidden lg:mx-0 lg:px-0" data-rh-tabs>
         {groups.map((g) => (
           <Link key={g.key} href={`${g.tabs[0]!.href}${q}`} aria-current={g.key === activeGroup.key ? "page" : undefined}
@@ -75,6 +84,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
           ))}
         </nav>
       ) : <div className="mb-4" />}
+      </div>
       {children}
     </>
   );

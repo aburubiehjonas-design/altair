@@ -42,7 +42,7 @@ const NO_ORGANIZATION: Record<string, string> = {
 };
 
 /** Écrans qui interrogent encore la base directement (à déplacer dans un service au lot 3). Ne rien ajouter ici. */
-// Vidée au lot 3 de l'audit du code (v0.481) : plus aucun écran ne lit ni n'écrit la base directement.
+// Vidée au lot 3 de l'audit du code (v0.483) : plus aucun écran ne lit ni n'écrit la base directement.
 const DB_IN_UI_DEBT = new Set<string>([]);
 const DB_CALL = /\bdb\.(select|insert|update|delete|execute|query|transaction)\b/;
 

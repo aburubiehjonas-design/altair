@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { AlertTriangle, Download, Plus, Star } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -37,13 +38,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         <input name="q" defaultValue={q} placeholder="Nom, téléphone ou e-mail…" aria-label="Rechercher un client" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg shadow-xs lg:h-10 lg:text-sm sm:max-w-sm" />
         <button type="submit" className="h-11 rounded-[10px] border border-border px-4 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10">Rechercher</button>
       </form>
-      <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto pl-4 pr-10 lg:mx-0 lg:px-0 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
-        {CUSTOMER_FILTERS.map((f) => <Link key={f.code} href={link({ f: f.code })} aria-current={f.code === filter ? "page" : undefined} className={pill(f.code === filter)}>{f.label}</Link>)}
-      </nav>
+      <FilterChips label="Filtrer les clients" active={filter} items={CUSTOMER_FILTERS.map((f) => ({ key: f.code, label: f.label, href: link({ f: f.code }) }))} />
       {tags.length > 0 && (
         <nav aria-label="Étiquettes" className="-mx-4 mb-4 flex gap-2 overflow-x-auto pl-4 pr-10 lg:mx-0 lg:px-0 max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]" data-tag-filters>
           <span className="shrink-0 self-center text-xs text-muted">Étiquettes :</span>
-          {tags.map((t) => <Link key={t.tag} href={t.tag === tag ? link({ tag: "" }) : link({ tag: t.tag })} aria-current={t.tag === tag ? "page" : undefined} className={pill(t.tag === tag)}>{t.tag} <span className="num ml-1 text-muted">{t.count}</span></Link>)}
+          {tags.map((t) => <Link key={t.tag} href={t.tag === tag ? link({ tag: "" }) : link({ tag: t.tag })} aria-current={t.tag === tag ? "true" : undefined} className={pill(t.tag === tag)}>{t.tag} <span className="num ml-1 text-muted">{t.count}</span></Link>)}
         </nav>
       )}
       {list.rows.length === 0 ? (

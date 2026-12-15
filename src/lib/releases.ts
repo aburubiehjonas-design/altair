@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.481.0",
+    version: "0.483.0",
     date: "2026-12-15",
     title: "Écrans plus stables, erreurs mieux contenues",
     highlights: [
@@ -25,6 +25,27 @@ export const RELEASES = [
       { text: "Formulaires, recherches et réglages gardés sur l'appareil se mettent à jour sans clignoter ni se recharger deux fois." },
     ],
     fixes: ["127 points des écrans corrigés ; ALTAIR refuse désormais toute mise à jour qui en réintroduirait un."],
+  },
+  {
+    version: "0.482.0",
+    date: "2026-12-15",
+    title: "Choisir son restaurant une seule fois",
+    highlights: [
+      { text: "Le bouton « Restaurant » est en haut à droite : le restaurant choisi vaut pour tous les modules, et aussi quand vous le changez dans une page." },
+      { text: "Sur une commande, un salarié ou un fournisseur ouverts, un fil « Module › Page » en haut montre où vous êtes et ramène en arrière." },
+      { text: "Structure et administration commence par un sommaire : sociétés, établissements, membres, journal, données, mon compte." },
+    ],
+  },
+  {
+    version: "0.480.0",
+    date: "2026-12-15",
+    title: "Les pages de chaque module à gauche",
+    highlights: [
+      { text: "À l'ordinateur, les pages d'un module s'affichent dans le menu de gauche, sous la rubrique ouverte : plus d'onglets en haut des pages." },
+      { text: "Sur téléphone, un bouton au nom de la page ouvre la liste des pages du module." },
+      { text: "Marketing tient en 7 rubriques : « Réseaux sociaux » regroupe Instagram, Facebook et WhatsApp, « Clients et newsletter » vos clients et vos envois." },
+      { text: "Les filtres d'une liste (« À recevoir », « En retard »…) sont des pastilles avec leur nombre." },
+    ],
   },
   {
     version: "0.479.0",

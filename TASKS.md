@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Expérience utilisateur lot 2c : bouton « Restaurant » dans l'en-tête et choix commun à tous les modules, fil d'Ariane, sommaire de l'administration (v0.482).
+- [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
 - [x] Expérience utilisateur lot 2a : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module avec « Plus », menu du compte (v0.479).
 - [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.477).
 - [x] Expérience utilisateur lot 1 « Lisible et touchable » (audit UX v0.462) : plus rien sous 12 px affichés, cibles 44 px au doigt, zoom rendu au site, contrôle a11y étendu + contrôle de nuit (v0.475).
@@ -13,7 +15,7 @@
 - [ ] Vitesse lots 3 et 4 : serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
-- [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.481).
+- [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).
 - [ ] Audit du code lots 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).

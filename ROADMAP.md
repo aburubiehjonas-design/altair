@@ -1,6 +1,6 @@
 # Feuille de route
 
-**15/12/2026 (v0.481)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
+**15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
 **15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
 **15/12/2026 (v0.476)** : vitesse lot 2 sur 4 : avec 20 restaurants et un an d'historique, clic médian 0,12 s en plein service, 0 erreur.
 

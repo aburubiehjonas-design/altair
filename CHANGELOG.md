@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.481.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
+## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
 
 ### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)
 - **C-06 Écrans React** : les 127 avertissements ESLint corrigés (état recopié dans un effet, refs lues à l'affichage, heure lue au rendu, dépendances manquantes). Règles React et Next.js remises en **erreur**, `pnpm lint` à `--max-warnings 0`. Outils partagés dans `src/lib/react/` : `useChanged` (remise à zéro quand une valeur change), `useStored`/`writeStored` (réglages gardés sur l'appareil, mis à jour dans tous les onglets), `useClientValue`/`useNowSecond` (valeurs du navigateur sans second rendu), `useUrlToken` (jeton des liens reçus par e-mail), `useLatest`, `useLoadedImage`, `useRevokeDropped`, `downloadFile`. 7 effets de synchronisation externe (envois hors ligne, panier partagé, lecture d'étiquette) gardés avec leur raison écrite sur la ligne.
@@ -11,7 +11,25 @@
 
 ### Corrigé
 - Plan de salle, Ma carte, borne de pointage : plus d'écriture de référence pendant l'affichage (`useLatest`). Ma carte : l'indicateur « modifications non enregistrées » suit un état, plus une référence.
-- Décision : ADR-297. Limites : K-529.
+- Décision : ADR-299. Limites : K-531.
+## [0.482.0] — 15/12/2026 — Expérience utilisateur, lot 2c : un seul choix du restaurant, fil d'Ariane, sommaire de l'administration
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », dernière étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-10 Un seul choix du restaurant** : le bouton « Restaurant » des applications est aussi dans l'en-tête du site (ordinateur et tablette). L'en-tête montre le restaurant de la page ouverte ; un restaurant choisi avec le sélecteur d'une page devient le choix retenu par tous les modules (`src/proxy.ts`, `establishmentFromQuery`, « choix=1 »), un simple lien ne change rien ; quand l'en-tête montre un restaurant précis, le choix répété dans la page disparaît. Au téléphone, le choix fait dans une page suit d'un module à l'autre. Le choix n'est lu que s'il s'agit d'un établissement accessible au compte (inchangé).
+- **UX-09 Fil d'Ariane** : sur une page de détail (une commande, un salarié, un fournisseur ouverts…), « Module › Page › Sous-page » au-dessus du titre, tiré de la navigation (`Breadcrumbs`) ; au téléphone, « ‹ page parente » en 44 px.
+- **UX-08 Administration** : la page commence par un sommaire de 6 cartes (Sociétés, Établissements, Membres et accès, Journal d'audit, Mes données, Mon compte) ; « Mon compte » passe en bas de la page (il est aussi dans le menu de la pastille).
+- Tests : `tests/unit/choix-restaurant.test.ts`. Décision : ADR-298. Limites : K-530.
+
+## [0.480.0] — 15/12/2026 — Expérience utilisateur, lot 2b : les pages du module dans la colonne de gauche
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », deuxième étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-01 Plus d'onglets dans la page** : à l'ordinateur, les pages d'un module (HACCP, Pointeuse, RH, Inventaire, Fournisseurs et prix, Suivi, Recettes, Mon argent, Trésorerie, Google, Instagram, Facebook…) s'affichent dans la colonne de gauche, sous l'entrée ouverte (`SubPagesList`, `src/components/shell/sub-pages.tsx`). Les onglets ne restent dans la page que si la colonne est repliée en icônes. Au téléphone et sur tablette en portrait, un seul bouton « Page ▾ » ouvre la liste des pages du module (`SubNav`). RH : les 5 groupes puis leurs pages dans la colonne, toutes les pages RH dans le bouton du téléphone.
+- **7 entrées au plus par module** : Marketing passe de 12 à 7 (« Clients et newsletter », « Réseaux sociaux » avec Instagram, Facebook, WhatsApp ; Référencement rangé dans Google), Achats regroupe « Réglages » et « Tablettes et téléphones », Finance range Pennylane dans Trésorerie (`groupEntries`, `src/lib/shell/categories.ts`).
+- **UX-06 Filtres en pastilles** : « Toutes 12 · À recevoir 4… » (Réceptions, Commandes, Inventaires, Pertes, Fournisseurs, Mercuriales, Meilleur prix), filtres des factures, des avis Google et des clients : une seule forme, des pastilles avec leur nombre (`FilterChips`), distinctes des pages.
+- **UX-07 Doublons** : Trésorerie et Pennylane n'apparaissent plus à la fois à gauche et en onglets ; Référencement n'a plus deux entrées.
+- Aucune adresse ne change, aucun droit ne change : la liste vient toujours de `navigationFor`.
+- Tests : `tests/unit/une-seule-navigation.test.ts`. Décision : ADR-297. Limites : K-529.
+
 ## [0.479.0] — 15/12/2026 — Expérience utilisateur, lot 2a : une seule navigation (en-tête et barre du bas)
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », première étape ; autorisation totale de Jonas)

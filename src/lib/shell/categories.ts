@@ -75,6 +75,8 @@ export interface NavEntry {
   /** Module pas encore commencé (statut du registre) : phase affichée discrètement. */
   phase?: number;
   slug?: string;
+  /** Pages regroupées sous l'entrée (UX lot 2b : Marketing › Réseaux sociaux…), affichées sous elle quand elle est active. */
+  children?: { href: string; label: string; match?: readonly string[]; exact?: boolean }[];
 }
 
 export interface NavCategory {
@@ -116,7 +118,39 @@ export function categoriesFor(personal: readonly string[], modules: readonly str
         entries.push({ href: m.href, label: m.label, icon: m.icon, also: MENU_ALSO[slug] ?? [], slug, ...(m.href === "/" ? { exact: true } : {}), ...(started(slug) ? {} : { phase: m.phase }) });
       }
     }
-    if (entries.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: entries[0]!.href, entries });
+    const grouped = platform ? entries : groupEntries(c.code, entries);
+    if (grouped.length) out.push({ code: c.code, label: c.label, icon: c.icon, href: grouped[0]!.href, entries: grouped });
+  }
+  return out;
+}
+
+/**
+ * Une seule navigation (audit UX lot 2b, UX-01 et UX-07) : 5 à 7 entrées par module. Les pages voisines sont regroupées
+ * sous une entrée, qui les montre dessous quand elle est ouverte ; une page déjà rangée dans les onglets d'une autre
+ * (Référencement dans Google, Pennylane dans Trésorerie) n'a plus sa propre entrée. Aucune adresse ne change.
+ */
+const NAV_GROUPS: Partial<Record<CategoryTone, readonly { label: string; icon: string; hrefs: readonly string[]; absorb?: boolean }[]>> = {
+  marketing: [
+    { label: "Google", icon: "Star", hrefs: ["/reputation", "/referencement"], absorb: true },
+    { label: "Clients et newsletter", icon: "Contact", hrefs: ["/clients", "/marketing"] },
+    { label: "Réseaux sociaux", icon: "Share2", hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux", "/studio"] },
+  ],
+  finance: [{ label: "Trésorerie", icon: "Landmark", hrefs: ["/banque", "/banque/pennylane"], absorb: true }],
+  achats: [{ label: "Réglages", icon: "Settings", hrefs: ["/achats/reglages", "/achats/appareils"] }],
+};
+
+export function groupEntries(code: CategoryTone, entries: readonly NavEntry[]): NavEntry[] {
+  let out = [...entries];
+  for (const g of NAV_GROUPS[code] ?? []) {
+    const members = g.hrefs.map((h) => out.find((e) => e.href === h)).filter((e): e is NavEntry => !!e);
+    if (members.length < 2) continue;
+    const first = members[0]!;
+    const merged: NavEntry = {
+      ...first, label: g.absorb ? first.label : g.label, icon: g.absorb ? first.icon : g.icon,
+      also: [...new Set([...first.also, ...members.slice(1).flatMap((m) => [m.href, ...m.also])])],
+      ...(g.absorb ? {} : { children: members.map((m) => ({ href: m.href, label: m.label, ...(m.also.length ? { match: m.also } : {}) })) }),
+    };
+    out = out.flatMap((e) => (e === first ? [merged] : members.includes(e) ? [] : [e]));
   }
   return out;
 }

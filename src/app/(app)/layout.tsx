@@ -33,8 +33,9 @@ import { TabletTabs } from "../tablette/tablet-tabs";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { listEstablishments } from "@/lib/services/structure";
-import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
+import { ESTABLISHMENT_COOKIE, PAGE_ESTABLISHMENT_HEADER, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
+import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -78,7 +79,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Barre du bas d'une application des stores (v0.365) : les écrans de son module seulement, selon les droits ; avant, la
   // barre de l'ordinateur filtrée ne laissait souvent que « Menu ».
   const tabs = storeApp ? storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ?? nav.tabs.filter((h) => storeAppAllows(storeApp, h)) : nav.tabs;
-  const restaurants = storeApp ? await restaurantChoices(s) : null;
+  // Un seul choix du restaurant (UX-10, lot 2c) : le bouton « Restaurant » est aussi dans l'en-tête du site.
+  const restaurants = await restaurantChoices(s);
   // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);
@@ -167,10 +169,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {restaurants && <RestaurantSwitcher action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
             </div>
           ) : <div className="flex min-w-0 flex-1"><CategoryBar categories={categories} /></div>}
+          {!storeApp && restaurants && <RestaurantSwitcher compact action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
-          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{storeApp && <AppPushBridge />}{children}</main>
+          <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{storeApp && <AppPushBridge />}<Breadcrumbs categories={categories} />{children}</main>
           <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+3.5rem)] text-xs text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
         </div>
       </div>
@@ -190,7 +193,9 @@ async function restaurantChoices(s: Awaited<ReturnType<typeof requirePage>>): Pr
   const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const others = s.orgs.filter((o) => o.id !== s.org.id);
   if (ests.length < 2 && !others.length) return null;
-  const remembered = rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ests.map((e) => e.id));
+  // L'en-tête montre le restaurant de la page (« ?e= », UX-10), sinon le choix retenu.
+  const ids = ests.map((e) => e.id);
+  const remembered = rememberedEstablishment((await headers()).get(PAGE_ESTABLISHMENT_HEADER), ids) ?? rememberedEstablishment((await cookies()).get(ESTABLISHMENT_COOKIE)?.value, ids);
   const groups: RestaurantGroup[] = [{ label: s.org.name, options: [
     // « Tous » (audit ACHATS-002) : le bouton reste lisible sur un téléphone étroit.
     ...(ests.length > 1 ? [{ value: "e:all", label: "Tous" }] : []),

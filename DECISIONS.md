@@ -770,7 +770,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
 - Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
 
-## ADR-297 — Écrans React sans effet en cascade, journal serveur en JSON (v0.481, 15/12/2026)
+## ADR-299 — Écrans React sans effet en cascade, journal serveur en JSON (v0.483, 15/12/2026)
 - Contexte : audit du code lot 3 (C-06, C-12, C-14, C-25). 127 avertissements React/Next tolérés depuis le lot 1.
 - Règle : une valeur dérivée se calcule pendant l'affichage ; une remise à zéro quand une valeur change passe par `useChanged` (modèle « Adjusting state when a prop changes » de React) ; une valeur du navigateur ou de l'appareil se lit par `useSyncExternalStore` (`useClientValue`, `useStored`, `useUrlToken`) ; un effet ne garde un `setState` direct que pour se synchroniser avec un système externe, avec la raison sur la ligne. Les règles sont bloquantes (`--max-warnings 0`).
 - Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.
@@ -783,3 +783,17 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Téléphone : `CategoryBar` rend un bouton « module ▾ » et une feuille (pas de défilement horizontal).
 - Barre du bas : `haccpTabs` et barre Marketing (4 premières entrées de la catégorie, libellés courts) après RH et Finance, sauf si la barre de la fonction contient déjà /haccp ; « Plus » (ex-« Menu ») ouvre le tiroir partout, Achats compris.
 - `AccountMenu` (client) reçoit le formulaire de déconnexion rendu par la mise en page (action serveur).
+
+## ADR-297 — Une seule navigation : les sous-pages dans la colonne, filtres en pastilles, 7 entrées par module (v0.480, 15/12/2026)
+- Contexte : audit UX v0.462, UX-01/06/07 (33 entrées à gauche et 132 onglets dans les pages, filtres et pages sous la même forme, pages en double).
+- Les onglets de page (`SubNav`, onglets RH) s'inscrivent dans un petit magasin client (`useRegisterSubPages`, `src/components/shell/sub-pages.tsx`, `useSyncExternalStore`) ; la colonne les affiche sous l'entrée active. La liste reste définie et filtrée par droits là où elle l'était (mises en page serveur) : aucune règle dupliquée. Niveaux empilés par `depth` (RH : groupes puis pages).
+- À l'ordinateur la rangée d'onglets est masquée (`.page-subnav`), sauf colonne repliée en icônes ou planning sur tablette paysage ; sous 1024 px, un bouton « Page ▾ ».
+- Regroupements dans `groupEntries` (table `NAV_GROUPS`) : entrée parente avec `children`, ou absorption (`absorb`) quand la page figure déjà dans les onglets d'une autre. L'entrée parente garde les anciennes adresses dans `also` : `activeEntry` les retrouve.
+- Filtres : `FilterChips` (`aria-current="true"`, jamais « page ») ; `StatusTabs` en devient un alias.
+
+## ADR-298 — Un seul choix du restaurant, fil d'Ariane tiré de la navigation (v0.482, 15/12/2026)
+- Contexte : audit UX v0.462, UX-08/09/10 (restaurant choisi page par page, pas de fil d'Ariane, administration de 6 765 px commençant par « Mon compte »).
+- Le témoin `altair_etablissement` (bouton « Restaurant » des applications, v0.333) devient le choix commun : le proxy transmet l'établissement de la page (« ?e= », format vérifié) à l'en-tête par `x-altair-etablissement-page` (toujours effacé à l'entrée), et ne le retient (témoin + en-tête Cookie réécrit) que si la requête vient d'un sélecteur (`choix=1`, `EstablishmentSelect`) : un lien interne vers un autre restaurant ne change pas le choix de l'utilisateur. Valeur toujours filtrée à la lecture par `rememberedEstablishment` (établissements accessibles) : aucun droit ne change.
+- En-tête du site : `RestaurantSwitcher compact` (sm et plus) ; une règle CSS masque `[data-establishment-picker]` dans la page quand l'en-tête montre un restaurant précis. Au téléphone, l'en-tête garde la place du module.
+- `Breadcrumbs` (client) : catégorie › entrée › sous-pages actives (magasin de sous-pages, ADR-297), seulement quand l'adresse n'est pas elle-même une page de la navigation.
+
