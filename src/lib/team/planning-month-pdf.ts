@@ -41,7 +41,7 @@ export interface MonthGridInput {
 }
 
 const hex = (h: string): RGB => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-const NAVY = hex("#0C3974"), RED = hex("#C42F33"), INK = hex("#1C1C21"), MUTED = hex("#73737A"), LINE = hex("#E2DED6"), BAND = hex("#F4F0E6"), WEEKEND = hex("#F7F5F0");
+const NAVY = hex("#0C3974"), RED = hex("#C42F33"), INK = hex("#1C1C21"), MUTED = hex("#73737A"), BAND = hex("#F4F0E6"), WEEKEND = hex("#F7F5F0");
 
 /** Code court et couleurs (fond, texte) de chaque type de case. Une absence inconnue prend le style « autre ». */
 export const GRID_CODES: Record<string, { code: string; label: string; bg: string; fg: string }> = {

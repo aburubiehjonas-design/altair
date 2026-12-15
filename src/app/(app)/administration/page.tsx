@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { mfaAvailable, hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { mfaAvailable, hasPermission, ROLE_LABEL } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { getEmployer } from "@/lib/services/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";

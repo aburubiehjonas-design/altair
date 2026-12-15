@@ -25,7 +25,6 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   families: string[]; zones: string[]; unitLocked: boolean;
 }) {
   const [s, a, p] = useActionState(saveProductAction, idle);
-  const aSubmit = useKeptSubmit(s, a);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;

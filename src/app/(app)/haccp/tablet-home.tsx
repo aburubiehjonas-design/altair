@@ -20,7 +20,7 @@ import { starterNeeded } from "@/lib/haccp/starter";
  * une grande tuile colorée par module (vert fait, orange commencé, rouge à faire), les autres contrôles et les compteurs.
  * v0.383 : en premier, « À faire maintenant » (la tâche du moment, son heure limite, son pourquoi).
  */
-export async function TabletHome({ ctx, establishmentId, establishmentName }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
+export async function TabletHome({ ctx, establishmentId }: { ctx: AccessContext; establishmentId: string; establishmentName: string }) {
   const [grid, tr, recalls, staff, now, th, starter, fryers] = await Promise.all([haccpDailyGrid(ctx, establishmentId, { days: 1 }), traceStats(ctx, establishmentId), openRecallAlerts(ctx, establishmentId), personnelBoard(ctx, establishmentId).then((b) => b.status), haccpNow(ctx, establishmentId), thermometersDue(ctx, establishmentId), haccpStarterFacts(ctx, establishmentId), listFryers(ctx, establishmentId)]);
   const showStarter = starterNeeded(starter);
   const q = `?e=${establishmentId}`;

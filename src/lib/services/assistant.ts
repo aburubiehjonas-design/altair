@@ -5,11 +5,11 @@
  * d'ALTAIR, avec les mêmes droits que l'écran (un outil que le rôle ne peut pas ouvrir n'est même pas proposé au modèle).
  * Clé Anthropic collée dans ALTAIR (chiffrée), plafond de dépense mensuel, jamais d'action ni d'écriture métier.
  */
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext, type Permission, type PermissionSubject, type Role } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, type Permission, type PermissionSubject } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { EXPENSE_CATEGORIES, Money, toDecimal, type D } from "@/lib/finance";
 import { AI_MODEL, AiProviderError, checkKey, complete, costUsd, type AiParam, type AiTool } from "@/lib/ai/provider";
@@ -29,7 +29,6 @@ import { listEstablishments } from "./structure";
 import { resolveEstablishmentScope } from "./scope";
 import { writeAudit } from "./audit";
 import { AI_DELETE_ACTION, aiConnection, aiMonthSpend, type AiBudgetConfig } from "./ai-budget";
-import { todayParis } from "@/lib/web/scope";
 import { listRecommendations } from "./recommendations";
 import { budgetVsActual } from "./budget";
 import { menuEngineering } from "./menu-engineering";

@@ -8,7 +8,6 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createHmac } from "node:crypto";
 import pg from "pg";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
@@ -20,19 +19,6 @@ async function pickBrasserie(p) {
   if (u.searchParams.get("e") === v) return;
   u.searchParams.set("e", v);
   await p.goto(u.toString());
-}
-
-/** Code TOTP (RFC 6238, SHA-1, 6 chiffres, 30 s) d'une clé base32 affichée à l'écran : comme une application d'authentification. */
-function totpCode(b32, now = Date.now()) {
-  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of b32.replace(/[\s=]/g, "").toUpperCase()) bits += A.indexOf(ch).toString(2).padStart(5, "0");
-  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
-  const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
-  const h = createHmac("sha1", key).update(msg).digest();
-  const o = h[h.length - 1] & 0xf;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
