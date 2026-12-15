@@ -27,8 +27,6 @@ export const VARIABLE_FIELDS = [
 ] as const;
 export type VariableKey = (typeof VARIABLE_FIELDS)[number]["key"];
 export type VariableRow = { employeeId: string; name: string; team: string; values: Record<VariableKey, string> };
-
-export const fieldLabel = (k: string) => VARIABLE_FIELDS.find((f) => f.key === k)?.label ?? k;
 export const visibleFields = (sensitive: boolean) => VARIABLE_FIELDS.filter((f) => sensitive || !("sensitive" in f && f.sensitive));
 
 /** Une valeur vide s'affiche « — » et ne compte pas comme une variable. */

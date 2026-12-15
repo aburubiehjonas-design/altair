@@ -18,7 +18,7 @@ import {
 } from "@/lib/notify/catalog";
 import { activeSmsProvider } from "@/lib/notify/sms";
 import { generatePushKeys, pushLogTransport, safeEndpoint, sendPush, type PushKeys } from "@/lib/notify/push";
-import { isNativeEndpoint, nativeEndpoint, nativePushReady, parseNativeEndpoint, sendNativePush } from "@/lib/notify/native-push";
+import { isNativeEndpoint, nativeEndpoint, parseNativeEndpoint, sendNativePush } from "@/lib/notify/native-push";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { writeAudit } from "./audit";
 import { loadAccessContext } from "./access";
@@ -324,9 +324,6 @@ export async function saveNativePushSubscription(ctx: AccessContext, input: z.in
     return row!.id;
   });
 }
-
-/** Les notifications des applications des stores peuvent-elles partir de ce serveur, par plateforme ? */
-export const nativePushStatus = () => nativePushReady();
 
 export async function removePushSubscription(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   await dbx.transaction(async (tx) => {

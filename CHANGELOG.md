@@ -1,5 +1,21 @@
 # Journal des modifications
 
+## [0.467.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
+
+### Corrigé
+- **Redirections internes** : les retours de connexion Google, Meta, Canva et Gmail, le bouton « Réserver » de Google et la sortie du proxy construisaient l'adresse depuis la requête, ce qui donnait `http://0.0.0.0:3000/…` sur le serveur autonome. Nouveau `redirectTo` (`src/lib/http/redirect.ts`) : adresse relative ; un test empêche le retour de l'ancien motif.
+- **C-21 SQL** : les dates et identifiants d'organisation passent en paramètres dans l'export d'organisation et le partage contrôleur HACCP (plus de valeur interpolée dans `sql.raw`).
+
+### Modifié
+- **C-05 Serveur allégé** : 551 → 268 Mo (traçage limité aux fichiers réellement servis, `turbopackIgnore` sur les chemins lus à l'exécution), 0 avertissement de traçage au build.
+
+### Ajouté
+- **C-07 Code mort contrôlé** : knip (`knip.json`, `pnpm lint:dead`) en CI après ESLint.
+
+### Retiré
+- 5 fichiers inutilisés (`bulk-access.tsx`, `header-buttons.tsx`, `pulse.tsx`, `getting-started.tsx`, `tests/e2e/zz-home.mjs`), plus de 150 fonctions et actions serveur jamais appelées, environ 130 exports inutiles.
+- Avertissements ESLint plafonnés à 127. Décision : ADR-291. Limites : K-520.
+
 ## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
 
 ### Ajouté (audit du code du 15/12/2026, 67/100 ; Jonas : « Les 6 lots, un par un »)

@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D, EXPLODE_FAILURE_LABEL, Money, addDays, coveragePct, graphAsOf, mappingAt, mergeTheoretical, normalizeLabelKey, theoreticalConsumption, versionSegments,
-  type ExplodeFailure, type Figure, type Period, type ProductMappingInput, type TheoreticalResult,
+  type ExplodeFailure, type Figure, type Period, type ProductMappingInput,
 } from "@/lib/finance";
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
@@ -295,4 +295,4 @@ export async function deleteProductMapping(ctx: AccessContext, id: string, dbx: 
   });
 }
 
-export type { TheoreticalResult };
+;

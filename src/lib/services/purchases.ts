@@ -316,12 +316,6 @@ export const invoiceSchema = z.object({
 
 export type InvoiceInput = z.input<typeof invoiceSchema>;
 
-/** Aperçu des montants calculés (même moteur que l'enregistrement). */
-export function previewInvoice(lines: { quantity: string; unitPriceHt: string; vatRate: string }[]) {
-  const t = computePurchaseTotals(lines.map((l) => ({ ...l, vatRate: parseVatRate(l.vatRate).toString() })));
-  return { ht: t.ht.toFixed(), vat: t.vat.toFixed(), ttc: t.ttc.toFixed(), byRate: t.byRate.map((r) => ({ rate: r.rate.toString(), ht: r.ht.toFixed(), vat: r.vat.toFixed() })) };
-}
-
 async function findOrCreateItem(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], ctx: AccessContext, name: string, unit: PurchaseUnit, category: string) {
   const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(
     eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`lower(${schema.purchaseItems.name}) = ${name.toLowerCase()}`, eq(schema.purchaseItems.unit, unit)));
@@ -481,10 +475,6 @@ export async function purchasesSummary(ctx: AccessContext, establishmentIds: str
   const bySupplier = [...bySup.entries()].map(([name, s]) => ({ name, ht: s.ht, count: s.invoices.size })).sort((a, b) => b.ht.compare(a.ht));
   return { totalHt: total, byCategory, bySupplier, invoiceCount: new Set(rows.map((r) => r.invoiceId)).size };
 }
-
-/* ───────────── Historique des prix ───────────── */
-
-export interface PricePoint { date: string; unitPriceHt: string; supplier: string; invoiceId: string; invoiceNumber: string; establishment: string; source?: "facture" | "pennylane" }
 
 export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");

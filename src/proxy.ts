@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
 import { legacyRedirect } from "@/lib/site/url";
+import { redirectTo } from "@/lib/http/redirect";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -48,7 +49,7 @@ export function proxy(request: NextRequest) {
   // Application des stores (v0.333) : elle reste dans son module ; une autre page renvoie au module ou l'explique.
   const storeApp = storeAppFromUserAgent(request.headers.get("user-agent"));
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
-  if (away) return NextResponse.redirect(new URL(away, request.url), 303);
+  if (away) return redirectTo(away, 303);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
   const requestHeaders = new Headers(request.headers);

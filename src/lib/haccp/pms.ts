@@ -33,7 +33,6 @@ export const WATER_SOURCES = [
   { code: "forage", label: "Puits ou forage privé" },
   { code: "autre", label: "Autre (préciser)" },
 ] as const;
-export type WaterSource = (typeof WATER_SOURCES)[number]["code"];
 export const waterSourceLabel = (c: string | null | undefined) => WATER_SOURCES.find((w) => w.code === c)?.label ?? null;
 
 export type PmsInput = {

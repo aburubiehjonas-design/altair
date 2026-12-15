@@ -35,8 +35,6 @@ export const RATING_PLATFORMS: readonly RatingPlatform[] = [
   { code: "facebook", label: "Facebook", manageUrl: "https://business.facebook.com", qr: true, reviewHint: "https://www.facebook.com/…/reviews" },
   { code: "yelp", label: "Yelp", manageUrl: "https://biz.yelp.fr", qr: false, qrWhy: "Yelp interdit de demander des avis." },
 ] as const;
-
-export const PLATFORM_CODES = RATING_PLATFORMS.map((p) => p.code) as [PlatformCode, ...PlatformCode[]];
 export const isPlatform = (c: string): c is PlatformCode => RATING_PLATFORMS.some((p) => p.code === c);
 export const platformOf = (c: string) => RATING_PLATFORMS.find((p) => p.code === c) ?? null;
 

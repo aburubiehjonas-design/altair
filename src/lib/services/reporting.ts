@@ -4,7 +4,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   Money, addDays, prorataFactor, computeOperatingResult, computePayrollEstimate, computeSalesMetrics, ticketFiguresFromTotals, costOfGoodsInputs, dedupPurchaseWindow, detectDoubleCounting, isPayrollCharge, valuationLabel,
-  type CogsPurchaseInput, type DataStatus, type ExpenseInput, type InventorySnapshot, type Period, type SalesMetrics,
+  type CogsPurchaseInput, type DataStatus, type InventorySnapshot, type Period, type SalesMetrics,
 } from "@/lib/finance";
 import { expenseInputsForDedup, purchaseDocHeaders, queryPurchaseLines } from "./expenses";
 import { listSalePayments, listSales, listSalesTotals } from "./sales";
@@ -21,15 +21,6 @@ import { depreciationExpenses } from "@/lib/finance/depreciation";
 async function purchaseLines(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB): Promise<CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
   return queryPurchaseLines(ctx, establishmentIds, period, dbx);
-}
-
-/**
- * Factures d'achat de la période transformées en charges (une entrée par facture et par catégorie),
- * datées du jour de la facture (FIN-PURCH-001). Sert de repli quand aucun inventaire n'encadre la période.
- */
-export async function purchaseExpenseInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<ExpenseInput[]> {
-  const lines = await purchaseLines(ctx, establishmentIds, period, dbx);
-  return lines.map((p) => ({ id: p.invoiceId, source: "purchase", establishmentId: p.establishmentId, category: p.category, periodStart: p.date, periodEnd: p.date, amountHt: p.amountHt, status: p.status }));
 }
 
 /**

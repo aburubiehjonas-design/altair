@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage, requestMeta } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { FeedbackError, addComment, deleteFeedback, findSimilar, mergeFeedback, pulseDue, recordPulse, setFeedbackStatus, setTester, submitFeedback, toggleVote } from "@/lib/services/feedback";
+import { FeedbackError, addComment, deleteFeedback, findSimilar, mergeFeedback, setFeedbackStatus, setTester, submitFeedback, toggleVote } from "@/lib/services/feedback";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -77,20 +77,6 @@ export async function testerAction(_p: FormState, f: FormData): Promise<FormStat
   try { await setTester(s.ctx, on); } catch (e) { return toError(e); }
   revalidatePath("/idees", "layout");
   return { status: "success", message: on ? "Bienvenue parmi les Testeurs ALTAIR : vous serez prévenu dès qu'une idée passe en cours." : "Vous avez quitté les Testeurs ALTAIR." };
-}
-
-/** La micro-question est-elle à poser sur cette page ? (appelée par le petit encart, jamais bloquante) */
-export async function pulseDueAction(pagePath: string) {
-  try {
-    const s = await requirePage("feedback.use");
-    return await pulseDue(s.ctx, pagePath);
-  } catch { return null; }
-}
-
-export async function pulseAction(input: { pagePath: string; answer: "oui" | "non"; comment?: string | null }): Promise<FormState> {
-  const s = await requirePage("feedback.use");
-  try { await recordPulse(s.ctx, input); } catch (e) { return toError(e); }
-  return { status: "success", message: "Merci, c'est noté." };
 }
 
 /** Suppression définitive d'une idée : la direction, l'auteur ou le super-administrateur (organisation de test) (règles dans deleteFeedback). */

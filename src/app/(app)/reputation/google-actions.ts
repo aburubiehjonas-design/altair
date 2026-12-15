@@ -35,16 +35,6 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
   } catch (e) { return fail(e); }
 }
 
-export async function saveAutopublishAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("reviews.manage");
-  const levels = Object.fromEntries(LEVEL_KEYS.map((k) => [k, { enabled: f.get(`auto_${k}`) === "on", delayMinutes: str(f, `delay_${k}`) || "0" }]));
-  try {
-    const r = await saveAutopublish(s.ctx, str(f, "establishmentId"), { levels, confirmation: str(f, "confirmation") });
-    refresh();
-    return { status: "success", message: r.enabled.length ? `Publication automatique active pour : ${r.enabled.sort((a, b) => b - a).map((n) => `${n} ★`).join(", ")}.` : "Publication automatique désactivée." };
-  } catch (e) { return fail(e); }
-}
-
 export async function editScheduledAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   try { await editScheduledReply(s.ctx, str(f, "id"), str(f, "text")); } catch (e) { return fail(e); }

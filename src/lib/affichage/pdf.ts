@@ -53,7 +53,7 @@ export async function posterPdf(fields: PosterFields, style: PosterStyle, photo:
     if (file) {
       let pf = fonts.get(file);
       if (!pf) {
-        const bytes = await readFile(path.join(process.cwd(), "public", file));
+        const bytes = await readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", file));
         pf = await doc.embedFont(bytes, { subset: true, features: { kern: false, liga: false } });
         fonts.set(file, pf);
       }

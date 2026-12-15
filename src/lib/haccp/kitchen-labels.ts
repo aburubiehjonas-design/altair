@@ -12,7 +12,7 @@
  * - N° de lot interne : L-AAMMJJ-NN, séquence par établissement et par jour.
  */
 import { D } from "@/lib/finance";
-import { ALLERGENS, allergenLabel, normalizeAllergens } from "@/lib/recipes/allergens";
+import { allergenLabel, normalizeAllergens } from "@/lib/recipes/allergens";
 import type { KitchenLabelIngredient } from "@/lib/db/schema";
 
 export type { KitchenLabelIngredient };
@@ -65,7 +65,6 @@ export const THAW_STORAGE = "Décongélation au froid (0 à +4 °C). Ne jamais r
 
 /** Durée de conservation d'un plat témoin (jours). */
 export const WITNESS_KEEP_DAYS = 5;
-export const WITNESS_STORAGE = "Plat témoin : conserver entre 0 et 3 °C, 5 jours après le service";
 
 export const SERVICES = [{ code: "midi", label: "Midi" }, { code: "soir", label: "Soir" }] as const;
 
@@ -134,14 +133,6 @@ export function buildComposition(recipeId: string, recipes: ReadonlyMap<string, 
   return rows.map((x) => x.node);
 }
 
-/** Tous les allergènes « contient » d'une composition (récursif). */
-export function compositionAllergens(list: readonly KitchenLabelIngredient[]): string[] {
-  const out: string[] = [];
-  const walk = (xs: readonly KitchenLabelIngredient[]) => { for (const x of xs) { out.push(...x.allergens); if (x.parts) walk(x.parts); } };
-  walk(list);
-  return normalizeAllergens(out);
-}
-
 export type Segment = { text: string; bold: boolean };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -170,5 +161,3 @@ export const compositionText = (list: readonly KitchenLabelIngredient[]) => comp
 
 /** Libellés en majuscules pour la ligne « Allergènes » (lisibles de loin en cuisine). */
 export const allergenLine = (codes: readonly string[]) => normalizeAllergens(codes).map((c) => allergenLabel(c).toUpperCase()).join(", ");
-
-export const ALLERGEN_COUNT = ALLERGENS.length;

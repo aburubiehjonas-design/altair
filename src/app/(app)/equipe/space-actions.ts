@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError } from "@/lib/services/planning";
-import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, grantEmployeeAccessBulk, revokeEmployeeAccess, setEmployeeAccessParts, setEmployeePassword, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
+import { EMPLOYEE_ACCESS_KINDS, SpaceError, decideAbsenceRequest, type EmployeeAccessKind, deleteEmployeeFile, grantEmployeeAccess, revokeEmployeeAccess, setEmployeeAccessParts, setEmployeePassword, uploadEmployeeFileDetailed } from "@/lib/services/employee-space";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
 
@@ -59,32 +59,6 @@ export async function accessKindAction(_p: FormState, f: FormData): Promise<Form
   revalidatePath(`/equipe/${id}`);
   deliverAfterResponse(s.ctx.organizationId);
   return { status: "success", message: `Accès enregistrés : ${describeParts(parts)}. Chaque accès ajouté envoie au salarié le lien de son application par e-mail.` };
-}
-
-export type BulkAccessState = { status: "idle" | "success" | "error"; message: string | null; rows: { name: string; ok: boolean; link: string | null; note: string }[] };
-
-/** Plusieurs salariés cochés dans la liste de l'équipe : mêmes accès pour tous. */
-export async function bulkGrantAccessAction(_p: BulkAccessState, f: FormData): Promise<BulkAccessState> {
-  const s = await requirePage("team.manage");
-  try {
-    const r = await grantEmployeeAccessBulk(s.ctx, f.getAll("employeeIds").map(String), f.getAll("parts").map(String));
-    revalidatePath("/equipe");
-    const ok = r.results.filter((x) => x.ok);
-    if (ok.length) deliverAfterResponse(s.ctx.organizationId);
-    const base = await origin();
-    return {
-      status: ok.length ? "success" : "error",
-      message: ok.length ? `${ok.length} accès ouvert${ok.length > 1 ? "s" : ""} : ${r.label}.` : "Aucun accès ouvert.",
-      rows: r.results.map((x) => ({
-        name: x.name, ok: x.ok,
-        link: x.ok && x.token ? `${base}/bienvenue#jeton=${x.token}` : null,
-        note: !x.ok ? x.error ?? "Refusé." : x.token ? (x.emailed ? "Invitation envoyée par e-mail (lien aussi ci-contre)." : "Lien à transmettre (SMS, messagerie), valable 7 jours.") : "Compte existant : il se connecte avec son mot de passe habituel.",
-      })),
-    };
-  } catch (e) {
-    const st = fail(e);
-    return { status: "error", message: st.message, rows: [] };
-  }
 }
 
 export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -27,7 +27,7 @@ import { loadAccessContext } from "./access";
 import { automationState } from "./automations";
 import { reputationPolicyFor, reviewRecipients } from "./reputation-policy";
 import { requireEstablishment } from "./scope";
-import { accessToken, establishmentConnection, googleConfigured, isConnected, locationOf, orgConnection, safeError, type GoogleOrgConfig, type Tx } from "./google-connection";
+import { accessToken, establishmentConnection, isConnected, locationOf, orgConnection, safeError, type GoogleOrgConfig, type Tx } from "./google-connection";
 
 export class AutopublishError extends Error {}
 const A = schema.reviewAutopublish, P = schema.reviewPublications, V = schema.reviews;
@@ -98,16 +98,6 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
     googleConnected: isConnected(org), location: locationOf(est), locationTitle: ((est?.publicConfig ?? {}) as { title?: string }).title ?? null,
     emergencyStop: (await automationState(ctx.organizationId, dbx)).paused, isDemo: await orgIsDemo(ctx.organizationId, dbx), previews,
   };
-}
-
-/** Vue d'ensemble pour l'organisation (établissements accessibles) : Google configuré, connecté, publication automatique active quelque part. */
-export async function autopublishOverview(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reviews.view");
-  const org = await orgConnection(ctx.organizationId, dbx);
-  const connected = isConnected(org);
-  const rows = await dbx.select().from(A).where(eq(A.organizationId, ctx.organizationId));
-  const active = rows.filter((r) => canAccessEstablishment(ctx, r.establishmentId) && !r.pausedReason && LEVEL_KEYS.some((k) => levelsOf(r)[k].enabled));
-  return { configured: googleConfigured(), connected, activeEstablishments: connected ? active.length : 0 };
 }
 
 /** Enregistre les réglages. Activer un niveau : texte de confirmation, Google connecté et établissement Google choisi, aucun mot interdit. */

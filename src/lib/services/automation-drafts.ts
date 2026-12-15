@@ -34,7 +34,6 @@ import { createCreditRequest, suggestionsFromOrder, CREDIT_REASONS, type CreditR
 import { equipmentRegister, listIssues, setIssueStatus } from "./maintenance";
 
 type Rule = typeof schema.automationRules.$inferSelect;
-type Draft = typeof schema.automationDrafts.$inferSelect;
 const T = schema.automationDrafts, O = schema.automationOccurrences;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -543,5 +542,3 @@ export async function expireStaleDrafts(now: Date = new Date(), dbx: DB = defaul
     return rows.length;
   });
 }
-
-export type DraftRow = Draft;

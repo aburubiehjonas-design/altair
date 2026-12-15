@@ -265,10 +265,6 @@ export async function quickDeleteShifts(ids: string[]): Promise<DndResult> {
   return { ok: true, message: `${n} shift(s) supprimé(s).` };
 }
 
-export async function quickAddTemplate(input: { templateId: string; employeeId: string | null; team: string | null; date: string }): Promise<DndResult> {
-  return dropTemplateDnd(input);
-}
-
 export async function quickSetAbsence(input: { employeeId: string; date: string; until?: string | null; kind: string; part?: string; note?: string }): Promise<DndResult> {
   const s = await requirePage("team.manage");
   try { await setAbsence(s.ctx, { employeeId: String(input.employeeId), date: String(input.date), until: input.until ? String(input.until) : null, kind: String(input.kind), part: input.part ? String(input.part) : "journee", note: input.note ? String(input.note) : null }); }

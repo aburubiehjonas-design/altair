@@ -35,14 +35,11 @@ export const ALCOHOL_LICENCES = [
   { code: "licence_emporter", label: "Licence à emporter" },
   { code: "inconnue", label: "Je ne sais pas" },
 ] as const;
-export type AlcoholLicence = (typeof ALCOHOL_LICENCES)[number]["code"];
 export const alcoholLicenceLabel = (c: string | null) => (c ? ALCOHOL_LICENCES.find((l) => l.code === c)?.label ?? c : "Non renseignée");
 
 export const ERP_CATEGORIES = ["1", "2", "3", "4", "5"] as const;
-export type ErpCategory = (typeof ERP_CATEGORIES)[number];
 
 export const ESTABLISHMENT_KINDS = ["restaurant", "brasserie", "cafe", "bar", "autre"] as const;
-export type EstablishmentKind = (typeof ESTABLISHMENT_KINDS)[number];
 
 export const PROFILE_FLAGS = ["terrace", "alcohol_licence", "music", "cameras", "fryer", "takeaway", "delivery", "erp_known", "employees", "minors", "foreign_workers"] as const;
 export type ProfileFlag = (typeof PROFILE_FLAGS)[number];

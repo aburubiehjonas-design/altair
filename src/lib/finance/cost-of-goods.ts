@@ -77,8 +77,6 @@ export interface CogsByEstablishment {
 }
 
 const fr = (iso: string) => iso.split("-").reverse().join("/");
-const RANK: Record<Reliability, number> = { high: 3, medium: 2, low: 1, none: 0 };
-export const lowestReliability = (r: readonly Reliability[]): Reliability => (r.length ? r.reduce((a, b) => (RANK[b] < RANK[a] ? b : a)) : "none");
 
 /**
  * Chaîne d'inventaires validés d'un établissement couvrant la fenêtre : I0 (dernier compté au plus tard la veille du début),
