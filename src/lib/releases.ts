@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.463.0",
+    date: "2026-12-15",
+    title: "Les groupes du Club arrivent dans ALTAIR",
+    highlights: [
+      { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés) avec le menu, les personnes, les créneaux d'arrivée et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
+      { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
+    ],
+  },
+  {
     version: "0.462.0",
     date: "2026-12-15",
     title: "Qui a fait quoi, sur chaque fiche",

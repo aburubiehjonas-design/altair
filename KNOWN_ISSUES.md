@@ -571,3 +571,6 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 ## Conditionnement des offres (v0.417)
 - Le conditionnement saisi sur une offre (`order_pack_size`) n'est pas encore repris de la base Achats commune ni lu automatiquement à l'import de mercuriale : le nom (« 50clx20 ») sert seulement de suggestion sur la fiche produit.
 - Un ancien libellé d'import sur une offre d'une unité (« Bouteille 1L ») force toujours un colis de 1 tant qu'aucun conditionnement n'est saisi sur l'offre (règle v0.225 gardée).
+
+- **K-519 (v0.463, Groupes du Club)** : lecture des pages du Club non branchée (structure à relever sur le compte du porteur) ; pas encore de dépôt manuel d'une fiche PDF ; un groupe disparu du planning du Club sans passer par le journal des annulations n'est pas annulé dans ALTAIR (seule une annulation explicite annule) ; la validation « OK » sous 48 h reste à faire sur le site du Club.
+

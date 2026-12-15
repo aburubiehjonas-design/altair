@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.463.0] — 15/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
+
+### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)
+- **Marketing › Groupes** (`/groupes`) : groupes à venir par mois (agence, groupe, formule, personnes et gratuités, état Option / Réservé / Annulé, pastilles « Nouveau » et « Modifié » jusqu'à l'ouverture, « À valider » sous 48 h). Fiche du groupe (`/groupes/[id]`) : personnes, enfants, nationalité, arrivées échelonnées, infos, menu, tarif confidentiel (prix par personne, parts TVA 10/20 %, personnes facturées, divers, total annoncé et contrôle du calcul, fiche PDF d'origine) réservé à `reservations.manage`, historique des changements (champ, avant, après, motif du Club).
+- **Compte du Club** : identifiant et mot de passe saisis par le restaurant, chiffrés (AES-256-GCM, `integration_connections.secret_enc`), jamais réaffichés ; lecture seule toutes les 15 minutes (étape « groupes du Club » du planificateur, au nom de la personne qui a relié, reprise progressive après échec) ; « Lire maintenant », « Arrêter la lecture » (identifiant effacé, groupes gardés). La validation « OK » reste sur le site du Club.
+- **Planning RH** : badge « 44 midi · 12 soir » sous chaque jour (grille, vue jour, téléphone), détail au survol ; annulés non comptés (`groupCoversForPlanning`, `team.view`, aucun prix).
+- Format pivot et règles pures (`src/lib/groups/club.ts`) : montants du Club en décimal (« 1 428,00 € » et « 1,428.00 € »), dates (« 16-Dec-2026 », « MAJ le 15/12/26 »), différences entre deux lectures, couverts par jour. Tables `group_bookings`, `group_booking_changes` (migration 0240, RLS).
+- **Pas encore branché** : la lecture des pages du Club (`src/lib/integrations/club-groupes.ts`) refuse tant que la structure réelle des pages n'a pas été relevée sur le compte du restaurant ; rien n'est simulé en production. Registre : « Club des restaurants (groupes) », vérifié le 15/12/2026 (aucune API ni export ; robots.txt du site refuse les robots d'indexation).
+- Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`. Décision : ADR-290. Limites : K-519.
+
 ## [0.462.0] — 15/12/2026 — Base de données, lot 2 : qui a fait quoi, partout
 
 ### Ajouté (Jonas, 15/12/2026 : « savoir qui a fait quoi » ; lots un par un, chacun avec son feu vert)

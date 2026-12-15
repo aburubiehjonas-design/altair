@@ -17,6 +17,8 @@ process.env.ALTAIR_OCR_TRANSPORT = "mock";
 process.env.ALTAIR_META_TRANSPORT = "mock";
 process.env.ALTAIR_GMAIL_TRANSPORT = "mock";
 process.env.ALTAIR_BOOKING_PARTNERS_TRANSPORT = "mock";
+// Aucune lecture du site du Club des restaurants pendant les tests (exemple fictif).
+process.env.ALTAIR_CLUB_TRANSPORT = "mock";
 // Aucune notification push réelle pendant les tests.
 process.env.ALTAIR_PUSH_TRANSPORT = "log";
 // Aucune requête vers l'annuaire de l'administration (inspection du travail, santé au travail) pendant les tests.

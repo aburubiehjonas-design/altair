@@ -7563,3 +7563,79 @@ export const whatsappSends = pgTable("whatsapp_sends", {
   index("whatsapp_sends_customer_idx").on(t.customerId),
   check("whatsapp_sends_status_ck", sql`${t.status} IN ('en_attente', 'envoye', 'echec', 'annule')`),
 ]);
+
+/* ──────────────── Groupes apportés par le Club des restaurants (Marketing › Groupes) ──────────────── */
+
+/**
+ * Réservation de groupe reçue du Club des restaurants, recopiée depuis le compte du restaurant sur le site du Club
+ * (lecture automatique) ou depuis la fiche PDF déposée. Le Club reste maître : ALTAIR ne valide ni ne modifie rien chez lui.
+ * Tarifs confidentiels : visibles avec reservations.manage seulement. Couverts (pax + enfants) affichés sous chaque jour du planning.
+ */
+export const groupBookings = pgTable("group_bookings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  source: text("source").notNull().default("club_groupes"),
+  externalRef: text("external_ref").notNull(),
+  day: date("day", { mode: "string" }).notNull(),
+  time: text("time").notNull(),
+  service: text("service").notNull(),
+  state: text("state").notNull(),
+  toValidate: boolean("to_validate").notNull().default(false),
+  pax: integer("pax").notNull(),
+  freePax: integer("free_pax").notNull().default(0),
+  childPax: integer("child_pax").notNull().default(0),
+  childFreePax: integer("child_free_pax").notNull().default(0),
+  agency: text("agency").notNull().default(""),
+  groupName: text("group_name").notNull().default(""),
+  nationality: text("nationality"),
+  menuTitle: text("menu_title"),
+  menu: text("menu"),
+  pricePerPax: money("price_per_pax"),
+  childPrice: money("child_price"),
+  vat10PerPax: money("vat10_per_pax"),
+  vat20PerPax: money("vat20_per_pax"),
+  divers10: money("divers10"),
+  divers20: money("divers20"),
+  totalTtc: money("total_ttc"),
+  arrivals: jsonb("arrivals").notNull().default([]).$type<{ pax: number | null; arrival: string | null; departure: string | null }[]>(),
+  info: text("info"),
+  billing: text("billing"),
+  sourceUpdatedOn: date("source_updated_on", { mode: "string" }),
+  changeNote: text("change_note"),
+  /** Fiche PDF du Club (dernière reçue), gardée pour la revoir sans aller sur le site. */
+  pdf: bytea("pdf"),
+  pdfName: text("pdf_name"),
+  /** Dernière origine : lecture du compte (« compte ») ou fiche déposée (« pdf »). */
+  origin: text("origin").notNull(),
+  /** Changement pas encore vu dans ALTAIR (pastille « Nouveau » / « Modifié » / « Annulé »), effacé à l'ouverture. */
+  unseen: boolean("unseen").notNull().default(true),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("group_bookings_ref_uq").on(t.establishmentId, t.source, t.externalRef),
+  index("group_bookings_day_idx").on(t.organizationId, t.establishmentId, t.day),
+  check("group_bookings_state_ck", sql`${t.state} IN ('option', 'confirmee', 'annulee')`),
+  check("group_bookings_service_ck", sql`${t.service} IN ('dejeuner', 'diner', 'autre')`),
+  check("group_bookings_origin_ck", sql`${t.origin} IN ('compte', 'pdf')`),
+  check("group_bookings_pax_ck", sql`${t.pax} BETWEEN 0 AND 2000 AND ${t.freePax} BETWEEN 0 AND 2000 AND ${t.childPax} BETWEEN 0 AND 2000 AND ${t.childFreePax} BETWEEN 0 AND 2000`),
+  check("group_bookings_time_ck", sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+]);
+
+/** Historique d'un groupe : création, modification (champs avant/après), annulation, reprise. */
+export const groupBookingChanges = pgTable("group_booking_changes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  groupBookingId: uuid("group_booking_id").notNull().references(() => groupBookings.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  changes: jsonb("changes").notNull().default([]).$type<{ field: string; label: string; before: string | null; after: string | null }[]>(),
+  note: text("note"),
+  origin: text("origin").notNull(),
+  createdAt: createdAt(),
+}, (t) => [
+  index("group_booking_changes_idx").on(t.groupBookingId, t.createdAt),
+  check("group_booking_changes_kind_ck", sql`${t.kind} IN ('creation', 'modification', 'annulation', 'reprise')`),
+  check("group_booking_changes_origin_ck", sql`${t.origin} IN ('compte', 'pdf')`),
+]);
