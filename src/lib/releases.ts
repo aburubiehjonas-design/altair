@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.456.0",
+    date: "2026-12-15",
+    title: "Finance : pertes, marketing et plats en euros",
+    highlights: [
+      { text: "Mon argent : les pertes par motif en euros, face à l'an dernier.", href: "/finance/mon-argent" },
+      { text: "Le marketing face au chiffre d'affaires et aux tickets, et les plats à revoir après une hausse d'achat.", href: "/finance/mon-argent" },
+    ],
+  },
+  {
     version: "0.455.0",
     date: "2026-12-15",
     title: "Finance : les chiffres du comptable",

@@ -8,11 +8,13 @@ import { and, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, comparisonPeriod, moneyCards, yearLabel, type LossTotal, type MoneyCard, type Period, type ProfitCompareMode, type ProfitGranularity } from "@/lib/finance";
-import { getOperatingResult } from "./reporting";
+import { getOperatingResult, getTicketMetrics } from "./reporting";
+import { LOSS_REASONS } from "./products";
+import { priceRiseAlerts } from "./price-rise-alerts";
 import { ProfitError, getProfitBreakdown, type ProfitBreakdown } from "./profit";
 import { requireEstablishment } from "./scope";
 
-export interface MoneyYear { label: string; period: Period; cards: MoneyCard[] }
+export interface MoneyYear { label: string; period: Period; cards: MoneyCard[]; marketingHt: string | null }
 export interface MyMoney {
   period: Period;
   compare: ProfitCompareMode;
@@ -22,6 +24,60 @@ export interface MyMoney {
   /** Pertes HT par jour (AAAA-MM-JJ → montant), vide sans le droit « stock.view ». */
   lossesByDay: Map<string, string>;
   canSeeLosses: boolean;
+}
+
+/* ───────────── Lot 5 (v0.456) : HACCP, Achats et Marketing en euros ───────────── */
+
+export interface LossReasonRow { reason: string; label: string; amountHt: string | null; count: number; previousHt: string | null }
+export interface MarketingYear { label: string; spendHt: string | null; revenueHt: string | null; tickets: number | null }
+export interface DishToReview { id: string; name: string; extraPerPortion: string; marginAfter: string | null; foodCostAfter: string | null; products: string[] }
+export interface MoneyLinks {
+  /** Pertes par motif (péremption DLC, casse…), période et même période un an plus tôt ; null sans « stock.view ». */
+  losses: LossReasonRow[] | null;
+  /** Dépenses marketing (charges ou factures Pennylane de la catégorie Marketing) face au CA et aux tickets, N, N-1, N-2. */
+  marketing: MarketingYear[];
+  /** Plats dont la marge baisse après une hausse fournisseur (au plus 5) ; null sans « purchases.view » ou « recipes.view ». */
+  dishes: DishToReview[] | null;
+}
+
+/** Pertes et plats à revoir, chiffrés en euros, pour l'écran « Mon argent ». Lecture seule. */
+export async function moneyLinks(ctx: AccessContext, establishmentIds: string[], data: MyMoney, today: string, dbx: DB = defaultDb): Promise<MoneyLinks> {
+  assertPermission(ctx, "finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const L = schema.stockLosses;
+  const byReason = (p: Period) => dbx.select({ reason: L.reason, value: sql<string | null>`sum(${L.value})::text`, n: sql<number>`count(*)::int` }).from(L)
+    .where(and(eq(L.organizationId, ctx.organizationId), inArray(L.establishmentId, establishmentIds), gte(L.lossDate, p.from), lte(L.lossDate, p.to), isNull(L.cancelledAt), ne(L.reason, "retour_fournisseur")))
+    .groupBy(L.reason);
+  let losses: LossReasonRow[] | null = null;
+  if (data.canSeeLosses && establishmentIds.length) {
+    const [cur, prev] = await Promise.all([byReason(data.period), byReason(data.years[1]!.period)]);
+    const round = (v: string | null | undefined) => (v == null ? null : Money.of(v).round().toFixed());
+    losses = cur.map((r) => ({ reason: r.reason, label: LOSS_REASONS.find((x) => x.code === r.reason)?.label ?? r.reason, amountHt: round(r.value), count: r.n, previousHt: round(prev.find((x) => x.reason === r.reason)?.value) }))
+      .sort((a, b) => (b.amountHt ? Money.of(b.amountHt) : Money.zero()).compare(a.amountHt ? Money.of(a.amountHt) : Money.zero()));
+  }
+
+  const tickets = await Promise.all(data.years.map((y) => getTicketMetrics(ctx, establishmentIds, y.period, dbx).catch(() => null)));
+  const marketing: MarketingYear[] = data.years.map((y, i) => {
+    const t = tickets[i]?.tickets.value;
+    return { label: y.label, spendHt: y.marketingHt, revenueHt: y.cards.find((c) => c.key === "revenue")?.amount.value ?? null, tickets: t == null ? null : Number(t) };
+  });
+
+  let dishes: DishToReview[] | null = null;
+  if (hasPermission(ctx, "purchases.view") && hasPermission(ctx, "recipes.view")) {
+    const { alerts } = await priceRiseAlerts(ctx, today, dbx);
+    const map = new Map<string, DishToReview & { extra: Money }>();
+    for (const a of alerts) for (const r of a.recipes ?? []) {
+      if (!r.isDish) continue;
+      const d = map.get(r.id) ?? { id: r.id, name: r.name, extra: Money.zero(), extraPerPortion: "0", marginAfter: null, foodCostAfter: null, products: [] };
+      d.extra = d.extra.add(r.impact.extraPerPortion);
+      d.marginAfter = r.impact.marginAfter ? r.impact.marginAfter.round().toFixed() : d.marginAfter;
+      d.foodCostAfter = r.impact.foodCostAfter ? r.impact.foodCostAfter.toDecimalPlaces(1).toFixed(1) : d.foodCostAfter;
+      d.products.push(a.row.item.name);
+      map.set(r.id, d);
+    }
+    dishes = [...map.values()].sort((a, b) => b.extra.compare(a.extra)).slice(0, 5).map(({ extra, ...d }) => ({ ...d, extraPerPortion: extra.round().toFixed() }));
+  }
+  return { losses, marketing, dishes };
 }
 
 /** Période faite de mois calendaires entiers : on compare à date (décembre face à décembre), sinon au même jour de semaine. */
@@ -62,7 +118,8 @@ export async function myMoney(
   const yearOf = async (p: Period): Promise<MoneyYear> => {
     const [r, losses] = await Promise.all([getOperatingResult(ctx, establishmentIds, p, dbx), canSeeLosses ? lossRows(ctx, establishmentIds, p, dbx) : null]);
     const cards = moneyCards(r, losses ? lossTotalOf(losses) : noLoss);
-    return { label: yearLabel(p), period: p, cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses") };
+    const mk = r.chargesByCategory.find((c) => c.category === "marketing");
+    return { label: yearLabel(p), period: p, cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"), marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null };
   };
   const [years, breakdown, dayLosses] = await Promise.all([
     Promise.all([period, p1, p2].map(yearOf)),
