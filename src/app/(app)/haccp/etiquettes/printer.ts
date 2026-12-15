@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { parseStringList, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { LABEL_FORMATS, type LabelFormat } from "@/lib/haccp/kitchen-labels";
 import type { RollKind } from "@/lib/haccp/brother";
 
@@ -18,41 +19,43 @@ const OLD_FORMAT_KEY = "altair.etiquettes.format";
 export const DEFAULT_PRINTER: PrinterSettings = { mode: "systeme", roll: "prdecoupe", format: "62x100" };
 
 export function readPrinter(): PrinterSettings {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<PrinterSettings> | null;
-    const legacy = localStorage.getItem(OLD_FORMAT_KEY);
-    const format = [raw?.format, legacy].find((f): f is LabelFormat => !!f && LABEL_FORMATS.some((x) => x.code === f)) ?? DEFAULT_PRINTER.format;
-    return { mode: raw?.mode === "brother" ? "brother" : "systeme", roll: raw?.roll === "continu" ? "continu" : "prdecoupe", format };
-  } catch { return DEFAULT_PRINTER; }
+  return parsePrinter(readStored(KEY), readStored(OLD_FORMAT_KEY));
+}
+
+function parsePrinter(rawJson: string | null, legacy: string | null): PrinterSettings {
+  let raw: Partial<PrinterSettings> | null = null;
+  try { raw = JSON.parse(rawJson ?? "null") as Partial<PrinterSettings> | null; } catch { /* réglage illisible : défaut */ }
+  const format = [raw?.format, legacy].find((f): f is LabelFormat => !!f && LABEL_FORMATS.some((x) => x.code === f)) ?? DEFAULT_PRINTER.format;
+  return { mode: raw?.mode === "brother" ? "brother" : "systeme", roll: raw?.roll === "continu" ? "continu" : "prdecoupe", format };
 }
 
 export function usePrinter(): [PrinterSettings, (p: Partial<PrinterSettings>) => void] {
-  const [p, setP] = useState<PrinterSettings>(DEFAULT_PRINTER);
-  useEffect(() => { setP(readPrinter()); }, []);
+  const raw = useStored(KEY);
+  const legacy = useStored(OLD_FORMAT_KEY);
+  const p = useMemo(() => parsePrinter(raw, legacy), [raw, legacy]);
   const update = useCallback((patch: Partial<PrinterSettings>) => {
-    setP((cur) => {
-      const next = { ...cur, ...patch };
-      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* stockage indisponible : réglage pour cette visite seulement */ }
-      return next;
-    });
+    writeStored(KEY, JSON.stringify({ ...readPrinter(), ...patch }));
   }, []);
   return [p, update];
 }
 
 /** Préparateur choisi en dernier sur cet appareil (tablette partagée : la même personne enchaîne souvent). */
 const PREP_KEY = "altair.etiquettes.preparateur";
-export function readLastPreparer(): string {
-  try { return localStorage.getItem(PREP_KEY) ?? ""; } catch { return ""; }
+/** Dernier préparateur de cet appareil, s'il fait encore partie de la liste proposée ; sinon "". */
+export function useLastPreparer(names: readonly { name: string }[]): string {
+  const last = useStored(PREP_KEY);
+  return last && names.some((p) => p.name === last) ? last : "";
 }
 export function saveLastPreparer(name: string) {
-  try { localStorage.setItem(PREP_KEY, name); } catch { /* sans effet */ }
+  writeStored(PREP_KEY, name);
 }
 
 /** Produits imprimés récemment sur cet appareil : affichés en premier. */
 const RECENT_KEY = "altair.etiquettes.recents";
-export function readRecents(): string[] {
-  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, 12) : []; } catch { return []; }
+export function useRecents(): string[] {
+  const raw = useStored(RECENT_KEY);
+  return useMemo(() => parseStringList(raw).slice(0, 12), [raw]);
 }
 export function pushRecent(key: string) {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...readRecents().filter((k) => k !== key)].slice(0, 12))); } catch { /* sans effet */ }
+  writeStored(RECENT_KEY, JSON.stringify([key, ...parseStringList(readStored(RECENT_KEY)).filter((k) => k !== key)].slice(0, 12)));
 }

@@ -7,7 +7,7 @@ import { KITCHEN_LABEL_KINDS, LABEL_FORMATS, ORIGINAL_DATE_KINDS, SERVICES, THAW
 import { smoothPrintUrl } from "@/lib/haccp/brother";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { printLabelAction, type LabelPrintState } from "./actions";
-import { pushRecent, readLastPreparer, readRecents, saveLastPreparer, usePrinter, type PrinterSettings } from "./printer";
+import { pushRecent, saveLastPreparer, useLastPreparer, usePrinter, useRecents, type PrinterSettings } from "./printer";
 import { PrinterPanel } from "./printer-panel";
 
 const idle: LabelPrintState = { status: "idle", message: null };
@@ -46,10 +46,8 @@ export function LabelForm({ kinds, establishmentId, recipes, items, canManage, t
   const [printer, setPrinter] = usePrinter();
   const [kind, setKind] = useState<KitchenLabelKind>(initialKind);
   const [q, setQ] = useState("");
-  const [recents, setRecents] = useState<string[]>([]);
-  const [picked, setPicked] = useState<Choice | null>(null);
+  const recents = useRecents();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { setRecents(readRecents()); }, []);
 
   const choices = useMemo<Choice[]>(() => {
     if (kind === "ouverture") return items.map((i) => ({ key: `i:${i.id}`, id: i.id, name: i.name, days: i.openedShelfLifeDays, allergens: i.allergens, traces: i.traces, storageNote: null, group: "Produits" }));
@@ -59,6 +57,9 @@ export function LabelForm({ kinds, establishmentId, recipes, items, canManage, t
       group: r.course === "preparation" ? "Préparations" : r.course.charAt(0).toUpperCase() + r.course.slice(1) }));
   }, [kind, recipes, items]);
 
+  // Ouverture directe depuis une fiche technique (?fiche=…) : la fiche est choisie dès le premier affichage.
+  const [picked, setPicked] = useState<Choice | null>(() => (initialRecipeId && kind === "production" ? choices.find((c) => c.id === initialRecipeId) ?? null : null));
+
   const shown = useMemo(() => {
     const f = fold(q.trim());
     const rank = (c: Choice) => { const i = recents.indexOf(`${kind}:${c.key}`); return i < 0 ? 99 : i; };
@@ -67,19 +68,15 @@ export function LabelForm({ kinds, establishmentId, recipes, items, canManage, t
   }, [choices, q, recents, kind]);
 
   const open = (c: Choice) => { setPicked(c); dialog.current?.showModal(); };
-  useEffect(() => {
-    const r = initialRecipeId && kind === "production" ? choices.find((c) => c.id === initialRecipeId) : null;
-    if (r) open(r);
-  // Ouverture directe depuis une fiche technique (?fiche=…), une seule fois.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const opensWithChoice = useRef(picked !== null);
+  useEffect(() => { if (opensWithChoice.current) dialog.current?.showModal(); }, []);
 
   // Après l'enregistrement : impression lancée, fenêtre fermée, produit remonté dans les récents.
   const handled = useRef<LabelPrintState | null>(null);
   useEffect(() => {
     if (s.status !== "success" || handled.current === s || !s.pdf || !s.format) return;
     handled.current = s;
-    if (picked) { pushRecent(`${kind}:${picked.key}`); setRecents(readRecents()); }
+    if (picked) pushRecent(`${kind}:${picked.key}`);
     dialog.current?.close();
     launchPrint(printer, { pdf: s.pdf, direct: s.direct, format: s.format });
   }, [s, printer, picked, kind]);
@@ -172,18 +169,16 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
   canManage: boolean; format: LabelFormat; onFormat: (f: LabelFormat) => void; dispatch: (f: FormData) => void; pending: boolean; error: string | null; onClose: () => void;
 }) {
   const [days, setDays] = useState(choice.days === null || kind === "temoin" ? "" : String(choice.days));
-  const [preparer, setPreparer] = useState("");
+  // Préparateur pré-rempli : le dernier choisi sur cet appareil s'il fait partie de l'équipe, sinon la personne connectée.
+  const lastPreparer = useLastPreparer(preparers);
+  const [pickedPreparer, setPreparer] = useState<string | null>(null);
+  const preparer = pickedPreparer ?? lastPreparer;
   const [allPreparers, setAllPreparers] = useState(false);
   const [copies, setCopies] = useState(1);
   const [service, setService] = useState<"midi" | "soir">(defaultService);
   const [originalDlc, setOriginalDlc] = useState("");
   const [dateKind, setDateKind] = useState<OriginalDateKind>("dlc");
   const [more, setMore] = useState(false);
-  useEffect(() => {
-    // Préparateur pré-rempli : le dernier choisi sur cet appareil s'il fait partie de l'équipe, sinon la personne connectée.
-    const last = readLastPreparer();
-    if (last && preparers.some((p) => p.name === last)) setPreparer(last);
-  }, [preparers]);
   const n = kind === "temoin" ? 5 : days.trim() === "" ? null : Number(days);
   const preview = labelDlc({ kind, day: today, days: n === null || Number.isNaN(n) ? null : n, originalDlc: originalDlc || null, originalDateKind: originalDlc ? dateKind : null });
   const originPassed = !!originalDlc && originalDlc < today;
