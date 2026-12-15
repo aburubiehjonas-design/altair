@@ -23,7 +23,6 @@ export const GOOGLE_POST_SOURCES = {
 } as const;
 export type GooglePostSource = keyof typeof GOOGLE_POST_SOURCES;
 export const sourceLabel = (s: string) => (GOOGLE_POST_SOURCES as Record<string, string>)[s] ?? s;
-export const isGooglePostSource = (s: unknown): s is GooglePostSource => typeof s === "string" && s in GOOGLE_POST_SOURCES;
 
 export const STATUSES = {
   brouillon: { label: "À valider", tone: "warning" },
@@ -40,8 +39,6 @@ export type GooglePostStatus = keyof typeof STATUSES;
 export const statusInfo = (s: string) => (STATUSES as Record<string, { label: string; tone: "warning" | "info" | "success" | "danger" | "neutral" }>)[s] ?? { label: s, tone: "neutral" as const };
 /** Statuts modifiables par une personne (texte, bouton, image, annulation). */
 export const EDITABLE: readonly GooglePostStatus[] = ["brouillon", "planifie", "echec", "bloque"];
-/** Statuts encore « ouverts » : annulés si l'accès Google se termine. */
-export const OPEN_STATUSES: readonly GooglePostStatus[] = ["brouillon", "planifie", "publishing", "echec", "bloque"];
 
 export const CTA_LABELS: Record<LocalPostAction, string> = {
   BOOK: "Réserver", ORDER: "Commander", SHOP: "Acheter", LEARN_MORE: "En savoir plus", SIGN_UP: "S'inscrire", CALL: "Appeler",

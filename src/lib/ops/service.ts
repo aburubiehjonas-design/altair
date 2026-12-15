@@ -14,7 +14,6 @@ export const SERVICE_MOMENTS = [
   { code: "fermeture", label: "Fermeture" },
 ] as const;
 export type ServiceMoment = (typeof SERVICE_MOMENTS)[number]["code"];
-export const momentLabel = (m: string | null | undefined) => SERVICE_MOMENTS.find((x) => x.code === m)?.label ?? "Dans la journée";
 export const isMoment = (v: unknown): v is ServiceMoment => SERVICE_MOMENTS.some((m) => m.code === v);
 
 /* ──────────────── Attribution depuis le planning ──────────────── */

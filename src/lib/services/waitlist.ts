@@ -6,7 +6,7 @@
  * - Sinon, la page signale les créneaux où il reste des places pour appeler la personne, et un clic crée la réservation.
  * Aucune donnée supprimée : une inscription retirée garde son motif.
  */
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -159,13 +159,4 @@ export async function getWaitlistAutoOffer(ctx: AccessContext, establishmentId: 
   const [r] = await dbx.select({ on: schema.reservationSettings.waitlistAutoOffer }).from(schema.reservationSettings)
     .where(and(eq(schema.reservationSettings.establishmentId, establishmentId), eq(schema.reservationSettings.organizationId, ctx.organizationId)));
   return r?.on ?? true;
-}
-
-/** Nombre d'inscriptions encore ouvertes par jour (pour l'agenda). */
-export async function waitlistCounts(ctx: AccessContext, establishmentId: string, days: string[], dbx: DB = defaultDb) {
-  if (!days.length) return new Map<string, number>();
-  const w = schema.reservationWaitlist;
-  const rows = await dbx.select({ day: w.day, n: sql<number>`count(*)::int` }).from(w)
-    .where(and(eq(w.organizationId, ctx.organizationId), eq(w.establishmentId, establishmentId), inArray(w.day, days), inArray(w.status, ["en_attente", "proposee"]))).groupBy(w.day);
-  return new Map(rows.map((r) => [r.day, r.n]));
 }

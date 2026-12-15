@@ -78,6 +78,8 @@ jobs:
       - run: pnpm typecheck
       # Règles de code (ESLint : Next.js, React, TypeScript) : 0 erreur, avertissements plafonnés (audit du code C-01).
       - run: pnpm lint
+      # Code mort (knip) : aucun fichier, export ou dépendance inutilisés (audit du code C-07).
+      - run: pnpm lint:dead
       - name: Failles connues des dépendances de production (niveau élevé ou critique)
         run: pnpm audit --prod --audit-level high
       - uses: actions/cache@v4

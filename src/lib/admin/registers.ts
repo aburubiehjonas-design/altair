@@ -18,7 +18,6 @@ export const REGISTER_KINDS = [
 ] as const;
 export type RegisterKind = (typeof REGISTER_KINDS)[number]["code"];
 export const isRegisterKind = (v: unknown): v is RegisterKind => REGISTER_KINDS.some((k) => k.code === v);
-export const registerKindLabel = (k: string) => REGISTER_KINDS.find((x) => x.code === k)?.label ?? k;
 
 export interface Topic {
   code: string;
@@ -68,7 +67,6 @@ export const TOPICS: Record<RegisterKind, Topic[]> = {
 };
 
 export const topicOf = (kind: RegisterKind, code: string): Topic | null => TOPICS[kind].find((t) => t.code === code) ?? null;
-export const topicLabel = (kind: string, code: string) => (isRegisterKind(kind) ? topicOf(kind, code)?.label : null) ?? code;
 
 /** Prochaine échéance proposée : date de réalisation + périodicité du type, ou null. */
 export function proposedNextDue(kind: RegisterKind, topic: string, performedOn: string): string | null {
@@ -81,7 +79,6 @@ export const RESULTS = [
   { code: "reserves", label: "Avec réserves", tone: "warning" },
   { code: "non_conforme", label: "Non conforme", tone: "danger" },
 ] as const;
-export type RegisterResult = (typeof RESULTS)[number]["code"];
 export const resultLabel = (r: string | null) => RESULTS.find((x) => x.code === r)?.label ?? "Résultat non renseigné";
 export const resultTone = (r: string | null) => RESULTS.find((x) => x.code === r)?.tone ?? "neutral";
 

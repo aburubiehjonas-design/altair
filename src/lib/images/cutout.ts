@@ -11,7 +11,7 @@ export const CUTOUT_SIZE = 320;
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 
 /** Emplacement du modèle : variable ALTAIR_CUTOUT_MODEL, sinon models/u2netp.onnx à la racine de l'application. */
-export const cutoutModelPath = () => process.env.ALTAIR_CUTOUT_MODEL || path.join(process.cwd(), "models", "u2netp.onnx");
+export const cutoutModelPath = () => process.env.ALTAIR_CUTOUT_MODEL || path.join(/* turbopackIgnore: true */ process.cwd(), "models", "u2netp.onnx");
 export const cutoutAvailable = () => existsSync(cutoutModelPath());
 
 /** Image RGBA (taille du modèle) → tenseur normalisé 3 × 320 × 320 (canaux séparés, valeurs ramenées au maximum de l'image). */

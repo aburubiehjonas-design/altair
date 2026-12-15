@@ -3,6 +3,7 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { finishGoogleConnect, GoogleAccountError } from "@/lib/services/google-account";
 import { GMAIL_FLOW_COOKIE, MailboxError, finishGmailConnect, isGmailFlow, syncMailAccount } from "@/lib/services/mailbox";
+import { redirectTo } from "@/lib/http/redirect";
 
 const FLOW_COOKIE = "altair_google_oauth";
 
@@ -12,7 +13,7 @@ const FLOW_COOKIE = "altair_google_oauth";
  */
 export async function GET(req: Request) {
   const s = await routeSession();
-  if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
+  if (!s?.ctx) return redirectTo("/login", 302);
   const u = new URL(req.url);
   const jar = await cookies();
   const gmailFlow = jar.get(GMAIL_FLOW_COOKIE)?.value ?? null;

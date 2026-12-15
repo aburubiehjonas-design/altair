@@ -11,7 +11,7 @@
 import { and, asc, between, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
@@ -224,5 +224,3 @@ export async function runThermometerReminders(now: Date = new Date(), dbx: DB = 
   }
   return sent;
 }
-
-export const canManageThermometers = (ctx: AccessContext) => hasPermission(ctx, "haccp.manage");

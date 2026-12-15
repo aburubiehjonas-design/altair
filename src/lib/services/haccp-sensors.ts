@@ -173,10 +173,3 @@ export async function simulateSensorReading(ctx: AccessContext, id: string, temp
   // Même chemin que l'appel HTTPS d'une sonde (après la vérification du jeton).
   return ingestForSensor({ sensor: s, equipment: equipment! }, { temperature }, now, dbx);
 }
-
-/** Sondes actives de toutes les organisations (planificateur) avec leur équipement. */
-export async function activeSensorsForScan(dbx: DB = defaultDb) {
-  return dbx.select({ sensor: schema.temperatureSensors, equipmentName: schema.equipment.name }).from(schema.temperatureSensors)
-    .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
-    .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
-}

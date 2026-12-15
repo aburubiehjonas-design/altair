@@ -71,8 +71,6 @@ export const RECEPTION_GOODS: readonly { code: ReceptionGoods; label: string; te
   { code: "autres", label: "Autres", tempLabel: "Température autres produits (facultatif)", category: "autres", required: false },
 ];
 export const receptionGoodsLabel = (c: string) => RECEPTION_GOODS.find((g) => g.code === c)?.label ?? c;
-/** Contrôles complémentaires proposés à l'étape 2 (plan de maîtrise sanitaire) : quatre types, pas la liste réglementaire complète. */
-export const EXTRA_CONTROL_CATEGORIES: readonly ReceptionCategory[] = ["frais_global", "surgele", "poisson", "viande_hachee"];
 export const EXTRA_CONTROL_LABELS: Record<string, string> = { frais_global: "Frais", surgele: "Surgelé", poisson: "Poisson", viande_hachee: "Viande hachée" };
 /**
  * Plages conseillées selon le contenu d'une enceinte froide (le réglage par défaut d'un réfrigérateur, 0 à 4 °C, ne convient pas

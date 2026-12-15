@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { beginGoogleConnect, GoogleAccountError } from "@/lib/services/google-account";
+import { redirectTo } from "@/lib/http/redirect";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 const GOOGLE_BACK_COOKIE = "altair_google_back";
@@ -11,7 +12,7 @@ const safeBack = (v: string | null) => (v === "/reputation/google" ? v : null);
 /** « Se connecter avec Google » : prépare la demande (état + PKCE dans un cookie chiffré) et envoie vers la page de Google. */
 export async function GET(req: Request) {
   const s = await routeSession();
-  if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
+  if (!s?.ctx) return redirectTo("/login", 302);
   if (!hasPermission(s.ctx, "connect.manage")) return new Response("Accès refusé", { status: 403 });
   try {
     const { url, cookie } = beginGoogleConnect(s.ctx);
@@ -24,6 +25,6 @@ export async function GET(req: Request) {
   } catch (e) {
     const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
     const back = safeBack(new URL(req.url).searchParams.get("retour")) ?? "/connect/comptes";
-    return Response.redirect(new URL(`${back}?erreur=${encodeURIComponent(msg)}`, req.url), 302);
+    return redirectTo(`${back}?erreur=${encodeURIComponent(msg)}`, 302);
   }
 }

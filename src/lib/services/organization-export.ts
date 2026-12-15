@@ -81,7 +81,7 @@ async function tableEntries(dbx: DB, orgId: string, t: Table, used: Set<string>)
     ? `CASE WHEN ${q(c.name)} IS NULL THEN NULL ELSE encode(substring(${q(c.name)} from 1 for 12), 'hex') END AS ${q(c.name)}`
     : `${q(c.name)}::text AS ${q(c.name)}`).join(", ");
   const order = t.pk ? ` ORDER BY ${q(t.pk)}` : "";
-  const rows = (await dbx.execute(sql.raw(`SELECT ${select} FROM ${q(t.name)} WHERE organization_id = '${orgId}'::uuid${order}`))).rows as Record<string, string | null>[];
+  const rows = (await dbx.execute(sql`SELECT ${sql.raw(select)} FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid${sql.raw(order)}`)).rows as Record<string, string | null>[];
   if (!rows.length) return { csv: null, files: [] };
   const files: { path: string; col: string; key: string }[] = [];
   const folder = tableLabel(t.name)?.label ?? t.name;
@@ -110,7 +110,7 @@ async function* entries(dbx: DB, orgId: string, intro: ZipEntry[]): AsyncGenerat
     if (!csv) continue;
     yield csv;
     for (const f of files) {
-      const [row] = (await dbx.execute(sql.raw(`SELECT ${q(f.col)} AS b FROM ${q(t.name)} WHERE organization_id = '${orgId}'::uuid AND ${q(t.pk!)}::text = '${f.key.replace(/'/g, "''")}'`))).rows as { b: Buffer | null }[];
+      const [row] = (await dbx.execute(sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))}::text = ${f.key}`)).rows as { b: Buffer | null }[];
       if (row?.b) yield { name: f.path, bytes: new Uint8Array(row.b) };
     }
   }

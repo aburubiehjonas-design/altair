@@ -478,15 +478,6 @@ export async function readPublicGooglePostImage(token: string, dbx: DB = default
   return p?.data && p.mime ? { data: p.data, mime: p.mime } : null;
 }
 
-/** Nombre d'actualités à valider (pastille). */
-export async function pendingGooglePostCount(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
-  assertPermission(ctx, "reviews.view");
-  if (!establishmentIds.length) return 0;
-  const [r] = await dbx.select({ n: sql<number>`count(*)::int` }).from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds), eq(P.status, "brouillon")));
-  return r?.n ?? 0;
-}
-
 /* ──────────────── Préparation automatique (planificateur, sans contexte utilisateur) ──────────────── */
 
 type Settings = typeof S.$inferSelect;

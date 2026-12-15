@@ -278,15 +278,6 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
   return { suppliers: addedSuppliers, offers: addedOffers };
 }
 
-/** Copie de départ : fournisseurs visibles de la base et leurs prix sur des produits actifs. */
-export async function seedOrganizationSuppliers(tx: Tx, organizationId: string, userId: string | null) {
-  const suppliers = await tx.select().from(S()).where(and(isNull(S().archivedAt), isNull(S().hiddenAt)));
-  if (!suppliers.length) return { suppliers: 0, offers: 0 };
-  const offers = await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
-    .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), inArray(O().supplierId, suppliers.map((s) => s.id))));
-  return addSuppliersAndOffers(tx, organizationId, suppliers, offers.map((r) => r.o), userId);
-}
-
 /* ───────────── Report des modifications ───────────── */
 
 /** Reporte une fiche modifiée, champ par champ, chez les restaurants qui ont encore l'ancienne valeur de ce champ. */

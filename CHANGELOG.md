@@ -5,8 +5,32 @@
 ### Retiré (Jonas, 15/12/2026 : « je veux que le META gratuit des 500 messages par mois max », « du coup enlève les messages promotionnels »)
 - Marketing › WhatsApp : l'envoi automatique par l'API Cloud de Meta (payant à chaque message promotionnel) est retiré : connexion du compte Meta, choix du modèle, plafond mensuel, derniers envois, action d'envoi, étape « WhatsApp » du planificateur, `src/lib/whatsapp/cloud.ts`. ALTAIR n'envoie plus rien sur WhatsApp.
 - Restent : l'annonce préparée (aussi depuis un événement du calendrier) ouverte dans l'application WhatsApp Business, le bouton « Écrire sur WhatsApp » de la page de réservation, et le nombre de clients d'accord.
-- Données gardées : tables `whatsapp_settings` et `whatsapp_sends` inchangées (aucune migration), export RGPD et effacement du client inchangés. ADR-290, K-519.
+- Données gardées : tables `whatsapp_settings` et `whatsapp_sends` inchangées (aucune migration), export RGPD et effacement du client inchangés. ADR-293, K-523.
 - Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
+## [0.471.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
+
+### Corrigé
+- **Redirections internes** : les retours de connexion Google, Meta, Canva et Gmail, le bouton « Réserver » de Google et la sortie du proxy construisaient l'adresse depuis la requête, ce qui donnait `http://0.0.0.0:3000/…` sur le serveur autonome. Nouveau `redirectTo` (`src/lib/http/redirect.ts`) : adresse relative ; un test empêche le retour de l'ancien motif.
+- **C-21 SQL** : les dates et identifiants d'organisation passent en paramètres dans l'export d'organisation et le partage contrôleur HACCP (plus de valeur interpolée dans `sql.raw`).
+
+### Modifié
+- **C-05 Serveur allégé** : 551 → 268 Mo (traçage limité aux fichiers réellement servis, `turbopackIgnore` sur les chemins lus à l'exécution), 0 avertissement de traçage au build.
+
+### Ajouté
+- **C-07 Code mort contrôlé** : knip (`knip.json`, `pnpm lint:dead`) en CI après ESLint.
+
+### Retiré
+- 5 fichiers inutilisés (`bulk-access.tsx`, `header-buttons.tsx`, `pulse.tsx`, `getting-started.tsx`, `tests/e2e/zz-home.mjs`), plus de 150 fonctions et actions serveur jamais appelées, environ 130 exports inutiles.
+- Avertissements ESLint plafonnés à 127. Décision : ADR-292. Limites : K-522.
+## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
+
+### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)
+- **Contrôle des commandes, Factures, À payer** : les lignes attendues (lignes, alias, références) et le dernier bon de livraison de toutes les commandes du tableau sont lus en 4 requêtes groupées (`prefetchExpected`, `prefetchLatestScans`) au lieu de 4 requêtes par commande (jusqu'à ~1 200 requêtes par page avec 300 commandes). Mesuré sur la base de 12 mois : Factures 1 s → 0,25 s au repos ; en plein service, À payer 30 s → 3,8 s et Factures 45 s → 5,8 s (95 % des clics).
+- **À payer** : 50 factures par échéance, « Voir les N factures » pour le reste ; seul le statut brut Pennylane est lu (plus la pièce entière). Page 2,2 Mo → 0,45 Mo.
+- **Bénéfice** : les deux années de comparaison se calculent en même temps.
+- Outils du test de charge par rôle dans `loadtest/` (`seed-20.ts`, `load-20.mjs`, `vieillir-12-mois.py`), base locale uniquement.
+- Limites : K-520.
+
 ## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
 
 ### Ajouté (audit du code du 15/12/2026, 67/100 ; Jonas : « Les 6 lots, un par un »)

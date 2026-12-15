@@ -21,7 +21,6 @@ export const CARD_FORMATS = {
   libre: { label: "Taille libre", w: 0, h: 0 },
 } as const;
 export type CardFormat = keyof typeof CARD_FORMATS;
-export const isCardFormat = (v: unknown): v is CardFormat => typeof v === "string" && v in CARD_FORMATS;
 export const CARD_MIN_MM = 40;
 export const CARD_MAX_MM = 300;
 /** QR code : 20 mm minimum conseillé pour qu'un téléphone le lise sans peine à 30 cm. */
@@ -89,12 +88,6 @@ export function cardSize(c: Pick<ReviewCard, "format" | "custom">): { w: number;
   if (c.format === "libre") return c.custom ?? { w: 85, h: 55 };
   return { w: CARD_FORMATS[c.format].w, h: CARD_FORMATS[c.format].h };
 }
-
-export const cardFormatLabel = (c: Pick<ReviewCard, "format" | "custom">) => {
-  if (c.format !== "libre") return CARD_FORMATS[c.format].label;
-  const s = cardSize(c);
-  return `${fmt(s.w)} × ${fmt(s.h)} mm`;
-};
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("fr-FR");
 
 /** Planche A4 (210 × 297, marges 10 mm) pour l'imprimante du bureau : nombre de cartes posées, ou null s'il en tient moins de deux. */

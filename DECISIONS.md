@@ -738,10 +738,10 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Coordonnées : déclencheur `altair_normalize_contacts` (BEFORE INSERT/UPDATE des colonnes concernées) : e-mail minuscules, téléphone E.164, SIRET chiffres. Une valeur non reconnue reste telle quelle (jamais de refus). Les journaux et historiques (bons envoyés, file d'e-mails, WhatsApp) ne sont pas réécrits. Affichage français par `formatPhone`.
 - Règles vérifiées par `tests/integration/db-regles.test.ts` : chaque clé étrangère indexée, aucun flottant, argent en numeric(19,x) (exceptions listées : pourcentages, heures, jours, coût d'API en dollars), dates avec fuseau, chaque table porte une date (sauf deux compteurs par jour).
 
-## ADR-290 — WhatsApp sans envoi automatique (v0.474, 15/12/2026)
+## ADR-293 — WhatsApp sans envoi automatique (v0.474, 15/12/2026)
 Contexte : Jonas (15/12/2026) : « je veux que le META gratuit des 500 messages par mois max », puis « du coup enlève les messages promotionnels ». Meta facture chaque message promotionnel envoyé par l'API Cloud ; la gratuité ne vaut que pour répondre à un client qui a écrit (messages de service), jamais pour une annonce.
 Décision : retrait de l'envoi automatique (connexion du compte Meta, modèles, plafond, file, étape du planificateur, code de l'API Cloud). Restent l'annonce préparée dans ALTAIR et ouverte dans l'application WhatsApp Business (wa.me), et le bouton « Écrire sur WhatsApp ». Les données déjà enregistrées (identifiants Meta, historique) sont gardées en base, sans usage ; aucune migration.
-Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement les clients d'accord (K-519). Remplace le point (3) de l'ADR-286 pour l'envoi automatique.
+Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement les clients d'accord (K-523). Remplace le point (3) de l'ADR-286 pour l'envoi automatique.
 
 ## ADR-289 — Journal partout, historique par fiche, contrôle de la chaîne chaque nuit (v0.462, 15/12/2026)
 - Contexte : lot 2 sur 6 du chantier Base de données (Jonas, 15/12/2026). Le journal d'audit existe (ajout seul, chaîné, TRA-001/003/004) ; il manquait sa lecture fiche par fiche et un contrôle sans intervention.
@@ -755,3 +755,11 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Règles d'architecture écrites comme un test sur le code (`tests/unit/architecture.test.ts`), sur le modèle de `audit-coverage.test.ts` : listes d'exceptions argumentées, qui ne peuvent garder un fichier devenu conforme. Pas d'outil de dépendances supplémentaire (dependency-cruiser) : un test Vitest suffit et tourne déjà en CI.
 - Node 24 (LTS) partout : Capacitor 9 l'exige pour les applications ; une seule version (`.nvmrc`) lue par toutes les CI et alignée dans l'image Docker. Les modules natifs (argon2, canvas, onnxruntime) sont des modules N-API, indépendants de la version de Node.
 - Dependabot mensuel, regroupé, majeures exclues : aucune fusion automatique, chaque proposition attend le feu vert comme le reste.
+
+## ADR-292 — Code mort contrôlé en CI, serveur allégé, redirections internes relatives (v0.471, 15/12/2026)
+- Contexte : audit du code lot 2 « Grand ménage » (C-05, C-07, C-21). knip trouvait 14 fichiers et 358 exports inutilisés ; le serveur autonome pesait 551 Mo parce que Next.js traçait tout le projet à cause de chemins construits depuis `process.cwd()`.
+- knip (`knip.json`, `pnpm lint:dead`) tourne en CI après ESLint : tout fichier, export ou dépendance inutilisé bloque. Les exports utilisés seulement dans leur propre fichier sont tolérés (`ignoreExportsUsedInFile`).
+- Traçage du serveur : `/* turbopackIgnore: true */` devant les chemins dynamiques lus à l'exécution (trames, modèles, polices) et `outputFileTracingExcludes` élargi (drizzle, docs, tests, sources). 551 → 268 Mo, 0 avertissement de traçage. Les fichiers lus à l'exécution restent copiés par le Dockerfile.
+- SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
+- Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
+

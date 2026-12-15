@@ -86,11 +86,6 @@ async function loadRequest(ctx: AccessContext, id: string, dbx: DB) {
   return r;
 }
 
-export async function getPrivacyRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "privacy.view");
-  return loadRequest(ctx, id, dbx);
-}
-
 export async function createPrivacyRequest(ctx: AccessContext, input: z.input<typeof privacyRequestSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "privacy.manage");
   const v = privacyRequestSchema.parse(input);
@@ -499,14 +494,6 @@ export async function privacyTemplate(ctx: AccessContext, slugName: string, dbx:
   const t = TEMPLATES.find((x) => x.slug === slugName);
   if (!t) throw new PrivacyError("Modèle introuvable.");
   return { slug: t.slug, label: t.label, text: t.build(await facts(ctx, dbx)) };
-}
-
-export async function processingRegisterTemplate(ctx: AccessContext, dbx: DB = defaultDb) {
-  return (await privacyTemplate(ctx, "registre", dbx)).text;
-}
-
-export async function privacyNoticeTemplate(ctx: AccessContext, audience: "client" | "salarie", dbx: DB = defaultDb) {
-  return (await privacyTemplate(ctx, audience === "client" ? "mention-clients" : "mention-salaries", dbx)).text;
 }
 
 /** Personnes proposées dans le formulaire du registre (salariés des établissements accessibles, clients non anonymisés). */

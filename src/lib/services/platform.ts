@@ -110,7 +110,6 @@ export async function assertPlatformAdmin(userId: string | null | undefined, dbx
 }
 
 export type OrganizationKind = "demo" | "test" | "production";
-export const ORGANIZATION_KIND_LABEL: Record<OrganizationKind, string> = { demo: "Démonstration", test: "Test", production: "Production" };
 
 export function organizationKind(o: { isDemo: boolean; isTest: boolean }): OrganizationKind {
   return o.isDemo ? "demo" : o.isTest ? "test" : "production";
@@ -318,9 +317,6 @@ export async function blockedBySuspension(userId: string, dbx: DB = defaultDb): 
 }
 
 export const SUSPENDED_MESSAGE = "L'accès de votre société à ALTAIR est suspendu pour le moment. Vos données sont conservées. Pour en savoir plus ou demander la réactivation, contactez l'équipe ALTAIR.";
-
-/** Organisations non suspendues (filtre réutilisable). */
-export const notSuspended = () => isNull(schema.organizations.suspendedAt);
 
 /** Sans isolation des restaurants (RLS) : traitement de la plateforme qui traverse les organisations (ADR-180). */
 export const listPlatformOrganizations = (...a: Parameters<typeof listPlatformOrganizationsUnscoped>) => withoutTenant(() => listPlatformOrganizationsUnscoped(...a));

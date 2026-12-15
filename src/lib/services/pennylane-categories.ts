@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
 import {
-  CATEGORY_TARGETS, SPREAD_MONTHS, categoryKey, isCategoryTarget, isUncategorized, splitByCategories, suggestTarget, supplierInvoiceHt,
+  SPREAD_MONTHS, categoryKey, isCategoryTarget, isUncategorized, splitByCategories, suggestTarget, supplierInvoiceHt,
   type CategoryTarget, type PennylaneCategoryLink,
 } from "@/lib/pennylane/categories";
 import { requireEstablishment } from "./scope";
@@ -160,4 +160,4 @@ export async function setPennylaneCategorySpread(ctx: AccessContext, input: { la
   });
 }
 
-export { CATEGORY_TARGETS };
+;

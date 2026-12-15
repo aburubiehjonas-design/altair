@@ -25,8 +25,6 @@ export const HYGIENE_PROOFS = [
   { code: "diplome", label: "Diplôme ou titre qui dispense de la formation", title: "Dispense de formation hygiène : diplôme ou titre", hours: null },
   { code: "experience", label: "3 ans d'expérience de gestionnaire ou d'exploitant", title: "Dispense de formation hygiène : 3 ans d'expérience", hours: null },
 ] as const;
-export type HygieneProof = (typeof HYGIENE_PROOFS)[number]["code"];
-export const isHygieneProof = (v: unknown): v is HygieneProof => HYGIENE_PROOFS.some((p) => p.code === v);
 export const hygieneProofOf = (code: string) => HYGIENE_PROOFS.find((p) => p.code === code) ?? HYGIENE_PROOFS[0];
 
 /** Rappels proposés (en années) : un choix du restaurant, pas une obligation. 0 = aucun rappel. */

@@ -104,8 +104,6 @@ async function lastStockGap(ctx: AccessContext, establishmentId: string, asOf: s
   return { figure: { ...g.figures.unexplained, key: "compare.stock_gap", label: "Écart de stock inexpliqué" }, period: { from: opening.countDate, to: closing.countDate } };
 }
 
-export type EstablishmentComparison = Awaited<ReturnType<typeof compareEstablishments>>;
-
 /**
  * Comparatif des établissements accessibles sur une période. Droit « purchases.view » ; chaque bloc selon le droit de son
  * module (ratio matière et CA : « finance.view » ; pertes et écart de stock : « stock.view »). Un bloc sans droit reste

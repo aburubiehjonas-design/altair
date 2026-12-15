@@ -8,7 +8,7 @@
  *   ALTAIR relit ensuite l'état du paiement à chaque synchronisation. La décision reste dans ALTAIR, jamais envoyée.
  * Montants au centime (`Money`) ; une échéance absente s'affiche « Sans échéance », jamais inventée.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays } from "@/lib/finance";
@@ -55,7 +55,7 @@ export async function payables(ctx: AccessContext, establishmentIds: string[], t
   if (!scope.length) return [];
   const R = schema.pennylaneRecords;
   const rows = (await dbx.select({ id: R.id, establishmentId: R.establishmentId, supplier: R.thirdParty, label: R.label, number: R.number, date: R.date, dueDate: R.dueDate,
-    remaining: R.remaining, amount: R.amount, paymentStatus: R.paymentStatus, raw: R.raw, payDecision: R.payDecision, payDecisionReason: R.payDecisionReason })
+    remaining: R.remaining, amount: R.amount, paymentStatus: R.paymentStatus, rawStatus: sql<string | null>`${R.raw}->>'payment_status'`, payDecision: R.payDecision, payDecisionReason: R.payDecisionReason })
     .from(R).where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, scope), eq(R.kind, "supplier_invoice"), inArray(R.paymentStatus, ["unpaid", "partial"]))))
     .filter((r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative());
   if (!rows.length) return [];
@@ -73,7 +73,8 @@ export async function payables(ctx: AccessContext, establishmentIds: string[], t
   }
   return rows.map((r): Payable => {
     const { bucket, daysLate } = dueBucket(r.dueDate, today);
-    const st = String((r.raw as Record<string, unknown>).payment_status ?? "");
+    // Test de charge 20 restaurants (v0.468) : seul le statut brut est lu, pas toute la pièce Pennylane.
+    const st = r.rawStatus ?? "";
     const manual = r.payDecision === "pay" || r.payDecision === "hold" ? r.payDecision : null;
     const autoHold = auto.get(r.id) ?? null;
     return {

@@ -54,7 +54,6 @@ export const ACTION_STATUSES = [
   { code: "en_cours", label: "En cours" },
   { code: "faite", label: "Faite" },
 ] as const;
-export type ActionStatus = (typeof ACTION_STATUSES)[number]["code"];
 export const actionStatusLabel = (c: string | null) => ACTION_STATUSES.find((s) => s.code === c)?.label ?? "Aucune action";
 
 /** Modèle restaurant : unités de travail et dangers proposés (aucune cotation, aucune mesure présumée). */

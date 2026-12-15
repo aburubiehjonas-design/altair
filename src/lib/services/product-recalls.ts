@@ -9,7 +9,7 @@
 import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { RAPPELCONSO_API, STRENGTH_LABEL, keywords, strengthOfTitle, matchRecall, parseRecall, type ParsedRecall, type RawRecall, type RecallMatch, type RecallProduct } from "@/lib/haccp/recalls";
+import { RAPPELCONSO_API, STRENGTH_LABEL, strengthOfTitle, matchRecall, parseRecall, type ParsedRecall, type RawRecall, type RecallMatch, type RecallProduct } from "@/lib/haccp/recalls";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openCorrectiveActionTx } from "./haccp-corrective";
 import { dispatchNotification, membersWith } from "./notification-center";
@@ -179,10 +179,6 @@ export async function checkRecallsNow(ctx: AccessContext, establishmentId: strin
   if (!known[0]?.n) throw new HaccpError("Aucun rappel lu pour l'instant : la veille RappelConso lit les fiches chaque matin (Donnée manquante).");
   return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId });
 }
-
-/** Mots d'un produit, exposés pour l'aide à la recherche (tests). */
-export const productKeywords = (name: string) => [...keywords(name)];
-
 
 export { strengthOfTitle };
 

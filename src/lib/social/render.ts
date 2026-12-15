@@ -33,7 +33,7 @@ async function canvasModule(): Promise<CanvasModule | null> {
     const m = await import("@napi-rs/canvas");
     let fonts = 0;
     for (const f of FONT_FILES) {
-      if (!existsSync(f.path)) continue;
+      if (!existsSync(/* turbopackIgnore: true */ f.path)) continue;
       for (const name of f.family) if (m.GlobalFonts.registerFromPath(f.path, name)) fonts++;
     }
     // Sans aucune police, le texte ne s'afficherait pas : on préfère laisser le navigateur dessiner.

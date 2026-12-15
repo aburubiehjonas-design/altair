@@ -41,14 +41,6 @@ export const REPORT_AUDIENCES = [
 export type ReportAudience = (typeof REPORT_AUDIENCES)[number]["code"];
 export const isReportAudience = (v: string): v is ReportAudience => REPORT_AUDIENCES.some((a) => a.code === v);
 
-/** Indicateurs proposés par défaut pour un public. */
-export function defaultIndicators(audience: ReportAudience | null): string[] {
-  const a = REPORT_AUDIENCES.find((x) => x.code === audience);
-  if (a?.allowed) return [...a.allowed];
-  if (audience === "comptable") return ["revenueHt", "chargesHt", "operatingResult", "operatingMargin", "charges_categories", "tresorerie", "echeances"];
-  return REPORT_INDICATORS.map((i) => i.key);
-}
-
 export interface CustomizableLine { key?: string; raw?: string | null }
 export interface CustomizableSection<L extends CustomizableLine> { key?: string; title: string; lines: L[]; table?: unknown }
 
