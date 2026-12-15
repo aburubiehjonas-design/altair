@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.467.0",
+    version: "0.471.0",
     date: "2026-12-15",
     title: "Grand ménage du code, retours plus fiables",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Le serveur d'ALTAIR est deux fois plus léger : mises à jour plus rapides." },
     ],
     fixes: ["Plus de 150 fonctions et 5 fichiers inutilisés retirés, sans effet sur vos écrans."],
+  },
+  {
+    version: "0.468.0",
+    date: "2026-12-15",
+    title: "Finance plus rapide quand l'historique grandit",
+    highlights: [
+      { text: "Les pages Factures, À payer et Contrôle des commandes restent rapides même avec une année de commandes.", href: "/finance/factures" },
+      { text: "À payer montre 50 factures par échéance, avec un lien pour voir tout le reste." },
+    ],
   },
   {
     version: "0.463.0",

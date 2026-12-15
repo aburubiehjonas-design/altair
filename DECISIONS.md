@@ -751,7 +751,7 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Node 24 (LTS) partout : Capacitor 9 l'exige pour les applications ; une seule version (`.nvmrc`) lue par toutes les CI et alignée dans l'image Docker. Les modules natifs (argon2, canvas, onnxruntime) sont des modules N-API, indépendants de la version de Node.
 - Dependabot mensuel, regroupé, majeures exclues : aucune fusion automatique, chaque proposition attend le feu vert comme le reste.
 
-## ADR-291 — Code mort contrôlé en CI, serveur allégé, redirections internes relatives (v0.467, 15/12/2026)
+## ADR-292 — Code mort contrôlé en CI, serveur allégé, redirections internes relatives (v0.471, 15/12/2026)
 - Contexte : audit du code lot 2 « Grand ménage » (C-05, C-07, C-21). knip trouvait 14 fichiers et 358 exports inutilisés ; le serveur autonome pesait 551 Mo parce que Next.js traçait tout le projet à cause de chemins construits depuis `process.cwd()`.
 - knip (`knip.json`, `pnpm lint:dead`) tourne en CI après ESLint : tout fichier, export ou dépendance inutilisé bloque. Les exports utilisés seulement dans leur propre fichier sont tolérés (`ignoreExportsUsedInFile`).
 - Traçage du serveur : `/* turbopackIgnore: true */` devant les chemins dynamiques lus à l'exécution (trames, modèles, polices) et `outputFileTracingExcludes` élargi (drizzle, docs, tests, sources). 551 → 268 Mo, 0 avertissement de traçage. Les fichiers lus à l'exécution restent copiés par le Dockerfile.
