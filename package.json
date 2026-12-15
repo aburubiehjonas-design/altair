@@ -65,12 +65,12 @@
     "dotenv": "^17",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.6",
-    "playwright": "1.63.0",
+    "eslint-config-next": "16.5.1",
+    "playwright": "1.66.0",
     "tailwindcss": "4.3.5",
     "tsx": "^4",
     "typescript": "5.9.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@10.28.0",
   "pnpm": {
