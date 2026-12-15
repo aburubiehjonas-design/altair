@@ -1,0 +1,54 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { CloudOff } from "lucide-react";
+
+/**
+ * Envoi sans réseau (lot 2 Achats, A-17) pour le comptage d'inventaire et la réception : sans réseau, le formulaire est
+ * gardé sur l'appareil (champs texte seulement, pas les photos) puis envoyé tout seul au retour du réseau.
+ * Un seul envoi en attente par écran (clé), remplacé par le dernier geste.
+ */
+type Result = { status: string; message: string | null };
+const PREFIX = "altair.achats.envoi.";
+
+export function useOfflineQueue(key: string, send: (prev: never, f: FormData) => Promise<Result>) {
+  const storeKey = PREFIX + key;
+  const [waiting, setWaiting] = useState(false);
+  const [sent, setSent] = useState<Result | null>(null);
+  const flush = useCallback(async () => {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(storeKey); } catch { return; }
+    if (!raw || !navigator.onLine) return;
+    const f = new FormData();
+    try { for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v); } catch { localStorage.removeItem(storeKey); setWaiting(false); return; }
+    try {
+      const r = await send({ status: "idle", message: null } as never, f);
+      localStorage.removeItem(storeKey); setWaiting(false); setSent(r);
+    } catch { /* toujours sans réseau : on réessaiera */ }
+  }, [send, storeKey]);
+  useEffect(() => {
+    try { setWaiting(!!localStorage.getItem(storeKey)); } catch { /* stockage indisponible */ }
+    void flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [flush, storeKey]);
+  /** À appeler dans onSubmit : true si le formulaire a été gardé (pas de réseau), l'envoi normal est alors annulé. */
+  const keepIfOffline = useCallback((e: React.FormEvent<HTMLFormElement>) => {
+    if (typeof navigator === "undefined" || navigator.onLine) return false;
+    e.preventDefault();
+    const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? undefined);
+    const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
+    try { localStorage.setItem(storeKey, JSON.stringify(entries)); setWaiting(true); } catch { return false; }
+    return true;
+  }, [storeKey]);
+  return { waiting, sent, keepIfOffline };
+}
+
+export function OfflineNotice({ waiting, sent, what }: { waiting: boolean; sent: Result | null; what: string }) {
+  if (waiting) return (
+    <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-sm font-medium text-warning" role="status" data-offline-waiting>
+      <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Sans réseau : {what} gardé sur cet appareil, 1 en attente d&apos;envoi. Il partira tout seul au retour du réseau (les photos ne sont pas gardées).
+    </p>
+  );
+  if (sent?.message) return <p className={`rounded-xl px-3 py-2 text-sm font-medium ${sent.status === "error" ? "bg-danger/10 text-danger" : "bg-success/10 text-success"}`} role="status" data-offline-sent>Envoyé au retour du réseau : {sent.message}</p>;
+  return null;
+}

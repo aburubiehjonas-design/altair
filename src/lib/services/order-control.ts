@@ -39,7 +39,7 @@ export interface OrderControlRow {
   /** Null tant que la commande n'est pas réceptionnée. */
   receivedHt: Money | null;
   bl: { state: "absent" | "echec" | "lu"; number: string | null; status: DocumentMatch["status"] | null; gapCount: number; gapHt: Money | null };
-  invoice: { state: PennylaneInvoiceState; number: string | null; date: string | null; amountTtc: Money | null; status: DocumentMatch["status"] | null; gapCount: number; gapHt: Money | null };
+  invoice: { state: PennylaneInvoiceState; id: string | null; number: string | null; date: string | null; amountTtc: Money | null; status: DocumentMatch["status"] | null; gapCount: number; gapHt: Money | null };
   credits: { requestedHt: Money; creditedHt: Money; open: number };
   /** Montant en jeu retenu (facture si elle est rapprochée, sinon bon de livraison) ; null = rien à comparer. */
   gapHt: Money | null;
@@ -137,7 +137,7 @@ export async function orderControlBoard(ctx: AccessContext, establishmentIds: st
     const pl = found.invoice && owner.get(found.invoice.id)?.orderId !== o.id ? { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null } : found;
     const compared = pl.match && o.status === "received" ? pl.match : null;
     const invoice: OrderControlRow["invoice"] = {
-      state: pl.state, number: pl.invoice?.number ?? null, date: pl.invoice?.date ?? null, amountTtc: pl.invoice?.amount ? Money.of(pl.invoice.amount) : null,
+      state: pl.state, id: pl.invoice?.id ?? null, number: pl.invoice?.number ?? null, date: pl.invoice?.date ?? null, amountTtc: pl.invoice?.amount ? Money.of(pl.invoice.amount) : null,
       status: compared?.status ?? null, gapCount: compared?.gapCount ?? 0, gapHt: compared ? overchargedHt(compared) : null,
     };
     const { status, missing } = controlStatus({ orderStatus: o.status as OrderControlRow["orderStatus"], bl, invoice, credits: cr, acknowledged: !!o.supplierGapsAckAt });

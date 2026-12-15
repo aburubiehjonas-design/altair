@@ -17,7 +17,7 @@ import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   accueil: ["dashboard.view"], alertes: ["dashboard.view"], groupe: ["dashboard.view"], rapports: ["dashboard.view"],
   intelligence: ["ai.use"],
-  finance: ["finance.view"], benefice: ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
+  finance: ["finance.view"], benefice: ["finance.view"], "factures-pennylane": ["finance.view"], "categories-pennylane": ["finance.view"], clotures: ["finance.view"],
   "pre-bilan": ["finance.view"], "commissions-redevances": ["finance.view"], budget: ["finance.view"], previsions: ["finance.view"],
   simulations: ["finance.view"], abonnements: ["finance.view"], "masse-salariale": ["finance.view"],
   charges: ["expenses.view"], comptabilite: ["bank.view"], banque: ["bank.view"], investissements: ["investments.view"],
@@ -25,7 +25,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   achats: ["purchases.view"], fournisseurs: ["purchases.view"], stocks: ["stock.view"], menus: ["recipes.view"],
   rh: ["team.view"], "rh-suivi": ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
   haccp: ["haccp.view"], service: ["tasks.view"], taches: ["tasks.view"], maintenance: ["maintenance.view"],
-  marketing: ["marketing.view"], affichage: ["marketing.view"], "calendrier-marketing": ["marketing.view"], "ma-carte": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], referencement: ["marketing.view"],
+  marketing: ["marketing.view"], affichage: ["marketing.view"], "calendrier-marketing": ["marketing.view"], "ma-carte": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], instagram: ["marketing.view"], facebook: ["marketing.view"], referencement: ["marketing.view"],
   "reservations-google": ["marketing.view", "reservations.view"], whatsapp: ["marketing.view"],
   reputation: ["reviews.view"], reservations: ["reservations.view"], "plan-de-salle": ["floor.view"], clientele: ["customers.view"],
   gmail: ["mail.view"], commercial: ["quotes.view"], devis: ["quotes.view"],
@@ -36,11 +36,15 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
 /** Pages hors menu rattachées à une entrée du menu (entrée active quand on y est, UX-006). */
 export const MENU_ALSO: Record<string, readonly string[]> = {
   finance: ["/finance/masse-salariale", "/finance/commissions"],
+  // Finance (v0.445-0.451) : Résultat, Budget et Clôtures hors menu, rangés sous Bénéfice.
+  benefice: ["/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
   haccp: [],
   /** Sous-menu Google du module Marketing (v0.280) : le Référencement n'a plus d'entrée à lui. */
   reputation: ["/referencement"],
+  /** Instagram (v0.449) : pages communes des réseaux sociaux (détail d'une publication). */
+  instagram: ["/reseaux-sociaux"],
 };
 
 /** Entrées de l'espace personnel : `office` = aussi proposée aux comptes de bureau (sinon déjà dans les modules). */
@@ -65,7 +69,7 @@ const TAB_SETS: Record<string, readonly string[]> = {
   cuisine: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
   rh: ["/equipe", "/planning", "/pointeuse", "/moi/profil"],
   achats: ["/achats/commandes", "/stocks", "/stocks/inventaires", "/fournisseurs"],
-  marketing: ["/", "/reputation", "/reseaux-sociaux", "/reservations", "/clients"],
+  marketing: ["/", "/reputation", "/instagram", "/reservations", "/clients"],
   complet: ["/", "/stocks", "/stocks/inventaires", "/achats/commandes", "/haccp"],
   salarie: ["/moi", "/moi/pointer", "/service", "/moi/profil"],
   kiosque: ["/haccp", "/haccp/releves", "/service", "/maintenance/panne", "/pointeuse/borne"],
@@ -78,7 +82,7 @@ export const TAB_ENTRY: Record<string, Permission | null> = {
   "/planning": "team.view", "/equipe": "team.view", "/pointeuse": "clock.view", "/haccp": "haccp.view", "/haccp/releves": "haccp.record",
   "/stocks": "stock.view", "/stocks/inventaires": "stock.view", "/achats/commandes": "purchases.view", "/fournisseurs": "purchases.view",
   "/moi": "self.view", "/moi/pointer": "self.view", "/moi/profil": "self.view",
-  "/reputation": "reviews.view", "/reseaux-sociaux": "marketing.view", "/clients": "customers.view",
+  "/reputation": "reviews.view", "/instagram": "marketing.view", "/clients": "customers.view",
   "/maintenance/panne": "maintenance.report", "/pointeuse/borne": "clock.kiosk",
 };
 

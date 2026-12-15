@@ -23,6 +23,8 @@ import { stockLevels } from "./products";
 import { offerPricesForSuppliers } from "./supplier-offers";
 import { orderPlan } from "./order-planning";
 import { namePackSize } from "@/lib/purchasing/pack-count";
+import { establishmentOrderHabits } from "./order-habits";
+import { habitByItem, type Habit } from "@/lib/purchasing/order-habits";
 import { OrderError, assertFranco, createOrder, emailOrderToSupplier, feeRule, saveOrderDraft, sendOrRequestApproval, type OrderEmailResult } from "./orders";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "./audit";
@@ -51,6 +53,10 @@ export interface CatalogItem {
   stock: string | null; status: string;
   /** Quantité proposée (colis, ou unités de stock sans conditionnement) d'après la prévision et le stock cible. */
   suggested: string | null;
+  /** D'où vient la quantité proposée (lot 2, A-14) : stock cible réglé, ou habitude des commandes passées. */
+  suggestedFrom: "stock" | "habitude" | null;
+  /** Commande habituelle (A-15) : fournisseur et quantité (mêmes unités que « suggested ») des 8 dernières semaines. */
+  usual: { supplierId: string; quantity: string; due: boolean } | null;
   /** Plats et boissons de la carte (fiches avec prix de vente, sous-recettes comprises) qui utilisent ce produit. */
   dishes: string[];
   baseLabel: string;
@@ -112,6 +118,14 @@ async function dishesByItem(ctx: AccessContext, dbx: DB): Promise<Map<string, st
   return out;
 }
 
+/** Quantité proposée : le stock cible réglé passe d'abord, sinon l'habitude quand le produit est à recommander. */
+function suggestion(fromStock: string | undefined, h: Habit | undefined, offers: readonly CatalogOffer[]): Pick<CatalogItem, "suggested" | "suggestedFrom" | "usual"> {
+  const usual = h && offers.some((o) => o.supplierId === h.supplierId) ? { supplierId: h.supplierId, quantity: h.usual, due: h.due } : null;
+  if (fromStock) return { suggested: fromStock, suggestedFrom: "stock", usual };
+  if (usual?.due) return { suggested: new D(usual.quantity).toFixed(4), suggestedFrom: "habitude", usual };
+  return { suggested: null, suggestedFrom: null, usual };
+}
+
 export async function orderingCatalog(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -134,6 +148,9 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     const plan = await orderPlan(ctx, establishmentId, now, dbx);
     suggested = new Map(plan.suppliers.flatMap((p) => p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const)));
   } catch (e) { console.error("[catalogue] quantités proposées", e); }
+  // Lot 2 (A-14) : sans seuil réglé, la quantité vient des commandes des 8 dernières semaines (produit à recommander).
+  let habits = new Map<string, Habit>();
+  try { habits = habitByItem(await establishmentOrderHabits(ctx, establishmentId, now, dbx)); } catch (e) { console.error("[catalogue] habitudes", e); }
 
   const suppliers: CatalogSupplier[] = sups.map((s) => {
     const d = deliveryIfOrderedNow(today, time, s);
@@ -171,7 +188,7 @@ export async function orderingCatalog(ctx: AccessContext, establishmentId: strin
     items.push({
       itemId: r.item.id, name: r.item.name, family: r.item.family, category: r.item.category, unit: r.item.unit, netQuantity: r.item.netQuantity, netUnit: r.item.netUnit,
       image: productImage(r.item.name, r.item.family, r.item.category, ownPhotos.get(r.item.id)), packLabel: r.item.packLabel, packSize: r.item.packSize, stock: r.levelQuantity?.toDecimalPlaces(4).toString() ?? null, status: r.status,
-      suggested: suggested.get(r.item.id) ?? null, dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
+      ...suggestion(suggested.get(r.item.id), habits.get(r.item.id), offers), dishes: dishes.get(r.item.id) ?? [], baseLabel: base.label,
       defaultSupplierId: def, offers, cheapest: rank.cheapest, earliest: rank.earliest,
     });
   }

@@ -68,8 +68,8 @@ export const PACKS: readonly PackDef[] = [
     replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
-    // Réservations Google, Clients, Newsletter et WhatsApp (v0.447, demande du porteur du 14/12/2026).
-    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "referencement", "reservations-google", "clientele", "marketing", "whatsapp"],
+    // Réservations Google, Clients, Newsletter et WhatsApp (v0.447) ; Instagram et Facebook (v0.449) sous Google, les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
+    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "instagram", "facebook", "referencement", "reservations-google", "clientele", "marketing", "whatsapp"],
     shortcuts: [
       { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
@@ -81,10 +81,10 @@ export const PACKS: readonly PackDef[] = [
     code: "finance", label: "Finance", dashboard: "/finance",
     pitch: "Vos factures Pennylane reliées à vos commandes, ce qu'il faut payer, votre trésorerie et votre bénéfice, sans rien saisir.",
     replaces: "Tableurs de gestion, contrôle des factures à la main",
-    modules: ["finance", "benefice", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
+    modules: ["finance", "benefice", "factures-pennylane", "budget", "charges", "ventes", "banque", "comptabilite", "clotures", "categories-pennylane", "pre-bilan", "commissions-redevances", "previsions", "simulations", "abonnements", "masse-salariale"],
     shortcuts: [
-      { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" }, { href: "/finance/benefice", label: "Bénéfice", permission: "finance.view" },
-      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/ventes", label: "Ventes", permission: "sales.view" },
+      { href: "/finance/benefice", label: "Bénéfice", permission: "finance.view" }, { href: "/finance/factures", label: "Factures", permission: "finance.view" },
+      { href: "/banque", label: "Trésorerie", permission: "bank.view" }, { href: "/banque/pennylane", label: "Pennylane", permission: "bank.view" },
     ],
   },
 ];
@@ -187,6 +187,8 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/studio/logo", owner: "marketing" }, { prefix: "/studio/charte", owner: "marketing" },
   // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
   { prefix: "/connect/google_account", owner: "marketing" },
+  // Réseaux sociaux (v0.449) : détail d'une publication et image, ouverts depuis Instagram et Facebook.
+  { prefix: "/reseaux-sociaux", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" }, { prefix: "/moi/equipe", owner: "rh" },
   { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance" }, { prefix: "/tableau-de-bord", owner: "finance-pilotage" },

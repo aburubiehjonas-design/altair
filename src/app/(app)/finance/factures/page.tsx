@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { formatEUR, type Money } from "@/lib/finance";
+import { INVOICE_STATE_LABELS, invoiceBoard, invoiceTotals, type InvoiceRow, type InvoiceState } from "@/lib/services/invoice-board";
+import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { cn } from "@/components/ui/cn";
+import { loadScope } from "../../scope-data";
+
+export const metadata: Metadata = { title: "Factures" };
+
+const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const eur = (m: Money | null) => (m ? formatEUR(m) : <span className="text-xs text-muted">Donnée manquante</span>);
+const TONE: Record<InvoiceState, "warning" | "danger" | "info" | "neutral" | "success"> = {
+  ecart: "warning", doublon: "danger", sans_commande: "neutral", a_verifier: "neutral", avoir: "info", traite: "neutral", conforme: "success",
+};
+const FILTERS: { key: "" | "ecart" | "sans_commande" | "a_verifier" | "conforme"; label: string }[] = [
+  { key: "", label: "Toutes" }, { key: "ecart", label: "Écarts" }, { key: "sans_commande", label: "Sans commande" }, { key: "a_verifier", label: "À vérifier" }, { key: "conforme", label: "Conformes" },
+];
+
+function Tile({ label, value, tone, href, active }: { label: string; value: React.ReactNode; tone?: "warning" | "success"; href: string; active: boolean }) {
+  return (
+    <Link href={href} className={cn("rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs hover:border-border-strong", active ? "border-accent/50" : "border-border")}>
+      <p className="text-[13px] font-medium text-muted">{label}</p>
+      <p className={cn("num mt-1 text-[22px] font-bold sm:text-[26px] leading-none tracking-[-0.03em]", tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-fg")}>{value}</p>
+    </Link>
+  );
+}
+
+/** Une facture : fournisseur, numéro, montant, commande reliée et état, sur une ligne (empilée sur téléphone). */
+function Row({ r, multi, names, canCredit }: { r: InvoiceRow; multi: boolean; names: Map<string, string>; canCredit: boolean }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border/70 px-1 py-3 last:border-0" data-invoice={r.state}>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="truncate font-semibold text-fg">{r.supplier ?? "Fournisseur inconnu"}</p>
+        <p className="text-xs text-muted">{r.number ? `N° ${r.number} · ` : ""}{day(r.date)}{multi ? ` · ${names.get(r.establishmentId) ?? ""}` : ""}</p>
+      </div>
+      <p className="num text-sm sm:w-28 sm:text-right">{eur(r.amountTtc)}<span className="block text-[11px] text-muted">TTC</span></p>
+      <div className="w-36 text-sm">
+        {r.order ? <Link href={`/achats/commandes/${r.order.id}`} className="whitespace-nowrap font-medium text-accent hover:underline">{r.order.number ?? "Commande"}</Link> : <span className="hidden text-xs text-muted sm:inline">—</span>}
+        {r.order && <span className="block text-[11px] text-muted">Livrée le {day(r.order.date)}</span>}
+      </div>
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-60 sm:justify-end">
+        {r.gapHt && r.state === "ecart" && <span className="num text-sm font-semibold text-warning">+{formatEUR(r.gapHt)} HT</span>}
+        <Badge tone={TONE[r.state]} title={r.reason ?? undefined}>{INVOICE_STATE_LABELS[r.state]}</Badge>
+        {r.reason && r.state !== "conforme" && <span className="basis-full text-[11px] text-muted sm:text-right">{r.reason}</span>}
+        {r.state === "ecart" && r.order && canCredit && <Link href={`/achats/avoirs/nouvelle?commande=${r.order.id}`} className="basis-full text-xs font-semibold text-accent hover:underline sm:text-right">Demander l&apos;avoir</Link>}
+      </div>
+    </li>
+  );
+}
+
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const filter = FILTERS.find((f) => f.key === (Array.isArray(sp.voir) ? sp.voir[0] : sp.voir))?.key ?? "";
+  const canPurchases = hasPermission(s.ctx, "purchases.view");
+  const board = canPurchases && !scope.error ? await invoiceBoard(s.ctx, scope.establishmentIds, scope.period) : null;
+  const rows = board?.rows ?? [];
+  const t = invoiceTotals(rows);
+  const shown = rows.filter((r) => !filter || (filter === "ecart" ? r.state === "ecart" || r.state === "doublon" : r.state === filter));
+  const q = (voir: string) => `/finance/factures?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(voir ? { voir } : {}) })}`;
+  const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
+
+  return (
+    <>
+      <PageHeader eyebrow="Finance" title="Factures" description="Chaque facture Pennylane reliée à sa commande."
+        actions={<ScopeFilter action="/finance/factures" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} hidden={filter ? { voir: filter } : undefined} />} />
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+      {!canPurchases && <Alert tone="warning" title="Il faut aussi le droit « Achats » pour relier les factures aux commandes." />}
+      {board && (
+        <>
+          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="invoice-tiles">
+            <Tile label="À récupérer" value={formatEUR(t.toRecover)} tone={t.toRecover.isZero() ? undefined : "warning"} href={q("ecart")} active={filter === "ecart"} />
+            <Tile label="Écarts" value={t.ecart} tone={t.ecart ? "warning" : undefined} href={q("ecart")} active={filter === "ecart"} />
+            <Tile label="Sans commande" value={t.sansCommande} href={q("sans_commande")} active={filter === "sans_commande"} />
+            <Tile label="Conformes" value={`${t.conforme} / ${t.total}`} tone="success" href={q("conforme")} active={filter === "conforme"} />
+          </div>
+          <nav className="mb-3 flex flex-wrap gap-1" aria-label="Filtrer les factures">
+            {FILTERS.map((f) => (
+              <Link key={f.key} href={q(f.key)} aria-current={f.key === filter ? "true" : undefined}
+                className={cn("rounded-full border px-3 py-1 text-xs", f.key === filter ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg")}>{f.label}</Link>
+            ))}
+          </nav>
+          {shown.length ? (
+            <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4" data-section="invoice-list">
+              {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} />)}
+            </ul>
+          ) : (
+            <EmptyState title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}>
+              {rows.length ? null : <Link href="/banque/pennylane" className="font-medium text-accent hover:underline">Pennylane</Link>}
+            </EmptyState>
+          )}
+          {board.truncated && <p className="mt-2 text-xs text-muted">Beaucoup de commandes sur la période : réduisez les dates pour tout relier.</p>}
+        </>
+      )}
+    </>
+  );
+}

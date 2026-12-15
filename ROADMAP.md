@@ -1,6 +1,8 @@
 # Feuille de route
 
 **14/12/2026 (v0.452)** : Achats sur téléphone, plus de photo cassée, prix au pack, Commander plus compact et fluide, réception et inventaire alignés.
+**14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
+**14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
 **14/12/2026 (v0.445)** : Finance revient comme module à choisir, avec la vérification complète de Pennylane (lot 0 sur 7).
 **14/12/2026 (v0.440)** : Photothèque produits, ranger (cocher, déplacer, supprimer, catégories) et lier plus de produits (autres noms, produits sans photo).
@@ -214,6 +216,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Instagram et Facebook (v0.449)
+Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).
 ## Météo du planning (v0.446)
 Icône et températures sous chaque jour (observé / prévu), à l'adresse de l'établissement. À confirmer au premier matin en production (K-503).
 
@@ -244,3 +248,7 @@ Téléchargement réparé sur ordinateur, tablette et applications des stores ; 
 - ✓ Lot 1 (v0.431) : plus court, plus clair (H-01 à H-10, H-18, H-19, H-21, H-22). Cible 82/100.
 - ✓ Lot 2 (v0.432) : zéro saisie (H-11 lot/DLC lus sur la photo, H-12 nettoyage et listes sans réseau, H-20 heures par défaut, H-14 e-mail du lundi). Cible 88/100.
 - ✓ Lot 3 (v0.435) : écran « Tout est fait », plats témoins en option, dossier complet (personnel, PMS scellé), code-barres. Cible 92/100. Reste H-13 notifications push (Firebase + clé Apple de Jonas).
+
+## Finance lot 1 (v0.451)
+- Fait : factures Pennylane reliées aux commandes (`/finance/factures`), lignes lues dans le fichier de la facture.
+- Suite : lot 2 « À payer » (échéancier, bon à payer), lot 3 « Mon argent », lot 4 balance comptable et SIG, lot 5 HACCP et Marketing en euros, lot 6 écrire dans Pennylane.

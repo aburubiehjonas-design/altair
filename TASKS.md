@@ -3,6 +3,12 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Achats sur téléphone : photos cassées remplacées par l'illustration, photothèque relue dès qu'elle change, pack lu dans le nom (« 6×1.5L »), lignes Commander compactes, barres d'action alignées (v0.452).
+- [x] Finance lot 1 : Finance › Factures, chaque facture Pennylane reliée à sa commande (écart, port malgré franco, sans commande, doublon) ; lignes lues dans la facture électronique ou le PDF (v0.451 provisoire, migration 0235).
+- [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.450). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.
+- [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.449).
+- [ ] Instagram/Facebook : première connexion réelle (page de Jonas), dater la vérification Meta ; vérification d'entreprise AJM + examen Meta (accès avancé) pour les autres restaurants, avec l'accord de Jonas.
+- [x] Accueil « À faire » par priorité à la place de « Mes modules » : RH, fin de mois, HACCP, Achats, avis ; filtre de temps (v0.448 provisoire).
+- [ ] Accueil « À faire » : brancher les factures à payer quand le lot Finance « À payer » sera en ligne.
 - [x] Marketing : Réservations Google (bouton de la fiche, couverts par jour), accords cochés en réservant, Newsletter, WhatsApp sans frais et automatique plafonné (v0.447).
 - [ ] Réservations Google : activer « My Business Place Actions API » dans Google Cloud puis poser le bouton (K-504).
 - [x] Planning : météo de chaque jour (observée / prévue) à l'adresse de l'établissement (v0.446 provisoire). Reste : vérifier le journal « météo du planning » après mise en ligne (K-503).

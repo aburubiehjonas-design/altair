@@ -1,7 +1,7 @@
 "use client";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
-import { useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
@@ -14,14 +14,14 @@ import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/l
 
 /** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
 export type ShopOffer = Pick<CatalogOffer, "supplierId" | "unitPriceHt" | "normalized" | "packSize" | "packLabel">;
-export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "netQuantity" | "netUnit" | "image" | "packLabel" | "packSize" | "suggested" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
+export type ShopItem = Pick<FullItem, "itemId" | "name" | "family" | "unit" | "netQuantity" | "netUnit" | "image" | "packLabel" | "packSize" | "suggested" | "suggestedFrom" | "usual" | "dishes" | "baseLabel" | "cheapest"> & { offers: ShopOffer[] };
 type CatalogItem = ShopItem;
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { submitCartAction, type CartState } from "./actions";
+import { loadSharedCartAction, saveSharedCartAction, submitCartAction, type CartState } from "./actions";
 import { BudgetBar, type PosteBudgetView } from "@/components/purchasing/budget-bar";
 import { COST_CENTERS, COST_CENTER_LABELS, budgetGauge, guessCostCenter, type CostCenter } from "@/lib/purchasing/cost-centers";
 
@@ -44,6 +44,11 @@ const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
 const proposedFor = (it: CatalogItem, supplierId: string) => {
   if (!it.suggested) return "1";
   const qty = new D(it.suggested).times(it.packSize ?? "1"), size = packOf(it, supplierId).size;
+  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
+};
+/** Quantité habituelle (colis de la fiche) ramenée aux colis du fournisseur, comme la quantité proposée. */
+const usualFor = (it: CatalogItem, supplierId: string) => {
+  const qty = new D(it.usual!.quantity).times(it.packSize ?? "1"), size = packOf(it, supplierId).size;
   return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
 };
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
@@ -71,14 +76,84 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const [email, setEmail] = useState(true);
   const [s, action, pending] = useActionState<CartState, FormData>(submitCartAction, { status: "idle", message: null, results: [] });
 
+  // Panier partagé (lot 2, A-16) et hors ligne (A-17) : le panier de l'établissement vit sur le serveur, une copie reste sur
+  // l'appareil. Sans réseau, les gestes s'enregistrent sur l'appareil et partent au retour du réseau (« en attente d'envoi »).
+  const sync = useRef({ version: 0, dirty: false, fromServer: false, timer: 0 as unknown as ReturnType<typeof setTimeout> });
+  const [offline, setOffline] = useState(false);
+  const [sharedBy, setSharedBy] = useState<string | null>(null);
+  const valid = useCallback((lines: CartLine[]) => lines.filter((l) => byId.get(l.itemId)?.offers.some((o) => o.supplierId === l.supplierId)), [byId]);
+  const applyServer = useCallback((c: { lines: CartLine[]; version: number; updatedBy: string | null }) => {
+    sync.current.version = c.version; sync.current.dirty = false; sync.current.fromServer = true;
+    setCart(valid(c.lines)); setSharedBy(c.updatedBy);
+  }, [valid]);
+  const push = useCallback(async (lines: CartLine[], force = false) => {
+    const r = await saveSharedCartAction({ establishmentId, lines, baseVersion: sync.current.version, force }).catch(() => null);
+    if (!r) { setOffline(true); return; }
+    setOffline(false);
+    if (r.saved) { sync.current.version = r.cart.version; sync.current.dirty = false; return; }
+    // Un autre appareil a changé le panier : on garde ses lignes et les nôtres (les nôtres gagnent sur un même produit).
+    const mine = new Map(lines.map((l) => [l.itemId, l]));
+    const merged = [...r.cart.lines.filter((l) => !mine.has(l.itemId)), ...lines];
+    sync.current.version = r.cart.version; sync.current.fromServer = true; setCart(valid(merged)); setSharedBy(r.cart.updatedBy);
+    const again = await saveSharedCartAction({ establishmentId, lines: merged, baseVersion: r.cart.version, force: true }).catch(() => null);
+    if (again?.saved) { sync.current.version = again.cart.version; sync.current.dirty = false; } else setOffline(true);
+  }, [establishmentId, valid]);
   useEffect(() => {
+    let alive = true;
+    let local: { lines: CartLine[]; version: number; dirty: boolean } = { lines: [], version: 0, dirty: false };
     try {
-      const saved = JSON.parse(localStorage.getItem(storeKey) ?? "[]") as CartLine[];
-      setCart(saved.filter((l) => byId.get(l.itemId)?.offers.some((o) => o.supplierId === l.supplierId)));
+      const raw = JSON.parse(localStorage.getItem(storeKey) ?? "[]") as CartLine[] | typeof local;
+      local = Array.isArray(raw) ? { lines: raw, version: 0, dirty: raw.length > 0 } : raw;
     } catch { /* panier illisible : vide */ }
-    setLoaded(true);
-  }, [storeKey, byId]);
-  useEffect(() => { if (loaded) localStorage.setItem(storeKey, JSON.stringify(cart)); }, [cart, loaded, storeKey]);
+    sync.current.version = local.version; sync.current.dirty = local.dirty; sync.current.fromServer = true;
+    setCart(valid(local.lines));
+    void (async () => {
+      const server = await loadSharedCartAction(establishmentId).catch(() => null);
+      if (!alive) return;
+      let lines = valid(local.lines);
+      if (!server) setOffline(true);
+      else if (!local.dirty || server.version > local.version && !local.lines.length) { applyServer(server); lines = valid(server.lines); }
+      // « Comme d'habitude » (A-15) : ?habitude=<fournisseur> ajoute sa commande habituelle au panier, prête à relire.
+      const habit = new URLSearchParams(window.location.search).get("habitude");
+      if (habit) {
+        const add = items.filter((it) => it.usual?.supplierId === habit && !lines.some((l) => l.itemId === it.itemId))
+          .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: usualFor(it, habit) }));
+        if (add.length) { lines = [...lines, ...add]; sync.current.fromServer = false; setCart(lines); }
+        const u = new URL(window.location.href); u.searchParams.delete("habitude"); window.history.replaceState(null, "", u);
+        setOpen(true);
+      }
+      if (server && local.dirty && !habit) { setCart(lines); void push(lines, true); }
+      setLoaded(true);
+    })();
+    return () => { alive = false; };
+  }, [storeKey, establishmentId, valid, applyServer, push, items]);
+  useEffect(() => {
+    if (!loaded) return;
+    const fromServer = sync.current.fromServer;
+    sync.current.fromServer = false;
+    if (!fromServer) sync.current.dirty = true;
+    localStorage.setItem(storeKey, JSON.stringify({ lines: cart, version: sync.current.version, dirty: sync.current.dirty }));
+    if (fromServer) return;
+    clearTimeout(sync.current.timer);
+    sync.current.timer = setTimeout(() => { void push(cart).then(() => localStorage.setItem(storeKey, JSON.stringify({ lines: cart, version: sync.current.version, dirty: sync.current.dirty }))); }, 800);
+  }, [cart, loaded, storeKey, push]);
+  // Retour du réseau, retour sur l'onglet, et toutes les 20 s : on envoie ce qui attend, ou on reprend le panier de l'autre appareil.
+  useEffect(() => {
+    if (!loaded) return;
+    const refresh = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (sync.current.dirty) { await push(cartRef.current); return; }
+      const server = await loadSharedCartAction(establishmentId).catch(() => null);
+      if (!server) { setOffline(true); return; }
+      setOffline(false);
+      if (server.version !== sync.current.version && !sync.current.dirty) applyServer(server);
+    };
+    const t = setInterval(refresh, 20_000);
+    window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(t); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [loaded, establishmentId, push, applyServer]);
+  const cartRef = useRef<CartLine[]>([]);
+  cartRef.current = cart;
   useEffect(() => {
     try { setFavs(JSON.parse(localStorage.getItem(favKey) ?? "[]") as string[]); } catch { /* favoris illisibles : aucun */ }
     const v = localStorage.getItem("altair.achats.vue"); if (v === "grille" || v === "liste") setView(v);
@@ -94,8 +169,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
     const keep = keepRef.current;
     setCart(keep);
     setPosteChoice(null);
-    if (keep.length) localStorage.setItem(storeKey, JSON.stringify(keep)); else localStorage.removeItem(storeKey);
-  }, [s, storeKey]);
+  }, [s]);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
   const inCart = (itemId: string) => cartById.get(itemId);
@@ -474,7 +548,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                       <div className="flex flex-1 flex-col gap-2 p-3">
                         <p className="font-bold leading-snug">{it.name}</p>
                         {supplierLine}
-                        {it.suggested && !line && <p className="text-[12px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                        {it.suggested && !line && <p className="text-[12px] text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
                         <div className="mt-auto space-y-2 pt-1">{price}<div className="flex justify-end">{control}</div></div>
                       </div>
                     </li>
@@ -493,7 +567,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                               <span className="sm:hidden">{heart}</span>
                             </div>
                             <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
-                            {it.suggested && !line && <p className="mt-1 text-[12px] text-warning">Proposé : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                            {it.suggested && !line && <p className="mt-1 text-[12px] text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
                           </div>
                           <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">{price}{control}<span className="hidden sm:block">{heart}</span></div>
                         </div>
@@ -538,6 +612,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
             )}
             <div className="mt-4 flex items-baseline justify-between"><span className="text-sm font-semibold">Total HT</span><span className="num text-3xl font-bold tracking-tight">{formatEUR(total)}</span></div>
             {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} className="mt-4" />}
+            {offline && <p className="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning" data-cart-offline>Sans réseau : le panier est gardé sur cet appareil et partira au retour du réseau.</p>}
             <Button type="button" className="mt-4 w-full" disabled={!cart.length} onClick={() => setOpen(true)} data-cart-open>Vérifier mon panier <ArrowRight className="h-4 w-4" aria-hidden /></Button>
           </div>
         </aside>
@@ -550,7 +625,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
             <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-[11px] font-bold text-accent">{cart.length}</span></span>
           <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
             <span className="block text-[13px] opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" ? " ⚠" : ""}</span>
-              : <>{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}</>}</span></span>
+              : offline ? <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
+              : <>{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}{sharedBy ? ` · partagé` : ""}</>}</span></span>
           <span className="num text-[17px] font-bold">{formatEUR(total)}</span>
           <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
         </button>

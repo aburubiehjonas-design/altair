@@ -19,7 +19,7 @@ import type { CatalogItem } from "@/lib/services/order-catalog";
 
 /** Seuls les champs affichés partent vers le téléphone (v0.257) : page bien plus légère avec ~900 produits. */
 function toShopItem(it: CatalogItem): ShopItem {
-  return { itemId: it.itemId, name: it.name, family: it.family, unit: it.unit, netQuantity: it.netQuantity, netUnit: it.netUnit, image: it.image, packLabel: it.packLabel, packSize: it.packSize, suggested: it.suggested,
+  return { itemId: it.itemId, name: it.name, family: it.family, unit: it.unit, netQuantity: it.netQuantity, netUnit: it.netUnit, image: it.image, packLabel: it.packLabel, packSize: it.packSize, suggested: it.suggested, suggestedFrom: it.suggestedFrom, usual: it.usual,
     dishes: it.dishes, baseLabel: it.baseLabel, cheapest: it.cheapest,
     offers: it.offers.map((o) => ({ supplierId: o.supplierId, unitPriceHt: o.unitPriceHt, normalized: o.normalized, packSize: o.packSize, packLabel: o.packLabel })) };
 }

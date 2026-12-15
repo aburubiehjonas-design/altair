@@ -28,6 +28,49 @@ export const RELEASES = [
     fixes: ["Photos de produits cassées (« ? ») sur iPhone : une photo qui ne s'affiche pas est remplacée par l'illustration du produit, et la photothèque est relue dès qu'elle change."],
   },
   {
+    version: "0.451.0",
+    date: "2026-12-15",
+    title: "Finance : chaque facture reliée à sa commande",
+    highlights: [
+      { text: "Finance › Factures : chaque facture Pennylane reliée à sa commande, avec l'écart à récupérer, les factures sans commande et les doublons.", href: "/finance/factures" },
+      { text: "Quand Pennylane ne donne pas les quantités, ALTAIR les lit dans la facture électronique ou le PDF, frais de port compris.", href: "/finance/factures" },
+    ],
+  },
+  {
+    version: "0.450.0",
+    date: "2026-12-14",
+    title: "Achats : commander comme d'habitude, un panier pour tout le restaurant",
+    highlights: [
+      { text: "Sans aucun réglage, Commander propose les quantités habituelles d'après les commandes des 8 dernières semaines, quand c'est le moment de recommander (« D'habitude : 2 cagettes »).", href: "/achats/catalogue" },
+      { text: "Sur l'accueil Achats, « Comme d'habitude » remplit le panier avec la commande habituelle du fournisseur du jour, prête à relire et envoyer.", href: "/achats/accueil" },
+      { text: "Un seul panier par restaurant : commencé sur la tablette, fini sur le téléphone du chef.", href: "/achats/catalogue" },
+      { text: "Sans réseau, le panier, le comptage d'inventaire et la réception restent sur l'appareil et partent tout seuls au retour du réseau.", href: "/stocks/inventaires" },
+      { text: "Le scan des codes-barres marche aussi sur iPhone et iPad (inventaire, traçabilité).", href: "/stocks/inventaires" },
+    ],
+  },
+  {
+    version: "0.449.0",
+    date: "2026-12-14",
+    title: "Marketing : Instagram et Facebook",
+    highlights: [
+      { text: "Instagram et Facebook ont leur place dans Marketing, juste sous Google. Un bouton relie votre page Facebook et votre compte Instagram en une fois.", href: "/instagram/connexion" },
+      { text: "Publiez une photo, un carrousel ou une story à partir de vos photos, celles que vous utilisez déjà pour Google.", href: "/instagram/programmer" },
+      { text: "« Publier seul » : ALTAIR publie vos photos au rythme choisi, sans jamais répéter la même avant d'avoir tout montré.", href: "/instagram/photos" },
+      { text: "Modifiez votre page Facebook (à propos, téléphone, site, horaires) et suivez vues, portée et j'aime.", href: "/facebook/page" },
+    ],
+  },
+  {
+    version: "0.448.0",
+    date: "2026-12-14",
+    title: "Accueil « À faire » : l'important d'abord",
+    highlights: [
+      { text: "En vous connectant, l'accueil montre ce qu'il y a à faire dans vos modules, rangé en trois niveaux : Urgent (la loi ou de l'argent en jeu), Cette semaine, Quand vous avez le temps. Chaque tâche a son temps estimé et son bouton.", href: "/" },
+      { text: "« J'ai 15 min, 30 min, 1 h » : seules les tâches les plus importantes qui tiennent dans ce temps restent affichées.", href: "/?temps=15" },
+      { text: "Rien à cocher : une tâche disparaît d'elle-même dès que c'est fait. Quand tout est à jour : « Rien à faire ».", href: "/" },
+      { text: "Mes modules devient une rangée de tuiles en bas, avec le nombre de tâches de chacun. La direction coche ses modules dans « Gérer mes modules ».", href: "/#gerer-modules" },
+    ],
+  },
+  {
     version: "0.447.0",
     date: "2026-12-14",
     title: "Marketing : réservations Google, newsletter et WhatsApp",

@@ -7,6 +7,7 @@
  * Pennylane reste la comptabilité officielle (lecture seule). Fonctions publiques : permission, filtrage organization_id,
  * contrôle d'établissement, audit pour toute écriture.
  */
+import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -48,10 +49,12 @@ async function labelLinks(organizationId: string, dbx: DB) {
 /** Factures fournisseurs (montant positif : les avoirs ne donnent pas de prix) dont les lignes ont été lues. */
 async function invoicesWithLines(organizationId: string, establishmentId: string, dbx: DB) {
   const R = schema.pennylaneRecords;
-  return dbx.select({ id: R.id, date: R.date, supplier: R.thirdParty, number: R.number, lines: R.lines }).from(R)
+  const rows = await dbx.select({ id: R.id, date: R.date, supplier: R.thirdParty, number: R.number, lines: R.lines, fileLines: R.fileLines }).from(R)
     .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, "supplier_invoice"),
-      sql`${R.lines} IS NOT NULL`, sql`${R.date} IS NOT NULL`, sql`coalesce(${R.amount}, 0) >= 0`))
+      sql`(${R.lines} IS NOT NULL OR ${R.fileLines} IS NOT NULL)`, sql`${R.date} IS NOT NULL`, sql`coalesce(${R.amount}, 0) >= 0`))
     .orderBy(desc(R.date));
+  // Finance lot 1 : lignes lues dans la facture quand Pennylane ne donne ni quantité ni prix unitaire.
+  return rows.map(({ fileLines, ...r }) => ({ ...r, lines: effectiveLines({ lines: r.lines, fileLines }) }));
 }
 
 /**
@@ -176,7 +179,7 @@ export async function createItemFromInvoiceLabel(ctx: AccessContext, input: z.in
 /** Établissements de l'organisation reliés à Pennylane (pour recalculer après un changement d'article ou de fiche). */
 export async function pennylaneEstablishmentsUnchecked(organizationId: string, dbx: DB = defaultDb) {
   const R = schema.pennylaneRecords;
-  const rows = await dbx.selectDistinct({ id: R.establishmentId }).from(R).where(and(eq(R.organizationId, organizationId), eq(R.kind, "supplier_invoice"), sql`${R.lines} IS NOT NULL`));
+  const rows = await dbx.selectDistinct({ id: R.establishmentId }).from(R).where(and(eq(R.organizationId, organizationId), eq(R.kind, "supplier_invoice"), sql`(${R.lines} IS NOT NULL OR ${R.fileLines} IS NOT NULL)`));
   return rows.map((r) => r.id);
 }
 

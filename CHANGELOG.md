@@ -11,6 +11,54 @@
 - Fiche technique : boutons (Modifier, Fiche de fabrication, Repas du personnel, Imprimer, Dupliquer) sur une ligne défilante au lieu de trois lignes.
 - Tests : `tests/integration/pack-from-name.test.ts`. Limites : K-507.
 
+## [0.451.0] — 15/12/2026 — Finance lot 1 : chaque facture reliée à sa commande
+
+### Ajouté (Jonas, carte du 14/12/2026 « Tous les lots 0 à 6 » ; accord permanent pour le module Finance le 14/12 à 22:19)
+- **Finance › Factures** (`/finance/factures`, `src/lib/services/invoice-board.ts`) : chaque facture fournisseur Pennylane de la période reliée à sa commande et à son bon de livraison, sans rien saisir. États : Écart (prix, quantités, ou frais de port alors que le franco en euros est atteint), Doublon ? (même numéro chez le même fournisseur, ou même montant à 3 jours), Sans commande, À vérifier, Avoir demandé, Traité, Conforme. Tuiles À récupérer, Écarts, Sans commande, Conformes ; « Demander l'avoir » ouvre la demande d'avoir de la commande.
+- **Lignes lues dans le fichier de la facture** (`src/lib/pennylane/invoice-file.ts`) quand Pennylane ne donne ni quantité ni prix unitaire (documentation des lignes v2 lue le 14/12/2026) : facture électronique Factur-X (XML CII, exact) d'abord, sinon texte du PDF (mêmes règles que les bons de livraison). PDF scanné : « illisible », rien deviné. Frais de port lus à part. Fichier lu une fois à la synchronisation (`syncInvoiceFiles`), lien expiré réessayé ensuite. Le contrôle des commandes, la fiche commande et les prix tirés de Pennylane utilisent ces lignes (`effectiveLines`).
+- Menu Finance : Bénéfice, Factures, Trésorerie, Ventes, Pennylane (Résultat passe dans les onglets du Bénéfice). Rôle par module Finance : lecture des achats en plus.
+- Migration `0235_finance_factures` : `pennylane_records.file_lines`, `file_source`, `file_read_at`, `delivery_fee_ht`.
+- Tests : `tests/unit/invoice-file.test.ts`, `tests/unit/invoice-board.test.ts`, `tests/integration/invoice-board.test.ts`. Limites : K-508.
+
+## [0.450.0] — 14/12/2026 — Audit Achats, lot 2 : commander comme d'habitude, panier partagé, hors ligne, scan sur iPhone
+
+### Ajouté (audit Achats v0.429, A-14 à A-18, choix de Jonas « Les 3 lots »)
+- A-14 Quantités sans réglage : `src/lib/purchasing/order-habits.ts` (règle pure) et `src/lib/services/order-habits.ts` lisent les bons envoyés, confirmés ou reçus des 8 dernières semaines de l'établissement. Habituel = au moins 2 bons ; quantité = médiane (colis de la fiche, sinon unité de stock) ; à recommander quand l'intervalle médian entre deux commandes est atteint (à 1 jour près). Le stock cible réglé passe toujours d'abord. Commander affiche « D'habitude : … » (`suggestedFrom`).
+- A-15 « Comme d'habitude » : sur l'accueil Achats, sous « Commander <fournisseur> » du jour, un bouton remplit le panier avec ses produits habituels (`/achats/catalogue?habitude=<fournisseur>`), le panier s'ouvre pour relire et envoyer.
+- A-16 Panier partagé : table `purchase_carts` (un panier par établissement, RLS), `src/lib/services/purchase-cart.ts` (version = updated_at, une version dépassée renvoie le panier le plus récent ; fusion des lignes, les nôtres gagnent sur un même produit), relu au retour sur l'onglet et toutes les 20 s. Migration `0234_panier_partage`.
+- A-17 Sans réseau : le panier reste sur l'appareil et part au retour du réseau (« Sans réseau · gardé sur l'appareil ») ; comptage d'inventaire et réception gardés sur l'appareil (champs, pas les photos) et envoyés tout seuls au retour du réseau (`src/components/purchasing/offline-queue.tsx`, « 1 en attente d'envoi »).
+- A-18 Scan sur iPhone et iPad : quand le navigateur n'a pas de lecteur de codes (Safari), ZXing en WebAssembly (`barcode-detector` 3.2.6 / `zxing-wasm` 3.1.9, MIT), chargé à l'ouverture du scan et servi par ALTAIR (`public/vendor/zxing_reader.wasm`, copié au build par `scripts/copy-zxing-wasm.mjs`, jamais de CDN). CSP : `'wasm-unsafe-eval'` (compilation WebAssembly seulement).
+- Tests : `tests/unit/order-habits.test.ts`, `tests/integration/achats-lot2.test.ts`. Limites : K-505.
+
+## [0.449.0] — 14/12/2026 — Marketing : Instagram et Facebook sous Google
+
+### Ajouté (Jonas, 14/12/2026 : « en dessous de google, mettre Instagram, Facebook, Whatsapp » ; lier les comptes, publication automatique comme Google, base de photos, profil, stats)
+- Deux entrées du menu Marketing après Google : **Instagram** (`/instagram`) et **Facebook** (`/facebook`), modules `instagram` et `facebook` du pack Marketing. Onglets : Publications, Programmer, Mes photos, Statistiques, Profil (Instagram, lecture) ou Ma page (Facebook, modifiable), Connexion. WhatsApp : module du fil « réservations Google, OpenTable » (placé après).
+- Connexion en un clic « Relier Facebook et Instagram » (Facebook Login, `src/app/(app)/connect/oauth/meta/` : état scellé 10 min dans un témoin, code échangé contre un jeton long, jeton de page sans expiration chiffré) ; choix de la page quand le compte en gère plusieurs. Le jeton collé à la main reste en recours.
+- Programmer depuis la photothèque (la même que Google, hors photos de produits) : Photo, Carrousel (2 à 10) ou Story (sans légende), en plus des visuels du Studio (désormais aussi au format story).
+- « Publier seul » : 1 à 7 photos par semaine à l'heure choisie, prises dans l'ordre des moins récemment publiées (jamais deux fois avant d'avoir tout publié), à valider ou directes selon les réglages.
+- Ma page Facebook : À propos, téléphone, site, e-mail et horaires jour par jour modifiés depuis ALTAIR (`POST /{page-id}`, journal `social.page_update`). Profil Instagram en lecture (l'API ne modifie ni la bio ni la photo).
+- Secrets `META_APP_ID` / `META_APP_SECRET` (GitHub) transmis au serveur au déploiement (lignes 11 et 12 de l'entrée standard de `deploy/deploy.sh`, forme contrôlée).
+
+### Modifié
+- Graph API v25.0 (documentation relue le 14/12/2026). Instagram n'accepte que le JPEG : l'image publique est convertie en JPEG (1440 px de large au plus) au moment où Meta la lit. Portée Facebook lue sur `post_total_media_view_unique` (`post_impressions_unique` retiré en juin 2026) ; vues Instagram (`views`) ajoutées.
+- `/reseaux-sociaux`, `/reglages`, `/statistiques` redirigent vers les pages Instagram ; la cloche « à valider » mène à `/instagram`. L'étape « réseaux sociaux » du planificateur dépend du module `instagram` (le module reseaux-sociaux étant masqué, elle était suspendue).
+
+### Corrigé
+- Une image tronquée faisait planter le processus du serveur au décodage (@napi-rs/canvas, SIGSEGV, non rattrapable) : `imageLooksWhole` vérifie PNG, JPEG et WebP avant tout décodage (conversion JPEG et dessin des visuels).
+
+### Technique
+- Migration `0233_reseaux_meta` : `social_posts.kind`, `media_ids`, source `photo`, format `story`, légende vide permise (story) ; `social_settings.auto_photos`, `photos_per_week`, `photo_time`.
+- Tests : `tests/unit/social-rules.test.ts` (carrousel, story, Facebook multi-photos, connexion, page, portée, image entière), `tests/integration/social.test.ts` (connexion en un clic, choix de page, photothèque, JPEG, photos automatiques), smoke e2e.
+
+## [0.448.0] — 14/12/2026 — Accueil « À faire » par priorité
+
+### Modifié (Jonas, 14/12/2026 : « au lieu de mes modules, ça met les tâches à effectuer par importance […] quand il a 2 h de temps libre il voit ce qu'il doit faire » ; maquette validée par carte)
+- Accueil (`src/app/(app)/packs-home.tsx`) : « À faire » remplace les grandes cartes « Mes modules ». Trois niveaux (Urgent : la loi ou de l'argent ; Cette semaine : une échéance arrive ; Quand vous avez le temps), puis date la plus proche, puis plus gros montant (`rankTodos`, `src/lib/home/todo.ts`). Durée estimée fixe par type de tâche. Filtre « J'ai 15 min / 30 min / 1 h / Tout » (`?temps=`, `fitInTime`). État vide « Rien à faire ».
+- Sources réutilisées sans nouvelle donnée (`src/lib/services/home-todo.ts`) : RH `rhWatch` (+ fin de mois à envoyer du 1er au 10, `monthAlreadySent`), HACCP `haccpNow` (en retard / maintenant, regroupés par type), Achats `orderPlan`, `receptionsByDate`, `pendingApprovals`, `pendingCredits`, `priceRiseAlerts`, avis `listReviews` (à répondre). Seulement les modules cochés et les droits de modification de chaque module (`team.manage`, `haccp.record`, `purchases.manage`/`approve`, `reviews.manage`, `clock.manage`). Une source en erreur est sautée.
+- « Mes modules » : rangée de tuiles (nombre de tâches par module) ; cases des modules sous « Gérer mes modules » (`#gerer-modules`).
+- Factures à payer : branchées quand le lot Finance « À payer » sera en ligne.
+- Test : `tests/unit/home-todo.test.ts`.
 ## [0.447.0] — 14/12/2026 — Marketing : réservations Google, newsletter et WhatsApp
 
 ### Ajouté (Jonas, 14/12/2026 : « met Google, bouton « Réserver » de la fiche, Onglet Newsletter, Envoi des e-mails, WhatsApp : annonces sans frais, WhatsApp : envois automatiques depuis ALTAIR je vais pas depasser 500 par mois »)

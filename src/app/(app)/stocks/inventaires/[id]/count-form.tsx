@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
+import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { Alert, Button } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/components/ui/cn";
@@ -53,6 +54,7 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   };
   const [s, a, p] = useActionState(saveCountsAction, idle);
   const aSubmit = useKeptSubmit(s, a);
+  const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
   const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.itemId, r.quantity ? splitPacks(normNum(r.quantity), r.packSize) : { packs: "", units: "" }])), [rows]);
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
   const [backup, setBackup] = useState<Record<string, Entry> | null>(null);
@@ -119,8 +121,9 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   const ordered = [...groups.entries()].sort(([x], [y]) => (byZone && !cat ? compareZones(x.split(" · ")[0]!, y.split(" · ")[0]!) : 0) || x.localeCompare(y, "fr"));
 
   return (
-    <form action={a} onSubmit={(e) => { storeZones(); aSubmit(e); }} className="space-y-4">
+    <form action={a} onSubmit={(e) => { if (offline.keepIfOffline(e)) return; storeZones(); aSubmit(e); }} className="space-y-4">
       <input type="hidden" name="id" value={id} />
+      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="le comptage" />
       {rows.filter((r) => touched.has(r.itemId)).map((r) => { const t = totalOf(r); return <input key={r.itemId} type="hidden" name={`q:${r.itemId}`} value={t === null ? "" : t.toString()} />; })}
 
       {backup && (
