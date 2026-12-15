@@ -1,7 +1,7 @@
 /**
  * WhatsApp (v0.447, Marketing › WhatsApp) : règles pures, sans base ni réseau.
  * - Gratuit : liens officiels « click to chat » https://wa.me/<numéro> et https://wa.me/?text=<message> (partage).
- * L'envoi automatique par l'API Cloud de Meta (payant) a été retiré en v0.465 à la demande du porteur : rien n'est envoyé par ALTAIR.
+ * L'envoi automatique par l'API Cloud de Meta (payant) a été retiré en v0.464 à la demande du porteur : rien n'est envoyé par ALTAIR.
  */
 
 /** Numéro saisi (06…, +33 6…, 0033…) → format international sans « + » (33612345678), ou null s'il est invalide. */

@@ -139,7 +139,7 @@ describe("accords pris en réservant et réservations à venir", () => {
   });
 });
 
-describe("WhatsApp (gratuit seulement depuis la v0.465)", () => {
+describe("WhatsApp (gratuit seulement depuis la v0.464)", () => {
   it("numéro « Écrire sur WhatsApp » : enregistré, montré sur la page de réservation ; numéro invalide refusé", async () => {
     await expect(saveContactPhone(A.ctx, est, "123")).rejects.toThrow();
     await saveContactPhone(A.ctx, est, "06 12 34 56 78");
