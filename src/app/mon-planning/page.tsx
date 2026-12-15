@@ -63,9 +63,9 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
         <Link href="/mon-planning/heures" className={cn("mb-4 grid gap-2", tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1")} data-my-counters aria-label="Voir mes heures et compteurs">
           {tiles.map((t) => (
             <span key={t.label} className="min-w-0 rounded-[16px] border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong">
-              <span className="block truncate text-[11px] font-medium text-muted">{t.label}</span>
+              <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
               <span className={cn("num block text-lg font-bold leading-tight tracking-[-0.02em]", t.tone === "danger" ? "text-danger" : "text-fg")}>{t.value}</span>
-              <span className="block truncate text-[11px] text-muted">{t.sub}</span>
+              <span className="block truncate text-xs text-muted">{t.sub}</span>
             </span>
           ))}
         </Link>
@@ -93,7 +93,7 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               return (
                 <li key={d} className={cn("flex gap-3 rounded-[16px] border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
                   <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
-                    <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
+                    <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
                     <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
                     {changed.has(d) && <Badge tone="warning" className="mt-0.5 px-1.5">Modifié</Badge>}
                   </div>

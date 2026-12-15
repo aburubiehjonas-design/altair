@@ -45,7 +45,7 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
   { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
-  { code: "commandes", label: "Commandes du jour", description: "Le matin : fournisseurs à commander aujourd'hui (heure limite, jour de livraison) et quantités proposées.", kinds: ["commandes_du_jour", "commande_recurrente"],
+  { code: "commandes", label: "Commandes récurrentes", description: "Brouillon de commande récurrente prêt à relire, les jours choisis.", kinds: ["commandes_du_jour", "commande_recurrente"],
     channels: { in_app: on, email: on, push: on, sms: off } },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   { code: "resume_achats", label: "Résumé Achats du lundi", description: "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.", kinds: ["resume_achats"],

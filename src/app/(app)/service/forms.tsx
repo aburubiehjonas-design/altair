@@ -54,7 +54,7 @@ export function CashCountForm({ establishmentId, denominations }: { establishmen
     <ActionForm action={cashCountAction} hidden={{ establishmentId, kind: "fermeture" }} submit={`Enregistrer le comptage (${total})`}>
       {(["billet", "piece"] as const).map((k) => (
         <fieldset key={k} className="min-w-0">
-          <legend className="mb-1.5 text-[13px] font-medium text-fg/90">{k === "billet" ? "Billets" : "Pièces"}</legend>
+          <legend className="mb-1.5 text-meta font-medium text-fg/90">{k === "billet" ? "Billets" : "Pièces"}</legend>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
             {denominations.filter((d) => d.kind === k).map((d) => (
               <label key={d.code} className="flex items-center gap-2 text-sm">

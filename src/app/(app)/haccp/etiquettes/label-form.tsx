@@ -220,7 +220,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
           ) : <p className="mt-1 text-sm font-semibold text-warning">Indiquez la durée de conservation ci-dessous.</p>}
           {kind !== "temoin" && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label htmlFor="lb-days" className="text-[13px] font-medium">{kind === "ouverture" ? "Jours après ouverture" : kind === "decongelation" ? "Jours après mise en décongélation" : "Jours de conservation"}</label>
+              <label htmlFor="lb-days" className="text-meta font-medium">{kind === "ouverture" ? "Jours après ouverture" : kind === "decongelation" ? "Jours après mise en décongélation" : "Jours de conservation"}</label>
               <Input id="lb-days" name="days" inputMode="numeric" pattern="[0-9]*" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))}
                 placeholder="ex. 3" className="h-11 w-20 text-center text-base" />
               {canManage && choice.days === null && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="remember" defaultChecked className="h-4 w-4" /> Mémoriser pour la prochaine fois</label>}
@@ -277,7 +277,7 @@ function CheckSheet({ choice, kind, establishmentId, today, defaultService, prep
         </div>
 
         <details open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)} className="text-sm">
-          <summary className="cursor-pointer text-[13px] font-medium text-muted">Plus d&apos;options (date, {kind === "ouverture" ? "DLC ou DDM d'origine, lot fournisseur" : kind === "decongelation" ? "quantité, date d'origine, lot" : "quantité"})</summary>
+          <summary className="cursor-pointer text-meta font-medium text-muted">Plus d&apos;options (date, {kind === "ouverture" ? "DLC ou DDM d'origine, lot fournisseur" : kind === "decongelation" ? "quantité, date d'origine, lot" : "quantité"})</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="lb-day">{labelStartTitle(kind)}</Label>

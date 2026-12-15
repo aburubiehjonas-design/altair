@@ -13,7 +13,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
   const seal = await publicSeal(jeton);
   return (
     <main className="mx-auto min-h-dvh w-full max-w-xl px-4 py-8">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Vérification d&apos;un dossier HACCP</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Vérification d&apos;un dossier HACCP</p>
       {!seal ? (
         <div className="mt-4 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
           Numéro de vérification inconnu. Ce document n&apos;a pas été édité par ALTAIR, ou le numéro a été mal recopié.
@@ -32,7 +32,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
           <p className="mt-6 text-xs leading-relaxed text-muted">Le fichier est vérifié dans votre navigateur : il n&apos;est pas envoyé. Seule l&apos;empreinte du document d&apos;origine est conservée par ALTAIR ; aucun enregistrement du restaurant n&apos;est affiché ici.</p>
         </>
       )}
-      <p className="mt-6 flex items-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" /> Registre HACCP tenu avec ALTAIR.</p>
+      <p className="mt-6 flex items-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" /> Registre HACCP tenu avec ALTAIR.</p>
     </main>
   );
 }

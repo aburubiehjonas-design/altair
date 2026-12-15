@@ -41,7 +41,7 @@ export default async function MyAbsences() {
                 </>
               )}
               {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-2 flex justify-between text-sm"><span>Repos compensateur</span><strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
-              <p className="mt-2 text-[11px] text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}, à titre indicatif : votre bulletin de paie fait foi.</p>
+              <p className="mt-2 text-xs text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}, à titre indicatif : votre bulletin de paie fait foi.</p>
             </section>
           )}
           <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>

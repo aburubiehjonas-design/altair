@@ -25,8 +25,8 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
         description="Titre de travail, prochaine visite médicale et DPAE, d'après les dates saisies dans les fiches salariés."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+              <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-4"><Alert tone="info" title="États calculés à partir des dates saisies dans ALTAIR.">
@@ -39,7 +39,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
             <tbody>
               {data.rows.map((r) => (
                 <tr key={r.employee.id}>
-                  <td><Link href={`/equipe/${r.employee.id}`} className="font-medium hover:text-accent">{r.employee.name}</Link>{scope.selection === "all" && <p className="text-[11px] text-muted">{r.employee.establishmentName}</p>}</td>
+                  <td><Link href={`/equipe/${r.employee.id}`} className="font-medium hover:text-accent">{r.employee.name}</Link>{scope.selection === "all" && <p className="text-xs text-muted">{r.employee.establishmentName}</p>}</td>
                   <td className="text-xs">{r.workPermit ? <>{r.workPermit.type ?? "Type non saisi"} · {day(r.workPermit.expiry)}<br /><Badge tone={TONE[r.workPermit.state]}>{DATE_STATE_LABEL[r.workPermit.state]}</Badge></> : <span className="text-muted">Aucun titre saisi</span>}</td>
                   <td className="text-xs">{day(r.medical.nextDue)}<br /><Badge tone={TONE[r.medical.state]}>{DATE_STATE_LABEL[r.medical.state]}</Badge></td>
                   <td className="text-xs">{day(r.medical.lastVisit)}</td>

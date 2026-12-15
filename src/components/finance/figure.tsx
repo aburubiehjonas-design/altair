@@ -44,9 +44,9 @@ function Compare({ label, figure, previous, lowerIsBetter, second = false, compa
   const tone = c.direction === good ? "bg-success/12 text-success" : c.direction && c.direction !== "flat" ? "bg-danger/12 text-danger" : "bg-surface-3 text-muted";
   const Arrow = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <p className={cn("num text-xs leading-5 text-muted [&>span]:ml-2", compact && "max-sm:text-[11px] max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit")} {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
+    <p className={cn("num text-xs leading-5 text-muted [&>span]:ml-2", compact && "max-sm:text-xs max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit")} {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
       {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
-      {c.text && <span className={cn("num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-4", tone)}><Arrow className="h-3 w-3" aria-hidden />{c.text}</span>}
+      {c.text && <span className={cn("num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold leading-4", tone)}><Arrow className="h-3 w-3" aria-hidden />{c.text}</span>}
     </p>
   );
 }
@@ -64,12 +64,12 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
     <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", compact && "max-sm:p-3", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
       {emphasis && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]" />}
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-[13px] font-medium leading-snug text-muted">{figure.label}</h3>
+        <h3 className="text-meta font-medium leading-snug text-muted">{figure.label}</h3>
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
       <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", compact && "max-sm:text-[19px]", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
-        {share && share.value !== null && <span className={cn("ml-2 align-middle text-[13px] font-semibold tracking-normal text-muted", compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-[11px]")} data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
+        {share && share.value !== null && <span className={cn("ml-2 align-middle text-meta font-semibold tracking-normal text-muted", compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-xs")} data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
@@ -81,7 +81,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
       <div className="mt-auto pt-3">
         <details className="group border-t border-border pt-2.5 text-xs text-muted">
           <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />D&apos;où vient ce chiffre ?</summary>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-[11px] leading-snug">
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
             <dt className="font-semibold text-fg/80">Statut</dt><dd>{DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}</dd>
             {figure.warnings.length > 0 && (<><dt className="font-semibold text-fg/80">À savoir</dt><dd><ul className="list-disc pl-4">{figure.warnings.map((w) => <li key={w}>{w}</li>)}</ul></dd></>)}
             <dt className="font-semibold text-fg/80">Formule</dt><dd>{figure.formula}</dd>
@@ -102,7 +102,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
 export function MissingFigureCard({ label, reason, href }: { label: string; reason: string; href?: string }) {
   return (
     <article className="flex flex-col rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/50 p-5">
-      <h3 className="text-[13px] font-medium text-muted">{label}</h3>
+      <h3 className="text-meta font-medium text-muted">{label}</h3>
       <p className="mt-2 text-[28px] font-bold leading-none text-muted">—</p>
       <div className="mt-3"><StatusBadge status="missing" /></div>
       <p className="mt-2 text-xs leading-snug text-muted">{reason}{href && <> · <a className="font-medium text-accent hover:underline" href={href}>Voir</a></>}</p>
@@ -114,5 +114,5 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
 export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?: string }) {
   const title = [figure.formula, ...figure.warnings].join(" · ");
   if (figure.value === null) return <span className="text-xs text-muted" title={title} data-figure={figure.key}>Donnée manquante</span>;
-  return <span className="num" title={title} data-figure={figure.key}>{prefix}{formatFigure(figure)}<span className="ml-1 text-[10px] text-muted">estim.</span></span>;
+  return <span className="num" title={title} data-figure={figure.key}>{prefix}{formatFigure(figure)}<span className="ml-1 text-xs text-muted">estim.</span></span>;
 }

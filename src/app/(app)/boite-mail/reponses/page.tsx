@@ -11,8 +11,8 @@ import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader, Select } from
 import { deleteTemplateAction, discardReplyAction, presetTemplateAction, saveTemplateAction, sendReplyAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réponses à relire" };
-const btn = "inline-flex h-11 select-none items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
-const tab = "inline-flex h-11 items-center rounded-[10px] border px-3 text-[13px] lg:h-9";
+const btn = "inline-flex h-11 select-none items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const tab = "inline-flex h-11 items-center rounded-[10px] border px-3 text-meta lg:h-9";
 const primary = "inline-flex h-11 select-none items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none lg:h-9";
 const area = "w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs placeholder:text-muted lg:text-sm";
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
@@ -95,7 +95,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
             ))}
             {manage && missingPresets.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[13px] font-medium text-fg/90">Modèles proposés (modifiables ensuite)</p>
+                <p className="text-meta font-medium text-fg/90">Modèles proposés (modifiables ensuite)</p>
                 <div className="flex flex-wrap gap-2">{missingPresets.map((p) => (
                   <ActionForm key={p.code} action={presetTemplateAction} hidden={{ code: p.code }} submit={`+ ${p.name}`} buttonClass={btn} className="space-y-0" />
                 ))}</div>

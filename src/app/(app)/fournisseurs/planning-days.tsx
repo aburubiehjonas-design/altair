@@ -93,8 +93,8 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
             </select>
           </span>
         ) : rhythmText(leadTimeDays, cutoff)}
-        {termsError ? <span role="alert" className="mt-0.5 block max-w-56 whitespace-normal text-[10px] font-semibold text-danger">{termsError}</span>
-          : saved && saved !== "minOrderHt" && saved !== "orderNote" ? <span className="mt-0.5 block text-[10px] text-success" data-planning-saved>Enregistré</span> : null}
+        {termsError ? <span role="alert" className="mt-0.5 block max-w-56 whitespace-normal text-xs font-semibold text-danger">{termsError}</span>
+          : saved && saved !== "minOrderHt" && saved !== "orderNote" ? <span className="mt-0.5 block text-xs text-success" data-planning-saved>Enregistré</span> : null}
       </td>
       <td className="num whitespace-nowrap px-3 py-2">
         {canEdit ? (
@@ -110,7 +110,7 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
             </select>
           </span>
         ) : franco ? francoAmount(unit, franco.replace(",", ".")) : <span className="text-muted">Sans franco</span>}
-        {saved === "minOrderHt" && !termsError && <span className="mt-0.5 block text-[10px] text-success">Enregistré</span>}
+        {saved === "minOrderHt" && !termsError && <span className="mt-0.5 block text-xs text-success">Enregistré</span>}
       </td>
       <td className="min-w-48 max-w-64 px-3 py-2 text-xs font-medium text-danger">
         {canEdit ? (
@@ -124,7 +124,7 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
             }}
             onBlur={() => { if (note.trim() !== prevNote.trim()) saveTerm("orderNote", note, () => setNote(prevNote)); }} />
         ) : (savedNote || "")}
-        {saved === "orderNote" && !termsError && <span className="mt-0.5 block px-2 text-[10px] text-success">Enregistré</span>}
+        {saved === "orderNote" && !termsError && <span className="mt-0.5 block px-2 text-xs text-success">Enregistré</span>}
       </td>
       {WEEKDAYS.map((d, i) => {
         const on = all || days.includes(d.n);
@@ -139,15 +139,15 @@ export function PlanningRowCells({ supplierId, supplierName, initialDays, initia
                   on ? "border-success bg-success text-white" : "border-border-strong bg-surface text-transparent hover:border-success/60")}>
                   <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
                 </span>
-                <span className={cn("text-[9px] font-semibold uppercase tracking-wide text-accent", !orders.has(d.n) && "invisible")} title="Jour de commande pour la livraison suivante">Cde</span>
+                <span className={cn("text-xs font-semibold uppercase tracking-wide text-accent", !orders.has(d.n) && "invisible")} title="Jour de commande pour la livraison suivante">Cde</span>
               </label>
             ) : (
               <span className="inline-flex flex-col items-center gap-0.5">
-                {on ? <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success"><Truck className="h-3 w-3" aria-hidden />LIV</span> : null}
-                <span className={cn("text-[9px] font-semibold uppercase tracking-wide text-accent", !orders.has(d.n) && "invisible")}>Cde</span>
+                {on ? <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-xs font-semibold text-success"><Truck className="h-3 w-3" aria-hidden />LIV</span> : null}
+                <span className={cn("text-xs font-semibold uppercase tracking-wide text-accent", !orders.has(d.n) && "invisible")}>Cde</span>
               </span>
             )}
-            {error && i === 0 && <span role="alert" className="block text-[9px] font-semibold text-danger" title={error}>Non enregistré</span>}
+            {error && i === 0 && <span role="alert" className="block text-xs font-semibold text-danger" title={error}>Non enregistré</span>}
           </td>
         );
       })}

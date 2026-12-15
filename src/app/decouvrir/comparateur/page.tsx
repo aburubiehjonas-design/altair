@@ -40,7 +40,7 @@ export default async function ComparePage() {
                         {c.refs.map((r) => (
                           <tr key={r.id} className="border-t border-border align-top">
                             <th scope="row" className="px-6 py-3.5 font-normal"><span className="font-semibold">{r.vendor}</span> <span className="text-muted">{r.offer}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{r.conditions}</span></th>
-                            <td className="num whitespace-nowrap px-3 py-3.5 text-right font-bold">{r.cents === null ? <span className="font-semibold text-muted">Sur devis</span> : <>{formatEuros(r.cents)}{r.tax === "HT" ? " HT" : ""}<span className="block text-[11px] font-normal text-muted">{UNIT_LABEL[r.unit]}</span></>}</td>
+                            <td className="num whitespace-nowrap px-3 py-3.5 text-right font-bold">{r.cents === null ? <span className="font-semibold text-muted">Sur devis</span> : <>{formatEuros(r.cents)}{r.tax === "HT" ? " HT" : ""}<span className="block text-xs font-normal text-muted">{UNIT_LABEL[r.unit]}</span></>}</td>
                             <td className="px-6 py-3.5"><a href={r.source} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-xs font-medium text-accent underline-offset-2 hover:underline">{r.secondary ? "Comparateur" : "Site de l'éditeur"}<ExternalLink className="h-3 w-3" aria-hidden /></a></td>
                           </tr>
                         ))}

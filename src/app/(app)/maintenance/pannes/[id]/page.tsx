@@ -96,11 +96,11 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             <>
               <p className="mb-3 text-sm text-muted">{validated ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)." : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}</p>
               {suggestions.length > 0 && <div className="mb-4" data-suggestions>
-                <p className="mb-1.5 text-[13px] font-medium text-fg/90">Factures Pennylane qui pourraient correspondre</p>
+                <p className="mb-1.5 text-meta font-medium text-fg/90">Factures Pennylane qui pourraient correspondre</p>
                 <ul className="divide-y divide-border text-sm">{suggestions.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="min-w-0"><span className="font-medium">{x.thirdParty ?? "?"}</span> <span className="num">{amounts(x.amountHt, x.amountTtc)}</span>{x.number && <span className="text-xs text-muted"> · n° {x.number}</span>}
-                      <span className="block text-[11px] text-muted">{x.reason}</span></span>
+                      <span className="block text-xs text-muted">{x.reason}</span></span>
                     <PickPennylaneInvoice issueId={issue.id} recordId={x.id} label={`${x.thirdParty ?? ""} ${x.number ?? ""}`} />
                   </li>
                 ))}</ul>

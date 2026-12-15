@@ -76,7 +76,7 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
                       <li key={m.slug}>
                         <Link href={`/decouvrir/modules/${m.slug}`} className="st-spot group flex items-start gap-3.5 rounded-2xl p-3.5 hover:bg-white/7">
                           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: m.color }}><SiteIcon name={m.icon} className="h-5 w-5" /></span>
-                          <span><span className="block font-display text-[15px] font-semibold text-white">{m.name}</span><span className="mt-0.5 block text-[13px] leading-snug text-white/60">{m.tagline}</span></span>
+                          <span><span className="block font-display text-[15px] font-semibold text-white">{m.name}</span><span className="mt-0.5 block text-meta leading-snug text-white/60">{m.tagline}</span></span>
                         </Link>
                       </li>
                     ))}
@@ -86,9 +86,9 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
                 <div className="rounded-3xl border border-white/10 bg-white/4 p-6">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Bientôt</p>
                   <ul className="mt-4 flex flex-wrap gap-2">
-                    {COMING_SOON.map((c) => <li key={c.name} className="rounded-full border border-white/12 px-3 py-1.5 text-[13px] text-white/75">{c.name}</li>)}
+                    {COMING_SOON.map((c) => <li key={c.name} className="rounded-full border border-white/12 px-3 py-1.5 text-meta text-white/75">{c.name}</li>)}
                   </ul>
-                  <p className="mt-5 text-[13px] leading-relaxed text-white/55">ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans rien payer.</p>
+                  <p className="mt-5 text-meta leading-relaxed text-white/55">ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans rien payer.</p>
                 </div>
               </div>
             )}

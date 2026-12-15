@@ -95,10 +95,10 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
         onKeyDown={onKey}
         onFocus={() => { if (results.length) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 150)} />
-      {pending && typed && <p className="mt-1 text-[11px] text-muted">Recherche…</p>}
+      {pending && typed && <p className="mt-1 text-xs text-muted">Recherche…</p>}
       {error && <p className="mt-1 text-xs text-warning" role="status">{error}</p>}
       {typed && !pending && !error && open && results.length === 0 && value.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && (
-        <p className="mt-1 text-[11px] text-muted">Aucune suggestion : continuez à la main.</p>
+        <p className="mt-1 text-xs text-muted">Aucune suggestion : continuez à la main.</p>
       )}
       {shown && (
         <ul id={listId} role="listbox" aria-label={kind === "municipality" ? "Communes proposées" : "Adresses proposées"}
@@ -120,7 +120,7 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
               </button>
             </li>
           ))}
-          <li role="presentation" className="px-3 py-1.5 text-[10px] text-muted" aria-hidden>Base Adresse Nationale (IGN)</li>
+          <li role="presentation" className="px-3 py-1.5 text-xs text-muted" aria-hidden>Base Adresse Nationale (IGN)</li>
         </ul>
       )}
     </div>

@@ -9,8 +9,8 @@ export function InviteButton({ employeeId, name }: { employeeId: string; name: s
   const [s, action, pending] = useActionState(grantAccessAction, IDLE);
   if (s.status === "success") return (
     <span role="status" className="inline-flex flex-col gap-1">
-      <span className="text-[12px] font-medium text-success">Envoyée</span>
-      {s.link && <input readOnly value={s.link} aria-label={`Lien d'invitation pour ${name}`} title={s.message ?? undefined} onFocus={(e) => e.currentTarget.select()} className="h-7 w-40 rounded-lg border border-border px-2 font-mono text-[10px] text-fg" />}
+      <span className="text-xs font-medium text-success">Envoyée</span>
+      {s.link && <input readOnly value={s.link} aria-label={`Lien d'invitation pour ${name}`} title={s.message ?? undefined} onFocus={(e) => e.currentTarget.select()} className="h-7 w-40 rounded-lg border border-border px-2 font-mono text-xs text-fg" />}
     </span>
   );
   return (
@@ -21,7 +21,7 @@ export function InviteButton({ employeeId, name }: { employeeId: string; name: s
         className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-accent disabled:opacity-50">
         <SendHorizontal className="h-4 w-4" aria-hidden />
       </button>
-      {s.status === "error" && <span className="max-w-40 text-[11px] text-danger" role="alert">{s.message}</span>}
+      {s.status === "error" && <span className="max-w-40 text-xs text-danger" role="alert">{s.message}</span>}
     </form>
   );
 }

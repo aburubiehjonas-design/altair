@@ -43,7 +43,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <Badge tone={ACCOUNT_STATE_TONE[i.state]}>{ACCOUNT_STATE_LABEL[i.state]}</Badge>
               </div>
               {i.detail && <p className="mt-2 text-xs" data-account-detail>{i.detail}</p>}
-              <p className="mt-2 text-[11px] text-muted">Remplit tout seul : {i.fills.join(" · ")}</p>
+              <p className="mt-2 text-xs text-muted">Remplit tout seul : {i.fills.join(" · ")}</p>
               {i.key === "entreprise" && canStructure && incompleteEstablishments.length > 0 && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   {incompleteEstablishments.map((e) => (

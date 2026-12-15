@@ -64,7 +64,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
               <tbody>
                 {grid.rows.map((r) => (
                   <tr key={r.module}>
-                    <th scope="row" className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-[13px]"><Link href={r.href} className="hover:underline">{r.label}</Link></th>
+                    <th scope="row" className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"><Link href={r.href} className="hover:underline">{r.label}</Link></th>
                     {r.cells.map((c, i) => {
                       const d = grid.days[i]!, st = dailyStatus(c, d.open);
                       return (
@@ -79,7 +79,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-[11px] text-muted">Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif paramétré).</p>
+          <p className="mt-3 text-xs text-muted">Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif paramétré).</p>
         </Card>
       )}
       {board.length > 0 && (
@@ -95,7 +95,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
                   return (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
-                      {cells.map((m, i) => <td key={i}><FreshBadge f={m.freshness} />{m.last && <p className="mt-1 text-[11px] text-muted">{fmtDateTime(m.last)} · total {m.total}</p>}</td>)}
+                      {cells.map((m, i) => <td key={i}><FreshBadge f={m.freshness} />{m.last && <p className="mt-1 text-xs text-muted">{fmtDateTime(m.last)} · total {m.total}</p>}</td>)}
                       <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
                     </tr>
                   );

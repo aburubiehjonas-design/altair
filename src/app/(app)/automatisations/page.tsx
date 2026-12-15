@@ -37,7 +37,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
         <Select id={`${prefix}-action`} name="action" defaultValue={v.action}>{ACTIONS.map((a) => <option key={a.code} value={a.code}>{a.label}{a.triggers ? ` (si : ${a.triggers.map((t) => triggerLabel(t).toLowerCase()).join(", ")})` : ""}</option>)}</Select>
         <p className="mt-1 text-xs text-muted">Un brouillon n&apos;est jamais commandé, envoyé ni payé : il attend qu&apos;une personne qui en a le droit le valide.</p></div>
       <details className="@xl:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" open={!!(v.params.thresholdPct || v.params.minAmountEur || v.params.minutes)}>
-        <summary className="cursor-pointer text-[13px] font-medium">Seuils (réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux)</summary>
+        <summary className="cursor-pointer text-meta font-medium">Seuils (réglages ALTAIR, modifiables : ce ne sont pas des seuils légaux)</summary>
         <div className="mt-3 grid gap-3 @xl:grid-cols-3">
           <div className="min-w-0"><Label htmlFor={`${prefix}-pct`}>Seuil en %</Label><Input id={`${prefix}-pct`} name="thresholdPct" inputMode="decimal" defaultValue={v.params.thresholdPct?.replace(".", ",") ?? ""} placeholder="Ex. 32,5" />
             <p className="mt-1 text-xs text-muted">Masse salariale (sinon le seuil de la paie ou du budget) ; food cost (sinon l&apos;objectif du budget).</p></div>
@@ -63,7 +63,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
         Aussi par e-mail{mail ? "" : " (la boîte d'envoi n'est pas configurée : seule la cloche sera utilisée)"}
       </label>
       <details className="@xl:col-span-2 rounded-xl border border-border bg-surface-2/60 px-3 py-2" data-advanced open={!!(c.weekdays?.length || c.hourFrom || c.keyword || v.delayMinutes || v.approverId)}>
-        <summary className="cursor-pointer text-[13px] font-medium">Conditions, délai et validation (facultatif)</summary>
+        <summary className="cursor-pointer text-meta font-medium">Conditions, délai et validation (facultatif)</summary>
         <div className="mt-3 space-y-3">
           <fieldset className="min-w-0">
             <legend className="mb-1.5 text-xs font-medium text-muted">Seulement ces jours (aucun coché = tous les jours)</legend>

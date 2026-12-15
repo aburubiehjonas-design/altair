@@ -47,7 +47,7 @@ export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerStat
           <label htmlFor="tr-gallery" className={`${tile} h-20`}><span className="text-2xl leading-none" aria-hidden>＋</span><span className="text-sm font-semibold">Choisir dans la galerie</span></label>
         </div>
       )}
-      <p className="text-[11px] text-muted">{picker.photos.length ? `${picker.photos.length} photo(s) prête(s). ` : ""}Jusqu&apos;à {MAX_PER_SEND} photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.</p>
+      <p className="text-xs text-muted">{picker.photos.length ? `${picker.photos.length} photo(s) prête(s). ` : ""}Jusqu&apos;à {MAX_PER_SEND} photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.</p>
     </div>
   );
 }
@@ -90,12 +90,12 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
             )}
           </li>
         ))}
-        {!photoIds.length && !canEdit && <li className="grid h-16 w-16 place-items-center rounded-[10px] border border-dashed border-border-strong text-[11px] leading-tight text-muted">sans photo</li>}
+        {!photoIds.length && !canEdit && <li className="grid h-16 w-16 place-items-center rounded-[10px] border border-dashed border-border-strong text-xs leading-tight text-muted">sans photo</li>}
         {canEdit && (
           <li>
             <form ref={form}>
               <input ref={input} id={`add-${id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
-              <label htmlFor={`add-${id}`} aria-label={`Ajouter des photos à ${label}`} className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft text-[11px] font-semibold leading-tight text-accent touch-manipulation">
+              <label htmlFor={`add-${id}`} aria-label={`Ajouter des photos à ${label}`} className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft text-xs font-semibold leading-tight text-accent touch-manipulation">
                 <span className="text-xl leading-none" aria-hidden>＋</span>{busy || adding ? "Envoi…" : "Photo"}
               </label>
             </form>

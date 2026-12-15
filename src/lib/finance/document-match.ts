@@ -1,6 +1,6 @@
 import { D } from "./decimal";
 import { Money } from "./money";
-import { convertQuantity } from "./stock";
+import { contentFromName, convertQuantity, convertToItemUnit, isMeasureUnit, type ItemContent } from "./stock";
 
 /**
  * Rapprochement d'un document fournisseur (bon de livraison lu sur photo, facture Pennylane) avec les lignes d'une
@@ -22,6 +22,8 @@ export interface ExpectedLine {
   /** Autres libellés connus du produit (lignes de factures déjà saisies), code-barres ou référence. */
   aliases?: readonly string[]; references?: readonly string[];
   packSize?: string | null;
+  /** Contenance d'une unité de stock comptée à la pièce (1 fût = 30 L), saisie ou lue dans le nom. */
+  content?: ItemContent | null;
   /** Quantité attendue en unité de stock et prix unitaire HT attendu (commande, ou réception pour une facture). */
   quantity: string; unitPriceHt: string;
 }
@@ -72,21 +74,63 @@ function score(e: ExpectedLine, d: DocumentLine): number {
   return Math.max(labelSimilarity(e.name, d.label), ...(e.aliases ?? []).map((a) => labelSimilarity(a, d.label)));
 }
 
-const UNIT_ALIASES: Record<string, string> = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "g", gr: "g", grammes: "g", l: "L", litre: "L", litres: "L", lt: "L", cl: "cl", ml: "ml",
-  piece: "pièce", pieces: "pièce", pce: "pièce", pc: "pièce", u: "pièce", unite: "pièce", unites: "pièce", colis: "colis", carton: "carton", cartons: "carton", ct: "carton", bouteille: "bouteille", btl: "bouteille", bt: "bouteille", botte: "botte", bottes: "botte" };
+const UNIT_ALIASES: Record<string, string> = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "g", gr: "g", grammes: "g", l: "L", litre: "L", litres: "L", lt: "L", ltr: "L", cl: "cl", ml: "ml",
+  piece: "pièce", pieces: "pièce", pce: "pièce", pces: "pièce", pc: "pièce", pcs: "pièce", u: "pièce", un: "pièce", unite: "pièce", unites: "pièce",
+  colis: "colis", carton: "carton", cartons: "carton", ct: "carton", crt: "carton", bouteille: "bouteille", bouteilles: "bouteille", btl: "bouteille", bt: "bouteille", botte: "botte", bottes: "botte",
+  fut: "fût", futs: "fût", bib: "BIB", caisse: "caisse", caisses: "caisse", cs: "caisse", pack: "pack", packs: "pack", sac: "sac", sacs: "sac", seau: "seau", seaux: "seau",
+  bidon: "bidon", bidons: "bidon", boite: "boîte", boites: "boîte", bte: "boîte", barq: "barquette", barquette: "barquette", barquettes: "barquette", plateau: "plateau", plateaux: "plateau",
+  filet: "filet", filets: "filet", lot: "lot", lots: "lot", sachet: "sachet", sachets: "sachet" };
+/** Unités de comptage interchangeables entre elles quand le produit n'a pas de conditionnement (« pce » sur le bon, « bouteille » en stock). */
+const COUNT = new Set(["pièce", "bouteille", "botte"]);
 function unitOf(u: string | null | undefined): string | null {
   if (!u) return null;
   return UNIT_ALIASES[normalizeLabel(u).replace(/ /g, "")] ?? u;
 }
 
-/** Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être. */
-export function toStock(e: Pick<ExpectedLine, "unit" | "packSize">, q: D, rawUnit: string | null | undefined): { q: D | null; why: string | null } {
-  let unit = unitOf(rawUnit);
-  if (unit === "ml") { q = q.div(1000); unit = "L"; }
-  if (!unit || unit === e.unit) return { q, why: null };
-  if ((unit === "colis" || unit === "carton") && e.packSize && new D(e.packSize).gt(0)) return { q: q.times(e.packSize), why: null };
-  try { return { q: convertQuantity(q, unit, e.unit), why: null }; }
-  catch { return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit}` }; }
+/**
+ * Quantité du document en unité de stock, ou la raison pour laquelle elle ne peut pas l'être (Jonas, 15/12/2026 : « il
+ * différencie pas les unités de mesure »). Règles, dans l'ordre :
+ * - même unité, ou poids/volume de la même famille : 500 g = 0,5 kg, 50 cl = 0,5 L ;
+ * - colis, carton, caisse, pack, fût, BIB, sac… : × le conditionnement de la commande (3 fûts de 30 L = 90 L) ;
+ * - à défaut, × la contenance écrite dans le libellé du bon (« FUT 30L », « SAC 25KG », « COCA 6X1,5L ») ;
+ * - L ou kg pour un produit compté à la pièce : ÷ sa contenance (90 L de fûts de 30 L = 3 fûts) ;
+ * - sans unité écrite : la quantité telle quelle, sauf si elle ne colle à la commande qu'en colis (3 lu pour 90 L attendus
+ *   en fûts de 30 L) ou en contenance du libellé.
+ */
+export function toStock(e: Pick<ExpectedLine, "unit" | "packSize" | "content"> & { quantity?: string }, q: D, rawUnit: string | null | undefined, label = ""): { q: D | null; why: string | null } {
+  const unit = unitOf(rawUnit);
+  const pack = e.packSize && new D(e.packSize).gt(0) ? new D(e.packSize) : null;
+  const expected = e.quantity !== undefined ? new D(e.quantity) : null;
+  const fromLabel = (container: string) => {
+    const c = contentFromName(label, container);
+    if (!c || !isMeasureUnit(e.unit)) return null;
+    try { return q.times(convertQuantity(c.quantity, c.unit, e.unit)); } catch { return null; }
+  };
+  if (!unit) {
+    if (expected && !q.eq(expected)) {
+      if (pack && !pack.eq(1) && q.times(pack).eq(expected)) return { q: q.times(pack), why: null };
+      const c = fromLabel("pièce");
+      if (c && c.eq(expected)) return { q: c, why: null };
+    }
+    return { q, why: null };
+  }
+  if (unit === e.unit) return { q, why: null };
+  if (isMeasureUnit(unit)) {
+    if (isMeasureUnit(e.unit)) {
+      try { return { q: convertQuantity(q, unit, e.unit), why: null }; } catch { return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit} (poids ↔ volume)` }; }
+    }
+    if (e.content) {
+      try { return { q: convertToItemUnit(q, unit, e.unit, e.content), why: null }; } catch { /* contenance d'une autre famille */ }
+    }
+    return { q: null, why: `« ${rawUnit} » sur le bon : indiquez la contenance d'un ${e.unit} sur la fiche produit` };
+  }
+  // Unité de comptage ou de conditionnement sur le bon.
+  if (COUNT.has(unit) && COUNT.has(e.unit) && !pack) return { q, why: null };
+  if (pack && !COUNT.has(unit)) return { q: q.times(pack), why: null };
+  const c = fromLabel(unit);
+  if (c) return { q: c, why: null };
+  if (COUNT.has(unit) && COUNT.has(e.unit)) return { q, why: null };
+  return { q: null, why: `unité « ${rawUnit} » non convertible en ${e.unit}` };
 }
 
 const dec = (v: string | null | undefined) => {
@@ -108,7 +152,7 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
   const rawQ = dec(d.quantity);
   let docQ: D | null = null;
   if (rawQ === null) notes.push("quantité illisible");
-  else { const c = toStock(e, rawQ, d.unit); docQ = c.q; if (c.why) notes.push(c.why); }
+  else { const c = toStock(e, rawQ, d.unit, d.label); docQ = c.q; if (c.why) notes.push(c.why); }
   // Prix par unité de stock : montant de ligne ÷ quantité si possible (le plus fiable), sinon prix unitaire du document.
   let price: D | null = null;
   const lineHt = dec(d.lineHt), unitPrice = dec(d.unitPriceHt);

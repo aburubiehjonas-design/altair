@@ -35,7 +35,7 @@ export function RhShareForm({ establishmentId, inspector, from, to, durations }:
             <div className="min-w-0 flex-1 text-xs">
               <p className="mb-1 font-medium text-fg">Valable jusqu&apos;au {s.until}</p>
               <div className="flex gap-2">
-                <input readOnly value={s.link} aria-label="Lien à copier" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-[11px]" onFocus={(e) => e.currentTarget.select()} />
+                <input readOnly value={s.link} aria-label="Lien à copier" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                 <button type="button" className="h-9 rounded-md border border-border bg-surface px-3 hover:border-accent" onClick={() => void navigator.clipboard?.writeText(s.link!)}>Copier</button>
               </div>
             </div>

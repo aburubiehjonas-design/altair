@@ -26,6 +26,37 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.475.0",
+    date: "2026-12-15",
+    title: "Plus lisible, plus facile au doigt",
+    highlights: [
+      { text: "Plus aucun texte sous 12 px : les petites légendes, heures et montants sont plus faciles à lire, surtout sur ordinateur." },
+      { text: "Sur téléphone et tablette, boutons, champs et liens sont plus grands : moins de touches ratées en service." },
+      { text: "Vous pouvez de nouveau zoomer avec deux doigts sur le site. Les tablettes appairées et les applications gardent l'écran fixe." },
+      { text: "Planning : une pastille « ? » explique les compteurs sous chaque nom.", href: "/planning" },
+    ],
+    fixes: ["Tableaux larges utilisables au clavier, contrastes et libellés corrigés pour les lecteurs d'écran."],
+  },
+  {
+    version: "0.473.0",
+    date: "2026-12-15",
+    title: "Bons de livraison mieux lus, fûts comptés en litres",
+    highlights: [
+      { text: "La lecture du bon de livraison distingue les unités : 500 g = 0,5 kg, 50 cl = 0,5 L, 2 sacs de 25 kg = 50 kg, 3 fûts de 30 L = 90 L.", href: "/achats/receptions" },
+      { text: "Fiche d'un produit au fût (BIB, sac…) : « Compter en L » d'un geste, 3 fûts commandés = 90 L en stock et à la réception.", href: "/achats/mercuriales" },
+      { text: "Un bon de livraison mal photographié se retire de la commande." },
+    ],
+  },
+  {
+    version: "0.472.0",
+    date: "2026-12-15",
+    title: "Achats : plus de rappels « à commander »",
+    highlights: [
+      { text: "L'accueil et Achats ne rappellent plus quels fournisseurs commander : vous savez quoi commander et quand. Les livraisons à recevoir restent affichées.", href: "/achats/accueil" },
+      { text: "Plus de notification du matin « fournisseurs à commander aujourd'hui »." },
+    ],
+  },
+  {
     version: "0.471.0",
     date: "2026-12-15",
     title: "Grand ménage du code, retours plus fiables",

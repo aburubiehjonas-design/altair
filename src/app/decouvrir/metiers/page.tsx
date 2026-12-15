@@ -19,7 +19,7 @@ export default async function RolesPage() {
             <article key={r.id} className="st-card p-6" data-reveal style={{ "--d": `${(i % 4) * 70}ms` } as React.CSSProperties}>
               <h2 className="font-display text-lg font-bold tracking-[-0.02em]">{r.label}</h2>
               <p className="mt-2 text-sm font-medium text-accent">{r.headline}</p>
-              <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed text-muted">{r.day.map((d, k) => <li key={k}>{d.text}</li>)}</ul>
+              <ul className="mt-3 space-y-1.5 text-meta leading-relaxed text-muted">{r.day.map((d, k) => <li key={k}>{d.text}</li>)}</ul>
             </article>
           ))}
         </div>

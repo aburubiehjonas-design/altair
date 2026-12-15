@@ -34,8 +34,10 @@ describe("planificateur : modules masqués", () => {
     const names = run.map((s) => s.name);
     // v0.449 : Instagram et Facebook sont dans le menu Marketing, la publication tourne.
     expect(paused).toEqual(expect.arrayContaining(["réservations des plateformes", "rappels de réservation", "challenges", "boîtes mail", "rapports programmés"]));
-    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "calendrier marketing", "actualités Google", "réseaux sociaux", "commandes du jour", "automatisations", "données publiques"]));
+    expect(names).toEqual(expect.arrayContaining(["HACCP", "HACCP en retard", "file d'e-mails", "sorties de salariés", "calendrier marketing", "actualités Google", "réseaux sociaux", "automatisations", "données publiques"]));
     expect(names.some((n) => paused.includes(n))).toBe(false);
+    // Jonas 15/12/2026 : plus de rappel du matin « fournisseurs à commander ».
+    expect([...names, ...paused]).not.toContain("commandes du jour");
   });
 
   it("une étape reprend dès que son module est de nouveau proposé", async () => {

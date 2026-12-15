@@ -144,7 +144,7 @@ export default async function ModulePage({ params }: Props) {
                   {c.refs.map((r) => (
                     <li key={r.id} className="flex items-baseline justify-between gap-4 py-3">
                       <div className="min-w-0"><p className="text-sm font-semibold">{r.vendor} <span className="font-normal text-muted">{r.offer}</span></p><p className="text-xs text-muted">{r.conditions}</p></div>
-                      <p className="num shrink-0 text-right text-sm font-bold">{r.cents === null ? "Sur devis" : <>{formatEuros(r.cents)}<span className="block text-[11px] font-normal text-muted">/ mois {UNIT_LABEL[r.unit]}</span></>}</p>
+                      <p className="num shrink-0 text-right text-sm font-bold">{r.cents === null ? "Sur devis" : <>{formatEuros(r.cents)}<span className="block text-xs font-normal text-muted">/ mois {UNIT_LABEL[r.unit]}</span></>}</p>
                     </li>
                   ))}
                   <li className="flex items-baseline justify-between gap-4 py-3"><p className="font-display text-base font-bold" style={{ color: m.color }}>ALTAIR · {c.altair}</p><p className="font-display text-2xl font-extrabold">0&nbsp;€</p></li>
@@ -176,7 +176,7 @@ export default async function ModulePage({ params }: Props) {
             {others.map((o) => (
               <li key={o.slug}><Link href={`/decouvrir/modules/${o.slug}`} className="st-card st-spot st-tilt flex h-full items-center gap-4 p-5">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white" style={{ background: o.color }}><SiteIcon name={o.icon} className="h-5 w-5" /></span>
-                <span><span className="block font-display font-bold">{o.name}</span><span className="block text-[13px] text-muted">{o.tagline}</span></span>
+                <span><span className="block font-display font-bold">{o.name}</span><span className="block text-meta text-muted">{o.tagline}</span></span>
               </Link></li>
             ))}
           </ul>

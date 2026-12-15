@@ -26,7 +26,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <ModuleHeader title="Budgets" />
-      <p className="mb-4 text-[13px] text-muted">HT par semaine. Au-delà : commande à valider.</p>
+      <p className="mb-4 text-meta text-muted">HT par semaine. Au-delà : commande à valider.</p>
       <div className="space-y-4">
         {boards.map((b) => {
           const views = budgetViews(b);

@@ -15,7 +15,6 @@ import { listEstablishments } from "./structure";
 import { rhWatch } from "./rh-overview";
 import { monthAlreadySent } from "./month-close";
 import { haccpNow } from "./haccp-now";
-import { orderPlan } from "./order-planning";
 import { receptionsByDate } from "./order-catalog";
 import { pendingApprovals } from "./purchase-budgets";
 import { pendingCredits } from "./order-control";
@@ -64,11 +63,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   }
 
   if (packs.includes("achats") && can("purchases.manage")) {
-    for (const e of ests) jobs.push(safe("commander", async () => (await orderPlan(ctx, e.id, now)).suppliers.filter((s) => s.plan.status === "a_commander").map((s) => ({
-      key: `achats-commander-${e.id}-${s.supplier.id}`, module: "achats" as const, level: "semaine" as const, title: `Commander ${s.supplier.name}`,
-      detail: [s.plan.cutoff ? `avant ${s.plan.cutoff.slice(0, 5)}` : "aujourd'hui", s.draftId ? "brouillon prêt" : null, where(e.name)].filter(Boolean).join(" · "),
-      date: today, amount: null, minutes: 3, href: `/achats/catalogue${multi ? `?e=${e.id}` : ""}`, action: "Commander",
-    })), []));
+    // Plus de rappel « Commander <fournisseur> » (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
     jobs.push(safe("receptions", async () => (await receptionsByDate(ctx, ids, now)).days.flatMap((d) => d.orders)
       .filter((o) => o.state === "en_retard" || o.state === "aujourdhui").map((o) => ({
         key: `achats-recevoir-${o.id}`, module: "achats" as const, level: "semaine" as const, title: `Recevoir ${o.supplierName}`,

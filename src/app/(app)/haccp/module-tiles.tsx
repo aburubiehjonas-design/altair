@@ -74,7 +74,7 @@ export function ModuleTiles({ grid, query, large = false, hide }: { grid: DailyG
             </span>
             <span className="mt-3 block">
               <span className={cn("block font-semibold leading-tight", large ? "text-lg" : "text-base")}>{t.title}</span>
-              <span className={cn("mt-1.5 inline-flex rounded-full px-2.5 py-1 text-[13px] font-bold", st.pill)}>{statusLabel(c.status, c.done, c.expected, t.unit)}</span>
+              <span className={cn("mt-1.5 inline-flex rounded-full px-2.5 py-1 text-meta font-bold", st.pill)}>{statusLabel(c.status, c.done, c.expected, t.unit)}</span>
             </span>
             <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/5" aria-hidden><span className={cn("block h-full", st.bar)} style={{ width: `${pct}%` }} /></span>
           </Link>

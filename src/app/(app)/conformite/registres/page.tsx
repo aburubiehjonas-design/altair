@@ -133,7 +133,7 @@ async function Register({ kind, establishmentId, today, manage }: { kind: Regist
             {(kind === "controle" || kind === "exercice_incendie") && <div><Label htmlFor="r-res">Résultat</Label><Select id="r-res" name="result" defaultValue=""><option value="">Non renseigné</option>{RESULTS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select></div>}
             <div><Label htmlFor="r-obs">{kind === "exercice_incendie" ? "Observations (temps d'évacuation, difficultés)" : "Observations"}</Label><textarea id="r-obs" name="observations" rows={2} maxLength={2000} className={area} /></div>
             {choices.documents.length > 0 && <div><Label htmlFor="r-doc">Pièce jointe (module Documents)</Label><Select id="r-doc" name="documentId" defaultValue=""><option value="">Aucune</option>{choices.documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</Select>
-              <Link href={`/documents/nouveau?e=${establishmentId}`} className="mt-1 inline-block text-[11px] text-accent hover:underline">Ajouter un document</Link></div>}
+              <Link href={`/documents/nouveau?e=${establishmentId}`} className="mt-1 inline-block text-xs text-accent hover:underline">Ajouter un document</Link></div>}
           </ActionForm>
         </Card>
       )}

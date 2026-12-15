@@ -23,7 +23,7 @@ export function DocFields({ d, establishments, category, hasFile, canRestricted 
       <div><Label htmlFor="d-issued">Date du document</Label><Input id="d-issued" name="issuedOn" type="date" defaultValue={d?.issuedOn ?? ""} /></div>
       <div><Label htmlFor="d-exp">Échéance</Label><Input id="d-exp" name="expiresOn" type="date" defaultValue={d?.expiresOn ?? ""} /></div>
       <div className="sm:col-span-2"><Label htmlFor="d-notice">Date de préavis (date limite pour résilier ou dénoncer, d&apos;après votre contrat)</Label><Input id="d-notice" name="noticeOn" type="date" defaultValue={d?.noticeOn ?? ""} />
-        <p className="mt-1 text-[11px] text-muted">Facultatif. Date que vous saisissez : ALTAIR ne calcule aucun délai de préavis et vous prévient avant cette date.</p></div>
+        <p className="mt-1 text-xs text-muted">Facultatif. Date que vous saisissez : ALTAIR ne calcule aucun délai de préavis et vous prévient avant cette date.</p></div>
       <div><Label htmlFor="d-rem">Me prévenir (jours avant)</Label><Input id="d-rem" name="reminderDays" type="number" inputMode="numeric" min={0} max={365} defaultValue={d?.reminderDays ?? ""} placeholder="Selon la catégorie" /></div>
       <div><Label htmlFor="d-cost">Coût annuel TTC</Label><Input id="d-cost" name="annualCost" inputMode="decimal" defaultValue={d?.annualCost ? String(Number(d.annualCost)).replace(".", ",") : ""} placeholder="Facultatif" /></div>
       <div className="sm:col-span-2"><Label htmlFor="d-sens">Confidentialité</Label>
@@ -31,7 +31,7 @@ export function DocFields({ d, establishments, category, hasFile, canRestricted 
           <option value="">Selon la catégorie</option>
           {levels.map((l) => <option key={l} value={l}>{sensitivityLabel(l)}</option>)}
         </Select>
-        <p className="mt-1 text-[11px] text-muted">Au minimum : selon la catégorie (banque et impôts en accès restreint ; bail, contrats et société confidentiels). Un niveau plus bas que celui de la catégorie n&apos;est pas appliqué. Les téléchargements des documents confidentiels et restreints sont enregistrés.</p></div>
+        <p className="mt-1 text-xs text-muted">Au minimum : selon la catégorie (banque et impôts en accès restreint ; bail, contrats et société confidentiels). Un niveau plus bas que celui de la catégorie n&apos;est pas appliqué. Les téléchargements des documents confidentiels et restreints sont enregistrés.</p></div>
       <div className="sm:col-span-2"><Label htmlFor="d-file">{hasFile ? "Remplacer le fichier" : "Fichier"} (PDF ou photo, 4,5 Mo au plus)</Label>
         <input id="d-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment" className="block w-full text-sm file:mr-3 file:h-11 file:rounded-[10px] file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg lg:file:h-9" /></div>
       <div className="sm:col-span-2"><Label htmlFor="d-notes">Notes</Label><textarea id="d-notes" name="notes" maxLength={2000} defaultValue={d?.notes ?? ""} className={area} placeholder="Garanties, préavis de résiliation, contact…" /></div>

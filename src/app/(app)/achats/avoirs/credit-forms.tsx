@@ -12,7 +12,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
 const fr = (v: string) => v.replace(".", ",");
-const cell = "h-10 text-[13px] lg:h-9";
+const cell = "h-10 text-meta lg:h-9";
 const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = { itemId: string | null; label: string; unit: string; category: string; reason: string; quantity: string; unitPriceHt: string; note: string;
@@ -102,14 +102,14 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
               <Stepper label={`Quantité ${i + 1}`} value={l.quantity} onChange={(v) => update(l.key, { quantity: v })} size="sm" />
               <Input aria-label={`Unité ${i + 1}`} value={l.unit} disabled={!!l.itemId} onChange={(e) => update(l.key, { unit: e.target.value })} className={`${cell} w-20! justify-self-end lg:justify-self-auto`} />
               {l.reason === "erreur_prix"
-                ? <p className="num self-center text-right text-[13px] text-muted lg:h-9 lg:self-start lg:leading-9" data-credit-gap>{priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}</p>
+                ? <p className="num self-center text-right text-meta text-muted lg:h-9 lg:self-start lg:leading-9" data-credit-gap>{priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}</p>
                 : <Input aria-label={`Prix HT ${i + 1}`} inputMode="decimal" value={l.unitPriceHt} onChange={(e) => update(l.key, { unitPriceHt: e.target.value })} placeholder="Prix HT" className={`${cell} w-28! text-right lg:w-full!`} />}
               <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">{amounts[i] ? formatEUR(amounts[i]!) : "—"}</p>
               <button type="button" aria-label={`Retirer la ligne ${i + 1}`} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-[10px] text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"><Trash2 className="h-4 w-4" aria-hidden /><span className="lg:hidden">Retirer la ligne</span></button>
               {l.reason === "erreur_prix" && (
                 <div className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 lg:col-span-7" data-credit-price-gap>
-                  <label className="text-xs text-muted">Prix mercuriale HT<Input aria-label={`Prix mercuriale ${i + 1}`} inputMode="decimal" value={l.expectedUnitPriceHt ?? ""} onChange={(e) => update(l.key, { expectedUnitPriceHt: e.target.value })} placeholder="Prix convenu" className="mt-1 h-9 w-28 text-right text-[13px]" /></label>
-                  <label className="text-xs text-muted">Prix du BL HT<Input aria-label={`Prix du BL ${i + 1}`} inputMode="decimal" value={l.deliveredUnitPriceHt ?? ""} onChange={(e) => update(l.key, { deliveredUnitPriceHt: e.target.value })} placeholder="Prix livré" className="mt-1 h-9 w-28 text-right text-[13px]" /></label>
+                  <label className="text-xs text-muted">Prix mercuriale HT<Input aria-label={`Prix mercuriale ${i + 1}`} inputMode="decimal" value={l.expectedUnitPriceHt ?? ""} onChange={(e) => update(l.key, { expectedUnitPriceHt: e.target.value })} placeholder="Prix convenu" className="mt-1 h-9 w-28 text-right text-meta" /></label>
+                  <label className="text-xs text-muted">Prix du BL HT<Input aria-label={`Prix du BL ${i + 1}`} inputMode="decimal" value={l.deliveredUnitPriceHt ?? ""} onChange={(e) => update(l.key, { deliveredUnitPriceHt: e.target.value })} placeholder="Prix livré" className="mt-1 h-9 w-28 text-right text-meta" /></label>
                   <p className="pb-2 text-sm">{(() => { const g = priceGap(l); return g === null ? <span className="text-muted">Différence calculée automatiquement</span> : g.lte(0) ? <span className="text-danger">Le prix du BL doit dépasser la mercuriale</span> : <>Différence <span className="num font-semibold">{fr(g.toDecimalPlaces(4).toString())} € HT</span> par {l.unit}</>; })()}</p>
                 </div>
               )}
@@ -121,7 +121,7 @@ export function CreditRequestForm({ establishments, suppliers, items, reasons, d
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, withKey(blank())])}><Plus className="h-4 w-4" /> Ajouter une ligne</Button>
         {receivedLines.length > 0 && (
-          <Select aria-label="Ajouter un produit livré" value="" onChange={(e) => { const r = receivedLines[Number(e.target.value)]; if (r) setLines((ls) => [...ls, withKey(r)]); }} className="h-9 w-64 text-[13px]">
+          <Select aria-label="Ajouter un produit livré" value="" onChange={(e) => { const r = receivedLines[Number(e.target.value)]; if (r) setLines((ls) => [...ls, withKey(r)]); }} className="h-9 w-64 text-meta">
             <option value="">Ajouter un produit livré…</option>
             {receivedLines.map((r, i) => <option key={i} value={i}>{r.label}</option>)}
           </Select>

@@ -21,7 +21,7 @@ export function QuickStatus({ id, status, name }: { id: string; status: string; 
           <button type="submit" disabled={pending} aria-label={`${label} : ${name}`} className={`h-11 rounded-[10px] border bg-surface px-3 text-xs font-semibold shadow-xs touch-manipulation hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 ${cls}`}>{label}</button>
         </form>
       ))}</div>
-      {s.status === "error" && <p role="alert" className="text-[11px] text-danger">{s.message}</p>}
+      {s.status === "error" && <p role="alert" className="text-xs text-danger">{s.message}</p>}
     </div>
   );
 }

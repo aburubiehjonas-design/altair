@@ -89,7 +89,7 @@ export default async function PmsPage({ searchParams }: { searchParams: Promise<
               <div className="border-t border-border px-5 py-4"><PmsSettingsForm establishmentId={est.id} settings={plan.settings} waterSources={WATER_SOURCES} /></div>
             </details>
           )}
-          <p className="text-[11px] text-muted">Document de travail, ni certification ni attestation de conformité.</p>
+          <p className="text-xs text-muted">Document de travail, ni certification ni attestation de conformité.</p>
         </div>
       )}
     </>

@@ -20,7 +20,7 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
         </div>
         <div>
           <Label htmlFor="file" required>Fichier CSV (5 Mo max.)</Label>
-          <Input id="file" name="file" type="file" accept=".csv,text/csv,.txt" required className="cursor-pointer border-dashed border-border-strong py-1.5 text-[13px] text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg" />
+          <Input id="file" name="file" type="file" accept=".csv,text/csv,.txt" required className="cursor-pointer border-dashed border-border-strong py-1.5 text-meta text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg" />
         </div>
         <div>
           <Label htmlFor="format">Format du fichier</Label>
@@ -68,7 +68,7 @@ export function ImportForm({ establishments, defaultEstablishment }: { establish
 
 /** Étape d'association des colonnes d'un export de caisse inconnu (une seule fois par format, ensuite automatique). */
 function MappingFields({ step }: { step: MappingStep }) {
-  const sel = "h-9 w-full rounded-[10px] border border-border px-3 text-[13px] text-fg";
+  const sel = "h-9 w-full rounded-[10px] border border-border px-3 text-meta text-fg";
   return (
     <fieldset className="space-y-4 rounded-2xl border border-accent/40 p-4" data-testid="mapping-step">
       <legend className="px-1.5 text-[15px] font-semibold text-fg">Associer les colonnes de « {step.fileName} »</legend>
@@ -77,7 +77,7 @@ function MappingFields({ step }: { step: MappingStep }) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {MAPPING_TARGETS.map((t) => (
           <div key={t.key}>
-            <label htmlFor={`map_${t.key}`} className="mb-1.5 block text-[13px] font-medium text-fg/90">{t.label}{t.hint && <span className="block text-xs font-normal text-muted">{t.hint}</span>}</label>
+            <label htmlFor={`map_${t.key}`} className="mb-1.5 block text-meta font-medium text-fg/90">{t.label}{t.hint && <span className="block text-xs font-normal text-muted">{t.hint}</span>}</label>
             <select id={`map_${t.key}`} name={`map_${t.key}`} defaultValue={step.suggestion.columns[t.key] ?? ""} className={sel}>
               <option value="">Non fournie</option>
               {step.headers.map((h) => <option key={h} value={h}>{h}</option>)}
@@ -86,22 +86,22 @@ function MappingFields({ step }: { step: MappingStep }) {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div><label htmlFor="montant_mode" className="mb-1.5 block text-[13px] font-medium text-fg/90">Le montant est…</label>
+        <div><label htmlFor="montant_mode" className="mb-1.5 block text-meta font-medium text-fg/90">Le montant est…</label>
           <select id="montant_mode" name="montant_mode" defaultValue={step.suggestion.amountMode} className={sel}>
             <option value="line_total">le total de la ligne</option><option value="unit_price">le prix unitaire (× quantité)</option>
           </select></div>
-        <div><label htmlFor="tva_unique" className="mb-1.5 block text-[13px] font-medium text-fg/90">Sans colonne TVA : taux unique</label>
+        <div><label htmlFor="tva_unique" className="mb-1.5 block text-meta font-medium text-fg/90">Sans colonne TVA : taux unique</label>
           <select id="tva_unique" name="tva_unique" defaultValue={step.suggestion.fixedVatRate ?? ""} className={sel}>
             <option value="">Aucun (colonne TVA obligatoire)</option>{VAT_RATES.map((r) => <option key={r} value={r}>{r.replace(".", ",")} %</option>)}
           </select></div>
-        <div><label htmlFor="profile_name" className="mb-1.5 block text-[13px] font-medium text-fg/90">Nom du profil</label>
+        <div><label htmlFor="profile_name" className="mb-1.5 block text-meta font-medium text-fg/90">Nom du profil</label>
           <input id="profile_name" name="profile_name" maxLength={80} defaultValue="Export de caisse" className={sel} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" defaultChecked /> Mémoriser pour importer automatiquement les prochains fichiers de ce format</label>
       {step.sample.length > 0 && (
         <details>
           <summary className="cursor-pointer text-xs text-accent">Aperçu des premières lignes ({step.rowCount} ligne(s))</summary>
-          <div className="mt-2 overflow-x-auto"><table className="text-[11px]"><thead><tr>{step.headers.map((h) => <th key={h} className="px-2 text-left">{h}</th>)}</tr></thead>
+          <div className="mt-2 overflow-x-auto"><table className="text-xs"><thead><tr>{step.headers.map((h) => <th key={h} className="px-2 text-left">{h}</th>)}</tr></thead>
             <tbody>{step.sample.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-2">{c}</td>)}</tr>)}</tbody></table></div>
         </details>
       )}

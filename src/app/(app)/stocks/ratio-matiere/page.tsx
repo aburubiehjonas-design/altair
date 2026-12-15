@@ -34,10 +34,10 @@ export default async function FoodCostPage({ searchParams }: { searchParams: Pro
   const opening = openingCandidates.find((i) => i.id === one("debut")) ?? openingCandidates[0];
   const form = (
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir la période">
-      {scope.establishments.length > 1 && <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-11 text-[13px] lg:h-9">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+      {scope.establishments.length > 1 && <div><label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-11 text-meta lg:h-9">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
       {scope.establishments.length <= 1 && <input type="hidden" name="e" value={est} />}
-      <div><label htmlFor="r-a" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire de début</label><Select id="r-a" name="debut" defaultValue={opening?.id} className="h-11 text-[13px] lg:h-9">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
-      <div><label htmlFor="r-b" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire de fin</label><Select id="r-b" name="fin" defaultValue={closing?.id} className="h-11 text-[13px] lg:h-9">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="r-a" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire de début</label><Select id="r-a" name="debut" defaultValue={opening?.id} className="h-11 text-meta lg:h-9">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="r-b" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire de fin</label><Select id="r-b" name="fin" defaultValue={closing?.id} className="h-11 text-meta lg:h-9">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
       <button className={buttonClass("secondary", "sm") + " h-11 lg:h-9"}>Calculer</button>
     </form>
   );
@@ -81,7 +81,7 @@ export default async function FoodCostPage({ searchParams }: { searchParams: Pro
             <tbody>
               {r.figures.groups.map((g) => (
                 <tr key={g.group} data-group={g.group} className={g.group === "solide_non_alimentaire" ? "text-muted" : undefined}>
-                  <td className="font-medium">{inventoryGroupLabel(g.group)}{g.group === "solide_non_alimentaire" && <span className="block text-[11px] font-normal">hors ratio matière</span>}</td>
+                  <td className="font-medium">{inventoryGroupLabel(g.group)}{g.group === "solide_non_alimentaire" && <span className="block text-xs font-normal">hors ratio matière</span>}</td>
                   <td className="num text-right">{g.opening.n ? eur(g.opening.value) : "—"}</td>
                   <td className="num text-right">{g.purchased.n ? eur(g.purchased.value) : "—"}</td>
                   <td className="num text-right">{g.closing.n ? eur(g.closing.value) : "—"}</td>

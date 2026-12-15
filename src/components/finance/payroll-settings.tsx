@@ -116,7 +116,7 @@ export function PayrollSettings({ est, versions, bonuses, people, canEdit, canBo
                   <div><Label htmlFor="ms-meal">Valeur d&apos;un repas (avantage en nature, €)</Label><Input id="ms-meal" name="mealValue" inputMode="decimal" placeholder="à valider par l'expert-comptable" /></div>
                 </div>
                 <div><Label htmlFor="ms-note">Origine du taux</Label><Input id="ms-note" name="sourceNote" maxLength={300} placeholder="ex. taux transmis par le cabinet le 12/11/2026" /></div>
-                <p className="text-[11px] text-muted">Le coefficient est affiché partout avec la mention « à valider par l&apos;expert-comptable ». Un champ laissé vide reprend la valeur de la version précédente (même date d&apos;effet : la valeur déjà saisie est gardée ; pour l&apos;effacer, supprimez la version). Sans seuil ni objectif labor cost au budget du mois, aucune alerte n&apos;est émise.</p>
+                <p className="text-xs text-muted">Le coefficient est affiché partout avec la mention « à valider par l&apos;expert-comptable ». Un champ laissé vide reprend la valeur de la version précédente (même date d&apos;effet : la valeur déjà saisie est gardée ; pour l&apos;effacer, supprimez la version). Sans seuil ni objectif labor cost au budget du mois, aucune alerte n&apos;est émise.</p>
               </ActionForm>
             </Card>
           ) : <p className="mt-4 text-xs text-muted">Lecture seule : la direction ou le comptable renseignent ces paramètres.</p>}
