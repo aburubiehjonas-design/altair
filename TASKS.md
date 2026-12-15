@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance lot 5 : Mon argent, pertes par motif en €, marketing face au CA et aux tickets sur trois ans, plats à revoir après une hausse (v0.456).
 - [x] Finance lot 4 : Finance › Chiffres du comptable, balance Pennylane, SIG face aux deux années précédentes, écart avec les estimations ALTAIR (v0.455).
 - [x] Finance lot 3 : Finance › Mon argent, huit chiffres en € et en % du CA face aux deux années précédentes, détail heure, jour, semaine, mois (v0.454).
 - [x] Finance lot 2 : Finance › À payer, factures par échéance, bon à payer ou ne pas payer (blocage automatique sur écart ou doublon), un clic pour changer (v0.453, migration 0236).

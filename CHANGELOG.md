@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.456.0] — 15/12/2026 — Finance lot 5 : pertes, marketing et plats en euros
+
+### Ajouté (Jonas, 14/12/2026 : tous les modules reliés entre eux ; accord permanent pour le module Finance)
+- **Finance › Mon argent**, trois cases en bas d'écran (`moneyLinks` dans `src/lib/services/my-money.ts`) : pertes par motif en euros face à l'an dernier ; dépenses marketing face au chiffre d'affaires et au nombre de tickets sur trois ans ; cinq plats à revoir après une hausse d'achat (liens vers la fiche technique et les hausses de prix).
+- Le coût marketing de chaque année est gardé avec le résultat (`MoneyYear.marketingHt`).
+- Tests : `tests/integration/my-money.test.ts` (dépense marketing et liens). Limites : K-512.
+
 ## [0.455.0] — 15/12/2026 — Finance lot 4 : chiffres du comptable
 
 ### Ajouté (Jonas, 14/12/2026 : SIG et pré-bilan sans attendre le comptable ; accord permanent pour le module Finance)

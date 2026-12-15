@@ -249,6 +249,6 @@ Téléchargement réparé sur ordinateur, tablette et applications des stores ; 
 - ✓ Lot 2 (v0.432) : zéro saisie (H-11 lot/DLC lus sur la photo, H-12 nettoyage et listes sans réseau, H-20 heures par défaut, H-14 e-mail du lundi). Cible 88/100.
 - ✓ Lot 3 (v0.435) : écran « Tout est fait », plats témoins en option, dossier complet (personnel, PMS scellé), code-barres. Cible 92/100. Reste H-13 notifications push (Firebase + clé Apple de Jonas).
 
-## Finance lots 1 à 4 (v0.451, v0.453 à v0.455)
-- Fait : factures Pennylane reliées aux commandes (`/finance/factures`), lignes lues dans le fichier de la facture ; « À payer » par échéance avec bon à payer (`/finance/a-payer`) ; « Mon argent » sur un écran (`/finance/mon-argent`) ; chiffres du comptable et SIG (`/finance/comptable`).
-- Suite : lot 5 HACCP et Marketing en euros, lot 6 écrire dans Pennylane.
+## Finance lots 1 à 5 (v0.451, v0.453 à v0.456)
+- Fait : factures Pennylane reliées aux commandes (`/finance/factures`), lignes lues dans le fichier de la facture ; « À payer » par échéance avec bon à payer (`/finance/a-payer`) ; « Mon argent » sur un écran (`/finance/mon-argent`) ; chiffres du comptable et SIG (`/finance/comptable`) ; pertes, marketing et plats à revoir en euros dans Mon argent.
+- Suite : lot 6 écrire dans Pennylane.
