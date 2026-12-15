@@ -3,7 +3,7 @@ import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives
 import type { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/supplier-control";
 import { gapSummary } from "@/lib/services/supplier-control";
 import { DeliveryNoteForm } from "../order-forms";
-import { acknowledgeSupplierGapsAction } from "../actions";
+import { acknowledgeSupplierGapsAction, removeDeliveryNoteScanAction } from "../actions";
 
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const signed = (n: { isZero(): boolean; isNegative(): boolean }, s: string) => (n.isZero() ? s : `${n.isNegative() ? "" : "+"}${s}`);
@@ -19,7 +19,7 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
             <tr key={l.expected?.lineId ?? `x${i}`} data-gap={l.gaps.join(" ") || "ok"} className={l.gaps.some((g) => g !== "a_verifier") ? "bg-warning/8" : ""}>
               <td>{l.expected?.name ?? <span className="italic">{l.doc?.label}</span>}{l.expected && l.doc && l.doc.label !== l.expected.name && <span className="block text-xs text-muted">lu : {l.doc.label}</span>}</td>
               <td className="num text-right">{l.expected ? `${formatQuantity(l.expected.quantity)} ${l.expected.unit}` : "—"}</td>
-              <td className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}>{!l.doc ? "absent" : l.docQuantity === null ? <span className="text-xs text-muted">Donnée manquante</span> : `${formatQuantity(l.docQuantity)} ${l.expected?.unit ?? l.doc.unit ?? ""}`}</td>
+              <td className={`num text-right ${l.gaps.includes("quantite") || l.gaps.includes("manquant") ? "font-semibold text-warning" : ""}`}>{!l.doc ? "absent" : l.docQuantity === null ? <span className="text-xs text-muted">Donnée manquante</span> : <>{formatQuantity(l.docQuantity)} {l.expected?.unit ?? l.doc.unit ?? ""}{l.doc.quantity && (l.doc.unit || !l.docQuantity.eq(l.doc.quantity)) && l.doc.unit !== l.expected?.unit ? <span className="block text-xs font-normal text-muted" data-read-as>lu : {formatQuantity(l.doc.quantity)} {l.doc.unit ?? ""}</span> : null}</>}</td>
               <td className="num text-right">{l.expected ? formatUnitPrice(l.expected.unitPriceHt) : "—"}</td>
               <td className={`num text-right ${l.gaps.includes("prix") ? "font-semibold text-warning" : ""}`}>{l.docUnitPrice === null ? (l.doc ? <span className="text-xs text-muted">Donnée manquante</span> : "—") : formatUnitPrice(l.docUnitPrice)}</td>
               <td className="num text-right">{l.impactHt === null ? "—" : signed(l.impactHt, formatEUR(l.impactHt))}</td>
@@ -52,6 +52,7 @@ export function SupplierControlCard({ orderId, canManage, canScan, bl, pl, ackAt
         {bl.match && <><p className="text-sm">{gapSummary(bl.match)}</p><MatchTable m={bl.match} expectedLabel="Commandé" docLabel="Livré" /></>}
         {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
         {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
+        {canScan && bl.scan && <form action={removeDeliveryNoteScanAction} data-remove-note><input type="hidden" name="id" value={orderId} /><input type="hidden" name="scan" value={bl.scan.id} /><Button type="submit" variant="ghost" size="sm" className="text-danger">Retirer ce bon de livraison</Button></form>}
       </div>
       {pl && (
         <div className="space-y-3 border-t border-border pt-4">

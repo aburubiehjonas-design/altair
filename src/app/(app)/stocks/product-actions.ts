@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
+import { convertItemToContentUnit } from "@/lib/services/product-content-unit";
 import { ProductError, cancelLoss, createProduct, recordLoss, saveStockSettings, setProductArchived, setProductContent, setProductFamily, updateProduct, type ProductInput } from "@/lib/services/products";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
@@ -102,4 +103,16 @@ export async function setProductContentAction(itemId: string, quantity: string, 
     const r = toError(e, "contenance");
     return { ok: false, message: r.message, content: null };
   }
+}
+
+/** « Compter en litres » : produit compté au fût (BIB, sac…) passé en L ou kg d'un geste (Jonas, 15/12/2026 : 3 fûts = 90 L). */
+export async function convertContentUnitAction(f: FormData): Promise<void> {
+  const s = await requirePage("stock.manage");
+  const id = str(f, "id");
+  let done = "1";
+  try { await convertItemToContentUnit(s.ctx, id); }
+  catch (e) { if (!(e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)) throw e; done = "erreur"; }
+  revalidatePath("/stocks", "layout");
+  revalidatePath("/achats", "layout");
+  redirect(`/stocks/produits/${id}?contenance=${done}`);
 }

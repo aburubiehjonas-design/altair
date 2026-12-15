@@ -12,6 +12,18 @@
 ### Ajouté
 - **UX-36 Contrôle automatique** : `pnpm test:a11y` échoue aussi sur un texte affiché sous 12 px et, au téléphone, sur une cible sous 24 px ; règles WCAG 2.2 AA et `meta-viewport` réactivées ; 16 pages de plus à l'ordinateur, 6 au téléphone. Contrôle complet chaque nuit (`.github/workflows/ux-nuit.yml`, `A11Y_FULL=1` : toutes les pages atteintes par les liens, ordinateur et téléphone), sans mise en ligne.
 - Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-521.
+## [0.473.0] — 15/12/2026 — Achats : lecture des bons de livraison, unités et fûts en litres
+
+### Corrigé (Jonas, 15/12/2026 : « il lit mal le bon, il différencie pas les unités de mesure » ; « 90 litres pour 3 fûts » ; priorité absolue)
+- Lecture du bon (`src/lib/ocr/delivery-note-text.ts`) : unité collée ou non au nombre (« 90L », « 3 fûts », « 2 sacs », « 500 g »), nouvelles unités (fût, BIB, caisse, pack, sac, seau, bidon, boîte, barquette, plateau, filet, lot, sachet), contenance gardée dans le libellé (« FUT BIERE 30L », « FARINE 25KG », « COCA 6X1,5L »).
+- Conversion vers l'unité de stock (`toStock`, `src/lib/finance/document-match.ts`) : g→kg, cl→L ; colis, carton, fût, sac… × le conditionnement ; à défaut × la contenance du libellé ; L ou kg ÷ la contenance d'un produit compté au fût ; sans unité écrite, 3 lu pour 90 L attendus en fûts de 30 L = 3 fûts. Poids ↔ volume jamais deviné.
+- Contrôle : la quantité lue sur le bon s'affiche sous la quantité convertie.
+- « Retirer ce bon de livraison » sur la commande (photo ratée, mauvais document), inscrit au journal.
+
+### Ajouté
+- « Compter en L » (ou en kg) sur la fiche d'un produit compté au fût, au BIB, au sac… dont la contenance est connue : unité de stock L, conditionnement « Fût » de 30 L, offres et commandes pas encore reçues converties au même montant (`src/lib/services/product-content-unit.ts`). Une offre déjà au colis de 30 n'est pas multipliée deux fois. Inventaires et réceptions passés inchangés.
+- Tests : `tests/unit/bon-unites.test.ts`, `tests/integration/futs-en-litres.test.ts`. Sans migration.
+
 ## [0.472.0] — 15/12/2026 — Achats : plus de rappels « à commander »
 
 ### Retiré (Jonas, 15/12/2026 : « tout ce qui est lié à commandes ça sert à rien, on sait ce qu'on doit commander et quand »)
