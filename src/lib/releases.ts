@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.455.0",
+    date: "2026-12-15",
+    title: "Finance : les chiffres du comptable",
+    highlights: [
+      { text: "Finance › Chiffres du comptable : la balance Pennylane lue à date, avec le chiffre d'affaires, l'EBE, le résultat avant impôt et le résultat net, face aux deux années précédentes.", href: "/finance/comptable" },
+      { text: "Les soldes intermédiaires de gestion, et l'écart entre les chiffres du comptable et les estimations d'ALTAIR.", href: "/finance/comptable" },
+    ],
+  },
+  {
     version: "0.454.0",
     date: "2026-12-15",
     title: "Finance : Mon argent sur un seul écran",

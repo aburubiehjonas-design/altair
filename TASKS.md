@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance lot 4 : Finance › Chiffres du comptable, balance Pennylane, SIG face aux deux années précédentes, écart avec les estimations ALTAIR (v0.455).
 - [x] Finance lot 3 : Finance › Mon argent, huit chiffres en € et en % du CA face aux deux années précédentes, détail heure, jour, semaine, mois (v0.454).
 - [x] Finance lot 2 : Finance › À payer, factures par échéance, bon à payer ou ne pas payer (blocage automatique sur écart ou doublon), un clic pour changer (v0.453, migration 0236).
 - [x] Finance lot 1 : Finance › Factures, chaque facture Pennylane reliée à sa commande (écart, port malgré franco, sans commande, doublon) ; lignes lues dans la facture électronique ou le PDF (v0.451, migration 0235).
