@@ -1,5 +1,6 @@
 # Feuille de route
 
+**15/12/2026 (v0.473)** : Achats, lecture des bons de livraison par unité (g/kg, cl/L, fûts, sacs, cartons), « Compter en L » pour les fûts, bon retirable.
 **15/12/2026 (v0.472)** : Achats, plus de rappels « à commander » (accueil « À faire », accueil Achats, notification du matin), à la demande de Jonas.
 **15/12/2026 (v0.471)** : audit du code lot 2 sur 6 : code mort retiré et contrôlé en CI (knip), serveur 551 → 268 Mo, SQL paramétré, redirections internes fiables.
 **15/12/2026 (v0.468)** : vitesse lot 1 sur 4 : test de charge 20 restaurants et 400 salariés, Finance (Factures, À payer, Contrôle des commandes) rapide même avec un an d'historique.
