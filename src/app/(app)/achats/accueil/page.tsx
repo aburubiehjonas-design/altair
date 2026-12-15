@@ -1,13 +1,10 @@
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, ChefHat, ChevronRight, ClipboardList, Clock, LayoutDashboard, Repeat, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
+import { Check, ChefHat, ChevronRight, ClipboardList, Clock, LayoutDashboard, ShoppingCart, Store, Truck, type LucideIcon } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listOrders, orderCounts } from "@/lib/services/orders";
-import { orderPlan } from "@/lib/services/order-planning";
-import { establishmentOrderHabits } from "@/lib/services/order-habits";
-import type { Habit } from "@/lib/purchasing/order-habits";
 import { listInventories } from "@/lib/services/stock";
 import { receptionsByDate } from "@/lib/services/order-catalog";
 import { supplierReferenceCounts } from "@/lib/services/supplier-directory";
@@ -42,22 +39,11 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
   const canApprove = hasPermission(s.ctx, "purchases.approve");
   const [toApprove, boards] = await Promise.all([pendingApprovals(s.ctx, scope.establishmentIds), Promise.all(scope.establishmentIds.slice(0, 6).map((e) => budgetBoard(s.ctx, e)))]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
-  // « À faire maintenant » (audit Achats A-02) : fournisseurs à commander aujourd'hui avant leur heure limite, livraisons du jour.
+  // « À faire maintenant » (audit Achats A-02) : livraisons du jour et en retard. Plus de rappel « Commander <fournisseur> »
+  // ni « Comme d'habitude » ici (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
   const canOrder = hasPermission(s.ctx, "purchases.manage");
-  const plans = canOrder ? await Promise.all(scope.establishmentIds.slice(0, 4).map((e) => Promise.all([orderPlan(s.ctx, e), establishmentOrderHabits(s.ctx, e).catch(() => [])])
-    .then(([p, h]) => ({ e, p, h })).catch(() => null))) : [];
   const multi = scope.establishmentIds.length > 1;
-  // « Comme d'habitude » (lot 2, A-15) : la commande habituelle du fournisseur du jour, prête à relire dans le panier.
-  const habitLink = (e: string, sid: string, h: readonly Habit[]) => {
-    const n = h.filter((x) => x.supplierId === sid).length;
-    return n ? { href: `/achats/catalogue?habitude=${sid}${multi ? `&e=${e}` : ""}`, label: `Comme d'habitude · ${n} produit${n > 1 ? "s" : ""}` } : undefined;
-  };
-  const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger"; habit?: { href: string; label: string } }[] = [
-    ...plans.flatMap((x) => x ? x.p.suppliers.filter((sp) => sp.plan.status === "a_commander").map((sp) => ({
-      key: `c-${x.e}-${sp.supplier.id}`, href: `/achats/catalogue${multi ? `?e=${x.e}` : ""}`, icon: ShoppingCart,
-      title: `Commander ${sp.supplier.name}`, habit: habitLink(x.e, sp.supplier.id, x.h),
-      hint: [sp.plan.cutoff ? `avant ${sp.plan.cutoff.slice(0, 5)}` : "aujourd'hui", sp.draftId ? "brouillon prêt" : null, multi ? estName.get(x.e) : null].filter(Boolean).join(" · "),
-    })) : []),
+  const now: { key: string; href: string; title: string; hint: string; icon: LucideIcon; tone?: "danger" }[] = [
     ...rec.days.flatMap((d) => d.orders).filter((o) => o.state === "aujourdhui" || o.state === "en_retard").map((o) => ({
       key: `r-${o.id}`, href: `/achats/commandes/${o.id}#reception`, icon: Truck, title: `Recevoir ${o.supplierName}`,
       hint: [o.state === "en_retard" ? "en retard" : "attendue aujourd'hui", multi ? o.establishmentName : null].filter(Boolean).join(" · "),
@@ -120,11 +106,6 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.title}</span><span className={`flex items-center gap-1 text-sm ${t.tone ? "font-semibold text-danger" : "text-muted"}`}><Clock className="h-3.5 w-3.5" aria-hidden />{t.hint}</span></span>
                 <ChevronRight className="h-5 w-5 text-muted" aria-hidden />
               </Link>
-              {t.habit && (
-                <Link href={t.habit.href} className="mx-4 mb-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-[15px] font-semibold text-white touch-manipulation" data-habit-link>
-                  <Repeat className="h-4 w-4" aria-hidden />{t.habit.label}
-                </Link>
-              )}
             </div>
           ))}
         </section>
