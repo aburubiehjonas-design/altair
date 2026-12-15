@@ -6,7 +6,7 @@ import { getPennylaneSettings } from "@/lib/services/pennylane";
 
 /**
  * Entrée du module Finance (lot 0, 14/12/2026) : tant qu'aucun établissement n'a Pennylane, on commence par le brancher ;
- * ensuite le bénéfice. (« Mon argent en un écran » prendra cette place au lot 3.)
+ * ensuite « Mon argent » (lot 3, v0.454).
  */
 export default async function FinanceHome() {
   const s = await requirePage("finance.view");
@@ -16,5 +16,5 @@ export default async function FinanceHome() {
     for (const e of ests) { const p = await getPennylaneSettings(s.ctx, e.e.id); if (p.hasToken && p.status !== "disabled") { connected = true; break; } }
     if (!connected) redirect("/banque/pennylane");
   }
-  redirect("/finance/benefice");
+  redirect("/finance/mon-argent");
 }
