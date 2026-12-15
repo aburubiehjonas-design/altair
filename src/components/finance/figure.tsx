@@ -37,14 +37,14 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
 
 /** Ligne « N-1 » ou « N-2 » : la même période un ou deux ans avant, avec l'évolution ; « Donnée manquante » si elle n'est pas connue. */
-function Compare({ label, figure, previous, lowerIsBetter, second = false }: { label: string; figure: Figure; previous: Figure; lowerIsBetter: boolean; second?: boolean }) {
+function Compare({ label, figure, previous, lowerIsBetter, second = false, compact = false }: { label: string; figure: Figure; previous: Figure; lowerIsBetter: boolean; second?: boolean; compact?: boolean }) {
   const c = figureChange(figure, previous);
   const good = lowerIsBetter ? "down" : "up";
   const attrs = second ? { "data-year-minus-2": "" } : { "data-last-year": "" };
   const tone = c.direction === good ? "bg-success/12 text-success" : c.direction && c.direction !== "flat" ? "bg-danger/12 text-danger" : "bg-surface-3 text-muted";
   const Arrow = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <p className="num text-xs leading-5 text-muted [&>span]:ml-2" {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
+    <p className={cn("num text-xs leading-5 text-muted [&>span]:ml-2", compact && "max-sm:text-[11px] max-sm:[&>span]:ml-0 max-sm:[&>span]:flex max-sm:[&>span]:w-fit")} {...attrs} title={`${second ? "Même période deux ans avant" : "Même période un an avant"} : ${fmtDay(previous.period.from)} → ${fmtDay(previous.period.to)}`}>
       {label} : {previous.value === null ? "Donnée manquante" : formatFigure(previous)}
       {c.text && <span className={cn("num inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-4", tone)}><Arrow className="h-3 w-3" aria-hidden />{c.text}</span>}
     </p>
@@ -56,23 +56,25 @@ function Compare({ label, figure, previous, lowerIsBetter, second = false }: { l
  * `previous` : même période un an avant (N-1) ; `previous2` : deux ans avant (N-2, FIN-COMPARE-002) ;
  * `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert).
  */
-export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2", share, shareBase = "CA" }: { figure: Figure; share?: Figure | null; shareBase?: string; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
+export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2", share, shareBase = "CA", compact = false }: { figure: Figure; share?: Figure | null; shareBase?: string;
+  /** Téléphone : deux cartes par ligne (audit Finance F-20), chiffres plus petits sous 640 px. */
+  compact?: boolean; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
   const negative = figure.value?.startsWith("-");
   return (
-    <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
+    <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", compact && "max-sm:p-3", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
       {emphasis && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]" />}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[13px] font-medium leading-snug text-muted">{figure.label}</h3>
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
-      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
+      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", compact && "max-sm:text-[19px]", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
-        {share && share.value !== null && <span className="ml-2 align-middle text-[13px] font-semibold tracking-normal text-muted" data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
+        {share && share.value !== null && <span className={cn("ml-2 align-middle text-[13px] font-semibold tracking-normal text-muted", compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-[11px]")} data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">
-          {previous && <Compare label={previousLabel} figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} />}
-          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} second />}
+          {previous && <Compare label={previousLabel} figure={figure} previous={previous} lowerIsBetter={lowerIsBetter} compact={compact} />}
+          {previous2 && <Compare label={previous2Label} figure={figure} previous={previous2} lowerIsBetter={lowerIsBetter} second compact={compact} />}
         </div>
       )}
       {/* Visuel v0.445 (demande du porteur 14/12) : statut, fiabilité et avertissements dans « D'où vient ce chiffre ? », pas sur la carte. */}

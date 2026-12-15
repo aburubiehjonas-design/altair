@@ -230,21 +230,61 @@ export type PennylaneInvoiceState = "non_connecte" | "aucune_facture" | "lignes_
  * Facture fournisseur Pennylane de la commande : d'abord par numéro (facture ALTAIR liée à la commande), sinon même
  * fournisseur (nom ressemblant) et date proche de la livraison, en retenant celle dont les lignes collent le mieux.
  */
-export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB) {
+/** Audit Finance F-22 (v0.461) : connexions, factures, numéros et fournisseurs lus en une fois pour tout un tableau de commandes. */
+export interface InvoicePrefetch {
+  connected: Set<string>;
+  records: { id: string; establishmentId: string; number: string | null; thirdParty: string | null; date: string | null; amount: string | null; lines: unknown; fileLines: unknown; deliveryFeeHt: string | null; label: string | null }[];
+  numbers: Map<string, string[]>;
+  suppliers: Map<string, string>;
+}
+
+export async function prefetchPennylaneInvoices(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<InvoicePrefetch> {
+  const empty: InvoicePrefetch = { connected: new Set(), records: [], numbers: new Map(), suppliers: new Map() };
+  if (!orders.length) return empty;
+  const R = schema.pennylaneRecords, C = schema.integrationConnections, P = schema.purchaseInvoices;
+  const ests = [...new Set(orders.map((o) => o.establishmentId))];
+  const refs = orders.map((o) => o.receivedDate ?? o.expectedDate).sort();
+  const [conns, records, nums, sups] = await Promise.all([
+    dbx.select({ est: C.establishmentId }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, "pennylane"), inArray(C.establishmentId, ests))),
+    dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
+      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, ests), eq(R.kind, "supplier_invoice"),
+        gte(R.date, addDays(refs[0]!, -INVOICE_WINDOW.before)), lte(R.date, addDays(refs[refs.length - 1]!, INVOICE_WINDOW.after)), sql`${R.raw}->>'archived_at' IS NULL`)),
+    dbx.select({ orderId: P.purchaseOrderId, n: P.invoiceNumber }).from(P)
+      .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.purchaseOrderId, orders.map((o) => o.id)), isNull(P.cancelledAt))),
+    dbx.select({ id: schema.suppliers.id, name: schema.suppliers.name }).from(schema.suppliers).where(inArray(schema.suppliers.id, [...new Set(orders.map((o) => o.supplierId))])),
+  ]);
+  const numbers = new Map<string, string[]>();
+  for (const x of nums) if (x.orderId) numbers.set(x.orderId, [...(numbers.get(x.orderId) ?? []), normalizeLabel(x.n ?? "").replace(/ /g, "")].filter(Boolean));
+  return { connected: new Set(conns.map((c) => c.est).filter((e): e is string => !!e)), records, numbers, suppliers: new Map(sups.map((x) => [x.id, x.name])) };
+}
+
+export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB, pre?: InvoicePrefetch) {
   const R = schema.pennylaneRecords;
-  const [conn] = await dbx.select({ id: schema.integrationConnections.id, status: schema.integrationConnections.status }).from(schema.integrationConnections)
-    .where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, o.establishmentId)));
   const ref = o.receivedDate ?? o.expectedDate;
-  const records = (await dbx.select({ id: R.id, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
-    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, o.establishmentId), eq(R.kind, "supplier_invoice"),
-      gte(R.date, addDays(ref, -INVOICE_WINDOW.before)), lte(R.date, addDays(ref, INVOICE_WINDOW.after)), sql`${R.raw}->>'archived_at' IS NULL`)))
-    // Finance lot 1 (v0.451) : lignes de Pennylane si elles ont les quantités, sinon celles lues dans la facture (Factur-X ou PDF).
-    .map((r) => ({ ...r, lines: effectiveLines(r) }));
-  if (!conn && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
-  const numbers = (await dbx.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
-    .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.purchaseOrderId, o.id), isNull(schema.purchaseInvoices.cancelledAt))))
-    .map((x) => normalizeLabel(x.n ?? "").replace(/ /g, "")).filter(Boolean);
-  const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+  const from = addDays(ref, -INVOICE_WINDOW.before), to = addDays(ref, INVOICE_WINDOW.after);
+  let connected: boolean, raw: InvoicePrefetch["records"], numbers: string[], supName: string | null;
+  if (pre) {
+    connected = pre.connected.has(o.establishmentId);
+    raw = pre.records.filter((r) => r.establishmentId === o.establishmentId && r.date !== null && r.date >= from && r.date <= to);
+    numbers = pre.numbers.get(o.id) ?? [];
+    supName = pre.suppliers.get(o.supplierId) ?? null;
+  } else {
+    const [conn] = await dbx.select({ id: schema.integrationConnections.id }).from(schema.integrationConnections)
+      .where(and(eq(schema.integrationConnections.organizationId, ctx.organizationId), eq(schema.integrationConnections.provider, "pennylane"), eq(schema.integrationConnections.establishmentId, o.establishmentId)));
+    connected = !!conn;
+    raw = await dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, thirdParty: R.thirdParty, date: R.date, amount: R.amount, lines: R.lines, fileLines: R.fileLines, deliveryFeeHt: R.deliveryFeeHt, label: R.label }).from(R)
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, o.establishmentId), eq(R.kind, "supplier_invoice"),
+        gte(R.date, from), lte(R.date, to), sql`${R.raw}->>'archived_at' IS NULL`));
+    numbers = (await dbx.select({ n: schema.purchaseInvoices.invoiceNumber }).from(schema.purchaseInvoices)
+      .where(and(eq(schema.purchaseInvoices.organizationId, ctx.organizationId), eq(schema.purchaseInvoices.purchaseOrderId, o.id), isNull(schema.purchaseInvoices.cancelledAt))))
+      .map((x) => normalizeLabel(x.n ?? "").replace(/ /g, "")).filter(Boolean);
+    const [sup] = await dbx.select({ name: schema.suppliers.name }).from(schema.suppliers).where(eq(schema.suppliers.id, o.supplierId));
+    supName = sup?.name ?? null;
+  }
+  // Finance lot 1 (v0.451) : lignes de Pennylane si elles ont les quantités, sinon celles lues dans la facture (Factur-X ou PDF).
+  const records = raw.map((r) => ({ ...r, lines: effectiveLines(r as Parameters<typeof effectiveLines>[0]) }));
+  if (!connected && !records.length) return { state: "non_connecte" as PennylaneInvoiceState, invoice: null, match: null, how: null };
+  const sup = supName ? { name: supName } : null;
   const expected = await expectedLines(ctx, o, "facture", dbx);
   const byNumber = records.find((r) => r.number && numbers.includes(normalizeLabel(r.number).replace(/ /g, "")));
   type Rec = (typeof records)[number];

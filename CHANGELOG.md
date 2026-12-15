@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.461.0] — 15/12/2026 — Audit Finance, lot 3 : directeur en 10 secondes
+
+### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un »)
+- **F-11** : sur téléphone, dans Finance et Trésorerie, la barre du bas devient Mon argent · Factures · À payer · Trésorerie (`financeTabs` dans `src/components/shell/tab-bar.tsx`).
+- **F-20** : Mon argent sur téléphone : cartes deux par ligne (chiffres plus petits), puis une ligne par jour avec CA et bénéfice ; le détail (masse salariale, coût d'achat, pertes) en touchant.
+- **F-21** : 9e carte « Bénéfice après impôt » (bénéfice de la carte − impôt estimé de la période) et encadré « En bref » en 4 phrases au plus.
+- **F-22** : tableau des factures : connexions, factures Pennylane, numéros et fournisseurs lus en une fois pour toutes les commandes (`prefetchPennylaneInvoices`).
+- **F-23** : Mon argent garde 10 minutes les deux années passées ; **F-25** : cache de la balance borné, entrées expirées retirées (`src/lib/cache/ttl.ts`).
+- **F-28** : carte Marketing : « Donnée manquante » pour les tickets quand la caisse envoie des ventes regroupées (ticket moyen au-delà de 300 € TTC).
+- Tests : `tests/unit/finance-directeur.test.ts`, `tests/integration/my-money.test.ts`. Limites : K-516.
+
 ## [0.459.0] — 15/12/2026 — Audit Finance, lot 2 : une seule vérité
 
 ### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un », et « le moins d'import dans ALTAIR »)

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AltairMark } from "@/components/brand/logo";
-import { Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, type LucideIcon } from "lucide-react";
+import { Bell, Camera, Boxes, Briefcase, ShoppingCart, UtensilsCrossed, CalendarCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Contact, FileBarChart, Landmark, LayoutDashboard, LineChart, Menu, Network, Share2, ShieldCheck, Star, Store, Thermometer, Timer, Truck, UserRound, Users, Wrench, History, Image, Wallet, FileText, CalendarClock, type LucideIcon } from "lucide-react";
 
 /** Libellé et icône de chaque onglet possible ; la liste affichée vient des droits et de la fonction (`navigationFor`, UX-004). */
 const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
@@ -11,7 +11,10 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/finance/resultat": { label: "Résultat", icon: LineChart },
   "/groupe": { label: "Groupe", icon: Network },
   "/rapports": { label: "Rapports", icon: FileBarChart },
-  "/banque": { label: "Banque", icon: Landmark },
+  "/banque": { label: "Trésorerie", icon: Landmark },
+  "/finance/mon-argent": { label: "Mon argent", icon: Wallet },
+  "/finance/factures": { label: "Factures", icon: FileText },
+  "/finance/a-payer": { label: "À payer", icon: CalendarClock },
   "/reservations": { label: "Résas", icon: CalendarCheck },
   "/service": { label: "Service", icon: ClipboardCheck },
   "/planning": { label: "Planning", icon: CalendarRange },
@@ -68,6 +71,17 @@ export function rhTabs(path: string, opts: RhTabsOptions | null): string[] | nul
   return ["/planning", ...(opts.clock ? ["/pointeuse"] : []), "/equipe", "/rh"];
 }
 
+/**
+ * Module Finance (v0.461, audit Finance F-11) : dans ses pages, la barre du bas devient Mon argent · Factures · À payer ·
+ * Trésorerie, au lieu des raccourcis Pilotage (Accueil, Alertes, Résultat, Groupe, Rapports).
+ */
+const FINANCE_PREFIXES = ["/finance", "/banque"];
+export type FinanceTabsOptions = { bank: boolean };
+export function financeTabs(path: string, opts: FinanceTabsOptions | null): string[] | null {
+  if (!opts || !FINANCE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  return ["/finance/mon-argent", "/finance/factures", "/finance/a-payer", ...(opts.bank ? ["/banque"] : [])];
+}
+
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */
 export function activeTab(path: string, tabs: readonly string[]): string | null {
   const hits = tabs.filter((h) => path === h || (h !== "/" && h !== "/moi" && path.startsWith(`${h}/`)));
@@ -84,11 +98,11 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
   return { label: base };
 }
 
-export function TabBar({ tabs: baseTabs, purchasing = null, rh = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null }) {
+export function TabBar({ tabs: baseTabs, purchasing = null, rh = null, finance = null }: { tabs: readonly string[]; purchasing?: PurchasingTabsOptions | null; rh?: RhTabsOptions | null; finance?: FinanceTabsOptions | null }) {
   const path = usePathname();
   const module = purchasingTabs(path, purchasing);
   if (module) return <ModuleTabBar hrefs={module} path={path} />;
-  const hrefs = rhTabs(path, rh) ?? baseTabs;
+  const hrefs = rhTabs(path, rh) ?? financeTabs(path, finance) ?? baseTabs;
   const current = activeTab(path, hrefs);
   const tabs = hrefs.filter((h) => TAB_DEFS[h]).map((href) => ({ href, ...TAB_DEFS[href]!, ...tabLabel(href, hrefs), match: () => href === current }));
   const item = "flex flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold touch-manipulation";

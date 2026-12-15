@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.461.0",
+    date: "2026-12-15",
+    title: "Finance : l'essentiel en 10 secondes",
+    highlights: [
+      { text: "Sur téléphone, la barre du bas de Finance : Mon argent, Factures, À payer, Trésorerie.", href: "/finance/mon-argent" },
+      { text: "Mon argent : bénéfice après impôt, « En bref » en quatre phrases, un jour par ligne sur téléphone.", href: "/finance/mon-argent" },
+    ],
+    fixes: ["Factures et Mon argent s'ouvrent plus vite.", "Plus de nombre de tickets faux quand la caisse envoie des ventes regroupées."],
+  },
+  {
     version: "0.459.0",
     date: "2026-12-15",
     title: "Finance : une seule vérité, sans import",

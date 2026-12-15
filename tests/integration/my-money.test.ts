@@ -81,7 +81,8 @@ describe("Finance › Mon argent", () => {
     const m = await myMoney(A.ctx, [est], DEC, { granularity: "month" });
     const l = await moneyLinks(A.ctx, [est], m, "2026-12-14");
     expect(l.losses!.map((x) => [x.label, x.amountHt, x.count, x.previousHt])).toEqual([["Casse", "20.00", 2, null], ["Péremption", "20.00", 1, null]]);
-    expect(l.marketing.map((x) => [x.label, x.spendHt, x.revenueHt, x.tickets])).toEqual([["2026", "50.00", "1000.00", 2], ["2025", null, "800.00", 1], ["2024", null, "500.00", 1]]);
+    // Audit F-28 (v0.461) : 500 à 880 € TTC par « ticket » = ventes regroupées : nombre de tickets « Donnée manquante », jamais faux.
+    expect(l.marketing.map((x) => [x.label, x.spendHt, x.revenueHt, x.tickets, x.groupedSales])).toEqual([["2026", "50.00", "1000.00", null, true], ["2025", null, "800.00", null, true], ["2024", null, "500.00", null, true]]);
     expect(l.dishes).toEqual([]);
   });
 });
