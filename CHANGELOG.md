@@ -11,6 +11,7 @@
 - **Date de création** ajoutée à 6 tables de liens ou de lignes (lignes déjà présentes : date vide, jamais inventée).
 - **Tables mortes supprimées** : `haccp_access_codes` ; `shift_swaps` seulement si vide (échanges retirés le 01/12).
 - Tests : `tests/integration/db-regles.test.ts` (clés indexées, aucun flottant, argent en 19 chiffres, dates avec fuseau, chaque table datée, contrôles présents, coordonnées rangées), `tests/unit/value-lists.test.ts`, `tests/unit/contact.test.ts`. Décision : ADR-288. Limites : K-516.
+
 ## [0.459.0] — 15/12/2026 — Audit Finance, lot 2 : une seule vérité
 
 ### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un », et « le moins d'import dans ALTAIR »)
