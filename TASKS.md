@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit Achats, lot 2 : quantités d'après les commandes passées, « Comme d'habitude » sur l'accueil, panier partagé par établissement, panier/inventaire/réception sans réseau, scan des codes-barres sur iPhone et iPad (v0.450). Suit le lot 3 (notifications, « Tout est commandé », inventaire express), avec l'accord de Jonas.
 - [x] Marketing › Instagram et Facebook sous Google : « Relier Facebook et Instagram », photo/carrousel/story depuis la photothèque, « Publier seul », Ma page Facebook, statistiques (v0.449).
 - [ ] Instagram/Facebook : première connexion réelle (page de Jonas), dater la vérification Meta ; vérification d'entreprise AJM + examen Meta (accès avancé) pour les autres restaurants, avec l'accord de Jonas.
 - [x] Accueil « À faire » par priorité à la place de « Mes modules » : RH, fin de mois, HACCP, Achats, avis ; filtre de temps (v0.448 provisoire).

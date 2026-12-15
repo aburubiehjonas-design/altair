@@ -1639,6 +1639,13 @@
       "when": 1797286167151,
       "tag": "0233_reseaux_meta",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797288916102,
+      "tag": "0234_panier_partage",
+      "breakpoints": true
     }
   ]
 }

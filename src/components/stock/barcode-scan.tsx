@@ -7,7 +7,21 @@ type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string 
 type DetectorCtor = new (o: { formats: string[] }) => Detector;
 
 /**
- * Lecture d'un code-barres : caméra du téléphone quand le navigateur sait lire les codes (Chrome, Android),
+ * Lecteur de codes-barres (lot 2 Achats, A-18) : celui du navigateur (Chrome, Android), sinon la bibliothèque libre ZXing
+ * (WebAssembly, MIT, servie par ALTAIR depuis /vendor) pour Safari sur iPhone et iPad. Chargée seulement à l'ouverture du scan.
+ */
+async function detectorCtor(): Promise<DetectorCtor | null> {
+  const native = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
+  if (native) return native;
+  try {
+    const m = await import("barcode-detector/ponyfill");
+    m.setZXingModuleOverrides({ locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? "/vendor/zxing_reader.wasm" : prefix + path) });
+    return m.BarcodeDetector as unknown as DetectorCtor;
+  } catch { return null; }
+}
+
+/**
+ * Lecture d'un code-barres : caméra du téléphone (lecteur du navigateur, sinon ZXing sur iPhone et iPad),
  * sinon saisie du code ou douchette (qui tape les chiffres puis Entrée). Le code est vérifié (clé GS1) avant d'être transmis.
  */
 export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCode: (code: string) => void; label?: string }) {
@@ -30,11 +44,13 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
 
   useEffect(() => {
     if (!open) return;
-    const Ctor = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
-    if (!Ctor || !navigator.mediaDevices?.getUserMedia) { setCamera("unsupported"); input.current?.focus(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { setCamera("unsupported"); input.current?.focus(); return; }
     let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
-    const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
     (async () => {
+      const Ctor = await detectorCtor();
+      if (stopped) return;
+      if (!Ctor) { setCamera("unsupported"); input.current?.focus(); return; }
+      const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "itf"] });
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (stopped || !video.current) return;
@@ -70,7 +86,7 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
       </div>
       <video ref={video} muted playsInline className={camera === "on" ? "aspect-video w-full rounded-xl bg-[#1d1a1b] object-cover" : "hidden"} />
       {camera === "on" && <p className="text-xs text-muted">Placez le code-barres dans le cadre : il est lu tout seul.</p>}
-      {camera === "unsupported" && <p className="text-xs text-muted">Ce navigateur ne lit pas les codes avec la caméra : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
+      {camera === "unsupported" && <p className="text-xs text-muted">La caméra ne lit pas les codes sur cet appareil : tapez les chiffres sous le code-barres, ou utilisez une douchette.</p>}
       {camera === "denied" && <p className="text-xs text-warning">Caméra indisponible ou refusée : tapez les chiffres sous le code-barres.</p>}
       <div className="flex gap-2">
         <input ref={input} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(typed); } }}

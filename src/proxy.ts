@@ -7,12 +7,14 @@ import { legacyRedirect } from "@/lib/site/url";
  * Content-Security-Policy avec nonce unique par requête (K-002).
  * Seuls les scripts portant le nonce (Next.js, React, script de thème) peuvent s'exécuter ;
  * 'strict-dynamic' autorise les morceaux chargés par ces scripts.
+ * 'wasm-unsafe-eval' (lot 2 Achats, A-18) : permet seulement de compiler du WebAssembly (lecteur de codes-barres ZXing
+ * servi par ALTAIR), sans autoriser eval ni aucun script supplémentaire.
  * Les styles en ligne restent permis (attributs style de React) : ils ne peuvent pas exécuter de code.
  */
 export function buildCsp(nonce: string, dev: boolean): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",

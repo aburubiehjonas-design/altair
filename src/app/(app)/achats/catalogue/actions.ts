@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { OrderError } from "@/lib/services/orders";
 import { submitCart, type CartInput, type CartResult } from "@/lib/services/order-catalog";
+import { getSharedCart, saveSharedCart, type SharedCart, type SharedCartLine } from "@/lib/services/purchase-cart";
 
 export type CartState = { status: "idle" | "success" | "error"; message: string | null; results: CartResult[] };
 
@@ -26,4 +27,14 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
     console.error("[panier]", e);
     return { status: "error", message: "Erreur technique : aucune commande n'a été créée.", results: [] };
   }
+}
+
+/** Panier partagé (lot 2, A-16) : lecture et enregistrement depuis la tablette ou le téléphone. Hors ligne, l'appel échoue et le panier reste sur l'appareil. */
+export async function loadSharedCartAction(establishmentId: string): Promise<SharedCart | null> {
+  const s = await requirePage("purchases.manage");
+  try { return await getSharedCart(s.ctx, establishmentId); } catch (e) { console.error("[panier partagé]", e); return null; }
+}
+export async function saveSharedCartAction(input: { establishmentId: string; lines: SharedCartLine[]; baseVersion: number; force?: boolean }): Promise<{ saved: boolean; cart: SharedCart } | null> {
+  const s = await requirePage("purchases.manage");
+  try { return await saveSharedCart(s.ctx, input); } catch (e) { console.error("[panier partagé]", e); return null; }
 }

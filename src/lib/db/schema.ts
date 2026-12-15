@@ -1386,6 +1386,20 @@ export const purchaseBudgets = pgTable("purchase_budgets", {
   check("purchase_budgets_amount_ck", sql`${t.weeklyHt} > 0`),
 ]);
 
+/**
+ * Panier partagé (lot 2 Achats, A-16) : un panier par établissement, commencé sur la tablette, fini sur le téléphone.
+ * Lignes { produit, fournisseur, quantité dans les colis du fournisseur } ; la dernière écriture gagne (version = updated_at).
+ */
+export const purchaseCarts = pgTable("purchase_carts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  lines: jsonb("lines").$type<{ itemId: string; supplierId: string; amount: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("purchase_carts_establishment_uq").on(t.establishmentId), index("purchase_carts_org_idx").on(t.organizationId)]);
+
 export const purchaseOrderLines = pgTable("purchase_order_lines", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

@@ -17,6 +17,18 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.450.0",
+    date: "2026-12-14",
+    title: "Achats : commander comme d'habitude, un panier pour tout le restaurant",
+    highlights: [
+      { text: "Sans aucun réglage, Commander propose les quantités habituelles d'après les commandes des 8 dernières semaines, quand c'est le moment de recommander (« D'habitude : 2 cagettes »).", href: "/achats/catalogue" },
+      { text: "Sur l'accueil Achats, « Comme d'habitude » remplit le panier avec la commande habituelle du fournisseur du jour, prête à relire et envoyer.", href: "/achats/accueil" },
+      { text: "Un seul panier par restaurant : commencé sur la tablette, fini sur le téléphone du chef.", href: "/achats/catalogue" },
+      { text: "Sans réseau, le panier, le comptage d'inventaire et la réception restent sur l'appareil et partent tout seuls au retour du réseau.", href: "/stocks/inventaires" },
+      { text: "Le scan des codes-barres marche aussi sur iPhone et iPad (inventaire, traçabilité).", href: "/stocks/inventaires" },
+    ],
+  },
+  {
     version: "0.449.0",
     date: "2026-12-14",
     title: "Marketing : Instagram et Facebook",
