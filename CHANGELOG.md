@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.476.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
+## [0.478.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
 
 ### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)
 - **C-06 Écrans React** : les 127 avertissements ESLint corrigés (état recopié dans un effet, refs lues à l'affichage, heure lue au rendu, dépendances manquantes). Règles React et Next.js remises en **erreur**, `pnpm lint` à `--max-warnings 0`. Outils partagés dans `src/lib/react/` : `useChanged` (remise à zéro quand une valeur change), `useStored`/`writeStored` (réglages gardés sur l'appareil, mis à jour dans tous les onglets), `useClientValue`/`useNowSecond` (valeurs du navigateur sans second rendu), `useUrlToken` (jeton des liens reçus par e-mail), `useLatest`, `useLoadedImage`, `useRevokeDropped`, `downloadFile`. 7 effets de synchronisation externe (envois hors ligne, panier partagé, lecture d'étiquette) gardés avec leur raison écrite sur la ligne.
@@ -11,7 +11,7 @@
 
 ### Corrigé
 - Plan de salle, Ma carte, borne de pointage : plus d'écriture de référence pendant l'affichage (`useLatest`). Ma carte : l'indicateur « modifications non enregistrées » suit un état, plus une référence.
-- Décision : ADR-293. Limites : K-526.
+- Décision : ADR-294. Limites : K-526.
 
 ## [0.475.0] — 15/12/2026 — Expérience utilisateur, lot 1 : lisible et touchable
 

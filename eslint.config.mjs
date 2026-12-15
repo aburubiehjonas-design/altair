@@ -1,6 +1,6 @@
 // Règles de code d'ALTAIR (audit du code C-01, v0.463) : Next.js (Core Web Vitals), React, hooks React et TypeScript.
 // `pnpm lint` doit rester à 0 erreur et 0 avertissement (--max-warnings 0) : la CI bloque sinon.
-// Les règles des écrans React (dette corrigée au lot 3 de l'audit du code, v0.472) sont bloquantes. Outils partagés pour
+// Les règles des écrans React (dette corrigée au lot 3 de l'audit du code, v0.478) sont bloquantes. Outils partagés pour
 // les respecter : src/lib/react/ (useChanged, useStored, useClientValue, useUrlToken, useLatest, useLoadedImage…) et
 // src/components/ui/img.tsx. Une exception se justifie sur sa ligne (« -- raison »), jamais par fichier entier.
 import { defineConfig, globalIgnores } from "eslint/config";

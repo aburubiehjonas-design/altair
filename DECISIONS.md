@@ -765,7 +765,7 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
 - Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
 
-## ADR-293 — Écrans React sans effet en cascade, journal serveur en JSON (v0.476, 15/12/2026)
+## ADR-294 — Écrans React sans effet en cascade, journal serveur en JSON (v0.478, 15/12/2026)
 - Contexte : audit du code lot 3 (C-06, C-12, C-14, C-25). 127 avertissements React/Next tolérés depuis le lot 1.
 - Règle : une valeur dérivée se calcule pendant l'affichage ; une remise à zéro quand une valeur change passe par `useChanged` (modèle « Adjusting state when a prop changes » de React) ; une valeur du navigateur ou de l'appareil se lit par `useSyncExternalStore` (`useClientValue`, `useStored`, `useUrlToken`) ; un effet ne garde un `setState` direct que pour se synchroniser avec un système externe, avec la raison sur la ligne. Les règles sont bloquantes (`--max-warnings 0`).
 - Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.

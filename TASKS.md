@@ -10,7 +10,7 @@
 - [ ] Vitesse lots 2 à 4 : Planning, Commander, Accueil, HACCP sans relire tout l'historique + masse salariale de l'année en totaux par jour (K-520) ; serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
-- [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.476).
+- [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.478).
 - [ ] Audit du code lots 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
