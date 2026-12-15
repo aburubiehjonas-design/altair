@@ -39,17 +39,17 @@ export function PulsePrompt({ version }: { version: string }) {
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    const module = pulseModuleFor(path);
-    if (!module || open.current) return;
+    const moduleCode = pulseModuleFor(path);
+    if (!moduleCode || open.current) return;
     const s = load(version);
-    if (s.off || s.done[module]) return;
-    s.visits[module] = (s.visits[module] ?? 0) + 1;
+    if (s.off || s.done[moduleCode]) return;
+    s.visits[moduleCode] = (s.visits[moduleCode] ?? 0) + 1;
     save(s);
-    if (s.visits[module] < PULSE_MIN_VISITS || Date.now() - s.lastAsk < PULSE_GAP_HOURS * 36e5) return;
+    if (s.visits[moduleCode] < PULSE_MIN_VISITS || Date.now() - s.lastAsk < PULSE_GAP_HOURS * 36e5) return;
     timer.current = setTimeout(async () => {
       const due = await pulseDueAction(path);
       const now = load(version);
-      if (!due) { now.done[module] = true; save(now); return; }
+      if (!due) { now.done[moduleCode] = true; save(now); return; }
       now.lastAsk = Date.now(); save(now);
       setStep("q"); setComment(""); setError(null);
       setAsk({ ...due, path });

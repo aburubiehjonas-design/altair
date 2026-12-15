@@ -22,7 +22,7 @@ import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
-import { pathHidden, viewOf } from "@/lib/modules/packs";
+import { viewOf } from "@/lib/modules/packs";
 import { PacksHome } from "./packs-home";
 import { homeTodo } from "@/lib/services/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";

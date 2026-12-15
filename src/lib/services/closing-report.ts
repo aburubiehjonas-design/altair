@@ -37,7 +37,7 @@ import { cashDay } from "./cash-counts";
 import { closingTillTotal } from "./waiter-closings";
 import { listIncidents } from "./incidents";
 import { listLogbook } from "./logbook";
-import { dutyLabel, incidentKindLabel, incidentSeverityLabel, logbookCategoryLabel } from "@/lib/ops/service";
+import { incidentKindLabel, incidentSeverityLabel, logbookCategoryLabel } from "@/lib/ops/service";
 import { dayBoard } from "./clock";
 import { dueDocuments } from "./business-docs";
 import { draftKindsFor, pendingDraftsByKind } from "./automation-drafts";
@@ -46,7 +46,6 @@ import { requireEstablishment } from "./scope";
 
 export { ReportError };
 
-const SALES_SOURCES = ["Ventes importées (fichier de caisse, module Ventes)"];
 const NO_SALES = "Aucune vente importée pour cette journée : Cashpad n'est pas connecté, importez le fichier de caisse (Ventes).";
 const PAST_CONFIG = "Jours passés (y compris les comparaisons J-1 et N-1) : attendus selon la configuration actuelle (équipements, postes, listes de contrôle, hors éléments créés après le jour) : elle n'est pas historisée (K-145).";
 /** Jour civil de Paris d'un horodatage (création d'un équipement, d'une liste de contrôle). */

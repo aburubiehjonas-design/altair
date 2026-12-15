@@ -14,7 +14,7 @@ import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
   ABSENCE_KINDS, PAID_ABSENCE_KINDS, TIME_RE, absenceLabel, isShiftColor, shiftColor, shortDate, addDays, fmtHours, checkEmployeeWeek, costPct, grossCost, hourlyRate, mondayOf, productivity, realWorkedMinutes, shiftMeals, span, toMinutes, weekDates, workedMinutes, type ComplianceAlert,
 } from "@/lib/team/planning";
-import { planningMail, planningWithdrawnMail, type PlanningLine } from "@/lib/mail/messages";
+import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "./hour-bank";
@@ -26,7 +26,7 @@ import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "./audit";
 import { clearNotices, employeeWeek, loadWeek, saveNotice, sendWeekNotice } from "./planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
-import { activeMailConfig, teamMailConfig, enqueueMail } from "./mail";
+import { teamMailConfig, enqueueMail } from "./mail";
 import { requireEstablishment } from "./scope";
 import { assertPeriodOpen } from "./period-guard";
 

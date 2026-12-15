@@ -26,6 +26,16 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.463.0",
+    date: "2026-12-15",
+    title: "Code plus sûr, contrôlé à chaque mise à jour",
+    highlights: [
+      { text: "Avant chaque mise en ligne, ALTAIR vérifie maintenant ses propres règles d'écriture du code et que chaque action contrôle vos droits et votre restaurant." },
+      { text: "Le site et les applications utilisent la même version de Node.js, mise à jour plus longtemps." },
+    ],
+    fixes: ["77 morceaux de code inutiles retirés, sans effet sur vos écrans."],
+  },
+  {
     version: "0.462.0",
     date: "2026-12-15",
     title: "Qui a fait quoi, sur chaque fiche",

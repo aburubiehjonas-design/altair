@@ -13,7 +13,7 @@ import { D } from "@/lib/finance";
 import { SETTLEMENT_LINES, WARNING_KINDS, advanceRequestDoc, finalSettlementDoc, timesheetDoc, cdiDoc, extraDoc, hoursAmendmentDoc, titleAmendmentDoc, trialEndDoc, trialRenewalDoc, warningDoc, workAttestationDoc } from "@/lib/team/templates";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
-import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, attestationDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
+import { HR_DOC_INPUTS, HR_DOC_LABELS, NOT_GENERATED, amendmentDoc, certificateDoc, contractDoc, missingFor, type ContractData, type Employer, type HrDocKind, type Person } from "@/lib/team/documents";
 import { apeField, siretField } from "@/lib/structure/identifiers";
 import { departmentOf, urssafForDepartment } from "@/lib/structure/company-facts";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature, parseStampImage, withEmployerSignature } from "@/lib/documents/drawn-signature";
