@@ -23,8 +23,9 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   const router = useRouter();
   const [v, setV] = useState(initial);
   const set = <K extends keyof BookingInitial>(k: K, val: BookingInitial[K]) => setV((x) => ({ ...x, [k]: val }));
-  const [services, setServices] = useState<Svc[] | null>(null);
-  const [tables, setTables] = useState<Table[] | null>(null);
+  // Créneaux et tables chargés pour une date / un nombre de couverts précis : rien n'est montré tant que la réponse ne correspond pas au choix en cours.
+  const [loadedServices, setLoadedServices] = useState<{ key: string; list: Svc[] } | null>(null);
+  const [loadedTables, setTables] = useState<Table[] | null>(null);
   const [suggested, setSuggested] = useState<string | null>(null);
   const [force, setForce] = useState(false);
   const [sendEmail, setSendEmail] = useState(false);
@@ -33,16 +34,19 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   const [matches, setMatches] = useState<Customer[]>([]);
   const days = useMemo(() => Array.from({ length: 62 }, (_, i) => addDays(today, i)), [today]);
   const stripRef = useRef<HTMLDivElement>(null);
+  const servicesKey = `${v.day}|${v.covers}`;
+  const services = loadedServices?.key === servicesKey ? loadedServices.list : null;
   const svc = services?.find((s) => s.id === v.serviceId) ?? null;
+  const tables = v.time && svc ? loadedTables : null;
 
   // Créneaux du jour choisi (recalculés quand la date ou le nombre de couverts change).
   useEffect(() => {
     let live = true;
-    setServices(null);
+    const key = `${v.day}|${v.covers}`;
     void availabilityAction(establishmentId, v.day, v.covers, reservationId).then((r) => {
       if (!live) return;
-      if (!r.ok) { setMsg({ tone: "danger", text: r.message ?? "Erreur" }); setServices([]); return; }
-      setServices(r.services);
+      if (!r.ok) { setMsg({ tone: "danger", text: r.message ?? "Erreur" }); setLoadedServices({ key, list: [] }); return; }
+      setLoadedServices({ key, list: r.services });
       // Garde le service si l'heure y tombe encore, sinon le premier service ouvert.
       setV((x) => {
         const keep = r.services.find((s) => s.id === x.serviceId && s.slots.some((sl) => sl.time === x.time));
@@ -55,7 +59,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
 
   // Tables libres sur le créneau choisi.
   useEffect(() => {
-    if (!v.time || !svc) { setTables(null); return; }
+    if (!v.time || !svc) return;
     let live = true;
     const bounds = firstSlots?.[svc.id];
     void tablesAction(establishmentId, v.day, v.time, svc.durationMinutes, v.covers, reservationId, bounds?.firstTime, bounds?.lastTime).then((r) => {

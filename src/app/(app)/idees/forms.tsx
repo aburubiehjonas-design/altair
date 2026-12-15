@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { commentAction, deleteFeedbackAction, mergeAction, similarAction, statusAction, submitFeedbackAction, testerAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,10 +18,10 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
   kinds: readonly Opt[]; modules: { slug: string; label: string }[]; pagePath: string | null; defaultModule: string | null; defaultKind: string; statusLabels: Record<string, string>;
 }) {
   const [s, dispatch, pending] = useActionState(submitFeedbackAction, idle);
-  const keptSubmit = useKeptSubmit(s, (fd) => submit(fd));
   const [kind, setKind] = useState(defaultKind);
   const [title, setTitle] = useState("");
-  const [similar, setSimilar] = useState<Similar[]>([]);
+  const [found, setSimilar] = useState<Similar[]>([]);
+  const similar = title.trim().length < 6 ? [] : found;
   const [, startSearch] = useTransition();
   const [shot, setShot] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -28,13 +29,14 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (title.trim().length < 6) { setSimilar([]); return; }
+    if (title.trim().length < 6) return;
     timer.current = setTimeout(() => startSearch(async () => setSimilar(await similarAction(title))), 400);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [title]);
 
   const onFile = async (f?: File) => { if (!f) return; const b = await shrinkPhoto(f); setShot(b); setPreview((p) => { if (p) URL.revokeObjectURL(p); return URL.createObjectURL(b); }); };
   const submit = (fd: FormData) => { fd.delete("screenshotInput"); if (shot) fd.set("screenshot", shot, "capture.jpg"); dispatch(fd); };
+  const keptSubmit = useKeptSubmit(s, submit);
 
   return (
     <form action={submit} onSubmit={keptSubmit} className="space-y-4">
@@ -109,7 +111,7 @@ export function StatusForm({ id, status, statuses, version }: { id: string; stat
   const [st, setSt] = useState(status);
   // Après l'envoi, React remet le formulaire à zéro : on recale le statut affiché sur celui enregistré.
   const [round, setRound] = useState(0);
-  useEffect(() => { if (s.status === "idle") return; if (s.status === "success") setSt(status); setRound((r) => r + 1); }, [s, status]);
+  if (useChanged(s) && s.status !== "idle") { if (s.status === "success") setSt(status); setRound((r) => r + 1); }
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="id" value={id} />

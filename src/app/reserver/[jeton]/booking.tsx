@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { bookAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -15,8 +16,9 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   const [loading, start] = useTransition();
   const [state, action, pending] = useActionState<BookState, FormData>(bookAction, { status: "idle", message: null });
   const actionSubmit = useKeptSubmit(state, action);
+  // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
+  if (useChanged(`${day}|${covers}`)) setTime("");
   useEffect(() => {
-    setTime("");
     start(async () => setTimes(await timesAction(token, day, covers)));
   }, [token, day, covers]);
   if (state.status === "done") return (

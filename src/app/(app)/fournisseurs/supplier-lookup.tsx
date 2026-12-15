@@ -89,8 +89,12 @@ type Applied = { name: string; filled: number; conflicts: SupplierFillChange[] }
  */
 export function SupplierLookup() {
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<SupplierSuggestion[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [found, setResults] = useState<SupplierSuggestion[]>([]);
+  const [failure, setError] = useState<string | null>(null);
+  // Moins de 3 lettres : pas de suggestion ni d'erreur affichée.
+  const searching = q.replace(/[^\p{L}\p{N}]/gu, "").length >= 3;
+  const results = searching ? found : [];
+  const error = searching ? failure : null;
   const [applied, setApplied] = useState<Applied | null>(null);
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,7 +102,7 @@ export function SupplierLookup() {
   useClearOnReset("s-lookup", () => { setApplied(null); setError(null); });
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (q.replace(/[^\p{L}\p{N}]/gu, "").length < 3) { setResults([]); setError(null); return; }
+    if (!searching) return;
     const n = ++seq.current;
     timer.current = setTimeout(() => start(async () => {
       const r = await lookupSupplierAction(q);
@@ -107,7 +111,7 @@ export function SupplierLookup() {
       else { setResults([]); setError(r.error); }
     }), 350);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [q]);
+  }, [q, searching]);
   const pick = (r: SupplierSuggestion) => {
     seq.current++;
     setApplied({ name: r.name, ...applySuggestion(r) });
