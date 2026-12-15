@@ -1,6 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { downloadFile } from "@/lib/react/download";
 import {
   Ban, Bold, CalendarDays, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
   RotateCcw, Save, ShieldCheck, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut,
@@ -381,7 +382,7 @@ export function CardEditor(p: CardEditorProps) {
       if (r.status !== "success") { setMsg({ tone: "danger", text: r.message ?? "" }); return; }
       saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season });
     }
-    window.location.href = `/ma-carte/${p.id}/pdf`;
+    downloadFile(`/ma-carte/${p.id}/pdf`);
   });
 
   return (

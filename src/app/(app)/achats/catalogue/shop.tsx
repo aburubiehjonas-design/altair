@@ -64,6 +64,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const byId = useMemo(() => new Map(items.map((i) => [i.itemId, i])), [items]);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const cartRef = useRef<CartLine[]>([]);
+  useEffect(() => { cartRef.current = cart; }, [cart]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("tout");
@@ -156,21 +158,14 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
     window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [loaded, establishmentId, push, applyServer]);
-  const cartRef = useRef<CartLine[]>([]);
-  cartRef.current = cart;
   const favsRaw = useStored(favKey);
   const favs = useMemo(() => parseStringList(favsRaw), [favsRaw]);
   const toggleFav = (id: string) => writeStored(favKey, JSON.stringify(favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]));
   // Franco (v0.296) : les commandes sous le minimum restent dans le panier, en attente, après l'envoi des autres.
-  const keepRef = useRef<CartLine[]>([]);
+  // Lignes laissées dans le panier après l'envoi (franco non atteint), remises dans le panier une fois l'envoi réussi.
+  const [keepLines, setKeepLines] = useState<CartLine[]>([]);
   const [kept, setKept] = useState<string[]>([]);
   const [francoAsk, setFrancoAsk] = useState(false);
-  useEffect(() => {
-    if (s.status !== "success") return;
-    const keep = keepRef.current;
-    setCart(keep);
-    setPosteChoice(null);
-  }, [s]);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
   const inCart = (itemId: string) => cartById.get(itemId);
@@ -257,6 +252,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const total = Money.sum(groups.map((g) => g.ht));
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  if (useChanged(s) && s.status === "success") { setCart(keepLines); setPosteChoice(null); }
   const autoPoste = useMemo(() => guessCostCenter(groups.flatMap((g) => g.lines.map((x) => ({ family: x.it.family, amountHt: x.ht })))), [groups]);
   const poste = posteChoice ?? autoPoste;
   const posteBudget = budgets.find((b) => b.costCenter === poste && b.budget);
@@ -274,7 +270,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const submit = (send: boolean, onlyFranco = false) => {
     const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
     const lines = cart.filter((l) => !skip.has(l.supplierId));
-    keepRef.current = cart.filter((l) => skip.has(l.supplierId));
+    setKeepLines(cart.filter((l) => skip.has(l.supplierId)));
     setKept(below.filter((g) => skip.has(g.s.id)).map((g) => g.s.name));
     setFrancoAsk(false);
     const fd = new FormData();

@@ -150,7 +150,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const others = board.cards.filter((c) => !c.planned.length);
   const shown = tab === "late" ? planned.filter((c) => c.status === "en_retard") : planned;
   const notArrived = planned.filter((c) => c.status === "en_retard");
-  const letters = useMemo(() => new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0))), [shown, others, tab]);
+  const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });

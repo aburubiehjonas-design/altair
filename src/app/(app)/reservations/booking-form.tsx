@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Search } from "lucide-react";
 import { RESERVATION_SOURCES, addDays, formatPhone } from "@/lib/reservations/rules";
@@ -162,7 +163,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
       <section className={card} aria-labelledby="b-tab">
         <h2 id="b-tab" className="mb-3 text-[15px] font-semibold text-fg">Table <span className="font-normal text-muted">(facultatif)</span></h2>
         {!v.time ? <p className="text-sm text-muted">Choisissez d&apos;abord l&apos;heure.</p> : tables === null ? <p className="text-sm text-muted">Recherche des tables libres…</p> : !tables.length ? (
-          <p className="text-sm text-muted">Aucune table : dessinez votre salle dans <a className="text-accent underline" href="/salle">Plan de salle</a>.</p>
+          <p className="text-sm text-muted">Aucune table : dessinez votre salle dans <Link className="text-accent underline" href="/salle">Plan de salle</Link>.</p>
         ) : (
           <>
             {suggested && !v.tableIds.length && (() => { const s = tables.find((t) => t.id === suggested)!; return (

@@ -1,6 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { downloadFile } from "@/lib/react/download";
 import { loadImage, useLoadedImage } from "@/lib/react/use-loaded-image";
 import { Download, FileDown, ImagePlus, LayoutGrid, Palette, Save, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -135,7 +136,7 @@ export function PosterEditor(p: PosterEditorProps) {
   const box = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(460);
 
-  const size = trimSize(format, orientation, doc.custom);
+  const size = useMemo(() => trimSize(format, orientation, doc.custom), [format, orientation, doc.custom]);
   const photoUrl = photos.find((x) => x.id === photoId)?.url ?? null;
   const [backgroundId, setBackgroundId] = useState<string | null>(p.backgroundId);
   const [dragTick, setDragTick] = useState(0);
@@ -144,7 +145,7 @@ export function PosterEditor(p: PosterEditorProps) {
   const bgImg = useLoadedImage(bgUrl, () => setMessage({ tone: "danger", text: "Le fond d'affiche n'a pas pu être chargé." }));
   const logoImg = useLoadedImage(p.logoUrl && style.logo ? p.logoUrl : null);
   const themeBackgrounds = p.backgrounds.filter((b) => b.theme === doc.template || b.theme === "tous");
-  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg, hasLogo: !!logoImg }), [fields, style, size.w, size.h, bleed, photo, bgImg, logoImg]);
+  const ops = useMemo(() => layoutPoster(fields, style, size, { bleed, hasPhoto: !!photo, hasBackground: !!bgImg, hasLogo: !!logoImg }), [fields, style, size, bleed, photo, bgImg, logoImg]);
   const [tab, setTab] = useState<"textes" | "style" | "qr" | "imprimer">("textes");
   const left = placeholdersLeft(fields);
   const canSheet = !!sheetLayout(format, orientation, doc.custom);
@@ -172,6 +173,7 @@ export function PosterEditor(p: PosterEditorProps) {
   }, []);
 
   // Aperçu : la zone finie et le fond perdu (pointillés rouges = ligne de coupe, pointillés bleus = marge de sécurité).
+  const dragging = useRef<{ block: Movable; startX: number; startY: number; from: { x: number; y: number } } | null>(null);
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
@@ -203,7 +205,6 @@ export function PosterEditor(p: PosterEditorProps) {
   }, [ops, photo, bgImg, logoImg, boxW, bleed, guides, size.w, size.h, dragTick, fontTick]);
 
   /** Déplacer un texte (ou la photo) en le faisant glisser sur l'aperçu ; il reste toujours dans l'affiche. */
-  const dragging = useRef<{ block: Movable; startX: number; startY: number; from: { x: number; y: number } } | null>(null);
   const [hover, setHover] = useState(false);
   const pointMm = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -343,7 +344,7 @@ export function PosterEditor(p: PosterEditorProps) {
   function downloadPdf() {
     start(async () => {
       if (p.canManage && dirty && !(await save())) return;
-      window.location.href = pdfUrl;
+      downloadFile(pdfUrl);
     });
   }
   /** Image PNG sans fond perdu : au pixel près en taille libre en pixels, sinon à 150 points par pouce (écran, impression simple). */

@@ -4,6 +4,7 @@
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
 import { Img } from "@/components/ui/img";
+import { requestNow } from "@/lib/request-now";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -88,7 +89,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
     socialStats(s.ctx, [est.id], addDaysIso(today, -29), today, network),
   ]);
   const posts = all.filter((p) => p.networks.includes(network));
-  const upcoming = upcomingAll.filter((p) => p.networks.includes(network) && p.scheduledAt.getTime() >= Date.now());
+  const upcoming = upcomingAll.filter((p) => p.networks.includes(network) && p.scheduledAt.getTime() >= requestNow().getTime());
   const toApprove = upcoming.filter((p) => p.status === "a_valider");
   const next = upcoming.find((p) => p.status === "planifie");
   let followers: number | null = null;
@@ -174,7 +175,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/programmer`);
   const kind = POST_KINDS.some((k) => k.code === sp.type) ? sp.type as "post" | "carrousel" | "story" : "post";
   const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
-  const slot = nextSlot(new Date(Date.now() + 15 * 60_000), "12:00");
+  const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
   const q = sp.e ? `&e=${est.id}` : "";
   return (

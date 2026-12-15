@@ -1,6 +1,6 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -79,13 +79,13 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
     return subs.filter((r) => !blocked.has(r.id));
   }, [subs, initial.id]);
 
-  const resolve = (source: string) => {
+  const resolve = useCallback((source: string) => {
     const [kind, id] = source.split(":") as ["item" | "recipe", string];
     return kind === "item" ? { kind, item: itemsById.get(id), sub: undefined } : { kind, item: undefined, sub: subsById.get(id) };
-  };
+  }, [itemsById, subsById]);
   // Contenances saisies ici (1 bouteille = 75 cl) : prises en compte tout de suite, sans recharger la page.
   const [contents, setContents] = useState<Record<string, ItemContent | null>>({});
-  const contentOf = (it: RecipeItemOption) => (it.id in contents ? contents[it.id] : it.content) ?? null;
+  const contentOf = useCallback((it: RecipeItemOption) => (it.id in contents ? contents[it.id] : it.content) ?? null, [contents]);
   const unitsFor = (source: string) => { const r = resolve(source); return r.item ? recipeUnitChoices(r.item.unit) : r.sub ? r.sub.units : []; };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const add = () => { const first = items[0]; if (first) setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit, waste: "" }]); };
@@ -107,7 +107,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       return computeRecipeCost(costLines, isNum(head.portions) && !new D(norm(head.portions)).isZero() ? norm(head.portions) : "1",
         /^\d+(\.\d{1,2})?$/.test(norm(head.sellingPriceTtc)) ? norm(head.sellingPriceTtc) : null, head.vatRate);
     } catch { return null; }
-  }, [lines, head, itemsById, subsById, contents]);
+  }, [lines, head, resolve, contentOf]);
   const shares = preview ? costShares(preview.lineCosts) : [];
   const margin = head.targetMarginPct.trim() ? norm(head.targetMarginPct) : defaultMarginPct;
   const suggestion = preview?.costPerPortion && /^\d{1,2}(\.\d+)?$/.test(margin) ? suggestedPrice(preview.costPerPortion, margin, head.vatRate) : null;

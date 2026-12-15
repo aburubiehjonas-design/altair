@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { requestNow } from "@/lib/request-now";
 import { requirePage } from "@/lib/auth/session";
 import { formatOf, isTemplate, missingFields, parseContent, suggestCaption, templateLabel } from "@/lib/studio/rules";
 import { SOCIAL_NETWORKS, isRenderFormat, nextSlot, parisDay, parisTime, parseHashtags, withHashtags } from "@/lib/social/rules";
@@ -48,7 +49,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   const content = isTemplate(v.template) ? parseContent(v.template, v.content) : null;
   const missing = content ? missingFields(content, v.hasPhoto) : ["modèle inconnu"];
   const caption = withHashtags(v.caption?.trim() || (content ? suggestCaption(content, brand) : ""), parseHashtags(settings.hashtags));
-  const slot = nextSlot(new Date(Date.now() + 15 * 60_000), "11:00");
+  const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "11:00");
   const story = v.format === "story";
   return (
     <>

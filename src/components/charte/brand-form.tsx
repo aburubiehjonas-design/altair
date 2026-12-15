@@ -64,11 +64,9 @@ export function BrandForm({ establishmentId, establishmentName, brand, logoUrl, 
     configured: true, background: v.background, primary: v.primary, text: v.text,
     posterFont: isPosterFont(v.posterFont) ? v.posterFont : "classique", posterFontTitre: isPosterFont(v.posterFontTitre) ? v.posterFontTitre : null, hasLogo: !!shownLogo,
   };
-  const style = useMemo(() => {
-    const t = posterTemplate("evenement")!;
-    return withBrand({ ...initialPoster(t).style, photo: "aucune" as const }, kit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(kit)]);
+  // Aperçu redessiné seulement quand la charte change vraiment (kit recréé à chaque affichage).
+  const kitKey = JSON.stringify(kit);
+  const style = useMemo(() => withBrand({ ...initialPoster(posterTemplate("evenement")!).style, photo: "aucune" as const }, JSON.parse(kitKey) as typeof kit), [kitKey]);
   const fields = { ...PREVIEW_FIELDS, pied: v.displayName || establishmentName };
   const ratio = contrastRatio(v.background, v.text);
 
