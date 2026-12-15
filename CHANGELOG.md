@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.465.0] — 15/12/2026 — Achats : plus de rappels « à commander »
+## [0.472.0] — 15/12/2026 — Achats : plus de rappels « à commander »
 
 ### Retiré (Jonas, 15/12/2026 : « tout ce qui est lié à commandes ça sert à rien, on sait ce qu'on doit commander et quand »)
 - Accueil « À faire » : plus de tâche « Commander <fournisseur> » (`src/lib/services/home-todo.ts`).
@@ -8,6 +8,15 @@
 - Notification du matin « fournisseurs à commander aujourd'hui » : retirée du planificateur (la catégorie garde les commandes récurrentes).
 - Restent : « Recevoir <fournisseur> », avoirs à relancer, hausses de prix, commandes à valider ; « D'habitude » dans Commander.
 - Aucune migration.
+## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
+
+### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)
+- **Contrôle des commandes, Factures, À payer** : les lignes attendues (lignes, alias, références) et le dernier bon de livraison de toutes les commandes du tableau sont lus en 4 requêtes groupées (`prefetchExpected`, `prefetchLatestScans`) au lieu de 4 requêtes par commande (jusqu'à ~1 200 requêtes par page avec 300 commandes). Mesuré sur la base de 12 mois : Factures 1 s → 0,25 s au repos ; en plein service, À payer 30 s → 3,8 s et Factures 45 s → 5,8 s (95 % des clics).
+- **À payer** : 50 factures par échéance, « Voir les N factures » pour le reste ; seul le statut brut Pennylane est lu (plus la pièce entière). Page 2,2 Mo → 0,45 Mo.
+- **Bénéfice** : les deux années de comparaison se calculent en même temps.
+- Outils du test de charge par rôle dans `loadtest/` (`seed-20.ts`, `load-20.mjs`, `vieillir-12-mois.py`), base locale uniquement.
+- Limites : K-520.
+
 ## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
 
 ### Ajouté (audit du code du 15/12/2026, 67/100 ; Jonas : « Les 6 lots, un par un »)

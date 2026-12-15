@@ -17,12 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.465.0",
+    version: "0.472.0",
     date: "2026-12-15",
     title: "Achats : plus de rappels « à commander »",
     highlights: [
       { text: "L'accueil et Achats ne rappellent plus quels fournisseurs commander : vous savez quoi commander et quand. Les livraisons à recevoir restent affichées.", href: "/achats/accueil" },
       { text: "Plus de notification du matin « fournisseurs à commander aujourd'hui »." },
+    ],
+  },
+  {
+    version: "0.468.0",
+    date: "2026-12-15",
+    title: "Finance plus rapide quand l'historique grandit",
+    highlights: [
+      { text: "Les pages Factures, À payer et Contrôle des commandes restent rapides même avec une année de commandes.", href: "/finance/factures" },
+      { text: "À payer montre 50 factures par échéance, avec un lien pour voir tout le reste." },
     ],
   },
   {
