@@ -5,6 +5,7 @@
  */
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
+import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -40,6 +41,27 @@ const fullName = (e: { firstName: string; lastName: string; birthName: string })
  * Les heures sont rattachées à l'établissement du shift ou du pointage, pas au rattachement actuel du salarié.
  */
 export async function payrollCostInputs(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
+  // Test de charge 20 restaurants (vitesse lot 2) : une page qui demande deux fois la même période (Bénéfice, Mon argent)
+  // ne relit les pointages et shifts qu'une fois par affichage. Base par défaut seulement (jamais une transaction).
+  if (dbx !== defaultDb) return payrollCostInputsUncached(ctx, establishmentIds, period, dbx);
+  return payrollCostInputsMemo(ctx.organizationId, ctx.userId, [...establishmentIds].sort().join(","), period.from, period.to, ctx);
+}
+
+const payrollCostInputsMemo = cache((_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
+  payrollCostInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }));
+
+/** Colonnes lues pour le calcul (test de charge 20 restaurants) : un an de pointages et de shifts sans les colonnes inutiles. */
+const shiftCols = () => {
+  const s = schema.shifts;
+  return { establishmentId: s.establishmentId, employeeId: s.employeeId, date: s.date, startTime: s.startTime, endTime: s.endTime, breakMinutes: s.breakMinutes,
+    actualStart: s.actualStart, actualEnd: s.actualEnd, actualBreakMinutes: s.actualBreakMinutes, noShow: s.noShow, validatedAt: s.validatedAt, meals: s.meals };
+};
+const eventCols = () => {
+  const c = schema.clockEvents;
+  return { establishmentId: c.establishmentId, employeeId: c.employeeId, day: c.day, kind: c.kind, at: c.at, status: c.status };
+};
+
+async function payrollCostInputsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB = defaultDb): Promise<PayrollCostInputs> {
   if (!establishmentIds.length) return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [] };
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
@@ -47,10 +69,10 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   const wide: Period = { from: mondayOf(period.from), to: addDays(mondayOf(period.to), 6) };
   const s = schema.shifts, w = schema.planningWeeks, c = schema.clockEvents, p = schema.payrollParameters, b = schema.payrollBonuses;
   const [shifts, weeks, events, params, bonuses] = await allFor(dbx, [
-    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, wide.from), lte(s.date, wide.to))),
+    () => dbx.select(shiftCols()).from(s).where(and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), isNotNull(s.employeeId), gte(s.date, wide.from), lte(s.date, wide.to))),
     () => dbx.select({ establishmentId: w.establishmentId, weekStart: w.weekStart }).from(w).where(and(eq(w.organizationId, ctx.organizationId), inArray(w.establishmentId, establishmentIds),
       gte(w.weekStart, wide.from), lte(w.weekStart, wide.to), isNotNull(w.publishedAt))),
-    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, wide.from), lte(c.day, wide.to),
+    () => dbx.select(eventCols()).from(c).where(and(eq(c.organizationId, ctx.organizationId), inArray(c.establishmentId, establishmentIds), gte(c.day, wide.from), lte(c.day, wide.to),
       inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at)),
     () => dbx.select().from(p).where(and(eq(p.organizationId, ctx.organizationId), inArray(p.establishmentId, establishmentIds), lte(p.effectiveFrom, period.to))),
     () => dbx.select({ establishmentId: b.establishmentId, employeeId: b.employeeId, date: b.date, amountGross: b.amountGross }).from(b)
@@ -60,9 +82,9 @@ export async function payrollCostInputs(ctx: AccessContext, establishmentIds: st
   // salariés dans TOUS les établissements de l'organisation, sinon un site seul compte un planning que le groupe écarte
   // (Σ établissements ≠ groupe). Ces lignes ne servent qu'à ce test : elles ne sont jamais chiffrées ni renvoyées.
   const [otherShifts, otherEvents] = ids.length ? await allFor(dbx, [
-    () => dbx.select().from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
+    () => dbx.select(shiftCols()).from(s).where(and(eq(s.organizationId, ctx.organizationId), notInArray(s.establishmentId, establishmentIds), inArray(s.employeeId, ids),
       isNotNull(s.validatedAt), gte(s.date, wide.from), lte(s.date, wide.to))),
-    () => dbx.select().from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
+    () => dbx.select(eventCols()).from(c).where(and(eq(c.organizationId, ctx.organizationId), notInArray(c.establishmentId, establishmentIds), inArray(c.employeeId, ids),
       gte(c.day, wide.from), lte(c.day, wide.to), inArray(c.status, ["ok", "a_valider"]))).orderBy(asc(c.at))]) : [[], []];
   const [contracts, people] = ids.length ? await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), inArray(schema.employeeContracts.employeeId, ids),

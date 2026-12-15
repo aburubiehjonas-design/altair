@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.478.0",
+    version: "0.481.0",
     date: "2026-12-15",
     title: "Écrans plus stables, erreurs mieux contenues",
     highlights: [
@@ -25,6 +25,36 @@ export const RELEASES = [
       { text: "Formulaires, recherches et réglages gardés sur l'appareil se mettent à jour sans clignoter ni se recharger deux fois." },
     ],
     fixes: ["127 points des écrans corrigés ; ALTAIR refuse désormais toute mise à jour qui en réintroduirait un."],
+  },
+  {
+    version: "0.479.0",
+    date: "2026-12-15",
+    title: "Une navigation plus simple",
+    highlights: [
+      { text: "« Accueil » est maintenant dans le menu, et l'accueil montre vos modules à gauche." },
+      { text: "Sur téléphone, un bouton au nom du module en cours ouvre la liste des modules : plus de noms coupés en haut." },
+      { text: "HACCP et Marketing ont leur propre barre en bas, comme RH, Achats et Finance ; « Plus » ouvre toujours le menu." },
+      { text: "Votre pastille en haut à droite ouvre Mon compte, Aide et Se déconnecter." },
+    ],
+  },
+  {
+    version: "0.477.0",
+    date: "2026-12-15",
+    title: "WhatsApp : annonces gratuites seulement",
+    highlights: [
+      { text: "WhatsApp n'envoie plus de messages payants : préparez votre annonce dans ALTAIR, elle s'ouvre dans votre application WhatsApp Business et vous l'envoyez gratuitement.", href: "/whatsapp" },
+      { text: "Le bouton « Écrire sur WhatsApp » de votre page de réservation ne change pas." },
+    ],
+  },
+  {
+    version: "0.476.0",
+    date: "2026-12-15",
+    title: "Des pages qui restent rapides avec un an d'historique",
+    highlights: [
+      { text: "Planning, Commander, Commandes, Réceptions, Bénéfice et Mon argent ne relisent plus toute l'année : testé avec 20 restaurants et 400 salariés, la plupart des pages s'ouvrent en moins d'un quart de seconde.", href: "/planning" },
+      { text: "Commandes affiche les 100 plus récentes ; « Voir toutes les commandes » ou la recherche montrent le reste.", href: "/achats/commandes" },
+      { text: "Réceptions : une commande jamais reçue depuis plus de 60 jours est signalée avec un lien vers Commandes, au lieu d'encombrer la page.", href: "/achats/receptions" },
+    ],
   },
   {
     version: "0.475.0",

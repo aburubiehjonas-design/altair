@@ -738,6 +738,11 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Coordonnées : déclencheur `altair_normalize_contacts` (BEFORE INSERT/UPDATE des colonnes concernées) : e-mail minuscules, téléphone E.164, SIRET chiffres. Une valeur non reconnue reste telle quelle (jamais de refus). Les journaux et historiques (bons envoyés, file d'e-mails, WhatsApp) ne sont pas réécrits. Affichage français par `formatPhone`.
 - Règles vérifiées par `tests/integration/db-regles.test.ts` : chaque clé étrangère indexée, aucun flottant, argent en numeric(19,x) (exceptions listées : pourcentages, heures, jours, coût d'API en dollars), dates avec fuseau, chaque table porte une date (sauf deux compteurs par jour).
 
+## ADR-293 — WhatsApp sans envoi automatique (v0.477, 15/12/2026)
+Contexte : Jonas (15/12/2026) : « je veux que le META gratuit des 500 messages par mois max », puis « du coup enlève les messages promotionnels ». Meta facture chaque message promotionnel envoyé par l'API Cloud ; la gratuité ne vaut que pour répondre à un client qui a écrit (messages de service), jamais pour une annonce.
+Décision : retrait de l'envoi automatique (connexion du compte Meta, modèles, plafond, file, étape du planificateur, code de l'API Cloud). Restent l'annonce préparée dans ALTAIR et ouverte dans l'application WhatsApp Business (wa.me), et le bouton « Écrire sur WhatsApp ». Les données déjà enregistrées (identifiants Meta, historique) sont gardées en base, sans usage ; aucune migration.
+Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement les clients d'accord (K-523). Remplace le point (3) de l'ADR-286 pour l'envoi automatique.
+
 ## ADR-289 — Journal partout, historique par fiche, contrôle de la chaîne chaque nuit (v0.462, 15/12/2026)
 - Contexte : lot 2 sur 6 du chantier Base de données (Jonas, 15/12/2026). Le journal d'audit existe (ajout seul, chaîné, TRA-001/003/004) ; il manquait sa lecture fiche par fiche et un contrôle sans intervention.
 - Journal partout : règle vérifiée par un test sur le code (`tests/unit/audit-coverage.test.ts`). Exceptions écrites avec leur raison : données publiques en cache (météo, INSEE, RappelConso, photothèque libre), traces elles-mêmes (synchronisations, consultations sensibles, contrôles de chaîne), marques « déjà envoyé », et le nettoyage Google appelé dans une transaction déjà journalisée.
@@ -765,9 +770,16 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
 - Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
 
-## ADR-294 — Écrans React sans effet en cascade, journal serveur en JSON (v0.478, 15/12/2026)
+## ADR-297 — Écrans React sans effet en cascade, journal serveur en JSON (v0.481, 15/12/2026)
 - Contexte : audit du code lot 3 (C-06, C-12, C-14, C-25). 127 avertissements React/Next tolérés depuis le lot 1.
 - Règle : une valeur dérivée se calcule pendant l'affichage ; une remise à zéro quand une valeur change passe par `useChanged` (modèle « Adjusting state when a prop changes » de React) ; une valeur du navigateur ou de l'appareil se lit par `useSyncExternalStore` (`useClientValue`, `useStored`, `useUrlToken`) ; un effet ne garde un `setState` direct que pour se synchroniser avec un système externe, avec la raison sur la ligne. Les règles sont bloquantes (`--max-warnings 0`).
 - Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.
 - Journal : pas de bibliothèque ajoutée ; la console du serveur est branchée au démarrage sur des lignes JSON, ce qui garde les 300 appels existants (`console.error("[module] …", e)`) sans les réécrire.
 
+
+## ADR-296 — Navigation : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module, menu du compte (v0.479, 15/12/2026)
+- Contexte : audit UX v0.462, UX-02/03/04/29 (trois modèles de navigation, catégories coupées au téléphone, pas d'entrée Accueil, déconnexion en un clic collée à l'avatar).
+- Accueil : entrée fixe en tête (CategoryBar à l'ordinateur, Sidebar dans le tiroir) ; sur « / », aucune catégorie active et la colonne liste les modules.
+- Téléphone : `CategoryBar` rend un bouton « module ▾ » et une feuille (pas de défilement horizontal).
+- Barre du bas : `haccpTabs` et barre Marketing (4 premières entrées de la catégorie, libellés courts) après RH et Finance, sauf si la barre de la fonction contient déjà /haccp ; « Plus » (ex-« Menu ») ouvre le tiroir partout, Achats compris.
+- `AccountMenu` (client) reçoit le formulaire de déconnexion rendu par la mise en page (action serveur).

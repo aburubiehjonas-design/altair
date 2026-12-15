@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.478.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
+## [0.481.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
 
 ### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)
 - **C-06 Écrans React** : les 127 avertissements ESLint corrigés (état recopié dans un effet, refs lues à l'affichage, heure lue au rendu, dépendances manquantes). Règles React et Next.js remises en **erreur**, `pnpm lint` à `--max-warnings 0`. Outils partagés dans `src/lib/react/` : `useChanged` (remise à zéro quand une valeur change), `useStored`/`writeStored` (réglages gardés sur l'appareil, mis à jour dans tous les onglets), `useClientValue`/`useNowSecond` (valeurs du navigateur sans second rendu), `useUrlToken` (jeton des liens reçus par e-mail), `useLatest`, `useLoadedImage`, `useRevokeDropped`, `downloadFile`. 7 effets de synchronisation externe (envois hors ligne, panier partagé, lecture d'étiquette) gardés avec leur raison écrite sur la ligne.
@@ -11,7 +11,34 @@
 
 ### Corrigé
 - Plan de salle, Ma carte, borne de pointage : plus d'écriture de référence pendant l'affichage (`useLatest`). Ma carte : l'indicateur « modifications non enregistrées » suit un état, plus une référence.
-- Décision : ADR-294. Limites : K-526.
+- Décision : ADR-297. Limites : K-529.
+## [0.479.0] — 15/12/2026 — Expérience utilisateur, lot 2a : une seule navigation (en-tête et barre du bas)
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », première étape ; autorisation totale de Jonas)
+- **UX-04 Accueil dans le menu** : « Accueil » en tête des catégories (ordinateur) et du menu (téléphone) ; sur l'accueil, la colonne de gauche liste « Mes modules » au lieu des pages HACCP.
+- **UX-03 Module en cours ▾** : au téléphone et sur tablette en portrait, la bande de catégories qui défilait (« ning », « nats ») est remplacée par un bouton au nom du module, qui ouvre la liste des modules (lignes de 56 px).
+- **UX-02 Une barre du bas par module** : HACCP (Aujourd'hui, Relevés, Livraisons, Nettoyage) et Marketing (ses 4 premières pages) ont leur barre, comme RH, Achats et Finance ; une fonction de terrain dont la barre contient déjà HACCP (cuisine) garde la sienne. Le dernier onglet s'appelle « Plus » partout et ouvre le menu ; dans Achats, l'onglet central s'appelle « Achats » et « Plus » est ajouté. Largeur des onglets selon leur libellé (plus de « Comma… »).
+- **UX-29 Menu du compte** : la pastille aux initiales ouvre « Mon compte », « Aide » et « Se déconnecter » en toutes lettres ; l'icône de déconnexion collée à la pastille disparaît de l'en-tête (au téléphone, la déconnexion reste aussi en bas du menu).
+- Décision : ADR-296. Limites : K-528.
+
+## [0.477.0] — 15/12/2026 — WhatsApp : annonces gratuites seulement
+
+### Retiré (Jonas, 15/12/2026 : « je veux que le META gratuit des 500 messages par mois max », « du coup enlève les messages promotionnels »)
+- Marketing › WhatsApp : l'envoi automatique par l'API Cloud de Meta (payant à chaque message promotionnel) est retiré : connexion du compte Meta, choix du modèle, plafond mensuel, derniers envois, action d'envoi, étape « WhatsApp » du planificateur, `src/lib/whatsapp/cloud.ts`. ALTAIR n'envoie plus rien sur WhatsApp.
+- Restent : l'annonce préparée (aussi depuis un événement du calendrier) ouverte dans l'application WhatsApp Business, le bouton « Écrire sur WhatsApp » de la page de réservation, et le nombre de clients d'accord.
+- Données gardées : tables `whatsapp_settings` et `whatsapp_sends` inchangées (aucune migration), export RGPD et effacement du client inchangés. ADR-293, K-523.
+- Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
+## [0.476.0] — 15/12/2026 — Vitesse lot 2 : des pages qui ne ralentissent pas avec l'historique
+
+### Amélioré (test de charge 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas, carte « Les 4 lots, un par un »)
+- Planning : compteurs d'heures depuis le 1er janvier et moyenne sur 12 semaines calculés en un passage par salarié (et non un parcours de toute l'année par salarié et par semaine), seules les colonnes utiles lues (`cumulativeBalances`, `src/lib/services/planning.ts`). Page à vide 650 → 250 ms.
+- Commandes : 100 plus récentes par défaut, « Voir toutes les commandes » ou une recherche les affiche toutes (`listOrders` accepte `limit`) ; page 4,6 Mo → 0,4 Mo. Formateurs de dates créés une fois.
+- Réceptions : une commande jamais réceptionnée depuis plus de 60 jours quitte la page et est comptée, avec un lien vers Commandes « À recevoir » (`STALE_DAYS`, `receptionsByDate`).
+- Accueil Achats : plus de lecture de tout l'historique des commandes (compteurs par statut).
+- Stock en continu (Commander, Stocks) : entrées totalisées par produit dans la base (`purchaseMovementTotals`) au lieu de relire toutes les lignes reçues.
+- Derniers prix (Commander, accueil) : un seul prix par produit et par source (`DISTINCT ON`, `lastPrices`).
+- Bénéfice, Mon argent : masse salariale lue une seule fois par page (`payrollCostInputs` mis en cache le temps de la requête), colonnes utiles seulement.
+- Mesure en plein service (220 appareils) : clic médian 1,9 s → 0,12 s, clics > 2 s 49 % → 5 %, 0 erreur. Sans migration. Test ajouté dans `tests/integration/achats-module.test.ts`.
 
 ## [0.475.0] — 15/12/2026 — Expérience utilisateur, lot 1 : lisible et touchable
 

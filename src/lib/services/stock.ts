@@ -46,7 +46,8 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
   /** supplierId : fournisseur du prix retenu (null pour un transfert ou un prix catalogue sans fournisseur), ajout v0.88. */
   const out = new Map<string, { price: string; date: string; supplier: string; source: PriceSource; supplierId?: string | null }>();
   if (!establishmentIds.length || (itemIds && !itemIds.length)) return out;
-  const rows = await dbx.select({ itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name, supplierId: schema.purchaseInvoices.supplierId })
+  // Test de charge 20 restaurants (vitesse lot 2) : une seule ligne par produit lue en base (DISTINCT ON), plus tout l'historique.
+  const rows = await dbx.selectDistinctOn([schema.purchaseInvoiceLines.itemId], { itemId: schema.purchaseInvoiceLines.itemId, price: schema.purchaseInvoiceLines.unitPriceHt, date: schema.purchaseInvoices.invoiceDate, supplier: schema.suppliers.name, supplierId: schema.purchaseInvoices.supplierId })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
@@ -56,19 +57,21 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
       asOf ? lte(schema.purchaseInvoices.invoiceDate, asOf) : undefined,
       itemIds ? inArray(schema.purchaseInvoiceLines.itemId, itemIds) : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
     ))
-    .orderBy(desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoiceLines.createdAt));
+    .orderBy(schema.purchaseInvoiceLines.itemId, desc(schema.purchaseInvoices.invoiceDate), desc(schema.purchaseInvoiceLines.createdAt));
   for (const r of rows) if (r.itemId && !out.has(r.itemId)) out.set(r.itemId, { price: r.price, date: r.date, supplier: r.supplier, source: "facture", supplierId: r.supplierId });
   // Réceptions de commandes : prix réellement livré, retenu s'il est plus récent que la dernière facture.
-  const rec = await dbx.select({ itemId: schema.purchaseOrderLines.itemId, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate, supplier: schema.suppliers.name, supplierId: schema.purchaseOrders.supplierId, qty: schema.purchaseOrderLines.receivedQuantity })
+  const rec = await dbx.selectDistinctOn([schema.purchaseOrderLines.itemId], { itemId: schema.purchaseOrderLines.itemId, price: schema.purchaseOrderLines.receivedUnitPriceHt, date: schema.purchaseOrders.receivedDate, supplier: schema.suppliers.name, supplierId: schema.purchaseOrders.supplierId, qty: schema.purchaseOrderLines.receivedQuantity })
     .from(schema.purchaseOrderLines).innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseOrders.supplierId))
     .where(and(
       eq(schema.purchaseOrders.organizationId, ctx.organizationId), inArray(schema.purchaseOrders.establishmentId, establishmentIds), eq(schema.purchaseOrders.status, "received"),
       sql`${schema.purchaseOrderLines.receivedQuantity} > 0`,
+      // Comme la boucle d'avant : seule une ligne avec prix et date compte comme dernier prix.
+      sql`${schema.purchaseOrderLines.receivedUnitPriceHt} IS NOT NULL`, sql`${schema.purchaseOrders.receivedDate} IS NOT NULL`,
       asOf ? lte(schema.purchaseOrders.receivedDate, asOf) : undefined,
       itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
     ))
-    .orderBy(desc(schema.purchaseOrders.receivedDate), desc(schema.purchaseOrders.updatedAt));
+    .orderBy(schema.purchaseOrderLines.itemId, desc(schema.purchaseOrders.receivedDate), desc(schema.purchaseOrders.updatedAt));
   const seen = new Set<string>();
   for (const r of rec) {
     if (seen.has(r.itemId) || !r.price || !r.date) continue;
@@ -78,10 +81,10 @@ export async function lastPrices(ctx: AccessContext, establishmentIds: string[],
   }
   // Factures fournisseurs lues dans Pennylane : ligne reliée à l'article, prix ramené à l'unité de stock (v0.148).
   const P = schema.pennylaneItemPrices;
-  const pl = await dbx.select({ itemId: P.itemId, price: P.unitPriceHt, date: P.invoiceDate, supplier: P.supplierName })
+  const pl = await dbx.selectDistinctOn([P.itemId], { itemId: P.itemId, price: P.unitPriceHt, date: P.invoiceDate, supplier: P.supplierName })
     .from(P).where(and(eq(P.organizationId, ctx.organizationId), inArray(P.establishmentId, establishmentIds),
       asOf ? lte(P.invoiceDate, asOf) : undefined, itemIds ? inArray(P.itemId, itemIds) : undefined))
-    .orderBy(desc(P.invoiceDate), desc(P.lineIndex));
+    .orderBy(P.itemId, desc(P.invoiceDate), desc(P.lineIndex));
   const seenPl = new Set<string>();
   for (const r of pl) {
     if (seenPl.has(r.itemId)) continue;

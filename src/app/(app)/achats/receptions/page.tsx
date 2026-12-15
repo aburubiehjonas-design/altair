@@ -3,7 +3,7 @@ import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { receptionsByDate, type ReceptionState } from "@/lib/services/order-catalog";
+import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/supplier-directory";
 import { Money, formatEUR } from "@/lib/finance";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Réceptions" };
 const CHIP: Record<ReceptionState, string> = {
   en_retard: "bg-danger text-white", aujourdhui: "bg-warning text-white", a_venir: "bg-success text-white", recue: "bg-surface-2 text-muted",
 };
-const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const SHORT_DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const shortDay = (iso: string) => SHORT_DAY.format(new Date(`${iso}T12:00:00Z`));
 const chipLabel = (st: ReceptionState, day: string, confirmed: boolean) =>
   st === "recue" ? `Reçue le ${shortDay(day)}` : st === "en_retard" ? `En retard · prévue le ${shortDay(day)}` : st === "aujourdhui" ? "Prévue aujourd'hui" : `${confirmed ? "Confirmée · prévue" : "Prévue"} le ${shortDay(day)}`;
 const longDay = (iso: string, today: string) => iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
@@ -26,7 +27,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const [{ today, days: allDays }, logos] = await Promise.all([receptionsByDate(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx)]);
+  const [{ today, days: allDays, stale }, logos] = await Promise.all([receptionsByDate(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx)]);
   const flat = allDays.flatMap((d) => d.orders);
   const waiting = flat.filter((o) => o.state !== "recue");
   const late = waiting.filter((o) => o.state === "en_retard").length;
@@ -46,6 +47,12 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
         { key: "en_retard", label: "En retard", count: late, href: href("en_retard") },
         { key: "recue", label: "Livrées (14 jours)", count: flat.length - waiting.length, href: href("recue") },
       ]} />
+      {stale > 0 && (
+        <p className="mb-4 text-sm text-muted" data-receptions-stale={stale}>
+          {stale} commande{stale > 1 ? "s" : ""} en retard de plus de {STALE_DAYS} jours, jamais réceptionnée{stale > 1 ? "s" : ""} :{" "}
+          <Link href="/achats/commandes?statut=a_recevoir" className="font-medium text-primary underline-offset-2 hover:underline">les voir dans Commandes</Link>.
+        </p>
+      )}
       {!days.length ? <EmptyState title={etat ? "Rien dans cet onglet" : "Aucune livraison attendue"} action={<Link href="/achats/catalogue" className={buttonClass("primary", "sm")}>Commander</Link>} /> : (
         <>
         <ReceptionTable rows={days.flatMap((d) => d.orders.map((o) => ({ o, day: d.day })))} logos={logos} multi={scope.establishments.length > 1} />

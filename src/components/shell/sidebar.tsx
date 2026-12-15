@@ -30,7 +30,9 @@ const pill = "nav-extra grid h-5 min-w-5 place-items-center rounded-full bg-acce
  */
 export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: { activePath: string; categories: readonly NavCategory[]; tools?: ReactNode; account?: ReactNode; drafts?: number }) {
   const current = activeEntry(activePath, categories);
-  const activeCat = current?.category ?? categories[0]?.code;
+  // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
+  const home = activePath === "/";
+  const activeCat = home ? null : current?.category ?? categories[0]?.code;
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[72px]">
@@ -41,6 +43,25 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
       {tools && <div className="nav-tools space-y-0.5 px-3 pb-3">{tools}</div>}
       <div className="mx-4 border-t border-border" />
       <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-6 pt-3">
+        <Link href="/" aria-current={home ? "page" : undefined} className={`${navRow(home)} mb-3`} data-nav-home>
+          <span className={`${iconTile} bg-surface-2 text-fg`}><NavIcon name="LayoutDashboard" /></span>
+          <span className="nav-label flex-1 truncate">Accueil</span>
+        </Link>
+        {home && categories.length > 1 && (
+          <div className="nav-group mb-4 hidden lg:block" data-nav-modules>
+            <p className="nav-group-title px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">Mes modules</p>
+            <ul className="space-y-0.5">
+              {categories.map((c) => (
+                <li key={c.code} style={toneStyle(c.code)}>
+                  <Link href={c.href} title={c.label} className={navRow(false)}>
+                    <span className={iconTile}><NavIcon name={c.icon} /></span>
+                    <span className="nav-label flex-1 truncate">{c.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {categories.map((c) => (
           <div key={c.code} data-nav-category={c.code} style={toneStyle(c.code)} className={`nav-group mb-4 ${c.code === activeCat ? "" : "lg:hidden"}`}>
             <p className="nav-group-title flex items-center gap-2 px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
