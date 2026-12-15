@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLatest } from "@/lib/react/use-latest";
 import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
@@ -349,10 +350,9 @@ function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (j
   const hasCamera = useClientValue(() => !!navigator.mediaDevices, true);
   const failed = !hasCamera || cameraFailed;
   const finished = useRef(false);
-  const done = useRef(onDone);
-  done.current = onDone;
+  const done = useLatest(onDone);
   // Fonction stable : l'horloge de la borne redessine chaque seconde sans relancer le compte à rebours.
-  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
+  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, [done]);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {

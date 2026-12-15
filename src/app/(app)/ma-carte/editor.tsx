@@ -1,6 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useLatest } from "@/lib/react/use-latest";
 import { downloadFile } from "@/lib/react/download";
 import {
   Ban, Bold, CalendarDays, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
@@ -97,8 +98,9 @@ export function CardEditor(p: CardEditorProps) {
   const pageEls = useRef(new Map<number, HTMLDivElement>());
   const zoomBox = useRef<HTMLDivElement>(null);
   const snap = (e: CardEdits, l: CardLayout) => JSON.stringify({ e: cleanEdits(p.items, e), l: cleanLayout(p.items, l) });
-  const saved = useRef(JSON.stringify({ c: snap(p.edits, p.layout), t: p.title, s: p.season }));
-  const dirty = JSON.stringify({ c: snap(edits, layout), t: title, s: season }) !== saved.current;
+  // Dernière version enregistrée : sert à savoir s'il reste des changements à enregistrer.
+  const [saved, setSaved] = useState(() => JSON.stringify({ c: snap(p.edits, p.layout), t: p.title, s: p.season }));
+  const dirty = JSON.stringify({ c: snap(edits, layout), t: title, s: season }) !== saved;
   const pageH = useMemo(() => Object.fromEntries(p.pages.map((pg) => [pg.n, pg.h])), [p.pages]);
   const every = useMemo(() => allItems(p.items, layout), [p.items, layout]);
   const byPage = useMemo(() => {
@@ -156,8 +158,7 @@ export function CardEditor(p: CardEditorProps) {
     if (!sel || !p.canManage || active) return false;
     remember(); setLayout((l) => moveIn(l, sel, ddx, ddy)); return true;
   };
-  const keys = useRef({ undo, redo, nudge, deselect: () => setSel(null) });
-  keys.current = { undo, redo, nudge, deselect: () => setSel(null) };
+  const keys = useLatest({ undo, redo, nudge, deselect: () => setSel(null) });
 
   /* ───── Éditeur libre (v0.335) ───── */
   const selItem = sel?.kind === "item" ? every.find((i) => i.id === sel.id) ?? null : null;
@@ -311,7 +312,7 @@ export function CardEditor(p: CardEditorProps) {
     window.addEventListener("keydown", onArrow);
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keydown", onArrow); };
-  }, [p.canManage]);
+  }, [p.canManage, keys]);
   useEffect(() => {
     // Ctrl + molette (ou pincement sur un pavé tactile) : zoom de la carte.
     const el = zoomBox.current;
@@ -340,7 +341,7 @@ export function CardEditor(p: CardEditorProps) {
     const clean = cleanEdits(p.items, edits);
     const lay = cleanLayout(p.items, layout);
     const r = await saveMenuCardAction(p.id, { edits: clean, layout: lay, title, season });
-    if (r.status === "success") { saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season }); setEdits(clean); setLayout(lay); }
+    if (r.status === "success") { setSaved(JSON.stringify({ c: snap(clean, lay), t: title, s: season })); setEdits(clean); setLayout(lay); }
     setMsg({ tone: r.status === "success" ? "success" : "danger", text: r.message ?? "" });
   });
   const sections = useMemo(() => priceSections(p.items, { edits, layout }), [p.items, edits, layout]);
@@ -380,7 +381,7 @@ export function CardEditor(p: CardEditorProps) {
       const lay = cleanLayout(p.items, layout);
       const r = await saveMenuCardAction(p.id, { edits: clean, layout: lay, title, season });
       if (r.status !== "success") { setMsg({ tone: "danger", text: r.message ?? "" }); return; }
-      saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season });
+      setSaved(JSON.stringify({ c: snap(clean, lay), t: title, s: season }));
     }
     downloadFile(`/ma-carte/${p.id}/pdf`);
   });

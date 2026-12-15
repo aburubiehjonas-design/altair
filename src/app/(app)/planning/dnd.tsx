@@ -65,7 +65,7 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
   const clamp = (m: number) => Math.min(Math.max(m, from), to);
   const s0 = start + (delta?.s ?? 0), e0 = end + (delta?.e ?? 0);
   const left = `${(clamp(s0) - from) / width * 100}%`, w = `${(clamp(e0) - clamp(s0)) / width * 100}%`;
-  const onDown = (mode: "move" | "start" | "end") => (ev: React.PointerEvent) => {
+  const onDown = (mode: "move" | "start" | "end", ev: React.PointerEvent) => {
     if (!canEdit) return;
     ev.stopPropagation();
     const track = ref.current?.parentElement;
@@ -92,13 +92,13 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
     <div ref={ref} data-timeline-shift={id} role={canEdit ? "button" : undefined} tabIndex={canEdit ? 0 : undefined}
       title={canEdit ? "Glisser pour décaler, bord gauche pour le début, bord droit pour la fin, clic pour ouvrir" : undefined}
       onKeyDown={(e) => { if (e.key === "Enter") router.push(href); }}
-      onPointerDown={onDown("move")} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDelta(null); }}
+      onPointerDown={(ev) => onDown("move", ev)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setDelta(null); }}
       className={cn("absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-[11px]", canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default", pending && "opacity-60", className)}
       style={{ left, width: w }}>
       <span className="num pointer-events-none whitespace-nowrap">{delta ? `${hmOf(s0)} - ${hmOf(e0)}` : label}</span>
       {validated && <ValidatedMark className="pointer-events-none ml-1" />}
-      {canEdit && <span aria-hidden data-edge="start" onPointerDown={onDown("start")} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-md bg-fg/10 hover:bg-fg/25" />}
-      {canEdit && <span aria-hidden data-edge="end" onPointerDown={onDown("end")} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25" />}
+      {canEdit && <span aria-hidden data-edge="start" onPointerDown={(ev) => onDown("start", ev)} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-md bg-fg/10 hover:bg-fg/25" />}
+      {canEdit && <span aria-hidden data-edge="end" onPointerDown={(ev) => onDown("end", ev)} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25" />}
       {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-[14px] border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop">{msg.message}</span>}
     </div>
   );

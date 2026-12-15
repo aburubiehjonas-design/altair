@@ -28,6 +28,14 @@ const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", desser
 const idle: StudioState = { status: "idle", message: null };
 
 
+/** Contexte de dessin hors écran, partagé, pour mesurer la largeur des textes (null côté serveur). */
+let measuring: CanvasRenderingContext2D | null | undefined;
+function measuringContext(): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
+  if (measuring === undefined) measuring = document.createElement("canvas").getContext("2d");
+  return measuring;
+}
+
 export function StudioEditor(p: EditorProps) {
   const [format, setFormat] = useState<StudioFormat>(p.format);
   const [data, setData] = useState<StudioContent["data"]>(p.content);
@@ -56,7 +64,7 @@ export function StudioEditor(p: EditorProps) {
   useEffect(() => { void document.fonts?.ready.then(() => setFontsReady(true)); }, []);
 
   const layout = useMemo(() => {
-    const c = canvas.current?.getContext("2d");
+    const c = measuringContext();
     const measure = c ? canvasMeasure(c) : (t: string) => t.length * 10;
     return layoutVisual({ content, format, brand: { ...p.brand, hasLogo: p.brand.hasLogo && !!images.logo }, hasPhoto, measure });
     // fontsReady : on recalcule une fois les polices du navigateur prêtes.

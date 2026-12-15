@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { useLatest } from "@/lib/react/use-latest";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import { Copy, Minus, Plus, Redo2, RotateCcw, RotateCw, Save, Trash2, Undo2 } from "lucide-react";
@@ -59,7 +60,6 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const docRef = useRef(doc);
   // Après un enregistrement, la page renvoie le plan relu en base (nouvelle version, identifiants des nouveaux éléments).
   const loaded = useRef(version);
   const [ver, setVer] = useState(version);
@@ -68,7 +68,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
     loaded.current = version;
     setDoc(initial); setVer(version); setSizeDraft({ w: meters(initial.widthCm), h: meters(initial.heightCm) }); setPast([]); setFuture([]); setDirty(false); setSelected(null);
   }, [version, initial]);
-  docRef.current = doc;
+  const docRef = useLatest(doc);
 
   // Pixels par centimètre à l'écran (taille des poignées, constante quel que soit le zoom).
   useEffect(() => {
@@ -94,17 +94,17 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
     setDoc((d) => fn(d));
     setDirty(true);
     setMsg(null);
-  }, []);
+  }, [docRef]);
   const patchItem = useCallback((key: string, patch: Partial<CanvasItem>, record = true) => change((d) => ({ ...d, items: d.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) }), record), [change]);
 
   const undo = useCallback(() => setPast((p) => {
     if (!p.length) return p;
     setFuture((f) => [docRef.current, ...f]); setDoc(p[p.length - 1]!); setDirty(true); return p.slice(0, -1);
-  }), []);
+  }), [docRef]);
   const redo = useCallback(() => setFuture((f) => {
     if (!f.length) return f;
     setPast((p) => [...p, docRef.current]); setDoc(f[0]!); setDirty(true); return f.slice(1);
-  }), []);
+  }), [docRef]);
 
   const toSvg = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!, m = svg.getScreenCTM();
@@ -316,8 +316,7 @@ export function FloorEditor({ roomId, version, initial, otherLabels = [] }: { ro
 
 /** Suit le glisser sur tout l'écran (le pointeur est capturé par le plan). */
 function PointerBridge({ svgRef, onMove, onEnd }: { svgRef: React.RefObject<SVGSVGElement | null>; onMove: (e: ReactPointerEvent) => void; onEnd: () => void }) {
-  const move = useRef(onMove), end = useRef(onEnd);
-  move.current = onMove; end.current = onEnd;
+  const move = useLatest(onMove), end = useLatest(onEnd);
   useEffect(() => {
     const el = svgRef.current;
     if (!el) return;
@@ -328,7 +327,7 @@ function PointerBridge({ svgRef, onMove, onEnd }: { svgRef: React.RefObject<SVGS
     el.addEventListener("pointercancel", u);
     el.addEventListener("lostpointercapture", u);
     return () => { el.removeEventListener("pointermove", m); el.removeEventListener("pointerup", u); el.removeEventListener("pointercancel", u); el.removeEventListener("lostpointercapture", u); };
-  }, [svgRef]);
+  }, [svgRef, move, end]);
   return null;
 }
 
