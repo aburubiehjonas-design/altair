@@ -20,8 +20,8 @@ beforeAll(async () => {
   A = await makeTenant("Bistrot");
   B = await makeTenant("Brasserie");
   const items: [string, string][] = [["Eau gazeuse", "Boissons"], ["Jus de pomme", "Boissons"], ["Baguette", "Boulangerie"], ["Jambon", "Charcuterie"], ["Beurre", "Crèmerie"], ["Saucisson", "charcuterie"]];
-  for (const [name, family] of items) await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name, unit: "u", category: "food", family });
-  await db.insert(schema.purchaseItems).values({ organizationId: B.org.id, name: "Eau plate", unit: "u", category: "beverage", family: "Boissons" });
+  for (const [name, family] of items) await db.insert(schema.purchaseItems).values({ organizationId: A.org.id, name, unit: "pièce", category: "food", family });
+  await db.insert(schema.purchaseItems).values({ organizationId: B.org.id, name: "Eau plate", unit: "pièce", category: "beverage", family: "Boissons" });
 });
 afterAll(async () => { await pool.end(); });
 

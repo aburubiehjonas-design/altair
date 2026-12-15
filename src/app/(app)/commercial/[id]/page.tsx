@@ -19,6 +19,7 @@ import { STATUS_TONE, frDay } from "../../devis/ui";
 import { activityAction, attachQuoteAction, stageAction, updateLeadAction } from "../actions";
 import { chooseLeadMenuAction } from "../menus/actions";
 import { LeadFields, STAGE_TONE, area } from "../ui";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Demande commerciale" };
 const eur = (v: string) => formatEUR(Money.of(v));
@@ -168,7 +169,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <div><dt className="inline text-muted">Nom : </dt><dd className="inline">{l.contactName}</dd></div>
               {l.company && <div><dt className="inline text-muted">Société : </dt><dd className="inline">{l.company}</dd></div>}
               <div><dt className="inline text-muted">E-mail : </dt><dd className="inline">{l.email ? <a href={`mailto:${l.email}`} className="text-accent hover:underline">{l.email}</a> : "Non renseigné"}</dd></div>
-              <div><dt className="inline text-muted">Téléphone : </dt><dd className="inline">{l.phone ? <a href={`tel:${l.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">{l.phone}</a> : "Non renseigné"}</dd></div>
+              <div><dt className="inline text-muted">Téléphone : </dt><dd className="inline">{l.phone ? <a href={`tel:${l.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">{formatPhone(l.phone)}</a> : "Non renseigné"}</dd></div>
               <div><dt className="inline text-muted">Budget annoncé : </dt><dd className="inline num">{l.budgetTtc ? `${eur(l.budgetTtc)} TTC (indication du client)` : "Non renseigné"}</dd></div>
             </dl>
             {l.notes && <p className="mt-3 whitespace-pre-line border-t border-border pt-3 text-sm">{l.notes}</p>}

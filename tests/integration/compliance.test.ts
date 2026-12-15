@@ -309,7 +309,7 @@ describe("suivi RH (titre de travail, visite médicale, DPAE)", () => {
     await updateEmployee(manager, ben, { ...base, phone: "0600000001" });
     await updateEmployee(manager, ben, { ...base, phone: "0600000002", workPermitNumber: "", medicalVisitDate: "" });
     const [row] = await db.select().from(schema.employees).where(eq(schema.employees.id, ben));
-    expect(row).toMatchObject({ phone: "0600000002", workPermitType: "Titre (fictif)", workPermitNumber: "Y-111", workPermitExpiry: plus(90), medicalVisitDate: plus(-100) });
+    expect(row).toMatchObject({ phone: "+33600000002", workPermitType: "Titre (fictif)", workPermitNumber: "Y-111", workPermitExpiry: plus(90), medicalVisitDate: plus(-100) });
     expect((await getEmployee({ ...A.ctx, role: "accountant" }, ben))!.employee).toMatchObject({ workPermitNumber: "Y-111", medicalVisitDate: plus(-100) });
     await expect(createEmployee(manager, { ...base, firstName: "Eva", workPermitType: "Titre (fictif)" })).rejects.toThrow(TeamError);
     await expect(createEmployee(manager, { ...base, firstName: "Eva", medicalVisitDate: plus(-1) })).rejects.toThrow(TeamError);

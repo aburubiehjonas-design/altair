@@ -238,7 +238,7 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
   const content = offerContent(data, item.unit);
   const values = {
     itemId: data.itemId, supplierId: data.supplierId, supplierRef: data.supplierRef, label: data.label, priceHt: new D(data.priceHt).toFixed(6),
-    contentQuantity: content.contentQuantity, contentUnit: content.contentUnit, priceDate: data.priceDate ?? today(),
+    contentQuantity: content.contentQuantity, contentUnit: content.contentUnit as (typeof PURCHASE_UNITS)[number], priceDate: data.priceDate ?? today(),
     ...(data.packLabel !== undefined ? { packLabel: data.packLabel } : {}),
     ...(content.orderPackSize !== undefined ? { orderPackSize: content.orderPackSize } : {}),
   };

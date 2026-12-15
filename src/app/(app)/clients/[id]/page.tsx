@@ -154,7 +154,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               <ul className="space-y-3">{dups.map((d) => (
                 <li key={d.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
                   <Link href={`/clients/${d.id}`} className="block text-sm font-medium hover:text-accent">{[d.firstName, d.lastName].filter(Boolean).join(" ")}</Link>
-                  <p className="text-xs text-muted">{[d.phone, d.email].filter(Boolean).join(" · ") || "Sans coordonnées"}</p>
+                  <p className="text-xs text-muted">{[formatPhone(d.phone), d.email].filter(Boolean).join(" · ") || "Sans coordonnées"}</p>
                   <ActionForm action={mergeCustomerAction} hidden={{ id: c.id, other: d.id }} submit="Fusionner dans cette fiche" buttonClass={`${btn} mt-2 w-full border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
                     confirm={`Fusionner la fiche « ${[d.firstName, d.lastName].filter(Boolean).join(" ")} » dans celle-ci ? Elle disparaîtra.`} />
                 </li>

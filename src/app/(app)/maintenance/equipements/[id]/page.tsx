@@ -15,6 +15,7 @@ import { CancelForm } from "../../../haccp/cancel-form";
 import { fmtDateTime } from "../../../haccp/ui";
 import { cancelInterventionAction } from "../../actions";
 import { DetailsForm, InterventionForm, InvoiceForm } from "../../forms";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Fiche équipement" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
@@ -28,7 +29,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const canManage = hasPermission(s.ctx, "maintenance.manage"), canReport = hasPermission(s.ctx, "maintenance.report");
   const [issues, interventions, invoices] = await Promise.all([listIssues(s.ctx, e.establishmentId, { equipmentId: e.id }), listInterventions(s.ctx, e.establishmentId, { equipmentId: e.id }), equipmentInvoices(s.ctx, e.id)]);
   const info: [string, string | null][] = [["Type", equipmentKindLabel(e.kind)], ["Emplacement", e.location], ["Marque", e.brand], ["Modèle", e.model], ["N° de série", e.serialNumber], ["Mise en service", fr(e.installedOn)],
-    ["Garantie jusqu'au", fr(e.warrantyUntil)], ["Société d'entretien", e.servicePartner], ["Téléphone", e.servicePhone], ["Entretien", e.serviceEveryMonths ? `tous les ${e.serviceEveryMonths} mois` : null],
+    ["Garantie jusqu'au", fr(e.warrantyUntil)], ["Société d'entretien", e.servicePartner], ["Téléphone", formatPhone(e.servicePhone) || null], ["Entretien", e.serviceEveryMonths ? `tous les ${e.serviceEveryMonths} mois` : null],
     ["Prochain entretien", fr(r.nextDue)], ["Température suivie", e.tempTracked ? formatRange(e.tempMin, e.tempMax) : null], ["Prix d'achat HT", e.purchasePriceHt ? formatEUR(Money.of(e.purchasePriceHt)) : null]];
   return (
     <>
@@ -38,7 +39,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
         <Card className="min-w-0">
           <CardTitle>Fiche</CardTitle>
           {canManage ? <DetailsForm initial={{ id: e.id, brand: e.brand ?? "", model: e.model ?? "", serialNumber: e.serialNumber ?? "", installedOn: e.installedOn ?? "", warrantyUntil: e.warrantyUntil ?? "",
-            servicePartner: e.servicePartner ?? "", servicePhone: e.servicePhone ?? "", serviceEveryMonths: e.serviceEveryMonths ? String(e.serviceEveryMonths) : "",
+            servicePartner: e.servicePartner ?? "", servicePhone: formatPhone(e.servicePhone), serviceEveryMonths: e.serviceEveryMonths ? String(e.serviceEveryMonths) : "",
             purchasePriceHt: e.purchasePriceHt ? e.purchasePriceHt.replace(".", ",") : "" }} />
             : <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">{info.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd>{v ?? "Donnée manquante"}</dd></div>)}</dl>}
           {canManage && <p className="mt-3 text-xs text-muted">Prochain entretien : {fr(r.nextDue) ?? "non planifié"}{r.due === "overdue" && " (en retard)"}.</p>}

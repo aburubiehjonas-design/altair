@@ -260,7 +260,7 @@ function itemsFromArticles(articles: ReadFiles["articles"]): Values[] {
     if (name.length < 2) continue;
     const k = itemKey(name, a.unit);
     const g = guessProductSheet(name);
-    const cur = byKey.get(k) ?? { v: { name, unit: a.unit, category: g.category, family: (a.family ?? g.family ?? null)?.slice(0, 60) ?? null, packLabel: null, packSize: null }, packs: new Map() };
+    const cur = byKey.get(k) ?? { v: { name, unit: a.unit as Values["unit"], category: g.category, family: (a.family ?? g.family ?? null)?.slice(0, 60) ?? null, packLabel: null, packSize: null }, packs: new Map() };
     if (a.packSize && a.packLabel) { const pk = `${a.packLabel.slice(0, 40)}|${new D(a.packSize).toFixed(4)}`; cur.packs.set(pk, (cur.packs.get(pk) ?? 0) + 1); }
     if (!cur.v.family && a.family) cur.v.family = a.family.slice(0, 60);
     byKey.set(k, cur);

@@ -5,6 +5,7 @@
  *   Sans boîte configurée, le lien est donné à copier. Seule l'empreinte du jeton est gardée.
  * - Acceptation horodatée (nom saisi, case cochée, adresse IP, navigateur) ; acompte reçu noté à la main.
  */
+import { EVENT_KIND_CODES } from "@/lib/db/value-lists";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export const lineSchema = z.object({
 export const quoteSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(2, "Objet du devis obligatoire").max(160),
-  eventKind: z.enum(EVENT_KINDS.map((k) => k.code) as [string, ...string[]]).optional().nullable().transform((v) => v || null),
+  eventKind: z.string().optional().nullable().transform((v) => v || null).pipe(z.enum(EVENT_KIND_CODES).nullable()),
   eventDate: isoDate.optional().nullable().or(z.literal("")).transform((v) => v || null),
   eventTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide").optional().nullable().or(z.literal("")).transform((v) => v || null),
   guests: z.coerce.number().int().min(1, "Nombre de personnes invalide").max(5000).optional().nullable().or(z.literal("")).transform((v) => (v === "" || v == null ? null : Number(v))),

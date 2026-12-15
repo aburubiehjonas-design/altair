@@ -2,6 +2,8 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
+type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -175,7 +177,7 @@ export async function setAbsence(ctx: AccessContext, input: { employeeId: string
   await dbx.transaction(async (tx) => {
     await tx.delete(schema.planningAbsences).where(and(eq(schema.planningAbsences.employeeId, e.id), inArray(schema.planningAbsences.date, days),
       part === "journee" ? undefined : or(eq(schema.planningAbsences.part, part), eq(schema.planningAbsences.part, "journee"))));
-    await tx.insert(schema.planningAbsences).values(days.map((date) => ({ organizationId: ctx.organizationId, employeeId: e.id, date, kind: input.kind, part, note: input.note?.trim() || null, createdBy: ctx.userId })));
+    await tx.insert(schema.planningAbsences).values(days.map((date) => ({ organizationId: ctx.organizationId, employeeId: e.id, date, kind: input.kind as AbsenceKindCode, part, note: input.note?.trim() || null, createdBy: ctx.userId })));
     for (const m of new Set(days.map(mondayOf))) await markChanged(tx, ctx, e.establishmentId, m);
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence.set", entityType: "employee", entityId: e.id, after: { from, until, kind: input.kind, part } });
   });
@@ -267,7 +269,7 @@ export async function prefillWeeklyRest(ctx: AccessContext, establishmentId: str
   await dbx.transaction(async (tx) => {
     await tx.insert(P).values(todo.map((t) => ({ organizationId: ctx.organizationId, ...t }))).onConflictDoNothing();
     if (placed.length) {
-      await tx.insert(schema.planningAbsences).values(placed.map((t) => ({ organizationId: ctx.organizationId, employeeId: t.employeeId, date: t.date, kind: "repos_hebdo", part: "journee", note: "Prérempli selon les disponibilités", createdBy: ctx.userId })))
+      await tx.insert(schema.planningAbsences).values(placed.map((t) => ({ organizationId: ctx.organizationId, employeeId: t.employeeId, date: t.date, kind: "repos_hebdo" as const, part: "journee", note: "Prérempli selon les disponibilités", createdBy: ctx.userId })))
         .onConflictDoNothing();
       await markChanged(tx, ctx, establishmentId, monday);
       await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence.prefill_rest", entityType: "establishment", entityId: establishmentId, after: { monday, days: placed } });

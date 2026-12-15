@@ -23,6 +23,7 @@ import { todayParis } from "@/lib/web/scope";
 import { cn } from "@/components/ui/cn";
 import { platformPurchasingRole, supplierHiddenRestaurants } from "@/lib/services/platform-catalog";
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
@@ -138,7 +139,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                       <p className="truncate pr-6 text-sm font-semibold leading-snug">{x.name}{x.archivedAt && <Badge className="ml-2">Archivé</Badge>}</p>
                       <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-muted">
                         {x.phone && <Phone className="h-3 w-3 shrink-0" aria-hidden />}
-                        <span className="truncate">{[x.phone, x.contactName, x.city].filter(Boolean).join(" · ") || "Coordonnées à compléter"}</span>
+                        <span className="truncate">{[formatPhone(x.phone), x.contactName, x.city].filter(Boolean).join(" · ") || "Coordonnées à compléter"}</span>
                       </p>
                       <p className="num text-[11px] text-fg/80" data-supplier-terms>{rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}</p>
                       <div className="flex items-center justify-between gap-2">

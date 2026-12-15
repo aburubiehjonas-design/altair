@@ -44,7 +44,7 @@ beforeAll(async () => {
   await saveBudget(A.ctx, { establishmentId: est, month: "2026-11", revenueHt: "3000", covers: "150", laborCostPct: "30" });
 
   // HACCP : un équipement suivi (2 relevés par jour), un seul relevé le jour D, non conforme.
-  const [fridge] = await db.insert(schema.equipment).values({ organizationId: org, establishmentId: est, name: "Frigo 1", kind: "frigo", tempTracked: true, tempMax: "4.0", readingsPerDay: 2, createdBy: uid, createdAt: new Date("2026-11-01T08:00:00Z") }).returning();
+  const [fridge] = await db.insert(schema.equipment).values({ organizationId: org, establishmentId: est, name: "Frigo 1", kind: "refrigerateur", tempTracked: true, tempMax: "4.0", readingsPerDay: 2, createdBy: uid, createdAt: new Date("2026-11-01T08:00:00Z") }).returning();
   await db.insert(schema.temperatureReadings).values({ organizationId: org, establishmentId: est, equipmentId: fridge!.id, temperature: "8.0", tempMax: "4.0", conform: false, correctiveAction: "Porte refermée", recordedBy: uid, readAt: new Date(`${D}T09:00:00Z`) });
 
   // Tâche quotidienne non faite.
@@ -163,7 +163,7 @@ describe("rapport de fermeture : contenu et comparaisons", () => {
 
   it("HACCP : équipement et liste de contrôle créés après le jour exclus des comparaisons ; réserve K-145 visible même aujourd'hui", async () => {
     const uid = A.ctx.userId, org = A.ctx.organizationId;
-    await db.insert(schema.equipment).values({ organizationId: org, establishmentId: est2, name: "Frigo neuf", kind: "frigo", tempTracked: true, tempMax: "4.0", readingsPerDay: 2, createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") });
+    await db.insert(schema.equipment).values({ organizationId: org, establishmentId: est2, name: "Frigo neuf", kind: "refrigerateur", tempTracked: true, tempMax: "4.0", readingsPerDay: 2, createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") });
     await db.insert(schema.checklistTemplates).values([
       { organizationId: org, establishmentId: est2, name: "Ouverture", items: ["Lumières"], createdBy: uid, createdAt: new Date("2026-11-01T08:00:00Z") },
       { organizationId: org, establishmentId: est2, name: "Nouvelle liste de contrôle", items: ["Point"], createdBy: uid, createdAt: new Date("2026-11-30T08:00:00Z") },

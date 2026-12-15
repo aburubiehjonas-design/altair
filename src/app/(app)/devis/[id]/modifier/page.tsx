@@ -7,6 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { QuoteForm } from "../../quote-form";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Modifier le devis" };
 
@@ -22,7 +23,7 @@ export default async function EditQuotePage({ params, searchParams }: { params: 
       <PageHeader eyebrow="ALTAIR Commercial" title={`Modifier le devis ${q.number}`} actions={back} />
       <QuoteForm id={q.id} establishments={scope.establishments} initial={{
         establishmentId: q.establishmentId, title: q.title, eventKind: q.eventKind ?? "autre", eventDate: q.eventDate ?? "", eventTime: q.eventTime ?? "", guests: q.guests ? String(q.guests) : "", customerId: q.customerId ?? "",
-        clientName: q.clientName, clientCompany: q.clientCompany ?? "", clientEmail: q.clientEmail ?? "", clientPhone: q.clientPhone ?? "", clientAddress: q.clientAddress ?? "",
+        clientName: q.clientName, clientCompany: q.clientCompany ?? "", clientEmail: q.clientEmail ?? "", clientPhone: formatPhone(q.clientPhone), clientAddress: q.clientAddress ?? "",
         validUntil: q.validUntil, depositPercent: q.depositPercent ? String(Number(q.depositPercent)) : "", notes: q.notes ?? "", terms: q.terms ?? "",
         lines: q.lines.map((l) => ({ label: l.label, description: l.description ?? "", quantity: l.quantity, unitPriceTtc: l.unitPriceTtc.replace(".", ","), vatRate: l.vatRate })),
       }} />

@@ -34,6 +34,7 @@ import { ArchiveEmployeeForm, DeleteEmployeeForm, PlanningHiddenForm } from "../
 import { DevelopmentCard } from "@/components/team/development-card";
 import { transferTargets } from "@/lib/services/employee-transfer";
 import { transferEmployeeAction } from "../transfer-actions";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -183,7 +184,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><Smartphone className="h-4 w-4" /></span>Coordonnées</span></CardTitle>
             <dl>
               <Row label="E-mail">{e.email && <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a>}</Row>
-              <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{e.phone}</a>}</Row>
+              <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{formatPhone(e.phone)}</a>}</Row>
               <Row label="Adresse">{e.addressLine || e.city ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : null}</Row>
             </dl>
           </Card>
@@ -206,7 +207,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <Row label="Suivi médical">{e.reinforcedMedical ? "Renforcé" : "Simple"}</Row>
               {data.canSeeSensitive && <Row label="Dernière visite">{e.medicalVisitDate ? day(e.medicalVisitDate) : null}</Row>}
               {data.canSeeSensitive && <Row label="Prochaine visite (date saisie)">{e.medicalVisitNextDue ? day(e.medicalVisitNextDue) : null}</Row>}
-              <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{e.emergencyPhone}</a></>}</> : null}</Row>
+              <Row label="Contact d'urgence">{e.emergencyContact || e.emergencyPhone ? <>{e.emergencyContact}{e.emergencyPhone && <> · <a href={`tel:${e.emergencyPhone}`} className="hover:text-accent">{formatPhone(e.emergencyPhone)}</a></>}</> : null}</Row>
             </dl>
           </Card>
           <DevelopmentCard employeeId={e.id} />

@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { depositAction, duplicateAction, sendQuoteAction, statusAction } from "../actions";
 import { STATUS_TONE, frDay } from "../ui";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Devis" };
 const eur = (v: string) => formatEUR(Money.of(v));
@@ -78,7 +79,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
             <p className="font-medium">{q.clientName}</p>
             {q.clientCompany && <p>{q.clientCompany}</p>}
             {q.clientEmail && <p><a href={`mailto:${q.clientEmail}`} className="text-accent hover:underline">{q.clientEmail}</a></p>}
-            {q.clientPhone && <p><a href={`tel:${q.clientPhone.replace(/\s/g, "")}`} className="text-accent hover:underline">{q.clientPhone}</a></p>}
+            {q.clientPhone && <p><a href={`tel:${q.clientPhone.replace(/\s/g, "")}`} className="text-accent hover:underline">{formatPhone(q.clientPhone)}</a></p>}
             {q.clientAddress && <p className="text-muted">{q.clientAddress}</p>}
             {q.customerId && hasPermission(s.ctx, "customers.view") && <Link href={`/clients/${q.customerId}`} className="mt-2 inline-block text-xs text-accent hover:underline">Fiche client</Link>}
           </Card>

@@ -17,6 +17,7 @@ import { markListingAction, saveSeoAction } from "./actions";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { DAYS, DAY_LABELS, GOOGLE_DESCRIPTION_MAX, SLOTS_PER_DAY } from "@/lib/google/fiche-edit";
 import { getGoogleFicheEdit } from "@/lib/services/google-fiche-edit";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
@@ -121,7 +122,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div><Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label><Input id="s-cui" name="cuisines" defaultValue={p?.cuisines.join(", ") ?? ""} placeholder="Ex. française, bistronomique" /></div>
                   <div><Label htmlFor="s-price">Gamme de prix</Label><Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}><option value="">—</option>{PRICE_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}</Select></div>
-                  <div><Label htmlFor="s-phone">Téléphone public</Label><Input id="s-phone" name="phone" type="tel" defaultValue={gf ? gf.phone : p?.phone ?? ""} /></div>
+                  <div><Label htmlFor="s-phone">Téléphone public</Label><Input id="s-phone" name="phone" type="tel" defaultValue={gf ? gf.phone : formatPhone(p?.phone)} /></div>
                   <div><Label htmlFor="s-email">E-mail public</Label><Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} /></div>
                   <div><Label htmlFor="s-web">Site internet</Label><Input id="s-web" name="website" type="url" defaultValue={gf ? gf.website : p?.website ?? ""} placeholder="https://" /></div>
                   <div><Label htmlFor="s-menu">Lien de la carte</Label><Input id="s-menu" name="menuUrl" type="url" defaultValue={p?.menuUrl ?? ""} placeholder="https://" /></div>

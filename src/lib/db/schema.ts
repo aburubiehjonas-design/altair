@@ -8,6 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { WorkPermit } from "../team/work-permits";
+import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -192,6 +193,8 @@ export const establishmentGroups = pgTable("establishment_groups", {
 });
 
 export const establishmentGroupEstablishments = pgTable("establishment_group_establishments", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   groupId: uuid("group_id").notNull().references(() => establishmentGroups.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references((): AnyPgColumn => establishments.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.groupId, t.establishmentId] }), index("establishment_group_establishments_est_idx").on(t.establishmentId)]);
@@ -245,7 +248,7 @@ export const establishments = pgTable("establishments", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
-  kind: text("kind").notNull().default("restaurant"),
+  kind: text("kind").notNull().default("restaurant").$type<(typeof ESTABLISHMENT_KIND_CODES)[number]>(),
   /** Type de restaurant (v0.270 : gastronomique, brasserie, fast-food…), réglé par Admin ALTAIR : choisit les fonds d'affiche reçus. */
   restaurantStyle: text("restaurant_style"),
   addressLine: text("address_line"),
@@ -288,9 +291,13 @@ export const establishments = pgTable("establishments", {
    */
   weatherPlace: text("weather_place"),
   weatherAddress: text("weather_address"),
-}, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`)]);
+}, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`),
+  check("establishments_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(ESTABLISHMENT_KIND_CODES))})`),
+]);
 
 export const membershipEstablishments = pgTable("membership_establishments", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   membershipId: uuid("membership_id").notNull().references(() => memberships.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.membershipId, t.establishmentId] })]);
@@ -705,7 +712,7 @@ export const supplierLogos = pgTable("supplier_logos", {
 export const platformCatalogItems = pgTable("platform_catalog_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  unit: text("unit").notNull(),
+  unit: text("unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   category: text("category").notNull().default("food"),
   family: text("family"),
   packLabel: text("pack_label"),
@@ -723,6 +730,7 @@ export const platformCatalogItems = pgTable("platform_catalog_items", {
   uniqueIndex("platform_catalog_name_unit_uq").on(sql`lower(${t.name})`, t.unit).where(sql`${t.archivedAt} IS NULL`),
   check("platform_catalog_pack_ck", sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
   check("platform_catalog_vat_ck", sql`${t.vatRate} IS NULL OR ${t.vatRate} IN (0, 0.055, 0.10, 0.20)`),
+  check("platform_catalog_items_unit_ck", sql`${t.unit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
 ]);
 
 /** Fournisseurs de la base Achats commune (v0.227, « partage tout ») : fiche, conditions et planning de commande. */
@@ -767,7 +775,7 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   label: text("label"),
   priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
-  contentUnit: text("content_unit").notNull(),
+  contentUnit: text("content_unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   packLabel: text("pack_label"),
   /** Poids ou volume d'une unité vendue (v0.259, ex. 75 cl la bouteille, 2,5 kg la barquette) : L, cl, kg ou g. */
   netQuantity: numeric("net_quantity", { precision: 19, scale: 4 }),
@@ -785,6 +793,7 @@ export const platformCatalogOffers = pgTable("platform_catalog_offers", {
   index("platform_offers_item_idx").on(t.itemId),
   uniqueIndex("platform_offers_active_uq").on(t.supplierId, t.itemId, sql`lower(coalesce(${t.supplierRef}, ''))`).where(sql`${t.archivedAt} IS NULL`),
   check("platform_offers_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+  check("platform_catalog_offers_content_unit_ck", sql`${t.contentUnit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
 ]);
 
 /** Fournisseurs de la base Achats attribués à un compte en mode « seulement ceux cochés » (v0.230, Admin ALTAIR › fiche client). */
@@ -888,7 +897,7 @@ export const purchaseItems = pgTable("purchase_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  unit: text("unit").notNull(),
+  unit: text("unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   category: text("category").notNull(),
   /** Famille libre (ex. Fruits, Bière) et zone de stockage (ex. Chambre froide). */
   family: text("family"),
@@ -939,6 +948,7 @@ export const purchaseItems = pgTable("purchase_items", {
   check("purchase_items_catalog_ck", sql`${t.catalogPriceHt} IS NULL OR ${t.catalogPriceHt} >= 0`),
   uniqueIndex("purchase_items_org_name_unit_uq").on(t.organizationId, sql`lower(${t.name})`, t.unit),
   uniqueIndex("purchase_items_org_barcode_uq").on(t.organizationId, t.barcode).where(sql`${t.barcode} IS NOT NULL`),
+  check("purchase_items_unit_ck", sql`${t.unit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
 ]);
 
 /**
@@ -1094,7 +1104,7 @@ export const recipes = pgTable("recipes", {
   method: text("method"),
   /** Rendement d'une préparation (ex. 2 L de fond) : permet de l'utiliser en sous-recette au poids ou au volume. */
   yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
-  yieldUnit: text("yield_unit"),
+  yieldUnit: text("yield_unit").$type<(typeof YIELD_UNIT_CODES)[number]>(),
   /** Étapes de fabrication, dans l'ordre. */
   steps: jsonb("steps").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   /** Marge brute minimum visée (% du prix de vente HT) ; null = valeur par défaut. */
@@ -1122,6 +1132,7 @@ export const recipes = pgTable("recipes", {
   check("recipes_yield_ck", sql`(${t.yieldQuantity} IS NULL AND ${t.yieldUnit} IS NULL) OR (${t.yieldQuantity} > 0 AND ${t.yieldUnit} IS NOT NULL)`),
   check("recipes_margin_ck", sql`${t.targetMarginPct} IS NULL OR (${t.targetMarginPct} >= 0 AND ${t.targetMarginPct} < 100)`),
   check("recipes_quality_ck", sql`(${t.portionWeightG} IS NULL OR ${t.portionWeightG} BETWEEN 1 AND 20000) AND (${t.qualityTolerancePct} IS NULL OR ${t.qualityTolerancePct} BETWEEN 1 AND 50)`),
+  check("recipes_yield_unit_ck", sql`${t.yieldUnit} IS NULL OR ${t.yieldUnit} IN (${sql.raw(sqlInList(YIELD_UNIT_CODES))})`),
 ]);
 
 export const recipeLines = pgTable("recipe_lines", {
@@ -1164,7 +1175,7 @@ export const recipeVersions = pgTable("recipe_versions", {
   effectiveFrom: date("effective_from", { mode: "string" }),
   portions: numeric("portions", { precision: 10, scale: 2 }).notNull(),
   yieldQuantity: numeric("yield_quantity", { precision: 19, scale: 4 }),
-  yieldUnit: text("yield_unit"),
+  yieldUnit: text("yield_unit").$type<(typeof YIELD_UNIT_CODES)[number]>(),
   lines: jsonb("lines").$type<{ itemId: string | null; subRecipeId: string | null; quantity: string; unit: string; wastePct?: string | null }[]>().notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
@@ -1174,6 +1185,7 @@ export const recipeVersions = pgTable("recipe_versions", {
   uniqueIndex("recipe_versions_origin_uq").on(t.recipeId).where(sql`${t.effectiveFrom} IS NULL`),
   index("recipe_versions_org_idx").on(t.organizationId, t.effectiveFrom),
   check("recipe_versions_ck", sql`${t.version} >= 1 AND ${t.portions} > 0 AND ((${t.version} = 1) = (${t.effectiveFrom} IS NULL))`),
+  check("recipe_versions_yield_unit_ck", sql`${t.yieldUnit} IS NULL OR ${t.yieldUnit} IN (${sql.raw(sqlInList(YIELD_UNIT_CODES))})`),
 ]);
 
 /* ──────────────── Stock en continu et pertes (lot 3 bis, étape 1) ──────────────── */
@@ -1820,7 +1832,7 @@ export const planningAbsences = pgTable("planning_absences", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
   date: date("date").notNull(),
-  kind: text("kind").notNull(),
+  kind: text("kind").notNull().$type<(typeof ABSENCE_KIND_CODES)[number]>(),
   /** journee, matin, apres_midi */
   part: text("part").notNull().default("journee"),
   note: text("note"),
@@ -1829,6 +1841,7 @@ export const planningAbsences = pgTable("planning_absences", {
 }, (t) => [
   uniqueIndex("planning_absences_uq").on(t.employeeId, t.date, t.part),
   check("planning_absences_part_ck", sql`${t.part} IN ('journee', 'matin', 'apres_midi')`),
+  check("planning_absences_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(ABSENCE_KIND_CODES))})`),
 ]);
 
 /**
@@ -1926,7 +1939,7 @@ export const absenceRequests = pgTable("absence_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(),
+  kind: text("kind").notNull().$type<(typeof ABSENCE_KIND_CODES)[number]>(),
   part: text("part").notNull().default("journee"),
   startDate: date("start_date").notNull(),
   endDate: date("end_date").notNull(),
@@ -1942,6 +1955,7 @@ export const absenceRequests = pgTable("absence_requests", {
   index("absence_requests_emp_idx").on(t.employeeId),
   check("absence_requests_status_ck", sql`${t.status} IN ('en_attente', 'acceptee', 'refusee', 'annulee')`),
   check("absence_requests_dates_ck", sql`${t.endDate} >= ${t.startDate}`),
+  check("absence_requests_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(ABSENCE_KIND_CODES))})`),
 ]);
 
 /** Réglages des compteurs de congés d'un établissement (absence de ligne = jours ouvrables, heures sup payées). */
@@ -1975,41 +1989,6 @@ export const leaveAdjustments = pgTable("leave_adjustments", {
   index("leave_adjustments_emp_idx").on(t.employeeId),
   check("leave_adjustments_counter_ck", sql`${t.counter} IN ('cp_n1', 'cp_n', 'rc')`),
   check("leave_adjustments_amount_ck", sql`${t.amount} <> 0 AND abs(${t.amount}) <= 500`),
-]);
-
-/**
- * RETIRÉ en v0.149 (ADR-161) : plus aucun code ne lit ni n'écrit cette table, gardée pour ne supprimer aucune donnée.
- * Échange de shift entre salariés (v0.101) : le demandeur propose de donner son shift à un collègue (cession),
- * ou de l'échanger contre un shift du collègue (échange). Le collègue accepte ou refuse, puis un responsable valide :
- * c'est seulement à ce moment que le planning change. Statuts : attente_collegue → attente_responsable → acceptee,
- * ou refusee (par le collègue ou le responsable), annulee (par le demandeur), expiree (shift passé ou modifié entre-temps).
- */
-export const shiftSwaps = pgTable("shift_swaps", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  shiftId: uuid("shift_id").references(() => shifts.id, { onDelete: "set null" }),
-  fromEmployeeId: uuid("from_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
-  toEmployeeId: uuid("to_employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
-  /** Shift du collègue pris en retour (échange) ; null = cession simple. */
-  counterShiftId: uuid("counter_shift_id").references(() => shifts.id, { onDelete: "set null" }),
-  /** Horaires figés à la demande : si le shift change entre-temps, la demande expire au lieu d'échanger autre chose. */
-  shiftSnapshot: text("shift_snapshot").notNull(),
-  counterSnapshot: text("counter_snapshot"),
-  message: text("message"),
-  status: text("status").notNull().default("attente_collegue"),
-  colleagueAnsweredAt: timestamp("colleague_answered_at", { withTimezone: true }),
-  decidedBy: uuid("decided_by").references(() => users.id),
-  decidedAt: timestamp("decided_at", { withTimezone: true }),
-  decisionNote: text("decision_note"),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  createdAt: createdAt(),
-}, (t) => [
-  index("shift_swaps_est_status_idx").on(t.establishmentId, t.status),
-  index("shift_swaps_from_idx").on(t.fromEmployeeId),
-  index("shift_swaps_to_idx").on(t.toEmployeeId),
-  check("shift_swaps_status_ck", sql`${t.status} IN ('attente_collegue', 'attente_responsable', 'acceptee', 'refusee', 'annulee', 'expiree')`),
-  check("shift_swaps_people_ck", sql`${t.fromEmployeeId} <> ${t.toEmployeeId}`),
 ]);
 
 /** Fichiers du salarié déposés par la direction (bulletins de paie, pièces, documents). Contenu en base, 5 Mo maximum. */
@@ -2077,7 +2056,7 @@ export const jobOpenings = pgTable("job_openings", {
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   team: text("team").notNull(),
-  contractKind: text("contract_kind").notNull().default("cdi"),
+  contractKind: text("contract_kind").notNull().default("cdi").$type<(typeof CONTRACT_KIND_CODES)[number]>(),
   weeklyHours: numeric("weekly_hours", { precision: 6, scale: 2 }),
   startWanted: date("start_wanted", { mode: "string" }),
   description: text("description"),
@@ -2091,6 +2070,7 @@ export const jobOpenings = pgTable("job_openings", {
   index("job_openings_org_idx").on(t.organizationId, t.establishmentId, t.status),
   check("job_openings_status_ck", sql`${t.status} IN ('ouvert', 'pourvu', 'ferme')`),
   check("job_openings_hours_ck", sql`${t.weeklyHours} IS NULL OR (${t.weeklyHours} > 0 AND ${t.weeklyHours} <= 48)`),
+  check("job_openings_contract_kind_ck", sql`${t.contractKind} IN (${sql.raw(sqlInList(CONTRACT_KIND_CODES))})`),
 ]);
 
 /** Candidat : suivi par étape jusqu'à l'embauche (fiche salarié créée) ou au refus. */
@@ -2103,7 +2083,7 @@ export const candidates = pgTable("candidates", {
   lastName: text("last_name").notNull(),
   email: text("email"),
   phone: text("phone"),
-  source: text("source").notNull().default("autre"),
+  source: text("source").notNull().default("autre").$type<(typeof CANDIDATE_SOURCE_CODES)[number]>(),
   stage: text("stage").notNull().default("nouveau"),
   stageChangedAt: timestamp("stage_changed_at", { withTimezone: true }).notNull().defaultNow(),
   interviewAt: timestamp("interview_at", { withTimezone: true }),
@@ -2123,6 +2103,7 @@ export const candidates = pgTable("candidates", {
   index("candidates_opening_idx").on(t.jobOpeningId),
   check("candidates_stage_ck", sql`${t.stage} IN ('nouveau', 'preselection', 'entretien', 'essai', 'offre', 'embauche', 'refuse', 'desiste')`),
   check("candidates_rating_ck", sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 5`),
+  check("candidates_source_ck", sql`${t.source} IN (${sql.raw(sqlInList(CANDIDATE_SOURCE_CODES))})`),
 ]);
 
 /** Modèle d'intégration de l'organisation : étapes proposées à chaque nouvel arrivant (équipe vide = toutes les équipes). */
@@ -2271,6 +2252,8 @@ export const skills = pgTable("skills", {
 
 /** Niveau d'un salarié sur une compétence : 0 non formé, 1 en formation, 2 autonome, 3 confirmé, 4 référent (forme les autres). */
 export const employeeSkills = pgTable("employee_skills", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
   skillId: uuid("skill_id").notNull().references(() => skills.id, { onDelete: "cascade" }),
@@ -2402,7 +2385,7 @@ export const equipment = pgTable("equipment", {
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   /** refrigerateur, chambre_positive, congelateur, chambre_negative, vitrine, saladette, cellule, maintien_chaud, autre */
-  kind: text("kind").notNull(),
+  kind: text("kind").notNull().$type<(typeof EQUIPMENT_KIND_CODES)[number]>(),
   location: text("location"),
   /** Relevé de température suivi (HACCP). */
   tempTracked: boolean("temp_tracked").notNull().default(true),
@@ -2421,7 +2404,7 @@ export const equipment = pgTable("equipment", {
   /** Entretien préventif tous les N mois (null : pas d'entretien planifié). */
   serviceEveryMonths: integer("service_every_months"),
   /** Prix d'achat HT (facultatif) : sert à juger si un équipement coûte trop cher en réparations. */
-  purchasePriceHt: numeric("purchase_price_ht", { precision: 12, scale: 2 }),
+  purchasePriceHt: numeric("purchase_price_ht", { precision: 19, scale: 2 }),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
@@ -2431,6 +2414,7 @@ export const equipment = pgTable("equipment", {
   check("equipment_range_ck", sql`${t.tempMin} IS NULL OR ${t.tempMax} IS NULL OR ${t.tempMin} <= ${t.tempMax}`),
   check("equipment_rpd_ck", sql`${t.readingsPerDay} BETWEEN 1 AND 4`),
   check("equipment_price_ck", sql`${t.purchasePriceHt} IS NULL OR ${t.purchasePriceHt} >= 0`),
+  check("equipment_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(EQUIPMENT_KIND_CODES))})`),
 ]);
 
 /** Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule avec un motif (trace). Plage figée au moment du relevé. */
@@ -2843,6 +2827,8 @@ export const receptionControlPhotos = pgTable("reception_control_photos", {
 ]);
 
 export const receptionControlLines = pgTable("reception_control_lines", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   controlId: uuid("control_id").notNull().references(() => receptionControls.id, { onDelete: "cascade" }),
@@ -3311,7 +3297,7 @@ export const maintenanceInterventions = pgTable("maintenance_interventions", {
   kind: text("kind").notNull(),
   provider: text("provider"),
   description: text("description").notNull(),
-  costHt: numeric("cost_ht", { precision: 12, scale: 2 }),
+  costHt: numeric("cost_ht", { precision: 19, scale: 2 }),
   invoiceRef: text("invoice_ref"),
   nextDueOn: date("next_due_on", { mode: "string" }),
   recordedBy: uuid("recorded_by").notNull().references(() => users.id),
@@ -3534,7 +3520,7 @@ export const customers = pgTable("customers", {
   /** Accord pour recevoir les nouvelles du restaurant par WhatsApp (v0.447), coché par le client à la réservation en ligne ou noté par l'équipe. */
   consentWhatsapp: boolean("consent_whatsapp").notNull().default(false),
   consentAt: timestamp("consent_at", { withTimezone: true }),
-  consentSource: text("consent_source"),
+  consentSource: text("consent_source").$type<(typeof CONSENT_SOURCE_CODES)[number]>(),
   /** Fiche anonymisée (droit à l'effacement) : coordonnées et notes effacées, historique chiffré conservé. */
   anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -3543,6 +3529,7 @@ export const customers = pgTable("customers", {
   index("customers_org_idx").on(t.organizationId, t.lastName),
   index("customers_phone_idx").on(t.organizationId, t.phone),
   index("customers_email_idx").on(t.organizationId, t.email),
+  check("customers_consent_source_ck", sql`${t.consentSource} IS NULL OR ${t.consentSource} IN (${sql.raw(sqlInList(CONSENT_SOURCE_CODES))})`),
 ]);
 
 /**
@@ -3561,7 +3548,7 @@ export const reservations = pgTable("reservations", {
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   covers: integer("covers").notNull(),
   status: text("status").notNull().default("confirmee"),
-  source: text("source").notNull().default("telephone"),
+  source: text("source").notNull().default("telephone").$type<(typeof RESERVATION_SOURCE_CODES)[number]>(),
   name: text("name").notNull(),
   phone: text("phone"),
   email: text("email"),
@@ -3591,6 +3578,7 @@ export const reservations = pgTable("reservations", {
   check("reservations_status_ck", sql`${t.status} IN ('en_attente', 'confirmee', 'arrivee', 'terminee', 'no_show', 'annulee')`),
   check("reservations_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
   check("reservations_time_ck", sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.endsAt} > ${t.startsAt}`),
+  check("reservations_source_ck", sql`${t.source} IN (${sql.raw(sqlInList(RESERVATION_SOURCE_CODES))})`),
 ]);
 
 /**
@@ -3925,7 +3913,7 @@ export const quotes = pgTable("quotes", {
   /** DEV-AAAA-0001, unique dans l'organisation. */
   number: text("number").notNull(),
   title: text("title").notNull(),
-  eventKind: text("event_kind"),
+  eventKind: text("event_kind").$type<(typeof EVENT_KIND_CODES)[number]>(),
   eventDate: date("event_date", { mode: "string" }),
   eventTime: text("event_time"),
   guests: integer("guests"),
@@ -3971,6 +3959,8 @@ export const quotes = pgTable("quotes", {
   check("quotes_status_ck", sql`${t.status} IN ('brouillon', 'envoye', 'accepte', 'refuse', 'annule')`),
   check("quotes_valid_ck", sql`${t.validUntil} >= ${t.issuedOn}`),
   check("quotes_guests_ck", sql`${t.guests} IS NULL OR ${t.guests} > 0`),
+  check("quotes_event_kind_ck", sql`${t.eventKind} IS NULL OR ${t.eventKind} IN (${sql.raw(sqlInList(EVENT_KIND_CODES))})`),
+  check("quotes_event_time_ck", sql`${t.eventTime} IS NULL OR ${t.eventTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
 ]);
 
 /** Photos jointes à une demande d'avoir (produit abîmé, colis ouvert, étiquette) : 4 au maximum, 5 Mo chacune. */
@@ -4462,7 +4452,7 @@ export const leads = pgTable("leads", {
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "restrict" }),
   title: text("title").notNull(),
-  eventKind: text("event_kind"),
+  eventKind: text("event_kind").$type<(typeof EVENT_KIND_CODES)[number]>(),
   eventDate: date("event_date", { mode: "string" }),
   guests: integer("guests"),
   /** Budget annoncé par le client (TTC) : une indication, jamais un chiffre d'affaires. */
@@ -4472,7 +4462,7 @@ export const leads = pgTable("leads", {
   email: text("email"),
   phone: text("phone"),
   customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
-  source: text("source"),
+  source: text("source").$type<(typeof LEAD_SOURCE_CODES)[number]>(),
   stage: text("stage").notNull().default("nouveau"),
   lostReason: text("lost_reason"),
   nextActionOn: date("next_action_on", { mode: "string" }),
@@ -4491,6 +4481,8 @@ export const leads = pgTable("leads", {
   check("leads_stage_ck", sql`${t.stage} IN ('nouveau', 'contacte', 'devis', 'negociation', 'gagne', 'perdu')`),
   check("leads_guests_ck", sql`${t.guests} IS NULL OR (${t.guests} > 0 AND ${t.guests} <= 5000)`),
   check("leads_budget_ck", sql`${t.budgetTtc} IS NULL OR ${t.budgetTtc} >= 0`),
+  check("leads_source_ck", sql`${t.source} IS NULL OR ${t.source} IN (${sql.raw(sqlInList(LEAD_SOURCE_CODES))})`),
+  check("leads_event_kind_ck", sql`${t.eventKind} IS NULL OR ${t.eventKind} IN (${sql.raw(sqlInList(EVENT_KIND_CODES))})`),
 ]);
 
 /** Historique d'une demande : notes, appels, e-mails, visites, changements d'étape, devis. */
@@ -4498,11 +4490,13 @@ export const leadActivities = pgTable("lead_activities", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   leadId: uuid("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(),
+  kind: text("kind").notNull().$type<(typeof LEAD_ACTIVITY_KIND_CODES)[number]>(),
   text: text("text").notNull(),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
-}, (t) => [index("lead_activities_lead_idx").on(t.leadId, t.createdAt)]);
+}, (t) => [index("lead_activities_lead_idx").on(t.leadId, t.createdAt),
+  check("lead_activities_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(LEAD_ACTIVITY_KIND_CODES))})`),
+]);
 
 /* ───────── Investissements (simulations de rachat et de projets) ───────── */
 
@@ -4995,10 +4989,12 @@ export const clockQrSettings = pgTable("clock_qr_settings", {
    * Photo à la borne (v0.412, audit RH-002 / CNIL) : « jamais », « hasard » (environ 1 pointage sur 5, par défaut) ou
    * « toujours ». La CNIL juge excessive une photo systématique ; la signature reste demandée à chaque pointage.
    */
-  photoMode: text("photo_mode").notNull().default("hasard"),
+  photoMode: text("photo_mode").notNull().default("hasard").$type<(typeof CLOCK_PHOTO_MODE_CODES)[number]>(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  check("clock_qr_settings_photo_mode_ck", sql`${t.photoMode} IN (${sql.raw(sqlInList(CLOCK_PHOTO_MODE_CODES))})`),
+]);
 
 /* ── Inscription publique des restaurants ───────────────────────────────── */
 
@@ -5250,6 +5246,7 @@ export const marketingEvents = pgTable("marketing_events", {
   check("marketing_events_status_ck", sql`${t.status} IN ('a_venir', 'pret')`),
   check("marketing_events_lead_ck", sql`${t.leadDays} BETWEEN 0 AND 60`),
   check("marketing_events_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.eventDate}`),
+  check("marketing_events_event_time_ck", sql`${t.eventTime} IS NULL OR ${t.eventTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
 ]);
 
 /** Calendrier marketing (v0.402) : moments de l'année ajoutés tout seuls, par établissement. */
@@ -5289,6 +5286,8 @@ export const menuCardSources = pgTable("menu_card_sources", {
 
 /** Image de chaque page de la carte d'origine (PNG), fond verrouillé de l'éditeur. */
 export const menuCardPages = pgTable("menu_card_pages", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   sourceId: uuid("source_id").notNull().references(() => menuCardSources.id, { onDelete: "cascade" }),
@@ -5391,21 +5390,21 @@ export const payrollParameters = pgTable("payroll_parameters", {
   /** Origine du taux (ex. « taux transmis par le cabinet le 12/11/2026 »). */
   sourceNote: text("source_note"),
   /** Productivité minimale visée (CA HT par heure planifiée, v0.134) : heures max du jour = ventes budgétées ÷ ce seuil. Null = non renseignée. */
-  minProductivityHt: numeric("min_productivity_ht", { precision: 10, scale: 2 }),
+  minProductivityHt: numeric("min_productivity_ht", { precision: 19, scale: 2 }),
   /** Valeur d'un repas pris sur place (avantage en nature, v0.135), à valider par l'expert-comptable. Null = repas non valorisés. */
-  mealValue: numeric("meal_value", { precision: 8, scale: 4 }),
+  mealValue: numeric("meal_value", { precision: 19, scale: 4 }),
   /** Objectif du planning (v0.361) : heures planifiées maximum sur la semaine, tous salariés. Null = pas d'objectif. */
   maxWeeklyHours: numeric("max_weekly_hours", { precision: 7, scale: 2 }),
   /** Objectif du planning (v0.375) : coût estimé maximum des shifts sur la semaine, en euros. Null = pas d'objectif. */
-  maxWeeklyCost: numeric("max_weekly_cost", { precision: 12, scale: 2 }),
+  maxWeeklyCost: numeric("max_weekly_cost", { precision: 19, scale: 2 }),
   /** Objectifs du mois (v0.375) : heures et coût estimé maximum des shifts sur le mois civil. Null = pas d'objectif. */
   maxMonthlyHours: numeric("max_monthly_hours", { precision: 8, scale: 2 }),
-  maxMonthlyCost: numeric("max_monthly_cost", { precision: 12, scale: 2 }),
+  maxMonthlyCost: numeric("max_monthly_cost", { precision: 19, scale: 2 }),
   /** Période suivie dans le panneau du planning (v0.375) : « semaine » ou « mois ». Null = semaine. */
   objectivePeriod: text("objective_period"),
   /** CA HT visé (v0.408) par semaine et par mois : avec la masse salariale max en %, remplit coût max, heures max et productivité. Null = non fixé. */
-  targetWeeklySalesHt: numeric("target_weekly_sales_ht", { precision: 12, scale: 2 }),
-  targetMonthlySalesHt: numeric("target_monthly_sales_ht", { precision: 12, scale: 2 }),
+  targetWeeklySalesHt: numeric("target_weekly_sales_ht", { precision: 19, scale: 2 }),
+  targetMonthlySalesHt: numeric("target_monthly_sales_ht", { precision: 19, scale: 2 }),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [
@@ -5653,7 +5652,7 @@ export const supplierOffers = pgTable("supplier_offers", {
   label: text("label"),
   priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
-  contentUnit: text("content_unit").notNull(),
+  contentUnit: text("content_unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   priceDate: date("price_date"),
   source: text("source").notNull().default("manual"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -6149,7 +6148,7 @@ export const cashCounts = pgTable("cash_counts", {
   kind: text("kind").notNull(),
   /** Nombre de billets et pièces par valeur (« 50 », « 0.20 »…). */
   denominations: jsonb("denominations").$type<Record<string, number>>().notNull(),
-  countedTotal: numeric("counted_total", { precision: 12, scale: 2 }).notNull(),
+  countedTotal: numeric("counted_total", { precision: 19, scale: 2 }).notNull(),
   comment: text("comment"),
   /** Photo du ticket Z ou de l'enveloppe (facultative). */
   photo: bytea("photo"),
@@ -6178,7 +6177,7 @@ export const cashWithdrawals = pgTable("cash_withdrawals", {
   businessDay: date("business_day", { mode: "string" }).notNull(),
   /** fournisseur, banque, pourboires, avance, autre */
   kind: text("kind").notNull(),
-  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  amount: numeric("amount", { precision: 19, scale: 2 }).notNull(),
   label: text("label").notNull(),
   /** Photo du reçu ou du bordereau (facultative). */
   photo: bytea("photo"),
@@ -6546,6 +6545,8 @@ export const googlePosts = pgTable("google_posts", {
   check("google_posts_summary_ck", sql`char_length(${t.summary}) BETWEEN 1 AND 1500`),
   check("google_posts_cta_ck", sql`${t.ctaType} IS NULL OR ${t.ctaType} IN ('BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL')`),
   check("google_posts_image_ck", sql`(${t.image} IS NULL) = (${t.imageMime} IS NULL)`),
+  check("google_posts_event_start_time_ck", sql`${t.eventStartTime} IS NULL OR ${t.eventStartTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
+  check("google_posts_event_end_time_ck", sql`${t.eventEndTime} IS NULL OR ${t.eventEndTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
 ]);
 
 /**
@@ -6627,7 +6628,7 @@ export const supplierOfferPrices = pgTable("supplier_offer_prices", {
   offerId: uuid("offer_id").notNull().references(() => supplierOffers.id, { onDelete: "cascade" }),
   priceHt: numeric("price_ht", { precision: 19, scale: 6 }).notNull(),
   contentQuantity: numeric("content_quantity", { precision: 19, scale: 4 }).notNull(),
-  contentUnit: text("content_unit").notNull(),
+  contentUnit: text("content_unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   effectiveDate: date("effective_date", { mode: "string" }).notNull(),
   source: text("source").notNull(),
   createdBy: uuid("created_by").references(() => users.id),
@@ -6636,6 +6637,7 @@ export const supplierOfferPrices = pgTable("supplier_offer_prices", {
   index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
   check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
   check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
+  check("supplier_offer_prices_content_unit_ck", sql`${t.contentUnit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
 ]);
 
 /**
@@ -6720,23 +6722,6 @@ export const tabletDevices = pgTable("tablet_devices", {
   uniqueIndex("tablet_devices_token_uq").on(t.tokenHash),
   uniqueIndex("tablet_devices_pairing_uq").on(t.pairingCodeHash),
   check("tablet_devices_mode_ck", sql`${t.mode} IN ('pointeuse', 'haccp', 'achats')`),
-]);
-
-/**
- * Code HACCP de l'établissement (v0.193) : fixé par le responsable, il ouvre l'HACCP seul sur les tablettes et téléphones
- * appairés de cet établissement, sans choisir de salarié. Empreinte seule en base ; blocage après plusieurs erreurs.
- */
-export const haccpAccessCodes = pgTable("haccp_access_codes", {
-  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  pinHash: text("pin_hash").notNull(),
-  failedAttempts: integer("failed_attempts").notNull().default(0),
-  lockedUntil: timestamp("locked_until", { withTimezone: true }),
-  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("haccp_access_codes_org_idx").on(t.organizationId),
-  check("haccp_access_codes_failed_ck", sql`${t.failedAttempts} >= 0`),
 ]);
 
 /** Photo prise par la borne au moment du pointage (facultative), effacée après 31 jours. */
@@ -7052,6 +7037,7 @@ export const reservationWaitlist = pgTable("reservation_waitlist", {
   check("reservation_waitlist_covers_ck", sql`${t.covers} BETWEEN 1 AND 500`),
   check("reservation_waitlist_time_ck", sql`${t.timeFrom} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' AND ${t.timeTo} >= ${t.timeFrom}`),
   check("reservation_waitlist_contact_ck", sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
+  check("reservation_waitlist_offered_time_ck", sql`${t.offeredTime} IS NULL OR ${t.offeredTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
 ]);
 
 /* ──────────────── Médiathèque (v0.164) ──────────────── */
@@ -7158,19 +7144,22 @@ export const priceRequests = pgTable("price_requests", {
 
 /** Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). */
 export const priceRequestLines = pgTable("price_request_lines", {
+  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   requestId: uuid("request_id").notNull().references(() => priceRequests.id, { onDelete: "cascade" }),
   position: integer("position").notNull(),
   itemId: uuid("item_id").notNull().references(() => purchaseItems.id, { onDelete: "restrict" }),
   label: text("label").notNull(),
-  unit: text("unit").notNull(),
+  unit: text("unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
   amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
   packSize: numeric("pack_size", { precision: 19, scale: 4 }),
   packLabel: text("pack_label"),
 }, (t) => [
   uniqueIndex("price_request_lines_item_uq").on(t.requestId, t.itemId),
   check("price_request_lines_amount_ck", sql`${t.amount} > 0`),
+  check("price_request_lines_unit_ck", sql`${t.unit} IN (${sql.raw(sqlInList(PURCHASE_UNIT_CODES))})`),
 ]);
 
 /** Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). */

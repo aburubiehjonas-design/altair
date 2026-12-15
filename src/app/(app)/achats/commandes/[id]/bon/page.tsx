@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { getOrder } from "@/lib/services/orders";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../order-forms";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Bon de commande" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -27,7 +28,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
         <div><p className="text-[11px] uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
-          {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}{supplier.phone && <p>{supplier.phone}</p>}</div>
+          {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}{supplier.phone && <p>{formatPhone(supplier.phone)}</p>}</div>
         <div className="text-right"><p>Date de commande : {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}</p><p className="font-medium">Livraison souhaitée : {day(o.expectedDate)}</p></div>
       </section>
       <table className="mt-6 w-full border-collapse">
