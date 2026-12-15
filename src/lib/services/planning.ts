@@ -367,10 +367,18 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
   const rowIds = rows.map((r) => r.employee.id);
   const history = rowIds.length ? await dbx.select({ employeeId: schema.shifts.employeeId, date: schema.shifts.date, startTime: schema.shifts.startTime, endTime: schema.shifts.endTime, breakMinutes: schema.shifts.breakMinutes })
     .from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, rowIds), gte(schema.shifts.date, addDays(monday, -77)), lte(schema.shifts.date, addDays(monday, -1)))) : [];
-  const previousWeeks = (id: string) => Array.from({ length: 11 }, (_, i) => {
-    const from = addDays(monday, -77 + i * 7), to = addDays(from, 6);
-    return history.filter((h) => h.employeeId === id && h.date >= from && h.date <= to).reduce((n, h) => n + workedMinutes(h), 0);
-  });
+  // Minutes par salarié et par semaine, calculées en un seul passage (et non 11 parcours de l'historique par salarié).
+  const weekStarts = Array.from({ length: 11 }, (_, i) => addDays(monday, -77 + i * 7));
+  const weeklyMinutes = new Map<string, number[]>();
+  for (const h of history) {
+    if (!h.employeeId) continue;
+    const i = weekStarts.findLastIndex((w) => h.date >= w);
+    if (i < 0) continue;
+    let weeks = weeklyMinutes.get(h.employeeId);
+    if (!weeks) weeklyMinutes.set(h.employeeId, (weeks = Array<number>(11).fill(0)));
+    weeks[i]! += workedMinutes(h);
+  }
+  const previousWeeks = (id: string) => weeklyMinutes.get(id) ?? Array<number>(11).fill(0);
   const alerts: ComplianceAlert[] = [];
   for (const r of rows) {
     alerts.push(...checkEmployeeWeek(r.employee.id, r.employee.team, monday, [...prevShifts, ...shiftRows], absences,
@@ -1104,10 +1112,14 @@ export async function cumulativeBalances(ctx: AccessContext, establishmentId: st
   const ids = emps.map((e) => e.id);
   const out = new Map<string, { minutes: number; since: string } | null>();
   if (!ids.length) return out;
+  const S = schema.shifts;
   const [contracts, rows, absences] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
-    () => dbx.select().from(schema.shifts).where(and(eq(schema.shifts.organizationId, ctx.organizationId), inArray(schema.shifts.employeeId, ids), gte(schema.shifts.date, yearStart), lte(schema.shifts.date, sunday))),
-    () => dbx.select().from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, yearStart), lte(schema.planningAbsences.date, sunday)))]);
+    // Une année de shifts : seules les colonnes du calcul (12 mois × 20 salariés ≈ 14 000 lignes par page).
+    () => dbx.select({ employeeId: S.employeeId, date: S.date, startTime: S.startTime, endTime: S.endTime, breakMinutes: S.breakMinutes, actualStart: S.actualStart,
+      actualEnd: S.actualEnd, actualBreakMinutes: S.actualBreakMinutes, noShow: S.noShow, validatedAt: S.validatedAt })
+      .from(S).where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids), gte(S.date, yearStart), lte(S.date, sunday))),
+    () => dbx.select({ employeeId: schema.planningAbsences.employeeId, date: schema.planningAbsences.date, kind: schema.planningAbsences.kind, part: schema.planningAbsences.part }).from(schema.planningAbsences).where(and(eq(schema.planningAbsences.organizationId, ctx.organizationId), inArray(schema.planningAbsences.employeeId, ids), gte(schema.planningAbsences.date, yearStart), lte(schema.planningAbsences.date, sunday)))]);
   // Regroupés une fois par salarié puis par jour : une année d'historique ne fait plus parcourir toutes les lignes
   // pour chaque salarié et chaque semaine (page Planning lente sur une base de 12 mois).
   const byEmpDay = <T extends { employeeId: string | null; date: string }>(list: T[]) => {
