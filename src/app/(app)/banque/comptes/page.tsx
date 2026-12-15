@@ -43,7 +43,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
   const [accounts, rules] = await Promise.all([listAccounts(s.ctx, est.id, { includeArchived: true }), listRules(s.ctx)]);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title="Comptes et règles" actions={<EstablishmentPicker action="/banque/comptes" establishments={scope.establishments} selected={est.id} />}
+      <PageHeader eyebrow="Finance" title="Comptes et règles" actions={<EstablishmentPicker action="/banque/comptes" establishments={scope.establishments} selected={est.id} />}
         description="ALTAIR ne se connecte pas à votre banque : il lit les relevés que vous importez. Le solde de départ et sa date servent de point de départ." />
       {removed !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Compte supprimé avec ${removed} opération(s)${reopened ? ` ; ${reopened} facture(s) remise(s) à payer` : ""}.`} /></div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

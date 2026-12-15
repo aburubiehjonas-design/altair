@@ -42,6 +42,9 @@ beforeAll(async () => {
   await savePennylaneToken(A.ctx, e2, TOKEN, db, fake);
   const csv = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht", "vente;2026-11-10;12:00;T1;Cuisine;10450,00;10;9500,00"].join("\n");
   expect((await importSalesFile(A.ctx, { establishmentId: e1, fileName: "nov.csv", content: csv, today: "2026-12-01" })).ok).toBe(true);
+  // Audit F-09 : un établissement sans Pennylane a aussi des ventes ; elles ne doivent pas gonfler la comparaison.
+  const csv3 = ["type_ligne;date;heure;reference;categorie;montant_ttc;taux_tva;montant_ht", "vente;2026-11-12;12:00;T9;Cuisine;5500,00;10;5000,00"].join("\n");
+  expect((await importSalesFile(A.ctx, { establishmentId: e3, fileName: "nov3.csv", content: csv3, today: "2026-12-01" })).ok).toBe(true);
 });
 afterAll(async () => { await pool.end(); });
 
@@ -56,7 +59,8 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     expect(v.sigPrevious!.chiffreAffaires).toBe("9000.00");
     expect(v.sigPrevious2).toBeNull(); // aucune écriture en 2024 : Donnée manquante
     const ca = v.compare.find((c) => c.key === "revenue")!;
-    expect([ca.accountant, ca.altair, ca.diff]).toEqual(["10000.00", "9500.00", "-500.00"]);
+    expect([ca.accountant, ca.altair, ca.diff]).toEqual(["10000.00", "9500.00", "-500.00"]); // sans les 5 000 € de l'établissement non relié
+    expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
   });
 

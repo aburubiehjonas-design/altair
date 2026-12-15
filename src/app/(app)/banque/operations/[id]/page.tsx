@@ -34,7 +34,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
   const keyword = t.label.replace(/[0-9/.:-]+/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title={formatEUR(Money.of(t.amount))} description={`${day(t.bookingDate)} · ${row.account}`}
+      <PageHeader eyebrow="Finance" title={formatEUR(Money.of(t.amount))} description={`${day(t.bookingDate)} · ${row.account}`}
         actions={<Link href={`/banque/operations?e=${t.establishmentId}`} className={`${btn} border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>Toutes les opérations</Link>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>

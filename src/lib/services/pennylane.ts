@@ -206,6 +206,17 @@ export async function connection(ctx: AccessContext, establishmentId: string, db
   return c ?? null;
 }
 
+/**
+ * Audit Finance F-01/F-16 (v0.459) : Pennylane répond pour au moins un établissement de l'organisation.
+ * Dans ce cas, l'import de relevés disparaît du menu (il reste en secours, à son adresse, pour un établissement sans Pennylane).
+ */
+export async function pennylaneAnswers(ctx: AccessContext, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "bank.view");
+  const C = schema.integrationConnections;
+  const [r] = await dbx.select({ id: C.id }).from(C).where(and(eq(C.organizationId, ctx.organizationId), eq(C.provider, PENNYLANE_PROVIDER), eq(C.status, "connected"))).limit(1);
+  return !!r;
+}
+
 /** Réglages affichables (jamais le jeton, seulement ses 4 derniers caractères). */
 export async function getPennylaneSettings(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");

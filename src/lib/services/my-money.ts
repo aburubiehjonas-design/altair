@@ -7,7 +7,7 @@
 import { and, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, addDays, comparisonPeriod, moneyCards, yearLabel, type LossTotal, type MoneyCard, type Period, type ProfitCompareMode, type ProfitGranularity } from "@/lib/finance";
+import { Money, addDays, comparisonPeriod, moneyCards, salesSide, yearLabel, type RevenueSplit, type LossTotal, type MoneyCard, type Period, type ProfitCompareMode, type ProfitGranularity } from "@/lib/finance";
 import { getOperatingResult, getTicketMetrics } from "./reporting";
 import { LOSS_REASONS } from "./products";
 import { priceRiseAlerts } from "./price-rise-alerts";
@@ -101,6 +101,24 @@ export function lossTotalOf(rows: readonly { value: string | null; n: number; un
   return { amountHt: sum, count: rows.reduce((a, r) => a + r.n, 0), unvalued: rows.reduce((a, r) => a + r.unvalued, 0), lastAt: last ? new Date(last).toISOString() : null };
 }
 
+/** CA HT nourriture et boissons d'après la catégorie des lignes de caisse (interne : droits vérifiés par l'appelant). */
+async function revenueSplit(ctx: AccessContext, establishmentIds: string[], p: Period, dbx: DB): Promise<RevenueSplit | null> {
+  if (!establishmentIds.length) return null;
+  const e = schema.salesEntries;
+  const rows = await dbx.select({ category: e.category, ht: sql<string>`coalesce(sum(${e.amountHt}), 0)::text` }).from(e)
+    .where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds), gte(e.businessDate, p.from), lte(e.businessDate, p.to)))
+    .groupBy(e.category);
+  let food = Money.zero(), drinks = Money.zero(), none = Money.zero();
+  for (const r of rows) {
+    const side = salesSide(r.category);
+    if (side === "drinks") drinks = drinks.add(Money.of(r.ht)); else if (side === "food") food = food.add(Money.of(r.ht)); else none = none.add(Money.of(r.ht));
+  }
+  const total = food.add(drinks).add(none);
+  // Au moins 95 % du CA rangé et les deux côtés présents, sinon la part reste sur le CA total (avec la mention).
+  if (total.isZero() || food.isZero() || drinks.isZero() || none.mul(20).compare(total) > 0) return null;
+  return { foodHt: food.toFixed(), drinksHt: drinks.toFixed() };
+}
+
 export async function myMoney(
   ctx: AccessContext, establishmentIds: string[], period: Period,
   opts: { granularity: ProfitGranularity; hourDate?: string | null },
@@ -116,8 +134,8 @@ export async function myMoney(
   const noLoss: LossTotal = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
 
   const yearOf = async (p: Period): Promise<MoneyYear> => {
-    const [r, losses] = await Promise.all([getOperatingResult(ctx, establishmentIds, p, dbx), canSeeLosses ? lossRows(ctx, establishmentIds, p, dbx) : null]);
-    const cards = moneyCards(r, losses ? lossTotalOf(losses) : noLoss);
+    const [r, losses, split] = await Promise.all([getOperatingResult(ctx, establishmentIds, p, dbx), canSeeLosses ? lossRows(ctx, establishmentIds, p, dbx) : null, revenueSplit(ctx, establishmentIds, p, dbx)]);
+    const cards = moneyCards(r, losses ? lossTotalOf(losses) : noLoss, split);
     const mk = r.chargesByCategory.find((c) => c.category === "marketing");
     return { label: yearLabel(p), period: p, cards: canSeeLosses ? cards : cards.filter((c) => c.key !== "losses"), marketingHt: mk ? Money.of(mk.amountHt).round().toFixed() : null };
   };

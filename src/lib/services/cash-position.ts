@@ -289,7 +289,7 @@ export interface CashAlert { severity: "danger" | "warning"; title: string; deta
 /** Alertes de trésorerie d'une position (fonction pure, testée). */
 export function cashAlertsOf(p: CashPosition, establishmentId: string): CashAlert[] {
   const out: CashAlert[] = [];
-  const href = `/banque/tresorerie?e=${establishmentId}`;
+  const href = `/banque?e=${establishmentId}`;
   const eur = (v: string) => `${Money.of(v).round().toFixed().replace(".", ",")} €`;
   if (p.breach) {
     const soon = p.breach.date <= addDays(p.today, 13);

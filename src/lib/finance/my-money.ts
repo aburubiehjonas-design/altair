@@ -25,6 +25,8 @@ export interface MoneyCard {
   amount: Figure;
   /** Part du CA HT (unité percent), null pour le CA lui-même. */
   share: Figure | null;
+  /** Base de la part : « CA », « CA nourriture » ou « CA boissons » (audit Finance F-15). */
+  shareBase?: string;
   /** Une baisse est une bonne nouvelle (coûts, pertes). */
   lowerIsBetter: boolean;
 }
@@ -32,18 +34,35 @@ export interface MoneyCard {
 const pct = (num: Money, den: Money) => (den.isZero() ? null : num.amount.div(den.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1));
 const money = (f: Figure) => (f.value === null ? null : Money.of(f.value));
 
-function shareOf(amount: Figure, revenue: Figure): Figure {
+function shareOf(amount: Figure, revenue: Figure, base = "CA"): Figure {
   const a = money(amount), r = money(revenue);
   const value = a && r ? pct(a, r) : null;
   return {
-    ...amount, key: `${amount.key}_share`, label: `${amount.label} (part du CA)`, unit: "percent", value,
+    ...amount, key: `${amount.key}_share`, label: `${amount.label} (part du ${base})`, unit: "percent", value,
     status: value === null ? "missing" : amount.status, reliability: value === null ? "none" : amount.reliability,
-    formula: `${amount.label} ÷ CA HT × 100, arrondi à 0,1`,
+    formula: `${amount.label} ÷ ${base} HT × 100, arrondi à 0,1`,
   };
 }
 
+/** CA HT de la caisse séparé en nourriture et boissons, d'après la catégorie de chaque ligne (null : la caisse ne la donne pas). */
+export interface RevenueSplit { foodHt: string | null; drinksHt: string | null }
+
+const DRINK_WORDS = new Set(["boisson", "boissons", "bar", "vin", "vins", "biere", "bieres", "cocktail", "cocktails", "aperitif", "aperitifs", "digestif", "digestifs",
+  "soft", "softs", "cafe", "cafes", "the", "thes", "spiritueux", "alcool", "alcools", "champagne", "champagnes", "drink", "drinks", "eau", "eaux", "jus", "soda", "sodas",
+  "cave", "pression", "whisky", "rhum", "gin", "vodka", "liqueur", "liqueurs", "cidre", "infusion", "infusions", "chaud", "chaudes", "froides"]);
+
+/**
+ * Côté d'une catégorie de caisse (audit Finance F-15) : « drinks » si un mot de boisson y figure (vins, bar, cafés…),
+ * sinon « food » ; null sans catégorie. Comparaison sans accents ni casse, mot par mot (« gâteau » n'est pas « eau »).
+ */
+export function salesSide(category: string | null | undefined): "food" | "drinks" | null {
+  if (!category || !category.trim()) return null;
+  const words = category.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return words.some((w) => DRINK_WORDS.has(w)) ? "drinks" : "food";
+}
+
 /** Les huit cartes de « Mon argent » pour une période. */
-export function moneyCards(r: OperatingResult, losses: LossTotal): MoneyCard[] {
+export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {
   const base = r.revenueHt;
   const cat = (c: string) => r.chargesByCategory.find((x) => x.category === c);
   const amountFig = (key: string, label: string, value: string | null, formula: string, from: Figure, warnings: string[] = []): Figure => ({
@@ -88,8 +107,13 @@ export function moneyCards(r: OperatingResult, losses: LossTotal): MoneyCard[] {
     { key: "gross_margin", amount: grossMargin, share: shareOf(grossMargin, base), lowerIsBetter: false },
     { key: "payroll", amount: payrollFig, share: shareOf(payrollFig, base), lowerIsBetter: true },
     { key: "purchases", amount: purchases, share: shareOf(purchases, base), lowerIsBetter: true },
-    { key: "food", amount: foodFig, share: shareOf(foodFig, base), lowerIsBetter: true },
-    { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, base), lowerIsBetter: true },
+    // Repère du métier : food cost en % du CA nourriture, liquide en % du CA boissons, quand la caisse donne les catégories.
+    split?.foodHt && split.drinksHt
+      ? { key: "food", amount: foodFig, share: shareOf(foodFig, { ...base, value: split.foodHt }, "CA nourriture"), shareBase: "CA nourriture", lowerIsBetter: true }
+      : { key: "food", amount: foodFig, share: shareOf(foodFig, base), lowerIsBetter: true },
+    split?.foodHt && split.drinksHt
+      ? { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, { ...base, value: split.drinksHt }, "CA boissons"), shareBase: "CA boissons", lowerIsBetter: true }
+      : { key: "drinks", amount: drinksFig, share: shareOf(drinksFig, base), lowerIsBetter: true },
     { key: "losses", amount: lossFig, share: shareOf(lossFig, base), lowerIsBetter: true },
   ];
 }

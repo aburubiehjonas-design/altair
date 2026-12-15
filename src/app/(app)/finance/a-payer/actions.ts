@@ -23,7 +23,7 @@ export async function payDecisionAction(f: FormData): Promise<void> {
 
 /** « Payée hors Pennylane » (chèque, espèces) : marque la facture payée dans Pennylane, sur un clic (lot 6). */
 export async function markPaidAction(f: FormData): Promise<void> {
-  const s = await requirePage("bank.manage");
+  const s = await requirePage("pennylane.write");
   const back = String(f.get("back") ?? "/finance/a-payer");
   let code = "payee";
   try {
