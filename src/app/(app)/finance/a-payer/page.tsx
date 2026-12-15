@@ -76,6 +76,8 @@ function Row({ p, canManage, canWrite, multi, names, back }: { p: Payable; canMa
   );
 }
 
+const ROWS_PER_BUCKET = 50;
+
 export default async function PayablesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
   const sp = await searchParams;
@@ -88,6 +90,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const back = `/finance/a-payer?e=${encodeURIComponent(scope.selection)}`;
   const multi = scope.establishmentIds.length > 1;
   const pl = typeof sp.pl === "string" ? PL_MESSAGES[sp.pl] ?? null : null;
+  const showAll = sp.tout === "1";
 
   return (
     <>
@@ -114,14 +117,19 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
         <Tile label="Total bon à payer" value={t.total} />
       </div>
       {list.length ? BUCKETS.map((b) => {
-        const rows = list.filter((p) => p.bucket === b);
-        if (!rows.length) return null;
+        const all = list.filter((p) => p.bucket === b);
+        if (!all.length) return null;
+        // Test de charge 20 restaurants (v0.468) : 50 factures par échéance, le reste sur demande (page légère sur téléphone).
+        const rows = showAll ? all : all.slice(0, ROWS_PER_BUCKET);
         return (
-          <section key={b} className="mb-5" data-bucket={b}>
+          <section key={b} id={b} className="mb-5" data-bucket={b}>
             <h2 className={cn("mb-2 text-sm font-semibold", b === "retard" ? "text-danger" : "text-fg")}>{DUE_BUCKET_LABELS[b]}</h2>
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
               {rows.map((p) => <Row key={p.id} p={p} canManage={canManage} canWrite={canWrite} multi={multi} names={names} back={back} />)}
             </ul>
+            {rows.length < all.length && (
+              <Link href={`${back}&tout=1#${b}`} className="mt-2 inline-block text-sm font-medium text-accent hover:underline">Voir les {all.length} factures</Link>
+            )}
           </section>
         );
       }) : (

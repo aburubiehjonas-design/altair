@@ -12,6 +12,14 @@
 ### Ajouté
 - **UX-36 Contrôle automatique** : `pnpm test:a11y` échoue aussi sur un texte affiché sous 12 px et, au téléphone, sur une cible sous 24 px ; règles WCAG 2.2 AA et `meta-viewport` réactivées ; 16 pages de plus à l'ordinateur, 6 au téléphone. Contrôle complet chaque nuit (`.github/workflows/ux-nuit.yml`, `A11Y_FULL=1` : toutes les pages atteintes par les liens, ordinateur et téléphone), sans mise en ligne.
 - Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-521.
+## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
+
+### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)
+- **Contrôle des commandes, Factures, À payer** : les lignes attendues (lignes, alias, références) et le dernier bon de livraison de toutes les commandes du tableau sont lus en 4 requêtes groupées (`prefetchExpected`, `prefetchLatestScans`) au lieu de 4 requêtes par commande (jusqu'à ~1 200 requêtes par page avec 300 commandes). Mesuré sur la base de 12 mois : Factures 1 s → 0,25 s au repos ; en plein service, À payer 30 s → 3,8 s et Factures 45 s → 5,8 s (95 % des clics).
+- **À payer** : 50 factures par échéance, « Voir les N factures » pour le reste ; seul le statut brut Pennylane est lu (plus la pièce entière). Page 2,2 Mo → 0,45 Mo.
+- **Bénéfice** : les deux années de comparaison se calculent en même temps.
+- Outils du test de charge par rôle dans `loadtest/` (`seed-20.ts`, `load-20.mjs`, `vieillir-12-mois.py`), base locale uniquement.
+- Limites : K-520.
 
 ## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
 

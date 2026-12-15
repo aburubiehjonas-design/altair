@@ -29,6 +29,15 @@ export const RELEASES = [
     fixes: ["Tableaux larges utilisables au clavier, contrastes et libellés corrigés pour les lecteurs d'écran."],
   },
   {
+    version: "0.468.0",
+    date: "2026-12-15",
+    title: "Finance plus rapide quand l'historique grandit",
+    highlights: [
+      { text: "Les pages Factures, À payer et Contrôle des commandes restent rapides même avec une année de commandes.", href: "/finance/factures" },
+      { text: "À payer montre 50 factures par échéance, avec un lien pour voir tout le reste." },
+    ],
+  },
+  {
     version: "0.463.0",
     date: "2026-12-15",
     title: "Code plus sûr, contrôlé à chaque mise à jour",
