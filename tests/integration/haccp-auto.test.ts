@@ -18,7 +18,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, est2: string, frigo: string, frigo2: string, item: string;
+let est: string, est2: string, frigo: string, _frigo2: string, item: string;
 let cuisine: AccessContext, viewer: AccessContext;
 const T0 = new Date("2026-11-30T09:00:00Z"); // 10 h à Paris
 const mins = (n: number) => new Date(T0.getTime() + n * 60_000);
@@ -31,7 +31,7 @@ beforeAll(async () => {
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Auto" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Annexe Auto" })).id;
   frigo = (await saveEquipment(A.ctx, null, { establishmentId: est, name: "Frigo 1", kind: "refrigerateur", tempMin: "0", tempMax: "4" })).id;
-  frigo2 = (await saveEquipment(A.ctx, null, { establishmentId: est2, name: "Frigo annexe", kind: "refrigerateur", tempMin: "0", tempMax: "4", readingsPerDay: 1 })).id;
+  _frigo2 = (await saveEquipment(A.ctx, null, { establishmentId: est2, name: "Frigo annexe", kind: "refrigerateur", tempMin: "0", tempMax: "4", readingsPerDay: 1 })).id;
   // Équipements créés « avant hier » : la détection de la veille les concerne.
   await db.update(schema.equipment).set({ createdAt: new Date("2026-11-20T08:00:00Z") });
   [{ id: item }] = await db.insert(schema.purchaseItems).values({ organizationId: A.ctx.organizationId, name: "Saumon frais", unit: "kg", category: "poisson" }).returning({ id: schema.purchaseItems.id }) as [{ id: string }];

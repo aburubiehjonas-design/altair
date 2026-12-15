@@ -11,7 +11,8 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, t: Record<string, string> = {};
+let est: string;
+const t: Record<string, string> = {};
 const SAT = "2026-12-05"; // samedi
 const base = () => ({ establishmentId: est, day: SAT, covers: 2, name: "Martin", phone: "06 12 34 56 78" });
 

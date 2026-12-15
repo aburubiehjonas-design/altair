@@ -7,7 +7,7 @@
  * - Un comptage ne se modifie pas : il s'annule avec un motif (finance.view) et se refait.
  * - Sorties d'espèces de la journée (fournisseur payé en liquide, dépôt en banque, pourboires…) : notées par l'équipe, déduites de l'attendu.
  */
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";

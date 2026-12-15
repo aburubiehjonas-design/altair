@@ -23,7 +23,7 @@ Plateforme SaaS de pilotage des restaurants, brasseries, cafés, bars et groupes
 
 ## Démarrage local
 
-Prérequis : Node.js ≥ 22, pnpm 10, PostgreSQL 16 (ou Docker).
+Prérequis : Node.js 24 (voir .nvmrc), pnpm 10, PostgreSQL 16 (ou Docker).
 
 ```bash
 pnpm install

@@ -11,7 +11,6 @@ import { cn } from "@/components/ui/cn";
 import { moveShiftDnd, type DndResult } from "./actions";
 import { ValidatedMark } from "./validated-mark";
 
-const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
 const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
 

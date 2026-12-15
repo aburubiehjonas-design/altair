@@ -259,7 +259,7 @@ describe("réseaux sociaux : génération automatique", () => {
 
 describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, carrousel, story, page", () => {
   const ENV = { META_APP_ID: process.env.META_APP_ID, META_APP_SECRET: process.env.META_APP_SECRET, APP_URL: process.env.APP_URL };
-  let photos: string[] = [];
+  const photos: string[] = [];
   beforeAll(async () => {
     Object.assign(process.env, { META_APP_ID: "1234567890", META_APP_SECRET: "a".repeat(32), APP_URL: "https://altair.test" });
     // 4 vraies photos JPEG dans la photothèque + une photo de produit (jamais proposée).
@@ -301,7 +301,7 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
   });
 
   it("plusieurs pages : choix dans ALTAIR", async () => {
-    const two: MetaFetcher = async (url, init) => {
+    const two: MetaFetcher = async (url, _init) => {
       const u = new URL(url);
       if (u.pathname.endsWith("/me/accounts")) return new Response(JSON.stringify({ data: [
         { id: "111", name: "Brasserie", access_token: "EAAP1" + "z".repeat(40), instagram_business_account: { id: "17841400000000111", username: "brasserie" } },
