@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit UX/UI complet (15/12/2026, v0.462) : 63/100, 38 problèmes UX-01 à UX-38 (0 P0, 5 P1), maquettes avant/après, inventaire des 430 pages, dans docs/audit-ux-ui/. Aucune interface modifiée.
+- [ ] Audit UX/UI : lots 1 « Lisible et touchable », 2 « Une seule navigation », 3 « Design system verrouillé » (après le lot 4 du fil code), 4 « Écrans de terrain au téléphone », 5 « Plus vite pour les pros » ; décisions de Jonas : zoom (UX-14), recherche (UX-05). Chaque lot avec l'accord de Jonas.
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
 - [ ] Base de données lots 3 à 6 : RGPD (catalogue + purges), module Base de données (/plateforme), cube, alertes de sécurité (chacun avec l'accord de Jonas).
