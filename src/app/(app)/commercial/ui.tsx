@@ -2,6 +2,7 @@ import { Money } from "@/lib/finance";
 import { EVENT_KINDS } from "@/lib/quotes/rules";
 import { LEAD_SOURCES } from "@/lib/commercial/rules";
 import { Input, Label, Select } from "@/components/ui/primitives";
+import { formatPhone } from "@/lib/contact";
 
 export const STAGE_TONE: Record<string, "success" | "warning" | "danger" | "neutral" | "info"> = { nouveau: "warning", contacte: "info", devis: "info", negociation: "info", gagne: "success", perdu: "neutral" };
 export const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
@@ -30,7 +31,7 @@ export function LeadFields({ v, establishments, narrow }: { v: LeadValues; estab
       <div><Label htmlFor="l-contact" required>Contact</Label><Input id="l-contact" name="contactName" required defaultValue={v.contactName} autoComplete="off" /></div>
       <div><Label htmlFor="l-company">Société</Label><Input id="l-company" name="company" defaultValue={v.company ?? ""} /></div>
       <div><Label htmlFor="l-email">E-mail</Label><Input id="l-email" name="email" type="email" defaultValue={v.email ?? ""} /></div>
-      <div><Label htmlFor="l-phone">Téléphone</Label><Input id="l-phone" name="phone" type="tel" defaultValue={v.phone ?? ""} /></div>
+      <div><Label htmlFor="l-phone">Téléphone</Label><Input id="l-phone" name="phone" type="tel" defaultValue={formatPhone(v.phone)} /></div>
       <div><Label htmlFor="l-source">Origine</Label>
         <Select id="l-source" name="source" defaultValue={v.source ?? ""}><option value="">Non renseignée</option>{LEAD_SOURCES.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
       <div><Label htmlFor="l-next">Prochaine relance</Label><Input id="l-next" name="nextActionOn" type="date" defaultValue={v.nextActionOn ?? ""} /></div>

@@ -17,6 +17,7 @@ export class CustomerError extends Error {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
 
+type ConsentChoice = "oral" | "ecrit" | "email" | "site";
 export const CONSENT_SOURCES = [
   { code: "oral", label: "Accord oral (téléphone ou sur place)" },
   { code: "ecrit", label: "Accord écrit (formulaire, carte)" },
@@ -58,7 +59,7 @@ export const consentSchema = z.object({
   email: z.boolean(),
   sms: z.boolean(),
   whatsapp: z.boolean().optional(),
-  source: z.string().optional().nullable().transform((v) => v || null),
+  source: z.string().optional().nullable().transform((v) => v || null).pipe(z.enum(CONSENT_SOURCES.map((s) => s.code) as [ConsentChoice, ...ConsentChoice[]], { message: "Indiquez comment le client a donné son accord." }).nullable()),
 }).refine((v) => !(v.email || v.sms || v.whatsapp) || CONSENT_SOURCES.some((s) => s.code === v.source), { message: "Indiquez comment le client a donné son accord." });
 
 /** Statistiques par client sur les établissements accessibles. */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
 import { EDITOR, HOST } from "@/lib/site/legal";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Mentions légales", alternates: { canonical: "/mentions-legales" } };
 
@@ -15,7 +16,7 @@ export default function MentionsLegalesPage() {
           <li>{e.name}, <Value v={e.form} what="forme juridique" />, au capital de <Value v={e.capital} what="capital social" /></li>
           <li>Immatriculation : <Value v={e.registration} what="SIREN ou numéro RCS" /></li>
           <li>Siège : <Value v={e.address} what="adresse du siège" /></li>
-          <li>Téléphone : <Value v={e.phone} what="téléphone" /> · E-mail : <Value v={e.email} what="e-mail de contact" /></li>
+          <li>Téléphone : <Value v={formatPhone(e.phone) || null} what="téléphone" /> · E-mail : <Value v={e.email} what="e-mail de contact" /></li>
           <li>Directeur de la publication : <Value v={e.publicationDirector} what="nom du directeur de la publication" /></li>
         </ul>
       </section>

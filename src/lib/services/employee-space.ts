@@ -4,6 +4,8 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
+type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { changedDays, weekLines } from "@/lib/team/planning-notices";
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -385,7 +387,7 @@ export async function requestAbsence(ctx: AccessContext, input: z.input<typeof a
   if (days > 62) throw new SpaceError("62 jours au maximum par demande.");
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
   return dbx.transaction(async (tx) => {
-    const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind, part: v.part,
+    const [row] = await tx.insert(schema.absenceRequests).values({ organizationId: ctx.organizationId, employeeId: me.id, kind: v.kind as AbsenceKindCode, part: v.part,
       startDate: v.startDate, endDate: end, comment: v.comment, createdBy: ctx.userId }).returning({ id: schema.absenceRequests.id });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "absence_request.create", entityType: "employee", entityId: me.id, after: { id: row!.id, kind: v.kind, from: v.startDate, until: end, part: v.part } });
     // Responsables (droit équipe, même établissement) : cloche et push selon leurs préférences ; l'e-mail part toujours à la boîte de l'organisation.

@@ -148,7 +148,7 @@ describe("Profil, fichiers, attestation", () => {
     expect(p!.employee).not.toHaveProperty("notes");
     expect(p!.current?.position).toBe("Commis");
     await updateMyContact(cookCtx, { phone: "06 00 00 00 00", city: "Paris", emergencyContact: "Contact fictif" });
-    expect((await myProfile(cookCtx))!.employee.phone).toBe("06 00 00 00 00");
+    expect((await myProfile(cookCtx))!.employee.phone).toBe("+33600000000"); // rangé par la base (v0.461), affiché 06 00 00 00 00
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "employee.self_update"));
     expect(logs).toHaveLength(1);
     expect(await myProfile(B.ctx)).toBeNull();

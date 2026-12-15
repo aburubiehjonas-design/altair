@@ -350,8 +350,8 @@ export async function setPhotoMode(ctx: AccessContext, establishmentId: string, 
   const t = schema.clockQrSettings;
   await dbx.transaction(async (tx) => {
     const before = await readPhotoMode(ctx.organizationId, establishmentId, tx as unknown as DB);
-    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, secret: randomBytes(32).toString("base64url"), photoMode: mode, updatedBy: ctx.userId })
-      .onConflictDoUpdate({ target: t.establishmentId, set: { photoMode: mode, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
+    await tx.insert(t).values({ establishmentId, organizationId: ctx.organizationId, secret: randomBytes(32).toString("base64url"), photoMode: mode as PhotoMode, updatedBy: ctx.userId })
+      .onConflictDoUpdate({ target: t.establishmentId, set: { photoMode: mode as PhotoMode, updatedBy: ctx.userId, updatedAt: new Date() }, where: eq(t.organizationId, ctx.organizationId) });
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.photo_mode", entityType: "establishment", entityId: establishmentId, before: { photoMode: before }, after: { photoMode: mode } });
   });
 }

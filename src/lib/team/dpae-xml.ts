@@ -109,7 +109,8 @@ export function buildDpaeXml(x: DpaeXmlInput, opts: { test: boolean; today: stri
   // Deux prénoms au plus, 16 caractères chacun (schéma) ; un prénom composé avec trait d'union reste entier.
   const christian = [firstNames[0], firstNames.slice(1).join(" ")].filter((s): s is string => !!s).map((s) => s.slice(0, 16).trim());
   const nir = splitNir(p.nir);
-  const phone = (em.phone ?? "").replace(/\D/g, "");
+  // Le téléphone est stocké au format international (+33…, v0.461) : la DPAE attend 10 chiffres nationaux.
+  const phone = (em.phone ?? "").replace(/^\s*\+33/, "0").replace(/\D/g, "");
   const lines = [
     `<?xml version="1.0" encoding="ISO-8859-1"?>`,
     `<FR_DUE_Upload xmlns:cct="urn:oasis:names:tc:ubl:CoreComponentTypes:1.0:0.70" xmlns:rxdt="http://www.repxml.org/DataTypes" xmlns:rxorg="http://www.repxml.org/Organization" xmlns:rxpadr="http://www.repxml.org/PostalAddress" xmlns:rxpers="http://www.repxml.org/Person_Identity" xmlns:rxphadr="http://www.repxml.org/PhoneAddress" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">`,

@@ -9,6 +9,7 @@ import { Alert, Badge, EmptyState, Input, Select, buttonClass } from "@/componen
 import { loadScope } from "../scope-data";
 import { TeamFiltersForm } from "./filters-form";
 import { InviteButton } from "./invite-button";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Équipe" };
 
@@ -128,7 +129,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     </td>
                     <td className="px-3 py-3.5">{r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-[12px] font-medium">{ROLE_LABEL[r]}</Badge> : <span className="text-muted">Sans accès</span>}</td>
                     <td className="px-3 py-3.5 [overflow-wrap:anywhere]">{e.email ? <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a> : <span className="text-muted">Non renseigné</span>}</td>
-                    <td className="num whitespace-nowrap px-3 py-3.5">{e.phone ? <a href={`tel:${e.phone}`} className="hover:text-accent">{e.phone}</a> : <span className="text-muted">Non renseigné</span>}</td>
+                    <td className="num whitespace-nowrap px-3 py-3.5">{e.phone ? <a href={`tel:${e.phone}`} className="hover:text-accent">{formatPhone(e.phone)}</a> : <span className="text-muted">Non renseigné</span>}</td>
                     <td className="px-3 py-3.5">{establishmentName}{e.team ? ` / ${e.team}` : ""}</td>
                     <td className="py-3.5 pl-3 pr-6">
                       {account ? (account.accepted ? <Badge tone="success" className="text-[12px] font-medium">Acceptée</Badge> : <Badge tone="info" className="text-[12px] font-medium">Envoyée</Badge>) : (

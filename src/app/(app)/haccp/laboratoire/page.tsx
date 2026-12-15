@@ -10,6 +10,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "../ui";
 import { cancelLabVisitAction, recordLabVisitAction, saveLabContractAction, setLabResultAction } from "./actions";
 import { LabDocs } from "./lab-docs";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Prélèvements laboratoire" };
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -98,7 +99,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                 <ul className="mb-3 space-y-1 text-sm">
                   <li className="font-semibold">{c.providerName}</li>
                   <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
-                  {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[c.contactPhone, c.contactEmail].filter(Boolean).join(" · ")}</li>}
+                  {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[formatPhone(c.contactPhone), c.contactEmail].filter(Boolean).join(" · ")}</li>}
                   <li className="pt-1"><span className="text-[13px] font-medium text-fg">Contrat signé</span>
                     {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <LabDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}
                   </li>
@@ -110,7 +111,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                   <ActionForm action={saveLabContractAction} hidden={{ establishmentId: est.id, id: c?.id ?? "" }} submit="Enregistrer le contrat" className="mt-2">
                     <div><Label htmlFor="lc-name" required>Laboratoire</Label><Input id="lc-name" name="providerName" required maxLength={160} defaultValue={c?.providerName ?? ""} /></div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div><Label htmlFor="lc-tel">Téléphone</Label><Input id="lc-tel" name="contactPhone" maxLength={40} defaultValue={c?.contactPhone ?? ""} /></div>
+                      <div><Label htmlFor="lc-tel">Téléphone</Label><Input id="lc-tel" name="contactPhone" maxLength={40} defaultValue={formatPhone(c?.contactPhone)} /></div>
                       <div><Label htmlFor="lc-mail">E-mail</Label><Input id="lc-mail" name="contactEmail" type="email" maxLength={160} defaultValue={c?.contactEmail ?? ""} /></div>
                       <div><Label htmlFor="lc-from">Début</Label><Input id="lc-from" name="startsOn" type="date" defaultValue={c?.startsOn ?? ""} /></div>
                       <div><Label htmlFor="lc-to">Fin</Label><Input id="lc-to" name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} /></div>

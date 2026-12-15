@@ -7,6 +7,7 @@ import { lookupStructureAddressAction } from "./siret-actions";
 import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { formatPhone } from "@/lib/contact";
 
 const init: AdminState = { status: "idle", message: null };
 function Result({ s }: { s: AdminState }) {
@@ -191,7 +192,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div><Label htmlFor="ee-mail">E-mail de l&apos;établissement</Label><Input id="ee-mail" name="contactEmail" type="email" maxLength={200} defaultValue={e.contactEmail ?? ""} /></div>
-        <div><Label htmlFor="ee-tel">Téléphone</Label><Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={e.contactPhone ?? ""} /></div>
+        <div><Label htmlFor="ee-tel">Téléphone</Label><Input id="ee-tel" name="contactPhone" type="tel" maxLength={25} defaultValue={formatPhone(e.contactPhone)} /></div>
       </div>
       <IdentityFields prefix="ee" values={e} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>{p ? "Enregistrement…" : "Enregistrer"}</Button>

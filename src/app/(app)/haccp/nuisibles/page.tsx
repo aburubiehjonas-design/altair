@@ -10,6 +10,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { cancelVisitAction, recordVisitAction, renewSignLinkAction, saveContractAction } from "./actions";
 import { PestDocs } from "./pest-docs";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Nuisibles" };
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -112,7 +113,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                 <ul className="mb-3 space-y-1 text-sm">
                   <li><span className="font-semibold">{c.providerName}</span>{c.certibiocideNumber ? ` · Certibiocide n° ${c.certibiocideNumber}` : " · n° Certibiocide : Donnée manquante"}</li>
                   <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
-                  {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[c.contactPhone, c.contactEmail].filter(Boolean).join(" · ")}</li>}
+                  {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[formatPhone(c.contactPhone), c.contactEmail].filter(Boolean).join(" · ")}</li>}
                   <li>{c.hasPlan ? <a href={`/haccp/nuisibles/plan/${c.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">Voir le plan des pièges</a> : <span className="text-muted">Plan des pièges : Donnée manquante</span>}</li>
                   <li className="pt-1"><span className="text-[13px] font-medium text-fg">Contrat signé</span>
                     {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <PestDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}
@@ -126,7 +127,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                     <div><Label htmlFor="pc-name" required>Prestataire</Label><Input id="pc-name" name="providerName" required maxLength={160} defaultValue={c?.providerName ?? ""} /></div>
                     <div><Label htmlFor="pc-cert">N° Certibiocide</Label><Input id="pc-cert" name="certibiocideNumber" maxLength={60} defaultValue={c?.certibiocideNumber ?? ""} /></div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div><Label htmlFor="pc-tel">Téléphone</Label><Input id="pc-tel" name="contactPhone" maxLength={40} defaultValue={c?.contactPhone ?? ""} /></div>
+                      <div><Label htmlFor="pc-tel">Téléphone</Label><Input id="pc-tel" name="contactPhone" maxLength={40} defaultValue={formatPhone(c?.contactPhone)} /></div>
                       <div><Label htmlFor="pc-mail">E-mail</Label><Input id="pc-mail" name="contactEmail" type="email" maxLength={160} defaultValue={c?.contactEmail ?? ""} /></div>
                       <div><Label htmlFor="pc-from">Début</Label><Input id="pc-from" name="startsOn" type="date" defaultValue={c?.startsOn ?? ""} /></div>
                       <div><Label htmlFor="pc-to">Fin</Label><Input id="pc-to" name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} /></div>

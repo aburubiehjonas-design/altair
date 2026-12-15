@@ -3,6 +3,8 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
+type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -320,7 +322,7 @@ export function previewInvoice(lines: { quantity: string; unitPriceHt: string; v
   return { ht: t.ht.toFixed(), vat: t.vat.toFixed(), ttc: t.ttc.toFixed(), byRate: t.byRate.map((r) => ({ rate: r.rate.toString(), ht: r.ht.toFixed(), vat: r.vat.toFixed() })) };
 }
 
-async function findOrCreateItem(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], ctx: AccessContext, name: string, unit: string, category: string) {
+async function findOrCreateItem(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], ctx: AccessContext, name: string, unit: PurchaseUnit, category: string) {
   const [found] = await tx.select({ id: schema.purchaseItems.id }).from(schema.purchaseItems).where(and(
     eq(schema.purchaseItems.organizationId, ctx.organizationId), sql`lower(${schema.purchaseItems.name}) = ${name.toLowerCase()}`, eq(schema.purchaseItems.unit, unit)));
   if (found) return found.id;

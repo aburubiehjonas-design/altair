@@ -30,7 +30,7 @@ beforeAll(async () => {
   await createExpense(A.ctx, { establishmentId: est, category: "food", label: "Marchandises", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "3000", vatRate: "5.5", dataStatus: "real_unvalidated" });
   await createExpense(A.ctx, { establishmentId: est, category: "rent", label: "Loyer", periodStart: "2026-11-01", periodEnd: "2026-11-30", amountHt: "2000", vatRate: "20", dataStatus: "real_unvalidated" });
   // Vendredi 04/12/2026 : 50 couverts réservés (dont 10 annulés, non comptés) ; samedi 05/12 : fermeture exceptionnelle.
-  const base = { organizationId: A.org.id, establishmentId: est, time: "20:00", source: "telephone", createdBy: A.userId };
+  const base = { organizationId: A.org.id, establishmentId: est, time: "20:00", source: "telephone" as const, createdBy: A.userId };
   await db.insert(schema.reservations).values([
     { ...base, day: "2026-12-04", startsAt: new Date("2026-12-04T19:00:00Z"), endsAt: new Date("2026-12-04T21:00:00Z"), covers: 40, status: "confirmee", name: "Groupe" },
     { ...base, day: "2026-12-04", startsAt: new Date("2026-12-04T19:00:00Z"), endsAt: new Date("2026-12-04T21:00:00Z"), covers: 10, status: "annulee", name: "Annulé" },

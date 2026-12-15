@@ -24,6 +24,7 @@ import { PriceImportForm } from "./tarifs/price-import-form";
 import { priceListThreshold } from "@/lib/services/price-import";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { supplierAccounts } from "@/lib/services/platform-catalog";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -50,7 +51,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   const total = Money.sum(invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))));
   return (
     <>
-      <PageHeader eyebrow="Fournisseur" title={sup.name} description={[sup.contactName, sup.phone, sup.email].filter(Boolean).join(" · ") || "Coordonnées non renseignées"}
+      <PageHeader eyebrow="Fournisseur" title={sup.name} description={[sup.contactName, formatPhone(sup.phone), sup.email].filter(Boolean).join(" · ") || "Coordonnées non renseignées"}
         actions={<div className="flex items-center gap-3">
           <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">← Fournisseurs</Link>
           {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer une mercuriale</Link>}

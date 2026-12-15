@@ -62,3 +62,9 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 | studio_brands | Charte graphique du Studio par établissement (couleurs, police, logo) | couleurs #rrggbb, police connue, logo JPEG/PNG/WebP |
 | studio_visuals | Visuels du Studio (modèle, format, contenu, légende, photo) | modèle et format connus ; photo JPEG/PNG/WebP |
 | payroll_parameters | Paramètres de masse salariale par établissement, versionnés (v0.82, migration 0063) : date d'effet, coefficient de charges patronales en % du brut (saisi, à valider par l'expert-comptable, aucune valeur par défaut), seuil d'alerte masse salariale / CA, origine du taux, auteur | (établissement, date d'effet) unique ; pourcentages vides ou entre 0 et 100 ; effacé avec l'établissement |
+
+
+## Règles de rangement (v0.461, ADR-288, migration 0238)
+- Listes fermées : `src/lib/db/value-lists.ts` (colonnes typées + contrainte `<table>_<colonne>_ck`). Heures en `HH:MM`.
+- E-mail en minuscules, téléphone international (+33…), SIRET en chiffres : déclencheur `<table>_normalize_contacts` (fonction `altair_normalize_contacts`). Affichage : `formatPhone`.
+- Chaque clé étrangère a son index (`…_fkx`), aucun flottant, argent en numeric(19,x), dates `timestamptz`, chaque table datée : imposé par `tests/integration/db-regles.test.ts`.

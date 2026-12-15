@@ -279,7 +279,7 @@ describe("demande d'intervention", () => {
     const occ = await db.select().from(schema.automationOccurrences).where(eq(schema.automationOccurrences.ruleId, rule));
     expect(occ.map((o) => o.occurrenceKey).sort()).toEqual([`mi|issue:${issue}`, `mi|service:${hotte}|2025-07-10`]);
     const v = await validateDraft(A.ctx, onIssue.id, {}, { today: TODAY });
-    expect(v.tel).toBe("tel:0123456789");
+    expect(v.tel).toBe("tel:+33123456789");
     expect(v.text).toContain("Merci de nous proposer un créneau");
     expect((await getIssue(A.ctx, issue)).status).toBe("en_cours");
     expect(await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, org()))).toHaveLength(0);

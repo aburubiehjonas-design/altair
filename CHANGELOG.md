@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.461.0] — 15/12/2026 — Base de données, lot 1 : une base rangée et homogène
+
+### Modifié (Jonas, 15/12/2026 : « Garder ma base, lancer les 6 lots », PostgreSQL gardé, pas de Supabase)
+- **Listes fermées** (`src/lib/db/value-lists.ts`) : types d'établissement, d'équipement, d'absence, de contrat, sources (réservation, candidature, prospect, consentement), types d'événement, photo à la pointeuse, unités d'achat et de rendement. Colonnes typées (`$type`) et contrainte CHECK posée par la migration 0238 seulement si toutes les lignes existantes sont conformes (sinon un avis, rien de cassé).
+- **Valeurs rangées avant les contrôles** : unités réécrites (Kg → kg, u → pièce, litre → L…) dans les produits, offres, demandes de prix, fiches techniques et leurs versions ; statuts en minuscules sans espaces ; heures « 9:05 » ou « 09:05:00 » → « 09:05 ».
+- **Coordonnées sous une seule forme**, imposées par la base (déclencheur `altair_normalize_contacts`) : e-mail en minuscules, téléphone international (+33612345678), SIRET en chiffres. L'écran affiche toujours « 06 12 34 56 78 » (`formatPhone`, `src/lib/contact.ts`) ; la DPAE repasse au format national.
+- **286 index** sur les clés étrangères qui n'en avaient pas (liens suivis sans relire toute la table).
+- **Argent** : 10 colonnes passées à 19 chiffres (décimales gardées) (paramètres de masse salariale, retraits et comptages de caisse, coût des interventions et prix d'achat des équipements).
+- **Date de création** ajoutée à 6 tables de liens ou de lignes (lignes déjà présentes : date vide, jamais inventée).
+- **Tables mortes supprimées** : `haccp_access_codes` ; `shift_swaps` seulement si vide (échanges retirés le 01/12).
+- Tests : `tests/integration/db-regles.test.ts` (clés indexées, aucun flottant, argent en 19 chiffres, dates avec fuseau, chaque table datée, contrôles présents, coordonnées rangées), `tests/unit/value-lists.test.ts`, `tests/unit/contact.test.ts`. Décision : ADR-288. Limites : K-517.
+
 ## [0.460.0] — 15/12/2026 — Audit Finance, lot 3 : directeur en 10 secondes
 
 ### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un »)

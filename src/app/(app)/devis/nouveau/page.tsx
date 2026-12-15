@@ -36,7 +36,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       <PageHeader eyebrow="ALTAIR Commercial" title="Nouveau devis" description="Prix TTC : la TVA est ventilée automatiquement par taux. Le devis reste un brouillon tant que vous ne l'envoyez pas." />
       <QuoteForm id={null} establishments={scope.establishments} leadId={from?.id ?? null} initial={from ? {
         establishmentId: from.establishmentId, title: from.title, eventKind: from.eventKind ?? "privatisation", eventDate: from.eventDate ?? "", eventTime: "", guests: from.guests ? String(from.guests) : "", customerId: from.customerId ?? "",
-        clientName: from.contactName, clientCompany: from.company ?? "", clientEmail: from.email ?? "", clientPhone: from.phone ?? "", clientAddress: "",
+        clientName: from.contactName, clientCompany: from.company ?? "", clientEmail: from.email ?? "", clientPhone: formatPhone(from.phone), clientAddress: "",
         validUntil: valid, depositPercent: "30", notes: "", terms: DEFAULT_TERMS, lines: menuLines ?? [{ label: "Menu", description: "Entrée, plat, dessert", quantity: from.guests ? String(from.guests) : "1", unitPriceTtc: "", vatRate: "10" }],
       } : {
         establishmentId: menuLines && menu ? menu.establishmentId : est.id, title: menu ? menu.name : "", eventKind: "privatisation", eventDate: "", eventTime: "", guests: "", customerId: known?.id ?? "",

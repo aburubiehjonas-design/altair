@@ -107,7 +107,7 @@ describe("inscription : création et activation immédiate", () => {
       hrSettings: { representativeName: "Camille DURAND", representativeTitle: "Président de SAS", registeredAddress: "1 Rue du Siège, 69001 Lyon", urssaf: "URSSAF Rhône-Alpes" } });
     const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.organizationId, orgId3));
     expect(e).toMatchObject({ name: "Le Petit Zinc", siret: "73282932000074", addressLine: "12 Rue de la Paix", postalCode: "69002", city: "Lyon",
-      apeCode: "56.10A", idcc: "1979", contactEmail: "contact@petitzinc.fr", contactPhone: "04 78 00 00 00" });
+      apeCode: "56.10A", idcc: "1979", contactEmail: "contact@petitzinc.fr", contactPhone: "+33478000000" });
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "siret@test.local"));
     const ctx = (await loadAccessContext(u!.id, orgId3))!;
     expect((await chooserSummary(ctx)).filled).toEqual(["SIRET", "TVA intracommunautaire", "code APE", "convention collective", "mentions employeur"]);

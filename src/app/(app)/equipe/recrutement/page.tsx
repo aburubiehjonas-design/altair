@@ -14,6 +14,7 @@ import { loadScope } from "../../scope-data";
 import {
   addCandidateAction, createOpeningAction, deleteCandidateAction, hireCandidateAction, moveCandidateAction, openingStatusAction, purgeCandidatesAction, updateCandidateAction,
 } from "../developpement-actions";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Recrutement" };
 const small = buttonClass("secondary", "sm");
@@ -78,7 +79,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                       <td>
                         <p className="font-medium">{c.firstName} {c.lastName}</p>
                         <p className="text-[11px] text-muted">{sourceLabel(c.source)} · reçu le {frDate(c.createdAt.toISOString().slice(0, 10))}{scope.establishments.length > 1 ? ` · ${c.establishmentName}` : ""}</p>
-                        {(c.phone || c.email) && <p className="text-[11px]">{c.phone && <a href={`tel:${c.phone}`} className="hover:text-accent">{c.phone}</a>}{c.phone && c.email ? " · " : ""}{c.email && <a href={`mailto:${c.email}`} className="hover:text-accent">{c.email}</a>}</p>}
+                        {(c.phone || c.email) && <p className="text-[11px]">{c.phone && <a href={`tel:${c.phone}`} className="hover:text-accent">{formatPhone(c.phone)}</a>}{c.phone && c.email ? " · " : ""}{c.email && <a href={`mailto:${c.email}`} className="hover:text-accent">{c.email}</a>}</p>}
                         {c.expired && <Badge tone="warning" className="mt-1">Plus de 2 ans : à effacer</Badge>}
                       </td>
                       <td className="text-xs">{c.opening ?? <span className="text-muted">Candidature spontanée</span>}</td>
@@ -107,7 +108,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                                 <Input id={`iv-${c.id}`} type="datetime-local" name="interviewAt" defaultValue={parisDateTime(c.interviewAt)} className="h-8 w-full text-xs" />
                                 <label className={fieldLabel} htmlFor={`rt-${c.id}`}>Appréciation</label>
                                 <Select id={`rt-${c.id}`} name="rating" defaultValue={c.rating ? String(c.rating) : ""} className="h-8 w-full text-xs"><option value="">—</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} / 5</option>)}</Select>
-                                <Input name="phone" defaultValue={c.phone ?? ""} placeholder="Téléphone" aria-label="Téléphone" className="h-8 w-full text-xs" />
+                                <Input name="phone" defaultValue={formatPhone(c.phone)} placeholder="Téléphone" aria-label="Téléphone" className="h-8 w-full text-xs" />
                                 <Input name="email" defaultValue={c.email ?? ""} placeholder="E-mail" aria-label="E-mail" className="h-8 w-full text-xs" />
                                 <textarea name="notes" defaultValue={c.notes ?? ""} rows={3} placeholder="Notes d'entretien, disponibilités…" aria-label="Notes" className={textareaClass + " text-xs"} />
                               </ActionForm>

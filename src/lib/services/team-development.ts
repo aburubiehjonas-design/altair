@@ -4,6 +4,7 @@
  * Lecture : team.view. Écriture : team.manage. Entretiens (contenu personnel) : team.manage, en lecture comme en écriture.
  * Règles pures et sources : src/lib/team/development.ts.
  */
+import { CANDIDATE_SOURCE_CODES, CONTRACT_KIND_CODES } from "@/lib/db/value-lists";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -49,7 +50,7 @@ export const openingSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(2, "Intitulé du poste obligatoire").max(120),
   team: z.string().trim().min(2, "Équipe obligatoire").max(40),
-  contractKind: z.enum(CONTRACT_KINDS.map((k) => k.code) as [string, ...string[]]).default("cdi"),
+  contractKind: z.string().pipe(z.enum(CONTRACT_KIND_CODES)).default("cdi"),
   weeklyHours: optDecimal("Durée hebdomadaire").refine((v) => v === null || (Number(v) > 0 && Number(v) <= 48), "48 h par semaine au maximum"),
   startWanted: optDate,
   description: optText(4000),
@@ -109,7 +110,7 @@ export const candidateSchema = z.object({
   lastName: z.string().trim().min(1, "Nom obligatoire").max(80),
   email: z.string().trim().max(160).optional().nullable().transform((v) => v || null).refine((v) => v === null || z.string().email().safeParse(v).success, "E-mail invalide"),
   phone: z.string().trim().max(30).optional().nullable().transform((v) => v || null).refine((v) => v === null || phoneRe.test(v), "Téléphone invalide"),
-  source: z.enum(CANDIDATE_SOURCES.map((s) => s.code) as [string, ...string[]]).default("autre"),
+  source: z.string().pipe(z.enum(CANDIDATE_SOURCE_CODES)).default("autre"),
   notes: optText(4000),
 });
 

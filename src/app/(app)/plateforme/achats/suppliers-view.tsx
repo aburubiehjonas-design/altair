@@ -8,6 +8,7 @@ import { NET_UNITS, PACK_CHOICES } from "@/lib/services/platform-catalog";
 import { OfferEditor, type CatalogOffer, type Client } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
 import { feeForm } from "@/lib/purchasing/delivery-fee-form";
+import { formatPhone } from "@/lib/contact";
 
 const CATEGORY_LABEL = { food: "Alimentaire", beverage: "Boissons", cleaning_maintenance: "Entretien", other: "Autre" } as const;
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -37,7 +38,7 @@ function SupplierFields({ s, prefix, families }: { s?: PSupplier; prefix: string
       <div><Label htmlFor={f("fix")}>Montant (€ HT)</Label><Input id={f("fix")} name="deliveryFeeFixed" inputMode="decimal" defaultValue={fee.amount} placeholder="Ex. 15" /></div>
       <div><Label htmlFor={f("free")}>Offerts dès (€ HT)</Label><Input id={f("free")} name="deliveryFeeFreeFrom" inputMode="decimal" defaultValue={fee.freeFrom} placeholder="Ex. 150" /></div>
       <p className="text-xs text-muted sm:col-span-3">Frais de livraison : TVA 20 %, ajoutée au total TTC du bon de commande. « Offerts dès » ne sert qu'avec « offerts à partir de… ».</p>
-      <div><Label htmlFor={f("tel")}>Téléphone</Label><Input id={f("tel")} name="phone" maxLength={30} defaultValue={s?.phone ?? ""} /></div>
+      <div><Label htmlFor={f("tel")}>Téléphone</Label><Input id={f("tel")} name="phone" maxLength={30} defaultValue={formatPhone(s?.phone)} /></div>
       <div className="sm:col-span-3"><Label htmlFor={f("note")}>Cas particulier</Label><Input id={f("note")} name="orderNote" maxLength={300} defaultValue={s?.orderNote ?? ""} placeholder="Ex. Commande le dimanche pour le lundi" /></div>
       <input type="hidden" name="email" value={s?.email ?? ""} /><input type="hidden" name="siret" value={s?.siret ?? ""} />
       <input type="hidden" name="addressLine" value={s?.addressLine ?? ""} /><input type="hidden" name="postalCode" value={s?.postalCode ?? ""} /><input type="hidden" name="city" value={s?.city ?? ""} />

@@ -10,6 +10,7 @@ import { PasswordForm } from "@/app/(app)/profil/forms";
 import { updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/onboarding";
 import { CompleteMyFile } from "./complete-file";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -78,12 +79,12 @@ export default async function MyProfilePage() {
           <p className="mb-3 text-xs text-muted">E-mail : {e.email ?? "non renseigné"}. Vous pouvez mettre à jour le reste vous-même.</p>
           <ActionForm action={updateMyContactAction} submit="Enregistrer" className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><Label htmlFor="me-phone">Téléphone</Label><Input id="me-phone" name="phone" type="tel" defaultValue={e.phone ?? ""} autoComplete="tel" /></div>
+              <div className="col-span-2"><Label htmlFor="me-phone">Téléphone</Label><Input id="me-phone" name="phone" type="tel" defaultValue={formatPhone(e.phone)} autoComplete="tel" /></div>
               <div className="col-span-2"><Label htmlFor="me-address">Adresse</Label><Input id="me-address" name="addressLine" defaultValue={e.addressLine ?? ""} autoComplete="street-address" /></div>
               <div><Label htmlFor="me-pc">Code postal</Label><Input id="me-pc" name="postalCode" defaultValue={e.postalCode ?? ""} autoComplete="postal-code" /></div>
               <div><Label htmlFor="me-city">Ville</Label><Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" /></div>
               <div><Label htmlFor="me-ec">Contact d&apos;urgence</Label><Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} /></div>
-              <div><Label htmlFor="me-ep">Son téléphone</Label><Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={e.emergencyPhone ?? ""} /></div>
+              <div><Label htmlFor="me-ep">Son téléphone</Label><Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={formatPhone(e.emergencyPhone)} /></div>
             </div>
           </ActionForm>
         </section>

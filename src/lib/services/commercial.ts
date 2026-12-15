@@ -3,6 +3,7 @@
  * suivies par étape jusqu'au devis accepté, avec relances datées et historique.
  * Droits : ceux des devis (`quotes.view`, `quotes.manage`).
  */
+import type { LEAD_ACTIVITY_KIND_CODES } from "@/lib/db/value-lists";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -59,7 +60,7 @@ async function checkCustomer(ctx: AccessContext, customerId: string | null, dbx:
   if (!c) throw new LeadError("Client introuvable.");
 }
 
-async function log(tx: DB | Tx, organizationId: string, leadId: string, kind: string, text: string, userId: string | null) {
+async function log(tx: DB | Tx, organizationId: string, leadId: string, kind: (typeof LEAD_ACTIVITY_KIND_CODES)[number], text: string, userId: string | null) {
   await tx.insert(schema.leadActivities).values({ organizationId, leadId, kind, text, createdBy: userId });
 }
 
@@ -124,7 +125,7 @@ export async function addActivity(ctx: AccessContext, id: string, input: z.input
   const l = await load(ctx, id, dbx);
   const v = activitySchema.parse(input);
   await dbx.transaction(async (tx) => {
-    await log(tx, ctx.organizationId, id, v.kind, v.text, ctx.userId);
+    await log(tx, ctx.organizationId, id, v.kind as (typeof LEAD_ACTIVITY_KIND_CODES)[number], v.text, ctx.userId);
     const moveToContacted = l.stage === "nouveau" && v.kind !== "note";
     if (v.nextActionOn || moveToContacted) {
       await tx.update(schema.leads).set({

@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -370,7 +371,7 @@ export const recipeSchema = z.object({
   method: z.string().trim().max(5000).optional().nullable().transform((v) => v || null),
   yieldQuantity: z.string().optional().nullable().transform((v) => (v ? v.replace(/\s/g, "").replace(",", ".") : null))
     .refine((v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Rendement invalide (ex. 2,5)"),
-  yieldUnit: z.string().optional().nullable().transform((v) => v || null),
+  yieldUnit: z.string().optional().nullable().transform((v) => v || null).pipe(z.enum(YIELD_UNIT_CODES, { message: "Unité de rendement invalide" }).nullable()),
   steps: z.array(z.string().trim().max(1000)).max(50, "50 étapes au maximum").optional().default([]).transform((v) => v.filter(Boolean)),
   targetMarginPct: z.string().optional().nullable().transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
     .refine((v) => v === null || (/^\d{1,2}(\.\d{1,2})?$/.test(v)), "Marge minimum invalide (entre 0 et 99 %)"),

@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { discardDraftAction, validateDraftAction } from "../actions";
 import { CopyText } from "../copy-text";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Brouillon" };
 const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
@@ -150,7 +151,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
           <div className="mt-3 flex flex-wrap gap-2">
             <CopyText text={p.text} />
             <a href={mailto} className={btn}>Ouvrir dans ma messagerie</a>
-            {tel ? <a href={`tel:${tel}`} className={btn}>Appeler {p.servicePartner ?? "le prestataire"} ({p.servicePhone})</a> : <span className="text-sm text-muted">Téléphone du prestataire : {MISSING}</span>}
+            {tel ? <a href={`tel:${tel}`} className={btn}>Appeler {p.servicePartner ?? "le prestataire"} ({formatPhone(p.servicePhone)})</a> : <span className="text-sm text-muted">Téléphone du prestataire : {MISSING}</span>}
           </div>
           <p className="mt-2 text-xs text-muted">Prestataire : {p.servicePartner ?? MISSING} · <Link className="text-accent underline" href={`/maintenance?e=${d.establishmentId}`}>Maintenance</Link> <Badge tone="neutral">{p.issueId ? "Panne" : "Entretien dépassé"}</Badge></p>
           {pending && (

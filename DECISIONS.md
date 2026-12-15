@@ -729,3 +729,11 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Jours passés : station Météo-France la plus proche (data.gouv.fr, Licence Ouverte 2.0), téléchargée une fois par jour et par département ; l'observé remplace la prévision, jamais l'inverse.
 - Données publiques partagées par lieu (coordonnées à 4 décimales), sans organization_id ; seule l'adresse de l'établissement part au géocodage, jamais d'autre donnée.
 - Étape du planificateur sans module (le planning est visible), indépendante de la lecture v0.143 liée à Finance.
+
+## ADR-288 — Base rangée par la base elle-même : listes fermées, coordonnées uniques, index des liens (v0.461, 15/12/2026)
+- Contexte : audit de la base du 15/12/2026 (72/100). Jonas garde PostgreSQL (pas de Supabase) et lance 6 lots, un par un. Lot 1 = ranger et uniformiser.
+- Listes fermées dans `src/lib/db/value-lists.ts` (module sans dépendance), utilisées par le schéma (`$type` + CHECK) ; un test les compare aux listes de l'écran.
+- Migration 0238 auto-adaptée : elle range d'abord les valeurs reconnues, puis pose chaque CHECK seulement si toutes les lignes passent (`altair_try_check`, avis sinon). Aucune lecture de la production n'est nécessaire, aucune ligne n'est supprimée.
+- Argent : les 10 colonnes trop étroites passent à 19 chiffres en gardant leurs décimales (2, ou 4 pour la valeur du repas) : passer à 4 décimales changerait l'affichage des champs (« 500.0000 ») sans gain, le calcul restant en Money/decimal (ADR-004).
+- Coordonnées : déclencheur `altair_normalize_contacts` (BEFORE INSERT/UPDATE des colonnes concernées) : e-mail minuscules, téléphone E.164, SIRET chiffres. Une valeur non reconnue reste telle quelle (jamais de refus). Les journaux et historiques (bons envoyés, file d'e-mails, WhatsApp) ne sont pas réécrits. Affichage français par `formatPhone`.
+- Règles vérifiées par `tests/integration/db-regles.test.ts` : chaque clé étrangère indexée, aucun flottant, argent en numeric(19,x) (exceptions listées : pourcentages, heures, jours, coût d'API en dollars), dates avec fuseau, chaque table porte une date (sauf deux compteurs par jour).

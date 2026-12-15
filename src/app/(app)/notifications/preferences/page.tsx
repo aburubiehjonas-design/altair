@@ -9,6 +9,7 @@ import { phoneAction, removePushAction, testNotificationAction } from "../action
 import { PrefToggle, PushActivate } from "./client";
 import { frDateTime } from "../../idees/ui";
 import { Hint } from "@/components/ui/hint";
+import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Préférences de notification" };
 
@@ -55,7 +56,7 @@ export default async function PreferencesPage() {
           <CardTitle hint={p.sms.real ? undefined : "Simulés : rien n'est envoyé."}>SMS</CardTitle>
           <p className="mb-2 text-sm text-muted">Prestataire : <Badge tone="warning">{p.sms.provider}</Badge></p>
           <ActionForm action={phoneAction} submit="Enregistrer">
-            <div><Label htmlFor="phone">Mon portable</Label><Input id="phone" name="phone" defaultValue={p.phone ?? ""} placeholder="06 12 34 56 78" inputMode="tel" autoComplete="tel" maxLength={40} /></div>
+            <div><Label htmlFor="phone">Mon portable</Label><Input id="phone" name="phone" defaultValue={formatPhone(p.phone)} placeholder="06 12 34 56 78" inputMode="tel" autoComplete="tel" maxLength={40} /></div>
           </ActionForm>
         </Card>
       </div>

@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.461.0",
+    date: "2026-12-15",
+    title: "Base de données rangée et homogène",
+    highlights: [
+      { text: "Chaque information a une seule forme dans la base : unités (kg, L, pièce…), types et sources tirés d'une liste fermée, heures en 09:05." },
+      { text: "E-mails, téléphones et SIRET sont rangés tout seuls par la base ; les téléphones restent affichés « 06 12 34 56 78 »." },
+      { text: "Liens entre tables indexés, montants en euros tous au même format, tables inutiles retirées." },
+    ],
+  },
+  {
     version: "0.460.0",
     date: "2026-12-15",
     title: "Finance : l'essentiel en 10 secondes",
