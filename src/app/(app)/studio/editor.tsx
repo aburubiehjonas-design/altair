@@ -1,5 +1,7 @@
 "use client";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useLoadedImage } from "@/lib/react/use-loaded-image";
+import { useChanged } from "@/lib/react/use-changed";
 import { Download, ImagePlus, Plus, Share2, Trash2, Copy } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -25,8 +27,13 @@ const fr = (v: string | null) => (v ? v.replace(".", ",") : "");
 const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson", preparation: "Préparation" };
 const idle: StudioState = { status: "idle", message: null };
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+/** Contexte de dessin hors écran, partagé, pour mesurer la largeur des textes (null côté serveur). */
+let measuring: CanvasRenderingContext2D | null | undefined;
+function measuringContext(): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
+  if (measuring === undefined) measuring = document.createElement("canvas").getContext("2d");
+  return measuring;
 }
 
 export function StudioEditor(p: EditorProps) {
@@ -34,12 +41,14 @@ export function StudioEditor(p: EditorProps) {
   const [data, setData] = useState<StudioContent["data"]>(p.content);
   const [caption, setCaption] = useState<string | null>(p.caption);
   const [photo, setPhoto] = useState<{ blob: Blob | null; url: string | null; removed: boolean }>({ blob: null, url: p.photoUrl, removed: false });
-  const [images, setImages] = useState<{ photo: HTMLImageElement | null; logo: HTMLImageElement | null }>({ photo: null, logo: null });
   const [fontsReady, setFontsReady] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const photoImg = useLoadedImage(photo.url && !photo.removed ? photo.url : null, () => setNotice("La photo n'a pas pu être chargée."));
+  const logoImg = useLoadedImage(p.logoUrl);
+  const images = useMemo(() => ({ photo: photoImg, logo: logoImg }), [photoImg, logoImg]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [s, action, pending] = useActionState(saveVisualAction, idle);
-  useEffect(() => { if (s.status === "success") setPhoto((ph) => ({ blob: null, url: ph.removed ? null : ph.url, removed: false })); }, [s]);
+  if (useChanged(s) && s.status === "success") { setPhoto((ph) => ({ blob: null, url: ph.removed ? null : ph.url, removed: false })); }
 
   const content = useMemo<StudioContent>(() => {
     try { return parseContent(p.template, data); } catch { return { template: p.template, data } as StudioContent; }
@@ -53,21 +62,9 @@ export function StudioEditor(p: EditorProps) {
   const ready = !missing.length && !parseError;
 
   useEffect(() => { void document.fonts?.ready.then(() => setFontsReady(true)); }, []);
-  useEffect(() => {
-    let live = true;
-    if (!photo.url || photo.removed) { setImages((i) => ({ ...i, photo: null })); return; }
-    loadImage(photo.url).then((img) => { if (live) setImages((i) => ({ ...i, photo: img })); }).catch(() => { if (live) setNotice("La photo n'a pas pu être chargée."); });
-    return () => { live = false; };
-  }, [photo.url, photo.removed]);
-  useEffect(() => {
-    if (!p.logoUrl) return;
-    let live = true;
-    loadImage(p.logoUrl).then((img) => { if (live) setImages((i) => ({ ...i, logo: img })); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [p.logoUrl]);
 
   const layout = useMemo(() => {
-    const c = canvas.current?.getContext("2d");
+    const c = measuringContext();
     const measure = c ? canvasMeasure(c) : (t: string) => t.length * 10;
     return layoutVisual({ content, format, brand: { ...p.brand, hasLogo: p.brand.hasLogo && !!images.logo }, hasPhoto, measure });
     // fontsReady : on recalcule une fois les polices du navigateur prêtes.
@@ -118,6 +115,7 @@ export function StudioEditor(p: EditorProps) {
   }
 
   // Photo reprise de la médiathèque à l'ouverture (idée de contenu) : chargée comme une photo choisie, donc enregistrée avec le visuel.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- photo de la fiche technique chargée une fois à l'ouverture
   useEffect(() => { if (!p.id && p.photoUrl?.startsWith("/media/")) void photoFromUrl(p.photoUrl); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const payload = JSON.stringify({ id: p.id, establishmentId: p.establishmentId, template: p.template, format, content: data, caption: caption === null || caption === autoCaption ? null : caption });

@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
@@ -18,8 +19,7 @@ export function MySignatureForm({ dataUrl, initials, autoInitials, custom }: { d
         {redo ? <SignaturePad name="drawing" label="Tracez votre signature avec le doigt" />
           : (
             <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-border-strong bg-white" data-my-signature>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={dataUrl!} alt="Ma signature" className="max-h-24 max-w-full object-contain" />
+              <Img src={dataUrl!} alt="Ma signature" className="max-h-24 max-w-full object-contain" />
             </div>
           )}
       </div>

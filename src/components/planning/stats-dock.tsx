@@ -7,6 +7,7 @@
  * Objectifs modifiables sur place : masse salariale max (% des ventes), productivité minimale, heures max de la semaine.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, ChevronUp, Info, X } from "lucide-react";
@@ -263,7 +264,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
   const [v, setV] = useState(saved);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  useEffect(() => { setV(saved); }, [saved]);
+  if (useChanged(saved)) setV(saved);
   const save = () => {
     if (v.trim() === saved) return;
     const values: Record<string, string> = {};
@@ -313,7 +314,7 @@ function GoalInput({ establishmentId, monday, weekNumber, field, label, suffix, 
   const [v, setV] = useState(saved);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  useEffect(() => { setV(saved); }, [saved]);
+  if (useChanged(saved)) setV(saved);
   const save = () => {
     if (v.trim() === saved || !v.trim()) { setV(saved); return; }
     start(async () => {

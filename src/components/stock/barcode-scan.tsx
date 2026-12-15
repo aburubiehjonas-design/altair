@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useClientValue } from "@/lib/react/use-client-value";
 import { ScanBarcode, X } from "lucide-react";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 
@@ -28,7 +29,9 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [camera, setCamera] = useState<"off" | "on" | "unsupported" | "denied">("off");
+  const [cameraState, setCamera] = useState<"off" | "on" | "unsupported" | "denied">("off");
+  const hasCamera = useClientValue(() => !!navigator.mediaDevices?.getUserMedia, true);
+  const camera = open && !hasCamera ? "unsupported" : cameraState;
   const video = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cb = useRef(onCode);
@@ -44,7 +47,7 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
 
   useEffect(() => {
     if (!open) return;
-    if (!navigator.mediaDevices?.getUserMedia) { setCamera("unsupported"); input.current?.focus(); return; }
+    if (!hasCamera) { input.current?.focus(); return; }
     let stream: MediaStream | null = null, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
     (async () => {
       const Ctor = await detectorCtor();
@@ -70,7 +73,7 @@ export function BarcodeScan({ onCode, label = "Scanner un code-barres" }: { onCo
       } catch { setCamera("denied"); input.current?.focus(); }
     })();
     return () => { stopped = true; if (timer) clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); setCamera("off"); };
-  }, [open]);
+  }, [open, hasCamera]);
 
   if (!open) return (
     <button type="button" onClick={() => { setError(null); setOpen(true); }} data-barcode-open

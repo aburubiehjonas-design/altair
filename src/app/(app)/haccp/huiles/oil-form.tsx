@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +18,8 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
   const [temp, setTemp] = useState("");
   const [polar, setPolar] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") { setTemp(""); setPolar(""); ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); setPolar(""); }
+  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
   const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
   const big = "h-12 text-base";
   return (

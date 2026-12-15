@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,8 +39,7 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
                 </div>
                 {it.body ? <p className="mt-3 whitespace-pre-line text-sm text-fg/90">{it.body}</p> : <p className="mt-3 text-sm text-muted">Pas de détails.</p>}
                 {it.hasScreenshot && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <a href={`/idees/capture/${it.id}`} target="_blank" rel="noopener"><img src={`/idees/capture/${it.id}`} alt="Capture jointe" className="mt-3 max-h-80 rounded-xl border border-border" /></a>
+                  <a href={`/idees/capture/${it.id}`} target="_blank" rel="noopener"><Img src={`/idees/capture/${it.id}`} alt="Capture jointe" className="mt-3 max-h-80 rounded-xl border border-border" /></a>
                 )}
               </div>
             </div>

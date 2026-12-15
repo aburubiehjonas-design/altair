@@ -1,5 +1,7 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { completeTraceAction, readTraceLabelAction, recordTraceAction, traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -42,6 +44,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
     if (!complete?.photoIds.length) return;
     const fd = new FormData();
     for (const id of complete.photoIds) fd.append("photoId", id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture de l'étiquette des photos déjà enregistrées, une fois
     void readLabel(fd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -49,12 +52,14 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
     if (complete || !shots.photos.length) return;
     const fd = new FormData();
     for (const [i, b] of shots.photos.slice(0, 3).entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture de l'étiquette par le serveur dès qu'une photo arrive
     void readLabel(fd);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shots.photos.length]);
+  if (useChanged(s) && s.status === "success") { setPicked([]); setUsage("reception"); setRead("idle"); }
   useEffect(() => {
     if (s.status !== "success") return;
-    ref.current?.reset(); shots.clear(); setPicked([]); setUsage("reception"); setRead("idle");
+    ref.current?.reset(); shots.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
   const onFiles = async (files: FileList | null) => { setBusy(true); await shots.add(files); setBusy(false); };
@@ -72,8 +77,7 @@ export function TraceForm({ establishmentId, usages, allergens, items, suppliers
       {complete ? (
         complete.photoIds.length ? (
           <div className="flex flex-wrap gap-2">{complete.photoIds.map((id, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <a key={id} href={`/haccp/tracabilite/photo/${id}`} target="_blank" rel="noopener"><img src={`/haccp/tracabilite/photo/${id}`} alt={`Photo ${i + 1} de l'étiquette à compléter`} className="h-28 w-28 rounded-xl border border-border object-cover" /></a>
+            <a key={id} href={`/haccp/tracabilite/photo/${id}`} target="_blank" rel="noopener"><Img src={`/haccp/tracabilite/photo/${id}`} alt={`Photo ${i + 1} de l'étiquette à compléter`} className="h-28 w-28 rounded-xl border border-border object-cover" /></a>
           ))}</div>
         ) : <p className="text-sm text-muted">Étiquette sans photo.</p>
       ) : <PhotoPicker picker={shots} busy={busy} onFiles={onFiles} />}

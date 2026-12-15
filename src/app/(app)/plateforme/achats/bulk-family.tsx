@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { FolderInput, X } from "lucide-react";
 import { IDLE } from "@/components/ui/action-form";
 import { FamilySelect } from "@/components/ui/family-select";
@@ -21,10 +22,9 @@ export function BulkFamily({ families }: { families: string[] }) {
     update();
     return () => document.removeEventListener("change", update);
   }, []);
+  if (useChanged(state) && state.status === "success") setCount(0);
   useEffect(() => {
-    if (state.status !== "success") return;
-    for (const b of boxes()) b.checked = false;
-    setCount(0);
+    if (state.status === "success") for (const b of boxes()) b.checked = false;
   }, [state]);
   const all = (on: boolean) => { for (const b of boxes()) b.checked = on; setCount(on ? boxes().length : 0); };
   return (

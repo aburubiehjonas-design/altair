@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
@@ -158,8 +159,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
           {[{ key: "", label: "Toutes", n: matching.length }, ...families.filter((f) => perFamily.has(f)).map((f) => ({ key: f, label: f, n: perFamily.get(f) ?? 0 }))].map((c) => (
             <Link key={c.key || "_all"} href={link({ famille: c.key || undefined, page: undefined, modifier: undefined })} aria-current={(sp.famille ?? "") === c.key ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 rounded-full py-1.5 pr-3 text-xs ${c.key ? "pl-1.5" : "pl-3"} ${(sp.famille ?? "") === c.key ? "bg-accent font-semibold text-white" : "border border-border bg-surface font-medium text-fg hover:border-accent hover:text-accent"}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {c.key && <img src={familyIcon(c.key, chosenIcons)} alt="" className="h-5 w-5" data-family-chip-icon={familyIconName(c.key, chosenIcons)} />}
+              {c.key && <Img src={familyIcon(c.key, chosenIcons)} alt="" className="h-5 w-5" data-family-chip-icon={familyIconName(c.key, chosenIcons)} />}
               {c.label} <span className={(sp.famille ?? "") === c.key ? "text-white/80" : "text-muted"}>{c.n}</span>
             </Link>
           ))}

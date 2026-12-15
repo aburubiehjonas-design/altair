@@ -770,6 +770,12 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
 - Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
 
+## ADR-299 — Écrans React sans effet en cascade, journal serveur en JSON (v0.483, 15/12/2026)
+- Contexte : audit du code lot 3 (C-06, C-12, C-14, C-25). 127 avertissements React/Next tolérés depuis le lot 1.
+- Règle : une valeur dérivée se calcule pendant l'affichage ; une remise à zéro quand une valeur change passe par `useChanged` (modèle « Adjusting state when a prop changes » de React) ; une valeur du navigateur ou de l'appareil se lit par `useSyncExternalStore` (`useClientValue`, `useStored`, `useUrlToken`) ; un effet ne garde un `setState` direct que pour se synchroniser avec un système externe, avec la raison sur la ligne. Les règles sont bloquantes (`--max-warnings 0`).
+- Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.
+- Journal : pas de bibliothèque ajoutée ; la console du serveur est branchée au démarrage sur des lignes JSON, ce qui garde les 300 appels existants (`console.error("[module] …", e)`) sans les réécrire.
+
 
 ## ADR-296 — Navigation : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module, menu du compte (v0.479, 15/12/2026)
 - Contexte : audit UX v0.462, UX-02/03/04/29 (trois modèles de navigation, catégories coupées au téléphone, pas d'entrée Accueil, déconnexion en un clic collée à l'avatar).

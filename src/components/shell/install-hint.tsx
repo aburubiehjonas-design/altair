@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { isInstalledApp, useClientValue } from "@/lib/react/use-client-value";
 import { Share, SquarePlus } from "lucide-react";
 
 /** Étapes d'installation (aussi affichées sur la page « Mon profil »). */
@@ -25,13 +26,15 @@ type Device = "installed" | "ios" | "android" | "computer" | null;
  */
 export function InstallCard({ qrSvg }: { qrSvg: string | null }) {
   const [evt, setEvt] = useState<InstallPromptEvent | null>(null);
-  const [device, setDevice] = useState<Device>(null);
-  useEffect(() => {
+  const detected = useClientValue<Device>(() => {
     const ua = navigator.userAgent;
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    setDevice(standalone ? "installed" : /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : "computer");
+    return isInstalledApp() ? "installed" : /iPhone|iPad|iPod/.test(ua) ? "ios" : /Android/.test(ua) ? "android" : "computer";
+  }, null);
+  const [installedNow, setInstalledNow] = useState(false);
+  const device: Device = installedNow ? "installed" : detected;
+  useEffect(() => {
     const on = (e: Event) => { e.preventDefault(); setEvt(e as InstallPromptEvent); };
-    const done = () => { setDevice("installed"); setEvt(null); };
+    const done = () => { setInstalledNow(true); setEvt(null); };
     window.addEventListener("beforeinstallprompt", on);
     window.addEventListener("appinstalled", done);
     return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", done); };

@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLatest } from "@/lib/react/use-latest";
+import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
@@ -49,11 +51,16 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
-  const [now, setNow] = useState<Date | null>(null);
-  const [online, setOnline] = useState(true);
-  const [queued, setQueued] = useState(0);
+  const nowMs = useNowSecond();
+  const now = useMemo(() => (nowMs === null ? null : new Date(nowMs)), [nowMs]);
+  const onlineAtStart = useClientValue(() => navigator.onLine, true);
+  const queuedAtStart = useClientValue(() => readQueue().filter((x) => x.establishmentId === establishmentId).length, 0);
+  const [onlineState, setOnline] = useState<boolean | null>(null);
+  const online = onlineState ?? onlineAtStart;
+  const [queuedState, setQueued] = useState<number | null>(null);
+  const queued = queuedState ?? queuedAtStart;
   const [syncing, setSyncing] = useState(false);
-  const [canFull, setCanFull] = useState(false);
+  const canFull = useClientValue(() => !!document.fullscreenEnabled, false);
   const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -76,18 +83,14 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   }, [establishmentId, refresh]);
 
   useEffect(() => {
-    setNow(new Date());
-    setQueued(readQueue().filter((x) => x.establishmentId === establishmentId).length);
-    setOnline(navigator.onLine);
-    setCanFull(!!document.fullscreenEnabled);
-    const tick = setInterval(() => setNow(new Date()), 1000);
     const poll = setInterval(() => { void flush(); void refresh(); }, 60_000);
     const on = () => { setOnline(true); void flush(); };
     const off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés hors ligne dès l'ouverture (système externe : réseau)
     void flush();
-    return () => { clearInterval(tick); clearInterval(poll); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+    return () => { clearInterval(poll); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, [establishmentId, flush, refresh]);
 
   // Une fenêtre laissée ouverte se referme seule : personne ne pointe à la place d'un autre.
@@ -148,7 +151,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const others = board.cards.filter((c) => !c.planned.length);
   const shown = tab === "late" ? planned.filter((c) => c.status === "en_retard") : planned;
   const notArrived = planned.filter((c) => c.status === "en_retard");
-  const letters = useMemo(() => new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0))), [shown, others, tab]);
+  const letters = new Set([...shown, ...(tab === "all" ? others : [])].map((c) => fold(c.name).charAt(0)));
   const jump = (l: string) => {
     const el = listRef.current?.querySelector<HTMLElement>(`[data-letter="${l}"]`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -343,18 +346,19 @@ if (typeof window !== "undefined") window.addEventListener("pagehide", closeKios
 function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (jpegBase64: string) => void; onSkip: () => void }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [cameraFailed, setFailed] = useState(false);
+  const hasCamera = useClientValue(() => !!navigator.mediaDevices, true);
+  const failed = !hasCamera || cameraFailed;
   const finished = useRef(false);
-  const done = useRef(onDone);
-  done.current = onDone;
+  const done = useLatest(onDone);
   // Fonction stable : l'horloge de la borne redessine chaque seconde sans relancer le compte à rebours.
-  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, []);
+  const finish = useCallback((v: string) => { if (!finished.current) { finished.current = true; done.current(v); } }, [done]);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     const el = video.current;
-    if (!navigator.mediaDevices) { setFailed(true); return; }
+    if (!hasCamera) return;
     kioskCamera()
       .then((m) => {
         if (!alive) return;
@@ -364,7 +368,7 @@ function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (j
       .catch(() => { if (alive) setFailed(true); });
     // La caméra n'est pas fermée : elle est mise en veille pour la photo suivante (pas de nouvelle autorisation).
     return () => { alive = false; if (el) el.srcObject = null; pauseKioskCamera(); };
-  }, [attempt]);
+  }, [attempt, hasCamera]);
 
   useEffect(() => {
     if (failed || count === null) return;

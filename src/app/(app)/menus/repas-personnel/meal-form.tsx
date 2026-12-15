@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -26,7 +27,8 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
   const [recipeId, setRecipeId] = useState(initialRecipeId);
   const [pricing, setPricing] = useState<string>("offert");
   const [picked, setPicked] = useState<string[]>([]);
-  useEffect(() => { if (s.status === "success") { setPicked([]); ref.current?.reset(); setRecipeId(""); setPricing("offert"); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setPicked([]); setRecipeId(""); setPricing("offert"); }
+  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
   const recipe = recipes.find((r) => r.id === recipeId) ?? null;
   const working = people.filter((x) => x.working).map((x) => x.id);
   const toggle = (id: string) => setPicked((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));

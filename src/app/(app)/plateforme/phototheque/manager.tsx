@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -122,8 +123,7 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
                 {list.map((p) => (
                   <li key={p.id} className="relative" data-library-photo={p.name}>
                     <button type="button" onClick={() => { setMsg(null); setOpen({ kind: "photo", photo: p }); }} className="block w-full text-left" aria-label={`Modifier ${p.name}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/produits/phototheque/${p.id}`} alt="" loading="lazy" className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`} />
+                      <Img src={`/produits/phototheque/${p.id}`} alt="" loading="lazy" className={`aspect-square w-full rounded-xl border bg-white object-cover ${selected.has(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`} />
                       <span className="mt-1 block truncate text-xs" title={p.name}>{p.name}</span>
                       {p.aliases.length > 0 && <span className="block truncate text-xs text-muted" title={p.aliases.join(", ")}>+ {p.aliases.length} autre{p.aliases.length > 1 ? "s" : ""} nom{p.aliases.length > 1 ? "s" : ""}</span>}
                     </button>
@@ -174,8 +174,7 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
         {open?.kind === "photo" && (
           <form key={open.photo.id} onSubmit={submit(updateLibraryPhotoAction)} className="space-y-4" data-library-edit>
             <input type="hidden" name="id" value={open.photo.id} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/produits/phototheque/${open.photo.id}`} alt="" className="mx-auto aspect-square w-40 rounded-xl border border-border bg-white object-cover" />
+            <Img src={`/produits/phototheque/${open.photo.id}`} alt="" className="mx-auto aspect-square w-40 rounded-xl border border-border bg-white object-cover" />
             <label className="block text-sm font-semibold">Nom<Input name="name" defaultValue={open.photo.name} required maxLength={120} className="mt-1" /></label>
             <label className="block text-sm font-semibold">Autres noms<Input name="aliases" defaultValue={open.photo.aliases.join(", ")} placeholder="patate, pdt" className="mt-1" data-library-aliases />
               <span className="mt-1 block text-xs font-normal text-muted">Séparés par des virgules. La photo va aussi sur ces produits.</span></label>

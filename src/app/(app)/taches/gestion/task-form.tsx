@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { saveTaskAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +18,8 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
   const [freq, setFreq] = useState(initial.frequency);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setFreq("daily"); setDays([]); } }, [s, initial.id]);
+  if (useChanged(s) && s.status === "success" && !initial.id) { setFreq("daily"); setDays([]); }
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); } }, [s, initial.id]);
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />

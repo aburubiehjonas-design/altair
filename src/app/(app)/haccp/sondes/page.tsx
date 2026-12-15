@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BellRing, ClipboardCheck, Download, MoonStar, Plug } from "lucide-react";
-import { eq } from "drizzle-orm";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { db, schema } from "@/lib/db/pool";
 import { listEquipment } from "@/lib/services/haccp";
-import { listSensors } from "@/lib/services/haccp-sensors";
+import { listSensors, sensorsDemoMode } from "@/lib/services/haccp-sensors";
 import { SENSOR_SILENT_MINUTES } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
@@ -49,10 +47,10 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canManage = hasPermission(s.ctx.role, "haccp.manage");
-  const [sensors, equipment, org] = est ? await Promise.all([
+  const [sensors, equipment, demo] = est ? await Promise.all([
     listSensors(s.ctx, est.id), listEquipment(s.ctx, [est.id]),
-    db.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, s.ctx.organizationId)).then((r) => r[0]),
-  ]) : [[], [], undefined];
+    sensorsDemoMode(s.ctx),
+  ]) : [[], [], false];
   const tracked = equipment.filter((e) => e.tempTracked);
   return (
     <>
@@ -86,7 +84,7 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                           <td>{x.archivedAt ? <Badge>archivée</Badge> : silent ? <Badge tone="danger">muette</Badge> : lastConform === false ? <Badge tone="danger">hors plage</Badge> : <Badge tone="success">active</Badge>}</td>
                           {canManage && (
                             <td className="space-y-2 text-right">
-                              {!x.archivedAt && org?.isDemo && (
+                              {!x.archivedAt && demo && (
                                 <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                                   <Input name="temperature" aria-label="Température de démonstration" placeholder="ex. 3,5" className="h-8 w-24 text-xs" />
                                 </ActionForm>

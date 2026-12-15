@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
+
+### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)
+- **C-06 Écrans React** : les 127 avertissements ESLint corrigés (état recopié dans un effet, refs lues à l'affichage, heure lue au rendu, dépendances manquantes). Règles React et Next.js remises en **erreur**, `pnpm lint` à `--max-warnings 0`. Outils partagés dans `src/lib/react/` : `useChanged` (remise à zéro quand une valeur change), `useStored`/`writeStored` (réglages gardés sur l'appareil, mis à jour dans tous les onglets), `useClientValue`/`useNowSecond` (valeurs du navigateur sans second rendu), `useUrlToken` (jeton des liens reçus par e-mail), `useLatest`, `useLoadedImage`, `useRevokeDropped`, `downloadFile`. 7 effets de synchronisation externe (envois hors ligne, panier partagé, lecture d'étiquette) gardés avec leur raison écrite sur la ligne.
+- **C-15 Images** : une seule balise `Img` (`src/components/ui/img.tsx`) documente pourquoi ALTAIR n'utilise pas l'optimiseur d'images (images privées, aperçus locaux, captures déjà en WebP) ; liens internes en `Link`, modèles CSV en `download`.
+- **C-12** : plus aucun écran ne lit ni n'écrit la base directement : opération bancaire (`getBankTransaction`), sondes (`sensorsDemoMode`), changement de société (`moveSessionToOrganization`, membre vérifié en base). Liste d'exceptions du test d'architecture vide.
+- **C-25 Erreurs** : page d'erreur par module (HACCP, Achats, Planning, Équipe, Pointeuse, Finance, Banque, Stocks, Fiches techniques, Réservations, RH, Admin ALTAIR, Marketing, Affichage, Ma carte) avec « Réessayer » et « Retour au module », et dernier filet `global-error.tsx`.
+- **C-14 Journal** : en production, chaque message du serveur est une ligne JSON (`t`, `level`, `scope` tiré de « [module] », `msg`, `err`) ; `src/lib/log.ts`, branché au démarrage.
+
+### Corrigé
+- Plan de salle, Ma carte, borne de pointage : plus d'écriture de référence pendant l'affichage (`useLatest`). Ma carte : l'indicateur « modifications non enregistrées » suit un état, plus une référence.
+- Décision : ADR-299. Limites : K-531.
 ## [0.482.0] — 15/12/2026 — Expérience utilisateur, lot 2c : un seul choix du restaurant, fil d'Ariane, sommaire de l'administration
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », dernière étape ; autorisation totale de Jonas pour les lots UX)

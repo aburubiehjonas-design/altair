@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { createHaccpShareAction, revokeHaccpShareAction, type ShareFormState } from "./actions";
@@ -40,8 +41,7 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         {s.link && (
           <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border border-accent/40 bg-accent-soft p-4 sm:flex-row sm:items-start" data-testid="haccp-share-link">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {s.qr && <img src={s.qr} alt="QR code de l'accès contrôleur" className="h-40 w-40 rounded-lg bg-white p-1" />}
+            {s.qr && <Img src={s.qr} alt="QR code de l'accès contrôleur" className="h-40 w-40 rounded-lg bg-white p-1" />}
             <div className="min-w-0 flex-1 text-xs">
               <p className="mb-1 font-medium text-fg">Lien en lecture seule, valable jusqu&apos;au {s.until} :</p>
               <div className="flex gap-2">

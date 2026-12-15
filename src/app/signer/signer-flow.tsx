@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { refuseAction, sendCodeAction, signAction, signatureInfoAction, type ClientLocator, type SignState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -10,17 +11,16 @@ const IDLE: SignState = { status: "idle", message: null };
 
 /** Parcours de signature : lire le document, recevoir le code par e-mail, saisir le code et son nom, consentir. */
 export function SignerFlow({ id }: { id?: string }) {
-  const [loc, setLoc] = useState<ClientLocator | null>(id ? { id } : null);
-  const [info, setInfo] = useState<Info | null | undefined>(undefined);
+  const token = useUrlToken();
+  const loc: ClientLocator | null = id ? { id } : token ? { token } : null;
+  const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
+  const info = !id && token === null ? null : loaded;
   useEffect(() => {
     if (id) { void signatureInfoAction({ id }).then(setInfo); return; }
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const token = decodeURIComponent(m[1]);
-    history.replaceState(null, "", window.location.pathname);
-    setLoc({ token });
+    if (!token) return;
+    hideUrlToken();
     void signatureInfoAction({ token }).then(setInfo);
-  }, [id]);
+  }, [id, token]);
   const [code, setCode] = useState<SignState>(IDLE);
   const [codePending, startCode] = useTransition();
   const [signed, sign, signing] = useActionState(signAction.bind(null, loc ?? { id: "" }), IDLE);

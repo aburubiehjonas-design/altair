@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -21,8 +22,7 @@ export default async function SignInMySpace({ params }: { params: Promise<{ id: 
       {onFile && (
         <section className="mb-4 max-w-lg rounded-[16px] border border-accent/40 bg-accent-soft px-4 py-4 shadow-xs" data-quick-sign>
           <p className="mb-2 text-sm text-fg">Lisez le document ci-dessous, puis signez en un clic avec votre signature enregistrée.</p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={onFile.dataUrl} alt="Ma signature" className="mb-3 h-14 rounded-lg bg-white object-contain px-2" />
+          <Img src={onFile.dataUrl} alt="Ma signature" className="mb-3 h-14 rounded-lg bg-white object-contain px-2" />
           <ActionForm action={signWithMySignatureAction} hidden={{ id }} submit="Je signe avec ma signature" pending="Signature…" confirm="Signer ce document avec votre signature enregistrée ?"
             buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
         </section>

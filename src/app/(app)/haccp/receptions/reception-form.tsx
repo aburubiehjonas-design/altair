@@ -4,6 +4,7 @@
  * Étape 1 : BL (n° + photo), fournisseur, catégories livrées, état. Étape 2 : une température par catégorie, contrôles
  * complémentaires facultatifs, « Ma réception est terminée », Valider. La traçabilité produit par produit reste dans Traçabilité.
  */
+import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Check, Ellipsis, Milk, Package, Plus, Snowflake, Trash2, X } from "lucide-react";
@@ -151,8 +152,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
             <input id="rc-bl" className={big} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} maxLength={80} placeholder="N° (facultatif)" />
             <button type="button" onClick={() => photoRef.current?.click()} aria-label="Photographier le bon de livraison"
               className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent-soft text-accent">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {photoUrl ? <img src={photoUrl} alt="" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6" aria-hidden />}
+              {photoUrl ? <Img src={photoUrl} alt="" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6" aria-hidden />}
             </button>
             <input ref={photoRef} id="rc-photo" aria-label="Photo du bon de livraison" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" tabIndex={-1} data-reception-photo
               onChange={(e) => { const f = e.target.files?.[0]; setPhotoUrl((old) => { if (old) URL.revokeObjectURL(old); return f ? URL.createObjectURL(f) : null; }); }} />

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
@@ -24,7 +25,8 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") { setTemp(""); ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); }
+  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
   const def = kinds.find((k) => k.code === kind)!;
   const out = temp !== "" && !Number.isNaN(num(temp)) && ((kind === "coeur_chaud" && num(temp) < 63) || (kind === "coeur_froid" && num(temp) > 3));
   return (

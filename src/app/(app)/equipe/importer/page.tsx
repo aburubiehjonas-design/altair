@@ -23,7 +23,7 @@ export default async function ImportTeamPage() {
       {!ests.length ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card className="max-w-3xl" data-team-import>
           <ol className="mb-4 space-y-1 text-sm text-fg/90">
-            <li>1. <a href="/equipe/importer/modele" className="font-semibold text-accent hover:underline" data-import-model>Téléchargez le modèle</a> ou prenez l&apos;export de votre ancien logiciel.</li>
+            <li>1. <a href="/equipe/importer/modele" download className="font-semibold text-accent hover:underline" data-import-model>Téléchargez le modèle</a> ou prenez l&apos;export de votre ancien logiciel.</li>
             <li>2. Déposez le fichier et regardez l&apos;aperçu : rien n&apos;est créé.</li>
             <li>3. Cliquez « Importer ».</li>
           </ol>

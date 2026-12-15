@@ -1,9 +1,10 @@
+import { Img } from "@/components/ui/img";
 /**
  * Logo ALTAIR du porteur (05/12/2026) : l'aigle blanc au trait rouge dans son carré bleu marine, et le mot « ALTAIR ».
  * Dessin vectoriel tiré du fichier fourni (public/brand/altair-mark.svg, altair-wordmark.svg, altair-logo.svg).
  */
 export function AltairMark({ className = "h-8 w-8", title = "ALTAIR" }: { className?: string; title?: string }) {
-  return <img src="/brand/altair-mark.svg" width={96} height={89} alt={title} className={`object-contain ${className}`} />;
+  return <Img src="/brand/altair-mark.svg" width={96} height={89} alt={title} className={`object-contain ${className}`} />;
 }
 
 /**

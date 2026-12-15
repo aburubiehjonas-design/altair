@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Thermometer, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -7,7 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import type { FormState } from "@/components/ui/action-form";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import { ICE_BATH_STEPS, THERMOMETER_KINDS, THERMO_ACTIONS, THERMO_TOLERANCE } from "@/lib/haccp/thermometers";
-import { readLastPreparer, saveLastPreparer } from "../etiquettes/printer";
+import { saveLastPreparer, useLastPreparer } from "../etiquettes/printer";
 import { addThermometerAction, checkThermometerAction, retireThermometerAction, type ThermoCheckState } from "./actions";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
@@ -47,10 +47,11 @@ function CheckSheet({ thermometer, preparers, me, onClose }: { thermometer: { id
   const [s, dispatch, pending] = useActionState(checkThermometerAction, idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
-  const [preparer, setPreparer] = useState("");
+  const lastPreparer = useLastPreparer(preparers);
+  const [pickedPreparer, setPreparer] = useState<string | null>(null);
+  const preparer = pickedPreparer ?? lastPreparer;
   const [all, setAll] = useState(false);
   const [action, setAction] = useState("");
-  useEffect(() => { const last = readLastPreparer(); if (last && preparers.some((p) => p.name === last)) setPreparer(last); }, [preparers]);
   const bad = outOfRange(neg, digits);
   const listed = all ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;

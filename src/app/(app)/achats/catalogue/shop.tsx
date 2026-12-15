@@ -2,6 +2,8 @@
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
@@ -62,6 +64,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const byId = useMemo(() => new Map(items.map((i) => [i.itemId, i])), [items]);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const cartRef = useRef<CartLine[]>([]);
+  useEffect(() => { cartRef.current = cart; }, [cart]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("tout");
@@ -69,8 +73,9 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [onlySup, setOnlySup] = useState<string[]>([]);
-  const [view, setView] = useState<"liste" | "grille">("liste");
-  const [favs, setFavs] = useState<string[]>([]);
+  const storedView = useStored("altair.achats.vue");
+  const view: "liste" | "grille" = storedView === "grille" ? "grille" : "liste";
+  const setView = (v: "liste" | "grille") => writeStored("altair.achats.vue", v);
   const [opts, setOpts] = useState<Record<string, SupplierOpts>>({});
   const favKey = `altair.favoris.${establishmentId}`;
   const [email, setEmail] = useState(true);
@@ -106,6 +111,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
       local = Array.isArray(raw) ? { lines: raw, version: 0, dirty: raw.length > 0 } : raw;
     } catch { /* panier illisible : vide */ }
     sync.current.version = local.version; sync.current.dirty = local.dirty; sync.current.fromServer = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
     void (async () => {
       const server = await loadSharedCartAction(establishmentId).catch(() => null);
@@ -152,24 +158,14 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
     window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [loaded, establishmentId, push, applyServer]);
-  const cartRef = useRef<CartLine[]>([]);
-  cartRef.current = cart;
-  useEffect(() => {
-    try { setFavs(JSON.parse(localStorage.getItem(favKey) ?? "[]") as string[]); } catch { /* favoris illisibles : aucun */ }
-    const v = localStorage.getItem("altair.achats.vue"); if (v === "grille" || v === "liste") setView(v);
-  }, [favKey]);
-  useEffect(() => { if (loaded) localStorage.setItem("altair.achats.vue", view); }, [view, loaded]);
-  const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; localStorage.setItem(favKey, JSON.stringify(n)); return n; });
+  const favsRaw = useStored(favKey);
+  const favs = useMemo(() => parseStringList(favsRaw), [favsRaw]);
+  const toggleFav = (id: string) => writeStored(favKey, JSON.stringify(favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]));
   // Franco (v0.296) : les commandes sous le minimum restent dans le panier, en attente, après l'envoi des autres.
-  const keepRef = useRef<CartLine[]>([]);
+  // Lignes laissées dans le panier après l'envoi (franco non atteint), remises dans le panier une fois l'envoi réussi.
+  const [keepLines, setKeepLines] = useState<CartLine[]>([]);
   const [kept, setKept] = useState<string[]>([]);
   const [francoAsk, setFrancoAsk] = useState(false);
-  useEffect(() => {
-    if (s.status !== "success") return;
-    const keep = keepRef.current;
-    setCart(keep);
-    setPosteChoice(null);
-  }, [s]);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
   const inCart = (itemId: string) => cartById.get(itemId);
@@ -212,7 +208,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const [page, setPage] = useState(1);
   // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
   const [showAll, setShowAll] = useState(false);
-  useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);
+  // Nouvelle recherche ou nouveau filtre : retour à la page 1.
+  if (useChanged(`${dq}|${filter}|${onlySup}|${favOnly}`)) setPage(1);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pages);
   const top = useRef<HTMLParagraphElement>(null);
@@ -255,6 +252,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const total = Money.sum(groups.map((g) => g.ht));
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  if (useChanged(s) && s.status === "success") { setCart(keepLines); setPosteChoice(null); }
   const autoPoste = useMemo(() => guessCostCenter(groups.flatMap((g) => g.lines.map((x) => ({ family: x.it.family, amountHt: x.ht })))), [groups]);
   const poste = posteChoice ?? autoPoste;
   const posteBudget = budgets.find((b) => b.costCenter === poste && b.budget);
@@ -272,7 +270,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const submit = (send: boolean, onlyFranco = false) => {
     const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
     const lines = cart.filter((l) => !skip.has(l.supplierId));
-    keepRef.current = cart.filter((l) => skip.has(l.supplierId));
+    setKeepLines(cart.filter((l) => skip.has(l.supplierId)));
     setKept(below.filter((g) => skip.has(g.s.id)).map((g) => g.s.name));
     setFrancoAsk(false);
     const fd = new FormData();

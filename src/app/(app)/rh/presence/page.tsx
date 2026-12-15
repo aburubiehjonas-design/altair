@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, ChevronLeft, ChevronRight, FileDown, PenLine } from "lucide-react";
@@ -102,7 +103,7 @@ export default async function RhPresencePage({ searchParams }: { searchParams: P
 function SignatureCell({ sig }: { sig: PresenceSignature }) {
   return (
     <div className="flex flex-col items-start gap-0.5" data-presence-signature={sig.status}>
-      {sig.png && sig.status === "signe" && <img src={pngUrl(sig.png)} alt="Signature du salarié" className="h-7 w-auto max-w-[80px] object-contain" />}
+      {sig.png && sig.status === "signe" && <Img src={pngUrl(sig.png)} alt="Signature du salarié" className="h-7 w-auto max-w-[80px] object-contain" />}
       <div className="leading-tight">
         <p className={cn("text-xs font-semibold", SIGN_TONE(sig.status))}>{sig.label}</p>
         {(sig.signedAt || sig.detail) && <p className="text-xs text-muted">{[sig.signedAt ? `le ${stamp(sig.signedAt)}` : "", sig.status === "partiel" ? sig.detail : ""].filter(Boolean).join(" · ")}</p>}
@@ -237,8 +238,8 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
     return (
       <div className="flex items-center gap-2">
         <span className="num font-semibold">{p.time}</span>
-        {proof && p.photo && <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/photo/${p.id}`} alt="Photo au pointage" className="h-10 w-10 rounded-md border border-border object-cover" loading="lazy" /></a>}
-        {proof && p.signature && <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/signature/${p.id}`} alt="Signature au pointage" className="h-10 w-20 rounded-md border border-border bg-white object-contain" loading="lazy" /></a>}
+        {proof && p.photo && <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><Img src={`/pointeuse/photo/${p.id}`} alt="Photo au pointage" className="h-10 w-10 rounded-md border border-border object-cover" loading="lazy" /></a>}
+        {proof && p.signature && <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener"><Img src={`/pointeuse/signature/${p.id}`} alt="Signature au pointage" className="h-10 w-20 rounded-md border border-border bg-white object-contain" loading="lazy" /></a>}
         {!proof && (p.photo || p.signature) && <ProofIcons p={p} proof={false} />}
         {p.source !== "borne" && <span className="text-xs text-muted">({SOURCE[p.source] ?? p.source})</span>}
       </div>

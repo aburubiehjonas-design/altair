@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { confirmAction } from "../actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
@@ -10,18 +11,11 @@ import { Button, Input, Label } from "@/components/ui/primitives";
  * des e-mails ne la déclenche pas, et une personne qui aurait vu le lien sans connaître le mot de passe non plus).
  */
 export function ConfirmBox() {
-  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const token = useUrlToken({ legacyQuery: true });
   const [result, setResult] = useState<"ok" | "invalid" | "password" | "throttled" | null>(null);
   const [password, setPassword] = useState("");
   const [pending, start] = useTransition();
-  useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    // Ancien format éventuel : ?t=… dans l'adresse.
-    const q = new URLSearchParams(window.location.search).get("t");
-    const t = m?.[1] ? decodeURIComponent(m[1]) : q;
-    setToken(t || null);
-    if (t) history.replaceState(null, "", window.location.pathname);
-  }, []);
+  useEffect(() => { if (token) hideUrlToken(); }, [token]);
   if (token === undefined) return <p role="status" className="text-sm text-muted">Lecture du lien…</p>;
   if (result === "ok") return (
     <div role="status" className="space-y-3 text-sm" data-confirm-ok>

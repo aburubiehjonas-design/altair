@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -46,8 +47,7 @@ export default async function GooglePhotosPage({ searchParams }: { searchParams:
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>
           {lib.photos.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-[12px] border border-border bg-surface">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={p.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              <Img src={p.url} alt={p.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
               <div className="space-y-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {p.posts ? <Badge tone="neutral">Utilisée {p.posts} fois · dernière le {fmt.format(p.lastPostAt!)}</Badge> : <Badge tone="success">Jamais publiée</Badge>}

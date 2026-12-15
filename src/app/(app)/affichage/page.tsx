@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -170,7 +171,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
           <ul className="divide-y divide-border">{canvaDesigns.map((d) => (
             <li key={d.id}><Link href={`/affichage/canva/${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2" data-canva-design={d.title}>
               {d.hasPng
-                ? <img src={`/affichage/canva/${d.id}/fichier?type=png`} alt="" className="h-12 w-12 shrink-0 rounded-sm border border-border object-contain" />
+                ? <Img src={`/affichage/canva/${d.id}/fichier?type=png`} alt="" className="h-12 w-12 shrink-0 rounded-sm border border-border object-contain" />
                 : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-border text-xs text-muted">Canva</span>}
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{d.title}</span>
               <span className="text-xs text-muted">{d.width && d.height ? `${d.width} × ${d.height} px · ` : ""}{d.lastImportAt ? `rapportée le ${frDate(d.lastImportAt)}` : "pas encore rapportée"}</span>

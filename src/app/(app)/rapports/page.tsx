@@ -21,12 +21,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const s = await requirePage("dashboard.view");
   const sp = await searchParams;
   const q = await reportQuery(s.ctx, sp);
-  let empty: string | null = null;
   const customized = !!(q.custom.indicators || q.custom.audience);
   // Aperçu du rapport personnalisé (REPORT-CUSTOM-001 et 002) : la page affiche exactement ce que recevront les destinataires.
-  const r = await managementReport(s.ctx, q.scope.selection, q.period, q.today)
-    .then((full) => (customized ? customizeReport(full, q.custom.indicators, q.custom.audience) : full))
-    .catch((e) => { if (e instanceof ReportError) { empty = e.message; return null; } throw e; });
+  const outcome = await managementReport(s.ctx, q.scope.selection, q.period, q.today)
+    .then((full) => ({ r: customized ? customizeReport(full, q.custom.indicators, q.custom.audience) : full, empty: null }))
+    .catch((e) => { if (e instanceof ReportError) return { r: null, empty: e.message }; throw e; });
+  const { r, empty } = outcome;
   const chosen = q.custom.indicators ?? [];
   const effective = customized ? effectiveIndicators(q.custom.indicators, q.custom.audience) : null;
   const audienceLabel = REPORT_AUDIENCES.find((a) => a.code === q.custom.audience)?.label ?? null;

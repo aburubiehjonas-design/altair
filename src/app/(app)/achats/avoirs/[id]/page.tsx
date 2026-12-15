@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -106,8 +107,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
               {photos.map((p, i) => (
                 <li key={p.id} className="space-y-1">
                   <a href={`/achats/avoirs/photo/${p.id}`} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1} de la demande ${r.number}`} className="aspect-square w-full rounded-xl border border-border object-cover" />
+                    <Img src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1} de la demande ${r.number}`} className="aspect-square w-full rounded-xl border border-border object-cover" />
                   </a>
                   {open && canManage && <form action={removeCreditPhotoAction}><input type="hidden" name="photoId" value={p.id} /><button type="submit" className="text-xs text-muted hover:text-danger">Retirer</button></form>}
                 </li>

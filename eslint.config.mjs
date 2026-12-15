@@ -1,15 +1,16 @@
 // Règles de code d'ALTAIR (audit du code C-01, v0.463) : Next.js (Core Web Vitals), React, hooks React et TypeScript.
-// `pnpm lint` doit rester à 0 erreur, et le nombre d'avertissements ne peut que baisser (--max-warnings dans package.json) :
-// la CI bloque sinon. Les règles passées en « warn » ci-dessous signalent une dette connue des écrans React, corrigée au
-// lot 3 de l'audit du code puis remise en erreur. N'en ajoutez pas de nouvelles occurrences.
+// `pnpm lint` doit rester à 0 erreur et 0 avertissement (--max-warnings 0) : la CI bloque sinon.
+// Les règles des écrans React (dette corrigée au lot 3 de l'audit du code, v0.483) sont bloquantes. Outils partagés pour
+// les respecter : src/lib/react/ (useChanged, useStored, useClientValue, useUrlToken, useLatest, useLoadedImage…) et
+// src/components/ui/img.tsx. Une exception se justifie sur sa ligne (« -- raison »), jamais par fichier entier.
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-const REACT_DEBT = [
+const REACT_RULES = [
   "react-hooks/set-state-in-effect", "react-hooks/refs", "react-hooks/immutability", "react-hooks/purity",
   "react-hooks/static-components", "react-hooks/preserve-manual-memoization", "react-hooks/use-memo",
-  "@next/next/no-html-link-for-pages",
+  "react-hooks/exhaustive-deps", "@next/next/no-html-link-for-pages", "@next/next/no-img-element",
 ];
 
 export default defineConfig([
@@ -22,7 +23,7 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_", ignoreRestSiblings: true }],
       // Textes en français : les apostrophes et guillemets dans le JSX sont voulus (React les échappe lui-même).
       "react/no-unescaped-entities": "off",
-      ...Object.fromEntries(REACT_DEBT.map((r) => [r, "warn"])),
+      ...Object.fromEntries(REACT_RULES.map((r) => [r, "error"])),
     },
   },
   // Scripts Node en CommonJS (serveur en grappe, contrôle de rendu après mise en ligne).

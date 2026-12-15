@@ -2,6 +2,7 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";
@@ -22,7 +23,8 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { setOpen(null); setDrawer(false); }, [pathname]);
+  // Changement de page : menus refermés.
+  if (useChanged(pathname)) { setOpen(null); setDrawer(false); }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); setDrawer(false); } };
     const onScroll = () => setScrolled(window.scrollY > 12);

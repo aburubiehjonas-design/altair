@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { CanvaDesignRow } from "@/lib/services/canva";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { CanvaButton } from "./canva-button";
@@ -14,7 +15,7 @@ export function CanvaVersion({ design }: { design: CanvaDesignRow }) {
         Version Canva
       </CardTitle>
       <div className="flex flex-wrap items-start gap-4">
-        {design.hasPng && <img src={`/affichage/canva/${design.id}/fichier?type=png`} alt={`Aperçu de ${design.title}`} className="max-h-64 max-w-56 rounded-md border border-border object-contain" />}
+        {design.hasPng && <Img src={`/affichage/canva/${design.id}/fichier?type=png`} alt={`Aperçu de ${design.title}`} className="max-h-64 max-w-56 rounded-md border border-border object-contain" />}
         <div className="flex flex-wrap items-start gap-2">
           {design.hasPdf && <a className={dl} href={`/affichage/canva/${design.id}/fichier?type=pdf`} download>Télécharger le PDF</a>}
           {design.hasPng && <a className={dl} href={`/affichage/canva/${design.id}/fichier?type=png`} download>Télécharger l&apos;image</a>}

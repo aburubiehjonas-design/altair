@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
@@ -53,7 +54,7 @@ export default async function EcosystemPage() {
         <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
-              <img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
+              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
               <p className="mt-4 font-display text-base font-bold">{a.name}</p><p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
             </li>
           ))}

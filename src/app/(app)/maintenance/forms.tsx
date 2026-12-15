@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addQuoteAction, attachInvoiceAction, decideQuoteAction, detachInvoiceAction, recordInterventionAction, reportIssueAction, saveDetailsAction, setIssueStatusAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -41,8 +42,7 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
       <div><Label htmlFor="is-d">Détails</Label><textarea id="is-d" name="description" maxLength={2000} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs" /></div>
       <div>
         <input id="is-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Photo de la panne" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
+        {preview ? <div className="flex items-center gap-3"><Img src={preview} alt="Photo de la panne" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
           : <label htmlFor="is-photo" className="flex h-14 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Ajouter une photo (facultatif)</label>}
       </div>
       <Msg s={s} />

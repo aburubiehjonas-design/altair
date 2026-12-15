@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -45,8 +46,7 @@ export default async function IncidentsPage({ searchParams }: { searchParams: Pr
                     {i.actionsTaken && <p className="text-sm text-muted">Sur le moment : {i.actionsTaken}</p>}
                     {i.hasPhoto && (
                       <a href={`/service/photo?type=incident&id=${i.id}`} target="_blank" rel="noreferrer">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/service/photo?type=incident&id=${i.id}`} alt="Photo de l'incident" className="mt-2 h-28 w-40 rounded-xl border border-border object-cover" />
+                        <Img src={`/service/photo?type=incident&id=${i.id}`} alt="Photo de l'incident" className="mt-2 h-28 w-40 rounded-xl border border-border object-cover" />
                       </a>
                     )}
                     {i.closedAt && <p className="mt-1 text-xs text-success">Clos par {i.closedBy} le {fmtDateTime(i.closedAt)} : {i.followUp}</p>}

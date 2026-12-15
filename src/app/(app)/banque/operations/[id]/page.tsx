@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
-import { db, schema } from "@/lib/db/pool";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireEstablishment } from "@/lib/services/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import { BANK_CATEGORIES, bankCategoryLabel } from "@/lib/bank/rules";
-import { BankError, matchSuggestions } from "@/lib/services/bank";
+import { BankError, getBankTransaction, matchSuggestions } from "@/lib/services/bank";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { matchAction, noteAction, ruleAction, unmatchAction } from "../../actions";
@@ -21,12 +18,8 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
   const s = await requirePage("bank.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [row] = await db.select({ t: schema.bankTransactions, account: schema.bankAccounts.name, invoiceNumber: schema.purchaseInvoices.invoiceNumber, supplier: schema.suppliers.name })
-    .from(schema.bankTransactions).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.accountId))
-    .leftJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.bankTransactions.purchaseInvoiceId)).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
-    .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, s.ctx.organizationId)));
+  const row = await getBankTransaction(s.ctx, id);
   if (!row) notFound();
-  await requireEstablishment(s.ctx, row.t.establishmentId);
   const t = row.t;
   const manage = hasPermission(s.ctx, "bank.manage");
   const neg = Money.of(t.amount).isNegative();

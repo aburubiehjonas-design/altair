@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { notifyStored, useStored } from "@/lib/react/use-stored";
 import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
-import { batchFromForm, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
+import { batchFromForm, OFFLINE_KEY, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 
@@ -93,7 +94,8 @@ export function RoundForm({ establishmentId, rows, canManage = false }: { establ
 
 /** File des tournées saisies hors ligne : gardées sur l'appareil, envoyées au retour du réseau (une seule fois chacune). */
 function useOfflineQueue(establishmentId: string) {
-  const [queue, setQueue] = useState<OfflineBatch[]>([]);
+  const raw = useStored(OFFLINE_KEY);
+  const queue = useMemo(() => readQueue({ getItem: () => raw, setItem: () => {} }), [raw]);
   const [notice, setNotice] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
   const busy = useRef(false);
   const store = () => { try { return window.localStorage; } catch { return null; } };
@@ -114,11 +116,10 @@ function useOfflineQueue(establishmentId: string) {
       if (sent) setNotice({ tone: "success", text: `${sent} relevé(s) saisi(s) hors ligne envoyé(s).` });
     } finally {
       busy.current = false;
-      setQueue(readQueue(store()));
+      notifyStored();
     }
   }, []);
   useEffect(() => {
-    setQueue(readQueue(store()));
     void flush();
     const on = () => void flush();
     window.addEventListener("online", on);
@@ -129,11 +130,11 @@ function useOfflineQueue(establishmentId: string) {
   const keep = (b: OfflineBatch) => {
     const q = [...readQueue(store()), b];
     if (!writeQueue(store(), q)) { setNotice({ tone: "danger", text: "Pas de réseau et stockage de l'appareil indisponible : notez les relevés et saisissez-les au retour du réseau." }); return false; }
-    setQueue(q);
+    notifyStored();
     setNotice({ tone: "warning", text: `Envoi impossible pour le moment : ${b.entries.length} relevé(s) gardé(s) sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.` });
     return true;
   };
-  const dropFailed = () => { const q = readQueue(store()).filter((b) => !b.error); writeQueue(store(), q); setQueue(q); setNotice(null); };
+  const dropFailed = () => { const q = readQueue(store()).filter((b) => !b.error); writeQueue(store(), q); notifyStored(); setNotice(null); };
   const mine = queue.filter((b) => b.establishmentId === establishmentId);
   const failedN = pendingCount(mine.filter((b) => b.error));
   return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, clearNotice: () => setNotice(null), flush: () => void flush(), dropFailed };

@@ -3,6 +3,8 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { Img } from "@/components/ui/img";
+import { requestNow } from "@/lib/request-now";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -66,8 +68,7 @@ function NotLinked({ network, state }: { network: SocialNetwork; state: string }
 type Post = Awaited<ReturnType<typeof listPosts>>[number];
 function Thumb({ p }: { p: Post }) {
   const src = p.mediaIds.length ? `/media/${p.mediaIds[0]}` : p.hasImage ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}` : null;
-  // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
+  return src ? <Img src={src} alt="" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
     : <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs text-muted">image à préparer</span>;
 }
 
@@ -88,7 +89,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
     socialStats(s.ctx, [est.id], addDaysIso(today, -29), today, network),
   ]);
   const posts = all.filter((p) => p.networks.includes(network));
-  const upcoming = upcomingAll.filter((p) => p.networks.includes(network) && p.scheduledAt.getTime() >= Date.now());
+  const upcoming = upcomingAll.filter((p) => p.networks.includes(network) && p.scheduledAt.getTime() >= requestNow().getTime());
   const toApprove = upcoming.filter((p) => p.status === "a_valider");
   const next = upcoming.find((p) => p.status === "planifie");
   let followers: number | null = null;
@@ -174,7 +175,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/programmer`);
   const kind = POST_KINDS.some((k) => k.code === sp.type) ? sp.type as "post" | "carrousel" | "story" : "post";
   const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
-  const slot = nextSlot(new Date(Date.now() + 15 * 60_000), "12:00");
+  const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
   const q = sp.e ? `&e=${est.id}` : "";
   return (
@@ -193,8 +194,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               {lib.photos.slice(0, 80).map((p) => (
                 <li key={p.id}>
                   <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={p.title} className="aspect-square w-full rounded object-cover" loading="lazy" />
+                    <Img src={p.url} alt={p.title} className="aspect-square w-full rounded object-cover" loading="lazy" />
                     <span className="mt-1 flex items-center gap-1 text-xs">
                       <input type={kind === "carrousel" ? "checkbox" : "radio"} name="mediaIds" value={p.id} className="h-4 w-4" required={kind !== "carrousel"} />
                       <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
@@ -258,8 +258,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
           {lib.photos.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-[12px] border border-border bg-surface">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
+              <Img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
               <div className="space-y-1 p-2">
                 <p className="truncate text-xs font-medium">{p.title}</p>
                 {p.lastUse ? <Badge tone="neutral">Publiée le {fmt.format(p.lastUse)}</Badge> : <Badge tone="success">{p.rank <= 3 ? `Prochaine n° ${p.rank}` : "Jamais publiée"}</Badge>}
@@ -318,8 +317,7 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
       {profile && (
         <Card className="max-w-2xl" data-instagram-profile>
           <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {profile.picture && <img src={profile.picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
+            {profile.picture && <Img src={profile.picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
             <div>
               <p className="text-lg font-bold">@{profile.username}</p>
               <p className="text-sm text-muted">{profile.followers ?? "—"} abonnés · {profile.posts ?? "—"} publications</p>

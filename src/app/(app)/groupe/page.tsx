@@ -64,10 +64,11 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
   const q = (id: string, extra: Record<string, string> = {}) => `?${new URLSearchParams({ e: id, from: g.period.from, to: g.period.to, ...extra }).toString()}`;
   const rk = (key: string, id: string | null) => (id ? g.ranks[key]?.get(id) : undefined);
 
-  const Row = ({ l, kind, city }: { l: GroupLine; kind: "establishment" | "subtotal" | "total"; city?: string | null }) => {
+  // Une ligne du tableau (fonction, pas composant : elle lit les données de la page).
+  const row = (l: GroupLine, kind: "establishment" | "subtotal" | "total", city?: string | null) => {
     const id = l.establishmentId;
     return (
-      <tr className={cn(kind !== "establishment" && "bg-surface-2/60 font-medium")} data-line={kind} data-key={l.key}>
+      <tr key={l.key} className={cn(kind !== "establishment" && "bg-surface-2/60 font-medium")} data-line={kind} data-key={l.key}>
         <th scope="row" className="!normal-case !tracking-normal !text-meta !font-medium !text-fg">
           {id ? <Link href={`/${q(id)}`} className="text-accent hover:underline" title="Ouvrir le centre de commande de cet établissement">{l.name}</Link> : l.name}
           {city && <span className="block text-xs font-normal text-muted">{city}</span>}
@@ -140,10 +141,10 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
           <tbody>
             {g.companies.map((c) => [
               <tr key={`h-${c.id}`} data-company={c.id}><td colSpan={20} className="!pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{c.name}</td></tr>,
-              ...c.establishments.map((e) => <Row key={e.key} l={e} kind="establishment" city={e.city} />),
-              ...(c.subtotal ? [<Row key={c.subtotal.key} l={c.subtotal} kind="subtotal" />] : []),
+              ...c.establishments.map((e) => row(e, "establishment", e.city)),
+              ...(c.subtotal ? [row(c.subtotal, "subtotal")] : []),
             ])}
-            {g.total && <Row l={g.total} kind="total" />}
+            {g.total && row(g.total, "total")}
           </tbody>
         </table>
       </Card>

@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -75,8 +76,7 @@ export default async function MaCartePage({ searchParams }: { searchParams: Prom
             <li key={r.id}>
               <Link href={`/ma-carte/${r.id}`} className="group block overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs transition hover:border-border-strong hover:shadow-sm" data-menu-card={r.title}>
                 <div className="relative aspect-[3/4] overflow-hidden border-b border-border bg-surface-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/ma-carte/${r.id}/page/1`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]" />
+                  <Img src={`/ma-carte/${r.id}/page/1`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]" />
                   <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                     {r.publicToken && <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-success shadow-xs" data-card-online-badge><span className="size-1.5 rounded-full bg-success" />En ligne</span>}
                     {link?.today?.id === r.id && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white shadow-xs" data-card-today-badge>Aujourd&apos;hui</span>}

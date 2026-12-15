@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { shareInfoAction, type ShareInfo } from "./actions";
 
 const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -7,15 +8,12 @@ const day = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Dossier vu par le contrôleur : lecture seule, téléchargement du ZIP en POST (le jeton n'apparaît jamais dans une URL). */
 export function InspectionShareView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<ShareInfo | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<ShareInfo | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void shareInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void shareInfoAction(token).then(setInfo);
+  }, [token]);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
   if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;

@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LayoutGrid, Settings2 } from "lucide-react";
@@ -23,8 +24,7 @@ type Group = { id: string; name: string; icon: string | null; rows: Row[] };
 
 /** Icône d'une catégorie (illustration livrée avec ALTAIR). */
 function CategoryIcon({ icon, className }: { icon: string | null; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={recipeCategoryIconUrl(icon)} alt="" aria-hidden className={cn("shrink-0", className)} />;
+  return <Img src={recipeCategoryIconUrl(icon)} alt="" aria-hidden className={cn("shrink-0", className)} />;
 }
 
 export default async function MenusPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -112,8 +112,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                     return (
                       <tr key={r.id}>
                         <td><Link href={`/menus/${r.id}`} className="flex items-center gap-3 font-medium hover:underline">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {photo ? <img src={`/media/${photo}`} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" aria-hidden />}
+                          {photo ? <Img src={`/media/${photo}`} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" aria-hidden />}
                           {r.name}</Link>{cost.missingPrices > 0 && <Badge tone="warning" className="ml-12">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</Badge>}</td>
                         <td className="num text-right">{cost.costPerPortion ? formatEUR(cost.costPerPortion) : <span className="text-muted">Donnée manquante</span>}</td>
                         <td className="num text-right">{r.sellingPriceTtc ? formatEUR(Money.of(r.sellingPriceTtc)) : <span className="text-muted">Non renseigné</span>}</td>
@@ -148,8 +147,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                   <li key={r.id}>
                     <Link href={`/menus/${r.id}`} className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-xs touch-manipulation" data-recipe-card={r.name}>
                       <span className="relative block aspect-square bg-surface-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {photo ? <img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <img src={fallback} alt="" className={fallback.startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
+                        {photo ? <Img src={`/media/${photo}`} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Img src={fallback} alt="" className={fallback.startsWith("/produits/photo/") ? "h-full w-full object-cover" : "h-full w-full object-contain p-[22%]"} loading="lazy" />}
                         {cost.missingPrices > 0 && <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</span>}
                       </span>
                       <span className="flex flex-1 flex-col p-4">

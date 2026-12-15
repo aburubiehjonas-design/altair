@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,8 +50,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
           <CardTitle>Panne</CardTitle>
           <p className="mb-2 flex flex-wrap gap-2"><Badge tone={issue.severity === "bloquant" ? "danger" : issue.severity === "genant" ? "warning" : "neutral"}>{issueSeverityLabel(issue.severity)}</Badge><Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge></p>
           {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
+          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><Img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
           {issue.status === "resolu" && <p className="text-sm text-success">Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}</p>}
           {canManage && <div className="mt-4"><IssueStatusForm id={issue.id} status={issue.status} /></div>}
           <p className="mt-4 text-sm"><Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">Fiche de l&apos;équipement</Link></p>
