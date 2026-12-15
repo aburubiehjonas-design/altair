@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.482.0] — 15/12/2026 — Expérience utilisateur, lot 2c : un seul choix du restaurant, fil d'Ariane, sommaire de l'administration
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », dernière étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-10 Un seul choix du restaurant** : le bouton « Restaurant » des applications est aussi dans l'en-tête du site (ordinateur et tablette). Un restaurant choisi dans une page (« ?e= ») devient le choix retenu par tous les modules (`src/proxy.ts`, `establishmentFromQuery`) ; quand l'en-tête montre un restaurant précis, le choix répété dans la page disparaît. Au téléphone, le choix fait dans une page suit d'un module à l'autre. Le choix n'est lu que s'il s'agit d'un établissement accessible au compte (inchangé).
+- **UX-09 Fil d'Ariane** : sur une page de détail (une commande, un salarié, un fournisseur ouverts…), « Module › Page › Sous-page » au-dessus du titre, tiré de la navigation (`Breadcrumbs`) ; au téléphone, « ‹ page parente » en 44 px.
+- **UX-08 Administration** : la page commence par un sommaire de 6 cartes (Sociétés, Établissements, Membres et accès, Journal d'audit, Mes données, Mon compte) ; « Mon compte » passe en bas de la page (il est aussi dans le menu de la pastille).
+- Tests : `tests/unit/choix-restaurant.test.ts`. Décision : ADR-298. Limites : K-530.
+
 ## [0.480.0] — 15/12/2026 — Expérience utilisateur, lot 2b : les pages du module dans la colonne de gauche
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », deuxième étape ; autorisation totale de Jonas pour les lots UX)

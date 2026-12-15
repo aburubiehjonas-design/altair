@@ -263,6 +263,10 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   :root:has([data-planning-grid]) .page-subnav { display: block; }
   :root:has([data-planning-grid]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
 }
+/* Un seul choix du restaurant (UX lot 2c, UX-10) : quand l'en-tête montre un restaurant précis, le choix répété dans la page
+   disparaît (la page lit le même choix). Il reste quand l'en-tête est sur « Tous » et que la page veut un seul restaurant.
+   Téléphone : pas de bouton dans l'en-tête (place du module) ; le choix fait dans une page vaut pour tous les modules. */
+@media (min-width: 640px) { :root:has(header [data-restaurant-switcher][data-current-all="false"]) main [data-establishment-picker] { display: none; } }
 .nav-scroll { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 /* Boutons et titres de carte : la voix du logo (Outfit). */
 :where(button, .btn, h3) { font-family: var(--font-display); }

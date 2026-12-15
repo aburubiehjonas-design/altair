@@ -3,6 +3,7 @@ import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path"
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
 import { legacyRedirect } from "@/lib/site/url";
 import { redirectTo } from "@/lib/http/redirect";
+import { ESTABLISHMENT_COOKIE, establishmentFromQuery, withCookie } from "@/lib/web/establishment-choice";
 
 /**
  * Content-Security-Policy avec nonce unique par requête (K-002).
@@ -60,6 +61,11 @@ export function proxy(request: NextRequest) {
   requestHeaders.set(PATH_HEADER, path);
   requestHeaders.set(PATH_SIG_HEADER, signPath(path, nonce));
   requestHeaders.set("Content-Security-Policy", csp);
+  // Un seul choix du restaurant (audit UX lot 2c, UX-10) : un établissement choisi dans une page (« ?e= ») devient le choix
+  // retenu, lu par le bouton « Restaurant » de l'en-tête et par toutes les pages qui ne précisent rien. Valeur vérifiée à la
+  // lecture (`rememberedEstablishment` : seulement un établissement accessible au compte).
+  const chosen = request.method === "GET" && hasSessionCookie(request) ? establishmentFromQuery(request.nextUrl.searchParams.get("e")) : null;
+  if (chosen && request.cookies.get(ESTABLISHMENT_COOKIE)?.value !== chosen) requestHeaders.set("cookie", withCookie(request.headers.get("cookie"), ESTABLISHMENT_COOKIE, chosen));
   // Visiteur sans session ni tablette appairée sur « / » : le site public (`/decouvrir`) s'affiche à la place de la redirection vers la connexion.
   // Simple présence du témoin : une session expirée suit le chemin habituel (garde de page, puis /login).
   const anonymousHome = request.nextUrl.pathname === "/" && !hasSessionCookie(request);
@@ -67,6 +73,8 @@ export function proxy(request: NextRequest) {
     ? NextResponse.rewrite(new URL("/decouvrir", request.url), { request: { headers: requestHeaders } })
     : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  if (chosen && request.cookies.get(ESTABLISHMENT_COOKIE)?.value !== chosen)
+    response.cookies.set(ESTABLISHMENT_COOKIE, chosen, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
   return response;
 }
 

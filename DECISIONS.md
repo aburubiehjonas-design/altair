@@ -785,3 +785,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Regroupements dans `groupEntries` (table `NAV_GROUPS`) : entrée parente avec `children`, ou absorption (`absorb`) quand la page figure déjà dans les onglets d'une autre. L'entrée parente garde les anciennes adresses dans `also` : `activeEntry` les retrouve.
 - Filtres : `FilterChips` (`aria-current="true"`, jamais « page ») ; `StatusTabs` en devient un alias.
 
+## ADR-298 — Un seul choix du restaurant, fil d'Ariane tiré de la navigation (v0.482, 15/12/2026)
+- Contexte : audit UX v0.462, UX-08/09/10 (restaurant choisi page par page, pas de fil d'Ariane, administration de 6 765 px commençant par « Mon compte »).
+- Le témoin `altair_etablissement` (bouton « Restaurant » des applications, v0.333) devient le choix commun : le proxy le pose quand une page reçoit « ?e=<établissement|all> » (format vérifié) et réécrit l'en-tête Cookie de la requête pour que la page servie le lise déjà. Valeur toujours filtrée à la lecture par `rememberedEstablishment` (établissements accessibles) : aucun droit ne change.
+- En-tête du site : `RestaurantSwitcher compact` (sm et plus) ; une règle CSS masque `[data-establishment-picker]` dans la page quand l'en-tête montre un restaurant précis. Au téléphone, l'en-tête garde la place du module.
+- `Breadcrumbs` (client) : catégorie › entrée › sous-pages actives (magasin de sous-pages, ADR-297), seulement quand l'adresse n'est pas elle-même une page de la navigation.
+
