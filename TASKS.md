@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
 - [x] Expérience utilisateur lot 2a : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module avec « Plus », menu du compte (v0.479).
 - [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.477).
 - [x] Expérience utilisateur lot 1 « Lisible et touchable » (audit UX v0.462) : plus rien sous 12 px affichés, cibles 44 px au doigt, zoom rendu au site, contrôle a11y étendu + contrôle de nuit (v0.475).

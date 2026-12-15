@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.480.0",
+    date: "2026-12-15",
+    title: "Les pages de chaque module à gauche",
+    highlights: [
+      { text: "À l'ordinateur, les pages d'un module s'affichent dans le menu de gauche, sous la rubrique ouverte : plus d'onglets en haut des pages." },
+      { text: "Sur téléphone, un bouton au nom de la page ouvre la liste des pages du module." },
+      { text: "Marketing tient en 7 rubriques : « Réseaux sociaux » regroupe Instagram, Facebook et WhatsApp, « Clients et newsletter » vos clients et vos envois." },
+      { text: "Les filtres d'une liste (« À recevoir », « En retard »…) sont des pastilles avec leur nombre." },
+    ],
+  },
+  {
     version: "0.479.0",
     date: "2026-12-15",
     title: "Une navigation plus simple",

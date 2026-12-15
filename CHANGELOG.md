@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.480.0] — 15/12/2026 — Expérience utilisateur, lot 2b : les pages du module dans la colonne de gauche
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », deuxième étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-01 Plus d'onglets dans la page** : à l'ordinateur, les pages d'un module (HACCP, Pointeuse, RH, Inventaire, Fournisseurs et prix, Suivi, Recettes, Mon argent, Trésorerie, Google, Instagram, Facebook…) s'affichent dans la colonne de gauche, sous l'entrée ouverte (`SubPagesList`, `src/components/shell/sub-pages.tsx`). Les onglets ne restent dans la page que si la colonne est repliée en icônes. Au téléphone et sur tablette en portrait, un seul bouton « Page ▾ » ouvre la liste des pages du module (`SubNav`). RH : les 5 groupes puis leurs pages dans la colonne, toutes les pages RH dans le bouton du téléphone.
+- **7 entrées au plus par module** : Marketing passe de 12 à 7 (« Clients et newsletter », « Réseaux sociaux » avec Instagram, Facebook, WhatsApp ; Référencement rangé dans Google), Achats regroupe « Réglages » et « Tablettes et téléphones », Finance range Pennylane dans Trésorerie (`groupEntries`, `src/lib/shell/categories.ts`).
+- **UX-06 Filtres en pastilles** : « Toutes 12 · À recevoir 4… » (Réceptions, Commandes, Inventaires, Pertes, Fournisseurs, Mercuriales, Meilleur prix), filtres des factures, des avis Google et des clients : une seule forme, des pastilles avec leur nombre (`FilterChips`), distinctes des pages.
+- **UX-07 Doublons** : Trésorerie et Pennylane n'apparaissent plus à la fois à gauche et en onglets ; Référencement n'a plus deux entrées.
+- Aucune adresse ne change, aucun droit ne change : la liste vient toujours de `navigationFor`.
+- Tests : `tests/unit/une-seule-navigation.test.ts`. Décision : ADR-297. Limites : K-529.
+
 ## [0.479.0] — 15/12/2026 — Expérience utilisateur, lot 2a : une seule navigation (en-tête et barre du bas)
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », première étape ; autorisation totale de Jonas)

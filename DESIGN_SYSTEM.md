@@ -48,7 +48,7 @@ Courts et rares, tous coupés par `prefers-reduced-motion` : entrée de page (`.
 
 ## Composants (`src/components`)
 `Button`/`buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px), `Card`/`CardTitle`, `Badge` (7 tons, sans bordure), `Input`, `Select`, `Label`, `FieldError`, `Alert` (avec pictogramme), `EmptyState`, `PageHeader`, `tableClass` (en-têtes teintés, survol de ligne),
-`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav`, `TabBar`.
+`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav` (sous-pages : colonne de gauche à l'ordinateur, bouton « Page ▾ » au téléphone), `FilterChips` (filtres d'une liste, jamais pour changer de page), `TabBar`.
 
 Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent le même fond, le même anneau de focus et la même flèche que `Input`/`Select` grâce aux règles de base de `globals.css`.
 

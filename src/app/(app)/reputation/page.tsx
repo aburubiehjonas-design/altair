@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
@@ -36,7 +37,6 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const bulkEst = scope.establishments.find((e) => e.id === scope.selection) ?? (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
   const old = manage && bulkEst ? await oldReviewsState(s.ctx, bulkEst.id) : null;
   const trend = stats.average90 && stats.averagePrevious90 ? Number(stats.average90.replace(".", "")) - Number(stats.averagePrevious90.replace(".", "")) : null;
-  const pill = (on: boolean) => `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const link = (f: string, t?: string, p: number | "tout" = 1) => `/reputation?${new URLSearchParams({ f, ...(sp.e ? { e: String(sp.e) } : {}), ...(t ? { t } : {}), ...(p === "tout" || p > 1 ? { p: String(p) } : {}) })}`;
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
@@ -71,9 +71,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
               </div>
             </Card>
           )}
-          <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-            {REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => <Link key={f} href={link(f, theme)} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}
-          </nav>
+          <FilterChips label="Filtrer les avis" active={filter} items={REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => ({ key: f, label: LABEL[f]!, href: link(f, theme) }))} />
           <p className="mb-3 text-sm"><Link href="/reputation/analyse" className="text-accent underline">Voir l&apos;évolution et le comparatif</Link>{manage && <> · <Link href="/reputation/reponses" className="text-accent underline">Règles de réponses</Link></>}</p>
           {theme && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-theme-filter={theme}>Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge><Link href={link(filter)} className="text-accent underline">Retirer ce thème</Link></p>}
           {rows.length === 0 ? (

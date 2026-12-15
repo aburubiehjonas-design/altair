@@ -777,3 +777,11 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Téléphone : `CategoryBar` rend un bouton « module ▾ » et une feuille (pas de défilement horizontal).
 - Barre du bas : `haccpTabs` et barre Marketing (4 premières entrées de la catégorie, libellés courts) après RH et Finance, sauf si la barre de la fonction contient déjà /haccp ; « Plus » (ex-« Menu ») ouvre le tiroir partout, Achats compris.
 - `AccountMenu` (client) reçoit le formulaire de déconnexion rendu par la mise en page (action serveur).
+
+## ADR-297 — Une seule navigation : les sous-pages dans la colonne, filtres en pastilles, 7 entrées par module (v0.480, 15/12/2026)
+- Contexte : audit UX v0.462, UX-01/06/07 (33 entrées à gauche et 132 onglets dans les pages, filtres et pages sous la même forme, pages en double).
+- Les onglets de page (`SubNav`, onglets RH) s'inscrivent dans un petit magasin client (`useRegisterSubPages`, `src/components/shell/sub-pages.tsx`, `useSyncExternalStore`) ; la colonne les affiche sous l'entrée active. La liste reste définie et filtrée par droits là où elle l'était (mises en page serveur) : aucune règle dupliquée. Niveaux empilés par `depth` (RH : groupes puis pages).
+- À l'ordinateur la rangée d'onglets est masquée (`.page-subnav`), sauf colonne repliée en icônes ou planning sur tablette paysage ; sous 1024 px, un bouton « Page ▾ ».
+- Regroupements dans `groupEntries` (table `NAV_GROUPS`) : entrée parente avec `children`, ou absorption (`absorb`) quand la page figure déjà dans les onglets d'une autre. L'entrée parente garde les anciennes adresses dans `also` : `activeEntry` les retrouve.
+- Filtres : `FilterChips` (`aria-current="true"`, jamais « page ») ; `StatusTabs` en devient un alias.
+
