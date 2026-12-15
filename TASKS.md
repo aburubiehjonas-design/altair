@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.477).
 - [x] Expérience utilisateur lot 1 « Lisible et touchable » (audit UX v0.462) : plus rien sous 12 px affichés, cibles 44 px au doigt, zoom rendu au site, contrôle a11y étendu + contrôle de nuit (v0.475).
 - [ ] Expérience utilisateur lots 2 (une seule navigation), 4 (écrans de terrain téléphone), 5 (plus vite pour les pros, Ctrl K), puis 3 (design system, après le lot 4 du fil code).
 - [x] Achats v0.473 : lecture des bons de livraison par unité, « Compter en L » (3 fûts = 90 L), « Retirer ce bon ». Reste à étudier : lecture d'une commande importée en Excel/CSV, règles de lecture par fournisseur.

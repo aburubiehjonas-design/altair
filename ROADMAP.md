@@ -1,5 +1,6 @@
 # Feuille de route
 
+**15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
 **15/12/2026 (v0.476)** : vitesse lot 2 sur 4 : avec 20 restaurants et un an d'historique, clic médian 0,12 s en plein service, 0 erreur.
 
 **15/12/2026 (v0.473)** : Achats, lecture des bons de livraison par unité (g/kg, cl/L, fûts, sacs, cartons), « Compter en L » pour les fûts, bon retirable.
