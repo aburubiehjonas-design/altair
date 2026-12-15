@@ -16,7 +16,7 @@ import { writeAudit } from "./audit";
 import { getOperatingResult } from "./reporting";
 import { monthBounds, monthLabel } from "./period-guard";
 
-export { PeriodClosedError, assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "./period-guard";
+export { PeriodClosedError,    monthLabel } from "./period-guard";
 
 export class PeriodCloseError extends Error {}
 

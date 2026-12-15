@@ -32,7 +32,7 @@ export async function reviewCardPdf(card: ReviewCard, logo: CardLogo, o: CardPdf
     let pf = fonts.get(key);
     if (!pf) {
       pf = file
-        ? await doc.embedFont(await readFile(path.join(process.cwd(), "public", file)), { subset: true, features: { kern: false, liga: false } })
+        ? await doc.embedFont(await readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", file)), { subset: true, features: { kern: false, liga: false } })
         : await doc.embedFont(f.family === "classique" ? (f.bold ? StandardFonts.TimesRomanBold : StandardFonts.TimesRoman) : (f.bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica));
       fonts.set(key, pf);
     }

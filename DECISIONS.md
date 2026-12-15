@@ -751,10 +751,17 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Node 24 (LTS) partout : Capacitor 9 l'exige pour les applications ; une seule version (`.nvmrc`) lue par toutes les CI et alignée dans l'image Docker. Les modules natifs (argon2, canvas, onnxruntime) sont des modules N-API, indépendants de la version de Node.
 - Dependabot mensuel, regroupé, majeures exclues : aucune fusion automatique, chaque proposition attend le feu vert comme le reste.
 
-## ADR-291 — Lisible et touchable : plancher de 12 px affichés, tailles au doigt par pointeur, zoom rendu au site (v0.470, 15/12/2026)
+## ADR-291 — Lisible et touchable : plancher de 12 px affichés, tailles au doigt par pointeur, zoom rendu au site (v0.475, 15/12/2026)
 - Contexte : audit UX/UI v0.462 (63/100) : 31 % des textes sous 12 px affichés à l'ordinateur (zoom de densité 0,85–0,9), 76 % des cibles du téléphone sous 44 px, zoom bloqué partout. Jonas : « Les 5 lots, un par un », autorisation totale, « oui » au zoom rendu.
 - Trois tailles de petit texte : `text-xs` 12, `text-meta` 13 (nouveau jeton `@theme`), `text-sm` 14. Plus de `text-[9–13px]` écrit en dur. Sous le zoom de densité, ces jetons sont divisés par `--app-zoom` (12 / 12,5 / 13 px réels) : la densité reste portée par marges et icônes.
 - Tailles tactiles décidées par `pointer: coarse`, pas par la largeur : une tablette en paysage (1024 px) est traitée comme un écran au doigt. Règle générale dans `globals.css` (44 px mini) + `pointer-coarse:` dans `buttonClass` et les champs (48/44). Exclusions : `data-dense` (grille dense), `data-touch-halo` (pastille de 24 px avec zone de 44 px par pseudo-élément).
 - Zoom : `generateViewport` ne bloque l'échelle (et `NoZoom` le pincement Safari) que pour un appareil appairé (témoin `altair_tablet`) ou une application des stores (`AltairApp/`).
 - Zones qui défilent : attributs posés côté client (`ScrollRegions`) seulement si la zone déborde et n'a rien de focalisable, plutôt que 60 enveloppes à modifier à la main ; un tableau garde son rôle.
 - Contrôle : `pnpm test:a11y` (PR) + `ux-nuit.yml` (toutes les pages, chaque nuit, hors déploiement).
+## ADR-292 — Code mort contrôlé en CI, serveur allégé, redirections internes relatives (v0.471, 15/12/2026)
+- Contexte : audit du code lot 2 « Grand ménage » (C-05, C-07, C-21). knip trouvait 14 fichiers et 358 exports inutilisés ; le serveur autonome pesait 551 Mo parce que Next.js traçait tout le projet à cause de chemins construits depuis `process.cwd()`.
+- knip (`knip.json`, `pnpm lint:dead`) tourne en CI après ESLint : tout fichier, export ou dépendance inutilisé bloque. Les exports utilisés seulement dans leur propre fichier sont tolérés (`ignoreExportsUsedInFile`).
+- Traçage du serveur : `/* turbopackIgnore: true */` devant les chemins dynamiques lus à l'exécution (trames, modèles, polices) et `outputFileTracingExcludes` élargi (drizzle, docs, tests, sources). 551 → 268 Mo, 0 avertissement de traçage. Les fichiers lus à l'exécution restent copiés par le Dockerfile.
+- SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
+- Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
+

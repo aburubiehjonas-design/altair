@@ -1618,7 +1618,7 @@ await step("même téléphone appairé en Achats puis en HACCP : chaque module g
   await m.waitForURL(/\/haccp$/);
   await m.locator("[data-tablet-home]").waitFor();
   assert.equal(await m.locator('link[rel="manifest"]').getAttribute("href"), "/api/pwa/haccp");
-  // v0.258 puis UX-14 (v0.470) : zoom impossible sur un appareil appairé (rendu au site dans le navigateur).
+  // v0.258 puis UX-14 (v0.475) : zoom impossible sur un appareil appairé (rendu au site dans le navigateur).
   const vp = await m.locator('meta[name="viewport"]').getAttribute("content");
   assert.match(vp, /maximum-scale=1/); assert.match(vp, /user-scalable=no/);
   assert.equal(await m.evaluate(() => getComputedStyle(document.documentElement).touchAction), "manipulation");

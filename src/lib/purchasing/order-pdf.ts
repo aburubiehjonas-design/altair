@@ -64,7 +64,7 @@ const frDate = (iso: string) => iso.split("-").reverse().join("/");
 let logoBytes: Promise<Uint8Array | null> | null = null;
 /** Logo ALTAIR (public/brand/icon-192.png) ; absent → bandeau sans logo, jamais d'erreur. */
 function altairLogo(): Promise<Uint8Array | null> {
-  logoBytes ??= readFile(path.join(process.cwd(), "public", "brand", "icon-192.png")).then((b) => new Uint8Array(b)).catch(() => null);
+  logoBytes ??= readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", "brand", "icon-192.png")).then((b) => new Uint8Array(b)).catch(() => null);
   return logoBytes;
 }
 

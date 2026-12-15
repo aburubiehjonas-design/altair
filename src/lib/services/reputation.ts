@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import {
   IMMEDIATE_WINDOW_DAYS, REPLY_DELAY_DAYS, reviewAlertsEnabled, REVIEW_SOURCES, buildReplyDraft, establishmentReviewStats, findForbiddenWords, isReplyAction, isTheme, levelOf, monthlyRatings,
-  parseReviewsCsv, reputationPeriod, reviewFingerprint, reviewStats, sourceLabel, themeStats, themesOf, type EffectivePolicy, type Level, type ReplyAction, type ReputationPeriodCode, type ReviewSource,
+  parseReviewsCsv, reputationPeriod, reviewFingerprint, reviewStats, sourceLabel, themeStats, themesOf, type Level, type ReplyAction, type ReputationPeriodCode, type ReviewSource,
 } from "@/lib/reputation/rules";
 import { averageDaysFigure, countFigure, isIsoDay, percentFigure, ratingFigure, type FigureOpts } from "@/lib/reports/closing";
 import { writeAudit } from "./audit";
@@ -422,4 +422,4 @@ export async function reputationMonthly(ctx: AccessContext, opts: { selection: s
   });
 }
 
-export type { EffectivePolicy };
+;

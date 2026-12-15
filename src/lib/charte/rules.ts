@@ -56,7 +56,6 @@ export const DECLINAISONS: readonly Declinaison[] = [
   { code: "a4", label: "Affiche A4", hint: "Vitrine", format: "a4", custom: null, png: null },
   { code: "a6", label: "Chevalet A6", hint: "Tables", format: "a6", custom: null, png: null },
 ];
-export const declinaison = (code: string) => DECLINAISONS.find((d) => d.code === code) ?? null;
 /** Taille finie en millimètres (les pixels à 300 points par pouce, comme Affichage). */
 export const declinaisonSize = (d: Declinaison) => trimSize(d.format, "portrait", d.custom);
 /** Pixels de l'image PNG : au pixel près pour les réseaux, 150 points par pouce pour l'impression. */

@@ -225,8 +225,6 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
   });
 }
 
-export type CoolingRow = Awaited<ReturnType<typeof listCoolings>>[number];
-
 /** Refroidissements d'une période (ou en cours), avec leurs points et l'auteur de chaque mesure. */
 export async function listCoolings(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { inProgressOnly?: boolean; id?: string; limit?: number } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");

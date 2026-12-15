@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.470.0",
+  "version": "0.475.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -11,7 +11,7 @@
     "build": "node scripts/copy-zxing-wasm.mjs && next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 129",
+    "lint": "eslint . --max-warnings 127",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
@@ -23,7 +23,8 @@
     "db:create-admin": "tsx scripts/create-admin.ts",
     "db:reset-password": "tsx scripts/reset-password.ts",
     "db:disable-2fa": "tsx scripts/disable-2fa.ts",
-    "test:a11y": "node tests/e2e/a11y.mjs"
+    "test:a11y": "node tests/e2e/a11y.mjs",
+    "lint:dead": "knip --no-progress"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -66,6 +67,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
+    "knip": "6.56.0",
     "playwright": "1.63.0",
     "tailwindcss": "4.3.5",
     "tsx": "^4",

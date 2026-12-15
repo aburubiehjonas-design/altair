@@ -11,7 +11,6 @@ export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[]
   { code: "monthly", label: "Une fois par mois" },
   { code: "once", label: "Une seule fois" },
 ];
-export const taskFrequencyLabel = (c: string) => TASK_FREQUENCIES.find((f) => f.code === c)?.label ?? c;
 
 /** 1 = lundi … 7 = dimanche (ISO). */
 export const WEEKDAYS = [

@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.470.0] — 15/12/2026 — Expérience utilisateur, lot 1 : lisible et touchable
+## [0.475.0] — 15/12/2026 — Expérience utilisateur, lot 1 : lisible et touchable
 
 ### Modifié (audit UX/UI du 15/12/2026, 63/100 ; Jonas : « Les 5 lots, un par un », puis autorisation totale de mise en ligne)
 - **UX-11 Plus rien sous 12 px** : 685 tailles écrites en dur (9, 10, 11, 12 px) passent à `text-xs` (12 px), 519 `text-[13px]` au nouveau jeton `text-meta` (13 px). Sur ordinateur, le zoom de densité ne réduit plus les petits textes : `text-xs`, `text-meta` et `text-sm` s'affichent à 12, 12,5 et 13 px réels (`globals.css`). Pastilles de nombre agrandies (20 px). Libellés des graphiques (banque, chiffre d'affaires, refroidissement, avis) à 12.
@@ -12,6 +12,21 @@
 ### Ajouté
 - **UX-36 Contrôle automatique** : `pnpm test:a11y` échoue aussi sur un texte affiché sous 12 px et, au téléphone, sur une cible sous 24 px ; règles WCAG 2.2 AA et `meta-viewport` réactivées ; 16 pages de plus à l'ordinateur, 6 au téléphone. Contrôle complet chaque nuit (`.github/workflows/ux-nuit.yml`, `A11Y_FULL=1` : toutes les pages atteintes par les liens, ordinateur et téléphone), sans mise en ligne.
 - Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-521.
+## [0.471.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
+
+### Corrigé
+- **Redirections internes** : les retours de connexion Google, Meta, Canva et Gmail, le bouton « Réserver » de Google et la sortie du proxy construisaient l'adresse depuis la requête, ce qui donnait `http://0.0.0.0:3000/…` sur le serveur autonome. Nouveau `redirectTo` (`src/lib/http/redirect.ts`) : adresse relative ; un test empêche le retour de l'ancien motif.
+- **C-21 SQL** : les dates et identifiants d'organisation passent en paramètres dans l'export d'organisation et le partage contrôleur HACCP (plus de valeur interpolée dans `sql.raw`).
+
+### Modifié
+- **C-05 Serveur allégé** : 551 → 268 Mo (traçage limité aux fichiers réellement servis, `turbopackIgnore` sur les chemins lus à l'exécution), 0 avertissement de traçage au build.
+
+### Ajouté
+- **C-07 Code mort contrôlé** : knip (`knip.json`, `pnpm lint:dead`) en CI après ESLint.
+
+### Retiré
+- 5 fichiers inutilisés (`bulk-access.tsx`, `header-buttons.tsx`, `pulse.tsx`, `getting-started.tsx`, `tests/e2e/zz-home.mjs`), plus de 150 fonctions et actions serveur jamais appelées, environ 130 exports inutiles.
+- Avertissements ESLint plafonnés à 127. Décision : ADR-292. Limites : K-522.
 ## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
 
 ### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)

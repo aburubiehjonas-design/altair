@@ -142,7 +142,6 @@ export const EXPORTS = [
   { code: "banque", label: "Opérations bancaires", permission: "bank.view" },
   { code: "devis", label: "Devis", permission: "quotes.view" },
 ] as const;
-export type ExportCode = (typeof EXPORTS)[number]["code"];
 
 export async function exportCsv(ctx: AccessContext, code: string, selection: string | "all", period: Period, dbx: DB = defaultDb): Promise<{ fileName: string; body: string }> {
   const t = await exportTable(ctx, code, selection, period, dbx);

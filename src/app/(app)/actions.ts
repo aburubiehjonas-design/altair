@@ -11,7 +11,6 @@ import { listUserOrganizations } from "@/lib/services/access";
 import { PlatformAccessError, PlatformActionError, assistanceModules, platformAccess, type PlatformAccess } from "@/lib/services/platform";
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
 import { endAssistance, startAssistance } from "@/lib/services/platform-admin";
-import { dismissGettingStarted } from "@/lib/services/getting-started";
 import { writeAudit } from "@/lib/services/audit";
 import { ModulePacksError, setModulePacks } from "@/lib/services/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
@@ -92,13 +91,6 @@ export async function switchOrganizationAction(form: FormData) {
     await setSessionCookie(started.token, started.expiresAt);
     redirect(await landing(back, orgId, await platformAccess(adminId)));
   });
-}
-
-/** Masque la liste « Bien démarrer » de la page d'accueil (direction uniquement, tracé dans l'audit). */
-export async function dismissGettingStartedAction() {
-  const s = await requirePage("structure.manage");
-  await dismissGettingStarted(s.ctx);
-  revalidatePath("/");
 }
 
 /** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */

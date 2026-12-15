@@ -11,7 +11,6 @@ export const QUOTE_STATUSES = [
   { code: "valide", label: "Validé" },
   { code: "refuse", label: "Refusé" },
 ] as const;
-export type QuoteStatus = (typeof QUOTE_STATUSES)[number]["code"];
 export const quoteStatusLabel = (c: string) => QUOTE_STATUSES.find((x) => x.code === c)?.label ?? c;
 
 export const COST_KINDS = [

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CanvaError, finishCanvaConnect } from "@/lib/services/canva";
+import { redirectTo } from "@/lib/http/redirect";
 
 const FLOW_COOKIE = "altair_canva_oauth";
 const withParam = (path: string, k: string, v: string) => `${path}${path.includes("?") ? "&" : "?"}${k}=${encodeURIComponent(v)}`;
@@ -9,7 +10,7 @@ const withParam = (path: string, k: string, v: string) => `${path}${path.include
 /** Retour de la page de Canva : la connexion n'est enregistrée qu'après lecture réelle du compte. */
 export async function GET(req: Request) {
   const s = await routeSession();
-  if (!s?.ctx) return Response.redirect(new URL("/login", req.url), 302);
+  if (!s?.ctx) return redirectTo("/login", 302);
   if (!hasPermission(s.ctx, "marketing.manage")) return new Response("Accès refusé", { status: 403 });
   const u = new URL(req.url);
   const jar = await cookies();

@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, comparisonBase, deliveryFee, normalizeStockPrice } from "@/lib/finance";
+import { D, comparisonBase, normalizeStockPrice } from "@/lib/finance";
 import { dayAdd, deliveryFor, earliestDelivery, isDeliverable, normalizeDays } from "@/lib/purchasing/order-day";
 const frDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 import { rankOffers } from "@/lib/purchasing/best-supplier";
@@ -281,12 +281,6 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
     results.push({ orderId: c.id, supplierId: c.supplierId, supplierName: sups.get(c.supplierId)!.name, number, expectedDate: c.expectedDate, totalHt: o?.totalHt ?? "0", mail, ...(pendingApproval ? { pendingApproval } : {}) });
   }
   return results;
-}
-
-/** Frais de livraison et total HT estimés d'un groupe du panier (affichage, mêmes règles que le bon). */
-export function cartGroupTotals(s: Pick<CatalogSupplier, "fee">, linesHt: Money) {
-  const fee = linesHt.isZero() ? Money.zero() : deliveryFee(s.fee, linesHt);
-  return { fee, total: linesHt.add(fee) };
 }
 
 /** Bons attendus et reçus récemment, par date de livraison (onglet Réceptions). */

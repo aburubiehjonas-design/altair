@@ -389,8 +389,6 @@ export async function syncTeamsFromContracts(today: string, scope: { organizatio
   }
   return changed;
 }
-
-export const DPAE_STATUSES = ["enregistree", "non_concernee_declaree"] as const;
 export type DpaeInput = { status: string | null; declaredOn?: string | null; reference?: string | null; note?: string | null };
 
 /**
