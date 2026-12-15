@@ -29,6 +29,8 @@ export const CHECKS: readonly CheckDef[] = [
   { code: "me", label: "Accès au compte", use: "Nom de la société", scope: null, path: "/me", expect: [["company"]] },
   { code: "supplier_invoices", label: "Factures fournisseurs", use: "Contrôle des factures, à payer", scope: "supplier_invoices:readonly", path: "/supplier_invoices",
     expect: [["invoice_number"], ["date"], ["deadline"], ["currency_amount_before_tax"], ["amount"], ["remaining_amount_with_tax"], ["payment_status"], ["supplier"]] },
+  // Le nom du fournisseur n'est pas dans la facture (seulement supplier.id) : GET /suppliers/{id} (audit Finance F-02).
+  { code: "suppliers", label: "Noms des fournisseurs", use: "Relier factures et commandes", scope: "suppliers:readonly", path: "/suppliers/{supplier}", needsInvoice: true, expect: [["name"]] },
   { code: "invoice_pdf", label: "PDF de la facture", use: "Lire quantités et prix", scope: "supplier_invoices:readonly", path: null, needsInvoice: true, expect: [["public_file_url", "source_file_url"]] },
   { code: "invoice_lines", label: "Lignes de facture", use: "Prix des produits", scope: "supplier_invoices:readonly", path: "/supplier_invoices/{id}/invoice_lines", needsInvoice: true,
     expect: [["label"], ["currency_amount_before_tax", "amount_before_tax"], ["vat_rate"]] },
@@ -45,8 +47,12 @@ export const CHECKS: readonly CheckDef[] = [
   { code: "fiscal_years", label: "Exercices comptables", use: "Dates de l'exercice", scope: "fiscal_years:readonly", path: "/fiscal_years", expect: [["start", "start_date", "starts_on"], ["finish", "end", "end_date", "finish_date", "ends_on"]] },
 ];
 
-/** Droits à cocher en créant le jeton (lecture seule), dans l'ordre de la page Pennylane. */
+/** Droits de lecture utiles, dans l'ordre de la page Pennylane. */
 export const READ_SCOPES: readonly string[] = [...new Set(CHECKS.map((c) => c.scope).filter((s): s is string => !!s))];
+/** Droit d'écriture sur les factures fournisseurs : contester, refuser, marquer payée (sur un clic dans ALTAIR). */
+export const WRITE_SCOPE = "supplier_invoices:all";
+/** Droits à cocher en créant le jeton (audit Finance F-04) : la lecture, et l'écriture des factures fournisseurs. */
+export const TOKEN_SCOPES: readonly string[] = READ_SCOPES.map((x) => (x === "supplier_invoices:readonly" ? WRITE_SCOPE : x));
 
 export interface CheckResult {
   code: string;

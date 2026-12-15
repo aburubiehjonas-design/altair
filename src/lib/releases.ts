@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.458.0",
+    date: "2026-12-15",
+    title: "Finance : prêt pour votre vrai Pennylane",
+    highlights: [
+      { text: "Le nom de chaque fournisseur est lu dans Pennylane.", href: "/finance/factures" },
+      { text: "Doublon : seulement le même numéro de facture. Contester ou refuser demande une confirmation.", href: "/finance/factures" },
+      { text: "Connexion Pennylane : droits du jeton expliqués, première lecture en arrière-plan, rappel avant expiration.", href: "/banque/pennylane" },
+    ],
+    fixes: ["Les factures archivées dans Pennylane ne sont plus comptées ni à payer."],
+  },
+  {
     version: "0.457.0",
     date: "2026-12-15",
     title: "Finance : écrire dans Pennylane, sur un clic",

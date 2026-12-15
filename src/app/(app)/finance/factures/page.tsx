@@ -35,28 +35,56 @@ function Tile({ label, value, tone, href, active }: { label: string; value: Reac
 /** Résultat d'une écriture dans Pennylane (codes fixes : aucun texte venu de l'adresse n'est affiché). */
 const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   contestee: { ok: true, text: "Facture contestée dans Pennylane." },
+  refusee_doublon: { ok: true, text: "Facture refusée dans Pennylane (en double)." },
+  retiree: { ok: true, text: "Contestation retirée dans Pennylane." },
+  pas_electronique: { ok: false, text: "Ce n'est pas une facture électronique : Pennylane ne permet pas de la contester. Écrivez au fournisseur." },
   lecture_seule: { ok: false, text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR." },
-  refusee: { ok: false, text: "Pennylane refuse : facture déjà payée, archivée ou déjà contestée." },
+  refusee: { ok: false, text: "Pennylane refuse ce changement : facture déjà payée, archivée, déjà traitée, ou hors facturation électronique." },
   erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
 };
 
 /** Motif proposé pour une contestation, d'après la raison de l'écart. */
 function suggested(r: InvoiceRow): DisputeReason {
-  if (r.state === "doublon" || /port|franco/i.test(r.reason ?? "")) return "incorrect_billed_item";
+  if (/port|franco/i.test(r.reason ?? "")) return "incorrect_billed_item";
   return /quantit/i.test(r.reason ?? "") && !/prix/i.test(r.reason ?? "") ? "incorrect_billed_quantity" : "incorrect_unit_prices";
 }
 
-/** Contester dans Pennylane : motif + bouton, un clic de la personne (lot 6). */
+const smallBtn = "h-9 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-fg hover:border-border-strong hover:bg-surface-2";
+
+/**
+ * Agir dans Pennylane (lot 6, audit F-06/F-07) : seulement sur une facture électronique, toujours en deux temps
+ * (le bouton ouvre la confirmation qui dit que le fournisseur sera prévenu), jamais automatique.
+ */
 function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
-  if (r.eInvoiceStatus === "disputed") return <span className="basis-full text-xs font-semibold text-warning sm:text-right">Contestée dans Pennylane</span>;
+  const hidden = <><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} /><input type="hidden" name="confirm" value="1" /></>;
+  if (r.eInvoiceStatus === "disputed" || r.eInvoiceStatus === "refused") return (
+    <div className="flex basis-full flex-wrap items-center gap-2 sm:justify-end">
+      <span className="text-xs font-semibold text-warning">{r.eInvoiceStatus === "refused" ? "Refusée dans Pennylane" : "Contestée dans Pennylane"}</span>
+      {r.eInvoiceStatus === "disputed" && (
+        <form action={disputeAction} data-undispute>{hidden}<input type="hidden" name="action" value="approve" />
+          <button type="submit" className="text-xs font-semibold text-accent hover:underline">Retirer la contestation</button></form>
+      )}
+    </div>
+  );
+  if (!r.eInvoice) return <span className="basis-full text-[11px] text-muted sm:text-right" data-no-einvoice>Facture papier ou PDF : à signaler au fournisseur.</span>;
+  const duplicate = r.state === "doublon";
   return (
-    <form action={disputeAction} className="flex basis-full flex-wrap items-center gap-1.5 sm:justify-end" data-dispute>
-      <input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} />
-      <select name="reason" defaultValue={suggested(r)} aria-label="Motif" className="h-8 rounded-lg border border-border bg-surface px-2 text-xs">
-        {DISPUTE_REASONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
-      </select>
-      <button type="submit" className="h-8 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-fg hover:border-border-strong hover:bg-surface-2">Contester dans Pennylane</button>
-    </form>
+    <details className="basis-full sm:text-right" data-dispute>
+      <summary className="inline-flex cursor-pointer list-none text-xs font-semibold text-accent hover:underline">{duplicate ? "Refuser dans Pennylane" : "Contester dans Pennylane"}</summary>
+      <form action={disputeAction} className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-2 p-2 sm:justify-end">
+        {hidden}
+        {duplicate ? <input type="hidden" name="action" value="refuse_duplicate" /> : (
+          <>
+            <input type="hidden" name="action" value="dispute" />
+            <select name="reason" defaultValue={suggested(r)} aria-label="Motif" className="h-9 rounded-lg border border-border bg-surface px-2 text-xs">
+              {DISPUTE_REASONS.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+            </select>
+          </>
+        )}
+        <span className="basis-full text-[11px] text-muted">Le fournisseur sera prévenu par Pennylane.</span>
+        <button type="submit" className={smallBtn}>{duplicate ? "Confirmer : facture en double" : "Confirmer la contestation"}</button>
+      </form>
+    </details>
   );
 }
 

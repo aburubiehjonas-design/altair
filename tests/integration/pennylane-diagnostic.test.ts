@@ -28,6 +28,7 @@ const fake: Fetcher = async (url, init) => {
   if (path === "/supplier_invoices/42/payments") return res(200, list([]));
   if (path === "/supplier_invoices/42/matched_transactions") return res(200, list([]));
   if (path === "/supplier_invoices/42/categories") return res(200, list([{ id: 5, label: "Food", weight: "1" }]));
+  if (path === "/suppliers/1") return res(200, { id: 1, name: "Marée du Port", establishment_no: null });
   if (path === "/customer_invoices") return res(200, list([]));
   if (path === "/transactions") return res(200, list([{ id: 9, date: "2026-12-02", label: "CB", amount: "-12.00" }]));
   if (path === "/bank_accounts") return res(200, list([{ id: 3, name: "Courant", balance: "1000.00" }]));
@@ -51,14 +52,15 @@ describe("vérification complète de Pennylane (Finance lot 0)", () => {
     const d = await diagnosePennylane(A.ctx, est, "2026-12-14", db, fake);
     const st = Object.fromEntries(d.checks.map((c) => [c.code, c.status]));
     expect(st).toMatchObject({ me: "ok", supplier_invoices: "ok", invoice_pdf: "ok", invoice_lines: "ok", line_quantities: "partial", payments: "empty",
-      matched_transactions: "empty", categories: "ok", e_invoicing: "ok", customer_invoices: "empty", transactions: "ok", bank_accounts: "ok", trial_balance: "denied", fiscal_years: "ok" });
+      matched_transactions: "empty", categories: "ok", e_invoicing: "ok", customer_invoices: "empty", transactions: "ok", bank_accounts: "ok", trial_balance: "denied", fiscal_years: "ok", suppliers: "ok" });
     expect(d.checks.find((c) => c.code === "trial_balance")?.detail).toContain("trial_balance:readonly");
     expect(d.checks.find((c) => c.code === "line_quantities")?.detail).toContain("PDF");
     // Une seule pièce demandée par liste ; balance sur l'année en cours ; GET uniquement (le faux serveur ne connaît que GET).
     expect(calls).toContain("/supplier_invoices?limit=1");
+    expect(calls).toContain("/suppliers/1?"); // audit F-02 : le nom du fournisseur n'est pas dans la facture
     expect(calls).toContain("/trial_balance?period_start=2026-01-01&period_end=2026-12-14&limit=5");
     const s = await getPennylaneSettings(A.ctx, est);
-    expect(s.diagnostic?.checks).toHaveLength(14);
+    expect(s.diagnostic?.checks).toHaveLength(15);
     expect(JSON.stringify(s.diagnostic)).not.toContain("Saumon");
     const [a] = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.action, "pennylane.diagnostic")));
     expect(a).toBeTruthy();
@@ -69,7 +71,7 @@ describe("vérification complète de Pennylane (Finance lot 0)", () => {
     calls.length = 0;
     const d = await diagnosePennylane(A.ctx, est, "2026-12-14", db, refuse);
     expect(d.checks.every((c) => c.status === "error")).toBe(true);
-    expect(d.checks).toHaveLength(14);
+    expect(d.checks).toHaveLength(15);
   });
 
   it("droits : un salarié ne lance pas la vérification ; une autre organisation n'y accède pas", async () => {

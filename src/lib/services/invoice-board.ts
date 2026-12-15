@@ -9,7 +9,7 @@
  * - avoir demandé / traité : l'écart a déjà une demande d'avoir, ou a été marqué « vu et traité » ;
  * - à vérifier : commande trouvée mais facture sans lignes lisibles, ou commande pas encore réceptionnée ;
  * - sans commande : aucune commande ALTAIR ne correspond (achat hors ALTAIR, ou facture d'un autre fournisseur) ;
- * - doublon : même numéro chez le même fournisseur, ou même montant à 3 jours d'écart (la plus récente est signalée).
+ * - doublon : même numéro chez le même fournisseur (la plus récente est signalée). Un même montant ne suffit pas (F-05).
  *
  * Lecture seule : Pennylane reste la comptabilité officielle, ALTAIR n'y écrit rien. Montants au centime (`Money`).
  */
@@ -25,14 +25,14 @@ export const INVOICE_STATE_LABELS: Record<InvoiceState, string> = {
 };
 /** Ordre d'affichage : ce qui demande une action d'abord. */
 export const INVOICE_STATE_ORDER: InvoiceState[] = ["ecart", "doublon", "sans_commande", "a_verifier", "avoir", "traite", "conforme"];
-/** Deux factures du même fournisseur, même montant, à 3 jours ou moins : doublon possible. */
-export const DUPLICATE_DAYS = 3;
 
 export interface BoardInvoice {
   id: string; establishmentId: string; number: string | null; supplier: string | null; date: string | null; amountTtc: Money | null;
   deliveryFeeHt: Money | null; fileSource: string | null;
   /** État de facturation électronique lu dans Pennylane (« disputed » après une contestation, lot 6). */
   eInvoiceStatus?: string | null;
+  /** Facture électronique reçue par Pennylane (objet e_invoicing présent) : seule contestable par l'API (F-06). */
+  eInvoice?: boolean;
 }
 export interface InvoiceRow extends BoardInvoice {
   state: InvoiceState;
@@ -45,7 +45,6 @@ export interface InvoiceRow extends BoardInvoice {
 }
 
 const key = (s: string | null) => normalizeLabel(s ?? "").replace(/ /g, "");
-const days = (a: string, b: string) => Math.abs(Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000));
 const sameSupplier = (a: string | null, b: string | null) => !!a && !!b && (key(a) === key(b) || labelSimilarity(a, b) >= 0.8);
 
 /** Doublons possibles : renvoie, pour chaque facture signalée, l'id de la facture d'origine (la plus ancienne). Pure. */
@@ -57,9 +56,9 @@ export function findDuplicates(invoices: readonly BoardInvoice[]): Map<string, s
     for (let j = 0; j < i; j++) {
       const a = sorted[j]!;
       if (out.has(a.id) || a.establishmentId !== b.establishmentId || !sameSupplier(a.supplier, b.supplier)) continue;
-      const sameNumber = !!a.number && !!b.number && key(a.number) === key(b.number);
-      const sameAmount = !!a.amountTtc && !!b.amountTtc && a.amountTtc.equals(b.amountTtc) && !!a.date && !!b.date && days(a.date, b.date) <= DUPLICATE_DAYS;
-      if (sameNumber || sameAmount) { out.set(b.id, a.id); break; }
+      // Audit Finance F-05 : seul le même numéro fait un doublon. Un même montant revient chaque jour chez le
+      // boulanger ou pour un abonnement : il ne bloque jamais une facture.
+      if (!!a.number && !!b.number && key(a.number) === key(b.number)) { out.set(b.id, a.id); break; }
     }
   }
   return out;
@@ -74,7 +73,7 @@ export function unjustifiedFee(fee: Money | null, orderedHt: Money | null, minOr
 /** État d'une facture à partir de sa commande rapprochée (fonction pure, testée seule). */
 export function classifyInvoice(inv: BoardInvoice, row: OrderControlRow | null, minOrderHt: Money | null, duplicateOf: string | null): Omit<InvoiceRow, keyof BoardInvoice> {
   const order = row ? { id: row.orderId, number: row.orderNumber, date: row.date, orderedHt: row.orderedHt } : null;
-  if (duplicateOf) return { state: "doublon", gapHt: inv.amountTtc, reason: "Même facture déjà reçue", order, duplicateOf };
+  if (duplicateOf) return { state: "doublon", gapHt: null, reason: "Même numéro déjà reçu", order, duplicateOf };
   if (!row) return { state: "sans_commande", gapHt: null, reason: "Aucune commande ALTAIR", order: null, duplicateOf: null };
   const fee = unjustifiedFee(inv.deliveryFeeHt, row.orderedHt, minOrderHt);
   const over = row.invoice.gapHt && !row.invoice.gapHt.isZero() ? row.invoice.gapHt : null;
@@ -102,12 +101,12 @@ export async function invoiceBoard(ctx: AccessContext, establishmentIds: string[
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
   if (!scope.length) return { rows: [] as InvoiceRow[], truncated: false };
   const R = schema.pennylaneRecords;
-  const records = await dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, supplier: R.thirdParty, label: R.label, date: R.date, amount: R.amount, deliveryFeeHt: R.deliveryFeeHt, fileSource: R.fileSource, eInvoiceStatus: sql<string | null>`${R.raw}->'e_invoicing'->>'status'` })
-    .from(R).where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, scope), eq(R.kind, "supplier_invoice"), gte(R.date, period.from), lte(R.date, period.to)));
+  const records = await dbx.select({ id: R.id, establishmentId: R.establishmentId, number: R.number, supplier: R.thirdParty, label: R.label, date: R.date, amount: R.amount, deliveryFeeHt: R.deliveryFeeHt, fileSource: R.fileSource, eInvoiceStatus: sql<string | null>`${R.raw}->'e_invoicing'->>'status'`, eInvoice: sql<boolean>`coalesce(jsonb_typeof(${R.raw}->'e_invoicing') = 'object', false)` })
+    .from(R).where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, scope), eq(R.kind, "supplier_invoice"), gte(R.date, period.from), lte(R.date, period.to), sql`${R.raw}->>'archived_at' IS NULL`));
   // Les avoirs (montant négatif) ne sont pas des factures à contrôler.
   const invoices: BoardInvoice[] = records.filter((r) => !r.amount || !Money.of(r.amount).isNegative()).map((r) => ({
     id: r.id, establishmentId: r.establishmentId, number: r.number, supplier: r.supplier ?? r.label, date: r.date,
-    amountTtc: r.amount ? Money.of(r.amount) : null, deliveryFeeHt: r.deliveryFeeHt ? Money.of(r.deliveryFeeHt) : null, fileSource: r.fileSource, eInvoiceStatus: r.eInvoiceStatus,
+    amountTtc: r.amount ? Money.of(r.amount) : null, deliveryFeeHt: r.deliveryFeeHt ? Money.of(r.deliveryFeeHt) : null, fileSource: r.fileSource, eInvoiceStatus: r.eInvoiceStatus, eInvoice: r.eInvoice,
   }));
   // Commandes livrées un peu avant la période ou après (une facture arrive jusqu'à 45 jours après la livraison).
   const board = await orderControlBoard(ctx, scope, { from: addDays(period.from, -45), to: addDays(period.to, 7) }, {}, dbx);

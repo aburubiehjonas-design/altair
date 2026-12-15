@@ -14,19 +14,18 @@ import { connection, type PennylaneConfig } from "./pennylane";
 import { getOperatingResult } from "./reporting";
 import { requireEstablishment } from "./scope";
 
-/** Toutes les pages de la balance d'une période (curseur, ou pages numérotées si Pennylane répond ainsi). */
+/** Toutes les pages de la balance d'une période (pagination par curseur, seule documentée par Pennylane, lue le 15/12/2026). */
 export async function readTrialBalance(token: string, period: Period, fetcher?: Fetcher): Promise<{ lines: TrialBalanceLine[]; truncated: boolean }> {
   const lines: TrialBalanceLine[] = [];
   let cursor: string | null = null;
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  for (let n = 0; n < MAX_PAGES; n++) {
     const body = (await pennylaneGet(token, "/trial_balance", {
-      period_start: period.from, period_end: period.to, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : page > 1 ? { page: String(page) } : {}),
-    }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown; total_pages?: unknown; current_page?: unknown };
+      period_start: period.from, period_end: period.to, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}),
+    }, fetcher)) as { items?: unknown; has_more?: unknown; next_cursor?: unknown };
     if (!Array.isArray(body?.items)) throw new PennylaneError("Format de balance inattendu (champ « items » absent).");
     for (const o of body.items) { const l = o && typeof o === "object" ? parseTrialBalanceLine(o as Record<string, unknown>) : null; if (l) lines.push(l); }
     cursor = typeof body.next_cursor === "string" && body.next_cursor ? body.next_cursor : null;
-    const morePages = typeof body.total_pages === "number" && typeof body.current_page === "number" && body.current_page < body.total_pages;
-    if (!(body.has_more && cursor) && !morePages) return { lines, truncated: false };
+    if (!(body.has_more && cursor)) return { lines, truncated: false };
   }
   return { lines, truncated: true };
 }

@@ -12,14 +12,15 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } f
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { paidAction } from "../actions";
+import { TOKEN_WARN_DAYS } from "@/lib/services/pennylane";
 import { disconnectAction, saveTokenAction, syncAction, testAction } from "./actions";
 import { DiagnosticCard } from "./diagnostic-card";
-import { READ_SCOPES } from "@/lib/pennylane/diagnostic";
+import { TOKEN_SCOPES } from "@/lib/pennylane/diagnostic";
 
 export const metadata: Metadata = { title: "Pennylane" };
 
 const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
-  connected: { label: "Connecté (lecture seule)", tone: "success" }, pending_verification: { label: "À vérifier", tone: "warning" }, error: { label: "En erreur", tone: "danger" },
+  connected: { label: "Connecté", tone: "success" }, pending_verification: { label: "À vérifier", tone: "warning" }, error: { label: "En erreur", tone: "danger" },
   not_configured: { label: "Non connecté", tone: "neutral" }, disabled: { label: "Déconnecté", tone: "neutral" },
 };
 const CMP: Record<Comparison, { label: string; tone: "success" | "warning" | "danger" }> = {
@@ -30,6 +31,8 @@ const PAY: Record<string, string> = { paid: "Payée", unpaid: "À payer", partia
 const d = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "—");
 const when = (x: Date) => x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** Jeton enregistré il y a plus de 335 jours : s'il a été créé pour 12 mois, il s'arrête dans moins d'un mois (F-24). */
+const tokenEnding = (savedAt: string | null, today: string) => !!savedAt && Date.parse(today) - Date.parse(savedAt) > TOKEN_WARN_DAYS * 86_400_000;
 const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 export default async function PennylanePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -42,7 +45,8 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
   const configure = hasPermission(s.ctx, "connect.manage");
   const manage = hasPermission(s.ctx, "bank.manage");
   const o = await pennylaneOverview(s.ctx, est.id, today);
-  const st = STATUS[o.settings.status] ?? STATUS.not_configured!;
+  // Audit Finance F-04 : « lecture seule » seulement quand Pennylane a refusé une écriture avec ce jeton.
+  const st = o.settings.status === "connected" && o.settings.readOnlyToken ? { label: "Connecté, lecture seule", tone: "warning" as const } : STATUS[o.settings.status] ?? STATUS.not_configured!;
   const connected = o.settings.hasToken && o.settings.status !== "disabled";
   const hidden = { establishmentId: est.id };
   const erased = typeof sp.efface === "string" && /^\d{1,7}$/.test(sp.efface) ? Number(sp.efface) : null;
@@ -61,6 +65,8 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
           </CardTitle>
           {o.settings.companyName && <p className="mb-2 text-sm">Société Pennylane : <strong>{o.settings.companyName}</strong>{o.settings.tokenHint && <span className="text-muted"> · jeton …{o.settings.tokenHint}</span>}</p>}
           {o.settings.lastError && <div className="mb-3"><Alert tone="danger" title={o.settings.lastError} /></div>}
+          {connected && o.settings.readOnlyToken && <div className="mb-3"><Alert tone="warning" title="Ce jeton ne permet pas de contester ni de marquer payée. Créez-en un avec supplier_invoices:all et remplacez-le ici." /></div>}
+          {connected && tokenEnding(o.settings.tokenSavedAt, today) && <div className="mb-3" data-token-expiry><Alert tone="warning" title={`Jeton enregistré le ${d(o.settings.tokenSavedAt)} : s'il dure 12 mois, il s'arrête bientôt. Créez-en un nouveau dans Pennylane et remplacez-le ici.`} /></div>}
           {Object.keys(o.settings.lastSync).length > 0 && (
             <ul className="mb-3 space-y-1 text-xs">{PENNYLANE_KINDS.map((k) => { const x = o.settings.lastSync[k.kind]; return x ? (
               <li key={k.kind} className={x.error ? "text-warning" : "text-muted"}>{k.label} : {x.error ? x.error : `${x.count} lue(s)${x.truncated ? " (liste incomplète)" : ""}`}</li>
@@ -75,12 +81,12 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
           {configure ? (
             <>
               <ActionForm action={saveTokenAction} hidden={hidden} submit={connected ? "Remplacer le jeton" : "Connecter Pennylane"} pending="Connexion à Pennylane…" reset>
-                <Label htmlFor="pl-token" required>Jeton d&apos;API Pennylane (lecture seule)</Label>
+                <Label htmlFor="pl-token" required>Jeton d&apos;API Pennylane</Label>
                 <Input id="pl-token" name="token" type="password" required autoComplete="off" spellCheck={false} placeholder={connected ? "Nouveau jeton : remplace l'ancien" : "Collez le jeton ici"} />
               </ActionForm>
               <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted">
                 <li>Dans Pennylane : Paramètres › Connectivité › Développeurs › « Générer un jeton d&apos;API » (abonnement Essentiel ou plus, accès administrateur).</li>
-                <li>Choisissez « API V2 », droits <strong>Lecture seule</strong>, et cochez ces cases : <span className="mt-1 flex flex-wrap gap-1">{READ_SCOPES.map((x) => <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg">{x}</code>)}</span> Durée : 12 mois conseillé.</li>
+                <li>Choisissez « API V2 » et cochez ces cases : <span className="mt-1 flex flex-wrap gap-1">{TOKEN_SCOPES.map((x) => <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg">{x}</code>)}</span> Tout est en lecture, sauf les factures fournisseurs : ALTAIR peut les contester ou les marquer payées, seulement quand vous cliquez. Durée : 12 mois conseillé.</li>
                 <li>Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni par message ni par e-mail.</li>
               </ol>
               {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (

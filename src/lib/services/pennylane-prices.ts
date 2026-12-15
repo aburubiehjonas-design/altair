@@ -51,7 +51,7 @@ async function invoicesWithLines(organizationId: string, establishmentId: string
   const R = schema.pennylaneRecords;
   const rows = await dbx.select({ id: R.id, date: R.date, supplier: R.thirdParty, number: R.number, lines: R.lines, fileLines: R.fileLines }).from(R)
     .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId), eq(R.kind, "supplier_invoice"),
-      sql`(${R.lines} IS NOT NULL OR ${R.fileLines} IS NOT NULL)`, sql`${R.date} IS NOT NULL`, sql`coalesce(${R.amount}, 0) >= 0`))
+      sql`(${R.lines} IS NOT NULL OR ${R.fileLines} IS NOT NULL)`, sql`${R.date} IS NOT NULL`, sql`coalesce(${R.amount}, 0) >= 0`, sql`${R.raw}->>'archived_at' IS NULL`))
     .orderBy(desc(R.date));
   // Finance lot 1 : lignes lues dans la facture quand Pennylane ne donne ni quantité ni prix unitaire.
   return rows.map(({ fileLines, ...r }) => ({ ...r, lines: effectiveLines({ lines: r.lines, fileLines }) }));

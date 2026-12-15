@@ -33,7 +33,8 @@ afterAll(async () => { await pool.end(); });
 describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
   it("catégories lues par facture, rangées automatiquement, « Non catégorisé » signalé", async () => {
     const recs = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.establishmentId, est));
-    expect(recs.filter((x) => x.kind === "supplier_invoice").every((x) => Array.isArray(x.categories))).toBe(true);
+    // Facture archivée (PL-F-004) : ni lue ni comptée (audit Finance F-19).
+    expect(recs.filter((x) => x.kind === "supplier_invoice" && !(x.raw as { archived_at?: string | null }).archived_at).every((x) => Array.isArray(x.categories))).toBe(true);
     const o = await pennylaneCategoriesOverview(A.ctx, [est], today);
     const by = Object.fromEntries(o.rows.map((x) => [x.label, [x.target, x.origin, x.invoicesHt]]));
     expect(by).toEqual({ "Non catégorisé": [null, "none", "300.00"], Food: ["food", "auto", "1110.05"], Beverage: ["beverage", "auto", "265.33"],

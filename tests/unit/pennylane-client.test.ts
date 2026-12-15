@@ -35,3 +35,28 @@ describe("client Pennylane (lecture seule)", () => {
     expect(mapRecord("supplier_invoice", { id: 1, amount: "abc" })!.amount).toBeNull();
   });
 });
+
+describe("audit Finance lot 1 (15/12/2026)", () => {
+  it("F-27 : pièce téléchargée seulement depuis une adresse https publique", async () => {
+    const { safeFileUrl } = await import("@/lib/pennylane/client");
+    expect(safeFileUrl("https://pennylane-files.s3.eu-west-3.amazonaws.com/f.pdf?sig=1")).toBe(true);
+    for (const bad of ["http://app.pennylane.com/f.pdf", "https://localhost/f.pdf", "https://127.0.0.1/f.pdf", "https://[::1]/f.pdf", "https://169.254.169.254/latest",
+      "https://intranet/f.pdf", "https://a.internal/f.pdf", "https://u:p@app.pennylane.com/f.pdf", "https://app.pennylane.com:8443/f.pdf", "file:///etc/passwd", "pas une url"])
+      expect(safeFileUrl(bad), bad).toBe(false);
+  });
+
+  it("F-26 : la balance se lit par curseur, sans paramètre « page » inventé", async () => {
+    const { readTrialBalance } = await import("@/lib/services/accounting-balance");
+    const asked: string[] = [];
+    const fetcher: import("@/lib/pennylane/client").Fetcher = async (url) => {
+      const u = new URL(url); asked.push(u.search);
+      const second = u.searchParams.get("cursor") === "c2";
+      const body = { has_more: !second, next_cursor: second ? null : "c2", items: [{ number: second ? "607000" : "706000", label: "x", debits: "1.00", credits: "0.00" }] };
+      return { status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) };
+    };
+    const r = await readTrialBalance("pl_test_0123456789abcdefWXYZ", { from: "2026-01-01", to: "2026-12-14" }, fetcher);
+    expect(r.lines).toHaveLength(2);
+    expect(asked.some((q) => q.includes("page="))).toBe(false);
+    expect(asked[1]).toContain("cursor=c2");
+  });
+});

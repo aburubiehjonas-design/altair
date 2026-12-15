@@ -6,13 +6,13 @@ import { effectiveLines, linesHaveQuantities } from "@/lib/pennylane/invoice-fil
 const inv = (id: string, v: Partial<BoardInvoice>): BoardInvoice => ({ id, establishmentId: "e", number: null, supplier: "Marée Durand", date: "2026-12-01", amountTtc: Money.of("100"), deliveryFeeHt: null, fileSource: null, ...v });
 
 describe("Finance lot 1 : règles pures des factures", () => {
-  it("doublon : même numéro (espaces et tirets ignorés) ou même montant à 3 jours ; jamais entre fournisseurs différents", () => {
+  it("doublon : seulement le même numéro (espaces et tirets ignorés) ; même montant à 2 jours ne bloque plus ; jamais entre fournisseurs différents", () => {
     const d = findDuplicates([
       inv("a", { number: "F-12", date: "2026-12-01" }), inv("b", { number: "F 12", date: "2026-12-09", amountTtc: Money.of("55") }),
       inv("c", { date: "2026-12-02", amountTtc: Money.of("77") }), inv("d", { date: "2026-12-04", amountTtc: Money.of("77") }),
       inv("e", { date: "2026-12-20", amountTtc: Money.of("77") }), inv("f", { supplier: "EDF", number: "F-12", date: "2026-12-03" }),
     ]);
-    expect(Object.fromEntries(d)).toEqual({ b: "a", d: "c" });
+    expect(Object.fromEntries(d)).toEqual({ b: "a" });
   });
 
   it("frais de port injustifiés seulement si le franco en euros est atteint", () => {

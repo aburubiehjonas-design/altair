@@ -20,7 +20,7 @@ const pause = (fetcher?: Fetcher) => (fetcher || process.env.ALTAIR_PENNYLANE_TR
 
 function params(def: CheckDef, today: string): Record<string, string> {
   if (def.code === "trial_balance") return { period_start: `${today.slice(0, 4)}-01-01`, period_end: today, limit: "5" };
-  if (def.code === "me") return {};
+  if (def.code === "me" || def.code === "suppliers") return {};
   return { limit: "1" };
 }
 
@@ -43,7 +43,9 @@ export async function diagnosePennylane(ctx: AccessContext, establishmentId: str
       results.push(evaluate(def, def.code === "line_quantities" ? firstLine : invoice));
       continue;
     }
-    const path = def.path.replace("{id}", encodeURIComponent(String(invoice?.id ?? "")));
+    const supplier = invoice?.supplier && typeof invoice.supplier === "object" ? (invoice.supplier as Record<string, unknown>).id : null;
+    if (def.path.includes("{supplier}") && (supplier === null || supplier === undefined)) { results.push({ ...noInvoice(def), detail: "Facture sans fournisseur : vérification impossible." }); continue; }
+    const path = def.path.replace("{id}", encodeURIComponent(String(invoice?.id ?? ""))).replace("{supplier}", encodeURIComponent(String(supplier ?? "")));
     try {
       const body = await pennylaneGet(token, path, params(def, today), fetcher);
       const item = firstItem(body);

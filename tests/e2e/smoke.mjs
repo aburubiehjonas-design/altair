@@ -2404,7 +2404,7 @@ await step("Pennylane en lecture seule : connexion par jeton (simulé), comparai
   await p.getByRole("button", { name: "Connecter Pennylane" }).click();
   await p.getByText(/Connecté à Société de démonstration/).waitFor();
   await p.reload();
-  await p.getByText("Connecté (lecture seule)").first().waitFor();
+  await p.getByText("Connecté", { exact: true }).first().waitFor();
   await p.locator("[data-pl-invoice='PL-F-001']").getByText("Absente d'ALTAIR").waitFor();
   await p.getByText(/Comptes bancaires et soldes/).first().waitFor();
   assert.ok(!(await p.content()).includes("jeton_e2e_lecture_seule_0123456789"), "le jeton n'est jamais réaffiché");
