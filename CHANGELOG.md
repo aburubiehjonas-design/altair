@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.476.0] — 15/12/2026 — Vitesse lot 2 : des pages qui ne ralentissent pas avec l'historique
+
+### Amélioré (test de charge 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas, carte « Les 4 lots, un par un »)
+- Planning : compteurs d'heures depuis le 1er janvier et moyenne sur 12 semaines calculés en un passage par salarié (et non un parcours de toute l'année par salarié et par semaine), seules les colonnes utiles lues (`cumulativeBalances`, `src/lib/services/planning.ts`). Page à vide 650 → 250 ms.
+- Commandes : 100 plus récentes par défaut, « Voir toutes les commandes » ou une recherche les affiche toutes (`listOrders` accepte `limit`) ; page 4,6 Mo → 0,4 Mo. Formateurs de dates créés une fois.
+- Réceptions : une commande jamais réceptionnée depuis plus de 60 jours quitte la page et est comptée, avec un lien vers Commandes « À recevoir » (`STALE_DAYS`, `receptionsByDate`).
+- Accueil Achats : plus de lecture de tout l'historique des commandes (compteurs par statut).
+- Stock en continu (Commander, Stocks) : entrées totalisées par produit dans la base (`purchaseMovementTotals`) au lieu de relire toutes les lignes reçues.
+- Derniers prix (Commander, accueil) : un seul prix par produit et par source (`DISTINCT ON`, `lastPrices`).
+- Bénéfice, Mon argent : masse salariale lue une seule fois par page (`payrollCostInputs` mis en cache le temps de la requête), colonnes utiles seulement.
+- Mesure en plein service (220 appareils) : clic médian 1,9 s → 0,12 s, clics > 2 s 49 % → 5 %, 0 erreur. Sans migration. Test ajouté dans `tests/integration/achats-module.test.ts`.
+
 ## [0.473.0] — 15/12/2026 — Achats : lecture des bons de livraison, unités et fûts en litres
 
 ### Corrigé (Jonas, 15/12/2026 : « il lit mal le bon, il différencie pas les unités de mesure » ; « 90 litres pour 3 fûts » ; priorité absolue)
