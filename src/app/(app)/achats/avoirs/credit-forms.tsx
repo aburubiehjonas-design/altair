@@ -1,5 +1,7 @@
 "use client";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Plus, Trash2 } from "lucide-react";
 import { addCreditPhotoAction, closeCreditRequestAction, createCreditRequestAction, type CreditState } from "./actions";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
@@ -167,8 +169,9 @@ export function CreditPhotoForm({ id }: { id: string }) {
   const [s, dispatch, pending] = useActionState(addCreditPhotoAction, idle);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  useEffect(() => { if (s.status === "success") { setPhoto(null); setPreview((p) => { if (p) URL.revokeObjectURL(p); return null; }); } }, [s]);
-  const onFile = async (f?: File) => { if (!f) return; const b = await shrinkPhoto(f); setPhoto(b); setPreview((p) => { if (p) URL.revokeObjectURL(p); return URL.createObjectURL(b); }); };
+  if (useChanged(s) && s.status === "success") { setPhoto(null); setPreview(null); }
+  useRevokeDropped(useMemo(() => (preview ? [preview] : []), [preview]));
+  const onFile = async (f?: File) => { if (!f) return; const b = await shrinkPhoto(f); setPhoto(b); setPreview(URL.createObjectURL(b)); };
   const submit = (fd: FormData) => { fd.delete("photoInput"); if (photo) fd.set("photo", photo, "avoir.jpg"); dispatch(fd); };
   return (
     <form action={submit} className="space-y-2" data-credit-photo-form>

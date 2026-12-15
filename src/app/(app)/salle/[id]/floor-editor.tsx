@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import { Copy, Minus, Plus, Redo2, RotateCcw, RotateCw, Save, Trash2, Undo2 } from "lucide-react";
 import {
@@ -333,7 +334,7 @@ function PointerBridge({ svgRef, onMove, onEnd }: { svgRef: React.RefObject<SVGS
 
 function NumberField({ id, label, value, onCommit, min, max, unit, step = 1 }: { id: string; label: string; value: number; onCommit: (n: number) => void; min: number; max: number; unit?: string; step?: number }) {
   const [v, setV] = useState(String(value));
-  useEffect(() => setV(String(value)), [value]);
+  if (useChanged(value)) setV(String(value));
   const commit = (s: string) => { const n = Math.round(Number(s.replace(",", "."))); if (Number.isFinite(n)) onCommit(Math.min(Math.max(n, min), max)); else setV(String(value)); };
   const btn = "grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 touch-manipulation lg:h-9 lg:w-9";
   return (

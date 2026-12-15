@@ -1,5 +1,7 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Camera } from "lucide-react";
 import { ActionForm, IDLE } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -17,11 +19,9 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
   const [busy, setBusy] = useState(false);
   const [renew, setRenew] = useState("0");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (s.status !== "success") return;
-    ref.current?.reset(); setRenew("0");
-    setShot((x) => { if (x) URL.revokeObjectURL(x.url); return null; });
-  }, [s]);
+  if (useChanged(s) && s.status === "success") { setRenew("0"); setShot(null); }
+  useEffect(() => { if (s.status === "success") ref.current?.reset(); }, [s]);
+  useRevokeDropped(useMemo(() => (shot ? [shot.url] : []), [shot]));
   const pick = async (files: FileList | null) => {
     const f = files?.[0];
     if (!f) return;
@@ -29,7 +29,7 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
     const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
     const blob = isPdf ? f : await shrinkPhoto(f);
     setBusy(false);
-    setShot((x) => { if (x) URL.revokeObjectURL(x.url); return { blob, url: URL.createObjectURL(blob), name: isPdf ? f.name : "attestation-hygiene.jpg" }; });
+    setShot({ blob, url: URL.createObjectURL(blob), name: isPdf ? f.name : "attestation-hygiene.jpg" });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -55,7 +55,7 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
             {shot.blob.type === "application/pdf" ? <span className="rounded-lg border border-border px-3 py-2 text-sm">PDF : {shot.name}</span>
               // eslint-disable-next-line @next/next/no-img-element
               : <img src={shot.url} alt="Attestation photographiée" className="h-24 w-24 rounded-xl border border-border object-cover" />}
-            <button type="button" onClick={() => setShot((x) => { if (x) URL.revokeObjectURL(x.url); return null; })} className="text-sm text-danger underline">Retirer</button>
+            <button type="button" onClick={() => setShot(null)} className="text-sm text-danger underline">Retirer</button>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">

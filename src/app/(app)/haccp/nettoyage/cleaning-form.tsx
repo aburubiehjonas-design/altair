@@ -1,5 +1,7 @@
 "use client";
-import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Camera, Check } from "lucide-react";
 import { recordCleaningAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
@@ -22,12 +24,9 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
-  useEffect(() => {
-    if (s.status !== "success") return;
-    setChecked(new Set()); setComment("");
-    setShots((m) => { for (const x of m.values()) URL.revokeObjectURL(x.url); return new Map(); });
-  }, [s]);
-  const dropShot = (id: string) => setShots((m) => { const x = m.get(id); if (!x) return m; URL.revokeObjectURL(x.url); const n = new Map(m); n.delete(id); return n; });
+  if (useChanged(s) && s.status === "success") { setChecked(new Set()); setComment(""); setShots(new Map()); }
+  useRevokeDropped(useMemo(() => [...shots.values()].map((x) => x.url), [shots]));
+  const dropShot = (id: string) => setShots((m) => { const x = m.get(id); if (!x) return m; const n = new Map(m); n.delete(id); return n; });
   const toggle = (id: string) => setChecked((c) => { const n = new Set(c); if (n.has(id)) { n.delete(id); dropShot(id); } else n.add(id); return n; });
   const pick = async (id: string, files: FileList | null) => {
     const f = files?.[0];
@@ -35,7 +34,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     setBusy(id);
     const blob = await shrinkPhoto(f);
     setBusy(null);
-    setShots((m) => { const old = m.get(id); if (old) URL.revokeObjectURL(old.url); return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) }); });
+    setShots((m) => { return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) }); });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

@@ -21,6 +21,11 @@ export function readStored(key: string): string | null {
 
 export function writeStored(key: string, value: string | null): void {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* stockage plein ou indisponible */ }
+  notifyStored();
+}
+
+/** Prévient les écrans abonnés après une écriture faite directement dans localStorage. */
+export function notifyStored(): void {
   for (const l of listeners) l();
 }
 
