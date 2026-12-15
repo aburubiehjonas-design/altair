@@ -16,6 +16,7 @@ import { fmtDateTime } from "../../../haccp/ui";
 import { cancelInterventionAction } from "../../actions";
 import { DetailsForm, InterventionForm, InvoiceForm } from "../../forms";
 import { formatPhone } from "@/lib/contact";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Fiche équipement" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
@@ -35,6 +36,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={e.name} description="Fiche, pannes et interventions de l'équipement."
         actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Signaler une panne</Link> : undefined} />
+      <RowHistory ctx={s.ctx} entityType="equipment" entityId={id} className="-mt-3 mb-4" />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle>Fiche</CardTitle>

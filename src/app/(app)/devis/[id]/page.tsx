@@ -14,6 +14,7 @@ import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/comp
 import { depositAction, duplicateAction, sendQuoteAction, statusAction } from "../actions";
 import { STATUS_TONE, frDay } from "../ui";
 import { formatPhone } from "@/lib/contact";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Devis" };
 const eur = (v: string) => formatEUR(Money.of(v));
@@ -38,6 +39,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           <a href={`/devis/${q.id}/pdf`} target="_blank" rel="noopener" className={btn}><FileDown className="h-4 w-4" aria-hidden />PDF</a>
           {manage && q.status === "brouillon" && <Link href={`/devis/${q.id}/modifier`} className={btn}><Pencil className="h-4 w-4" aria-hidden />Modifier</Link>}
         </div>} />
+      <RowHistory ctx={s.ctx} entityType="quote" entityId={id} className="-mt-3 mb-4" />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STATUS_TONE[status] ?? "neutral"}>{quoteStatusLabel(q.status, q.expired)}</Badge>

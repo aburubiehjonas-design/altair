@@ -27,6 +27,7 @@ import { runAutoSyncs } from "@/lib/services/connect";
 import { runContextSync } from "@/lib/services/context-data";
 import { runWeatherSync } from "@/lib/services/weather";
 import { runRecallWatch } from "@/lib/services/product-recalls";
+import { runAuditChainChecks } from "@/lib/services/audit-chain";
 import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team";
@@ -180,6 +181,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       const rc = await runRecallWatch(now, { hour: parisHour(now) });
       if (rc.fetched !== null || rc.opened) info(`RappelConso : ${rc.fetched ?? "—"} fiche(s) lue(s), ${rc.opened} établissement(s) concerné(s)`);
     } },
+    // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
+    { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
     { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },

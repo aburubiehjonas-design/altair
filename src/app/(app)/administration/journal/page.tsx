@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { ActionForm } from "@/components/ui/action-form";
 import { verifyAuditChainAction } from "../member-actions";
+import { lastChainCheck } from "@/lib/services/audit-chain";
 import { listEstablishments } from "@/lib/services/structure";
 import { auditFilterOptions, listAuditLog, parseAuditFilters, visibleEstablishments, AUDIT_EXPORT_MAX } from "@/lib/services/audit-journal";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -23,11 +24,11 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
   const s = await requirePage("audit.view");
   const sp = await searchParams;
   const { page, ...f } = parseAuditFilters(sp);
-  const [res, opts, ests] = await Promise.all([listAuditLog(s.ctx, f, page), auditFilterOptions(s.ctx), listEstablishments(s.ctx)]);
+  const [res, opts, ests, night] = await Promise.all([listAuditLog(s.ctx, f, page), auditFilterOptions(s.ctx), listEstablishments(s.ctx), lastChainCheck(s.ctx)]);
   const estOptions = visibleEstablishments(s.ctx, ests.map(({ e }) => ({ id: e.id, name: e.name })));
   const params = (extra: Record<string, string>) => {
     const q = new URLSearchParams();
-    const keep: Record<string, string | null | undefined> = { du: f.from, au: f.to, etablissement: f.establishmentId, auteur: f.userId, objet: f.entityType, action: f.action };
+    const keep: Record<string, string | null | undefined> = { du: f.from, au: f.to, etablissement: f.establishmentId, auteur: f.userId, objet: f.entityType, action: f.action, ligne: f.entityId };
     for (const [k, v] of Object.entries({ ...keep, ...extra })) if (v) q.set(k, v);
     return q.toString();
   };
@@ -39,9 +40,20 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
         actions={<Link href="/administration" className={buttonClass("secondary", "sm")}>Retour à l&apos;administration</Link>} />
       <ActionForm action={verifyAuditChainAction} submit="Vérifier l'intégrité du journal" pending="Vérification…" className="mb-4"
         buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+      <p className="-mt-2 mb-4 text-xs text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
+        {!night ? "Contrôle automatique chaque nuit : pas encore fait." : night.ok
+          ? <>Contrôle de la nuit du {night.checkedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : chaîne intacte, {night.lines.toLocaleString("fr-FR")} ligne(s).</>
+          : <span className="font-semibold text-danger">Contrôle de la nuit du {night.checkedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : {night.reason}{night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.</span>}
+      </p>
       {restricted && <div className="mb-4"><Alert tone="info" title="Vous voyez les événements de vos établissements uniquement.">Les événements du compte (membres, sociétés, réglages) sont réservés aux accès à tous les établissements.</Alert></div>}
+      {f.entityId && (
+        <div className="mb-4" data-audit-row-filter><Alert tone="info" title="Historique d'une seule fiche">
+          Tous les événements de cette fiche, du plus récent au plus ancien. <Link href={`/administration/journal?${params({ ligne: "", objet: "" })}`} className="font-semibold text-accent hover:underline">Voir tout le journal</Link>
+        </Alert></div>
+      )}
       <Card className="mb-4">
         <form method="get" className="flex flex-wrap items-end gap-3" data-audit-filters>
+          {f.entityId && <input type="hidden" name="ligne" value={f.entityId} />}
           <div><label htmlFor="j-du" className={label}>Du</label><input id="j-du" type="date" name="du" defaultValue={f.from ?? ""} className={field} /></div>
           <div><label htmlFor="j-au" className={label}>Au</label><input id="j-au" type="date" name="au" defaultValue={f.to ?? ""} className={field} /></div>
           <div><label htmlFor="j-et" className={label}>Établissement</label>

@@ -5,9 +5,9 @@
  * événements de l'organisation sans établissement (comptes, structure, réglages) sont réservés aux accès complets.
  * Les données personnelles sont déjà masquées à l'écriture (TRA-004).
  */
-import { and, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { csvDoc } from "@/lib/reports/period";
 
 export const AUDIT_PAGE_SIZE = 50;
@@ -24,6 +24,8 @@ export interface AuditFilters {
   entityType?: string | null;
   /** Début du code d'action (ex. « purchase » ou « auth.mfa »). */
   action?: string | null;
+  /** Une seule fiche (v0.462) : identifiant de l'objet, avec son type. */
+  entityId?: string | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,7 +39,7 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
   const id = (k: string) => { const v = one(k); return v && UUID.test(v) ? v : null; };
   const tok = (k: string) => { const v = one(k); return v && TOKEN.test(v) ? v : null; };
   const page = Number.parseInt(one("page") ?? "1", 10);
-  return { from: day("du"), to: day("au"), establishmentId: id("etablissement"), userId: id("auteur"), entityType: tok("objet"), action: tok("action"), page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1 };
+  return { from: day("du"), to: day("au"), establishmentId: id("etablissement"), userId: id("auteur"), entityType: tok("objet"), action: tok("action"), entityId: id("ligne"), page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1 };
 }
 
 function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
@@ -52,6 +54,7 @@ function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
   if (f.to && DAY.test(f.to)) c.push(lt(A.createdAt, sql`((${f.to}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`));
   if (f.userId) c.push(eq(A.userId, f.userId));
   if (f.entityType) c.push(eq(A.entityType, f.entityType));
+  if (f.entityId && UUID.test(f.entityId)) c.push(eq(A.entityId, f.entityId));
   if (f.action) c.push(or(eq(A.action, f.action), sql`${A.action} LIKE ${`${f.action.replace(/[%_\\]/g, "\\$&")}.%`}`)!);
   return c;
 }
@@ -118,4 +121,30 @@ export async function exportAuditLogCsv(ctx: AccessContext, f: AuditFilters, dbx
 /** Établissements proposés dans le filtre : ceux auxquels le membre a accès. */
 export function visibleEstablishments<T extends { id: string }>(ctx: AccessContext, ests: T[]): T[] {
   return ests.filter((e) => canAccessEstablishment(ctx, e.id));
+}
+
+/**
+ * Historique d'une ligne (v0.462, lot 2 Base de données) : qui l'a créée, qui l'a modifiée en dernier, et combien
+ * d'événements la concernent, lus dans le journal d'audit (index `audit_log_entity_idx`, migration 0239).
+ * null sans le droit « audit.view » (la fiche s'affiche alors sans cette ligne). Mêmes cloisonnements que le journal.
+ */
+export type RowHistory = {
+  events: number;
+  first: { at: Date; who: string; action: string } | null;
+  last: { at: Date; who: string; action: string } | null;
+  href: string;
+};
+
+export async function rowHistory(ctx: AccessContext, entityType: string, entityId: string, dbx: DB = defaultDb): Promise<RowHistory | null> {
+  if (!hasPermission(ctx, "audit.view") || !TOKEN.test(entityType) || !UUID.test(entityId)) return null;
+  const A = schema.auditLog;
+  const where = and(...conditions(ctx, { entityType, entityId }));
+  const pick = (order: "asc" | "desc") => dbx.select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName })
+    .from(A).leftJoin(schema.users, eq(schema.users.id, A.userId)).where(where)
+    .orderBy(order === "asc" ? asc(A.createdAt) : desc(A.createdAt), order === "asc" ? asc(A.chainSeq) : desc(A.chainSeq)).limit(1);
+  const [count, first, last] = await Promise.all([dbx.select({ n: sql<number>`count(*)::int` }).from(A).where(where), pick("asc"), pick("desc")]);
+  const name = (r: { who: string | null; userId: string | null }) => r.who ?? (r.userId ? "Compte supprimé" : "Système");
+  const one = (r: (typeof first)[number] | undefined) => (r ? { at: r.at, who: name(r), action: r.action } : null);
+  return { events: count[0]?.n ?? 0, first: one(first[0]), last: one(last[0]),
+    href: `/administration/journal?${new URLSearchParams({ objet: entityType, ligne: entityId }).toString()}` };
 }

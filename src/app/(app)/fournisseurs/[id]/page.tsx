@@ -25,6 +25,7 @@ import { priceListThreshold } from "@/lib/services/price-import";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { supplierAccounts } from "@/lib/services/platform-catalog";
 import { formatPhone } from "@/lib/contact";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -57,6 +58,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           {canPrices && !sup.archivedAt && <Link href={`/fournisseurs/${sup.id}/tarifs`} className={buttonClass("secondary", "sm")}><FileSpreadsheet className="h-4 w-4" /> Importer une mercuriale</Link>}
           {canManage && central && !sup.archivedAt && <Link href={`/achats/factures/nouvelle?fournisseur=${sup.id}`} className={buttonClass("primary", "sm")}><Plus className="h-4 w-4" /> Saisir une facture</Link>}
         </div>} />
+      <RowHistory ctx={s.ctx} entityType="supplier" entityId={id} className="-mt-3 mb-4" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SupplierAvatar id={sup.id} name={sup.name} logo={logo} size="lg" />
         <p className="text-xs text-muted">{[sup.siret ? `SIRET ${sup.siret}` : null, [sup.addressLine, sup.postalCode, sup.city].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "Fiche à compléter"}</p>

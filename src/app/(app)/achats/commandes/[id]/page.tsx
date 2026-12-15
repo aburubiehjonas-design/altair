@@ -25,6 +25,7 @@ import { parisDate } from "@/lib/team/clock";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Bon de commande" };
 const tomorrow = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
@@ -75,6 +76,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {mailto && (status === "sent" || status === "confirmed") && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">← Commandes</Link>
         </div>} />
+      <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
           <p className="font-semibold">{ok === "a_valider" ? "Budget dépassé : envoyée pour validation." : "À valider : budget de la semaine dépassé."}</p>

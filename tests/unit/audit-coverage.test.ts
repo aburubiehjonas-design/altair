@@ -1,0 +1,42 @@
+/**
+ * « Qui a fait quoi » partout (v0.462, lot 2 Base de données, ADR-289) : chaque service qui écrit dans la base inscrit ses
+ * écritures au journal d'audit (`writeAudit`). Les seules exceptions sont listées ici avec leur raison : données publiques
+ * mises en cache, traces techniques, ou écritures déjà journalisées par le service qui les appelle.
+ * Un nouveau service qui écrit sans journal fait échouer ce test.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const DIR = "src/lib/services";
+const EXEMPT: Record<string, string> = {
+  "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",
+  "weather.ts": "météo publique mise en cache, aucune personne",
+  "product-recalls.ts": "fiches RappelConso publiques en cache ; les actions correctives ouvertes passent par haccp-corrective (journalisé)",
+  "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
+  "product-photos.ts": "cache en mémoire seulement",
+  "sync-journal.ts": "journal technique des synchronisations (integration_sync_runs), il est lui-même une trace",
+  "sensitive-views.ts": "journal des consultations sensibles, il est lui-même une trace",
+  "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
+  "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
+  "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",
+  "google-review-cleanup.ts": "appelé seulement dans la transaction de google-account et google-business, qui journalisent le changement",
+};
+const WRITES = /\.(insert|update|delete)\(/;
+
+describe("journal d'audit partout", () => {
+  const files = readdirSync(DIR).filter((f) => f.endsWith(".ts"));
+  it("chaque service qui écrit appelle writeAudit, ou a une raison écrite", () => {
+    const missing = files.filter((f) => {
+      const src = readFileSync(path.join(DIR, f), "utf8");
+      return WRITES.test(src) && !src.includes("writeAudit") && !EXEMPT[f];
+    });
+    expect(missing).toEqual([]);
+  });
+  it("la liste des exceptions ne garde pas de service disparu ou désormais journalisé", () => {
+    for (const f of Object.keys(EXEMPT)) {
+      expect(files, f).toContain(f);
+      expect(readFileSync(path.join(DIR, f), "utf8").includes("writeAudit"), f).toBe(false);
+    }
+  });
+});

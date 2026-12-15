@@ -14,6 +14,7 @@ import { adjustLoyaltyAction, anonymizeAction, consentAction, mergeCustomerActio
 import { customerLoyalty } from "@/lib/services/loyalty";
 import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
 import { CustomerFields } from "../customer-fields";
+import { RowHistory } from "@/components/ui/row-history";
 
 export const metadata: Metadata = { title: "Fiche client" };
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
@@ -60,6 +61,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             </details>
           )}
         </div> : undefined} />
+      <RowHistory ctx={s.ctx} entityType="customer" entityId={id} className="-mt-3 mb-4" />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
       {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
       {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}

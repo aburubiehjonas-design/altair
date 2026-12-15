@@ -68,3 +68,7 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 - Listes fermées : `src/lib/db/value-lists.ts` (colonnes typées + contrainte `<table>_<colonne>_ck`). Heures en `HH:MM`.
 - E-mail en minuscules, téléphone international (+33…), SIRET en chiffres : déclencheur `<table>_normalize_contacts` (fonction `altair_normalize_contacts`). Affichage : `formatPhone`.
 - Chaque clé étrangère a son index (`…_fkx`), aucun flottant, argent en numeric(19,x), dates `timestamptz`, chaque table datée : imposé par `tests/integration/db-regles.test.ts`.
+
+## Contrôle du journal (v0.462, ADR-289, migration 0239)
+- `audit_chain_checks` : un contrôle de la chaîne par organisation et par nuit (ok, lignes, dernière ligne vue et son empreinte, ligne en défaut, motif). RLS.
+- Index `audit_log_entity_idx` (organisation, type, identifiant, date) : historique d'une fiche.

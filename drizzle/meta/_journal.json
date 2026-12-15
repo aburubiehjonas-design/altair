@@ -1667,6 +1667,13 @@
       "when": 1797337473407,
       "tag": "0238_base_rangee",
       "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1797345402605,
+      "tag": "0239_journal_controle",
+      "breakpoints": true
     }
   ]
 }
