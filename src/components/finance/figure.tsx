@@ -56,7 +56,7 @@ function Compare({ label, figure, previous, lowerIsBetter, second = false }: { l
  * `previous` : même période un an avant (N-1) ; `previous2` : deux ans avant (N-2, FIN-COMPARE-002) ;
  * `lowerIsBetter` pour une charge ou un ratio de coût (une baisse s'affiche en vert).
  */
-export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2", share }: { figure: Figure; share?: Figure | null; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
+export function FigureCard({ figure, emphasis = false, previous, previous2, lowerIsBetter = false, previousLabel = "N-1", previous2Label = "N-2", share, shareBase = "CA" }: { figure: Figure; share?: Figure | null; shareBase?: string; emphasis?: boolean; previous?: Figure; previous2?: Figure; lowerIsBetter?: boolean; previousLabel?: string; previous2Label?: string }) {
   const negative = figure.value?.startsWith("-");
   return (
     <article className={cn("relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border bg-surface p-5 shadow-xs", emphasis ? "border-accent/40 shadow-[0_18px_44px_-28px_var(--accent)]" : "border-border")} data-figure={figure.key}>
@@ -67,7 +67,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
       </div>
       <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
-        {share && share.value !== null && <span className="ml-2 align-middle text-[13px] font-semibold tracking-normal text-muted" data-share>{share.value.replace(".", ",")} % du CA</span>}
+        {share && share.value !== null && <span className="ml-2 align-middle text-[13px] font-semibold tracking-normal text-muted" data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
       </p>
       {(previous || previous2) && (
         <div className="mt-3 space-y-1.5">

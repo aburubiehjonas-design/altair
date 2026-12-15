@@ -25,7 +25,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const items = await listPlanItems(s.ctx, est.id);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Banque" title="Flux prévus" actions={<EstablishmentPicker action="/banque/previsions" establishments={scope.establishments} selected={est.id} />}
+      <PageHeader eyebrow="Finance" title="Flux prévus" actions={<EstablishmentPicker action="/banque/previsions" establishments={scope.establishments} selected={est.id} />}
         description="Les sorties et entrées que vous connaissez à l'avance (loyer, salaires, URSSAF, TVA, emprunt, subvention…) : elles entrent dans la prévision de trésorerie." />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0 p-0">

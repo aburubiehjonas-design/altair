@@ -46,6 +46,9 @@ export interface AccountingView {
   sigPrevious: Sig | null;
   sigPrevious2: Sig | null;
   compare: AccountingCompare[];
+  /** Établissements comptés des deux côtés (reliés à Pennylane) ; les autres sont laissés hors de la comparaison. */
+  compareEstablishments: number;
+  notLinked: number;
 }
 
 export async function accountingView(ctx: AccessContext, establishmentIds: string[], period: Period, opts: { fetcher?: Fetcher; now?: number } = {}, dbx: DB = defaultDb): Promise<AccountingView> {
@@ -57,16 +60,18 @@ export async function accountingView(ctx: AccessContext, establishmentIds: strin
 
   // Une société Pennylane = un identifiant de société (sinon l'établissement seul).
   const groups = new Map<string, { name: string; secret: string; connId: string; establishments: number }>();
+  const linked: string[] = [];
   for (const id of establishmentIds) {
     const c = await connection(ctx, id, dbx);
     if (!c?.secretEnc || c.status === "disabled") continue;
     const cfg = (c.publicConfig ?? {}) as Partial<PennylaneConfig>;
     const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${id}`;
+    linked.push(id);
     const g = groups.get(key);
     if (g) g.establishments++;
     else groups.set(key, { name: cfg.companyName ?? "Société Pennylane", secret: c.secretEnc, connId: c.id, establishments: 1 });
   }
-  if (!groups.size) return { period, previousPeriod, previousPeriod2, connected: false, companies: [], sig: null, sigPrevious: null, sigPrevious2: null, compare: [] };
+  if (!groups.size) return { period, previousPeriod, previousPeriod2, connected: false, companies: [], sig: null, sigPrevious: null, sigPrevious2: null, compare: [], compareEstablishments: 0, notLinked: establishmentIds.length };
 
   const read = async (g: { secret: string; connId: string }, p: Period) => {
     const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
@@ -94,10 +99,10 @@ export async function accountingView(ctx: AccessContext, establishmentIds: strin
   const sigPrevious = okCount && prev.length ? computeSig(prev) : null;
   const sigPrevious2 = okCount && prev2.length ? computeSig(prev2) : null;
 
-  // Estimations ALTAIR des mêmes établissements, mêmes dates.
+  // Estimations ALTAIR des mêmes établissements, mêmes dates : seulement ceux reliés à Pennylane (audit Finance F-09).
   let compare: AccountingCompare[] = [];
   if (sig) {
-    const r = await getOperatingResult(ctx, establishmentIds, period, dbx);
+    const r = await getOperatingResult(ctx, linked, period, dbx);
     const val = (f: Figure) => f.value;
     const payroll = r.chargesByCategory.find((c) => c.category === "payroll")?.amountHt ?? null;
     const row = (key: string, label: string, accountant: string, altair: string | null): AccountingCompare => ({
@@ -111,5 +116,5 @@ export async function accountingView(ctx: AccessContext, establishmentIds: strin
       row("operating", "Résultat d'exploitation", sig.resultatExploitation, val(r.operatingResult)),
     ];
   }
-  return { period, previousPeriod, previousPeriod2, connected: true, companies, sig, sigPrevious, sigPrevious2, compare };
+  return { period, previousPeriod, previousPeriod2, connected: true, companies, sig, sigPrevious, sigPrevious2, compare, compareEstablishments: linked.length, notLinked: establishmentIds.length - linked.length };
 }

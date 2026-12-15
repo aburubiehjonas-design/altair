@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
   not_configured: { label: "Non connecté", tone: "neutral" }, disabled: { label: "Déconnecté", tone: "neutral" },
 };
 const CMP: Record<Comparison, { label: string; tone: "success" | "warning" | "danger" }> = {
-  ok: { label: "Concorde", tone: "success" }, missing_in_altair: { label: "Absente d'ALTAIR", tone: "warning" },
+  ok: { label: "Concorde", tone: "success" }, missing_in_altair: { label: "Absente d'ALTAIR", tone: "success" },
   paid_in_pennylane: { label: "Payée dans Pennylane", tone: "warning" }, amount_differs: { label: "Montant différent", tone: "danger" },
 };
 const PAY: Record<string, string> = { paid: "Payée", unpaid: "À payer", partial: "Partiellement payée", unknown: "Statut inconnu" };
@@ -129,7 +129,6 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
               <span className="num font-medium">{eur(r.amount)}</span>
               <Badge tone={CMP[r.cmp].tone}>{CMP[r.cmp].label}</Badge>
               {manage && r.cmp === "paid_in_pennylane" && r.altair && <ActionForm action={paidAction} hidden={{ invoiceId: r.altair.id, paidAt: today }} submit="Marquer payée dans ALTAIR" className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs" />}
-              {manage && r.cmp === "missing_in_altair" && <Link href={`/achats/factures/nouvelle?e=${est.id}`} className="text-xs text-accent hover:underline">Saisir dans ALTAIR</Link>}
             </li>
           ))}</ul>
         </Card>

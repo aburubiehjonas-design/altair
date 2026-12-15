@@ -84,7 +84,7 @@ export default async function CalendrierPage() {
                     <Select id={`is-${c.id}`} name="corporateTax" defaultValue={c.settings?.corporateTax === true ? "oui" : c.settings?.corporateTax === false ? "non" : ""}><option value="">Donnée manquante</option><option value="oui">Oui (SAS, SARL…)</option><option value="non">Non (impôt sur le revenu)</option></Select></div>
                   <div><Label htmlFor={`dsn-${c.id}`}>Jour de la DSN</Label>
                     <Select id={`dsn-${c.id}`} name="dsnDay" defaultValue={c.settings?.dsnDay ? String(c.settings.dsnDay) : ""}><option value="">Selon l&apos;effectif (automatique)</option><option value="5">Le 5</option><option value="15">Le 15</option></Select></div>
-                  <p className="text-xs text-muted">TVA : régime et jour par établissement dans {c.establishments.map((e, i) => <span key={e.id}>{i > 0 && ", "}<Link href={`/banque/tresorerie?e=${e.id}`} className="text-accent hover:underline">{e.name}</Link>{e.vatRegime ? ` (${e.vatRegime === "monthly" ? "mensuelle" : "trimestrielle"}, le ${e.vatDueDay})` : " (à renseigner)"}</span>)}.</p>
+                  <p className="text-xs text-muted">TVA : régime et jour par établissement dans {c.establishments.map((e, i) => <span key={e.id}>{i > 0 && ", "}<Link href={`/banque?e=${e.id}`} className="text-accent hover:underline">{e.name}</Link>{e.vatRegime ? ` (${e.vatRegime === "monthly" ? "mensuelle" : "trimestrielle"}, le ${e.vatDueDay})` : " (à renseigner)"}</span>)}.</p>
                 </ActionForm>
               ) : <p className="text-xs text-muted">Réglages tenus par la direction.</p>}
             </Card>

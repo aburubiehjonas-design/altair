@@ -60,7 +60,7 @@ export function buildDeadlines(companies: readonly CalendarCompany[], from: stri
     const base = { companyId: c.id, companyName: c.name };
     // TVA : par établissement (réglage de trésorerie), car c'est là que le régime est saisi aujourd'hui.
     for (const e of c.establishments) {
-      if (!e.vatRegime || !e.vatDueDay) { missing.push({ ...base, establishmentId: e.id, what: `${e.name} : régime et jour d'échéance de la TVA`, href: `/banque/tresorerie?e=${e.id}` }); continue; }
+      if (!e.vatRegime || !e.vatDueDay) { missing.push({ ...base, establishmentId: e.id, what: `${e.name} : régime et jour d'échéance de la TVA`, href: `/banque?e=${e.id}` }); continue; }
       for (const p of vatPeriods(e.vatRegime, e.vatDueDay, from, to)) {
         deadlines.push({ ...base, establishmentName: e.name, date: p.dueDate, kind: "tva", title: `Déclaration et paiement de la TVA (${e.vatRegime === "monthly" ? monthName(p.from) : `${frDay(p.from)} au ${frDay(p.to)}`})`,
           detail: "Déclaration CA3 et paiement en ligne. Le montant estimé est dans Banque › Trésorerie.", source: VAT_SOURCE });

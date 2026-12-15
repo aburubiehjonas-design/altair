@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AlertTriangle, Upload } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { Money, formatEUR } from "@/lib/finance";
+import { bankCategoryLabel } from "@/lib/bank/rules";
+import { categoryBreakdown, treasury } from "@/lib/services/bank";
+import { todayParis } from "@/lib/web/scope";
+import { FigureCard } from "@/components/finance/figure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { EstablishmentPicker } from "../../haccp/ui";
+import { paidAction } from "../actions";
+import { TreasuryChart } from "../chart";
+
+export const metadata: Metadata = { title: "Relevés importés" };
+const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
+const eur = (v: string) => formatEUR(Money.of(v));
+
+export default async function StatementsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("bank.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  if (!est) return <EmptyState title="Aucun établissement accessible" />;
+  const horizon = [7, 30, 90, 365].includes(Number(sp.h)) ? Number(sp.h) : 30;
+  const sales = sp.ventes !== "0";
+  const today = todayParis();
+  const manage = hasPermission(s.ctx, "bank.manage");
+  const t = await treasury(s.ctx, est.id, today, horizon, { includeSales: sales });
+  const pill = (on: boolean) => `inline-flex h-11 items-center rounded-[10px] border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+  const link = (o: Record<string, string>) => `/banque/releves?${new URLSearchParams({ e: est.id, h: String(horizon), ventes: sales ? "1" : "0", ...o })}`;
+
+  if (!t.hasData) {
+    return (
+      <>
+        <PageHeader eyebrow="Finance" title="Relevés importés" actions={<EstablishmentPicker action="/banque/releves" establishments={scope.establishments} selected={est.id} />} />
+        <EmptyState title="Ajoutez votre compte bancaire" action={manage ? <Link href={`/banque/comptes?e=${est.id}`} className="text-sm text-accent hover:underline">Comptes et règles</Link> : undefined}>
+          Indiquez le solde de votre compte à une date, puis importez les relevés téléchargés depuis votre banque en ligne (CSV ou OFX). ALTAIR calcule le solde, classe les opérations et prévoit votre trésorerie.
+        </EmptyState>
+      </>
+    );
+  }
+  const month = today.slice(0, 7);
+  const breakdown = await categoryBreakdown(s.ctx, est.id, `${month}-01`, today);
+  const overdue = t.invoices.filter((i) => i.overdue);
+  return (
+    <>
+      <PageHeader eyebrow="Finance" title="Relevés importés" description={`${t.establishment} · secours sans Pennylane : relevés importés à la main`}
+        actions={<div className="flex flex-wrap items-end gap-2">
+          <EstablishmentPicker action="/banque/releves" establishments={scope.establishments} selected={est.id} />
+          {manage && <Link href={`/banque/import?e=${est.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent font-semibold text-white shadow-accent hover:bg-accent-strong px-4 text-sm lg:h-10"><Upload className="h-4 w-4" aria-hidden />Importer un relevé</Link>}
+        </div>} />
+
+      {t.breach && <div className="mb-4"><Alert tone="danger" title={`Trésorerie sous le seuil d'alerte (${eur(t.threshold)}) le ${day(t.breach.date)} : ${eur(t.breach.balance)} prévus.`}>Avancez un encaissement, décalez un paiement ou prévoyez un financement.</Alert></div>}
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {[7, 30, 90, 365].map((h) => <Link key={h} href={link({ h: String(h) })} className={pill(h === horizon)}>{h === 365 ? "1 an" : `${h} jours`}</Link>)}
+        <Link href={link({ ventes: sales ? "0" : "1" })} className={`${pill(sales)} ml-auto`}>{sales ? "✓ " : ""}Encaissements de ventes estimés</Link>
+      </div>
+
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <FigureCard figure={t.figures.balance} emphasis />
+        <FigureCard figure={t.figures.end} />
+        <FigureCard figure={t.figures.low} />
+        <FigureCard figure={t.figures.payables} />
+      </div>
+
+      <Card className="mb-6">
+        <h2 className="mb-1 text-[15px] font-semibold text-fg">Solde prévu sur {horizon === 365 ? "un an" : `${horizon} jours`}</h2>
+        <p className="mb-3 text-xs text-muted">Prévision : solde des relevés + factures fournisseurs à payer à leur échéance + flux prévus{t.salesTotal ? ` + ${eur(t.salesTotal)} d'encaissements de ventes estimés` : ""}. {t.salesNote}</p>
+        <TreasuryChart series={t.series} threshold={t.threshold} />
+      </Card>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="min-w-0">
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Comptes</h2>
+          <ul className="divide-y divide-border">{t.accounts.map((a) => (
+            <li key={a.account.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+              <span><span className="font-medium">{a.account.name}</span>{a.account.ibanLast4 && <span className="text-muted"> · …{a.account.ibanLast4}</span>}
+                <span className="block text-xs text-muted">{a.lastOperation ? `Dernière opération le ${day(a.lastOperation)}` : "Aucun relevé importé"}{a.toClassify ? ` · ${a.toClassify} à classer` : ""}</span>
+                {a.statementGap && <span className="block text-xs text-warning"><AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />Écart de {eur(a.statementGap)} avec le solde du relevé</span>}
+              </span>
+              <span className="num text-base font-semibold">{eur(a.balance)}</span>
+            </li>
+          ))}</ul>
+        </Card>
+
+        <Card className="min-w-0">
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Ce mois-ci par catégorie</h2>
+          {breakdown.length ? <ul className="divide-y divide-border text-sm">{breakdown.map((b) => (
+            <li key={b.category ?? "none"} className="flex items-center justify-between gap-2 py-2">
+              <Link href={`/banque/operations?e=${est.id}&c=${b.category ?? "a_classer"}&from=${month}-01&to=${today}`} className={`hover:text-accent ${b.category ? "" : "text-warning"}`}>{bankCategoryLabel(b.category)} <span className="text-xs text-muted">({b.n})</span></Link>
+              <span className={`num font-medium ${Money.of(b.total).isNegative() ? "" : "text-success"}`}>{eur(b.total)}</span>
+            </li>
+          ))}</ul> : <p className="text-sm text-muted">Aucune opération ce mois-ci.</p>}
+        </Card>
+
+        <Card className="min-w-0">
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Factures fournisseurs à payer <span className="text-sm font-normal text-muted">({t.invoices.length} · {eur(Money.of(t.totals.invoices).negate().toFixed())})</span></h2>
+          {overdue.length > 0 && <p className="mb-2 text-xs text-warning">{overdue.length} facture(s) dont l&apos;échéance est passée : payée(s) par chèque ou espèces ? Marquez-la(les) payée(s), elle(s) sortira(ont) de la prévision.</p>}
+          {t.invoices.length ? <ul className="divide-y divide-border text-sm">{t.invoices.slice(0, 30).map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2 py-2">
+              <span className={`w-24 shrink-0 text-xs ${i.overdue ? "font-semibold text-warning" : "text-muted"}`}>{i.overdue ? "En retard" : day(i.date)}</span>
+              <Link href={`/achats/factures/${i.id}`} className="min-w-0 flex-1 truncate hover:text-accent">{i.label}</Link>
+              <span className="num font-medium">{eur(i.amount)}</span>
+              {manage && i.overdue && <ActionForm action={paidAction} hidden={{ invoiceId: i.id, paidAt: today }} submit="Payée" className="space-y-1" buttonClass="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs" />}
+            </li>
+          ))}</ul> : <p className="text-sm text-muted">Aucune facture à payer sur la période.</p>}
+        </Card>
+
+        <Card className="min-w-0">
+          <h2 className="mb-2 text-[15px] font-semibold text-fg">Flux prévus <span className="text-sm font-normal text-muted">({eur(t.totals.planOut)} de sorties{Money.of(t.totals.planIn).isZero() ? "" : `, ${eur(t.totals.planIn)} d'entrées`})</span></h2>
+          {t.plans.length ? <ul className="divide-y divide-border text-sm">{t.plans.slice(0, 30).map((p, k) => (
+            <li key={`${p.ref}-${k}`} className="flex items-center gap-2 py-2"><span className="w-24 shrink-0 text-xs text-muted">{day(p.date)}</span><span className="min-w-0 flex-1 truncate">{p.label}</span><span className="num font-medium">{eur(p.amount)}</span></li>
+          ))}</ul> : <p className="text-sm text-muted">Aucun flux prévu : ajoutez loyer, salaires, URSSAF, TVA, emprunt… dans <Link href={`/banque/previsions?e=${est.id}`} className="text-accent hover:underline">Flux prévus</Link>.</p>}
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -86,6 +86,8 @@ describe("Finance › écrire dans Pennylane (sur un clic)", () => {
     answer = 200;
     await expect(disputeInPennylane({ ...A.ctx, role: "director", permissions: new Set(["finance.view", "bank.view"] as const) }, inv, "delivery_issue", db, fake)).rejects.toThrow(PermissionDeniedError);
     await expect(disputeInPennylane(B.ctx, inv, "delivery_issue", db, fake)).rejects.toBeInstanceOf(PennylaneError);
+    // Audit F-10 : le rôle Comptable gère la banque mais n'écrit pas dans Pennylane (droit « pennylane.write », direction).
+    await expect(markPaidInPennylane({ ...A.ctx, role: "accountant", permissions: undefined }, inv, db, fake)).rejects.toThrow(PermissionDeniedError);
     // @ts-expect-error motif hors liste
     await expect(disputeInPennylane(A.ctx, inv, "autre", db, fake)).rejects.toThrow(/Motif/);
   });

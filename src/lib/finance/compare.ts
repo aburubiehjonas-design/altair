@@ -25,5 +25,18 @@ export function figureChange(current: Figure, previous: Figure): FigureChange {
   }
   if (prev.isZero()) return { text: null, direction };
   const pct = diff.div(prev.abs()).times(100).toDecimalPlaces(1);
-  return { text: `${sign(pct)}${pct.toFixed(1).replace(".", ",")} %`, direction };
+  return { text: evolutionText(pct.toFixed(1), prev.isPositive()), direction };
+}
+
+/**
+ * Évolution lisible (audit Finance F-14, v0.459) : « +12,4 % », mais « × 108 » au-delà de +200 %
+ * (une année précédente presque nulle donnait « +10 673,6 % », illisible pour un directeur). Seulement si la base est positive.
+ */
+export function evolutionText(pct: string, ratioOk = true): string {
+  const p = toDecimal(pct, "évolution");
+  if (ratioOk && p.greaterThan(200)) {
+    const ratio = p.div(100).plus(1);
+    return `× ${ratio.toDecimalPlaces(ratio.lessThan(10) ? 1 : 0).toFixed(ratio.lessThan(10) ? 1 : 0).replace(".", ",")}`;
+  }
+  return `${p.isPositive() && !p.isZero() ? "+" : ""}${p.toFixed(1).replace(".", ",")} %`;
 }
