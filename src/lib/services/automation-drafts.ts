@@ -15,7 +15,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, convertQuantity, formatEUR, offerUnitPrice } from "@/lib/finance";
+import { D, Money, formatEUR, offerUnitPrice } from "@/lib/finance";
 import {
   ACTION_PERMISSION, DRAFT_EXPIRY_DAYS, DRAFT_KIND_LABEL, KIND_PERMISSION, actionKind, creditOccurrenceKey, isDraftAction, maintenanceOccurrenceKey,
   reorderAmount, stockOccurrenceKey, type DraftAction, type DraftKind,
@@ -40,7 +40,6 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const frDay = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "Donnée manquante");
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const num = (d: D | string) => new D(d).toDecimalPlaces(4).toString().replace(".", ",");
 const MISSING = "Donnée manquante";
 
 /* ───────── Contenu des brouillons (chaînes décimales, jamais de flottant) ───────── */

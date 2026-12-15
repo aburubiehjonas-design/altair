@@ -17,7 +17,6 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
   kinds: readonly Opt[]; modules: { slug: string; label: string }[]; pagePath: string | null; defaultModule: string | null; defaultKind: string; statusLabels: Record<string, string>;
 }) {
   const [s, dispatch, pending] = useActionState(submitFeedbackAction, idle);
-  // eslint-disable-next-line @typescript-eslint/no-use-before-define
   const keptSubmit = useKeptSubmit(s, (fd) => submit(fd));
   const [kind, setKind] = useState(defaultKind);
   const [title, setTitle] = useState("");

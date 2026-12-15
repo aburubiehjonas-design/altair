@@ -32,7 +32,6 @@ async function audit(page, url, scheme) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.addScriptTag({ path: AXE });
   const res = await page.evaluate(async () => {
-    // eslint-disable-next-line no-undef
     // Seule exception : « meta-viewport ». Le zoom est bloqué sur téléphone et tablette par décision du porteur
     // (Jonas, 07/12/2026, v0.258, KNOWN_ISSUES.md) ; toutes les autres règles WCAG restent bloquantes.
     const r = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, rules: { "meta-viewport": { enabled: false } }, resultTypes: ["violations"] });

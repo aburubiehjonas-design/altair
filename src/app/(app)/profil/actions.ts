@@ -1,5 +1,4 @@
 "use server";
-import { quietAction } from "@/lib/actions/quiet";
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";

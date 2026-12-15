@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REVIEW_SOURCES, isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
+import { isTheme, sentimentOf, sourceLabel, themeLabel } from "@/lib/reputation/rules";
 import { REVIEW_FILTERS, listReviews } from "@/lib/services/reputation";
 import { oldReviewsState, publicationsFor } from "@/lib/services/review-autopublish";
 import { replyToOldReviewsAction } from "./google-actions";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Pager } from "@/components/ui/pager";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { GoogleReplyBadge, Stars, fr1, frDay } from "./ui";
 
@@ -17,8 +17,6 @@ export const metadata: Metadata = { title: "Réputation" };
 /** Avis affichés par page (v0.303, demande du porteur : éviter une page très longue). */
 const REVIEWS_PER_PAGE = 20;
 const LABEL: Record<string, string> = { a_repondre: "À répondre", negatifs: "Négatifs (1-2 ★)", tous: "Tous", transmis: "Transmis à moi" };
-const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
-const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
 
 export default async function ReputationPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("reviews.view");
@@ -33,7 +31,6 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
   const page = Math.min(pages, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
   const showAll = sp.p === "tout";
   const rows = showAll ? all : all.slice((page - 1) * REVIEWS_PER_PAGE, page * REVIEWS_PER_PAGE);
-  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const pubs = await publicationsFor(s.ctx, rows.map((r) => r.id));
   // « Répondre à tous les anciens avis » (v0.329) : pour un établissement précis (ou le seul accessible).
   const bulkEst = scope.establishments.find((e) => e.id === scope.selection) ?? (scope.establishments.length === 1 ? scope.establishments[0] : undefined);

@@ -16,7 +16,6 @@ import { addDays, weekDates, workedMinutes } from "@/lib/team/planning";
 import { PlatformAccessError, assertPlatformAccess, clientInScope, type PlatformAccess, type PlatformPole } from "./platform";
 import type { SupervisionFilters, SupervisionPlace } from "./platform-supervision";
 
-const uuid = z.string().uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 async function accessFor(adminId: string, pole: PlatformPole, dbx: DB): Promise<PlatformAccess> {
