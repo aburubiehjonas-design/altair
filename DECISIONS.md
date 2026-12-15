@@ -738,7 +738,7 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Coordonnées : déclencheur `altair_normalize_contacts` (BEFORE INSERT/UPDATE des colonnes concernées) : e-mail minuscules, téléphone E.164, SIRET chiffres. Une valeur non reconnue reste telle quelle (jamais de refus). Les journaux et historiques (bons envoyés, file d'e-mails, WhatsApp) ne sont pas réécrits. Affichage français par `formatPhone`.
 - Règles vérifiées par `tests/integration/db-regles.test.ts` : chaque clé étrangère indexée, aucun flottant, argent en numeric(19,x) (exceptions listées : pourcentages, heures, jours, coût d'API en dollars), dates avec fuseau, chaque table porte une date (sauf deux compteurs par jour).
 
-## ADR-290 — WhatsApp sans envoi automatique (v0.464, 15/12/2026)
+## ADR-290 — WhatsApp sans envoi automatique (v0.469, 15/12/2026)
 Contexte : Jonas (15/12/2026) : « je veux que le META gratuit des 500 messages par mois max », puis « du coup enlève les messages promotionnels ». Meta facture chaque message promotionnel envoyé par l'API Cloud ; la gratuité ne vaut que pour répondre à un client qui a écrit (messages de service), jamais pour une annonce.
 Décision : retrait de l'envoi automatique (connexion du compte Meta, modèles, plafond, file, étape du planificateur, code de l'API Cloud). Restent l'annonce préparée dans ALTAIR et ouverte dans l'application WhatsApp Business (wa.me), et le bouton « Écrire sur WhatsApp ». Les données déjà enregistrées (identifiants Meta, historique) sont gardées en base, sans usage ; aucune migration.
 Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement les clients d'accord (K-519). Remplace le point (3) de l'ADR-286 pour l'envoi automatique.

@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.464).
+- [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.469).
 - [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
 - [ ] Audit du code lots 2, 3, 5, 6 puis 4 (moment calme) : grand ménage, écrans React propres, accueil développeur, tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
