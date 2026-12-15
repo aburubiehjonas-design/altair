@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.461.0] — 15/12/2026 — Audit Finance, lot 3 : directeur en 10 secondes
+## [0.460.0] — 15/12/2026 — Audit Finance, lot 3 : directeur en 10 secondes
 
 ### Corrigé (audit Finance du 15/12/2026 ; Jonas : « Les 3 lots, un par un »)
 - **F-11** : sur téléphone, dans Finance et Trésorerie, la barre du bas devient Mon argent · Factures · À payer · Trésorerie (`financeTabs` dans `src/components/shell/tab-bar.tsx`).

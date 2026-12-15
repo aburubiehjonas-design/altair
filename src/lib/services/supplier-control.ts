@@ -230,7 +230,7 @@ export type PennylaneInvoiceState = "non_connecte" | "aucune_facture" | "lignes_
  * Facture fournisseur Pennylane de la commande : d'abord par numéro (facture ALTAIR liée à la commande), sinon même
  * fournisseur (nom ressemblant) et date proche de la livraison, en retenant celle dont les lignes collent le mieux.
  */
-/** Audit Finance F-22 (v0.461) : connexions, factures, numéros et fournisseurs lus en une fois pour tout un tableau de commandes. */
+/** Audit Finance F-22 (v0.460) : connexions, factures, numéros et fournisseurs lus en une fois pour tout un tableau de commandes. */
 export interface InvoicePrefetch {
   connected: Set<string>;
   records: { id: string; establishmentId: string; number: string | null; thirdParty: string | null; date: string | null; amount: string | null; lines: unknown; fileLines: unknown; deliveryFeeHt: string | null; label: string | null }[];

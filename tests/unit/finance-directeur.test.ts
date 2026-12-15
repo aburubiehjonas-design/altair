@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TtlCache } from "@/lib/cache/ttl";
 import { financeTabs } from "@/components/shell/tab-bar";
 
-// Audit Finance du 15/12/2026, lot 3 « Directeur en 10 s » (v0.461).
+// Audit Finance du 15/12/2026, lot 3 « Directeur en 10 s » (v0.460).
 describe("audit Finance lot 3", () => {
   it("F-11 : dans Finance et Trésorerie, la barre du bas est celle de Finance", () => {
     expect(financeTabs("/finance/mon-argent", { bank: true })).toEqual(["/finance/mon-argent", "/finance/factures", "/finance/a-payer", "/banque"]);

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.461.0",
+    version: "0.460.0",
     date: "2026-12-15",
     title: "Finance : l'essentiel en 10 secondes",
     highlights: [

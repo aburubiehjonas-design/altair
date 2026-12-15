@@ -72,7 +72,7 @@ export function rhTabs(path: string, opts: RhTabsOptions | null): string[] | nul
 }
 
 /**
- * Module Finance (v0.461, audit Finance F-11) : dans ses pages, la barre du bas devient Mon argent · Factures · À payer ·
+ * Module Finance (v0.460, audit Finance F-11) : dans ses pages, la barre du bas devient Mon argent · Factures · À payer ·
  * Trésorerie, au lieu des raccourcis Pilotage (Accueil, Alertes, Résultat, Groupe, Rapports).
  */
 const FINANCE_PREFIXES = ["/finance", "/banque"];

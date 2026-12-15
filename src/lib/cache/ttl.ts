@@ -1,5 +1,5 @@
 /**
- * Petit cache en mémoire avec durée de vie et taille bornée (audit Finance F-23, F-25, v0.461).
+ * Petit cache en mémoire avec durée de vie et taille bornée (audit Finance F-23, F-25, v0.460).
  * Les entrées expirées sont retirées à chaque écriture ; au-delà de `max`, les plus anciennes partent.
  * Propre à un processus : deux copies du serveur ont chacune le leur (ADR-277), au pire une lecture de plus.
  */
