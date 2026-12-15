@@ -7,7 +7,7 @@ import { SubNav } from "@/components/shell/sub-nav";
  * « Charges » reste seule (droit distinct).
  */
 const SECTIONS = [
-  [{ href: "/finance/mon-argent", label: "Mon argent" }, { href: "/finance/benefice", label: "Bénéfice" }, { href: "/finance/resultat", label: "Résultat" }, { href: "/finance/masse-salariale", label: "Masse salariale" }, { href: "/finance/commissions", label: "Commissions et redevances" }],
+  [{ href: "/finance/mon-argent", label: "Mon argent" }, { href: "/finance/comptable", label: "Chiffres du comptable" }, { href: "/finance/benefice", label: "Bénéfice" }, { href: "/finance/resultat", label: "Résultat" }, { href: "/finance/masse-salariale", label: "Masse salariale" }, { href: "/finance/commissions", label: "Commissions et redevances" }],
   [{ href: "/finance/budget", label: "Budget" }, { href: "/finance/previsions", label: "Prévisions" }, { href: "/finance/simulations", label: "Simulations" }, { href: "/finance/abonnements", label: "Abonnements" }],
   [{ href: "/finance/clotures", label: "Clôtures" }, { href: "/finance/pre-bilan", label: "Pré-bilan" }, { href: "/finance/categories-pennylane", label: "Catégories Pennylane" }],
 ];

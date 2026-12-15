@@ -37,7 +37,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
 export const MENU_ALSO: Record<string, readonly string[]> = {
   finance: ["/finance/masse-salariale", "/finance/commissions"],
   // Finance (v0.445-0.451) : Résultat, Budget et Clôtures hors menu, rangés sous Bénéfice.
-  "mon-argent": ["/finance/benefice", "/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
+  "mon-argent": ["/finance/comptable", "/finance/benefice", "/finance/resultat", "/finance/masse-salariale", "/finance/commissions", "/finance/budget", "/finance/previsions", "/finance/simulations", "/finance/abonnements", "/finance/clotures", "/finance/pre-bilan", "/finance/categories-pennylane"],
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],
   haccp: [],

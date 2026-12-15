@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.455.0] — 15/12/2026 — Finance lot 4 : chiffres du comptable
+
+### Ajouté (Jonas, 14/12/2026 : SIG et pré-bilan sans attendre le comptable ; accord permanent pour le module Finance)
+- **Finance › Chiffres du comptable** (`/finance/comptable`, onglet à côté de Mon argent) : balance comptable lue dans Pennylane (`GET /trial_balance`, lecture seule, une fois par société même si plusieurs établissements partagent le jeton, gardée 10 minutes), soldes intermédiaires de gestion calculés selon le plan comptable (`src/lib/finance/sig.ts` : marge commerciale, valeur ajoutée, EBE, résultat d'exploitation, financier, courant avant impôt, exceptionnel, impôt, résultat net).
+- Quatre cases (CA, EBE, résultat avant impôt, résultat net) avec les deux années précédentes ; tableau des SIG face à l'an dernier ; encadré « Comptable et ALTAIR » : CA, matières, personnel et résultat d'exploitation du comptable face aux estimations ALTAIR, avec l'écart.
+- Pennylane fictif (développement et CI) : balance de restaurant plus complète, un peu plus basse chaque année passée.
+- Tests : `tests/unit/sig.test.ts`, `tests/integration/accounting-balance.test.ts`. Limites : K-511.
+
 ## [0.454.0] — 15/12/2026 — Finance lot 3 : Mon argent
 
 ### Ajouté (Jonas, 14/12/2026 18:48 : « CA, MS, coût d'achat, food cost et liquide, pertes, bénéfice avant impôt, par heure, jour, semaine, mois » ; accord permanent pour le module Finance)

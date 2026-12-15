@@ -17,6 +17,7 @@
  *
  * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
+import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
 import { embeddedCategories, type PennylaneCategoryLink } from "./categories";
@@ -228,9 +229,25 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
     ? [{ id: 801, label: "Virement Boucherie Démo", currency: "EUR", currency_amount: "1250.00", status: "found", created_at: `${iso(30)}T09:00:00Z`, updated_at: `${iso(30)}T09:00:00Z` }] : [] } };
   if (/^\/supplier_invoices\/\d+\/matched_transactions$/.test(path)) return { status: 200, body: { has_more: false, next_cursor: null, items: path.includes("9002")
     ? [{ id: 5002, label: "PRLV SEPA BOUCHERIE DEMO", date: iso(8), amount: "-1250.00", currency: "EUR", currency_amount: "-1250.00" }] : [] } };
-  if (path === "/trial_balance") return { status: 200, body: { has_more: false, next_cursor: null, items: [
-    { number: "601000", formatted_number: "601000", label: "Achats de marchandises", debits: "18450.00", credits: "0.00" },
-    { number: "707000", formatted_number: "707000", label: "Ventes de marchandises", debits: "0.00", credits: "52300.00" } ] } };
+  if (path === "/trial_balance") {
+    // Années précédentes un peu plus basses (démo) : chaque montant × 0,92 par année d'écart, en centimes entiers.
+    const back = Math.max(0, now.getUTCFullYear() - Number((params.period_start ?? "").slice(0, 4) || now.getUTCFullYear()));
+    const scale = (v: string) => (back ? new D(v).times(new D("0.92").pow(back)).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2) : v);
+    const items: { number: string; formatted_number: string; label: string; debits: string; credits: string }[] = [
+    { number: "601000", formatted_number: "601000", label: "Achats de matières premières", debits: "18450.00", credits: "0.00" },
+    { number: "607000", formatted_number: "607000", label: "Achats de marchandises (boissons)", debits: "4120.00", credits: "0.00" },
+    { number: "613200", formatted_number: "613200", label: "Locations immobilières", debits: "6200.00", credits: "0.00" },
+    { number: "606100", formatted_number: "606100", label: "Fournitures non stockables (énergie)", debits: "1830.00", credits: "0.00" },
+    { number: "622600", formatted_number: "622600", label: "Honoraires", debits: "900.00", credits: "0.00" },
+    { number: "635110", formatted_number: "635110", label: "Cotisation foncière des entreprises", debits: "410.00", credits: "0.00" },
+    { number: "641000", formatted_number: "641000", label: "Rémunérations du personnel", debits: "15800.00", credits: "0.00" },
+    { number: "645100", formatted_number: "645100", label: "Cotisations à l'URSSAF", debits: "4950.00", credits: "0.00" },
+    { number: "661160", formatted_number: "661160", label: "Intérêts des emprunts", debits: "320.00", credits: "0.00" },
+    { number: "706000", formatted_number: "706000", label: "Prestations de services (restauration)", debits: "0.00", credits: "52300.00" },
+    { number: "707000", formatted_number: "707000", label: "Ventes de marchandises (boissons)", debits: "0.00", credits: "13100.00" },
+    { number: "512000", formatted_number: "512000", label: "Banque", debits: "61200.00", credits: "48700.00" } ];
+    return { status: 200, body: { has_more: false, next_cursor: null, items: items.map((x) => ({ ...x, debits: scale(x.debits), credits: scale(x.credits) })) } };
+  }
   if (path === "/fiscal_years") return { status: 200, body: { has_more: false, next_cursor: null, items: [{ id: 1, start: `${now.getUTCFullYear()}-01-01`, finish: `${now.getUTCFullYear()}-12-31`, status: "open" }] } };
   if (path === "/customer_invoices") return { status: 200, body: { has_more: false, next_cursor: null, items: [
     { id: 7001, invoice_number: "PL-C-001", label: "Privatisation démo", date: iso(12), deadline: iso(-18), amount: "2400.00", currency_amount_before_tax: "2000.00", remaining_amount_with_tax: "2400.00", status: "upcoming", paid: false, currency: "EUR", customer: { id: 1 } },

@@ -1,0 +1,111 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { requirePage } from "@/lib/auth/session";
+import { Money, SIG_ROWS, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
+import { accountingView, type AccountingView } from "@/lib/services/accounting-balance";
+import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { FigureCard } from "@/components/finance/figure";
+import { ScopeFilter } from "@/components/shell/period-filter";
+import { loadScope } from "../../scope-data";
+
+export const metadata: Metadata = { title: "Chiffres du comptable" };
+
+const SOURCE = "Balance comptable Pennylane (GET /trial_balance, lecture seule)";
+
+function fig(sig: Sig | null, key: keyof Sig, label: string, period: Period, row?: (typeof SIG_ROWS)[number]): Figure {
+  const v = sig ? String(sig[key]) : null;
+  return {
+    key: `sig_${key}`, label, value: v, unit: "EUR", status: v === null ? "missing" : "real_unvalidated", reliability: v === null ? "none" : "high",
+    formula: row?.hint ?? "", sources: [SOURCE], period, lastSyncAt: null, computedAt: new Date().toISOString(), validation: "not_validated", evidence: [], isDemo: false,
+    warnings: v === null ? ["Aucune écriture dans Pennylane sur la période."] : ["Chiffres du comptable à date : écritures de fin de mois ou d'exercice (stock, amortissements, paie) parfois passées plus tard."],
+  };
+}
+
+const eur = (v: string | null) => (v === null ? <span className="text-xs text-muted">Donnée manquante</span> : <span className={Money.of(v).isNegative() ? "text-danger" : ""}>{formatEUR(Money.of(v))}</span>);
+function evo(cur: string, prev: string | undefined) {
+  if (prev === undefined) return null;
+  const c = Money.of(cur), p = Money.of(prev);
+  if (p.isZero()) return null;
+  const pct = c.sub(p).amount.div(p.amount.abs()).times(100).toDecimalPlaces(1);
+  return <span className={`text-[11px] ${pct.isZero() ? "text-muted" : pct.isNegative() ? "text-danger" : "text-success"}`}>{pct.isNegative() ? "" : "+"}{pct.toFixed(1).replace(".", ",")} %</span>;
+}
+
+export default async function AccountantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const s = await requirePage("finance.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp);
+  const v: AccountingView | null = scope.error ? null : await accountingView(s.ctx, scope.establishmentIds, scope.period);
+  const y1 = v ? yearLabel(v.previousPeriod) : "", y2 = v ? yearLabel(v.previousPeriod2) : "";
+  const card = (key: keyof Sig, label: string, emphasis = false) => v && (
+    <FigureCard key={key} figure={fig(v.sig, key, label, v.period, SIG_ROWS.find((r) => r.key === key))} emphasis={emphasis}
+      previous={fig(v.sigPrevious, key, label, v.previousPeriod)} previousLabel={y1} previous2={fig(v.sigPrevious2, key, label, v.previousPeriod2)} previous2Label={y2} />
+  );
+
+  return (
+    <>
+      <PageHeader eyebrow="Finance" title="Chiffres du comptable"
+        description="Lus dans Pennylane. Le bilan officiel reste chez l'expert-comptable."
+        actions={<ScopeFilter action="/finance/comptable" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
+      {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
+
+      {v && !v.connected && (
+        <Alert tone="info" title="Pennylane n'est pas relié pour ces établissements.">
+          <Link className="font-medium text-accent hover:underline" href="/banque/pennylane">Relier Pennylane</Link>
+        </Alert>
+      )}
+      {v?.companies.filter((c) => c.error).map((c) => <div key={c.name} className="mb-3"><Alert tone="warning" title={`${c.name} : ${c.error}`} /></div>)}
+
+      {v?.sig && (
+        <>
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="sig-cards">
+            {card("chiffreAffaires", "Chiffre d'affaires")}
+            {card("ebe", "EBE")}
+            {card("rcai", "Résultat avant impôt")}
+            {card("resultatNet", "Résultat net", true)}
+          </div>
+
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+            <Card data-section="sig-table">
+              <CardTitle hint="Soldes intermédiaires de gestion du plan comptable, calculés depuis la balance Pennylane de la période.">Soldes intermédiaires de gestion</CardTitle>
+              <div className="overflow-x-auto">
+                <table className={tableClass}>
+                  <thead><tr><th>Solde</th><th className="text-right">{yearLabel(v.period)}</th><th className="text-right">{y1}</th></tr></thead>
+                  <tbody>
+                    {SIG_ROWS.map((r) => (
+                      <tr key={r.key} data-sig={r.key} className={r.total ? "font-semibold" : ""}>
+                        <td title={r.hint}>{r.label}</td>
+                        <td className="num text-right">{eur(String(v.sig![r.key]))}<span className="block">{evo(String(v.sig![r.key]), v.sigPrevious ? String(v.sigPrevious[r.key]) : undefined)}</span></td>
+                        <td className="num text-right text-muted">{v.sigPrevious ? eur(String(v.sigPrevious[r.key])) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            <Card data-section="sig-compare">
+              <CardTitle hint="Mêmes dates, mêmes établissements. Un écart vient souvent d'une facture pas encore saisie, de la paie passée en fin de mois ou du stock compté seulement à l'inventaire.">Comptable et ALTAIR</CardTitle>
+              <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead><tr><th /><th className="text-right">Comptable</th><th className="text-right">ALTAIR</th><th className="text-right">Écart</th></tr></thead>
+                <tbody>
+                  {v.compare.map((c) => (
+                    <tr key={c.key} data-compare={c.key}>
+                      <td>{c.label}</td>
+                      <td className="num text-right">{eur(c.accountant)}</td>
+                      <td className="num text-right text-muted">{eur(c.altair)}</td>
+                      <td className="num text-right">{c.diff === null ? "—" : eur(c.diff)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+              <p className="mt-3 text-xs"><Link className="font-medium text-accent hover:underline" href={`/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}>Voir le détail dans Mon argent</Link></p>
+            </Card>
+          </div>
+        </>
+      )}
+      {v?.connected && !v.sig && !v.companies.some((c) => c.error) && <Alert tone="info" title="Aucune écriture dans Pennylane sur la période." />}
+    </>
+  );
+}
