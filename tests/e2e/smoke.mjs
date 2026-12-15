@@ -2541,7 +2541,7 @@ await step("commercial sur téléphone : demande notée, appel, relance, devis c
   await p.fill("#l-email", "commercial.e2e@example.com");
   await p.getByRole("button", { name: "Enregistrer la demande" }).click();
   await p.waitForURL(/\/commercial\/[0-9a-f-]{36}$/);
-  await p.getByText("Nouvelle demande", { exact: true }).first().waitFor();
+  await p.getByText("Nouvelle demande", { exact: true }).filter({ visible: true }).first().waitFor();
   await p.fill("#act-text", "Appel : veut un devis avec forfait boissons.");
   await p.getByRole("button", { name: "Ajouter", exact: true }).click();
   await p.getByText("Ajouté à l'historique.").waitFor();
@@ -3109,9 +3109,11 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   await restoNav.getByRole("link", { name: "Inventaire", exact: true }).waitFor();
   assert.equal(await restoNav.getByRole("link", { name: "Demandes d'avoir" }).count(), 0, "avoirs sous Suivi, pas dans le menu");
   await p.goto(BASE + "/achats/tableau-de-bord");
-  await p.getByRole("navigation", { name: "Suivi des achats" }).getByRole("link", { name: "Avoirs" }).waitFor();
+  // UX lot 2b (v0.480) : les pages du groupe s'affichent sous l'entrée ouverte de la colonne, plus en onglets dans la page.
+  await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Avoirs" }).waitFor();
+  assert.equal(await p.locator("main [data-subnav] nav").filter({ visible: true }).count(), 0, "pas d'onglets de page à l'ordinateur");
   await p.goto(BASE + "/stocks/pertes");
-  await p.getByRole("navigation", { name: "Inventaire" }).getByRole("link", { name: "Ratio matière" }).waitFor();
+  await restoNav.locator("[data-nav-sub]").getByRole("link", { name: "Ratio matière" }).waitFor();
   for (const label of ["Produits et stock", "Factures et avoirs"]) assert.equal(await restoNav.getByRole("link", { name: label, exact: true }).count(), 0, `pas de ${label} pour un restaurant`);
   await p.goto(BASE + "/stocks/inventaires");
   assert.equal(await p.getByRole("navigation", { name: "Sections du stock" }).count(), 0, "inventaires sans onglets vers le stock");

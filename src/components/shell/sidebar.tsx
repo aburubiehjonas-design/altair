@@ -4,6 +4,7 @@ import { Circle, type LucideIcon, Bell, BookOpen, Camera, ThumbsUp, Boxes, Brief
 import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
+import { SubPagesList, useSubPageLevels } from "./sub-pages";
 
 export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench };
 
@@ -33,6 +34,8 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
   // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
   const home = activePath === "/";
   const activeCat = home ? null : current?.category ?? categories[0]?.code;
+  // Sous-pages ouvertes sous l'entrée active : c'est la sous-page qui porte « page courante ».
+  const dynamicSub = useSubPageLevels().some((l) => l.items.length > 1);
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[72px]">
@@ -75,12 +78,13 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
                 return (
                   <li key={e.href}>
                     {heading && <p className={`nav-label px-2 pb-1 text-xs font-semibold text-muted ${i ? "pt-3" : "pt-0.5"}`} data-nav-section>{e.section}</p>}
-                    <Link href={draftBadge ? "/automatisations/brouillons" : e.href} aria-current={active ? "page" : undefined} title={e.label} className={navRow(active)}>
+                    <Link href={draftBadge ? "/automatisations/brouillons" : e.href} aria-current={active ? (dynamicSub || (e.children?.length ?? 0) > 1 ? "true" : "page") : undefined} title={e.label} className={navRow(active)}>
                       <span className={iconTile}><NavIcon name={e.icon} /></span>
                       <span className={`nav-label flex-1 truncate ${e.phase ? "text-muted" : ""}`}>{e.label}</span>
                       {e.phase && <span className="nav-extra text-xs font-medium text-muted" title={`Prévu en phase ${e.phase}`}>P{e.phase}</span>}
                       {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
                     </Link>
+                    {active && <SubPagesList path={activePath} statics={e.children} parentLabel={e.label} />}
                   </li>
                 );
               })}

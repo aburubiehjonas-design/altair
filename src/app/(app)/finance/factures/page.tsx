@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, type Money } from "@/lib/finance";
@@ -141,12 +142,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             <Tile label="Sans commande" value={t.sansCommande} href={q("sans_commande")} active={filter === "sans_commande"} />
             <Tile label="Conformes" value={`${t.conforme} / ${t.total}`} tone="success" href={q("conforme")} active={filter === "conforme"} />
           </div>
-          <nav className="mb-3 flex flex-wrap gap-1" aria-label="Filtrer les factures">
-            {FILTERS.map((f) => (
-              <Link key={f.key} href={q(f.key)} aria-current={f.key === filter ? "true" : undefined}
-                className={cn("rounded-full border px-3 py-1 text-xs", f.key === filter ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg")}>{f.label}</Link>
-            ))}
-          </nav>
+          <FilterChips label="Filtrer les factures" active={filter} items={FILTERS.map((f) => ({ key: f.key, label: f.label, href: q(f.key) }))} />
           {shown.length ? (
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4" data-section="invoice-list">
               {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} canDispute={hasPermission(s.ctx, "pennylane.write")} back={back} />)}
