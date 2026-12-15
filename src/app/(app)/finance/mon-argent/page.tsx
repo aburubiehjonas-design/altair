@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -81,6 +82,43 @@ function totalLine(line: ProfitLine, cur: MyMoney["years"][number] | undefined):
     payroll: pick(card("payroll"), line.payroll), costOfGoods: pick(card("purchases"), line.costOfGoods) };
 }
 
+/**
+ * Audit Finance F-21 (v0.459+) : bénéfice après impôt sur Mon argent = bénéfice de la carte − impôt estimé de la période
+ * (même calcul que la page Bénéfice), pour que les deux cartes restent cohérentes au centime.
+ */
+function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, prevTotal: ProfitLine | null) {
+  const profit = cur.cards.find((c) => c.key === "profit")?.amount;
+  const revenue = cur.cards.find((c) => c.key === "revenue")?.amount;
+  if (!profit) return null;
+  const value = profit.value !== null && total.tax.value !== null ? Money.of(profit.value).sub(Money.of(total.tax.value)).round().toFixed() : null;
+  const fig: Figure = { ...total.profitAfterTax, key: "profit_after_tax", label: "Bénéfice après impôt", value,
+    status: value === null ? "missing" : total.profitAfterTax.status, reliability: value === null ? "none" : total.profitAfterTax.reliability,
+    formula: "Bénéfice avant impôt − impôt sur les sociétés estimé (taux de l'exercice : 15 % jusqu'à 42 500 €, puis 25 %)" };
+  const sh = value !== null && revenue?.value && !Money.of(revenue.value).isZero()
+    ? { ...fig, key: "profit_after_tax_share", unit: "percent" as const, value: Money.of(value).amount.div(Money.of(revenue.value).amount).times(100).toDecimalPlaces(1).toFixed(1) } : null;
+  return { cur: fig, share: sh, prev: prevTotal ? { ...prevTotal.profitAfterTax, label: "Bénéfice après impôt" } : null };
+}
+
+/** « En bref » : au plus 4 phrases courtes, chiffres des cartes seulement (jamais inventés). */
+function briefOf(cur: MyMoney["years"][number], prev: MyMoney["years"][number] | undefined, afterTax: Figure | null): string[] {
+  const card = (y: MyMoney["years"][number] | undefined, k: string) => y?.cards.find((c) => c.key === k);
+  const eur = (v: string) => formatEUR(Money.of(v));
+  const out: string[] = [];
+  const ca = card(cur, "revenue")?.amount, caPrev = card(prev, "revenue")?.amount;
+  if (ca?.value) {
+    const d = caPrev ? profitDelta(ca, caPrev) : null;
+    out.push(`Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})` : ""}.`);
+  }
+  const pr = card(cur, "profit")?.amount;
+  if (pr?.value) out.push(`Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`);
+  const costs = ["payroll", "purchases"].map((k) => card(cur, k)).filter((c) => c?.share?.value);
+  const top = costs.sort((a, b) => Number(b!.share!.value) - Number(a!.share!.value))[0];
+  if (top) out.push(`Votre plus gros poste : ${top.amount.label.toLowerCase()}, ${top.share!.value!.replace(".", ",")} % du CA.`);
+  const food = card(cur, "food");
+  if (food?.share?.value) out.push(`Food cost : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
+  return out.slice(0, 4);
+}
+
 function lossesBetween(data: MyMoney, from: string, to: string): string | null {
   let sum: Money | null = null;
   for (const [d, v] of data.lossesByDay) if (d >= from && d <= to) sum = (sum ?? Money.zero()).add(Money.of(v));
@@ -105,6 +143,8 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
   const b = data?.breakdown;
   const withLosses = !!data?.canSeeLosses && granularity !== "hour";
   const avg = b && !b.hourly ? { payroll: flatColumn(b.rows.map((r) => r.line), (l) => l.payroll), cogs: flatColumn(b.rows.map((r) => r.line), (l) => l.costOfGoods) } : undefined;
+  const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
+  const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
   const unit = granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
 
   return (
@@ -117,13 +157,23 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
       {error && <Alert tone="warning" title={error} />}
 
       {cur && (
-        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="money-cards">
+        <>
+        {brief.length > 0 && <div className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed" data-section="money-brief">
+          <p className="mb-1 text-[13px] font-semibold text-muted">En bref</p>{brief.map((t) => <p key={t}>{t}</p>)}
+        </div>}
+        <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4" data-section="money-cards">
           {cur.cards.map((c) => {
             const p1 = y1?.cards.find((x) => x.key === c.key), p2 = y2?.cards.find((x) => x.key === c.key);
-            return <FigureCard key={c.key} figure={c.amount} share={c.share} shareBase={c.shareBase} emphasis={c.key === "profit"} lowerIsBetter={c.lowerIsBetter}
-              previous={p1?.amount} previousLabel={y1?.label} previous2={p2?.amount} previous2Label={y2?.label} />;
+            return (
+              <Fragment key={c.key}>
+                <FigureCard figure={c.amount} share={c.share} shareBase={c.shareBase} emphasis={c.key === "profit"} lowerIsBetter={c.lowerIsBetter} compact
+                  previous={p1?.amount} previousLabel={y1?.label} previous2={p2?.amount} previous2Label={y2?.label} />
+                {c.key === "profit" && afterTax && <FigureCard figure={afterTax.cur} share={afterTax.share} emphasis compact previous={afterTax.prev ?? undefined} previousLabel={y1?.label} />}
+              </Fragment>
+            );
           })}
         </div>
+        </>
       )}
 
       {data && (
@@ -145,7 +195,36 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
           </div>
           {data.breakdownError && <Alert tone="warning" title={data.breakdownError} />}
           {b && (
-            <div className="overflow-x-auto">
+            // Téléphone (audit Finance F-20) : une ligne par jour, CA et bénéfice ; le détail en touchant.
+            <div className="sm:hidden">
+            <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-[11px] font-medium text-muted"><span>{unit}</span><span className="ml-auto">CA HT</span><span className="w-[7.5rem] text-right">Bénéfice avant impôt</span></p>
+            <ul className="divide-y divide-border sm:hidden" data-section="money-list">
+              {(b.hourly
+                ? [...b.hourly.current.rows.map((r) => ({ key: `h${r.hour}`, label: r.label as React.ReactNode, line: r.line, prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line, losses: undefined as string | null | undefined })),
+                  { key: "jour", label: "Journée" as React.ReactNode, line: b.rows[0]!.line, prev: b.rows[0]!.compare?.line, losses: undefined }]
+                : [...b.rows.map((r) => ({ key: r.key, label: r.label as React.ReactNode, line: r.line, prev: r.compare?.line, losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined })),
+                  { key: "total", label: "Total" as React.ReactNode, line: totalLine(b.total.line, cur), prev: b.total.compare?.line, losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined }]
+              ).map((r) => (
+                <li key={r.key} data-bucket-phone={r.key}>
+                  <details className="group py-2.5">
+                    <summary className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}>
+                      <span className="min-w-0">{r.label}</span>
+                      <span className="num shrink-0 text-right"><Amount f={r.line.revenueHt} /><Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} /></span>
+                      <span className="num w-[7.5rem] shrink-0 text-right"><Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong /></span>
+                    </summary>
+                    <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
+                      <dt className="text-muted">Masse salariale</dt><dd className="num text-right"><Amount f={r.line.payroll} average={!!avg?.payroll && r.line.payroll.value === avg.payroll} /></dd>
+                      <dt className="text-muted">Coût d&apos;achat</dt><dd className="num text-right"><Amount f={r.line.costOfGoods} average={!!avg?.cogs && r.line.costOfGoods.value === avg.cogs} /></dd>
+                      {r.losses !== undefined && <><dt className="text-muted">Pertes</dt><dd className="num text-right">{r.losses === null ? "—" : formatEUR(Money.of(r.losses))}</dd></>}
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ul>
+            </div>
+          )}
+          {b && (
+            <div className="hidden overflow-x-auto sm:block">
               <table className={tableClass}>
                 <thead>
                   <tr>
@@ -215,7 +294,7 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
                       <td>{m.label}</td>
                       <td className="num text-right">{m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}{sh && <span className="block text-[11px] text-muted">{sh} du CA</span>}</td>
                       <td className="num text-right text-muted">{m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}</td>
-                      <td className="num text-right text-muted">{m.tickets === null ? "—" : m.tickets.toLocaleString("fr-FR")}</td>
+                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>{m.tickets === null ? (m.groupedSales ? <span className="text-[11px]" title="La caisse envoie des ventes regroupées, pas un ticket par client.">Donnée manquante</span> : "—") : m.tickets.toLocaleString("fr-FR")}</td>
                     </tr>
                   );
                 })}
