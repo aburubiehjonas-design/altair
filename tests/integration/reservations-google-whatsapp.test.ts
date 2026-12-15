@@ -8,7 +8,6 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
-import type { WaFetcher } from "@/lib/whatsapp/cloud";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/google-account";
 import { setEstablishmentLocation } from "@/lib/services/google-business";
@@ -16,7 +15,7 @@ import { createDefaultServices } from "@/lib/services/reservations";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/online-booking";
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations-google";
-import { connectCloud, deliverWhatsappPending, disconnectCloud, getWhatsapp, queueAnnouncement, saveContactPhone, saveMonthlyCap } from "@/lib/services/whatsapp";
+import { getWhatsapp, saveContactPhone } from "@/lib/services/whatsapp";
 import { anonymizeCustomer } from "@/lib/services/customers";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -60,27 +59,6 @@ const fake: GoogleFetcher = async (url, init) => {
 const http: HttpFetcher = async (url, init) => {
   const r = await fake(url, { method: (init?.method ?? "GET") as "GET" | "POST", headers: init?.headers ?? {}, body: init?.body });
   return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => JSON.parse(await r.text()) as unknown };
-};
-
-const WA_TOKEN = "EAAG-meta-token-SECRET";
-const sent: { to: string; body: Record<string, unknown> }[] = [];
-let waFail: number | null = null;
-const wa: WaFetcher = async (url, init) => {
-  const u = new URL(url);
-  const r = (status: number, body: unknown) => ({ status, text: async () => JSON.stringify(body) });
-  if (init.headers.Authorization !== `Bearer ${WA_TOKEN}`) return r(401, { error: { code: 190, message: "Invalid OAuth access token" } });
-  if (u.pathname === "/v23.0/111222333/message_templates")
-    return r(200, { data: [
-      { name: "soiree_jazz", language: "fr", status: "APPROVED", category: "MARKETING", components: [{ type: "BODY", text: "Bonjour {{1}}, soirée jazz le {{2}} !" }] },
-      { name: "en_revue", language: "fr", status: "PENDING", category: "MARKETING", components: [{ type: "BODY", text: "Bientôt" }] },
-    ] });
-  if (u.pathname === "/v23.0/444555666/messages" && init.method === "POST") {
-    if (waFail) return r(waFail, { error: { code: waFail === 429 ? 130429 : 131026, message: "refus" } });
-    const body = JSON.parse(init.body!) as Record<string, unknown>;
-    sent.push({ to: String(body.to), body });
-    return r(200, { messages: [{ id: `wamid.${sent.length}` }] });
-  }
-  return r(404, {});
 };
 
 const T0 = new Date("2026-12-14T10:00:00Z");
@@ -161,7 +139,7 @@ describe("accords pris en réservant et réservations à venir", () => {
   });
 });
 
-describe("WhatsApp", () => {
+describe("WhatsApp (gratuit seulement depuis la v0.477)", () => {
   it("numéro « Écrire sur WhatsApp » : enregistré, montré sur la page de réservation ; numéro invalide refusé", async () => {
     await expect(saveContactPhone(A.ctx, est, "123")).rejects.toThrow();
     await saveContactPhone(A.ctx, est, "06 12 34 56 78");
@@ -170,57 +148,15 @@ describe("WhatsApp", () => {
     await expect(saveContactPhone(B.ctx, est, "0612345678")).rejects.toThrow();
   });
 
-  it("connexion vérifiée chez Meta (jeton chiffré, jamais relu en clair) ; mauvais jeton refusé", async () => {
-    await expect(connectCloud(A.ctx, est, { wabaId: "111222333", phoneNumberId: "444555666", token: "mauvais" }, db, wa)).rejects.toThrow();
-    await connectCloud(A.ctx, est, { wabaId: "111222333", phoneNumberId: "444555666", token: WA_TOKEN }, db, wa);
-    const [s] = await db.select().from(schema.whatsappSettings).where(eq(schema.whatsappSettings.establishmentId, est));
-    expect(s!.tokenEnc).toBeTruthy();
-    expect(s!.tokenEnc).not.toContain(WA_TOKEN);
-    const w = await getWhatsapp(A.ctx, est);
-    expect(w).toMatchObject({ connected: true, cap: 500, used: 0, audience: 2 });
-    expect(JSON.stringify(w)).not.toContain(WA_TOKEN);
-  });
-
-  it("annonce : modèle non validé refusé, parties vides refusées ; plafond respecté ; prénom de chaque client ; envoi", async () => {
-    await expect(queueAnnouncement(A.ctx, est, { template: "en_revue", language: "fr", values: [] }, db, wa)).rejects.toThrow(/pas encore validé/);
-    await expect(queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", " "] }, db, wa)).rejects.toThrow(/Remplissez/);
-    await saveMonthlyCap(A.ctx, est, 1);
-    const q = await queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", "vendredi 19"] }, db, wa);
-    expect(q).toMatchObject({ queued: 1, skipped: 1 });
-    await expect(queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", "samedi"] }, db, wa)).rejects.toThrow(/Plafond/);
-    await saveMonthlyCap(A.ctx, est, 500);
-    const q2 = await queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", "samedi"] }, db, wa);
-    expect(q2.queued).toBe(2);
-    expect(await deliverWhatsappPending({ organizationId: B.ctx.organizationId }, db, wa, T0)).toEqual({ sent: 0, failed: 0 });
-    expect(await deliverWhatsappPending({ organizationId: A.ctx.organizationId }, db, wa, T0)).toEqual({ sent: 3, failed: 0 });
-    expect(new Set(sent.map((s) => s.to))).toEqual(new Set(["33622222222", "33633333333"]));
-    const params = JSON.stringify(sent.map((s) => s.body));
-    expect(params).toContain("Léa");
-    expect(params).toContain("Paul");
-    expect((await getWhatsapp(A.ctx, est)).used).toBe(3);
-  });
-
-  it("erreur passagère : le message reste en file ; numéro refusé : échec ; déconnexion annule la file", async () => {
-    await queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", "dimanche"] }, db, wa);
-    waFail = 429;
-    expect(await deliverWhatsappPending({ organizationId: A.ctx.organizationId }, db, wa, T0)).toEqual({ sent: 0, failed: 0 });
-    const pending = await db.select().from(schema.whatsappSends).where(eq(schema.whatsappSends.status, "en_attente"));
-    expect(pending).toHaveLength(2);
-    waFail = 400;
-    expect((await deliverWhatsappPending({ organizationId: A.ctx.organizationId }, db, wa, T0)).failed).toBe(2);
-    waFail = null;
-    await queueAnnouncement(A.ctx, est, { template: "soiree_jazz", language: "fr", values: ["{prenom}", "lundi"] }, db, wa);
-    await disconnectCloud(A.ctx, est);
-    const left = await db.select().from(schema.whatsappSends).where(eq(schema.whatsappSends.status, "en_attente"));
-    expect(left).toHaveLength(0);
-    expect(await getWhatsapp(A.ctx, est)).toMatchObject({ connected: false });
+  it("clients d'accord comptés une fois par numéro ; aucun envoi, aucun réglage Meta ; audit du numéro", async () => {
+    expect(await getWhatsapp(A.ctx, est)).toEqual({ contactPhone: "33612345678", audience: 2 });
+    await expect(getWhatsapp(B.ctx, est)).rejects.toThrow();
+    expect(await db.select().from(schema.whatsappSends)).toEqual([]);
     const actions = (await db.select({ a: schema.auditLog.action }).from(schema.auditLog).where(eq(schema.auditLog.organizationId, A.ctx.organizationId))).map((r) => r.a);
-    expect(actions).toEqual(expect.arrayContaining(["whatsapp.contact", "whatsapp.connect", "whatsapp.cap", "whatsapp.announce", "whatsapp.disconnect"]));
-    // Effacement du client : son numéro disparaît aussi des envois WhatsApp.
+    expect(actions).toContain("whatsapp.contact");
+    // Effacement d'un client : il ne compte plus.
     const [lea] = await db.select().from(schema.customers).where(and(eq(schema.customers.organizationId, A.ctx.organizationId), eq(schema.customers.lastName, "Martin")));
     await anonymizeCustomer(A.ctx, lea!.id);
-    const hers = await db.select().from(schema.whatsappSends).where(eq(schema.whatsappSends.customerId, lea!.id));
-    expect(hers.length).toBeGreaterThan(0);
-    expect(hers.every((x) => x.phone === "" && x.status !== "en_attente")).toBe(true);
+    expect((await getWhatsapp(A.ctx, est)).audience).toBe(1);
   });
 });

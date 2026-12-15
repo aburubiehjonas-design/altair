@@ -28,6 +28,15 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.477.0",
+    date: "2026-12-15",
+    title: "WhatsApp : annonces gratuites seulement",
+    highlights: [
+      { text: "WhatsApp n'envoie plus de messages payants : préparez votre annonce dans ALTAIR, elle s'ouvre dans votre application WhatsApp Business et vous l'envoyez gratuitement.", href: "/whatsapp" },
+      { text: "Le bouton « Écrire sur WhatsApp » de votre page de réservation ne change pas." },
+    ],
+  },
+  {
     version: "0.476.0",
     date: "2026-12-15",
     title: "Des pages qui restent rapides avec un an d'historique",
