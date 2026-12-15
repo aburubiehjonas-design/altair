@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useClientValue } from "@/lib/react/use-client-value";
+import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
@@ -50,11 +50,16 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
-  const [now, setNow] = useState<Date | null>(null);
-  const [online, setOnline] = useState(true);
-  const [queued, setQueued] = useState(0);
+  const nowMs = useNowSecond();
+  const now = useMemo(() => (nowMs === null ? null : new Date(nowMs)), [nowMs]);
+  const onlineAtStart = useClientValue(() => navigator.onLine, true);
+  const queuedAtStart = useClientValue(() => readQueue().filter((x) => x.establishmentId === establishmentId).length, 0);
+  const [onlineState, setOnline] = useState<boolean | null>(null);
+  const online = onlineState ?? onlineAtStart;
+  const [queuedState, setQueued] = useState<number | null>(null);
+  const queued = queuedState ?? queuedAtStart;
   const [syncing, setSyncing] = useState(false);
-  const [canFull, setCanFull] = useState(false);
+  const canFull = useClientValue(() => !!document.fullscreenEnabled, false);
   const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -77,18 +82,13 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
   }, [establishmentId, refresh]);
 
   useEffect(() => {
-    setNow(new Date());
-    setQueued(readQueue().filter((x) => x.establishmentId === establishmentId).length);
-    setOnline(navigator.onLine);
-    setCanFull(!!document.fullscreenEnabled);
-    const tick = setInterval(() => setNow(new Date()), 1000);
     const poll = setInterval(() => { void flush(); void refresh(); }, 60_000);
     const on = () => { setOnline(true); void flush(); };
     const off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     void flush();
-    return () => { clearInterval(tick); clearInterval(poll); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+    return () => { clearInterval(poll); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, [establishmentId, flush, refresh]);
 
   // Une fenêtre laissée ouverte se referme seule : personne ne pointe à la place d'un autre.

@@ -15,3 +15,11 @@ export function useClientValue<T extends string | number | boolean | null>(read:
 export function isInstalledApp(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
+
+const everySecond = (onChange: () => void) => { const t = setInterval(onChange, 1000); return () => clearInterval(t); };
+const thisSecond = () => Math.floor(Date.now() / 1000) * 1000;
+
+/** Heure actuelle à la seconde (horloges de borne), `null` au rendu serveur. */
+export function useNowSecond(): number | null {
+  return useSyncExternalStore(everySecond, thisSecond, () => null);
+}
