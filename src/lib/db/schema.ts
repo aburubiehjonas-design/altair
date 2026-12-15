@@ -7636,6 +7636,7 @@ export const groupBookingChanges = pgTable("group_booking_changes", {
   createdAt: createdAt(),
 }, (t) => [
   index("group_booking_changes_idx").on(t.groupBookingId, t.createdAt),
+  index("group_booking_changes_org_idx").on(t.organizationId, t.createdAt),
   check("group_booking_changes_kind_ck", sql`${t.kind} IN ('creation', 'modification', 'annulation', 'reprise')`),
   check("group_booking_changes_origin_ck", sql`${t.origin} IN ('compte', 'pdf')`),
 ]);

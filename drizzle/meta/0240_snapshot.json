@@ -1,5 +1,5 @@
 {
-  "id": "362efe79-155b-4b9a-981c-9944da4e9011",
+  "id": "dd552f43-5b81-4d08-b8dc-f84177df0e7d",
   "prevId": "c765407f-2656-4446-8be6-9f2e473d4cb2",
   "version": "7",
   "dialect": "postgresql",
@@ -16525,6 +16525,27 @@
           "columns": [
             {
               "expression": "group_booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "group_booking_changes_org_idx": {
+          "name": "group_booking_changes_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

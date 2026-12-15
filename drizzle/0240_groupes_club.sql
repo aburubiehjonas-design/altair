@@ -63,6 +63,7 @@ ALTER TABLE "group_booking_changes" ADD CONSTRAINT "group_booking_changes_group_
 ALTER TABLE "group_bookings" ADD CONSTRAINT "group_bookings_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "group_bookings" ADD CONSTRAINT "group_bookings_establishment_id_establishments_id_fk" FOREIGN KEY ("establishment_id") REFERENCES "public"."establishments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "group_booking_changes_idx" ON "group_booking_changes" USING btree ("group_booking_id","created_at");--> statement-breakpoint
+CREATE INDEX "group_booking_changes_org_idx" ON "group_booking_changes" USING btree ("organization_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "group_bookings_ref_uq" ON "group_bookings" USING btree ("establishment_id","source","external_ref");--> statement-breakpoint
 CREATE INDEX "group_bookings_day_idx" ON "group_bookings" USING btree ("organization_id","establishment_id","day");--> statement-breakpoint
 -- Isolation des restaurants (ADR-180) : les nouvelles tables portent organization_id.
