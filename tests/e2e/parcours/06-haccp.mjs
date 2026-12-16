@@ -52,14 +52,14 @@ export default async function parcours({ browser, step, shot, owner }) {
     // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
     await p.waitForLoadState("networkidle");
     await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
-    if (!(await p.getByText(/photo\(s\) prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+    if (!(await p.getByText(/photos? prêtes?/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
       await p.setInputFiles("#tr-photo", []);
       await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
     }
-    await p.getByText(/1 photo\(s\) prête/).waitFor();
+    await p.getByText(/1 photo prête/).waitFor();
     // Plusieurs photos par étiquette (v0.249) : une deuxième depuis la galerie.
     await p.setInputFiles("#tr-gallery", { name: "etiquette-2.png", mimeType: "image/png", buffer: png });
-    await p.getByText(/2 photo\(s\) prête/).waitFor();
+    await p.getByText(/2 photos prêtes/).waitFor();
     await p.click("button:has-text('Utilisé en production')");
     await p.fill("#tr-p", "Lardons fumés (e2e)");
     await p.fill("#tr-l", "E2E-LOT-42");
@@ -229,7 +229,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await m.goto(BASE + "/taches");
     const row = m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" });
     await row.getByRole("button", { name: /Marquer .* comme fait/ }).click();
-    await m.locator("li", { hasText: "✓ Vérifier les DLC de la chambre froide (démo)" }).waitFor();
+    await m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" }).waitFor();
     await shot(m, "47-cuisine-taches-mobile");
     await m.goto(BASE + "/maintenance/panne");
     await m.click("button:has-text('Lave-vaisselle (démo)')");

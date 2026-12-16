@@ -41,7 +41,8 @@ export function ToastHost() {
       {t && (
         <div key={t.id} data-toast className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float">
           <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
-          <span className="min-w-0 flex-1">{t.text}</span>
+          {/* Texte en contenu CSS : la même phrase reste une seule fois dans la page (le message à côté du bouton). */}
+          <span data-toast-text={t.text} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
           <button type="button" onClick={() => hide(t.id)} aria-label="Fermer" className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-white/10 pointer-coarse:h-11 pointer-coarse:w-11"><X className="h-4 w-4" aria-hidden /></button>
         </div>
       )}

@@ -164,9 +164,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/ventes/analyse");
     await g.page.selectOption("#d-e", { label: "Café Démo" });
+    await g.page.waitForURL(/[?&]e=/, { timeout: 8000 }).catch(() => {}); // rien ne change si Café Démo était déjà choisi
     const from = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
-    await g.page.fill("#d-from", from);
-    await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
+    await g.page.fill("#d-from", from); // les filtres s'appliquent dès qu'on les change (lot 3 UX)
+    await g.page.waitForURL(new RegExp("from=" + from));
     await g.page.locator("[data-section=products] [data-product='Formule midi']").waitFor();
     await g.page.locator("[data-section=heatmap] td[data-cell]").first().waitFor();
     await g.page.locator("[data-section=services]").getByText("Midi", { exact: true }).first().waitFor();
@@ -181,7 +182,6 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.goBack();
     await g.page.locator("[data-section=servers]").waitFor();
     await g.page.selectOption("#d-service", { label: "Soir" });
-    await g.page.click("form[aria-label='Filtres des ventes détaillées'] button[type=submit]");
     await g.page.waitForURL(/service=Soir/);
     assert.equal(await g.page.locator("[data-section=products] [data-product='Formule midi']").count(), 0, "filtre service appliqué");
     await g.page.locator("a", { hasText: "Tickets" }).first().click();

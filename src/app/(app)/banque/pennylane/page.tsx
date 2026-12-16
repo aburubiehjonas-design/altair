@@ -58,7 +58,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
         description="ALTAIR lit votre Pennylane : factures, paiements, banque. Pennylane reste votre comptabilité officielle."
         actions={<EstablishmentPicker action="/banque/pennylane" establishments={scope.establishments} selected={est.id} />} />
 
-      {erased !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Pennylane déconnecté. Jeton effacé et ${pluriel(erased, "pièce lue")} dans Pennylane effacée(s) d'ALTAIR. Rien n'a été supprimé dans Pennylane.`} /></div>}
+      {erased !== null && <div className="mb-4" aria-live="polite"><Alert tone="success" title={`Pennylane déconnecté. Jeton effacé et ${pluriel(erased, "pièce lue dans Pennylane effacée", "pièces lues dans Pennylane effacées")} d'ALTAIR. Rien n'a été supprimé dans Pennylane.`} /></div>}
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
           <CardTitle hint={o.settings.lastSyncAt ? `Dernière lecture : ${when(o.settings.lastSyncAt)}` : "Jamais lu"}>

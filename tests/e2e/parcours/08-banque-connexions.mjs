@@ -90,7 +90,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await p.goto(BASE + "/banque/pennylane");
     acceptNextConfirm(p);
     await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
-    await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièce\(s\)/).waitFor();
+    await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièces? lues?/).waitFor();
     await p.getByText("Déconnecté", { exact: true }).waitFor();
   });
 
@@ -121,7 +121,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await shot(p, "35b-connect-pennylane");
     acceptNextConfirm(p);
     await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();
-    await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ donnée\(s\) lue\(s\) effacée\(s\), \d+ ligne\(s\) d'historique effacée\(s\)/).waitFor();
+    await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ données? lues? effacées?, \d+ lignes? d'historique effacées?/).waitFor();
     assert.equal(await p.locator('li[data-health="healthy"]').count(), 0);
   });
 

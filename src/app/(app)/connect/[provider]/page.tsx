@@ -40,7 +40,7 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
 
       {erased && (
         <div className="mb-4" aria-live="polite">
-          <Alert tone="success" title={`${def.name} déconnecté. Accès effacé${erased.records ? `, ${pluriel(erased.records, "donnée lue effacée")}` : ""}${erased.history ? `, ${pluriel(erased.history, "ligne")} d'historique effacée(s)` : ""}. Rien n'a été supprimé chez l'éditeur.`} />
+          <Alert tone="success" title={`${def.name} déconnecté. Accès effacé${erased.records ? `, ${pluriel(erased.records, "donnée lue effacée")}` : ""}${erased.history ? `, ${pluriel(erased.history, "ligne d'historique effacée", "lignes d'historique effacées")}` : ""}. Rien n'a été supprimé chez l'éditeur.`} />
         </div>
       )}
 

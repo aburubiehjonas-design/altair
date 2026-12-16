@@ -208,7 +208,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id] input[type=checkbox]").check();
     acceptNextConfirm(p);
     await p.locator("[data-selection-bar]").getByRole("button", { name: "Supprimer" }).click();
-    await p.locator("[data-planning-toast]", { hasText: /1 shift\(s\) supprimé\(s\)/ }).waitFor();
+    await p.locator("[data-planning-toast]", { hasText: /1 shift supprimé/ }).waitFor();
     await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id]").waitFor({ state: "detached" });
     // Impression : PDF de la semaine, puis seulement la cuisine.
     const href = await p.locator("[data-print]").getAttribute("href");

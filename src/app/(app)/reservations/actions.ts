@@ -185,7 +185,7 @@ export async function partnerConnectionAction(_p: FormState, f: FormData): Promi
     }
     const r = op === "sync" && isBookingPartner(partner) ? await syncPartner(s.ctx, est, partner) : await connectPartner(s.ctx, est, partner);
     revalidatePath("/reservations", "layout");
-    return { status: "success", message: `${partnerLabel(partner)} lu : ${pluriel(r.created, "nouvelle")}, ${pluriel(r.updated, "modifiée")}, ${pluriel(r.cancelled, "annulée")}, ${pluriel(r.unchanged, "inchangée")}${r.skipped ? `, ${r.skipped} non reprise(s)` : ""}.` };
+    return { status: "success", message: `${partnerLabel(partner)} lu : ${pluriel(r.created, "nouvelle")}, ${pluriel(r.updated, "modifiée")}, ${pluriel(r.cancelled, "annulée")}, ${pluriel(r.unchanged, "inchangée")}${r.skipped ? `, ${pluriel(r.skipped, "non reprise", "non reprises")}` : ""}.` };
   } catch (e) {
     if (e instanceof PartnerBookingError) return { status: "error", message: e.message };
     return fail(e);
@@ -206,7 +206,7 @@ export async function partnerFileAction(_p: PartnerFileState, f: FormData): Prom
     if (!r.ok) return { status: "error", message: `Fichier refusé : ${pluriel(r.errors.length, "erreur")}. Rien n'a été importé.`, issues: r.errors.slice(0, 30) };
     revalidatePath("/reservations", "layout");
     const t = r.summaries.reduce((a, x) => ({ c: a.c + x.created, u: a.u + x.updated, x: a.x + x.cancelled, n: a.n + x.unchanged, k: a.k + x.skipped }), { c: 0, u: 0, x: 0, n: 0, k: 0 });
-    return { status: "success", message: `Fichier lu : ${pluriel(t.c, "nouvelle")}, ${pluriel(t.u, "modifiée")}, ${pluriel(t.x, "annulée")}, ${pluriel(t.n, "inchangée")}${t.k ? `, ${t.k} non reprise(s)` : ""}.`,
+    return { status: "success", message: `Fichier lu : ${pluriel(t.c, "nouvelle")}, ${pluriel(t.u, "modifiée")}, ${pluriel(t.x, "annulée")}, ${pluriel(t.n, "inchangée")}${t.k ? `, ${pluriel(t.k, "non reprise", "non reprises")}` : ""}.`,
       issues: r.summaries.flatMap((x) => x.notes.map((n) => ({ line: 0, column: n.ref, message: n.reason }))).slice(0, 30) };
   } catch (e) {
     const st = fail(e);
