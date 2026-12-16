@@ -36,3 +36,6 @@ export const TIME_HHMM_PATTERN = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
 
 /** `'a', 'b', 'c'` pour une clause SQL `IN (…)` (valeurs constantes du code, jamais une saisie). */
 export const sqlInList = (values: readonly string[]) => values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ");
+/** Règles de conservation des données personnelles (lot 3 Base de données, `src/lib/privacy/retention.ts`). */
+export const RETENTION_RULE_KEYS = ["salarie_identite", "salarie_banque", "pointages", "signatures", "candidats", "clients", "prospects",
+  "devis_acceptes", "devis_autres", "reservations", "liste_attente", "marketing", "telechargements"] as const;

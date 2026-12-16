@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { WorkPermit } from "../team/work-permits";
-import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
+import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, RETENTION_RULE_KEYS, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -599,6 +599,39 @@ export const auditLog = pgTable("audit_log", {
  * organisation et par contrôle. La dernière ligne vue (numéro + empreinte complète) est gardée pour voir, au contrôle
  * suivant, si des lignes ont disparu à la fin de la chaîne (ce que la vérification seule ne voit pas). L'application n'y fait qu'ajouter.
  */
+/**
+ * Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un
+ * responsable (litige en cours…). Tant qu'elle existe, l'effacement de la nuit passe cette fiche.
+ */
+export const retentionHolds = pgTable("retention_holds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleKey: text("rule_key").$type<(typeof RETENTION_RULE_KEYS)[number]>().notNull(),
+  entityId: uuid("entity_id").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("retention_holds_uq").on(t.organizationId, t.ruleKey, t.entityId), index("retention_holds_created_by_idx").on(t.createdBy),
+  check("retention_holds_reason_ck", sql`length(btrim(${t.reason})) BETWEEN 3 AND 500`),
+  check("retention_holds_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
+
+/**
+ * Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement),
+ * dernier passage et nombre de fiches traitées.
+ */
+export const retentionStates = pgTable("retention_states", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleKey: text("rule_key").$type<(typeof RETENTION_RULE_KEYS)[number]>().notNull(),
+  firstNoticeAt: timestamp("first_notice_at", { withTimezone: true }),
+  lastNoticeAt: timestamp("last_notice_at", { withTimezone: true }),
+  lastNoticeCount: integer("last_notice_count").notNull().default(0),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastApplied: integer("last_applied").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("retention_states_uq").on(t.organizationId, t.ruleKey),
+  check("retention_states_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
+
 export const auditChainChecks = pgTable("audit_chain_checks", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -1641,6 +1674,8 @@ export const employees = pgTable("employees", {
   /** Responsable hiérarchique (v0.211, fiche salarié) : un autre salarié de l'organisation ; « Supervise N personnes » en découle. */
   managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Durées de conservation (lot 3 Base de données) : identité retirée 5 ans après le départ ; matricule, poste et heures restent. */
+  anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [

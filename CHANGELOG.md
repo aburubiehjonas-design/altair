@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
+
+### Ajouté (chantier Base de données, lot 3 sur 6 ; durées validées par Jonas le 16/12/2026 : « Oui, ces durées »)
+- **Durées de conservation appliquées chaque nuit** (à partir de 2 h, une fois par 20 h par organisation) : 13 règles (`src/lib/privacy/retention.ts`). Ancien salarié 5 ans après la sortie puis anonymisé (fichiers et signatures effacés) ; IBAN et n° de sécurité sociale effacés 6 ans après la sortie ; pointages 3 ans ; signatures de planning et du règlement 5 ans ; candidats 2 ans ; clients 3 ans sans visite puis anonymisés ; prospects 3 ans ; devis acceptés 10 ans puis anonymisés, autres devis 3 ans ; réservations 3 ans puis anonymisées ; liste d'attente 3 mois ; destinataires marketing et envois WhatsApp 3 ans ; téléchargements 1 an. Appareils connus 12 mois et limites de connexion 24 h nettoyés.
+- **Préavis de 30 jours** : rien n'est effacé sans que les membres qui gèrent la vie privée aient été prévenus au moins 30 jours avant (centre de notifications, sujet « Sécurité du compte », rappel chaque semaine ou si le nombre augmente).
+- **Administration › Mes données › Durées de conservation** (`/administration/donnees/conservation`) : chaque règle, sa durée, sa source, ce qui part bientôt, le dernier passage ; « Garder cette fiche » avec une raison (litige, contrôle) et « Ne plus garder ».
+- Chaque application, chaque fiche gardée ou relâchée est écrite au journal (nombre et identifiants, jamais de donnée personnelle). Le journal lui-même n'est jamais touché.
+- Tables `retention_holds` et `retention_states`, colonne `employees.anonymized_at` (migration 0240, RLS).
+- Tests : `tests/integration/retention.test.ts`. Décision : ADR-302. Limites : K-534.
+
 ## [0.488.0] — 16/12/2026 — Audit du code, lot 6 : tests et applications
 
 ### Modifié (audit du code du 15/12/2026, C-19, C-20, C-23, C-24)
