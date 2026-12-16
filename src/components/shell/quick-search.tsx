@@ -31,7 +31,7 @@ export function RecentPagesStrip() {
       <ul className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {list.map((p) => (
           <li key={p.href}><Link href={p.href} className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-meta font-semibold text-fg hover:border-accent">
-            <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0 flex-1"><span className="block truncate">{p.label}</span><span className="block truncate text-xs font-normal text-muted">{p.group}</span></span>
+            <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0 flex-1"><span className="block truncate">{p.label}</span>{p.group !== p.label && <span className="block truncate text-xs font-normal text-muted">{p.group}</span>}</span>
           </Link></li>
         ))}
       </ul>
@@ -92,7 +92,7 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
   const recent = useStored(storageKey);
   const rows = useMemo<Row[]>(() => {
     const q = query.trim();
-    if (!q) return recentPages(parseStringList(recent), pages, 6).map((p) => ({ id: `r-${p.href}`, href: p.href, label: p.label, detail: p.group, section: "Vos pages", kind: "recent" }));
+    if (!q) return recentPages(parseStringList(recent), pages, 6).map((p) => ({ id: `r-${p.href}`, href: p.href, label: p.label, detail: p.group === p.label ? "" : p.group, section: "Vos pages", kind: "recent" }));
     const out: Row[] = matchPages(pages, q).map((p) => ({ id: `p-${p.href}`, href: p.href, label: p.label, detail: p.group, section: "Pages", kind: "page" }));
     if (found.q === q) for (const g of found.groups) for (const it of g.items) out.push({ id: `${g.key}-${it.id}`, href: it.href, label: it.title, detail: it.detail, section: g.label, kind: "result" });
     if (q.length >= 2) out.push({ id: "all", href: `/recherche?q=${encodeURIComponent(q)}`, label: `Tous les résultats pour « ${q} »`, detail: "", section: "", kind: "all" });
@@ -161,10 +161,10 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
         onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}>
         <div className="flex items-center gap-2 border-b border-border px-4">
           <Search aria-hidden className="h-5 w-5 shrink-0 text-muted" />
-          <input ref={input} type="search" value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onListKey} autoComplete="off" spellCheck={false}
+          <input ref={input} type="text" enterKeyHint="search" value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onListKey} autoComplete="off" spellCheck={false}
             role="combobox" aria-expanded={rows.length > 0} aria-controls={listId} aria-activedescendant={rows[current] ? `${listId}-${rows[current]!.id}` : undefined} aria-autocomplete="list"
             placeholder="Une page, un salarié, un fournisseur, un produit…" aria-label="Rechercher" maxLength={60}
-            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
+            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none focus-visible:ring-0" />
           {pending && <span className="text-xs text-muted" role="status">Recherche…</span>}
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Fermer" className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"><X className="h-5 w-5" aria-hidden /></button>
         </div>
