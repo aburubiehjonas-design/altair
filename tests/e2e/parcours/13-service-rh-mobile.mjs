@@ -369,13 +369,35 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await ctx.close();
   });
 
+  await step("iPad (Safari se présente comme un Mac) : chaque application des stores se connecte et ouvre son module, jamais une page d'erreur (refus Apple 2.1(a) du 16/12/2026)", async () => {
+    for (const [code, start, ready] of [["commande", "/achats/accueil", "[data-purchasing-home]"], ["haccp", "/haccp", "main"], ["planning", "/planning", "main"], ["pointeuse", "/pointeuse", "main"], ["marketing", "/ma-carte", "main"]]) {
+      const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, locale: "fr-FR", userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}` });
+      const p = await ctx.newPage();
+      const errors = [];
+      p.on("response", (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+      await p.goto(BASE + "/login");
+      await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
+      await p.waitForURL((u) => u.pathname === start, { timeout: 20000 });
+      await p.locator(ready).first().waitFor();
+      const home = await p.goto(BASE + "/");
+      assert.equal(new URL(p.url()).pathname, start, `${code} : « / » doit ouvrir ${start}`);
+      assert.ok(home && home.status() < 400, `${code} : « / » répond ${home?.status()}`);
+      const away = await p.goto(BASE + (code === "commande" ? "/haccp" : "/achats/accueil"));
+      assert.equal(new URL(p.url()).pathname, "/hors-application", `${code} : page d'un autre module`);
+      assert.ok(away && away.status() < 400, `${code} : /hors-application répond ${away?.status()}`);
+      assert.deepEqual(errors, [], `${code} : réponses en erreur`);
+      await ctx.close();
+    }
+  });
+
   await step("téléphone 320 px : accueil Achats sans débordement, Affichage une famille de modèles à la fois (audit ACHATS-002, MKT-001)", async () => {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande" });
     const p = await ctx.newPage();
     await p.goto(BASE + "/login");
     await p.fill("#email", "demo.direction@altair.local"); await p.fill("#password", PW); await p.click("button[type=submit]");
-    await p.waitForURL((u) => !u.pathname.startsWith("/login"));
-    await p.goto(BASE + "/achats/accueil");
+    // Après la connexion, l'application arrive sur son module (jamais « / » : 500 « Internal Server Error », écran blanc
+    // refusé par Apple le 16/12/2026).
+    await p.waitForURL((u) => u.pathname === "/achats/accueil");
     await p.locator("[data-purchasing-home]").waitFor();
     const w = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(w <= 320, `accueil Achats : défilement horizontal ${w}px`);

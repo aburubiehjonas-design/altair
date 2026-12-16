@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { LEGAL_VERSION_LABEL } from "@/lib/site/legal";
 
 /** Mise en page des textes juridiques publics (mentions légales, CGU, confidentialité, sous-traitance), avec leur date de version. */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+  // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
+  const inStoreApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="mb-6 flex items-center gap-3">
@@ -22,7 +26,8 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         <Link href="/cgu" className="hover:text-fg">Conditions d&apos;utilisation</Link>
         <Link href="/confidentialite" className="hover:text-fg">Politique de confidentialité</Link>
         <Link href="/sous-traitance" className="hover:text-fg">Sous-traitance des données</Link>
-        <Link href="/inscription" className="hover:text-fg">Créer un compte</Link>
+        <Link href="/assistance" className="hover:text-fg">Assistance</Link>
+        {!inStoreApp && <Link href="/inscription" className="hover:text-fg">Créer un compte</Link>}
         <Link href="/login" className="hover:text-fg">Connexion</Link>
       </p>
       <p className="mt-3 text-xs text-muted" data-brand-origin>{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
