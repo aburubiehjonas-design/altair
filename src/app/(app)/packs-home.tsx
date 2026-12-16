@@ -3,6 +3,7 @@ import { Boxes, CalendarRange, Check, ChevronRight, LineChart, Megaphone, Shield
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { RecentPagesStrip } from "@/components/shell/quick-search";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { LEVELS, TIME_CHOICES, fitInTime, formatMinutes, plural, totalMinutes, type TodoLevel, type TodoModule } from "@/lib/home/todo";
 import type { HomeTodo } from "@/lib/services/home-todo";
@@ -45,6 +46,7 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
               {time === null ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}` : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
             </p>
           )}
+          {todo.tasks.length > 1 && <p className="mt-0.5 text-meta text-muted" data-home-moment={todo.moment.code}>{todo.moment.label}</p>}
         </div>
         {todo.tasks.length > 1 && (
           <nav aria-label="Temps dont je dispose" className="flex flex-wrap items-center gap-1.5 text-meta text-muted" data-home-time>
@@ -105,6 +107,8 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
           )}
         </div>
       )}
+
+      <RecentPagesStrip />
 
       <div className="mt-8 flex items-baseline justify-between gap-3">
         <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>

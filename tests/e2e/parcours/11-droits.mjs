@@ -47,6 +47,43 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.ctx.close();
   });
 
+  await step("recherche Ctrl K (UX-05) : pages et fiches selon les droits, raccourcis, « Vos pages »", async () => {
+    const d = await loginAs("demo.direction@altair.local");
+    await d.page.waitForURL(BASE + "/");
+    await d.page.goto(BASE + "/equipe");
+    await d.page.goto(BASE + "/");
+    // La loupe d'abord (le clic attend que la page soit prête), le clavier ensuite.
+    await d.page.locator("[data-quick-search-open]").click();
+    const box = d.page.locator("dialog[data-quick-search]");
+    await box.waitFor();
+    // « Vos pages » (UX-34) : la dernière page du menu ouverte est proposée avant toute frappe.
+    await box.locator('[data-quick-row="recent"]').filter({ hasText: "Équipe" }).first().waitFor();
+    await box.getByRole("combobox").fill("camille");
+    await box.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).first().waitFor();
+    await box.getByRole("combobox").fill("planning");
+    await box.locator('[data-quick-row="page"]').first().waitFor();
+    await d.page.keyboard.press("Enter");
+    await d.page.waitForURL((u) => u.pathname.startsWith("/planning") || u.pathname.startsWith("/rh"));
+    await d.page.locator("main h1").first().waitFor();
+    await d.page.keyboard.press("?");
+    await d.page.locator("dialog[data-shortcuts-help]").waitFor();
+    await d.page.keyboard.press("Escape");
+    await d.page.keyboard.press("Control+k");
+    await box.waitFor();
+    await d.ctx.close();
+    // Gérant du Café seulement : Camille (Brasserie) n'apparaît pas.
+    const g = await loginAs("demo.gerant@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.locator("[data-quick-search-open]").click();
+    const gbox = g.page.locator("dialog[data-quick-search]");
+    await gbox.waitFor();
+    await gbox.getByRole("combobox").fill("camille");
+    await gbox.locator('[data-quick-row="all"]').waitFor();
+    await g.page.waitForTimeout(800);
+    assert.equal(await gbox.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).count(), 0, "hors de son établissement");
+    await g.ctx.close();
+  });
+
   await step("console de la plateforme : introuvable (404) pour un compte qui n'en est pas administrateur", async () => {
     await setCentralPurchasing(false);
     try {

@@ -807,6 +807,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
+## ADR-307 — Recherche Ctrl K, raccourcis et « Vos pages » côté navigateur, accueil trié selon l'heure (v0.496, 16/12/2026)
+- Contexte : audit UX v0.462, lot 5 (UX-05, 33, 34, 35). Jonas a accepté le retour d'une recherche discrète le 15/12/2026 (« oui pour les deux »), après l'avoir retirée le 05/12.
+- Recherche : une action serveur (`quickSearchAction`) réutilise `globalSearch` (droits par famille, organisation, établissements) et filtre les liens vers des pages masquées (`openSearchGroups`) ; les pages viennent du menu déjà filtré par les droits. Pas de route API ni d'index de recherche : 6 résultats par famille, ILIKE.
+- « Vos pages » : gardées dans le navigateur (localStorage, clé par utilisateur), pas en base : rien de sensible (adresses du menu), aucune migration, et la liste est recoupée avec le menu actuel à chaque affichage.
+- Raccourcis : une seule écoute clavier, ignorée dans un champ, avec Ctrl/Alt, ou quand une fenêtre est ouverte ; « N » clique le premier bouton visible dont le libellé commence par Nouveau, Nouvelle, Nouvel ou Ajouter (pas d'attribut à poser page par page).
+- Accueil : règles fixes `dayMoment(heure de Paris)` → ordre des modules, appliqué après le niveau (Urgent reste en tête) ; aucune IA, rien de masqué, règle affichée.
+
 ## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.495, 16/12/2026)
 - Contexte : audit UX v0.462, lot 4 (UX-25, 27, 28, 30, 31, 32, 38).
 - Une liste de gestion au téléphone = cartes (`md:hidden`) à côté du tableau d'ordinateur (`max-md:hidden`), même données, même lien ; filtres derrière un bouton « Filtres · n » ; action principale flottante au-dessus de `--tabbar-h`.

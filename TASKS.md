@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Expérience utilisateur lot 5 : recherche Ctrl K, raccourcis clavier, « Vos pages » et accueil trié selon l'heure (v0.496).
 - [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.495).
 - [x] RH : retirer les entretiens (onglet, alertes, type de document), données gardées (v0.494).
 - [x] Finance : fournisseurs prévenus par e-mail quand leur facture est payée, dans Pennylane ou par la banque (v0.492). Reste : essai réel avec le jeton Pennylane de Jonas (K-537).
