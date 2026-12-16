@@ -25,6 +25,14 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.508.0",
+    date: "2026-12-16",
+    title: "Plus de numéro de version en bas des pages",
+    highlights: [
+      { text: "Le numéro de version n'apparaît plus en bas des pages, ni dans le logiciel, ni sur le site, ni dans les applications." },
+    ],
+  },
+  {
     version: "0.506.0",
     date: "2026-12-16",
     title: "HACCP : rappels alimentaires 5 par page",
