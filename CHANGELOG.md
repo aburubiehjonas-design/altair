@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.501.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+
+### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
+- **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs (22 px d'écart avant « Connexion »). Tablette et téléphone (tiroir) inchangés.
+- Test : parcours e2e « Accès » vérifie à 1280, 1440, 1536 et 1920 px que le dernier lien du menu finit avant « Connexion ».
+- Aucune migration.
+
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 
 ### Corrigé (refus Apple 2.1(a) d'ALTAIR - COMMANDE sur iPad Air, 16/12/2026)

@@ -3,6 +3,22 @@ import { BASE, PW } from "../lib.mjs";
 
 /** Parcours e2e › Accès : connexion, icône de module, mot de passe. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
+  await step("site public : le menu du haut ne passe pas sous « Connexion » (v0.501)", async () => {
+    // Bug v0.499 : à partir de 1536 px, les marges « 2xl » élargissaient le menu au-delà de la colonne de 1240 px et
+    // « FAQ » s'affichait sous « Connexion ». Le dernier lien du menu doit finir avant le début des boutons de droite.
+    for (const width of [1280, 1440, 1536, 1920]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } }); const p = await ctx.newPage();
+      await p.goto(BASE + "/decouvrir");
+      const gap = await p.evaluate(() => {
+        const items = [...document.querySelectorAll('header nav[aria-label="Navigation principale"] > *')];
+        const right = document.querySelector('header nav[aria-label="Navigation principale"] + div');
+        return right.getBoundingClientRect().left - Math.max(...items.map((e) => e.getBoundingClientRect().right));
+      });
+      assert.ok(gap >= 0, `menu du haut chevauche « Connexion » de ${-gap} px à ${width} px`);
+      await ctx.close();
+    }
+  });
+
   await step("redirection vers /login sans session", async () => {
     const ctx = await browser.newContext(); const p = await ctx.newPage();
     await p.goto(BASE + "/finance/resultat");

@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.501.0",
+    date: "2026-12-16",
+    title: "Site public : « Connexion » de nouveau lisible",
+    highlights: [
+      { text: "Sur les grands écrans, le lien « Connexion » en haut à droite du site ne se superpose plus au menu.", href: "/decouvrir" },
+    ],
+  },
+  {
     version: "0.499.0",
     date: "2026-12-16",
     title: "Applications : plus d'écran blanc après la connexion",

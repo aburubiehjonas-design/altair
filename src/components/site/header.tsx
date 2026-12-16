@@ -45,15 +45,15 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
       <div aria-hidden className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-[#081a3a]/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`} />
       <div className="st-wrap relative flex h-16 items-center gap-4">
         <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="shrink-0"><AltairWordmark /></Link>
-        <nav aria-label="Navigation principale" className="ml-2 hidden min-w-0 items-center gap-0 whitespace-nowrap xl:flex 2xl:ml-4 2xl:gap-0.5">
+        <nav aria-label="Navigation principale" className="ml-2 hidden min-w-0 items-center gap-0 whitespace-nowrap xl:flex">
           {MENUS.map((m) => (
             <button key={m.id} type="button" aria-expanded={open === m.id} aria-controls={`menu-${m.id}`} onMouseEnter={() => hoverOpen(m.id)} onFocus={() => hoverOpen(m.id)} onClick={() => setOpen(open === m.id ? null : m.id)}
-              className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-sm 2xl:px-3.5 font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}>
+              className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}>
               {m.label}<ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open === m.id ? "rotate-180" : ""}`} aria-hidden />
             </button>
           ))}
           {[PAGES.demonstration, PAGES.securite, PAGES.pourquoi, PAGES.faq].map((p) => (
-            <Link key={p.href} href={p.href} onMouseEnter={hoverClose} aria-current={pathname === p.href ? "page" : undefined} className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 2xl:px-3.5 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white">{p.label}</Link>
+            <Link key={p.href} href={p.href} onMouseEnter={hoverClose} aria-current={pathname === p.href ? "page" : undefined} className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white">{p.label}</Link>
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">

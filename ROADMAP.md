@@ -242,6 +242,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Site public : en-tête (v0.501)
+« Connexion » en haut à droite ne se superpose plus au menu sur les écrans de 1536 px et plus.
+
 ## Applications des stores : refus Apple du 16/12 (v0.499)
 Écran blanc après connexion corrigé côté site (5 applis), page /assistance, fiches sans lien d'inscription. Reste : renvoi à Apple par Jonas.
 
