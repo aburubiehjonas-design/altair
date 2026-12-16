@@ -9,9 +9,12 @@ CODE="$1"; APK="$2"; PKG="fr.ajm.altair.$CODE"
 OUT="${RUNNER_TEMP:-/tmp}/emulateur-$CODE"; mkdir -p "$OUT"
 
 ecran() { adb shell uiautomator dump /sdcard/ecran.xml >/dev/null 2>&1 || true; adb exec-out cat /sdcard/ecran.xml 2>/dev/null || true; }
-attendre() { # attendre <motif> <secondes> <nom>
+au_premier_plan() { adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$PKG"; }
+lancer() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true; }
+attendre() { # attendre <motif> <secondes> <nom> : relance l'application si le téléphone revient à l'accueil
   local fin=$((SECONDS + $2))
   while (( SECONDS < fin )); do
+    au_premier_plan || { echo "… application pas au premier plan, relance"; lancer; sleep 3; }
     if ecran | tee "$OUT/$3.xml" | grep -qiE "$1"; then echo "✓ $3"; return 0; fi
     sleep 3
   done
@@ -21,7 +24,7 @@ attendre() { # attendre <motif> <secondes> <nom>
   adb shell dumpsys connectivity | grep -iE "airplane|NetworkAgentInfo" | head -5 || true
   return 1
 }
-demarrer() { adb shell am force-stop "$PKG"; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+demarrer() { adb shell am force-stop "$PKG"; lancer; }
 
 adb logcat -c
 adb install -r "$APK" >/dev/null
