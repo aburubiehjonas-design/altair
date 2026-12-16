@@ -8,7 +8,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 
 /** Mesuré le 16/12/2026 (v0.488, tests unitaires + intégration) : voir CHANGELOG. */
-export const FLOORS = { lines: 0, statements: 0, functions: 0, branches: 0 };
+export const FLOORS = { lines: 62, statements: 60, functions: 53, branches: 46 };
 const LABELS = { lines: "Lignes", statements: "Instructions", functions: "Fonctions", branches: "Branches" };
 
 const file = process.argv[2] ?? "coverage/coverage-summary.json";
