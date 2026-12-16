@@ -4,6 +4,7 @@
 
 ### Modifié (demande de Jonas, 16/12/2026)
 - **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
 - Aucune migration.
 
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
