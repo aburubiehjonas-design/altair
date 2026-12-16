@@ -829,3 +829,10 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Santé : les règles du test `db-regles` (exceptions partagées depuis `db-catalog.ts`) mesurées en direct ; la carte reste complète car un test impose un domaine pour chaque table.
 - Pas de migration.
 
+## ADR-305 — Avis de paiement aux fournisseurs : détection depuis Pennylane, journal unique par facture (v0.492, 16/12/2026)
+
+**Contexte.** Jonas veut que le fournisseur soit prévenu par e-mail quand sa facture est payée, que le paiement passe par Pennylane ou directement par le compte bancaire. ALTAIR complète Pennylane, ne le remplace pas ; la banque arrive uniquement par Pennylane (pas d'API bancaire directe).
+
+**Décision.** Une étape du planificateur lit, après la synchronisation Pennylane, les factures fournisseurs passées « payées » et les virements sortants des transactions Pennylane qui règlent exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, sans ambiguïté). Établissement sans Pennylane : factures ALTAIR marquées payées. Chaque facture vue a une ligne unique dans `supplier_payment_notices` (index unique par pièce, et par virement), écrite dans la même transaction que la mise en file de l'e-mail : jamais deux avis. Interrupteur général éteint par défaut (e-mails réels vers l'extérieur) ; l'historique est rangé sans e-mail à l'activation. E-mail via la file existante (`email_outbox`), boîte du restaurant sinon boîte ALTAIR.
+
+**Conséquences.** Un paiement fait depuis la banque est prévenu dès que Pennylane a lu la transaction, sans attendre le rapprochement ; si le libellé ne contient pas le nom du fournisseur, l'avis part quand Pennylane rapproche. Rien n'est écrit dans Pennylane.

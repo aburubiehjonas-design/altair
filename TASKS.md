@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Finance : fournisseurs prévenus par e-mail quand leur facture est payée, dans Pennylane ou par la banque (v0.492). Reste : essai réel avec le jeton Pennylane de Jonas (K-537).
 - [x] Expérience utilisateur lot 2c : bouton « Restaurant » dans l'en-tête et choix commun à tous les modules, fil d'Ariane, sommaire de l'administration (v0.482).
 - [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
 - [x] Expérience utilisateur lot 2a : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module avec « Plus », menu du compte (v0.479).

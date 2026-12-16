@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.492.0",
+    date: "2026-12-16",
+    title: "Vos fournisseurs prévenus quand leur facture est payée",
+    highlights: [
+      { text: "Quand une facture fournisseur est payée, dans Pennylane ou directement depuis la banque, ALTAIR envoie un e-mail au fournisseur avec la ou les factures réglées (numéro, date, montant, date du paiement).", href: "/finance/a-payer/fournisseurs-prevenus" },
+      { text: "Un seul e-mail par facture, jamais deux. Plusieurs factures du même fournisseur payées ensemble partent dans un seul e-mail." },
+      { text: "Vous l'allumez en un clic, vous pouvez exclure un fournisseur, et le journal montre chaque envoi. Les factures déjà payées avant l'activation ne reçoivent rien." },
+    ],
+  },
+  {
     version: "0.491.0",
     date: "2026-12-16",
     title: "La base de données visible dans l'administration ALTAIR",
