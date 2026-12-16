@@ -192,7 +192,7 @@ export async function getClubConnection(ctx: AccessContext, establishmentId: str
 }
 
 /** Relie le compte du Club : identifiant et mot de passe saisis par le restaurant, chiffrés, puis première lecture. */
-export async function connectClub(ctx: AccessContext, establishmentId: string, creds: { login: string; password: string }, now: Date = new Date(), dbx: DB = defaultDb, reader: ClubReader = clubReader()) {
+export async function connectClub(ctx: AccessContext, establishmentId: string, creds: { login: string; password: string }, now: Date = new Date(), dbx: DB = defaultDb, reader?: ClubReader) {
   assertPermission(ctx, "reservations.settings");
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -225,7 +225,7 @@ export async function disconnectClub(ctx: AccessContext, establishmentId: string
 }
 
 /** Une lecture du compte du Club. L'erreur est gardée sur la connexion (affichée), jamais le mot de passe. */
-export async function syncClub(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb, reader: ClubReader = clubReader(), trigger: "manual" | "auto" = "manual") {
+export async function syncClub(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb, reader?: ClubReader, trigger: "manual" | "auto" = "manual") {
   assertPermission(ctx, "reservations.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connectionOf(dbx, ctx.organizationId, establishmentId);
@@ -233,10 +233,15 @@ export async function syncClub(ctx: AccessContext, establishmentId: string, now:
   const startedAt = new Date();
   try {
     const creds = JSON.parse(open(c.secretEnc)) as { login: string; password: string };
-    const read = await reader.read(creds);
+    // Fiche PDF relue seulement pour un groupe nouveau, sans fiche, ou mis à jour par le Club depuis la dernière lecture.
+    const known = new Map((await dbx.select({ ref: G.externalRef, on: G.sourceUpdatedOn, pdf: sql<boolean>`${G.pdf} is not null` }).from(G)
+      .where(and(eq(G.organizationId, ctx.organizationId), eq(G.establishmentId, establishmentId), eq(G.source, CLUB_PROVIDER)))).map((r) => [r.ref, r]));
+    const r = reader ?? clubReader(process.env, { wantPdf: (ref, on) => { const k = known.get(ref); return !k || !k.pdf || (on !== null && k.on !== on); } });
+    const read = await r.read(creds);
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
+    s.skipped.push(...(read.skipped ?? []));
     await dbx.update(IC).set({ status: "connected", lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
-    await recordSyncRun(dbx, c, { trigger, outcome: "success", startedAt, userId: ctx.userId, counts: { créés: s.created, modifiés: s.updated, annulés: s.cancelled } });
+    await recordSyncRun(dbx, c, { trigger, outcome: "success", startedAt, userId: ctx.userId, counts: { créés: s.created, modifiés: s.updated, annulés: s.cancelled, écartés: s.skipped.length } });
     return s;
   } catch (e) {
     const msg = e instanceof ClubReadError || e instanceof GroupBookingError ? e.message : "Lecture du site du Club impossible pour le moment.";
@@ -248,7 +253,7 @@ export async function syncClub(ctx: AccessContext, establishmentId: string, now:
 }
 
 /** Passe du planificateur : chaque compte du Club relié, au plus toutes les 15 minutes, au nom de la personne qui l'a relié. */
-export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, reader: ClubReader = clubReader()) {
+export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, reader?: ClubReader) {
   if (clubUnavailableReason()) return { accounts: 0, changed: 0 };
   const conns = await dbx.select().from(IC).where(and(eq(IC.provider, CLUB_PROVIDER), eq(IC.status, "connected"), eq(IC.autoSync, true)));
   let changed = 0, accounts = 0;

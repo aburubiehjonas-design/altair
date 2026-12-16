@@ -12,8 +12,8 @@ function fail(e: unknown): FormState {
   console.error("[groupes]", e instanceof Error ? e.message : e);
   return { status: "error", message: "Erreur technique : rien n'a été changé." };
 }
-const done = (s: { created: number; updated: number; cancelled: number }) =>
-  `Lecture faite : ${s.created} nouveau(x), ${s.updated} modifié(s), ${s.cancelled} annulé(s).`;
+const done = (s: { created: number; updated: number; cancelled: number; skipped: { ref: string; reason: string }[] }) =>
+  `Lecture faite : ${s.created} nouveau(x), ${s.updated} modifié(s), ${s.cancelled} annulé(s).${s.skipped.length ? ` ${s.skipped.length} ligne(s) illisible(s) : ${[...new Set(s.skipped.map((x) => x.reason))].slice(0, 2).join(", ")}.` : ""}`;
 
 /** Relie le compte du Club (identifiant chiffré, jamais réaffiché) et lance la première lecture. */
 export async function connectClubAction(_p: FormState, f: FormData): Promise<FormState> {
