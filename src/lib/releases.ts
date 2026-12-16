@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.491.0",
+    date: "2026-12-16",
+    title: "La base de données visible dans l'administration ALTAIR",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données : carte des tables par domaine, fiche de chaque table, sources des données, qui a fait quoi et santé de la base, en lecture seule.", href: "/plateforme/base-de-donnees" },
+      { text: "Les données personnelles n'y sont jamais affichées et chaque table ouverte est inscrite au journal." },
+    ],
+  },
+  {
     version: "0.489.0",
     date: "2026-12-16",
     title: "Durées de conservation des données appliquées automatiquement",

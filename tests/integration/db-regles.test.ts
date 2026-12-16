@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
+import { NOT_EUROS, NO_DATE_OK } from "@/lib/platform/db-catalog";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -11,11 +12,7 @@ afterAll(async () => { await pool.end(); });
 
 const q = async <T>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[];
 
-/** Compteurs par jour (aucune ligne « créée » par une personne). */
-const NO_DATE_OK = ["booking_button_clicks", "review_qr_scans"];
-/** Colonnes numériques au nom « argent » qui n'en sont pas (pourcentages, heures, jours, coût d'API en dollars). */
-const NOT_EUROS = ["suppliers.delivery_fee_percent", "planning_weeks.hours_budget", "ai_messages.cost_usd", "monthly_budgets.food_cost_pct",
-  "monthly_budgets.beverage_cost_pct", "monthly_budgets.labor_cost_pct", "delivery_note_scans.cost_usd", "leave_adjustments.amount", "google_posts.ai_cost_usd"];
+// Exceptions partagées avec Admin ALTAIR › Base de données › Santé (même règle, mesurée en direct).
 
 describe("règles de la base", () => {
   it("chaque clé étrangère a son index (pas de lecture complète de table pour suivre un lien)", async () => {

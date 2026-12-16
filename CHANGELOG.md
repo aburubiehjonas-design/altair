@@ -1,5 +1,19 @@
 # Journal des modifications
 
+## [0.491.0] — 16/12/2026 — Base de données, lot 4 : module Base de données dans l'Admin ALTAIR
+
+### Ajouté (chantier Base de données, lot 4 sur 6 ; « Garder ma base, lancer les 6 lots », Jonas, 15/12/2026)
+- **Admin ALTAIR › Base de données** (`/plateforme/base-de-donnees`, super-administrateur seulement, 404 sinon) :
+  - **Vue d'ensemble** : taille de la base, tables, liens, colonnes personnelles ; **carte** en 8 domaines (Comptes et sécurité, Structure, RH et planning, HACCP et hygiène, Achats et stocks, Finance et ventes, Clients et marketing, Outils) avec leurs plus grosses tables et les liens entre domaines ; liste des tables filtrable (domaine, nom, données personnelles) et triable.
+  - **Fiche d'une table** : colonnes (type, obligatoire, lien, donnée personnelle ou secret), tables qui en dépendent, index et contrôles, déclencheurs, aperçu des 20 dernières lignes, derniers événements du journal.
+  - **Sources** : connecteurs par logiciel (clients, connectés, erreurs, dernière lecture) et canaux d'écriture des 30 derniers jours.
+  - **Qui a fait quoi** : journal de toutes les organisations, filtre par client et par action, état des chaînes contrôlées chaque nuit.
+  - **Santé** : les règles du test `db-regles` mesurées en direct sur la base en ligne (index, flottants, argent, fuseau, dates, cloisonnement, domaines), journal intact, conservation appliquée ; dernières fiches ouvertes.
+- **Lecture seule garantie par PostgreSQL** : chaque lecture est une transaction `READ ONLY` (toute écriture refusée par la base), 5 s au plus.
+- **Données personnelles jamais lues** : pour une colonne personnelle ou secrète, la base ne renvoie que « rempli ou vide » (catalogue `src/lib/platform/db-catalog.ts`, 284 colonnes personnelles et 45 secrètes repérées).
+- **Chaque fiche ouverte est inscrite au journal** de la plateforme (`platform.db_view`, une fois par heure et par table).
+- Tests : `tests/integration/db-explorer.test.ts`, `tests/unit/db-catalog.test.ts`. Aucune migration. Décision : ADR-304. Limites : K-536.
+
 ## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
 
 ### Ajouté (chantier Base de données, lot 3 sur 6 ; durées validées par Jonas le 16/12/2026 : « Oui, ces durées »)
