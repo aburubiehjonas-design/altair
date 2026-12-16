@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
+
+### Corrigé (refus Apple 2.1(a) d'ALTAIR - COMMANDE sur iPad Air, 16/12/2026)
+- **Écran blanc après la connexion dans les 5 applications des stores** : depuis la v0.471, le proxy (`src/proxy.ts`) renvoyait une redirection relative (`redirectTo`) ; Next.js relit l'en-tête Location d'un proxy avec `new URL()` sans base, d'où « Invalid URL » et une réponse 500 « Internal Server Error » (texte caché sous la barre d'état de l'iPad). Toute ouverture de « / » ou d'une page d'un autre module dans une application tombait dessus, dont l'arrivée après la connexion. Nouveau `proxyRedirectTo` (adresse absolue construite sur la requête, que Next.js remet en chemin relatif : jamais 0.0.0.0).
+- **Connexion dans une application** : sans page demandée, elle ouvre directement la page de départ du module (plus « / »).
+- Tests : `tests/unit/redirect.test.ts` (le proxy n'utilise jamais `redirectTo`, « / » des 5 applications) ; parcours e2e « iPad » : chaque application se connecte, ouvre son module, « / » et une page d'un autre module sans erreur 500.
+
+### Ajouté (refus Apple 1.5, 2.3 et 3.1.1, 16/12/2026)
+- **Page `/assistance`** (publique, aussi ouverte dans les applications) : e-mail et téléphone de contact, les 5 applications, questions fréquentes (connexion, mot de passe oublié, hors connexion, suppression du compte). Adresse « Support URL » des 5 fiches.
+- **Fiches des stores** (`mobile/store/*.md`) : adresses sur altair.paris, plus aucun lien de création de compte (« Connectez-vous avec le compte ALTAIR de votre restaurant »).
+- **Pages juridiques dans une application** : le lien « Créer un compte » n'est plus affiché ; lien « Assistance » ajouté partout.
+- Aucune migration. Limites : K-543.
+
 ## [0.498.0] — 16/12/2026 — Journal « qui a fait quoi » : adresse IP effacée après 1 an
 
 ### Modifié (choix de Jonas par carte, 16/12/2026 : « Ne plus la garder après 1 an »)

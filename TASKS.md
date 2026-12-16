@@ -246,6 +246,10 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (16/12/2026, v0.499 « Applications : plus d'écran blanc après la connexion »)
+- [x] Proxy : redirection absolue (500 « Invalid URL » depuis v0.471), page /assistance, fiches des stores sans lien d'inscription.
+- [ ] Jonas : recopier textes + Support URL dans App Store Connect / Play Console, renvoyer les 5 applis à Apple.
+
 ## Terminé (14/12/2026, v0.441 « Achats : télécharger le bon de commande »)
 - [x] Bouton « Télécharger le bon de commande » (navigateur : téléchargement direct ; applications des stores : navigateur du téléphone par lien signé 10 min), fichier « BC-numéro-Fournisseur-date.pdf » (K-501).
 

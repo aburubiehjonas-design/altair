@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LegalPage, Value } from "@/components/legal/legal-page";
+import { EDITOR } from "@/lib/site/legal";
+import { formatPhone } from "@/lib/contact";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
+
+export const metadata: Metadata = {
+  title: "Assistance",
+  description: "Aide et contact ALTAIR : connexion, mot de passe oublié, applications HACCP, Planning, Pointeuse, Commande et Marketing, suppression du compte et des données.",
+  alternates: { canonical: "/assistance" },
+};
+
+/**
+ * Page d'assistance (v0.499) : adresse « Support URL » des 5 applications sur l'App Store et Google Play.
+ * Apple a refusé /decouvrir (règle 1.5, 16/12/2026) : il faut une page qui dit comment poser une question et obtenir de l'aide.
+ * Aucun lien de création de compte (règle Apple 3.1.1) : la page s'ouvre aussi dans les applications.
+ */
+export default function AssistancePage() {
+  const e = EDITOR;
+  const mail = e.email;
+  return (
+    <LegalPage title="Assistance">
+      <section data-support-contact>
+        <h2>Nous contacter</h2>
+        <p>Une question, un problème dans une application ou sur le site : écrivez-nous, nous vous répondons par e-mail.</p>
+        <ul>
+          <li>E-mail : {mail ? <a href={`mailto:${mail}?subject=${encodeURIComponent("Assistance ALTAIR")}`} className="text-accent hover:underline">{mail}</a> : <Value v={null} what="e-mail de contact" />}</li>
+          <li>Téléphone : <Value v={formatPhone(e.phone) || null} what="téléphone" /></li>
+          <li>Éditeur : {e.name}, <Value v={e.address} what="adresse du siège" /></li>
+        </ul>
+        <p>Indiquez le nom de votre restaurant, l&apos;application concernée (et iPhone, iPad ou Android) et, si possible, une capture d&apos;écran.</p>
+      </section>
+      <section>
+        <h2>Les applications ALTAIR</h2>
+        <ul>
+          {STORE_APPS.map((a) => <li key={a.code}><strong>{a.storeName}</strong> : {a.summary}</li>)}
+        </ul>
+        <p>Toutes sont gratuites, sans achat intégré ni publicité. Elles fonctionnent sur iPhone, iPad et Android.</p>
+      </section>
+      <section>
+        <h2>Questions fréquentes</h2>
+        <p><strong>Comment me connecter ?</strong> Avec l&apos;e-mail (ou le nom d&apos;utilisateur) et le mot de passe de votre compte ALTAIR. Salarié : votre responsable vous donne vos identifiants, ou un code pour appairer l&apos;appareil du restaurant (HACCP, Pointeuse, Commande).</p>
+        <p><strong>J&apos;ai oublié mon mot de passe.</strong> Sur l&apos;écran de connexion, touchez « Mot de passe oublié ? » : un lien de réinitialisation part sur votre e-mail. <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">Réinitialiser mon mot de passe</Link>.</p>
+        <p><strong>L&apos;application affiche « Pas de connexion ».</strong> Vérifiez le Wi-Fi ou les données mobiles : l&apos;application réessaie toute seule dès que la connexion revient.</p>
+        <p><strong>Je ne vois pas un module.</strong> Chaque application n&apos;ouvre que son module, et seulement si votre responsable vous en a donné l&apos;accès.</p>
+        <p><strong>Supprimer mon compte et mes données.</strong> Salarié : demandez-le à votre restaurant, ou écrivez-nous. Restaurant : depuis Administration › Fermer mon compte, ou par e-mail. Détails dans la <Link href="/confidentialite" className="text-accent hover:underline">politique de confidentialité</Link>.</p>
+      </section>
+    </LegalPage>
+  );
+}

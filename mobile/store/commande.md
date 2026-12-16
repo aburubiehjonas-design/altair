@@ -10,8 +10,8 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Mots-clés Apple (100 max.) | commande,fournisseurs,restaurant,achats,inventaire,stock,réception,fiche technique |
 | Catégorie | Apple : Business · Google : Business |
 | Prix | Gratuit, sans achat intégré ni publicité |
-| Politique de confidentialité | https://altair.klencio.fr/confidentialite |
-| Assistance | https://altair.klencio.fr/decouvrir |
+| Politique de confidentialité | https://altair.paris/confidentialite |
+| Assistance (Support URL) | https://altair.paris/assistance |
 | Pays | France uniquement (Google Play et App Store) |
 
 ## Description complète
@@ -24,4 +24,4 @@ ALTAIR - COMMANDE simplifie les achats de votre restaurant.
 • Inventaires et déclarations de pertes
 • Fiches techniques et coût de revient
 
-ALTAIR est gratuit. Un compte ALTAIR est nécessaire (création sur altair.klencio.fr).
+ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.

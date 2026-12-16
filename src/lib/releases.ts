@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.499.0",
+    date: "2026-12-16",
+    title: "Applications : plus d'écran blanc après la connexion",
+    highlights: [
+      { text: "Dans les applications ALTAIR (HACCP, Planning, Pointeuse, Commande, Marketing), la connexion ouvre toujours le module : plus de page blanche, sur iPad comme sur téléphone." },
+      { text: "Nouvelle page Assistance : nous contacter, questions fréquentes, suppression du compte.", href: "/assistance" },
+    ],
+  },
+  {
     version: "0.498.0",
     date: "2026-12-16",
     title: "Adresse IP du journal effacée après 1 an",
