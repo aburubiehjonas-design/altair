@@ -4,10 +4,10 @@ import { subPageActive } from "@/components/shell/sub-pages";
 
 /** Audit UX lot 2b (UX-01, UX-07) : 7 entrées au plus par module, pages regroupées, aucune adresse perdue. */
 describe("Une seule navigation", () => {
-  const marketing = ["ma-carte", "affichage", "calendrier-marketing", "reservations-google", "clientele", "marketing", "reputation", "instagram", "facebook", "whatsapp", "referencement"];
-  it("Marketing : 11 pages rangées en 7 entrées, chaque ancienne adresse active toujours une entrée", () => {
+  const marketing = ["mes-fichiers", "reservations-google", "clientele", "marketing", "reputation", "instagram", "facebook", "whatsapp", "referencement"];
+  it("Marketing : 9 pages rangées en 5 entrées, chaque ancienne adresse active toujours une entrée", () => {
     const cat = categoriesFor([], marketing).find((c) => c.code === "marketing")!;
-    expect(cat.entries.map((e) => e.label)).toEqual(["Ma carte", "Affichage", "Calendrier", "Réservations Google", "Clients et newsletter", "Google", "Réseaux sociaux"]);
+    expect(cat.entries.map((e) => e.label)).toEqual(["Mes fichiers", "Réservations Google", "Clients et newsletter", "Google", "Réseaux sociaux"]);
     const reseaux = cat.entries.find((e) => e.label === "Réseaux sociaux")!;
     expect(reseaux.children?.map((c) => c.href)).toEqual(["/instagram", "/facebook", "/whatsapp"]);
     for (const [path, href] of [["/facebook/programmer", "/instagram"], ["/marketing/nouvelle", "/clients"], ["/referencement/partout", "/reputation"], ["/reputation/analyse", "/reputation"]] as const)

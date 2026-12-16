@@ -801,39 +801,6 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
   return created;
 }
 
-/**
- * Actualité d'un événement du calendrier marketing (v0.402) : type « Événement » avec ses dates, texte par modèle.
- * À valider comme les autres brouillons, ou planifiée directement si la publication automatique est active.
- * Jamais deux fois pour le même événement (clé `calendrier:<id>`). Retourne null si elle existe déjà.
- */
-export async function createCalendarGooglePost(dbx: DB, input: {
-  organizationId: string; establishmentId: string; eventId: string; summary: string; eventTitle: string;
-  startDate: string; startTime: string | null; endDate: string; scheduledFor: Date; image?: { data: Buffer; mime: string } | null;
-}): Promise<{ id: string; status: GooglePostStatus } | null> {
-  const st = await settingsRow(input.organizationId, input.establishmentId, dbx);
-  const autopublish = !!st?.autopublish && !st.pausedReason && !!(await activeCtx(st.enabledBy, input.organizationId, input.establishmentId, dbx));
-  const words = await forbiddenFor({ organizationId: input.organizationId }, input.establishmentId, dbx);
-  const draft: PostDraft = { topicType: "EVENT", summary: input.summary, ctaType: null, ctaUrl: null, eventTitle: input.eventTitle, eventStartDate: input.startDate,
-    eventStartTime: input.startTime, eventEndDate: input.endDate, eventEndTime: null, offerCoupon: null, offerUrl: null, offerTerms: null };
-  const problems = postProblems(draft);
-  if (problems.length) throw new GooglePostError(problems.join(" "));
-  const bad = findForbiddenWords(`${input.summary}\n${input.eventTitle}`, words);
-  const status: GooglePostStatus = bad.length ? "bloque" : autopublish ? "planifie" : "brouillon";
-  return dbx.transaction(async (tx) => {
-    const [p] = await tx.insert(P).values({
-      organizationId: input.organizationId, establishmentId: input.establishmentId, source: "evenement", sourceKey: `calendrier:${input.eventId}`, generator: "modele",
-      rationale: "Préparée par le calendrier marketing.", topicType: "EVENT", summary: input.summary, eventTitle: input.eventTitle, eventStartDate: input.startDate,
-      eventStartTime: input.startTime, eventEndDate: input.endDate, image: input.image?.data ?? null, imageMime: input.image ? input.image.mime : null, publicToken: newToken(),
-      scheduledFor: input.scheduledFor, status, nextAttemptAt: status === "planifie" ? input.scheduledFor : null, blockedWords: bad.length ? bad : null,
-      lastError: bad.length ? "Mot interdit dans le texte proposé : rien ne sera publié tant qu'il n'est pas corrigé." : null,
-    }).onConflictDoNothing().returning({ id: P.id });
-    if (!p) return null;
-    await writeAudit(tx, { organizationId: input.organizationId, userId: null, action: "google_post.generate", entityType: "google_post", entityId: p.id,
-      after: { source: "evenement", sourceKey: `calendrier:${input.eventId}`, generator: "modele", status, scheduledFor: input.scheduledFor.toISOString(), blockedWords: bad } });
-    return { id: p.id, status };
-  });
-}
-
 async function alert(dbx: DB, organizationId: string, establishmentId: string, title: string, body: string, href: string) {
   const people = await reviewRecipients(dbx, organizationId, establishmentId, ["owner", "admin", "director"]);
   await notify(dbx, organizationId, people.map((p) => p.id), { kind: "avis_alerte", title, body, href });

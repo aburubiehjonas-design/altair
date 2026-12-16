@@ -860,6 +860,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
+## ADR-310 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.505, 16/12/2026)
+- Contexte : Jonas (16/12/2026) : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images, ce n'est pas son rôle » ; il veut à la place un endroit pour ranger ses menus, affiches et visuels d'événement finis pour les réimprimer. Règle : ne jamais réintroduire Ma carte, Affichage, le Calendrier marketing ni la liaison Canva.
+- Choix : code supprimé (pas masqué) ; tables supprimées par la migration 0245 (choix de Jonas par carte : « Supprimer les tables »), après recopie des PDF d'origine de Ma carte et des derniers PDF Canva dans `marketing_files`. Anciennes adresses redirigées vers `/mes-fichiers`.
+- Mes fichiers : fichiers gardés dans la base (comme les autres fichiers, ADR-282), jamais modifiés ; PDF, JPEG, PNG, WebP reconnus par leur signature ; 25 Mo au plus envoyés en morceaux (limite des actions serveur et du proxy) ; retrait = `archived_at` (rien n'est effacé par l'utilisateur).
+- Gardé : type de restaurant (actualités Google), typographie de la carte d'avis (`src/lib/typo/`), Studio (module masqué, non concerné par la demande).
+- Réversible : non pour les données supprimées ; oui pour le reste.
+
 ## ADR-309 — Adresse IP du journal effacée après 1 an, journal toujours vérifiable (v0.498, 16/12/2026)
 - Contexte : le journal d'audit est en ajout seul et chaîné (TRA-001) ; l'adresse IP entre dans l'empreinte de chaque ligne. Jonas a choisi par carte (16/12/2026) de ne plus la garder au-delà d'un an (RGPD, minimisation).
 - Choix : une seule modification permise par la garde en base : IP → vide sur une ligne de plus d'un an dont l'empreinte est intacte, les autres colonnes identiques, avec `ip_erased_at` et `content_hash` (empreinte de la ligne sans l'IP, même fonction). `row_hash` et `prev_hash` ne bougent pas : la chaîne détecte toujours une ligne retirée, ajoutée ou déplacée ; `altair_audit_verify` contrôle `content_hash` sur les lignes effacées.

@@ -1,5 +1,20 @@
 # Journal des modifications
 
+## [0.505.0] — 16/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
+
+### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)
+- **Ma carte** (`/ma-carte`, carte PDF modifiable, cartes de l'année, carte en ligne `/carte/[jeton]` et QR des tables, épuisés, menu envoyé à la fiche Google, chat de la carte), **Affichage** (`/affichage`, éditeur d'affiches, modèles, phrase de description, formats réseaux, PDF imprimeur, Ma charte `/affichage/charte`, fonds d'affiche d'Admin ALTAIR `/plateforme/affichage`) et **Calendrier marketing** (`/calendrier-marketing`, préparation automatique des événements par le planificateur) : pages, actions, services, règles, étapes du planificateur (« menu Google », « calendrier marketing »), entrées de menu, onglets de l'application MARKETING, textes du site public et du comparateur, tests.
+- **Canva** : connexion OAuth, designs reliés, entrée du registre des intégrations (les variables `CANVA_CLIENT_*` du déploiement ne sont plus lues, K-544).
+- Les anciennes adresses (`/ma-carte`, `/affichage`, `/calendrier-marketing`, `/canva`) ouvrent « Mes fichiers ». Les QR codes de carte en ligne déjà imprimés ne mènent plus à rien (K-544).
+- Le type de restaurant choisi par Admin ALTAIR (ton des actualités Google) reste, déplacé dans `src/lib/etablissement/style.ts` ; la typographie de la carte d'avis Google passe dans `src/lib/typo/`.
+
+### Ajouté
+- **Marketing › Mes fichiers** (`/mes-fichiers`, module `mes-fichiers`, entrée du pack Marketing et page de départ de l'application MARKETING) : dépôt d'un ou plusieurs PDF ou images (25 Mo au plus, envoi en morceaux de 3 Mo), rangement Menus / Affiches / Événements / Autres (deviné d'après le nom si non choisi), date facultative, recherche, ouverture pour imprimer, téléchargement, nom/rangement/date modifiables, retrait (gardé en base, plus montré). Droits `marketing.view` / `marketing.manage`, établissement vérifié, chaque écriture auditée. Admin ALTAIR › Marketing compte les fichiers rangés (au lieu des cartes et affiches).
+
+### Base de données
+- Migration 0245 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
+- Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-310. Limites : K-544.
+
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 
 ### Corrigé (refus Apple 2.1(a) d'ALTAIR - COMMANDE sur iPad Air, 16/12/2026)

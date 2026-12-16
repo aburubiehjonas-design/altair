@@ -24,9 +24,6 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader eyebrow="ALTAIR Croissance" title="Studio"
         description="Des visuels prêts à publier sur Instagram et Facebook, aux couleurs de votre établissement : menu du jour, plat à la une, événement, avis client. Tout se dessine dans votre navigateur, sans service payant ; ALTAIR ne publie rien à votre place." />
-      {est && brand && !brand.configured && manage && (
-        <Card className="mb-4 border-accent/40 bg-accent-soft"><p className="text-sm">Réglez d&apos;abord votre <Link href={`/affichage/charte?e=${est.id}`} className="font-medium text-accent underline">charte graphique</Link> (couleurs, logo, compte Instagram) : elle s&apos;applique à tous les visuels.</p></Card>
-      )}
       {manage && est && (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {STUDIO_TEMPLATES.map((t) => {

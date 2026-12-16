@@ -8,16 +8,9 @@ import { BASE } from "../lib.mjs";
 
 /** Parcours e2e › Studio et conformité : charte, réseaux sociaux, conformité, masse salariale, ventes, DUERP, affichages, contrôleur. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
-  await step("studio : charte graphique, plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
+  await step("studio : plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
-    // v0.405 : la charte du Studio est Ma charte (Marketing › Affichage).
-    await g.page.goto(BASE + "/studio/charte");
-    await g.page.waitForURL(/\/affichage\/charte/);
-    await g.page.getByRole("button", { name: "Bleu nuit" }).click();
-    await g.page.locator("#br-handle").fill("lesoleildor");
-    await g.page.locator("[data-brand-save]").click();
-    await g.page.getByText("Charte enregistrée.").waitFor();
     await g.page.goto(BASE + "/studio");
     await g.page.locator('[data-studio-new="plat"]').click();
     await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
@@ -36,7 +29,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const png = readFileSync(file);
     assert.equal(png.subarray(1, 4).toString(), "PNG");
     assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
-    assert.match(await g.page.getByLabel("Légende").inputValue(), /Tartare de bœuf e2e \(19,50\s€\)[\s\S]*@lesoleildor/);
+    assert.match(await g.page.getByLabel("Légende").inputValue(), /Tartare de bœuf e2e \(19,50\s€\)/);
     await shot(g.page, "68-studio-plat");
     await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
     await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
@@ -47,28 +40,23 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.ctx.close();
   });
 
-  await step("Ma charte : affiche créée aux couleurs de la charte, tous les formats d'un clic (story au pixel près)", async () => {
+  await step("Mes fichiers : un menu PDF rangé, retrouvé, ouvert et téléchargé ; les anciennes adresses Ma carte et Affichage y mènent", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/affichage");
-    await g.page.locator("[data-brand-link]").waitFor();
-    await g.page.locator('[data-template-thumb="brunch"]').click();
-    await g.page.waitForURL(/\/affichage\/[0-9a-f-]+$/);
-    await g.page.locator('[data-poster-tab="style"]').click();
-    assert.equal(await g.page.locator("#aff-police").inputValue() !== "", true);
-    // L'affiche suit déjà la charte (« Bleu nuit » enregistrée à l'étape Studio) : pas de bouton « Ma charte ».
-    assert.equal(await g.page.locator("[data-poster-apply-brand]").count(), 0, "affiche déjà à la charte");
-    assert.equal(await g.page.locator('input[type="color"]').first().inputValue(), "#14213d");
-    await g.page.locator("[data-poster-formats]").click();
-    await g.page.waitForURL(/\/formats$/);
-    await g.page.locator('[data-format-canvas="story"]').waitFor();
-    assert.equal(await g.page.locator("[data-format-card]").count(), 7);
-    const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator('[data-format-png="story"]').click()]);
-    assert.match(dl.suggestedFilename(), /^brunch-story\.png$/);
-    const { readFileSync } = await import("node:fs");
-    const png = readFileSync(await dl.path());
-    assert.equal(png.readUInt32BE(16), 1080); assert.equal(png.readUInt32BE(20), 1920);
-    await shot(g.page, "68b-affiche-tous-formats");
+    await g.page.waitForURL(/\/mes-fichiers/);
+    const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+    await g.page.locator("#mf-files").setInputFiles({ name: "menu-brunch-e2e.pdf", mimeType: "application/pdf", buffer: pdf });
+    await g.page.locator("[data-files-upload] button[type=submit]").click();
+    await g.page.getByText("Fichier rangé.").waitFor();
+    const file = g.page.locator("[data-file]", { hasText: "menu brunch e2e" });
+    await file.waitFor();
+    assert.match(await file.innerText(), /Menu/);
+    const [dl] = await Promise.all([g.page.waitForEvent("download"), file.locator("[data-file-download]").click()]);
+    assert.equal(dl.suggestedFilename(), "menu-brunch-e2e.pdf");
+    await g.page.locator('[data-files-kind="affiche"]').click();
+    await g.page.getByText("Aucun fichier ne correspond").waitFor();
+    await shot(g.page, "68b-mes-fichiers");
     await g.ctx.close();
   });
 

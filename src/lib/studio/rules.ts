@@ -38,15 +38,6 @@ export const STUDIO_FONTS = {
 export type StudioFont = keyof typeof STUDIO_FONTS;
 export const isFont = (c: unknown): c is StudioFont => typeof c === "string" && c in STUDIO_FONTS;
 
-/** Palettes proposées pour démarrer ; chacun garde ensuite ses propres couleurs. */
-export const STUDIO_PALETTES = [
-  { label: "Vert bistrot", background: "#1f2a24", primary: "#d9a441", text: "#fbf7ee" },
-  { label: "Bleu nuit", background: "#14213d", primary: "#fca311", text: "#ffffff" },
-  { label: "Crème", background: "#f6efe3", primary: "#9c2f2f", text: "#2b2118" },
-  { label: "Noir et or", background: "#111111", primary: "#c9a227", text: "#f5f5f5" },
-  { label: "Terracotta", background: "#f3e9dc", primary: "#c0583a", text: "#3b2a20" },
-] as const;
-
 export type Brand = {
   name: string; handle: string | null; contact: string | null;
   background: string; primary: string; text: string; font: StudioFont; hasLogo: boolean;

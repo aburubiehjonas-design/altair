@@ -219,18 +219,17 @@ async function listClockEventsUnscoped(adminId: string, day: string, f: Supervis
 
 export type MarketingOverviewRow = {
   establishmentId: string; establishmentName: string; organizationName: string;
-  cards: number; posters: number; reviews: number; rating: string | null; unanswered: number; postsPublished: number; postsScheduled: number;
+  files: number; reviews: number; rating: string | null; unanswered: number; postsPublished: number; postsScheduled: number;
 };
 
-/** Une ligne par établissement : cartes et affiches en cours, avis (note moyenne, sans réponse), posts Google. */
+/** Une ligne par établissement : fichiers rangés (Mes fichiers), avis (note moyenne, sans réponse), posts Google. */
 async function marketingOverviewUnscoped(adminId: string, f: SupervisionFilters = {}, dbx: DB = defaultDb): Promise<MarketingOverviewRow[]> {
   const ests = pickEstablishments(await placesUnscoped(adminId, "marketing", dbx), f);
   if (!ests.length) return [];
   const estIds = ids(ests);
-  const mc = schema.menuCards, mp = schema.marketingPosters, rv = schema.reviews, gp = schema.googlePosts;
-  const [cards, posters, reviews, posts] = await Promise.all([
-    dbx.select({ est: mc.establishmentId, n: sql<number>`count(*)::int` }).from(mc).where(and(inArray(mc.establishmentId, estIds), isNull(mc.archivedAt))).groupBy(mc.establishmentId),
-    dbx.select({ est: mp.establishmentId, n: sql<number>`count(*)::int` }).from(mp).where(and(inArray(mp.establishmentId, estIds), isNull(mp.archivedAt))).groupBy(mp.establishmentId),
+  const mf = schema.marketingFiles, rv = schema.reviews, gp = schema.googlePosts;
+  const [files, reviews, posts] = await Promise.all([
+    dbx.select({ est: mf.establishmentId, n: sql<number>`count(*)::int` }).from(mf).where(and(inArray(mf.establishmentId, estIds), isNull(mf.archivedAt))).groupBy(mf.establishmentId),
     // Note moyenne arrondie en base (texte) : jamais de flottant JavaScript.
     dbx.select({ est: rv.establishmentId, n: sql<number>`count(*)::int`, rating: sql<string | null>`round(avg(${rv.rating}), 1)::text`, unanswered: sql<number>`count(*) filter (where ${rv.replyText} is null)::int` })
       .from(rv).where(inArray(rv.establishmentId, estIds)).groupBy(rv.establishmentId),
@@ -238,10 +237,10 @@ async function marketingOverviewUnscoped(adminId: string, f: SupervisionFilters 
       .from(gp).where(inArray(gp.establishmentId, estIds)).groupBy(gp.establishmentId),
   ]);
   const by = <T extends { est: string }>(rows: T[]) => new Map(rows.map((x) => [x.est, x]));
-  const C = by(cards), P = by(posters), R = by(reviews), G = by(posts);
+  const F = by(files), R = by(reviews), G = by(posts);
   return ests.map((e) => ({
     establishmentId: e.id, establishmentName: e.name, organizationName: e.organizationName,
-    cards: C.get(e.id)?.n ?? 0, posters: P.get(e.id)?.n ?? 0, reviews: R.get(e.id)?.n ?? 0, rating: R.get(e.id)?.rating ?? null,
+    files: F.get(e.id)?.n ?? 0, reviews: R.get(e.id)?.n ?? 0, rating: R.get(e.id)?.rating ?? null,
     unanswered: R.get(e.id)?.unanswered ?? 0, postsPublished: G.get(e.id)?.published ?? 0, postsScheduled: G.get(e.id)?.scheduled ?? 0,
   }));
 }

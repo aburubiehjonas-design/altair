@@ -31,12 +31,12 @@
       "storeName": "ALTAIR - MARKETING",
       "shortName": "Marketing",
       "bundleId": "fr.ajm.altair.marketing",
-      "startUrl": "/ma-carte",
-      "paths": ["/ma-carte", "/affichage", "/marketing", "/studio", "/reseaux-sociaux", "/reputation", "/referencement", "/canva", "/media"],
+      "startUrl": "/mes-fichiers",
+      "paths": ["/mes-fichiers", "/marketing", "/studio", "/reseaux-sociaux", "/reputation", "/referencement", "/media"],
       "color": "#7f5a00",
       "soft": "#f6ebc8",
-      "camera": "Prendre en photo un plat ou la salle pour une affiche, la carte ou un post.",
-      "summary": "Carte du restaurant, affiches, avis et fiche Google, réseaux sociaux."
+      "camera": "Prendre en photo un plat ou la salle pour un post ou une actualité Google.",
+      "summary": "Menus et affiches rangés, avis et fiche Google, réseaux sociaux."
     },
     {
       "code": "pointeuse",

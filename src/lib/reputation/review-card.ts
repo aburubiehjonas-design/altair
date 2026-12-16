@@ -9,8 +9,8 @@
  */
 import { z } from "zod";
 import QRCode from "qrcode";
-import { LINE_HEIGHT, fitText, inkOn, isPosterFont, printable, textWidth, type FontFace, type PosterFont } from "@/lib/affichage/rules";
-import { CUSTOM_FONTS } from "@/lib/affichage/fonts";
+import { LINE_HEIGHT, fitText, inkOn, isPosterFont, printable, textWidth, type FontFace, type PosterFont } from "@/lib/typo/rules";
+import { CUSTOM_FONTS } from "@/lib/typo/fonts";
 
 /* ──────────────── Formats ──────────────── */
 

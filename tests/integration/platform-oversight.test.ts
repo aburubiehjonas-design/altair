@@ -91,7 +91,7 @@ describe("vue globale du compte ALTAIR, module par module (v0.330)", () => {
 
   it("Marketing : avis et note moyenne par établissement (texte, sans flottant)", async () => {
     const [m] = await marketingOverview(A.userId, { organizationId: R.org.id });
-    expect(m).toEqual(expect.objectContaining({ establishmentName: "Bastille", reviews: 2, rating: "4.5", unanswered: 1, cards: 0, posters: 0 }));
+    expect(m).toEqual(expect.objectContaining({ establishmentName: "Bastille", reviews: 2, rating: "4.5", unanswered: 1, files: 0 }));
     expect((await listAllReviews(A.userId, { status: "sans-reponse" })).map((r) => r.text)).toEqual(["Bien"]);
   });
 

@@ -6,7 +6,7 @@ Cinq applications séparées, une par module (demande du porteur du 11/12/2026) 
 |---|---|---|---|
 | ALTAIR - HACCP | `fr.ajm.altair.haccp` | `/haccp` | HACCP, maintenance, tâches |
 | ALTAIR - PLANNING | `fr.ajm.altair.planning` | `/planning` | planning, équipe, RH, espace salarié |
-| ALTAIR - MARKETING | `fr.ajm.altair.marketing` | `/ma-carte` | carte, affichage, Google, réseaux sociaux |
+| ALTAIR - MARKETING | `fr.ajm.altair.marketing` | `/mes-fichiers` | fichiers (menus, affiches), Google, réseaux sociaux |
 | ALTAIR - POINTEUSE | `fr.ajm.altair.pointeuse` | `/pointeuse` | pointeuse, pointage du salarié |
 | ALTAIR - COMMANDE | `fr.ajm.altair.commande` | `/achats/accueil` | achats, fournisseurs, stocks, fiches techniques |
 

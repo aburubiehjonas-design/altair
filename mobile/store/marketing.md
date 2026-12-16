@@ -5,9 +5,9 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Champ | Texte |
 |---|---|
 | Nom (30 caractères max.) | ALTAIR - MARKETING |
-| Sous-titre Apple (30 max.) | Carte, affiches et avis Google |
-| Description courte Google (80 max.) | Votre carte, vos affiches et vos avis Google au même endroit. |
-| Mots-clés Apple (100 max.) | restaurant,marketing,carte,menu,affiche,avis,google,instagram |
+| Sous-titre Apple (30 max.) | Avis Google et vos fichiers |
+| Description courte Google (80 max.) | Vos avis Google et vos menus et affiches rangés au même endroit. |
+| Mots-clés Apple (100 max.) | restaurant,marketing,avis,google,menu,affiche,fichiers,instagram |
 | Catégorie | Apple : Business · Google : Business |
 | Prix | Gratuit, sans achat intégré ni publicité |
 | Politique de confidentialité | https://altair.paris/confidentialite |
@@ -18,8 +18,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 
 ALTAIR - MARKETING aide votre restaurant à se faire connaître.
 
-• Ma carte : modifiez votre carte PDF et ses prix, versions par saison
-• Affichage : affiches prêtes à imprimer (menu du jour, événements, happy hour…)
+• Mes fichiers : vos menus, affiches et visuels d'événement rangés, prêts à réimprimer
 • Avis Google : lecture des avis et réponses préparées
 • Fiche Google et réseaux sociaux
 

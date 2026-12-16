@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { cardFileName, cardSheet, cardSize, parseCard, reviewCardSchema, type CardDefaults, type ReviewCard } from "@/lib/reputation/review-card";
 import { reviewCardPdf, type CardLogo } from "@/lib/reputation/review-card-pdf";
-import { isBleed } from "@/lib/affichage/rules";
+import { isBleed } from "@/lib/typo/rules";
 import { writeAudit } from "./audit";
 import { sniffMime } from "./employee-space";
 import { requireEstablishment } from "./scope";

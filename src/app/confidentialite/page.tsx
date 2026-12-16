@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.</li>
           <li><strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que le restaurant relie.</li>
-          <li><strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture seule), Google (fiche d&apos;établissement), Canva, et un assistant d&apos;IA si le restaurant ajoute sa propre clé.</li>
+          <li><strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture seule), Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant ajoute sa propre clé.</li>
           <li>Google peut traiter des données aux États-Unis : ce transfert repose sur le cadre de protection des données UE-États-Unis (décision d&apos;adéquation de la Commission européenne du 10 juillet 2023) ou sur les clauses contractuelles types du prestataire. Il en va de même pour les autres services reliés hors de l&apos;Union européenne.</li>
         </ul>
       </section>

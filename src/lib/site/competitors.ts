@@ -30,7 +30,7 @@ export interface PriceRef {
   secondary?: boolean;
 }
 
-export type CategoryId = "planning" | "pointeuse" | "haccp" | "achats" | "avis" | "graphisme";
+export type CategoryId = "planning" | "pointeuse" | "haccp" | "achats" | "avis";
 
 export interface Category {
   id: CategoryId;
@@ -104,14 +104,6 @@ export const CATEGORIES: Category[] = [
       { id: "partoo", vendor: "Partoo", offer: "Starter et Pro", cents: null, unit: "site", tax: "non précisé", conditions: "Aucun prix publié, engagement de 12 mois.", source: "https://www.lafabriquedunet.fr/logiciels/comparateur/partoo-vs-guest-suite", secondary: true },
     ],
   },
-  {
-    id: "graphisme", label: "Affiches et carte du restaurant", altair: "Marketing · Affichage et Ma carte", moduleSlug: "marketing",
-    covered: "Affiches prêtes à imprimer pour vos événements, formats du chevalet A6 à l'affiche 50 × 70 cm, carte en PDF dont chaque texte se modifie en ligne.",
-    notCovered: "ALTAIR n'est pas un outil de création graphique généraliste : il fait vos affiches et votre carte, pas vos vidéos ni vos présentations.",
-    refs: [
-      { id: "canva-pro", vendor: "Canva", offer: "Pro", cents: 1200, unit: "account", tax: "non précisé", conditions: "Pour une personne.", source: "https://www.canva.com/fr_fr/precos/" },
-    ],
-  },
 ];
 
 /** Logiciels cités par le porteur qu'ALTAIR ne couvre pas aujourd'hui : dits tels quels, jamais comptés. */
@@ -121,6 +113,7 @@ export const NOT_REPLACED: { label: string; examples: string; status: "bientot" 
   { label: "Maintenance et pannes", examples: "logiciels de GMAO", status: "bientot", note: "Le suivi des équipements et des pannes n'est pas encore ouvert." },
   { label: "Coffre documentaire", examples: "gestion documentaire", status: "bientot", note: "Le module Documents n'est pas encore ouvert." },
   { label: "Audits et inspections sur mesure", examples: "SafetyCulture", status: "hors-champ", note: "ALTAIR couvre l'hygiène en restauration, pas les inspections génériques multi-secteurs." },
+  { label: "Création graphique (affiches, cartes, visuels)", examples: "Canva", status: "hors-champ", note: "ALTAIR ne crée ni ne modifie d'images : vos affiches et menus faits ailleurs se rangent dans Marketing › Mes fichiers." },
   { label: "Bureautique, tâches et messagerie d'équipe", examples: "Microsoft 365, Notion, Trello, Monday", status: "hors-champ", note: "ALTAIR ne les remplace pas et ne le prétend pas." },
 ];
 

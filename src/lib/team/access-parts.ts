@@ -21,7 +21,7 @@ export const ACCESS_PART_LABEL: Record<AccessPart, { label: string; hint: string
   planning: { label: "Mon planning", hint: "son planning, ses absences et ses documents (contrat, fiches de paie), rien d'autre", color: "#1d5fa6", soft: "#dfeaf7" },
   pointeuse: { label: "Pointeuse", hint: "ouvrir la borne de pointage et voir qui est présent aujourd'hui", color: "#0b6b63", soft: "#dcf1ec" },
   commande: { label: "Commande", hint: "commander aux fournisseurs, réceptionner, compter les inventaires, consulter les fiches techniques", color: "#a24a07", soft: "#fbe8d4" },
-  marketing: { label: "Marketing", hint: "la carte du restaurant, les affiches, la fiche Google et les réseaux sociaux", color: "#7f5a00", soft: "#f6ebc8" },
+  marketing: { label: "Marketing", hint: "les fichiers (menus, affiches), la fiche Google et les réseaux sociaux", color: "#7f5a00", soft: "#f6ebc8" },
   rh: { label: "RH et planning", hint: "responsable d'équipe : fiches salariés, planning de toute l'équipe, pointeuse, documents RH", color: "#6438b5", soft: "#ece5f8" },
   espace: { label: "Espace salarié", hint: "ancien accès : son planning, les tâches, la caisse et les pannes (n'est plus proposé)", color: "#5b6472", soft: "#eceef1" },
 };
@@ -109,7 +109,7 @@ export function isPlanningOnly(ctx: AccessContext): boolean {
 
 /** Page principale de chaque case : sert à ne proposer que les modules ouverts pour l'organisation (packs). */
 export const PART_HOME: Record<AccessPart, string> = {
-  haccp: "/haccp", planning: "/mon-planning", pointeuse: "/pointeuse", commande: "/achats/accueil", marketing: "/ma-carte", rh: "/equipe", espace: "/moi",
+  haccp: "/haccp", planning: "/mon-planning", pointeuse: "/pointeuse", commande: "/achats/accueil", marketing: "/mes-fichiers", rh: "/equipe", espace: "/moi",
 };
 
 /**

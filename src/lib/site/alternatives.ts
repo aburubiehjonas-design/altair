@@ -47,7 +47,7 @@ export interface Alternative {
 const PLUS_HACCP = "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite.";
 const PLUS_RH = "RH & Planning : planning de la semaine, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, export mensuel pour le comptable.";
 const PLUS_ACHATS = "Achats : commandes fournisseurs avec bon de commande par e-mail, réceptions, demandes d'avoir, inventaires chiffrés, fiches techniques.";
-const PLUS_MARKETING = "Marketing : affiches au bon format, carte modifiable en ligne, suivi et réponse aux avis.";
+const PLUS_MARKETING = "Marketing : suivi et réponse aux avis, fiche et actualités Google, menus et affiches rangés.";
 
 export const ALTERNATIVES: Alternative[] = [
   {

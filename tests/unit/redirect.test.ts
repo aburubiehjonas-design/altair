@@ -29,7 +29,7 @@ describe("redirections internes (v0.467)", () => {
     expect(() => proxyRedirectTo(new NextRequest("https://altair.paris/"), "//exemple.fr")).toThrow();
   });
   it("chaque application des stores ouverte sur « / » part sur la page de départ de son module, par une adresse absolue", () => {
-    for (const [code, start] of [["commande", "/achats/accueil"], ["haccp", "/haccp"], ["planning", "/planning"], ["pointeuse", "/pointeuse"], ["marketing", "/ma-carte"]]) {
+    for (const [code, start] of [["commande", "/achats/accueil"], ["haccp", "/haccp"], ["planning", "/planning"], ["pointeuse", "/pointeuse"], ["marketing", "/mes-fichiers"]]) {
       const req = new NextRequest("https://altair.paris/", { headers: { "user-agent": `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}` } });
       const r = proxy(req);
       expect(r.status, code).toBe(303);

@@ -25,7 +25,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   achats: ["purchases.view"], fournisseurs: ["purchases.view"], stocks: ["stock.view"], menus: ["recipes.view"],
   rh: ["team.view"], "rh-suivi": ["team.view"], planning: ["team.view"], pointeuse: ["clock.view"],
   haccp: ["haccp.view"], service: ["tasks.view"], taches: ["tasks.view"], maintenance: ["maintenance.view"],
-  marketing: ["marketing.view"], affichage: ["marketing.view"], "calendrier-marketing": ["marketing.view"], "ma-carte": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], instagram: ["marketing.view"], facebook: ["marketing.view"], referencement: ["marketing.view"],
+  marketing: ["marketing.view"], "mes-fichiers": ["marketing.view"], studio: ["marketing.view"], "reseaux-sociaux": ["marketing.view"], instagram: ["marketing.view"], facebook: ["marketing.view"], referencement: ["marketing.view"],
   "reservations-google": ["marketing.view", "reservations.view"], whatsapp: ["marketing.view"],
   reputation: ["reviews.view"], reservations: ["reservations.view"], "plan-de-salle": ["floor.view"], clientele: ["customers.view"],
   gmail: ["mail.view"], commercial: ["quotes.view"], devis: ["quotes.view"],
@@ -151,6 +151,6 @@ export function landingFor(ctx: AccessContext, opts: { hasEmployee: boolean; vie
   if (can("self.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
-  // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Ma carte ».
-  return nav.tabs.find((h) => h !== "/") ?? (can("marketing.view") && open("/ma-carte") ? "/ma-carte" : null) ?? nav.personal[0] ?? "/profil";
+  // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Mes fichiers ».
+  return nav.tabs.find((h) => h !== "/") ?? (can("marketing.view") && open("/mes-fichiers") ? "/mes-fichiers" : null) ?? nav.personal[0] ?? "/profil";
 }

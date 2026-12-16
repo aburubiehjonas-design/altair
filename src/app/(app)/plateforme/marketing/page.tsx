@@ -9,7 +9,7 @@ import { requirePole } from "../pole";
 export const metadata: Metadata = { title: "Marketing · Administration ALTAIR" };
 export const dynamic = "force-dynamic";
 
-/** Marketing de tous les établissements (v0.330) : cartes, affiches, avis et posts Google, en lecture. */
+/** Marketing de tous les établissements (v0.330) : fichiers rangés, avis et posts Google, en lecture. */
 export default async function PlatformMarketingPage({ searchParams }: { searchParams: Promise<{ lieu?: string }> }) {
   const { s, access } = await requirePole("marketing");
   const sp = await searchParams;
@@ -28,14 +28,13 @@ export default async function PlatformMarketingPage({ searchParams }: { searchPa
               {unanswered > 0 && <> · <Link href="/plateforme/marketing/avis?etat=sans-reponse" className="font-medium text-warning hover:underline">{unanswered} avis sans réponse</Link></>}
             </p>
             <table className={tableClass} data-supervision-marketing>
-              <thead><tr><th>Client</th><th>Établissement</th><th className="text-right">Cartes</th><th className="text-right">Affiches</th><th className="text-right">Avis</th><th className="text-right">Note</th><th className="text-right">Sans réponse</th><th className="text-right">Posts Google publiés</th><th className="text-right">Programmés</th></tr></thead>
+              <thead><tr><th>Client</th><th>Établissement</th><th className="text-right">Fichiers</th><th className="text-right">Avis</th><th className="text-right">Note</th><th className="text-right">Sans réponse</th><th className="text-right">Posts Google publiés</th><th className="text-right">Programmés</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.establishmentId}>
                     <td>{r.organizationName}</td>
                     <td className="font-medium">{r.establishmentName}</td>
-                    <td className="num text-right">{r.cards}</td>
-                    <td className="num text-right">{r.posters}</td>
+                    <td className="num text-right">{r.files}</td>
                     <td className="num text-right"><Link href={`/plateforme/marketing/avis?lieu=e:${r.establishmentId}`} className="hover:text-accent">{r.reviews}</Link></td>
                     <td className="num text-right">{r.rating ? `${r.rating.replace(".", ",")} / 5` : <span className="text-muted">—</span>}</td>
                     <td className="num text-right">{r.unanswered ? <Badge tone="warning">{r.unanswered}</Badge> : <span className="text-muted">0</span>}</td>

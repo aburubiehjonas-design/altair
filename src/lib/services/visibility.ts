@@ -6,7 +6,7 @@
  * 3. À faire de la semaine, tiré des recherches Google qui ont mené à la fiche.
  * Rien n'est lu sur les autres sites (pas d'aspiration) ; rien n'est publié sans geste de l'équipe.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -151,11 +151,10 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     .where(and(eq(sp.publicSlug, slug), eq(sp.publicEnabled, true), eq(E.organizationId, sp.organizationId), liveOrg()));
   if (!r) return null;
   const org = r.p.organizationId, est = r.e.id;
-  const RS = schema.reservationServices, SET = schema.reservationSettings, C = schema.menuCards, AP = schema.allergenPages, IC = schema.integrationConnections;
-  const [services, [booking], [card], [allergen], [google]] = await Promise.all([
+  const RS = schema.reservationServices, SET = schema.reservationSettings, AP = schema.allergenPages, IC = schema.integrationConnections;
+  const [services, [booking], [allergen], [google]] = await Promise.all([
     dbx.select().from(RS).where(and(eq(RS.organizationId, org), eq(RS.establishmentId, est), eq(RS.active, true))),
     dbx.select({ enabled: SET.onlineEnabled, token: SET.onlineToken }).from(SET).where(and(eq(SET.organizationId, org), eq(SET.establishmentId, est))),
-    dbx.select({ token: C.publicToken, title: C.title }).from(C).where(and(eq(C.organizationId, org), eq(C.establishmentId, est), isNotNull(C.publicToken), isNull(C.archivedAt))).orderBy(desc(C.updatedAt)).limit(1),
     dbx.select({ token: AP.token }).from(AP).where(and(eq(AP.organizationId, org), eq(AP.establishmentId, est), eq(AP.enabled, true))),
     dbx.select({ publicConfig: IC.publicConfig }).from(IC).where(and(eq(IC.organizationId, org), eq(IC.establishmentId, est), eq(IC.provider, GOOGLE_LISTING_PROVIDER))),
   ]);
@@ -167,7 +166,7 @@ export async function publicRestaurantPage(slug: string, dbx: DB = defaultDb) {
     slug, name: r.e.name, description: p.description, addressLine: r.e.addressLine, postalCode: r.e.postalCode, city: r.e.city,
     phone: p.phone, website: p.website, cuisines: p.cuisines, priceRange: p.priceRange, hours,
     bookingToken: booking?.enabled && booking.token ? booking.token : null,
-    menu: card?.token ? { token: card.token, title: card.title } : null, menuUrl: p.menuUrl, allergenToken: allergen?.token ?? null,
+    menuUrl: p.menuUrl, allergenToken: allergen?.token ?? null,
     links: Object.entries(p.links).filter((e): e is [string, string] => typeof e[1] === "string" && /^https:\/\//.test(e[1])),
     updatedAt: p.updatedAt,
   };

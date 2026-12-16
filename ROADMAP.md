@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.505)** : Marketing, Ma carte, Affichage et Calendrier retirés à la demande de Jonas (ALTAIR n'est pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis pour les réimprimer.
 **16/12/2026 (v0.494)** : RH, entretiens professionnels retirés (onglet, alertes), à la demande de Jonas ; données gardées.
 **16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).

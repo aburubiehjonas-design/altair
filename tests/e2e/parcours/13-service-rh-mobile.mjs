@@ -370,7 +370,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
   });
 
   await step("iPad (Safari se présente comme un Mac) : chaque application des stores se connecte et ouvre son module, jamais une page d'erreur (refus Apple 2.1(a) du 16/12/2026)", async () => {
-    for (const [code, start, ready] of [["commande", "/achats/accueil", "[data-purchasing-home]"], ["haccp", "/haccp", "main"], ["planning", "/planning", "main"], ["pointeuse", "/pointeuse", "main"], ["marketing", "/ma-carte", "main"]]) {
+    for (const [code, start, ready] of [["commande", "/achats/accueil", "[data-purchasing-home]"], ["haccp", "/haccp", "main"], ["planning", "/planning", "main"], ["pointeuse", "/pointeuse", "main"], ["marketing", "/mes-fichiers", "main"]]) {
       const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, locale: "fr-FR", userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}` });
       const p = await ctx.newPage();
       const errors = [];
@@ -390,7 +390,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     }
   });
 
-  await step("téléphone 320 px : accueil Achats sans débordement, Affichage une famille de modèles à la fois (audit ACHATS-002, MKT-001)", async () => {
+  await step("téléphone 320 px : accueil Achats sans débordement (audit ACHATS-002), Mes fichiers sans débordement", async () => {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 720 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AltairApp/commande" });
     const p = await ctx.newPage();
     await p.goto(BASE + "/login");
@@ -410,14 +410,11 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await q.goto(BASE + "/login");
     await q.fill("#email", "demo.direction@altair.local"); await q.fill("#password", PW); await q.click("button[type=submit]");
     await q.waitForURL((u) => !u.pathname.startsWith("/login"));
-    await q.goto(BASE + "/affichage");
-    await q.locator("[data-template-tabs]").waitFor();
-    assert.equal(await q.locator('[data-template-thumb="brunch"]').isVisible(), true);
-    assert.equal(await q.locator('[data-template-thumb="wifi"]').isVisible(), false, "une seule famille de modèles sur téléphone");
-    await q.locator("[data-template-tabs]").getByRole("link", { name: "Infos pratiques" }).click();
-    await q.waitForURL(/modeles=pratique/);
-    await q.locator('[data-template-thumb="wifi"]').waitFor({ state: "visible" });
-    await shot(q, "09c-affichage-telephone");
+    await q.goto(BASE + "/mes-fichiers");
+    await q.locator("[data-files-upload]").waitFor();
+    const fw = await q.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(fw <= 390, `Mes fichiers : défilement horizontal ${fw}px`);
+    await shot(q, "09c-mes-fichiers-telephone");
     await m.close();
   });
 
