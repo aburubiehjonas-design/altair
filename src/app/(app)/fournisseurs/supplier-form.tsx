@@ -49,7 +49,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
       <div>
         <p className="mb-1.5 text-meta font-medium text-fg/90">Jours de livraison</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de livraison">{WEEKDAYS.map((d) => (
-          <label key={d.n} className="flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 text-sm text-fg hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft lg:h-9">
+          <label key={d.n} className="flex h-11 cursor-pointer items-center gap-2 rounded-btn border border-border px-3 text-sm text-fg hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft lg:h-9">
             <input type="checkbox" name="deliveryDays" value={d.n} defaultChecked={supplier?.deliveryDays?.includes(d.n) ?? false} />{d.short}
           </label>
         ))}</div>
@@ -133,7 +133,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         <OrderConditions supplier={supplier} />
         <div className="sm:col-span-2">
           <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
-          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-[10px] border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted" />
+          <textarea id="s-notes" name="notes" defaultValue={v("notes")} rows={3} className="w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs placeholder:text-muted" />
         </div>
       </div>
       <Button type="submit" size="sm" disabled={p}>{p ? "Enregistrement…" : supplier ? "Enregistrer les modifications" : "Créer le fournisseur"}</Button>

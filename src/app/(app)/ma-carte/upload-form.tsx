@@ -52,12 +52,12 @@ export function CardUploadForm({ establishmentId }: { establishmentId: string })
     <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4" data-card-upload-form>
       <div className="sm:col-span-2"><Label htmlFor="carte-pdf">Fichier PDF</Label>
         <input id="carte-pdf" name="pdf" type="file" accept="application/pdf,.pdf" required
-          className="block w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
+          className="block w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
       <div><Label htmlFor="carte-title">Nom (facultatif)</Label><Input id="carte-title" name="title" maxLength={120} placeholder="Ma carte" /></div>
       <div><Label htmlFor="carte-season">Saison</Label>
         <Select id="carte-season" name="season" defaultValue=""><option value="">Toute l&apos;année</option>{Object.entries(SEASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
       <div className="sm:col-span-4">
-        <button type="submit" disabled={!!step} className="inline-flex h-10 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{step ?? "Déposer et modifier"}</button>
+        <button type="submit" disabled={!!step} className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{step ?? "Déposer et modifier"}</button>
         <div aria-live="polite" className="mt-3">{error && <Alert tone="danger" title={error} />}</div>
       </div>
     </form>

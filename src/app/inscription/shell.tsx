@@ -18,7 +18,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-50" />
         <Link href="/" className="relative w-fit" aria-label="ALTAIR, accueil"><AltairWordmark /></Link>
         <div className="relative mt-14 xl:mt-20">
-          <p className="text-[44px] font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-[54px]">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
+          <p className="text-hero font-extrabold leading-[1.04] tracking-[-0.04em] xl:text-hero-lg">Tout voir.<br />Tout comprendre.<br /><span className="font-serif font-normal tracking-[-0.02em] text-aube">Tout anticiper.</span></p>
           <ul className="mt-8 space-y-3 text-sm text-muted">
             {POINTS.map((t) => <li key={t} className="flex items-start gap-2.5"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />{t}</li>)}
           </ul>
@@ -31,10 +31,10 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
           <div className="mb-7 flex flex-col items-center text-center lg:items-start lg:text-left">
             <AltairMark className="h-14 w-14 lg:hidden" />
             {brandTitle
-              ? <><h1 className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:mt-0 lg:text-[28px] lg:tracking-[-0.025em]"><span className="lg:hidden">ALTAIR</span><span className="hidden lg:inline">Bon retour parmi nous</span></h1><p className="mt-2 text-sm text-muted">{subtitle}</p></>
-              : <><p className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:hidden">ALTAIR</p><h1 className="mt-2 text-sm text-muted lg:mt-0 lg:font-display lg:text-[26px] lg:font-bold lg:leading-tight lg:tracking-[-0.025em] lg:text-fg">{subtitle}</h1></>}
+              ? <><h1 className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:mt-0 lg:text-h1 lg:tracking-[-0.025em]"><span className="lg:hidden">ALTAIR</span><span className="hidden lg:inline">Bon retour parmi nous</span></h1><p className="mt-2 text-sm text-muted">{subtitle}</p></>
+              : <><p className="mt-4 font-display text-xl font-bold tracking-[0.36em] text-fg lg:hidden">ALTAIR</p><h1 className="mt-2 text-sm text-muted lg:mt-0 lg:font-display lg:text-h2 lg:font-bold lg:leading-tight lg:tracking-[-0.025em] lg:text-fg">{subtitle}</h1></>}
           </div>
-          <div className="rounded-[20px] border border-border bg-surface p-6 shadow-card sm:p-7">{children}</div>
+          <div className="rounded-panel border border-border bg-surface p-6 shadow-card sm:p-7">{children}</div>
           {footer}
           <p className="mt-6 text-center text-xs text-muted lg:hidden">{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
         </div>

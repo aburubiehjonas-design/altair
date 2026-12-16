@@ -36,7 +36,7 @@ export default async function ThawPage({ searchParams }: { searchParams: Promise
       <PageHeader eyebrow="ALTAIR HACCP" title="Décongélation"
         description="Au froid (0 à +4 °C). Jamais recongeler. Le registre se remplit tout seul."
         actions={<div className="flex flex-wrap items-end gap-2">
-          {canManage && <Link href={`/haccp/etiquettes/conservation${qs}#decongelation`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées J+n</Link>}
+          {canManage && <Link href={`/haccp/etiquettes/conservation${qs}#decongelation`} className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées J+n</Link>}
           {!s.tablet && <EstablishmentPicker action="/haccp/decongelation" establishments={scope.establishments} selected={est?.id ?? ""} />}
         </div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
@@ -52,8 +52,8 @@ export default async function ThawPage({ searchParams }: { searchParams: Promise
             <CardTitle hint={q ? "3 dernières années" : `${live.length} en cours · 90 derniers jours`}>{q ? `Recherche « ${q} »` : "Registre de décongélation"}</CardTitle>
             <form method="get" action="/haccp/decongelation" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
-              <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot…" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg" />
-              <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
+              <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot…" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg" />
+              <button type="submit" className="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
             </form>
             {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune décongélation enregistrée"}>{q ? "Autre nom ou n° de lot ?" : null}</EmptyState> : (
               <ul className="divide-y divide-border" data-thaw-list>{rows.map((r) => {
@@ -68,7 +68,7 @@ export default async function ThawPage({ searchParams }: { searchParams: Promise
                     </div>
                     {!r.cancelledAt && (
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <ReprintButton ids={[r.id]} copies={1} format={r.format === "62x29" || r.format === "102x152" ? r.format : "62x100"} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                        <ReprintButton ids={[r.id]} copies={1} format={r.format === "62x29" || r.format === "102x152" ? r.format : "62x100"} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
                         {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
                       </div>
                     )}

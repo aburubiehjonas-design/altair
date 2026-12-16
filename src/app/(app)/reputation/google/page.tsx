@@ -9,10 +9,11 @@ import { Alert, Badge, Card, CardTitle, PageHeader, Select } from "@/components/
 import { setLocationAction, syncNowAction } from "../google-actions";
 import { GoogleConnectTutorial } from "@/components/google/google-connect-tutorial";
 import { GoogleError } from "@/lib/google/business";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Connexion Google" };
 export const dynamic = "force-dynamic";
-const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
 const stamp = (d: Date | string) => new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function GooglePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -69,7 +70,7 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
               <div className="mb-3 flex flex-wrap items-center gap-2"><Badge tone="success">Compte Google relié</Badge><Badge tone="warning">Accès Google en attente</Badge></div>
               <p className="text-sm">Votre compte Google est bien relié et vous gérez votre fiche. Il manque une seule chose, côté ALTAIR : Google doit autoriser l&apos;application ALTAIR à lire et gérer les fiches (avis, réponses, actualités). Tant que ce n&apos;est pas fait, la liste de vos fiches reste vide et rien n&apos;est lu ni publié. <strong>Vous n&apos;avez rien à faire</strong> : vos avis peuvent être saisis ou importés dans <Link href="/reputation" className="text-accent underline">Avis</Link> en attendant.</p>
               {s.user.platformAdmin && (
-                <div className="mt-4 rounded-[12px] border border-border bg-surface-2 p-4 text-sm" data-google-api-request>
+                <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4 text-sm" data-google-api-request>
                   <p className="mb-2 font-semibold">Pour l&apos;administration ALTAIR : demander l&apos;accès aux API Business Profile (une seule fois, gratuit)</p>
                   <ol className="list-decimal space-y-2 pl-5">
                     <li>Dans la console Google Cloud (console.cloud.google.com), ouvrez le projet de l&apos;application « Se connecter avec Google » d&apos;ALTAIR et notez son <strong>numéro de projet</strong> (carte « Informations sur le projet » du tableau de bord).</li>
@@ -107,7 +108,7 @@ export default async function GooglePage({ searchParams }: { searchParams: Promi
                   {e.location ? <Badge tone="success">{e.title ?? "Fiche Google reliée"}</Badge> : apiPending ? <Badge tone="warning">Fiche à choisir dès que Google ouvre l&apos;accès</Badge> : <Badge tone="neutral">Aucune fiche Google</Badge>}</div>
                 {e.location && <p className="text-xs text-muted">
                   {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Jamais lu"}
-                  {e.lastSync ? ` · ${e.lastSync.added} ajouté(s), ${e.lastSync.updated} mis à jour, ${e.lastSync.linked} rattaché(s)${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}` : ""}</p>}
+                  {e.lastSync ? ` · ${pluriel(e.lastSync.added, "ajouté")}, ${e.lastSync.updated} mis à jour, ${pluriel(e.lastSync.linked, "rattaché")}${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}` : ""}</p>}
                 {e.lastError && <Alert tone="danger" title={e.lastError} />}
                 {!e.lastError && e.backfillError && <Alert tone="warning" title={`Import des anciens avis interrompu : ${e.backfillError}`} />}
                 <div className="flex flex-wrap items-end gap-3">

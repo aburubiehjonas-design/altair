@@ -30,7 +30,7 @@ export default async function PublicMenuCardPage({ params }: { params: Promise<{
       <header className="mb-4 flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">La carte</p>
-          <h1 className="mt-1 truncate text-[24px] font-bold leading-tight tracking-[-0.02em] text-fg">{card.establishmentName}</h1>
+          <h1 className="mt-1 truncate text-2xl font-bold leading-tight tracking-[-0.02em] text-fg">{card.establishmentName}</h1>
           {card.title.toLowerCase() !== "ma carte" && <p className="mt-0.5 text-sm text-muted">{card.title}</p>}
         </div>
         {card.allergenToken && (

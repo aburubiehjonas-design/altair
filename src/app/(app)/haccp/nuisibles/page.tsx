@@ -12,10 +12,11 @@ import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { cancelVisitAction, recordVisitAction, renewSignLinkAction, saveContractAction } from "./actions";
 import { PestDocs } from "./pest-docs";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Nuisibles" };
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 
 export default async function PestPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
@@ -37,11 +38,11 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
             {o.late && <Alert tone="danger" title={`Passage prévu vers le ${fr(o.nextDue)} : en retard`}>Appelez le prestataire, puis notez le passage ci-dessous.</Alert>}
             {o.contractExpired && <Alert tone="danger" title={`Contrat échu le ${fr(c?.endsOn ?? null)}`}>Renouvelez-le ou enregistrez le nouveau contrat.</Alert>}
             <div className="grid grid-cols-3 gap-3">
-              <Card><p className="text-xs font-medium text-muted">Passages sur 12 mois</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-tight text-fg">{o.last12}{c?.visitsPerYear ? <span className="text-sm font-medium tracking-normal text-muted"> / {c.visitsPerYear} prévus</span> : null}</p></Card>
-              <Card><p className="text-xs font-medium text-muted">Avec activité</p><p className={`num mt-2 text-[26px] font-bold leading-none tracking-tight ${o.withActivity ? "text-danger" : "text-fg"}`}>{o.withActivity}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Passages sur 12 mois</p><p className="num mt-2 text-h2 font-bold leading-none tracking-tight text-fg">{o.last12}{c?.visitsPerYear ? <span className="text-sm font-medium tracking-normal text-muted"> / {c.visitsPerYear} prévus</span> : null}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Avec activité</p><p className={`num mt-2 text-h2 font-bold leading-none tracking-tight ${o.withActivity ? "text-danger" : "text-fg"}`}>{o.withActivity}</p></Card>
               <Card><p className="text-xs font-medium text-muted">Prochain passage</p><p className="num mt-2 text-lg font-bold tracking-tight text-fg">{o.nextDue ? fr(o.nextDue) : "Donnée manquante"}</p></Card>
             </div>
-            <h2 className="pt-2 text-[15px] font-semibold text-fg">Registre des passages (24 mois)</h2>
+            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (24 mois)</h2>
             {!o.visits.length ? <EmptyState title="Aucun passage enregistré">Notez le prochain passage du technicien avec le formulaire.</EmptyState> : o.visits.map((v) => (
               <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -74,7 +75,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
                 {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé : {v.cancelReason}</p>}
                 {!v.cancelledAt && (
                   <div className="mt-3 flex flex-wrap items-start gap-3">
-                    {!v.hasSignature && canRecord && <ActionForm action={renewSignLinkAction} hidden={{ id: v.id }} submit={v.signLinkValid ? "Nouveau lien de signature" : "Lien de signature pour le technicien"} buttonClass="inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none" />}
+                    {!v.hasSignature && canRecord && <ActionForm action={renewSignLinkAction} hidden={{ id: v.id }} submit={v.signLinkValid ? "Nouveau lien de signature" : "Lien de signature pour le technicien"} buttonClass="inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none" />}
                     {canManage && <CancelForm id={v.id} action={cancelVisitAction} />}
                   </div>
                 )}
@@ -112,7 +113,7 @@ export default async function PestPage({ searchParams }: { searchParams: Promise
               {c && (
                 <ul className="mb-3 space-y-1 text-sm">
                   <li><span className="font-semibold">{c.providerName}</span>{c.certibiocideNumber ? ` · Certibiocide n° ${c.certibiocideNumber}` : " · n° Certibiocide : Donnée manquante"}</li>
-                  <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
+                  <li className="text-muted">{c.visitsPerYear ? `${pluriel(c.visitsPerYear, "passage")} par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
                   {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[formatPhone(c.contactPhone), c.contactEmail].filter(Boolean).join(" · ")}</li>}
                   <li>{c.hasPlan ? <a href={`/haccp/nuisibles/plan/${c.id}`} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">Voir le plan des pièges</a> : <span className="text-muted">Plan des pièges : Donnée manquante</span>}</li>
                   <li className="pt-1"><span className="text-meta font-medium text-fg">Contrat signé</span>

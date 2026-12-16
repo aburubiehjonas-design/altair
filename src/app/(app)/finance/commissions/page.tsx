@@ -9,11 +9,12 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { archiveFeeRuleAction, saveFeeRuleAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commissions et redevances" };
 const fr = (v: string) => v.replace(/\.?0+$/, "").replace(".", ",");
 const frDay = (d: string) => d.split("-").reverse().join("/");
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs";
 
 function RuleFields({ establishments, d }: { establishments: { id: string; name: string }[]; d: Partial<Record<string, string>> }) {
   const id = d.id ?? "new";
@@ -53,11 +54,11 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
         actions={<ScopeFilter action="/finance/commissions" establishments={scope.establishments} selected={scope.selection} from={scope.period.from} to={scope.period.to} />} />
       {overview.detected.length > 0 && (
         <div className="mb-6" data-detected={overview.detected.length}>
-          <Alert tone="info" title={`${overview.detected.length} plateforme(s) repérée(s) dans vos ventes des 90 derniers jours, sans commission réglée`}>
+          <Alert tone="info" title={`${pluriel(overview.detected.length, "plateforme repérée")} dans vos ventes des 90 derniers jours, sans commission réglée`}>
             <ul className="mt-2 space-y-3">
               {overview.detected.map((d) => (
                 <li key={`${d.establishmentId}-${d.label}`} className="text-sm">
-                  <p><strong>{d.label}</strong> · {estName.get(d.establishmentId)} · {d.tickets} vente(s), {formatEUR(Money.of(d.amountTtc))} TTC</p>
+                  <p><strong>{d.label}</strong> · {estName.get(d.establishmentId)} · {pluriel(d.tickets, "vente")}, {formatEUR(Money.of(d.amountTtc))} TTC</p>
                   {canEdit && (
                     <ActionForm action={saveFeeRuleAction} submit="Ajouter cette commission" className="mt-1 flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}
                       hidden={{ establishmentId: d.establishmentId, kind: "plateforme", label: d.label, basis: "ttc", matchPayment: d.matchPayment ?? "", matchChannel: d.matchChannel ?? "", validFrom: `${today.slice(0, 4)}-01-01` }}>

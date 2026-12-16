@@ -36,7 +36,7 @@ export default async function RhInterviewsPage({ searchParams }: { searchParams:
   const error = one(sp.erreur);
   const small = buttonClass("secondary", "sm");
   const kpi = (value: number, label: string, key: string, tone = "") => (
-    <div className="rounded-[14px] bg-surface-2/70 p-4" data-kpi={key}><p className={`num text-2xl font-bold ${tone}`}>{value}</p><p className="text-xs text-muted">{label}</p></div>
+    <div className="rounded-tile bg-surface-2/70 p-4" data-kpi={key}><p className={`num text-2xl font-bold ${tone}`}>{value}</p><p className="text-xs text-muted">{label}</p></div>
   );
 
   return (
@@ -54,7 +54,7 @@ export default async function RhInterviewsPage({ searchParams }: { searchParams:
           <h2 className="mb-2 text-sm font-semibold">Planifiés</h2>
           <ul className="space-y-2">
             {planned.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-surface px-4 py-3 text-sm" data-planned-review={p.id}>
+              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm" data-planned-review={p.id}>
                 <span className="min-w-0 flex-1"><b>{p.employee.firstName} {p.employee.lastName}</b> · {reviewKindLabel(p.kind)} · <span className={p.scheduledOn! < today ? "text-danger" : ""}>{frDate(p.scheduledOn)}</span>
                   {p.reviewer ? <span className="text-xs text-muted"> · avec {p.reviewer}</span> : null}</span>
                 <Link href={`/rh/entretiens/${p.id}?e=${est.id}`} className={buttonClass("primary", "sm")}>Ouvrir la fiche</Link>
@@ -71,7 +71,7 @@ export default async function RhInterviewsPage({ searchParams }: { searchParams:
             const next = row.due.slice().sort((a, b) => a.dueOn.localeCompare(b.dueOn))[0];
             const last = row.history.find((h) => h.status === "realise");
             return (
-              <li key={row.employee.id} className="flex flex-wrap items-start gap-3 rounded-[12px] border border-border bg-surface px-4 py-3 text-sm" data-review-row={row.employee.id}>
+              <li key={row.employee.id} className="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm" data-review-row={row.employee.id}>
                 <div className="min-w-48 flex-1">
                   <Link href={`/equipe/${row.employee.id}`} className="font-semibold hover:text-accent">{row.employee.firstName} {row.employee.lastName}</Link>
                   <p className="text-xs text-muted">{row.position ?? row.employee.team}{row.hiredOn ? ` · embauche ${frDate(row.hiredOn)}` : ""}</p>

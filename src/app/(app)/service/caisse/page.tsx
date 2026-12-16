@@ -12,6 +12,7 @@ import { EstablishmentPicker, fmtDateTime } from "../../haccp/ui";
 import { CancelForm } from "../../haccp/cancel-form";
 import { cancelCashCountAction, cancelCashWithdrawalAction, cancelWaiterClosingAction } from "../actions";
 import { CashCountForm, CashWithdrawalForm, WaiterClosingForm } from "../forms";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Comptage de caisse" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -59,7 +60,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
                 </tr></tfoot>
               </table></div>
             )}
-            {tills.missing > 0 && tills.recap && <p className="mt-2 text-xs text-warning">{tills.missing} serveur(s) sans caisse connue : le total clôture caisse ne les compte pas encore.</p>}
+            {tills.missing > 0 && tills.recap && <p className="mt-2 text-xs text-warning">{pluriel(tills.missing, "serveur")} sans caisse connue : le total clôture caisse ne les compte pas encore.</p>}
             {tills.warnings.map((w) => <p key={w} className="mt-1 text-xs text-muted">{w}</p>)}
             <p className="mt-2 text-xs text-muted">Calculé automatiquement : chaque ticket de la caisse est rangé sous son serveur et son mode de paiement. Quand Cashpad sera relié, tout se remplit seul à la clôture. Pas de fond de caisse. Contrôle de gestion, pas un résultat comptable : Cashpad reste la caisse officielle.</p>
             <details className="mt-4"><summary className="cursor-pointer text-sm font-semibold text-accent">Saisir une caisse à la main (en secours)</summary>
@@ -121,7 +122,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
               )}
             </Card>
           )}
-          {!finance && day.rows.length > 0 && <Alert tone="success" title={`Vous avez fait ${day.rows.filter((r) => !r.cancelledAt).length} comptage(s) aujourd'hui.`} />}
+          {!finance && day.rows.length > 0 && <Alert tone="success" title={`Vous avez fait ${pluriel(day.rows.filter((r) => !r.cancelledAt).length, "comptage")} aujourd'hui.`} />}
         </div>
       )}
     </>

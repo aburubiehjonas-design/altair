@@ -9,6 +9,7 @@ import { traceStats } from "@/lib/services/haccp-trace";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker, FreshBadge, fmtDateTime } from "../ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Suivi HACCP par jour" };
 
@@ -46,9 +47,9 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
       {!est || !grid ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <Link href={link(shift(grid.days[0]!.day, -1))} aria-label="7 jours précédents" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
+            <Link href={link(shift(grid.days[0]!.day, -1))} aria-label="7 jours précédents" className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
             <p className="text-sm text-muted">Du {grid.days[0]!.day.split("-").reverse().join("/")} au {last!.day.split("-").reverse().join("/")}</p>
-            {last!.today ? <span className="h-11 w-11" aria-hidden /> : <Link href={link(shift(last!.day, 7))} aria-label="7 jours suivants" className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronRight className="h-5 w-5" aria-hidden /></Link>}
+            {last!.today ? <span className="h-11 w-11" aria-hidden /> : <Link href={link(shift(last!.day, 7))} aria-label="7 jours suivants" className="inline-flex h-11 w-11 items-center justify-center rounded-btn border border-border hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"><ChevronRight className="h-5 w-5" aria-hidden /></Link>}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
             <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
@@ -69,7 +70,7 @@ export default async function HaccpDailyPage({ searchParams }: { searchParams: P
                       const d = grid.days[i]!, st = dailyStatus(c, d.open);
                       return (
                         <td key={d.day} className={`h-12 rounded-lg text-center font-semibold tabular-nums ${tone[st]}`}
-                          title={st === "ferme" ? "Fermé" : c.expected ? `${c.done} fait(s) sur ${c.expected} prévu(s)` : `${c.done} enregistrement(s)`}>
+                          title={st === "ferme" ? "Fermé" : c.expected ? `${pluriel(c.done, "fait")} sur ${pluriel(c.expected, "prévu")}` : `${pluriel(c.done, "enregistrement")}`}>
                           {st === "ferme" ? <span className="text-xs font-normal">fermé</span> : c.expected ? `${c.done}/${c.expected}` : c.done}
                         </td>
                       );

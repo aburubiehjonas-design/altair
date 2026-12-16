@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, PenLine, Pin } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
@@ -14,7 +14,7 @@ import { fmtDays, isNegative } from "@/lib/team/leave";
 import { signedHours } from "./heures/format";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
-const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 /**
  * Application salarié « Mon planning » (v0.235) : ses shifts et absences de la semaine publiée, semaine par semaine.
@@ -51,18 +51,18 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
   const thisWeek = monday === mondayOf(today);
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
       {/* v0.272 : périodes envoyées à signer par le responsable. */}
       {toSign.length > 0 && (
-        <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-[16px] border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
-          <span>✍️ {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>
+        <Link href="/mon-planning/signer" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm font-semibold text-fg" data-to-sign>
+          <span><PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}</span>
           <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
         </Link>
       )}
       {tiles.length > 0 && (
         <Link href="/mon-planning/heures" className={cn("mb-4 grid gap-2", tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1")} data-my-counters aria-label="Voir mes heures et compteurs">
           {tiles.map((t) => (
-            <span key={t.label} className="min-w-0 rounded-[16px] border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong">
+            <span key={t.label} className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong">
               <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
               <span className={cn("num block text-lg font-bold leading-tight tracking-[-0.02em]", t.tone === "danger" ? "text-danger" : "text-fg")}>{t.value}</span>
               <span className="block truncate text-xs text-muted">{t.sub}</span>
@@ -91,18 +91,18 @@ export default async function MyPlanningApp({ searchParams }: { searchParams: Pr
               const isToday = d === today;
               const off = !shifts.length && !abs.length;
               return (
-                <li key={d} className={cn("flex gap-3 rounded-[16px] border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
+                <li key={d} className={cn("flex gap-3 rounded-2xl border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5", isToday ? "border-accent ring-1 ring-accent/30" : "border-border")} aria-current={isToday ? "date" : undefined}>
                   <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
                     <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", isToday ? "text-accent" : "text-muted")}>{DAY_LABELS[i]!.slice(0, 3)}</p>
                     <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
                     {changed.has(d) && <Badge tone="warning" className="mt-0.5 px-1.5">Modifié</Badge>}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5 self-center md:self-stretch">
-                    {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">📌 {w.notes[d]}</p>}
+                    {w.notes[d] && <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg"><Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}</p>}
                     {abs.map((a) => <p key={a.kind + a.part} className="text-sm font-medium text-fg md:break-words md:text-xs md:hyphens-auto">{absenceLabel(a.kind)}{PART[a.part]}</p>)}
                     {shifts.map((x) => (
                       <div key={x.id}>
-                        <p className="num flex flex-wrap items-center gap-2 text-[17px] font-bold text-fg md:text-sm">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
+                        <p className="num flex flex-wrap items-center gap-2 text-lead font-bold text-fg md:text-sm">{x.startTime} – {x.endTime}{x.tag && <Badge tone="accent">{x.tag}</Badge>}</p>
                         <p className="text-xs text-muted">{x.team} · {fmtHours(x.minutes)}{x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}</p>
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
                         {x.validated && <p className="mt-0.5 flex items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{x.noShow ? "Absence constatée" : `Validé${x.actualStart ? ` : ${x.actualStart} – ${x.actualEnd}` : ""}`}</p>}

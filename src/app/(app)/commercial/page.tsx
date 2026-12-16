@@ -12,6 +12,7 @@ import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives"
 import { loadScope } from "../scope-data";
 import { frDay } from "../devis/ui";
 import { STAGE_TONE } from "./ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commercial" };
 const FILTERS: { code: LeadFilter; label: string }[] = [
@@ -43,20 +44,20 @@ export default async function CommercialPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Demandes commerciales" description="Groupes, privatisations, séminaires et traiteur : chaque demande suivie de l'appel au devis accepté, avec ses relances."
-        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
+        actions={manage ? <Link href="/commercial/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle demande</Link> : undefined} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card><p className="text-meta font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.openCount}</p><p className="mt-2 text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Devis en attente</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{eur(st.openQuotedTtc)}</p>
+        <Card><p className="text-meta font-medium text-muted">Demandes en cours</p><p className="num mt-2.5 text-xl font-bold leading-none tracking-[-0.035em] sm:text-h2 text-fg">{st.openCount}</p><p className="mt-2 text-xs text-muted">{list.due ? `${list.due} à relancer aujourd'hui ou en retard` : "aucune relance en retard"}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Devis en attente</p><p className="num mt-2.5 text-xl font-bold leading-none tracking-[-0.035em] sm:text-h2 text-fg">{eur(st.openQuotedTtc)}</p>
           <p className="mt-2 text-xs text-muted">TTC{hasBudget ? ` · + ${eur(st.openBudgetTtc)} de budgets annoncés (estimation)` : ""}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Signé sur 12 mois</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-success">{eur(st.wonTtc)}</p><p className="mt-2 text-xs text-muted">devis acceptés, TTC · {st.wonCount} demande(s)</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Taux de transformation</p><p className="num mt-2.5 text-[20px] font-bold leading-none tracking-[-0.035em] sm:text-[26px] text-fg">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="mt-2 text-xs text-muted">{st.wonCount} gagnée(s), {st.lostCount} perdue(s)</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Signé sur 12 mois</p><p className="num mt-2.5 text-xl font-bold leading-none tracking-[-0.035em] sm:text-h2 text-success">{eur(st.wonTtc)}</p><p className="mt-2 text-xs text-muted">devis acceptés, TTC · {pluriel(st.wonCount, "demande")}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Taux de transformation</p><p className="num mt-2.5 text-xl font-bold leading-none tracking-[-0.035em] sm:text-h2 text-fg">{st.conversionPct === null ? "Donnée manquante" : `${st.conversionPct} %`}</p><p className="mt-2 text-xs text-muted">{pluriel(st.wonCount, "gagnée")}, {pluriel(st.lostCount, "perdue")}</p></Card>
       </div>
       <form method="get" action="/commercial" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
         {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
         {columns && <input type="hidden" name="vue" value="colonnes" />}
-        <input name="q" defaultValue={q} placeholder="Objet, contact ou société…" aria-label="Rechercher une demande" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
-        <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
+        <input name="q" defaultValue={q} placeholder="Objet, contact ou société…" aria-label="Rechercher une demande" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
+        <button type="submit" className="h-11 rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {FILTERS.map((f) => {

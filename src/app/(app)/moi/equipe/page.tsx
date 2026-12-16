@@ -21,7 +21,7 @@ export default async function TeamDirectory({ searchParams }: { searchParams: Pr
         <div className="grid gap-6 lg:grid-cols-2">
           {teams.map((t) => (
             <Card key={t}>
-              <h2 className="mb-2 text-[15px] font-semibold text-fg">{t} <span className="font-normal text-muted">· {people.filter((p) => p.team === t).length}</span></h2>
+              <h2 className="mb-2 text-body font-semibold text-fg">{t} <span className="font-normal text-muted">· {people.filter((p) => p.team === t).length}</span></h2>
               <ul className="divide-y divide-border">
                 {people.filter((p) => p.team === t).map((p) => (
                   <li key={p.id} className="flex items-center gap-3 py-2.5">

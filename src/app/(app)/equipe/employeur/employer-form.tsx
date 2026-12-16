@@ -24,10 +24,10 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {compact && <input type="hidden" name="keepEstablishment" value="1" />}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Signataire des documents</legend>
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">Signataire des documents</legend>
         <div>
           <Label htmlFor="em-representativeCivility">Civilité</Label>
-          <select id="em-representativeCivility" name="representativeCivility" defaultValue={values.representativeCivility ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
+          <select id="em-representativeCivility" name="representativeCivility" defaultValue={values.representativeCivility ?? ""} className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg">
             <option value="">Non précisé</option><option value="Monsieur">Monsieur</option><option value="Madame">Madame</option>
           </select>
         </div>
@@ -36,7 +36,7 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {compact && f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
       </fieldset>
       {!compact && <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Établissement</legend>
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">Établissement</legend>
         <div className="sm:col-span-2">
           {f("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres" }, true)}
           <SiretAutofill inputId="em-siret" fill={{ representativeName: "em-representativeName", representativeTitle: "em-representativeTitle", apeCode: "em-apeCode",
@@ -54,7 +54,7 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {f("city", "Ville")}
       </fieldset>}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-[15px] font-semibold text-fg">Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)</legend>
+        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)</legend>
         {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
         {f("urssafNumber", "Numéro de cotisant URSSAF", { placeholder: "Sur vos courriers ou votre compte URSSAF" }, true)}
         {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
@@ -65,7 +65,7 @@ export function EmployerForm({ establishmentId, values, compact = false }: { est
         {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", { maxLength: 3, inputMode: "numeric", placeholder: "3 chiffres, sur un accusé de DPAE" })}
         <div>
           <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
-          <select id="em-videoSurveillance" name="videoSurveillance" defaultValue={values.videoSurveillance ?? ""} className="h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg">
+          <select id="em-videoSurveillance" name="videoSurveillance" defaultValue={values.videoSurveillance ?? ""} className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg">
             <option value="">Non précisé</option><option value="oui">Oui</option><option value="non">Non</option>
           </select>
           <p className="mt-1 text-xs text-muted">Non : la clause vidéo n&apos;est pas écrite dans les contrats.</p>

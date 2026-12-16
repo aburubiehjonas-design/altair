@@ -12,11 +12,12 @@ import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/comp
 import { EstablishmentPicker } from "../haccp/ui";
 import { cashSettingsAction } from "./actions";
 import { TreasuryChart } from "./chart";
+import { pluriel } from "@/lib/format/pluriel";
 
 const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const eur = (v: string) => formatEUR(Money.of(v));
-const sel = "h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
+const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
 const KIND: Record<DueItem["kind"], { label: string; tone: "neutral" | "info" | "warning" | "success" }> = {
   fournisseur: { label: "Fournisseur", tone: "neutral" }, client: { label: "Client", tone: "success" }, tva: { label: "TVA", tone: "warning" }, prevu: { label: "Prévu", tone: "info" },
 };
@@ -32,7 +33,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
   const manage = hasPermission(ctx.role, "bank.manage");
   const p = await cashPosition(ctx, est.id, today, horizon);
   const alerts = cashAlertsOf(p, est.id);
-  const pill = (on: boolean) => `inline-flex h-11 items-center rounded-[10px] border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+  const pill = (on: boolean) => `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
 
   return (
     <>
@@ -40,7 +41,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
         description={`${p.establishment} · ${p.connected ? "lu automatiquement dans Pennylane" : "Pennylane non connecté"}${p.pennylane.lastSyncAt ? ` · dernière lecture le ${fr(p.pennylane.lastSyncAt.toISOString().slice(0, 10))}` : ""}`}
         actions={<div className="flex flex-wrap items-end gap-2">
           <EstablishmentPicker action="/banque" establishments={establishments} selected={est.id} />
-          <Link href={`/banque/pennylane?e=${est.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm lg:h-10"><RefreshCw className="h-4 w-4" aria-hidden />{p.connected ? "Synchroniser Pennylane" : "Connecter Pennylane"}</Link>
+          <Link href={`/banque/pennylane?e=${est.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm lg:h-10"><RefreshCw className="h-4 w-4" aria-hidden />{p.connected ? "Synchroniser Pennylane" : "Connecter Pennylane"}</Link>
         </div>} />
 
       {p.warnings.map((w) => <div key={w} className="mb-3"><Alert tone="warning" title={w} /></div>)}
@@ -61,7 +62,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
 
       {p.series.length > 0 && (
         <Card className="mb-6">
-          <h2 className="mb-1 text-[15px] font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
+          <h2 className="mb-1 text-body font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
           <p className="mb-3 text-xs text-muted">Prévision, pas un résultat comptable : solde actuel + factures à payer et à encaisser à leur échéance + flux prévus + TVA estimée{p.salesTotal ? ` + ${eur(p.salesTotal)} d'encaissements de ventes estimés` : ""}. {p.salesNote}</p>
           <TreasuryChart series={p.series} threshold={p.threshold} />
         </Card>
@@ -69,7 +70,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-2 text-[15px] font-semibold text-fg">Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span></h2>
+          <h2 className="mb-2 text-body font-semibold text-fg">Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span></h2>
           {p.due.length ? <ul className="divide-y divide-border text-sm">{p.due.slice(0, 60).map((d, k) => (
             <li key={`${d.kind}-${d.ref ?? k}-${d.date}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5">
               <span className={`shrink-0 text-xs sm:w-24 ${d.overdue ? "font-semibold text-warning" : "text-muted"}`}>{d.overdue ? `En retard (${fr(d.date)})` : day(d.date)}</span>
@@ -81,7 +82,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-[15px] font-semibold text-fg">Comptes</h2>
+          <h2 className="mb-2 text-body font-semibold text-fg">Comptes</h2>
           {p.accounts.length ? <ul className="divide-y divide-border text-sm">{p.accounts.map((a, k) => (
             <li key={k} className="flex items-center justify-between gap-2 py-2.5">
               <span><span className="font-medium">{a.name}</span><span className="block text-xs text-muted">{a.source}{a.currency && a.currency !== "EUR" ? ` · ${a.currency}` : ""}</span></span>
@@ -89,7 +90,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
             </li>
           ))}</ul> : <p className="text-sm text-muted">Donnée manquante : aucun compte lu dans Pennylane ni ajouté dans ALTAIR.</p>}
 
-          <h2 className="mb-2 mt-5 text-[15px] font-semibold text-fg">TVA estimée</h2>
+          <h2 className="mb-2 mt-5 text-body font-semibold text-fg">TVA estimée</h2>
           {p.vat.length ? <ul className="divide-y divide-border text-sm">{p.vat.map((v) => (
             <li key={v.dueDate} className="py-2">
               <div className="flex items-center justify-between gap-2"><span>{fr(v.period.from)} → {fr(v.period.to)} · échéance {fr(v.dueDate)}</span><span className="num font-semibold">{v.net === null ? "Donnée manquante" : eur(v.net)}</span></div>
@@ -100,8 +101,8 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
         </Card>
 
         <Card className="min-w-0 xl:col-span-2">
-          <h2 className="mb-1 text-[15px] font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
-          <p className="mb-2 text-xs text-muted">{p.txStats.total} transaction(s) · {p.txStats.classified} classée(s) automatiquement · {p.txStats.matched} rapprochée(s) d&apos;une facture ou d&apos;une journée de ventes. Classement : catégorie posée dans Pennylane, sinon <Link href={`/banque/comptes?e=${est.id}`} className="text-accent hover:underline">vos règles</Link>. Rien n&apos;est modifié dans Pennylane.</p>
+          <h2 className="mb-1 text-body font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
+          <p className="mb-2 text-xs text-muted">{pluriel(p.txStats.total, "transaction")} · {pluriel(p.txStats.classified, "classée")} automatiquement · {pluriel(p.txStats.matched, "rapprochée")} d&apos;une facture ou d&apos;une journée de ventes. Classement : catégorie posée dans Pennylane, sinon <Link href={`/banque/comptes?e=${est.id}`} className="text-accent hover:underline">vos règles</Link>. Rien n&apos;est modifié dans Pennylane.</p>
           {p.txs.length ? <div className="overflow-x-auto"><table className={`${tableClass} min-w-[640px]`}>
             <thead><tr className="text-left text-xs text-muted"><th className="py-1.5 pr-2 font-medium">Date</th><th className="pr-2 font-medium">Libellé</th><th className="pr-2 font-medium">Catégorie</th><th className="pr-2 font-medium">Rapprochement</th><th className="text-right font-medium">Montant</th></tr></thead>
             <tbody className="divide-y divide-border">{p.txs.slice(0, 80).map((t) => (
@@ -120,7 +121,7 @@ export async function CashView({ ctx, sp, establishments, est, today }: {
 
         {manage && (
           <Card className="min-w-0">
-            <h2 className="mb-1 text-[15px] font-semibold text-fg">Réglages</h2>
+            <h2 className="mb-1 text-body font-semibold text-fg">Réglages</h2>
             <p className="mb-3 text-xs text-muted">Seule information à donner une fois : le régime de TVA et son jour d&apos;échéance dépendent de votre dossier, ALTAIR ne les devine pas. Demandez-les à votre expert-comptable.</p>
             <ActionForm action={cashSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
               <div><Label htmlFor="c-reg">Déclaration de TVA</Label>

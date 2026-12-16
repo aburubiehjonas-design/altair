@@ -5,7 +5,7 @@ import { CalendarDays, Printer, QrCode } from "lucide-react";
 import type { MenuGoogleState } from "@/lib/services/menu-google";
 import { createMenuLinkAction, setMenuGoogleAction } from "./actions";
 
-const small = "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const frDateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 
 /**

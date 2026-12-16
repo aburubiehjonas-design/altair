@@ -38,7 +38,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
   return (
     <>
       <ModuleHeader title="Réceptions" addHref="/achats/catalogue" addLabel="Commander">{scope.establishments.length > 1 ? (
-          <AutoForm className="flex items-center gap-2" label="Établissement"><Select name="e" defaultValue={scope.selection} className="h-10 max-w-[9.5rem] truncate text-[14px] sm:max-w-none" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></AutoForm>
+          <AutoForm className="flex items-center gap-2" label="Établissement"><Select name="e" defaultValue={scope.selection} className="h-10 max-w-[9.5rem] truncate text-sm sm:max-w-none" aria-label="Établissement"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></AutoForm>
         ) : null}</ModuleHeader>
       <StatusTabs label="État des réceptions" active={etat} items={[
         { key: "", label: "Toutes", count: flat.length, href: href("") },
@@ -59,7 +59,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
         <div className="space-y-6 lg:hidden">
           {days.map((d) => (
             <section key={d.day} aria-label={longDay(d.day, today)} data-reception-day={d.day}>
-              <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d.day, today)}</h2>
+              <h2 className="mb-3 text-body font-medium text-muted">{longDay(d.day, today)}</h2>
               <ul className="space-y-3">
                 {d.orders.map((o) => (
                   <li key={o.id}>
@@ -69,7 +69,7 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
                         <span className="absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-warning text-white" aria-hidden><Truck className="h-3.5 w-3.5" /></span>
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[17px] font-bold">{o.supplierName}</p>
+                        <p className="truncate text-lead font-bold">{o.supplierName}</p>
                         <p className="truncate text-sm text-muted">{[o.number ?? "Sans numéro", scope.establishments.length > 1 ? o.establishmentName : null].filter(Boolean).join(" · ")}
                           {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}</p>
                         <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}><Clock className="h-4 w-4" aria-hidden />{chipLabel(o.state, d.day, o.confirmed)}</span>
@@ -109,7 +109,7 @@ function ReceptionTable({ rows, logos, multi }: { rows: { o: import("@/lib/servi
             <tr key={o.id} className="group relative border-b border-border last:border-0 hover:bg-surface-2/50" data-reception={o.state}>
               <td className="px-5 py-4"><Link href={`/achats/commandes/${o.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
                 <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={logos.get(o.supplierId) ?? null} />
-                <span className="min-w-0"><span className="block truncate text-[15px] font-bold">{o.supplierName}</span>
+                <span className="min-w-0"><span className="block truncate text-body font-bold">{o.supplierName}</span>
                   <span className="block truncate text-xs text-muted">{[o.number ?? "Sans numéro", `${o.lines} référence${o.lines > 1 ? "s" : ""}`, multi ? o.establishmentName : null].filter(Boolean).join(" · ")}</span></span>
               </Link></td>
               <td className="px-3 py-4 text-muted">{o.orderedOn ? shortDay(o.orderedOn) : "Non datée"}</td>

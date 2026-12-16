@@ -10,6 +10,7 @@ import { CURRENT_RELEASE } from "@/lib/releases";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { CommentForm, DeleteIdeaForm, MergeForm, StatusForm } from "../forms";
 import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDateTime, frDay } from "../ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Idée" };
 
@@ -82,7 +83,7 @@ export default async function IdeaPage({ params, searchParams }: { params: Promi
           {f.canDelete && (
             <Card data-idea-delete>
               <CardTitle hint={f.canManage ? "Réservé à la direction et à l'auteur" : "Vous en êtes l'auteur"}>Supprimer</CardTitle>
-              <p className="mb-3 text-xs text-muted">Définitif : l&apos;idée, ses votes, ses commentaires et sa capture sont effacés{f.merged.length ? `, ainsi que les ${f.merged.length} idée(s) regroupée(s) ici` : ""}. Le journal d&apos;audit en garde la trace.</p>
+              <p className="mb-3 text-xs text-muted">Définitif : l&apos;idée, ses votes, ses commentaires et sa capture sont effacés{f.merged.length ? `, ainsi que les ${pluriel(f.merged.length, "idée regroupée")} ici` : ""}. Le journal d&apos;audit en garde la trace.</p>
               <DeleteIdeaForm id={it.id} number={it.number} />
             </Card>
           )}

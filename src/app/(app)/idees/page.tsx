@@ -7,6 +7,7 @@ import { FEEDBACK_KINDS, FEEDBACK_STATUSES, moduleLabel, moduleOptions } from "@
 import { Alert, Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { IdeasNav } from "./nav";
 import { IdeaLink, KindBadge, StatusBadge, VoteButton, frDay } from "./ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Idées et suggestions" };
 
@@ -67,7 +68,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <StatusBadge status={it.status} /><KindBadge kind={it.kind} />
                     <span>{moduleLabel(it.module)}</span><span>·</span><span>{it.authorName}, le {frDay(it.createdAt)}</span>
-                    {it.comments > 0 && <><span>·</span><span>{it.comments} commentaire(s)</span></>}
+                    {it.comments > 0 && <><span>·</span><span>{pluriel(it.comments, "commentaire")}</span></>}
                   </div>
                   {it.statusNote && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-fg/80">{it.statusNote}</p>}
                 </div>

@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AutomationError, createRule, deleteRule, previewRule, setPaused, setRuleEnabled, updateRule, type RuleInput } from "@/lib/services/automations";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -62,7 +63,7 @@ export async function previewAction(_p: FormState, f: FormData): Promise<FormSta
     const notes = [...new Set(r.flatMap((x) => x.notes ?? []))].slice(0, 3);
     if (!total) return { status: "success", message: `Rien à signaler en ce moment pour cette règle.${notes.length ? ` ${notes.join(" ")}` : ""}` };
     const lines = r.filter((x) => x.items.length).map((x) => `${x.name} : ${x.items.slice(0, 3).map((i) => i.title).join(" ; ")}${x.items.length > 3 ? ` (+${x.items.length - 3})` : ""}`);
-    return { status: "success", message: `En ce moment, ${total} situation(s) : ${lines.join(" · ")}` };
+    return { status: "success", message: `En ce moment, ${pluriel(total, "situation")} : ${lines.join(" · ")}` };
   } catch (e) { return fail(e); }
 }
 

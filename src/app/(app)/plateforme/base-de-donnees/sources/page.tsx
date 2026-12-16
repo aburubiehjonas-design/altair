@@ -6,6 +6,7 @@ import { dbSources } from "@/lib/services/db-explorer";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, num } from "../format";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Sources des données" };
 export const dynamic = "force-dynamic";
@@ -53,11 +54,11 @@ export default async function DatabaseSourcesPage() {
             {d.channels.map((c) => (
               <li key={c.source ?? "?"} className="rounded-xl border border-border p-4">
                 <p className="font-semibold text-fg">{CHANNEL[c.source ?? ""] ?? c.source ?? "Non précisé (anciennes lignes)"}</p>
-                <p className="text-sm text-muted">{num(c.n)} écritures ({total ? Math.round((c.n / total) * 100) : 0} %) · {num(c.orgs)} organisation(s)</p>
+                <p className="text-sm text-muted">{num(c.n)} écritures ({total ? Math.round((c.n / total) * 100) : 0} %) · {pluriel(num(c.orgs), "organisation")}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted">{num(d.tablets)} tablette(s) appairée(s) en service.</p>
+          <p className="mt-3 text-sm text-muted">{pluriel(num(d.tablets), "tablette appairée")} en service.</p>
         </Card>
       </div>
     </>

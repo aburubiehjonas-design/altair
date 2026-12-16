@@ -5,6 +5,7 @@ import { applyPriceListAction, previewPriceListAction, type ApplyState, type Pre
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { pluriel } from "@/lib/format/pluriel";
 
 const idle: PriceImportState = { status: "idle" };
 const applyIdle: ApplyState = { status: "idle", message: null };
@@ -154,20 +155,20 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
       {state.accounts.map((id) => <input key={id} type="hidden" name="account" value={id} />)}
       <p className="text-xs text-muted">
         {state.supplierName && <span className="mr-1 font-semibold text-fg" data-price-recognized>Fournisseur reconnu : {state.supplierName} ·</span>}
-        {state.fileName} · {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {state.rows.length} ligne(s)
+        {state.fileName} · {state.headerLine ? `en-tête ligne ${state.headerLine}` : "lu sur la photo, vérifiez les prix"} · colonnes lues : {[state.columns.ref, state.columns.name, state.columns.price].filter(Boolean).join(", ")} · {pluriel(state.rows.length, "ligne")}
       </p>
       <div className="flex flex-wrap gap-2 text-xs">
-        {counts.strong > 0 && <Badge tone="danger">{counts.strong} hausse(s) &gt; {t} %</Badge>}
-        <Badge tone="warning">{counts.up} hausse(s)</Badge>
-        <Badge tone="success">{counts.down} baisse(s)</Badge>
-        {counts.unknown > 0 && <Badge>{counts.unknown} ligne(s) non applicable(s)</Badge>}
+        {counts.strong > 0 && <Badge tone="danger">{pluriel(counts.strong, "hausse")} &gt; {t} %</Badge>}
+        <Badge tone="warning">{pluriel(counts.up, "hausse")}</Badge>
+        <Badge tone="success">{pluriel(counts.down, "baisse")}</Badge>
+        {counts.unknown > 0 && <Badge>{pluriel(counts.unknown, "ligne")} non applicable(s)</Badge>}
       </div>
       {/* Tout cocher / Tout décocher (Jonas, 13/12/2026) : prix et nouveaux produits ensemble. */}
       <div className="flex gap-2" data-price-check-all>
         <button type="button" onClick={() => { setChecked(new Set(state.rows.filter(applicable).map((x) => x.line))); setCreating(new Set(state.rows.filter((x) => x.proposal).map((x) => x.line))); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong">Tout cocher</button>
         <button type="button" onClick={() => { setChecked(new Set()); setCreating(new Set()); }} className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:border-border-strong" data-price-uncheck-all>Tout décocher</button>
       </div>
-      {counts.strong > 0 && <Alert tone="danger" title={`${counts.strong} produit(s) augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
+      {counts.strong > 0 && <Alert tone="danger" title={`${pluriel(counts.strong, "produit")} augmentent de plus de ${t} %`}>Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.</Alert>}
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted">
           <thead><tr><th className="w-8"><span className="sr-only">Appliquer</span></th><th>Ligne du fichier</th><th>Produit ALTAIR</th><th className="text-right">Ancien prix</th><th className="text-right">Nouveau prix</th><th className="text-right">Variation</th><th>État</th></tr></thead>

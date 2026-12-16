@@ -8,6 +8,7 @@ import { PreBilanError, getPreBilan, type PreBilan } from "@/lib/services/pre-bi
 import { Alert, Card, CardTitle, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Pré-bilan de l'exercice" };
 
@@ -59,7 +60,7 @@ export default async function PreBilanPage({ searchParams }: { searchParams: Pro
               <Select id="pb-y" name="annee" defaultValue={String(year)} className="h-9 text-meta">
                 {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
               </Select></div>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

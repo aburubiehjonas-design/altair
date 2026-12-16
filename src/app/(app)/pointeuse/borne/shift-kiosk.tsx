@@ -8,6 +8,7 @@ import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock"
 import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPunchAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 type PhotoMode = "jamais" | "hasard" | "toujours";
 type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: PhotoMode };
@@ -208,7 +209,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
             {online ? <Wifi className="h-5 w-5 shrink-0 text-success" aria-hidden /> : <WifiOff className="h-5 w-5 shrink-0 text-warning" aria-hidden />}
             <span className="min-w-0 text-sm">
               <span className="block font-semibold">{online ? "Vous êtes en ligne" : "Hors ligne"}</span>
-              <span className="block text-xs text-muted">{queued ? `${queued} pointage(s) en attente d'envoi` : `Dernière synchronisation ${syncAgo < 1 ? "à l'instant" : `il y a ${syncAgo} minute${syncAgo > 1 ? "s" : ""}`}`}</span>
+              <span className="block text-xs text-muted">{queued ? `${pluriel(queued, "pointage")} en attente d'envoi` : `Dernière synchronisation ${syncAgo < 1 ? "à l'instant" : `il y a ${syncAgo} minute${syncAgo > 1 ? "s" : ""}`}`}</span>
             </span>
           </div>
           <button type="button" onClick={() => { void flush(); void refresh(); }} aria-label="Actualiser" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-surface shadow-xs hover:bg-surface-2">
@@ -259,7 +260,7 @@ export function ShiftKiosk({ establishmentId, establishmentName, initial }: {
       )}
 
       {flow && (
-        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#1d1a1b]/45 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-coal/45 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="kiosk-dialog-title">
           <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="kiosk-dialog-title" className="font-display text-2xl font-bold tracking-[-0.02em]">
@@ -388,12 +389,12 @@ function PhotoStep({ required, onDone, onSkip }: { required: boolean; onDone: (j
 
   return (
     <div className="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
-      <div className="relative overflow-hidden rounded-2xl bg-[#1d1a1b]">
+      <div className="relative overflow-hidden rounded-2xl bg-coal">
         <video ref={video} muted playsInline className={`aspect-[4/3] w-full -scale-x-100 object-cover ${failed ? "hidden" : ""}`} aria-label="Aperçu de la caméra" />
         {failed && (
           <div className="grid aspect-[4/3] place-items-center p-6 text-center text-sm text-white/80">
             <div><Camera className="mx-auto mb-2 h-8 w-8" aria-hidden />{required ? "La photo est obligatoire pour pointer et la caméra ne répond pas." : "La caméra ne répond pas."}
-              {!required && <button type="button" onClick={onSkip} className="mt-3 block w-full rounded-xl bg-white px-4 py-3 font-semibold text-[#1d1a1b] touch-manipulation">Continuer sans photo</button>}
+              {!required && <button type="button" onClick={onSkip} className="mt-3 block w-full rounded-xl bg-white px-4 py-3 font-semibold text-coal touch-manipulation">Continuer sans photo</button>}
               <button type="button" onClick={() => { closeKioskCamera(); setFailed(false); setCount(null); setAttempt((n) => n + 1); }} className="mt-3 block w-full rounded-xl bg-white/15 px-4 py-3 font-semibold text-white touch-manipulation">Réessayer</button>
               <span className="mt-2 block text-xs text-white/60">Pour ne plus avoir à autoriser la caméra : sur iPad, Réglages › Safari › Caméra › Autoriser ; sur Android (Chrome), cadenas de la barre d&apos;adresse › Caméra › Autoriser. Toujours rien ? Prévenez votre responsable.</span></div>
           </div>

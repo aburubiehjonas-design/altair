@@ -11,6 +11,8 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select, b
 import { DevelopmentNav, fieldLabel } from "@/components/team/development-nav";
 import { loadScope } from "../../scope-data";
 import { addSkillAction, archiveSkillAction, installSkillsAction, saveSkillGridAction } from "../developpement-actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Compétences" };
 const CELL = ["bg-surface-3 text-muted", "bg-warning/12 text-warning", "bg-info/12 text-info", "bg-success/12 text-success", "bg-accent-soft text-accent"];
@@ -37,7 +39,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer">
         {scope.establishments.length > 1 && <div><label htmlFor="k-e" className={fieldLabel}>Établissement</label><Select id="k-e" name="e" defaultValue={scope.selection} className="h-9 text-meta"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
         <div><label htmlFor="k-t" className={fieldLabel}>Équipe</label><Select id="k-t" name="equipe" defaultValue={team ?? ""} className="h-9 text-meta"><option value="">Toutes</option>{teams.map((t) => <option key={t}>{t}</option>)}</Select></div>
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
 
       {!m.skills.length ? (
@@ -46,7 +48,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
         </EmptyState>
       ) : (
         <>
-          {fragile.length > 0 && <div className="mb-4"><Alert tone="warning" title={`${fragile.length} poste(s) fragile(s)`}>{fragile.map((k) => `${k.name} (${k.coverage.autonomous} autonome${k.coverage.autonomous > 1 ? "s" : ""})`).join(" · ")}. Formez une deuxième personne au niveau « {skillLevelLabel(AUTONOMOUS_LEVEL)} » au moins.</Alert></div>}
+          {fragile.length > 0 && <div className="mb-4"><Alert tone="warning" title={`${pluriel(fragile.length, "poste fragile")}`}>{fragile.map((k) => `${k.name} (${k.coverage.autonomous} autonome${k.coverage.autonomous > 1 ? "s" : ""})`).join(" · ")}. Formez une deuxième personne au niveau « {skillLevelLabel(AUTONOMOUS_LEVEL)} » au moins.</Alert></div>}
           <Card>
             <CardTitle hint={`Niveaux : ${SKILL_LEVELS.map((l) => `${l.short} ${l.label.toLowerCase()}`).join(" · ")}`}>Grille des compétences</CardTitle>
             {!m.employees.length ? <p className="text-sm text-muted">Aucun salarié dans ce périmètre.</p> : (

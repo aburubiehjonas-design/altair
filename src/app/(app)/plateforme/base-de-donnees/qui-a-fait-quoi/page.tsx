@@ -6,6 +6,7 @@ import { dbActivity } from "@/lib/services/db-explorer";
 import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE } from "../format";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Qui a fait quoi" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function DatabaseActivityPage({ searchParams }: { searchPar
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <Card data-db-activity>
         <CardTitle hint="Journal enchaîné : chaque ligne contient l'empreinte de la précédente, contrôlé chaque nuit. Les champs modifiés sont listés, jamais leurs valeurs personnelles."
-          action={d.chains.total ? (d.chains.failed ? <Badge tone="danger">{d.chains.failed} chaîne(s) en défaut</Badge> : <Badge tone="success">Chaînes intactes ({d.chains.total})</Badge>) : <Badge tone="neutral">Pas encore contrôlé</Badge>}>
+          action={d.chains.total ? (d.chains.failed ? <Badge tone="danger">{pluriel(d.chains.failed, "chaîne")} en défaut</Badge> : <Badge tone="success">Chaînes intactes ({d.chains.total})</Badge>) : <Badge tone="neutral">Pas encore contrôlé</Badge>}>
           Qui a fait quoi
         </CardTitle>
         <form className="mb-4 flex flex-wrap items-end gap-2" method="get">

@@ -9,6 +9,7 @@ import { DeleteEstablishmentForm } from "./form";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Supprimer un établissement" };
 
@@ -37,7 +38,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
       <PageHeader eyebrow="Administration" title={`Supprimer « ${p.establishment.name} »`} description="La suppression est définitive : rien ne pourra être récupéré ensuite." />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={`${p.total} élément(s) au total`}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
           {p.groups.length === 0 ? <p className="text-sm text-muted">Aucune donnée enregistrée pour cet établissement : seule sa fiche sera effacée.</p> : (
             <ul className="space-y-3 text-sm">
               {p.groups.map((g) => (
@@ -52,7 +53,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           )}
           <p className="mt-3 text-xs text-muted">
             Les photos et documents enregistrés pour cet établissement sont effacés avec lui.
-            {p.accessesRemoved > 0 ? ` ${p.accessesRemoved} membre(s) perdront l'accès à cet établissement ; leurs comptes restent actifs.` : " Les comptes des membres restent actifs."}
+            {p.accessesRemoved > 0 ? ` ${pluriel(p.accessesRemoved, "membre")} perdront l'accès à cet établissement ; leurs comptes restent actifs.` : " Les comptes des membres restent actifs."}
             {" "}Le journal d&apos;audit est conservé.
           </p>
         </Card>

@@ -12,8 +12,8 @@ import { EstablishmentPicker } from "../../ui";
 
 export const metadata: Metadata = { title: "Modifier le plan de nettoyage" };
 
-const iconBtn = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent";
-const textBtn = "inline-flex h-8 shrink-0 items-center rounded-[10px] px-2.5 text-xs font-semibold";
+const iconBtn = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent";
+const textBtn = "inline-flex h-8 shrink-0 items-center rounded-btn px-2.5 text-xs font-semibold";
 
 /** Monter, descendre, modifier, supprimer (ou réactiver un élément retiré) : une rangée de boutons par zone et par poste. */
 function Controls({ kind, id, name, archived, first, last, editHref }: { kind: "zone" | "task"; id: string; name: string; archived: boolean; first: boolean; last: boolean; editHref: string }) {
@@ -56,7 +56,7 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Modifier le plan de nettoyage"
         actions={<><EstablishmentPicker action="/haccp/nettoyage/plan" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {est && <Link href={`/haccp/nettoyage?e=${est.id}`} className="inline-flex h-10 items-center self-end rounded-[10px] px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg">Retour au nettoyage</Link>}</>} />
+          {est && <Link href={`/haccp/nettoyage?e=${est.id}`} className="inline-flex h-10 items-center self-end rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg">Retour au nettoyage</Link>}</>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">

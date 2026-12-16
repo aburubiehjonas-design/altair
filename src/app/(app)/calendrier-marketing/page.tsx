@@ -96,7 +96,7 @@ export default async function CalendrierMarketingPage({ searchParams }: { search
       )}
 
       <section data-calendar-events>
-        <h2 className="mb-3 text-[15px] font-semibold">À venir</h2>
+        <h2 className="mb-3 text-body font-semibold">À venir</h2>
         {events.length === 0 ? <EmptyState title="Aucun événement">Ajoutez un match, une soirée ou un moment de l&apos;année.</EmptyState> : (
           <ul className="space-y-3">{events.map((e) => {
             const k = eventKind(e.kind);

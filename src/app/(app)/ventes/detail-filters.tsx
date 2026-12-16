@@ -1,5 +1,6 @@
 import { CHANNEL_LABELS, WEEKDAYS, type SalesDetailFilters } from "@/lib/finance";
 import { buttonClass } from "@/components/ui/primitives";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || null;
 
@@ -28,7 +29,7 @@ export function detailQuery(base: { e: string; from: string; to: string }, f: Sa
   return q.toString();
 }
 
-const sel = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
+const sel = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 
 export function DetailFilterForm({ action, establishments, selection, period, filters, options, extra, children }: {
   action: string; establishments: { id: string; name: string }[]; selection: string; period: { from: string; to: string }; filters: SalesDetailFilters;
@@ -69,7 +70,7 @@ export function DetailFilterForm({ action, establishments, selection, period, fi
       )}
       {children}
       {extra && Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button type="submit" className={buttonClass("secondary", "sm") + " h-10 max-sm:col-span-2"}>Appliquer</button>
+      <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "sm") + " h-10 max-sm:col-span-2"}>Appliquer</button>
     </form>
   );
 }

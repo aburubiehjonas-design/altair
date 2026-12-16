@@ -1,6 +1,6 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
-import { BASE, PW } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Commercial : devis, prospects, investissements, automatisations, réputation, Google, documents. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -180,7 +180,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
     await shot(p, "56-automatisations");
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await p.fill("#stop-reason", "Test de l'arrêt d'urgence");
     await p.getByRole("button", { name: "Tout arrêter maintenant" }).click();
     await p.getByText(/Arrêt d'urgence actif : aucune automatisation ne tourne/).waitFor();

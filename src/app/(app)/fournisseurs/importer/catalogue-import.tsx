@@ -47,8 +47,8 @@ export function CatalogueImport() {
           {r.skipped.length ? ` Non importés : ${r.skipped.join(", ")}.` : ""}
         </Alert>
         <div className="flex flex-wrap gap-2">
-          <Link href="/fournisseurs" className="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white">Voir mes fournisseurs</Link>
-          <Link href="/achats/catalogue" className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold">Commander</Link>
+          <Link href="/fournisseurs" className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white">Voir mes fournisseurs</Link>
+          <Link href="/achats/catalogue" className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold">Commander</Link>
         </div>
       </div>
     );

@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MailError, deliverOutbox, disconnectMail, retryFailedMails, saveMailSettings, testMail } from "@/lib/services/mail";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 async function origin() {
   const h = await headers();
@@ -58,6 +59,6 @@ export async function retryMailAction(_p: FormState, f: FormData): Promise<FormS
     const r = await retryFailedMails(s.ctx, id || null);
     revalidatePath("/equipe/emails");
     if (r.failed && !r.sent) return { status: "error", message: "Nouvel essai en échec : ALTAIR réessaiera automatiquement dans 5 minutes." };
-    return { status: "success", message: r.requeued > 1 ? `${r.sent} e-mail(s) envoyé(s) sur ${r.requeued}.` : r.sent ? "E-mail envoyé." : "E-mail remis en file." };
+    return { status: "success", message: r.requeued > 1 ? `${pluriel(r.sent, "e-mail envoyé")} sur ${r.requeued}.` : r.sent ? "E-mail envoyé." : "E-mail remis en file." };
   } catch (e) { return fail(e, "renvoi"); }
 }

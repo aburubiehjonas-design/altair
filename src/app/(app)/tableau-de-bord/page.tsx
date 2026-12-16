@@ -6,6 +6,7 @@ import { DASHBOARD_PRESETS, blockDef, presetLabel } from "@/lib/dashboard/layout
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { applyPresetAction, resetLayoutAction, saveLayoutAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Personnaliser le centre de commande" };
 
@@ -24,9 +25,9 @@ export default async function DashboardSettingsPage() {
           {DASHBOARD_PRESETS.map((p) => {
             const visible = p.blocks.filter((k) => layout.allowed(k));
             return (
-              <div key={p.code} className={`flex flex-col rounded-[14px] border p-4 ${layout.preset === p.code ? "border-accent bg-accent-soft/40" : "border-border bg-surface"}`} data-preset={p.code}>
+              <div key={p.code} className={`flex flex-col rounded-tile border p-4 ${layout.preset === p.code ? "border-accent bg-accent-soft/40" : "border-border bg-surface"}`} data-preset={p.code}>
                 <p className="font-medium">{p.label} {p.code === layout.suggested && <Badge tone="accent">suggéré</Badge>}</p>
-                <p className="mt-1 mb-3 text-xs leading-snug text-muted">{p.hint}{visible.length < p.blocks.length ? ` · ${p.blocks.length - visible.length} bloc(s) hors de vos droits` : ""}</p>
+                <p className="mt-1 mb-3 text-xs leading-snug text-muted">{p.hint}{visible.length < p.blocks.length ? ` · ${pluriel(p.blocks.length - visible.length, "bloc")} hors de vos droits` : ""}</p>
                 <ActionForm action={applyPresetAction} hidden={{ preset: p.code }} submit={layout.preset === p.code ? "Appliqué" : "Utiliser"} buttonClass={buttonClass(layout.preset === p.code ? "secondary" : "primary", "sm")} className="mt-auto" />
               </div>
             );

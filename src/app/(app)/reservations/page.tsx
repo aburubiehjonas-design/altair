@@ -10,6 +10,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/prim
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "../haccp/ui";
 import { QuickStatus } from "./quick-status";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Réservations" };
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${iso}T12:00:00Z`));
@@ -56,15 +57,15 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
     q ? searchReservations(s.ctx, est.id, q, today) : null,
   ]);
   const title = view === "semaine" ? `Semaine du ${fmt(mondayOf(day), { day: "numeric", month: "long" })}` : cap(fmt(day, { weekday: "long", day: "numeric", month: "long" }));
-  const nav = "grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg lg:h-9 lg:w-9";
-  const pill = (on: boolean) => `inline-flex h-11 items-center rounded-[10px] border px-3 text-sm font-semibold lg:h-9 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"}`;
+  const nav = "grid h-11 w-11 place-items-center rounded-btn border border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg lg:h-9 lg:w-9";
+  const pill = (on: boolean) => `inline-flex h-11 items-center rounded-btn border px-3 text-sm font-semibold lg:h-9 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"}`;
   return (
     <>
       <PageHeader eyebrow="ALTAIR Clients" title="Réservations"
-        description={agenda ? `${agenda.totals.count} réservation(s) · ${agenda.totals.covers} couvert(s)${agenda.totals.pending ? ` · ${agenda.totals.pending} à confirmer` : ""}` : week ? `${week.reduce((a, d) => a + d.count, 0)} réservation(s) · ${week.reduce((a, d) => a + d.covers, 0)} couvert(s) sur la semaine` : undefined}
+        description={agenda ? `${pluriel(agenda.totals.count, "réservation")} · ${pluriel(agenda.totals.covers, "couvert")}${agenda.totals.pending ? ` · ${agenda.totals.pending} à confirmer` : ""}` : week ? `${pluriel(week.reduce((a, d) => a + d.count, 0), "réservation")} · ${pluriel(week.reduce((a, d) => a + d.covers, 0), "couvert")} sur la semaine` : undefined}
         actions={<div className="flex flex-wrap items-end gap-2">
           <EstablishmentPicker action="/reservations" establishments={scope.establishments} selected={est.id} />
-          {canManage && <Link href={`/reservations/nouvelle?e=${est.id}&d=${day < today ? today : day}`} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle réservation</Link>}
+          {canManage && <Link href={`/reservations/nouvelle?e=${est.id}&d=${day < today ? today : day}`} className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvelle réservation</Link>}
         </div>} />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Réservation enregistrée." /></div>}
 
@@ -72,20 +73,20 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         <Link href={link({ d: addDays(day, -step) })} className={nav} aria-label={view === "semaine" ? "Semaine précédente" : "Jour précédent"}><ChevronLeft className="h-4 w-4" /></Link>
         <Link href={link({ d: today })} className={pill(day === today)}>Aujourd&apos;hui</Link>
         <Link href={link({ d: addDays(day, step) })} className={nav} aria-label={view === "semaine" ? "Semaine suivante" : "Jour suivant"}><ChevronRight className="h-4 w-4" /></Link>
-        <h2 className="mx-1 text-[17px] font-bold tracking-[-0.02em] text-fg">{title}</h2>
+        <h2 className="mx-1 text-lead font-bold tracking-[-0.02em] text-fg">{title}</h2>
         <div className="ml-auto flex gap-2">
           <Link href={link({ v: "jour" })} className={pill(view === "jour")}>Jour</Link>
           <Link href={link({ v: "semaine" })} className={pill(view === "semaine")}>Semaine</Link>
         </div>
         <form method="get" action="/reservations" className="flex w-full gap-2 sm:w-auto">
           <input type="hidden" name="e" value={est.id} /><input type="hidden" name="d" value={day} /><input type="hidden" name="v" value={view} />
-          <input name="q" defaultValue={q} placeholder="Rechercher un nom, un téléphone…" aria-label="Rechercher une réservation" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs lg:h-9 sm:w-64" />
+          <input name="q" defaultValue={q} placeholder="Rechercher un nom, un téléphone…" aria-label="Rechercher une réservation" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg shadow-xs lg:h-9 sm:w-64" />
         </form>
       </div>
 
       {found && (
         <Card className="mb-6">
-          <h2 className="mb-2 text-[15px] font-semibold text-fg">Recherche « {q} » : {found.length} résultat(s)</h2>
+          <h2 className="mb-2 text-body font-semibold text-fg">Recherche « {q} » : {pluriel(found.length, "résultat")}</h2>
           {found.length ? <ul className="divide-y divide-border">{found.map((r) => (
             <li key={r.id}><Link href={`/reservations/${r.id}`} className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent">
               <span className="w-32 text-muted">{fmt(r.day, { weekday: "short", day: "numeric", month: "short" })} · {r.time}</span>
@@ -106,7 +107,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
           {agenda.services.map((b) => (
             <Card key={b.service.id} className="min-w-0">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-[15px] font-semibold text-fg">{b.service.name} <span className="text-xs font-normal text-muted">{b.service.firstTime}–{b.service.lastTime}</span></h3>
+                <h3 className="text-body font-semibold text-fg">{b.service.name} <span className="text-xs font-normal text-muted">{b.service.firstTime}–{b.service.lastTime}</span></h3>
                 <p className="text-sm text-muted">{b.closed ? <span className="text-warning">Fermé{b.closedNote ? ` : ${b.closedNote}` : ""}</span>
                   : <>{b.count} rés. · <b className="text-fg">{b.covers}</b>{b.serviceCapacity ? ` / ${b.serviceCapacity}` : ""} couv.</>}</p>
               </div>
@@ -115,7 +116,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
             </Card>
           ))}
           {agenda.outside.length > 0 && (
-            <Card><h3 className="mb-1 text-[15px] font-semibold text-fg">Hors service</h3><ul className="divide-y divide-border">{agenda.outside.map((r) => <ResRow key={r.id} r={r} canManage={canManage} />)}</ul></Card>
+            <Card><h3 className="mb-1 text-body font-semibold text-fg">Hors service</h3><ul className="divide-y divide-border">{agenda.outside.map((r) => <ResRow key={r.id} r={r} canManage={canManage} />)}</ul></Card>
           )}
         </div>
       ))}

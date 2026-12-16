@@ -10,6 +10,7 @@ import {
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { CashError, saveCashSettings } from "@/lib/services/cash-position";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -49,10 +50,10 @@ export async function importAction(_p: ImportResult, f: FormData): Promise<Impor
   try { content = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { content = new TextDecoder("windows-1252").decode(bytes); }
   try {
     const r = await importStatement(s.ctx, { accountId: str(f, "accountId"), fileName: file.name, content });
-    if (!r.ok) return { status: "error", message: `Relevé refusé : ${r.errors.length} ligne(s) illisible(s). Rien n'a été enregistré.`, detail: { rows: 0, inserted: 0, duplicates: 0, categorized: 0, matched: 0, errors: r.errors.slice(0, 20) } };
+    if (!r.ok) return { status: "error", message: `Relevé refusé : ${pluriel(r.errors.length, "ligne illisible")}. Rien n'a été enregistré.`, detail: { rows: 0, inserted: 0, duplicates: 0, categorized: 0, matched: 0, errors: r.errors.slice(0, 20) } };
     revalidatePath("/banque", "layout");
     revalidatePath("/achats", "layout");
-    return { status: "success", message: `${r.inserted} opération(s) ajoutée(s)${r.duplicates ? `, ${r.duplicates} déjà présente(s) ignorée(s)` : ""}.`, detail: { ...r, errors: r.errors.slice(0, 20) } };
+    return { status: "success", message: `${pluriel(r.inserted, "opération ajoutée")}${r.duplicates ? `, ${pluriel(r.duplicates, "déjà présente ignorée", "déjà présentes ignorées")}` : ""}.`, detail: { ...r, errors: r.errors.slice(0, 20) } };
   } catch (e) { return fail(e); }
 }
 
@@ -72,7 +73,7 @@ export async function ruleAction(_p: FormState, f: FormData): Promise<FormState>
   const s = await requirePage("bank.manage");
   let r;
   try { r = await addRule(s.ctx, { keyword: str(f, "keyword"), direction: str(f, "direction") as "in", category: str(f, "category") }, { applyToExisting: str(f, "apply") === "1" }); } catch (e) { return fail(e); }
-  return done(`Règle enregistrée${r.applied ? ` · ${r.applied} opération(s) classée(s)` : ""}.`);
+  return done(`Règle enregistrée${r.applied ? ` · ${pluriel(r.applied, "opération classée")}` : ""}.`);
 }
 
 export async function removeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -85,7 +86,7 @@ export async function defaultRulesAction(_p: FormState): Promise<FormState> {
   const s = await requirePage("bank.manage");
   let n;
   try { n = await createDefaultRules(s.ctx); } catch (e) { return fail(e); }
-  return done(`${n} règle(s) ajoutée(s).`);
+  return done(`${pluriel(n, "règle ajoutée")}.`);
 }
 
 export async function matchAction(_p: FormState, f: FormData): Promise<FormState> {

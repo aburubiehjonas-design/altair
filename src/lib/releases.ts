@@ -17,12 +17,48 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.514.0",
+    version: "0.519.0",
     date: "2026-12-16",
     title: "Les groupes du Club arrivent dans ALTAIR",
     highlights: [
       { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés, à valider) avec les personnes, le service, la fiche PDF du Club et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
       { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.518.0",
+    date: "2026-12-16",
+    title: "Un site plus homogène",
+    highlights: [
+      { text: "Les suppressions demandent confirmation dans une seule et même fenêtre ALTAIR, au lieu de la boîte du navigateur." },
+      { text: "Les textes disent « 4 alertes » ou « 1 ligne importée » au lieu de « alerte(s) »." },
+      { text: "Les filtres s'appliquent dès que vous choisissez, sans bouton « Afficher » ; la période propose « Ce mois », « Mois dernier », « 30 jours », « Cette année » et s'écrit en toutes lettres." },
+      { text: "Quand un enregistrement se fait en bas d'une longue page, la confirmation apparaît aussi en bas de l'écran." },
+    ],
+  },
+  {
+    version: "0.517.0",
+    date: "2026-12-16",
+    title: "Achats : reprendre ses fournisseurs dans un nouveau restaurant",
+    highlights: [
+      { text: "Fournisseurs › Exporter : un fichier avec vos fournisseurs, leur planning (jours de livraison, heure limite, franco), leurs logos, vos produits, vos prix et vos catégories avec leurs images.", href: "/fournisseurs" },
+      { text: "Dans le nouveau restaurant : Fournisseurs › Importer › « Depuis un autre établissement ALTAIR ». Vous saisissez seulement votre numéro client chez chaque fournisseur.", href: "/fournisseurs/importer" },
+    ],
+  },
+  {
+    version: "0.512.0",
+    date: "2026-12-16",
+    title: "Site public : « Connexion » de nouveau lisible",
+    highlights: [
+      { text: "Sur les grands écrans, le lien « Connexion » en haut à droite du site ne se superpose plus au menu.", href: "/decouvrir" },
+    ],
+  },
+  {
+    version: "0.508.0",
+    date: "2026-12-16",
+    title: "Plus de numéro de version en bas des pages",
+    highlights: [
+      { text: "Le numéro de version n'apparaît plus en bas des pages, ni dans le logiciel, ni sur le site, ni dans les applications." },
     ],
   },
   {

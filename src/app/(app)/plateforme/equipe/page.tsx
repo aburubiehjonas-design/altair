@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -7,6 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { inviteTeamMemberAction, setTeamClientsAction, setTeamPolesAction } from "../actions";
 import { PlatformTabs, dateTimeFr, iconButton } from "../tabs";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Équipe" };
 export const dynamic = "force-dynamic";
@@ -36,7 +38,7 @@ export default async function PlatformTeamPage() {
                 {team.map((m) => (
                   <tr key={m.userId}>
                     <td><p className="font-medium">{m.displayName}{m.admin && <Badge tone="accent" className="ml-1.5">Tout</Badge>}</p><p className="text-xs text-muted">{m.email}</p></td>
-                    {m.admin ? PLATFORM_POLES.map((p) => <td key={p} className="text-center text-muted">✓</td>) : (
+                    {m.admin ? PLATFORM_POLES.map((p) => <td key={p} className="text-center text-muted"><Check aria-label="oui" className="mx-auto h-4 w-4" /></td>) : (
                       <td colSpan={PLATFORM_POLES.length} className="p-0">
                         <ActionForm action={setTeamPolesAction} hidden={{ userId: m.userId }} submit="Enregistrer" pending="…" buttonClass={iconButton} className="flex items-center gap-0 space-y-0">
                           {PLATFORM_POLES.map((p) => (
@@ -48,7 +50,7 @@ export default async function PlatformTeamPage() {
                     )}
                     <td>{m.admin ? <span className="text-muted">Tous</span> : (
                       <details data-team-clients={m.userId}>
-                        <summary className="cursor-pointer whitespace-nowrap text-sm font-medium">{m.clients ? `${m.clients.length} choisi(s)` : "Tous"}</summary>
+                        <summary className="cursor-pointer whitespace-nowrap text-sm font-medium">{m.clients ? `${pluriel(m.clients.length, "choisi")}` : "Tous"}</summary>
                         <ActionForm action={setTeamClientsAction} hidden={{ userId: m.userId }} submit="Enregistrer" pending="…" className="mt-2 w-72 space-y-2">
                           <div className="flex flex-col gap-1 text-sm">
                             <label className="flex items-center gap-2"><input type="radio" name="mode" value="all" defaultChecked={!m.clients} className={check} />Tous ceux de ses pôles</label>

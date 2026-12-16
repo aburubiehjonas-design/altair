@@ -8,11 +8,12 @@ import { serviceDay } from "@/lib/team/clock";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmargementTable } from "./table";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Émargement" };
 
 const shiftDay = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const navBtn = "inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const navBtn = "inline-flex h-10 w-10 items-center justify-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 /** Émargement (v0.176) : planifié, émargé, contrôle photo et signature, heures réelles à valider pour la paie. */
 export default async function EmargementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -36,21 +37,21 @@ export default async function EmargementPage({ searchParams }: { searchParams: P
         <div className="space-y-4">
           <form method="get" action="/pointeuse/emargement" className="flex flex-wrap items-center gap-2">
             {scope.establishments.length > 1 ? (
-              <select name="e" defaultValue={est.id} aria-label="Établissement" className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm font-medium text-fg shadow-xs">
+              <select name="e" defaultValue={est.id} aria-label="Établissement" className="h-10 rounded-btn border border-border bg-field px-3 pr-8 text-sm font-medium text-fg shadow-xs">
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </select>
             ) : <input type="hidden" name="e" value={est.id} />}
             <Link href={href(shiftDay(day, -7))} className={navBtn} aria-label="Semaine précédente"><ChevronsLeft className="h-4 w-4" aria-hidden /></Link>
             <Link href={href(shiftDay(day, -1))} className={navBtn} aria-label="Jour précédent"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>
-            <input type="date" name="d" defaultValue={day} aria-label="Jour" className="h-10 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs" />
+            <input type="date" name="d" defaultValue={day} aria-label="Jour" className="h-10 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs" />
             <Link href={href(shiftDay(day, 1))} className={navBtn} aria-label="Jour suivant"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
             <Link href={href(shiftDay(day, 7))} className={navBtn} aria-label="Semaine suivante"><ChevronsRight className="h-4 w-4" aria-hidden /></Link>
-            <input type="search" name="q" defaultValue={q} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" className="h-10 min-w-[220px] flex-1 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none" />
-            <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            <input type="search" name="q" defaultValue={q} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur" className="h-10 min-w-[220px] flex-1 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:flex-none" />
+            <SubmitOnChange /><button type="submit" className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
             {day !== today && <Link href={href(today)} className="text-sm font-medium text-accent hover:underline">Aujourd&apos;hui</Link>}
           </form>
-          <p className="text-sm text-muted"><span className="font-semibold capitalize text-fg">{label}</span> · {b.rows.length} ligne(s) · {b.toProcess} à traiter</p>
-          {b.pendingOffline > 0 && <Alert tone="warning" title={`${b.pendingOffline} pointage(s) fait(s) hors ligne attendent votre accord`}>Ils ne comptent pas encore. Validez-les dans <Link className="underline" href={`/pointeuse?e=${est.id}&d=${day}`}>Aujourd&apos;hui</Link>, puis revenez ici.</Alert>}
+          <p className="text-sm text-muted"><span className="font-semibold capitalize text-fg">{label}</span> · {pluriel(b.rows.length, "ligne")} · {b.toProcess} à traiter</p>
+          {b.pendingOffline > 0 && <Alert tone="warning" title={`${pluriel(b.pendingOffline, "pointage fait")} hors ligne attendent votre accord`}>Ils ne comptent pas encore. Validez-les dans <Link className="underline" href={`/pointeuse?e=${est.id}&d=${day}`}>Aujourd&apos;hui</Link>, puis revenez ici.</Alert>}
           {!b.canValidate && <Alert tone="info" title="Lecture seule">Valider les heures réelles demande aussi le droit de gérer le planning.</Alert>}
           {!rows.length ? (
             <EmptyState title={q ? "Personne ne correspond à cette recherche" : "Aucun shift prévu ni pointage ce jour-là"}>Les shifts du planning apparaissent ici, même sans pointage.</EmptyState>

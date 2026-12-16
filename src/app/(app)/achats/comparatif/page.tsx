@@ -12,6 +12,7 @@ import { Pager } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
 import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Comparatif fournisseurs" };
 
@@ -141,7 +142,7 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
                           <td>{r.lastPriceDate
                             ? <Badge tone={r.stale ? "warning" : "success"} title={`Dernier prix reçu le ${day(r.lastPriceDate)}`}>{ago(r.lastPriceDate, data.today)}</Badge>
                             : missing}</td>
-                          <td className="num text-right font-semibold" title={r.savingProducts ? `${r.savingProducts} produit(s) achetés chez lui moins chers ailleurs · estimation` : undefined}>
+                          <td className="num text-right font-semibold" title={r.savingProducts ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation` : undefined}>
                             {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}</td>
                         </tr>
                       );
@@ -171,7 +172,7 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
               </Select>
             )}
             <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
-            <span className="ml-auto text-xs text-muted">{products.length} produit(s) · les plus grosses économies d&apos;abord</span>
+            <span className="ml-auto text-xs text-muted">{pluriel(products.length, "produit")} · les plus grosses économies d&apos;abord</span>
           </form>
           {!products.length ? <EmptyState title={data.products.length ? "Aucun produit pour ce filtre" : "Aucun produit vendu par deux fournisseurs"}>Importez la mercuriale de chaque fournisseur : un produit proposé par deux fournisseurs apparaît ici.</EmptyState> : (
             <>
@@ -186,7 +187,7 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
                           <details className="text-xs text-muted">
                             <summary className="cursor-pointer">{p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}{p.base.content ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})` : ""} · {p.prices.length} fournisseurs</summary>
                             <ul className="mt-1 space-y-0.5">{p.prices.map((x) => <li key={x.supplierId} className="num">{x.supplierName} : {unitPrice(x.normalized)} {p.base.label}{x.gapPct && !x.gapPct.isZero() ? ` (${pct(x.gapPct)})` : ""}</li>)}</ul>
-                            {p.incomparable > 0 && <p className="mt-1 text-warning">{p.incomparable} offre(s) non comparable(s) : unité ou contenu à préciser.</p>}
+                            {p.incomparable > 0 && <p className="mt-1 text-warning">{pluriel(p.incomparable, "offre")} non comparable(s) : unité ou contenu à préciser.</p>}
                           </details>
                         </td>
                         <td><span className="num font-semibold text-success">{unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}</span><span className="block text-xs text-muted">{p.best!.supplierName}</span></td>

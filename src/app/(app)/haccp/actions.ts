@@ -19,6 +19,7 @@ import { markOpenToday, saveClosedWeekdays, saveHaccpDaySettings, saveWitnessSam
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
@@ -37,7 +38,7 @@ export async function submitRoundAction(batch: OfflineBatch): Promise<{ ok: bool
   try {
     const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [] });
     revalidatePath("/haccp", "layout");
-    return { ok: true, retry: false, message: `${r.count} relevé(s) enregistré(s)${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.` };
+    return { ok: true, retry: false, message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.` };
   } catch (e) {
     const f = toError(e);
     return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
@@ -51,7 +52,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<{ 
   try {
     const r = await recordTemperatures(s.ctx, { establishmentId: String(batch?.establishmentId ?? ""), entries: Array.isArray(batch?.entries) ? batch.entries : [], offline: { readAt: String(batch?.readAt ?? "") } });
     revalidatePath("/haccp", "layout");
-    return { ok: true, retry: false, message: r.count ? `${r.count} relevé(s) saisi(s) hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
+    return { ok: true, retry: false, message: r.count ? `${pluriel(r.count, "relevé saisi")} hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus." };
   } catch (e) {
     const f = toError(e);
     return { ok: false, retry: f.message === "Erreur technique : rien n'a été enregistré.", message: f.message ?? "Envoi impossible." };
@@ -160,7 +161,7 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
       if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
     }
     const n = await recordCleaning(ctx, { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") }, undefined, photos);
-    return `${n} poste(s) nettoyé(s) enregistré(s).`;
+    return `${pluriel(n, "poste nettoyé enregistré")}.`;
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -31,25 +31,25 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <Card data-group-people>
-            <div className="mb-2 flex items-center gap-2"><h2 className="text-[17px] font-bold">Personnes</h2>
+            <div className="mb-2 flex items-center gap-2"><h2 className="text-lead font-bold">Personnes</h2>
               <Badge tone={g.state === "annulee" ? "danger" : g.state === "option" ? "info" : "success"}>{stateLabel(g.state)}</Badge></div>
             <Row k="Adultes" v={g.pax} />
             <Row k="Dont gratuits" v={g.freePax} />
             {(g.childPax > 0 || g.childFreePax > 0) && <><Row k="Enfants" v={g.childPax} /><Row k="Dont gratuits" v={g.childFreePax} /></>}
             {g.nationality && <Row k="Nationalité" v={g.nationality} />}
-            {g.arrivals.length > 0 && <div className="mt-3 rounded-[10px] bg-warning/8 px-3 py-2 text-sm"><p className="mb-1 font-semibold">Arrivée en {g.arrivals.length} créneau{g.arrivals.length > 1 ? "x" : ""}</p>
+            {g.arrivals.length > 0 && <div className="mt-3 rounded-btn bg-warning/8 px-3 py-2 text-sm"><p className="mb-1 font-semibold">Arrivée en {g.arrivals.length} créneau{g.arrivals.length > 1 ? "x" : ""}</p>
               <ul>{g.arrivals.map((a, i) => <li key={i} className="num">Groupe {i + 1} : {a.pax ?? "?"} pers. · arrivée {a.arrival?.replace(":", " h ") ?? "?"}{a.departure && ` · départ ${a.departure.replace(":", " h ")}`}</li>)}</ul></div>}
             {g.info && <p className="mt-3 text-sm"><b>Infos :</b> {g.info}</p>}
           </Card>
           <Card data-group-menu>
-            <h2 className="mb-2 text-[17px] font-bold">{g.menuTitle ?? "Menu"}</h2>
+            <h2 className="mb-2 text-lead font-bold">{g.menuTitle ?? "Menu"}</h2>
             {g.menu ? <p className="whitespace-pre-line text-sm">{g.menu}</p> : <p className="text-sm text-muted">Donnée manquante</p>}
           </Card>
         </div>
         <div className="min-w-0 space-y-4">
           {d.prices ? (
             <Card data-group-prices>
-              <h2 className="mb-1 text-[17px] font-bold">Tarif <span className="text-xs font-normal text-muted">(confidentiel, à ne jamais montrer aux clients ni aux guides)</span></h2>
+              <h2 className="mb-1 text-lead font-bold">Tarif <span className="text-xs font-normal text-muted">(confidentiel, à ne jamais montrer aux clients ni aux guides)</span></h2>
               <Row k="Prix par personne TTC" v={eur(g.pricePerPax)} />
               {g.vat10PerPax !== null && <Row k="dont part TVA 10 %" v={eur(g.vat10PerPax)} />}
               {g.vat20PerPax !== null && <Row k="dont part TVA 20 %" v={eur(g.vat20PerPax)} />}
@@ -63,7 +63,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
             </Card>
           ) : <Card><p className="text-sm text-muted">Tarifs réservés à la direction.</p></Card>}
           <Card data-group-history>
-            <h2 className="mb-2 text-[17px] font-bold">Historique</h2>
+            <h2 className="mb-2 text-lead font-bold">Historique</h2>
             <ul className="space-y-3">{d.changes.map((c, i) => (
               <li key={i} className="text-sm"><p><b>{KIND[c.kind] ?? c.kind}</b> <span className="text-muted">· {stamp(c.at)} · {c.origin === "pdf" ? "fiche PDF" : "compte du Club"}</span></p>
                 {c.note && <p className="text-xs">Motif du Club : {c.note}</p>}

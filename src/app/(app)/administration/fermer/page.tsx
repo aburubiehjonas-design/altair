@@ -55,7 +55,7 @@ export default async function CloseAccountPage() {
           <CardTitle>2. Confirmer</CardTitle>
           {archivedAt ? (
             <ActionForm action={requestClosureAction} submit={`Fermer dans ${CLOSURE_DAYS} jours`} pending="Enregistrement…"
-              buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+              buttonClass="inline-flex h-9 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
               confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}>
               <div><Label htmlFor="close-name" required>Retapez le nom du compte : « {s.org.name} »</Label>
                 <Input id="close-name" name="confirmName" autoComplete="off" spellCheck={false} required /></div>

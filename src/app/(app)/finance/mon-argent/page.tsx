@@ -194,7 +194,7 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
               <form method="get" action="/finance/mon-argent" className="flex items-end gap-2" aria-label="Choisir le jour">
                 {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour" }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
                 <div><label htmlFor="m-jour" className="sr-only">Jour</label><Input id="m-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={b?.hourly?.date ?? scope.period.to} className="h-9 text-meta" /></div>
-                <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button>
+                <button type="submit" className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button>
               </form>
             )}
           </div>

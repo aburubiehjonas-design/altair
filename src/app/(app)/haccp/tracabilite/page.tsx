@@ -37,13 +37,13 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
   const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
   const tab = (m: string, label: string) => (
     <Link href={`/haccp/tracabilite?e=${est?.id}&mode=${m}`} aria-current={mode === m && !toComplete ? "page" : undefined}
-      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] border px-3 py-2 text-center text-sm font-medium leading-snug ${mode === m && !toComplete ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{label}</Link>
+      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-btn border px-3 py-2 text-center text-sm font-medium leading-snug ${mode === m && !toComplete ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{label}</Link>
   );
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Traçabilité"
         description="Photo de chaque étiquette : en cas d'alerte, le lot se retrouve en quelques secondes (règlement (CE) n° 178/2002, art. 18)."
-        actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="order-last inline-flex h-11 items-center rounded-[10px] border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
+        actions={<div className="flex flex-wrap items-end gap-2"><Link href="/haccp/tracabilite/lot" className="order-last inline-flex h-11 items-center rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Retrouver un lot</Link><EstablishmentPicker action="/haccp/tracabilite" establishments={scope.establishments} selected={est?.id ?? ""} /></div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
           {canRecord && choices && <Card className="min-w-0 xl:self-start">
@@ -65,8 +65,8 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
             <CardTitle hint={q ? "3 dernières années" : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`}>{q ? `Recherche « ${q} »` : "Étiquettes enregistrées"}</CardTitle>
             <form method="get" action="/haccp/tracabilite" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
-              <input name="q" defaultValue={q} maxLength={80} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot, fournisseur…" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg" />
-              <button type="submit" className="h-11 rounded-[10px] border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Rechercher</button>
+              <input name="q" defaultValue={q} maxLength={80} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot, fournisseur…" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg" />
+              <button type="submit" className="h-11 rounded-btn border border-border px-4 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg">Rechercher</button>
             </form>
             {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>Donnée manquante.</EmptyState> : (
               <ul className="divide-y divide-border">{rows.map((t) => (
@@ -81,7 +81,7 @@ export default async function TracePage({ searchParams }: { searchParams: Promis
                     <TracePhotos id={t.id} photoIds={t.photoIds} label={t.productLabel} canEdit={canRecord && !t.cancelledAt} />
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-11 items-center rounded-[10px] border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft">Compléter</Link>}
+                    {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && <Link href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`} className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft">Compléter</Link>}
                     {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
                   </div>
                 </li>

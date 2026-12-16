@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -73,7 +74,7 @@ export function CoverageForm({ employeeId, contracts, reasons, today }: { employ
 }
 
 export type DocModel = { value: string; kind: string; contractId: string | null; label: string; detail: string; ready: boolean; reason: string | null; fixes?: { label: string; href: string }[]; needsInput: boolean; signable: boolean; category: string; docx?: boolean };
-const small = "mt-1 h-9 w-full rounded-[10px] border border-border px-2 text-sm text-fg";
+const small = "mt-1 h-9 w-full rounded-btn border border-border px-2 text-sm text-fg";
 
 export function GenerateDocumentForm({ employeeId, models, categories, warningKinds, settlementLines, today, marks = null }: {
   employeeId: string; models: DocModel[]; marks?: EmployerMarksPreview | null; categories: readonly { code: string; label: string }[];
@@ -93,7 +94,7 @@ export function GenerateDocumentForm({ employeeId, models, categories, warningKi
     if (n) { setTitle(`${n.label} · ${n.detail}`.slice(0, 120)); setCat(n.category); }
   };
   return (
-    <ActionForm action={generateDocumentAction} hidden={{ employeeId }} submit={signs ? "✍️ Signer et tamponner" : "Générer le document"} pending="Génération…" buttonClass={primary} className="space-y-4">
+    <ActionForm action={generateDocumentAction} hidden={{ employeeId }} submit={signs ? <><PenLine aria-hidden className="h-4 w-4" />Signer et tamponner</> : "Générer le document"} pending="Génération…" buttonClass={primary} className="space-y-4">
       <div>
         <Label htmlFor="gen-search" required>Modèle de document à utiliser</Label>
         <Input id="gen-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un modèle" className="mb-2" />

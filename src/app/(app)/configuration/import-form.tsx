@@ -2,6 +2,7 @@
 import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
 import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/setup-autofill";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type ImportState = { status: "idle" | "success" | "error" | "preview"; message: string | null; report?: ImportReport | null };
 const IDLE: ImportState = { status: "idle", message: null };
@@ -28,9 +29,9 @@ export function SetupImportForm({ action, children, hint }: { action: (s: Import
         <p className="mt-1 text-xs text-muted">{hint}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
+        <button type="submit" name="mode" value="preview" disabled={pending} className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Lecture…" : "Voir l'aperçu"}</button>
         <button type="submit" name="mode" value="import" disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
-          className="inline-flex h-9 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Import…" : `Importer${counts?.new ? ` ${counts.new} ligne(s)` : ""}`}</button>
+          className="inline-flex h-9 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Import…" : `Importer${counts?.new ? ` ${pluriel(counts.new, "ligne")}` : ""}`}</button>
       </div>
       <div aria-live="polite" className="space-y-3">
         {s.message && <Alert tone={s.status === "success" ? "success" : s.status === "error" ? "danger" : "info"} title={s.message} />}

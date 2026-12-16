@@ -8,13 +8,13 @@ import { cn } from "@/components/ui/cn";
 import { degrees, rainLabel, type DayWeather, type WeatherIcon } from "@/lib/weather/parse";
 
 const ICONS: Record<WeatherIcon, { C: typeof Sun; cls: string; label: string }> = {
-  soleil: { C: Sun, cls: "text-[#D99A00]", label: "Soleil" },
-  eclaircies: { C: CloudSun, cls: "text-[#D99A00]", label: "Éclaircies" },
+  soleil: { C: Sun, cls: "text-wait-2", label: "Soleil" },
+  eclaircies: { C: CloudSun, cls: "text-wait-2", label: "Éclaircies" },
   nuages: { C: Cloud, cls: "text-muted", label: "Nuageux" },
   brouillard: { C: CloudFog, cls: "text-muted", label: "Brouillard" },
-  pluie: { C: CloudRain, cls: "text-[#2F6DB5]", label: "Pluie" },
-  neige: { C: CloudSnow, cls: "text-[#5B8FC7]", label: "Neige" },
-  orage: { C: CloudLightning, cls: "text-[#6B5BB5]", label: "Orage" },
+  pluie: { C: CloudRain, cls: "text-sky", label: "Pluie" },
+  neige: { C: CloudSnow, cls: "text-sky-2", label: "Neige" },
+  orage: { C: CloudLightning, cls: "text-violet", label: "Orage" },
 };
 
 export function weatherTitle(w: DayWeather, station: string | null): string {
@@ -35,7 +35,7 @@ export function DayWeatherBadge({ w, station, className, date }: { w: DayWeather
       {I && <I.C className={cn("h-4 w-4 shrink-0", I.cls)} aria-label={I.label} />}
       {max && <span className="font-semibold text-fg">{max}</span>}
       {min && <span className="text-muted">{min}</span>}
-      {rain && <span className="text-xs text-[#2F6DB5]">{rain}</span>}
+      {rain && <span className="text-xs text-sky">{rain}</span>}
     </span>
   );
 }

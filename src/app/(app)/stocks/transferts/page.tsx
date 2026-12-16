@@ -8,6 +8,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Transferts de stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -27,7 +28,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         </div>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <Card>
-        <CardTitle hint={`${rows.length} transfert(s) sur la période`}>Transferts</CardTitle>
+        <CardTitle hint={`${pluriel(rows.length, "transfert")} sur la période`}>Transferts</CardTitle>
         {!rows.length ? <EmptyState title="Aucun transfert sur la période">{scope.establishments.length > 1 ? "Un transfert se crée depuis « Nouveau transfert »." : "Les transferts demandent au moins deux établissements accessibles."}</EmptyState> : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} [&_th.text-right]:text-right`}>

@@ -2,6 +2,8 @@
 import { useActionState, useState } from "react";
 import { deleteCompanyAction, type DeleteCompanyState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { pluriel } from "@/lib/format/pluriel";
 
 const init: DeleteCompanyState = { status: "idle", message: null };
 
@@ -11,13 +13,13 @@ export function DeleteCompanyForm({ id, name, archived, establishments }: { id: 
   const [typed, setTyped] = useState("");
   const ok = archived && typed.trim() === name.trim();
   return (
-    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok || !window.confirm(establishments === 0 ? `Supprimer définitivement la société « ${name} » et toutes ses données ?` : `Supprimer définitivement la société « ${name} », ses ${establishments} établissement(s) et toutes leurs données ?`)) e.preventDefault(); }}>
+    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok) { e.preventDefault(); return; } confirmSubmit(e, { message: establishments === 0 ? `Supprimer définitivement la société « ${name} » et toutes ses données ?` : `Supprimer définitivement la société « ${name} », ses ${pluriel(establishments, "établissement")} et toutes leurs données ?`, confirmLabel: "Supprimer définitivement" }); }}>
       <input type="hidden" name="companyId" value={id} />
       <div>
         <Label htmlFor="del-company-name" required>Pour confirmer, retapez le nom de la société : « {name} »</Label>
         <Input id="del-company-name" name="confirmName" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
+      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
         {p ? "Suppression…" : "Supprimer définitivement la société"}
       </button>
       {!archived && <p className="text-xs text-muted" data-archive-needed>Téléchargez d&apos;abord l&apos;archive (étape 1).</p>}

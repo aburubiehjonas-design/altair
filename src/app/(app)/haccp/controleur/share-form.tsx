@@ -3,9 +3,10 @@ import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { createHaccpShareAction, revokeHaccpShareAction, type ShareFormState } from "./actions";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const idle: ShareFormState = { status: "idle", message: null };
-const input = "h-12 w-full rounded-[10px] border border-border bg-field px-3 text-base text-fg";
+const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
 
 /** Création d'un accès contrôleur : période, durée (gros boutons), destinataire ; le QR code s'affiche une seule fois. */
 export function HaccpShareForm({ establishmentId, defaultFrom, today, durations }: { establishmentId: string; defaultFrom: string; today: string; durations: { hours: number; label: string }[] }) {
@@ -27,7 +28,7 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
         <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Durée de l'accès">
           {durations.map((d) => (
             <button key={d.hours} type="button" role="radio" aria-checked={hours === d.hours} onClick={() => setHours(d.hours)}
-              className={`h-11 rounded-[10px] border text-sm font-medium touch-manipulation ${hours === d.hours ? "border-accent bg-accent text-white" : "border-border bg-surface"}`}>{d.label}</button>
+              className={`h-11 rounded-btn border text-sm font-medium touch-manipulation ${hours === d.hours ? "border-accent bg-accent text-white" : "border-border bg-surface"}`}>{d.label}</button>
           ))}
         </div>
       </fieldset>
@@ -61,7 +62,7 @@ export function HaccpShareForm({ establishmentId, defaultFrom, today, durations 
 export function RevokeShare({ establishmentId, id }: { establishmentId: string; id: string }) {
   const [s, action, pending] = useActionState(revokeHaccpShareAction, idle);
   return (
-    <form action={action} onSubmit={(e) => { if (!window.confirm("Couper cet accès ? Le contrôleur ne pourra plus l'ouvrir.")) e.preventDefault(); }}>
+    <form action={action} onSubmit={(e) => confirmSubmit(e, "Couper cet accès ? Le contrôleur ne pourra plus l'ouvrir.")}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="id" value={id} />
       <button type="submit" disabled={pending} className="inline-flex h-9 items-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold hover:border-danger hover:text-danger">{pending ? "…" : "Couper"}</button>

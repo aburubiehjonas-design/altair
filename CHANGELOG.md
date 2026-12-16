@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.514.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
+## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
 
 ### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)
 - **Marketing › Groupes** (`/groupes`) : groupes à venir par mois (agence, groupe, formule, personnes et gratuités, état Option / Réservé / Annulé, pastilles « Nouveau » et « Modifié » jusqu'à l'ouverture, « À valider » sous 48 h). Fiche du groupe (`/groupes/[id]`) : personnes, gratuités, total TTC, fiche PDF du Club, historique ; menu, arrivées échelonnées, prix par personne et TVA prévus (lus dans la fiche PDF au lot suivant) ; tarif confidentiel (prix par personne, parts TVA 10/20 %, personnes facturées, divers, total annoncé et contrôle du calcul, fiche PDF d'origine) réservé à `reservations.manage`, historique des changements (champ, avant, après, motif du Club).
@@ -9,6 +9,42 @@
 - Format pivot et règles pures (`src/lib/groups/club.ts`) : montants du Club en décimal (« 1 428,00 € » et « 1,428.00 € »), dates (« 16-Dec-2026 », « MAJ le 15/12/26 »), différences entre deux lectures, couverts par jour. Tables `group_bookings`, `group_booking_changes` (migration 0245, RLS).
 - **Lecture du Club** (`src/lib/integrations/club-groupes.ts`) : le site du Club s'appuie sur son propre service de données (relevé le 16/12/2026 sur le compte de FCSOLEIL, porteur connecté) ; ALTAIR s'y connecte avec l'identifiant du restaurant, lit le planning et les annulations, puis la fiche PDF des groupes nouveaux ou mis à jour. Trois adresses seulement (liste fermée, testée) : jamais la validation « OK », le pointage ni les règlements. Lignes illisibles écartées avec leur motif. Registre : « Club des restaurants (groupes) », vérifié le 16/12/2026.
 - Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`. Décision : ADR-310. Limites : K-544.
+## [0.518.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
+
+### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)
+- **UX-18 Jetons** : plus aucune taille de texte, aucun rayon ni aucune couleur hexadécimale écrits en dur dans les classes des écrans (405 fichiers) : échelle `text-body`/`lead`/`h3`/`h2`/`h1`/`display`/`hero`, rayons `rounded-btn`/`tile`/`panel`/`card`/`sheet`, palette d'état nommée (`ok`, `ko`, `wait`, `navy-*`, `sky`, `coal`…) avec les mêmes valeurs. Règle de lint qui refuse `text-[15px]`, `rounded-[10px]`, `bg-[#…]`.
+- **UX-19 Confirmation unique** : `askConfirm` / `confirmSubmit` / `confirmClick` (`src/components/ui/confirm-dialog.tsx`) remplacent la boîte du navigateur dans 18 écrans (suppressions, retraits, coupures de lien) ; « Annuler » a le focus, l'action est à droite ; `window.confirm` refusé par le lint.
+- **UX-20 Pluriels** : `pluriel(n, "alerte")` (`src/lib/format/pluriel.ts`) dans 177 fichiers d'écrans : « 4 alertes », « 1 ligne importée » au lieu de « alerte(s) ».
+- **UX-21 Icônes** : émojis 🍽 ✍ 📎 📌 ⚠ ✓ remplacés par les icônes lucide (repas, signature, pièce jointe, note, alerte, validé).
+- **UX-22 Accusé de réception** : quand le message d'une action est hors de l'écran, il s'affiche aussi en bas de l'écran 5 s (`showToast`, au-dessus de la barre du téléphone).
+- **UX-23 Filtres** : 29 filtres s'appliquent dès le choix (`SubmitOnChange`) ; le filtre de période propose « Ce mois · Mois dernier · 30 jours · Cette année ».
+- **UX-24 Dates** : la période choisie est écrite en toutes lettres à côté des champs date (« Du mar. 1 déc. au mar. 15 déc. 2026 »).
+- **UX-17** : `DESIGN_SYSTEM.md` réécrit depuis les jetons réels ; un test vérifie que chaque couleur citée existe dans `globals.css`.
+- Tests : `tests/unit/design-system-doc.test.ts` ; parcours e2e mis à jour (confirmation ALTAIR, pluriels, filtres sans bouton). Aucune migration. Décision : ADR-310. Limites : K-545.
+
+## [0.517.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
+
+### Ajouté (demande de Jonas du 16/12/2026 : « exporter les fournisseurs ou planning fournisseurs, au cas où un autre établissement du groupe ouvre un nouveau restaurant… bien sûr changer le numéro de client », « avec logo aussi et images »)
+- **Fournisseurs › Exporter** : un fichier `altair-fournisseurs-AAAA-MM-JJ.zip` avec les fournisseurs actifs du compte : fiche (contact, e-mails des commandes, adresse, SIRET), planning fournisseurs (jours de livraison, délai J+n, heure limite, franco en € ou en bouteilles/litres, cas particulier), frais de livraison, logos, produits et prix (mercuriale active, masqués compris), catégories de produits avec leur ordre, icône et image. Aussi `fournisseurs.xlsx` et `mercuriale.xlsx` lisibles dans Excel. Jamais les numéros client ni les fournisseurs archivés ou supprimés.
+- **Fournisseurs › Importer › « Depuis un autre établissement ALTAIR »** : déposer le .zip, relire (nouveaux / déjà présents, planning, nombre de prix), cocher, **saisir le numéro client de chaque fournisseur** pour l'établissement choisi, reprendre ou non la mercuriale, importer.
+- Règles : un fournisseur déjà présent (même nom) n'est jamais dupliqué ni écrasé (champs vides complétés, logo ajouté s'il n'en a pas) ; produit repris par nom et unité ; prix ajouté seulement s'il n'existe pas déjà chez ce fournisseur ; catégorie déjà réglée gardée. Un second import ne crée rien. Les photos des produits ne voyagent pas : ALTAIR les retrouve d'après le nom.
+- Fichier contrôlé à l'import (format, doublons, prix sans produit, images reconnues par leur contenu, 5 Mo au plus). Journal : `supplier.package_export`, `supplier.package_import`, puis une ligne par fiche, logo, produit, prix, catégorie et numéro client.
+- Aucune migration. Tests : `tests/unit/supplier-package.test.ts`, `tests/integration/supplier-package.test.ts`. Limites : K-544.
+
+## [0.512.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+
+### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
+- **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs, et « FAQ » quitte la barre du haut (elle reste dans le menu du téléphone et le pied de page) : sur le serveur de tests, le rendu des polices laissait encore « Démonstration… Pourquoi ALTAIR ? » toucher « Connexion » à 1280 px. Écart avant « Connexion » : 69 px. Tablette et téléphone (tiroir) inchangés.
+- Test : parcours e2e « Accès » vérifie à 1280, 1440, 1536 et 1920 px que le dernier lien du menu finit avant « Connexion ».
+- Aucune migration.
+
+## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
+
+### Modifié (demande de Jonas, 16/12/2026 : « ne jamais afficher la version en bas des pages »)
+- **Logiciel et applications des stores** : le pied de page « ALTAIR v… » est supprimé (`src/app/(app)/layout.tsx`, l'espace sous le contenu est gardé pour la barre d'onglets).
+- **Site public** : « version … » retiré du bas de page (`src/components/site/footer.tsx`).
+- La version reste visible uniquement pour le super-admin, dans le menu « Nouveautés ».
+- Test : `tests/unit/no-version-footer.test.ts` (aucun pied de page ne cite la version). Aucune migration. Version provisoire (0.501 à 0.507 réservées).
 
 ## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
 

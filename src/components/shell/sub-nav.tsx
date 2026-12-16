@@ -37,9 +37,9 @@ export function SubNav({ items, label, phoneHiddenAt = [], depth = 0, register =
                 const active = i === current;
                 return (
                   <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} onClick={() => setOpenAt(null)}
-                    className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-[15px] touch-manipulation ${active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-fg hover:bg-surface-2"}`}>
+                    className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-body touch-manipulation ${active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-fg hover:bg-surface-2"}`}>
                     <span className="flex-1 truncate">{i.label}</span>
-                    {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#C0262D] px-1 text-xs font-bold text-white">{i.badge}</span> : null}
+                    {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ko-bright px-1 text-xs font-bold text-white">{i.badge}</span> : null}
                   </Link>
                 );
               })}

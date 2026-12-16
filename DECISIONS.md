@@ -749,7 +749,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Historique par fiche : lu dans `audit_log` par (organisation, type, identifiant) avec un index dédié ; pas de table d'historique en double. Mêmes droits et cloisonnement que l'écran du journal. Les sous-objets (contrat d'un salarié, ligne d'une commande) gardent leur propre historique.
 - Contrôle de nuit : `altair_audit_verify` (existant) + comparaison de la fin de chaîne au contrôle précédent (numéro et empreinte complète gardés dans `audit_chain_checks`), seule façon de voir une suppression des dernières lignes. Une fois par 20 h par organisation, à partir de 3 h ; l'alerte passe par le centre de notifications, sujet « Sécurité du compte » (toujours dans ALTAIR).
 
-## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.514, 15/12/2026)
+## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.519, 15/12/2026)
 
 **Contexte.** Le Club des restaurants apporte des groupes et les publie sur un site de planning (compte du restaurant : planning, journal des annulations, fiches à valider sous 48 h, fiche PDF par groupe). Aucune API ni export publiés (vérifié le 15/12/2026), robots.txt du site refusant les robots d'indexation. Le porteur refuse la voie e-mail et ne veut rien changer pour le Club.
 
@@ -866,6 +866,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Lecture directe des tables, en transaction READ ONLY (5 s) : pas d'entrepôt de données tant que le volume le permet.
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
+
+## ADR-310 — Design system verrouillé : jetons nommés, lint, confirmation et accusé de réception uniques (v0.518, 16/12/2026)
+- Contexte : audit UX v0.462, lot 3 (UX-17 à 24), fait avant le lot 4 « rangement » du chantier code (choix du coordinateur, 16/12).
+- Jetons : les valeurs écrites en dur sont remplacées par des jetons de MÊMES valeurs (palette d'état nommée, rayons btn/tile/panel/sheet, échelle de texte) ; quelques écarts ≤ 2 px fusionnés (9→8, 11→10, 18→16, 28→26 px de rayon ; 19→18, 38→36, 44→46 px de texte). Les jetons d'échelle n'ont pas de hauteur de ligne : la ligne hérite comme avant. Lint `no-restricted-syntax` sur les littéraux des fichiers .tsx de src.
+- Confirmation : un hôte unique (`ConfirmHost`) dans la mise en page racine ; `confirmSubmit` bloque l'envoi, demande, puis renvoie le formulaire avec le même bouton (`requestSubmit`) ; l'« annuler pendant 10 s » proposé par l'audit n'est pas fait (il faudrait retarder les actions serveur).
+- Accusé de réception : le message reste à côté du bouton (les parcours e2e et les lecteurs d'écran le trouvent là) ; le toast ne s'ajoute que si ce message est hors de l'écran, pour ne jamais afficher deux fois le même texte.
+- Pluriels : remplacement mécanique des motifs `${n} mot(s)` et `{n} mot(s)` dans src/app et src/components seulement ; les titres d'alertes et notifications produits par src/lib gardent « (s) » (ils servent de clés de regroupement et de mots-clés d'automatisations).
 
 ## ADR-309 — Adresse IP du journal effacée après 1 an, journal toujours vérifiable (v0.498, 16/12/2026)
 - Contexte : le journal d'audit est en ajout seul et chaîné (TRA-001) ; l'adresse IP entre dans l'empreinte de chaque ligne. Jonas a choisi par carte (16/12/2026) de ne plus la garder au-delà d'un an (RGPD, minimisation).

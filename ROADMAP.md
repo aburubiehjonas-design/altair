@@ -1,6 +1,7 @@
 # Feuille de route
 
-**16/12/2026 (v0.514)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.
+**16/12/2026 (v0.519)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.
+**16/12/2026 (v0.517)** : Achats, exporter ses fournisseurs (fiches, planning, logos, produits, prix, catégories) et les importer dans un autre établissement en saisissant ses numéros client.
 **16/12/2026 (v0.494)** : RH, entretiens professionnels retirés (onglet, alertes), à la demande de Jonas ; données gardées.
 **16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
@@ -242,6 +243,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Site public : en-tête (v0.512)
+« Connexion » en haut à droite ne se superpose plus au menu sur les écrans de 1536 px et plus.
 
 ## Applications des stores : refus Apple du 16/12 (v0.499)
 Écran blanc après connexion corrigé côté site (5 applis), page /assistance, fiches sans lien d'inscription. Reste : renvoi à Apple par Jonas.

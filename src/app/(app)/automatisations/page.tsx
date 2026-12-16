@@ -10,9 +10,10 @@ import { listEstablishments } from "@/lib/services/structure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { deleteRuleAction, pauseAction, previewAction, saveRuleAction, toggleRuleAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Automatisations" };
-const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 function RuleFields({ prefix, v, establishments, people, mail }: {
@@ -52,7 +53,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
       <fieldset className="min-w-0 @xl:col-span-2">
         <legend className="mb-1.5 text-xs font-medium text-muted">{isDraftAction(v.action) ? "Prévenir qu'un brouillon attend (seules les personnes qui ont le droit de le valider le voient)" : "ALORS prévenir (chacun ne reçoit que ce qu'il a le droit de voir)"}</legend>
         <div className="grid gap-1 @xl:grid-cols-2">{people.map((p) => (
-          <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+          <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-btn px-2 text-sm hover:bg-surface-2 lg:min-h-9">
             <input type="checkbox" name="recipientIds" value={p.id} defaultChecked={v.recipientIds.includes(p.id)} className="h-4 w-4" />
             <span className="min-w-0 truncate">{p.name}</span><span className="shrink-0 whitespace-nowrap text-xs text-muted">{ROLE_LABEL[p.role as Role] ?? p.role}</span>
           </label>
@@ -68,7 +69,7 @@ function RuleFields({ prefix, v, establishments, people, mail }: {
           <fieldset className="min-w-0">
             <legend className="mb-1.5 text-xs font-medium text-muted">Seulement ces jours (aucun coché = tous les jours)</legend>
             <div className="flex flex-wrap gap-1">{RULE_WEEKDAYS.map((w) => (
-              <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+              <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-btn px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                 <input type="checkbox" name="condWeekdays" value={w.n} defaultChecked={!!c.weekdays?.includes(w.n)} className="h-4 w-4" />{w.short}
               </label>
             ))}</div>
@@ -115,7 +116,7 @@ export default async function AutomationsPage() {
         ) : (
           <Card>
             <CardTitle hint="Coupe immédiatement toutes les règles (signalements, brouillons) et les rapports programmés, sans les supprimer. Utile si une règle prévient trop ou à tort.">Arrêt d&apos;urgence</CardTitle>
-            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50 max-sm:w-full max-sm:justify-center lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0! [&>div:last-child]:basis-full [&>div:last-child:empty]:-mt-2">
+            <ActionForm action={pauseAction} hidden={{ paused: "1" }} submit="Tout arrêter maintenant" confirm="Arrêter toutes les automatisations ?" buttonClass="inline-flex h-11 items-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50 max-sm:w-full max-sm:justify-center lg:h-10" className="flex flex-wrap items-end gap-2 space-y-0! [&>div:last-child]:basis-full [&>div:last-child:empty]:-mt-2">
               <div className="min-w-0 flex-1 basis-full sm:basis-0"><Label htmlFor="stop-reason" required>Motif</Label><Input id="stop-reason" name="reason" required minLength={3} placeholder="Ex. trop de messages pendant l'inventaire" /></div>
             </ActionForm>
           </Card>
@@ -124,12 +125,12 @@ export default async function AutomationsPage() {
 
       <Card className="mb-6" data-drafts-card>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0"><p className="text-[15px] font-semibold text-fg">Brouillons à valider ({o.pendingDrafts})</p>
+          <div className="min-w-0"><p className="text-body font-semibold text-fg">Brouillons à valider ({o.pendingDrafts})</p>
             <p className="text-xs text-muted">Bons de commande, demandes d&apos;avoir et demandes d&apos;intervention préparés par les règles : rien n&apos;existe dans les modules avant validation.</p></div>
           <Link href="/automatisations/brouillons" className={btn}>Voir les brouillons</Link>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3" data-approvals-card>
-          <div className="min-w-0"><p className="text-[15px] font-semibold text-fg">Situations à valider ({toApprove})</p>
+          <div className="min-w-0"><p className="text-body font-semibold text-fg">Situations à valider ({toApprove})</p>
             <p className="text-xs text-muted">Règles avec validation : les destinataires ne sont prévenus qu&apos;après votre accord.</p></div>
           <Link href="/automatisations/validations" className={btn}>Voir mes validations</Link>
         </div>
@@ -143,7 +144,7 @@ export default async function AutomationsPage() {
             <Card key={r.id} data-rule={r.name}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-fg">{r.name}</p>
+                  <p className="text-body font-semibold text-fg">{r.name}</p>
                   <p className="text-xs text-muted">SI {triggerLabel(r.trigger).toLowerCase()}{r.minSeverity === "danger" ? " (urgent seulement)" : ""} · {r.establishmentName ?? "tous les établissements"}</p>
                   <p className="text-xs text-muted">{isDraftAction(r.action) ? `ALORS ${actionCardLabel(r.action)} · prévenir ${r.recipientIds.map(nameOf).join(", ")}` : `ALORS prévenir ${r.recipientIds.map(nameOf).join(", ")}`}{r.byEmail ? " · cloche et e-mail" : " · cloche"}{r.lastTriggeredAt ? ` · dernier déclenchement le ${stamp(r.lastTriggeredAt)}` : ""}</p>
                   {advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).length > 0 && <p className="text-xs text-muted" data-rule-advanced>{advancedSummary(r, r.approverId ? nameOf(r.approverId) : null).join(" · ")}</p>}
@@ -156,7 +157,7 @@ export default async function AutomationsPage() {
                 <ActionForm action={deleteRuleAction} hidden={{ id: r.id }} submit="Supprimer" confirm="Supprimer cette règle ?" buttonClass={`${btn} text-danger hover:border-danger/40`} className="space-y-0!" />
               </div>
               <details className="@container mt-2">
-                <summary className="-ml-3 inline-flex h-11 cursor-pointer list-none items-center rounded-[10px] px-3 text-sm font-semibold text-accent hover:bg-accent-soft lg:h-9 [&::-webkit-details-marker]:hidden">Modifier</summary>
+                <summary className="-ml-3 inline-flex h-11 cursor-pointer list-none items-center rounded-btn px-3 text-sm font-semibold text-accent hover:bg-accent-soft lg:h-9 [&::-webkit-details-marker]:hidden">Modifier</summary>
                 <ActionForm action={saveRuleAction} hidden={{ id: r.id }} submit="Enregistrer" buttonClass={btn} className="mt-3">
                   <RuleFields prefix={`r-${r.id.slice(0, 8)}`} v={r} establishments={ests} people={people} mail={mail} />
                 </ActionForm>
@@ -167,12 +168,12 @@ export default async function AutomationsPage() {
         <div className="min-w-0 space-y-6">
           <Card className="@container">
             <CardTitle>Nouvelle règle</CardTitle>
-            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm action={saveRuleAction} reset submit="Créer la règle" buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               <RuleFields prefix="new" v={{ name: "", trigger: "stock", minSeverity: "warning", establishmentId: null, recipientIds: [s.ctx.userId], byEmail: false, action: "notify", params: {} }} establishments={ests} people={people} mail={mail} />
             </ActionForm>
           </Card>
           <Card>
-            <CardTitle hint={`${o.last7Days} signalement(s) sur 7 jours.`}>Journal</CardTitle>
+            <CardTitle hint={`${pluriel(o.last7Days, "signalement")} sur 7 jours.`}>Journal</CardTitle>
             {o.runs.length === 0 ? <p className="text-sm text-muted">Rien n&apos;a encore été signalé.</p> : (
               <ul className="space-y-2 text-sm">{o.runs.map((x) => (
                 <li key={x.run.id}><p className="text-xs text-muted">{stamp(x.run.createdAt)} · {x.rule} → {x.who}{x.run.emailed ? " (e-mail)" : ""}</p><p>{x.run.title}</p></li>

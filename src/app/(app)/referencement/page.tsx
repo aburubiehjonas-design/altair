@@ -18,10 +18,11 @@ import { publicOrigin } from "@/lib/http/public-origin";
 import { DAYS, DAY_LABELS, GOOGLE_DESCRIPTION_MAX, SLOTS_PER_DAY } from "@/lib/google/fiche-edit";
 import { getGoogleFicheEdit } from "@/lib/services/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Référencement" };
-const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const FIELD_LABELS: Record<CopyField, string> = { name: "Nom", address: "Adresse", phone: "Téléphone", website: "Site internet", email: "E-mail", description: "Description",
   cuisines: "Cuisine", price: "Gamme de prix", hours: "Horaires", booking: "Lien de réservation", menu: "Lien de la carte" };
 function fieldValue(f: CopyField, i: SeoInput): string | null {
@@ -86,7 +87,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <FigureCard figure={g.score} emphasis />
         <Card data-seo-checks>
-          <CardTitle hint={`${g.checks.length - todo.length} critère(s) rempli(s) sur ${g.checks.length}`}>À faire pour être mieux trouvé</CardTitle>
+          <CardTitle hint={`${pluriel(g.checks.length - todo.length, "critère rempli")} sur ${g.checks.length}`}>À faire pour être mieux trouvé</CardTitle>
           {todo.length === 0 ? <p className="text-sm text-success">Tout est en ordre. Vérifiez vos annuaires après chaque changement d&apos;horaires ou de téléphone.</p> : (
             <ul className="space-y-2">{todo.map((c) => (
               <li key={c.code} className="flex items-start gap-2 text-sm" data-check={c.code}>
@@ -166,7 +167,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
       </div>
 
       <Card className="mt-6 min-w-0" data-directories id="sites">
-        <CardTitle hint={`${g.directories.length} sites · ${count("inscrit")} inscrit(s) · ${count("a_faire")} à faire · ${count("a_mettre_a_jour")} à mettre à jour`}>Où inscrire le restaurant</CardTitle>
+        <CardTitle hint={`${g.directories.length} sites · ${pluriel(count("inscrit"), "inscrit")} · ${count("a_faire")} à faire · ${count("a_mettre_a_jour")} à mettre à jour`}>Où inscrire le restaurant</CardTitle>
         <p className="mb-3 text-xs text-muted">État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien enregistré, bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom, l&apos;adresse, le téléphone ou le site changent. Les informations à coller sont reprises de votre fiche : rien à ressaisir. Contenu vérifié le 01/12/2026.</p>
         <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
           {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (
@@ -220,11 +221,11 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
         )}
         {pg.pages > 1 && (
           <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2" data-pagination>
-            {pg.current > 1 && <Link href={href({ p: pg.current - 1 })} className="rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Précédente</Link>}
+            {pg.current > 1 && <Link href={href({ p: pg.current - 1 })} className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Précédente</Link>}
             {Array.from({ length: pg.pages }, (_, k) => k + 1).map((n) => (
-              <Link key={n} href={href({ p: n })} aria-current={n === pg.current ? "page" : undefined} className={`rounded-[10px] border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}>{n}</Link>
+              <Link key={n} href={href({ p: n })} aria-current={n === pg.current ? "page" : undefined} className={`rounded-btn border px-3 py-1.5 text-sm ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}>{n}</Link>
             ))}
-            {pg.current < pg.pages && <Link href={href({ p: pg.current + 1 })} className="rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Suivante</Link>}
+            {pg.current < pg.pages && <Link href={href({ p: pg.current + 1 })} className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2">Suivante</Link>}
           </nav>
         )}
         <p className="mt-3 text-xs text-muted">Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile et Search Console (voir <Link href="/connect" className="text-accent hover:underline">Intégrations</Link>).</p>

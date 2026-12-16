@@ -11,12 +11,13 @@ import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, t
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { recordDishCheckAction, setDishTargetAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Contrôle qualité des plats" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
-const radio = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
+const radio = "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-btn border border-border px-3 py-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function QualitePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("haccp.view");
@@ -41,7 +42,7 @@ export default async function QualitePage({ searchParams }: { searchParams: Prom
           <div className="min-w-0 space-y-6">
             {canRecord && (
               <Card className="min-w-0" id="controler">
-                <CardTitle hint={`${todayChecks.length} contrôle(s) aujourd'hui`}>Contrôler une assiette</CardTitle>
+                <CardTitle hint={`${pluriel(todayChecks.length, "contrôle")} aujourd'hui`}>Contrôler une assiette</CardTitle>
                 <ActionForm action={recordDishCheckAction} hidden={{ establishmentId: est.id }} submit="Enregistrer le contrôle" reset>
                   <div><Label htmlFor="q-r" required>Plat</Label><Select id="q-r" name="recipeId" required className="h-12 text-base"><option value="">Choisir…</option>
                     {dishes.map((d) => <option key={d.id} value={d.id}>{d.name}{d.portionWeightG ? ` (${d.portionWeightG} g)` : ""}</option>)}</Select></div>

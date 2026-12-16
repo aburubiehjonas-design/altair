@@ -8,6 +8,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { ProfileForm } from "./profile-form";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Profil réglementaire" };
 const KIND: Record<string, string> = { restaurant: "Restaurant", brasserie: "Brasserie", cafe: "Café", bar: "Bar", autre: "Autre" };
@@ -25,7 +26,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="p-e" name="e" defaultValue={id ?? ""} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!data ? <p className="text-sm text-muted">Aucun établissement.</p> : (
         <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">

@@ -39,14 +39,14 @@ export function IssueForm({ equipment, severities, selected }: { equipment: { id
         ))}</div>
       </fieldset>
       <div><Label htmlFor="is-t" required>Ce qui ne va pas</Label><Input id="is-t" name="title" required minLength={3} maxLength={160} className={big} placeholder="Ex. ne chauffe plus, fuite d'eau, bruit anormal" /></div>
-      <div><Label htmlFor="is-d">Détails</Label><textarea id="is-d" name="description" maxLength={2000} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs" /></div>
+      <div><Label htmlFor="is-d">Détails</Label><textarea id="is-d" name="description" maxLength={2000} rows={3} className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs" /></div>
       <div>
         <input id="is-photo" name="photoInput" type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         {preview ? <div className="flex items-center gap-3"><Img src={preview} alt="Photo de la panne" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="is-photo" className="cursor-pointer text-sm text-accent">Reprendre la photo</label></div>
           : <label htmlFor="is-photo" className="flex h-14 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Ajouter une photo (facultatif)</label>}
       </div>
       <Msg s={s} />
-      <button type="submit" disabled={pending || !eq} className="h-14 w-full rounded-[10px] bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}</button>
+      <button type="submit" disabled={pending || !eq} className="h-14 w-full rounded-btn bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">{pending ? "Envoi…" : eq ? "Signaler la panne" : "Choisissez l'équipement"}</button>
     </form>
   );
 }

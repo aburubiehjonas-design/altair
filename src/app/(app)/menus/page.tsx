@@ -151,7 +151,7 @@ export default async function MenusPage({ searchParams }: { searchParams: Promis
                         {cost.missingPrices > 0 && <span className="absolute left-3 top-3 rounded-lg bg-warning/15 px-2 py-1 text-xs font-bold text-warning">{cost.missingPrices} prix manquant{cost.missingPrices > 1 ? "s" : ""}</span>}
                       </span>
                       <span className="flex flex-1 flex-col p-4">
-                        <span className="text-[17px] font-bold leading-snug">{r.name}</span>
+                        <span className="text-lead font-bold leading-snug">{r.name}</span>
                         <span className="mt-1 text-meta text-muted">{lines.length} ingrédient{lines.length > 1 ? "s" : ""}</span>
                         <span className="mt-auto block border-t border-border pt-3">
                           <span className="block text-meta text-muted">Coût par portion</span>

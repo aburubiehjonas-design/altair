@@ -13,8 +13,8 @@ const LABEL: Record<SelfFillField, string> = {
 /** Mon espace › Moi : ce qui manque sur la fiche, rempli par le salarié lui-même (audit RH R-13). */
 export function CompleteMyFile({ missing }: { missing: SelfFillField[] }) {
   return (
-    <section className="mb-4 rounded-[16px] border border-accent/30 bg-accent-soft/40 px-4 py-4" data-complete-file>
-      <h2 className="text-[15px] font-bold text-fg">Complétez votre fiche</h2>
+    <section className="mb-4 rounded-2xl border border-accent/30 bg-accent-soft/40 px-4 py-4" data-complete-file>
+      <h2 className="text-body font-bold text-fg">Complétez votre fiche</h2>
       <p className="mb-3 text-xs text-muted">{missing.length} information{missing.length > 1 ? "s" : ""} manque{missing.length > 1 ? "nt" : ""} pour votre contrat et votre salaire. Votre responsable vérifie ensuite. Sécurité sociale et IBAN sont chiffrés.</p>
       <ActionForm action={completeMyFileAction} submit="Enregistrer" className="space-y-3">
         <div className="grid grid-cols-2 gap-3">

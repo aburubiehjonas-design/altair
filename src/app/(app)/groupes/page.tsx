@@ -44,12 +44,12 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
         actions={<EstablishmentPicker action="/groupes" establishments={scope.establishments} selected={est.id} />} />
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Card><p className="text-xs text-muted">Groupes à venir</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg" data-groups-count>{list.stats.groups}</p></Card>
-        <Card><p className="text-xs text-muted">Personnes</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg" data-groups-pax>{list.stats.pax}</p></Card>
-        <Card><p className="text-xs text-muted">À valider chez le Club</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg">{list.stats.toValidate}</p><p className="text-xs text-muted">sous 48 h</p></Card>
+        <Card><p className="text-xs text-muted">Groupes à venir</p><p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-count>{list.stats.groups}</p></Card>
+        <Card><p className="text-xs text-muted">Personnes</p><p className="num mt-2 text-h2 font-bold leading-none text-fg" data-groups-pax>{list.stats.pax}</p></Card>
+        <Card><p className="text-xs text-muted">À valider chez le Club</p><p className="num mt-2 text-h2 font-bold leading-none text-fg">{list.stats.toValidate}</p><p className="text-xs text-muted">sous 48 h</p></Card>
         <Card><p className="text-xs text-muted">Chiffre d&apos;affaires TTC prévu</p>
           {list.stats.total === null ? <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
-            : <><p className="num mt-2 text-[22px] font-bold leading-none text-fg">{formatEUR(Money.of(list.stats.total))}</p>{!list.stats.totalComplete && <p className="text-xs text-warning">Total manquant sur certains groupes</p>}</>}
+            : <><p className="num mt-2 text-h3 font-bold leading-none text-fg">{formatEUR(Money.of(list.stats.total))}</p>{!list.stats.totalComplete && <p className="text-xs text-warning">Total manquant sur certains groupes</p>}</>}
         </Card>
       </div>
 
@@ -71,7 +71,7 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
                           <span className="num text-xs text-muted">{g.time.replace(":", " h ")} · {serviceLabel(g.service as GroupService) || "—"}</span></span>
                         <span className="min-w-0 flex-1"><span className="font-medium">{g.agency || "Agence non précisée"}</span>{g.groupName && <span className="text-muted"> · {g.groupName}</span>}
                           {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}</span>
-                        <span className="num text-right"><b className={`text-[18px] ${g.state === "annulee" ? "line-through" : ""}`}>{g.pax + g.childPax}</b>{g.freePax > 0 && <span className="text-xs text-muted"> ({g.freePax} gratuit{g.freePax > 1 ? "s" : ""})</span>}
+                        <span className="num text-right"><b className={`text-lead ${g.state === "annulee" ? "line-through" : ""}`}>{g.pax + g.childPax}</b>{g.freePax > 0 && <span className="text-xs text-muted"> ({g.freePax} gratuit{g.freePax > 1 ? "s" : ""})</span>}
                           {list.prices && <span className="block text-xs text-muted">{money(g.totalTtc)}</span>}</span>
                         <span className="flex w-24 flex-col items-end gap-1"><StateBadge g={g} />{g.toValidate && <Badge tone="warning">À valider</Badge>}</span>
                       </Link>
@@ -84,7 +84,7 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
 
         <div className="min-w-0 space-y-4">
           <Card data-club-account>
-            <h2 className="mb-2 text-[17px] font-bold tracking-[-0.02em] text-fg">Compte du Club</h2>
+            <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">Compte du Club</h2>
             {conn.unavailable ? (
               <Alert tone="info" title="Lecture automatique en préparation">{conn.unavailable}</Alert>
             ) : conn.connected ? (<>
