@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.494.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
+## [0.495.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 4 ; autorisation totale de Jonas pour les lots UX)
 - **UX-25 Équipe au téléphone** : la recherche puis un bouton « Filtres · n » (les 5 listes s'ouvrent dessous), une carte par salarié (initiales, nom, établissement et équipe, accès, invitation), « Ajouter » flottant au-dessus de la barre du bas ; Registre et Importer sous la liste. Tableau inchangé à l'ordinateur.

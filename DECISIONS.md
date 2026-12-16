@@ -804,7 +804,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
-## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.494, 16/12/2026)
+## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.495, 16/12/2026)
 - Contexte : audit UX v0.462, lot 4 (UX-25, 27, 28, 30, 31, 32, 38).
 - Une liste de gestion au téléphone = cartes (`md:hidden`) à côté du tableau d'ordinateur (`max-md:hidden`), même données, même lien ; filtres derrière un bouton « Filtres · n » ; action principale flottante au-dessus de `--tabbar-h`.
 - Accueil : `groupAcrossPlaces` regroupe après tri les tâches portant `place` (établissement) par module, niveau et titre ; seules les tâches par établissement (RH, fin de mois, HACCP) le portent.
