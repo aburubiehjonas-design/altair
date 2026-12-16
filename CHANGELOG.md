@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.486.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
+## [0.494.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 4 ; autorisation totale de Jonas pour les lots UX)
 - **UX-25 Équipe au téléphone** : la recherche puis un bouton « Filtres · n » (les 5 listes s'ouvrent dessous), une carte par salarié (initiales, nom, établissement et équipe, accès, invitation), « Ajouter » flottant au-dessus de la barre du bas ; Registre et Importer sous la liste. Tableau inchangé à l'ordinateur.
@@ -12,19 +12,73 @@
 - **UX-27 Opérations bancaires** : 50 opérations par page au lieu de 100.
 - Déjà en place, vérifié : le planning au téléphone s'ouvre sur la vue Jour (RH-005) ; « Démarrer » disparaît après la première commande.
 - Tests : `tests/unit/home-todo.test.ts` (regroupement). Décision : ADR-300. Limites : K-532.
+## [0.493.0] — 16/12/2026 — Base de données, lot 5 : cube de données
+
+### Ajouté (chantier Base de données, lot 5 sur 6)
+- **Admin ALTAIR › Base de données › Cube** (`/plateforme/base-de-donnees/cube`, super-administrateur seulement) : croise deux dimensions au choix sur un sujet, toutes organisations, sur 1 à 24 mois, avec filtre par client.
+  - **Activité (journal)** : client, restaurant, mois, jour de la semaine, domaine, action, type de fiche, canal, rôle ; écritures ou personnes.
+  - **Achats commandés** : client, restaurant, mois, jour, fournisseur, statut ; montant HT en € ou nombre de commandes (annulées exclues).
+  - **Relevés HACCP** : client, restaurant, mois, jour, équipement, conforme, sonde ou à la main ; relevés ou non conformes.
+  - **Heures planifiées** : client, restaurant, mois, jour, équipe ; heures (pause déduite) ou shifts.
+- Totaux de ligne, de colonne et général calculés par PostgreSQL (GROUPING SETS), au centime près ; écran limité à 300 × 24, **export Excel** complet (journalisé, `platform.db_cube_export`).
+- Lecture seule (transaction READ ONLY), aucune donnée personnelle (ni salarié, ni client du restaurant), organisations de démonstration exclues.
+- Tests : `tests/integration/db-cube.test.ts`. Aucune migration. Décision : ADR-306. Limites : K-538.
+
+## [0.492.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
+
+### Ajouté (demande de Jonas du 16/12/2026 : « ça envoie un mail au fournisseur que la facture a été payée », ALTAIR complète Pennylane)
+- **Finance › À payer › Fournisseurs prévenus** (`/finance/a-payer/fournisseurs-prevenus`) : interrupteur général (éteint par défaut, droit `pennylane.write`), exemple de l'e-mail, liste des fournisseurs avec l'adresse utilisée (e-mail de la fiche Achats, sinon celui des commandes) et « Exclure / Inclure », journal des 200 dernières factures payées vues avec l'état de l'e-mail.
+- **Détection** (`src/lib/services/supplier-payment-notices.ts`, étape du planificateur « avis de paiement fournisseurs » juste après la lecture de Pennylane) : facture Pennylane passée « payée » (dans Pennylane ou virement rapproché) ; virement sortant lu dans les transactions Pennylane qui règle exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, après la date de facture, sans ambiguïté) ; établissement sans Pennylane : facture d'achat ALTAIR marquée payée (relevé importé ou à la main).
+- **Garde-fous** : une ligne par facture (index unique), donc jamais deux e-mails ; factures d'un même fournisseur regroupées dans un e-mail ; à l'activation et pour chaque nouvel établissement, l'historique est rangé « Payée avant l'activation » sans e-mail ; facture de plus de 180 jours jamais prévenue ; même numéro déjà prévenu par une autre source ignoré ; fournisseur inconnu, exclu ou sans e-mail : rien ne part, la raison est au journal. L'e-mail part de la boîte du restaurant, sinon de la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR », quotas existants).
+- Tables `supplier_payment_notice_settings` et `supplier_payment_notices`, colonne `suppliers.payment_notice_enabled` (migration 0241, RLS).
+- Tests : `tests/integration/avis-paiement-fournisseurs.test.ts`, `tests/unit/avis-paiement.test.ts` (transport « log » : aucun e-mail réel). Décision : ADR-305. Limites : K-537.
+
+## [0.491.0] — 16/12/2026 — Base de données, lot 4 : module Base de données dans l'Admin ALTAIR
+
+### Ajouté (chantier Base de données, lot 4 sur 6 ; « Garder ma base, lancer les 6 lots », Jonas, 15/12/2026)
+- **Admin ALTAIR › Base de données** (`/plateforme/base-de-donnees`, super-administrateur seulement, 404 sinon) :
+  - **Vue d'ensemble** : taille de la base, tables, liens, colonnes personnelles ; **carte** en 8 domaines (Comptes et sécurité, Structure, RH et planning, HACCP et hygiène, Achats et stocks, Finance et ventes, Clients et marketing, Outils) avec leurs plus grosses tables et les liens entre domaines ; liste des tables filtrable (domaine, nom, données personnelles) et triable.
+  - **Fiche d'une table** : colonnes (type, obligatoire, lien, donnée personnelle ou secret), tables qui en dépendent, index et contrôles, déclencheurs, aperçu des 20 dernières lignes, derniers événements du journal.
+  - **Sources** : connecteurs par logiciel (clients, connectés, erreurs, dernière lecture) et canaux d'écriture des 30 derniers jours.
+  - **Qui a fait quoi** : journal de toutes les organisations, filtre par client et par action, état des chaînes contrôlées chaque nuit.
+  - **Santé** : les règles du test `db-regles` mesurées en direct sur la base en ligne (index, flottants, argent, fuseau, dates, cloisonnement, domaines), journal intact, conservation appliquée ; dernières fiches ouvertes.
+- **Lecture seule garantie par PostgreSQL** : chaque lecture est une transaction `READ ONLY` (toute écriture refusée par la base), 5 s au plus.
+- **Données personnelles jamais lues** : pour une colonne personnelle ou secrète, la base ne renvoie que « rempli ou vide » (catalogue `src/lib/platform/db-catalog.ts`, 284 colonnes personnelles et 45 secrètes repérées).
+- **Chaque fiche ouverte est inscrite au journal** de la plateforme (`platform.db_view`, une fois par heure et par table).
+- Tests : `tests/integration/db-explorer.test.ts`, `tests/unit/db-catalog.test.ts`. Aucune migration. Décision : ADR-304. Limites : K-536.
+
+## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
+
+### Ajouté (chantier Base de données, lot 3 sur 6 ; durées validées par Jonas le 16/12/2026 : « Oui, ces durées »)
+- **Durées de conservation appliquées chaque nuit** (à partir de 2 h, une fois par 20 h par organisation) : 13 règles (`src/lib/privacy/retention.ts`). Ancien salarié 5 ans après la sortie puis anonymisé (fichiers et signatures effacés) ; IBAN et n° de sécurité sociale effacés 6 ans après la sortie ; pointages 3 ans ; signatures de planning et du règlement 5 ans ; candidats 2 ans ; clients 3 ans sans visite puis anonymisés ; prospects 3 ans ; devis acceptés 10 ans puis anonymisés, autres devis 3 ans ; réservations 3 ans puis anonymisées ; liste d'attente 3 mois ; destinataires marketing et envois WhatsApp 3 ans ; téléchargements 1 an. Appareils connus 12 mois et limites de connexion 24 h nettoyés.
+- **Préavis de 30 jours** : rien n'est effacé sans que les membres qui gèrent la vie privée aient été prévenus au moins 30 jours avant (centre de notifications, sujet « Sécurité du compte », rappel chaque semaine ou si le nombre augmente).
+- **Administration › Mes données › Durées de conservation** (`/administration/donnees/conservation`) : chaque règle, sa durée, sa source, ce qui part bientôt, le dernier passage ; « Garder cette fiche » avec une raison (litige, contrôle) et « Ne plus garder ».
+- Chaque application, chaque fiche gardée ou relâchée est écrite au journal (nombre et identifiants, jamais de donnée personnelle). Le journal lui-même n'est jamais touché.
+- Tables `retention_holds` et `retention_states`, colonne `employees.anonymized_at` (migration 0240, RLS).
+- Tests : `tests/integration/retention.test.ts`. Décision : ADR-302. Limites : K-534.
+
+## [0.488.0] — 16/12/2026 — Audit du code, lot 6 : tests et applications
+
+### Modifié (audit du code du 15/12/2026, C-19, C-20, C-23, C-24)
+- **C-19 Parcours de bout en bout par module** : le script unique de 3 893 lignes devient 13 fichiers dans `tests/e2e/parcours/` (accès, pilotage, achats et stocks, équipe et planning, appareils, HACCP, salle et réservations, banque, commercial, marketing, droits, studio et conformité, service et RH), les mêmes 94 scénarios dans le même ordre. `tests/e2e/smoke.mjs` les lance, affiche un bilan par module, écrit un tableau par module dans la page du run de la CI et un rapport JUnit (`E2E_JUNIT`). Relance ciblée : `E2E_ONLY=06-haccp pnpm test:e2e` (les modules dont il dépend sont ajoutés tout seuls). Outils communs dans `tests/e2e/lib.mjs`.
+- **C-20 Couverture des tests** : mesurée à chaque CI (`@vitest/coverage-v8`) sur les 4 morceaux puis fusionnée par un travail « couverture » ; résumé dans la page du run et plancher vérifié (`scripts/coverage-floor.mjs`) : un recul bloque la mise en ligne. Première mesure en CI (16/12) : lignes 63,78 %, instructions 61,06 %, fonctions 54,31 %, branches 47,87 % ; planchers fixés 1 à 2 points en dessous (62 / 60 / 53 / 46). En local : `pnpm test:coverage`. 8 services sans test direct sont maintenant testés (`tests/integration/services-sans-test.test.ts`) : garde des mois clos, articles connus, rôle centrale d'achat, compte technique des appareils HACCP, changement de société, mots-clés des réponses aux avis, photo de preuve, accueil « À faire ».
+- **C-23 Applications dans l'émulateur** : les applications HACCP et POINTEUSE sont installées et lancées dans un émulateur Android à chaque changement des applications et chaque lundi : ouverture d'ALTAIR sur le module (page de connexion du site), page « Pas de connexion » en mode avion, aucun plantage (`tests/mobile/emulateur.sh`, travail « Émulateur Android » de `mobile.yml`).
+- **C-24 Notifications Apple** : le correctif de la PR #449 (paramètre `limit` refusé par App Store Connect) est repris dans `mobile/scripts/apple-register.mjs`.
+- Admin ALTAIR › Développeurs : nouvelle évaluation de la note après le lot 6.
+- Décision : ADR-303. Limites : K-535.
 
 ## [0.485.0] — 15/12/2026 — Audit du code, lot 5 : accueil du développeur
 
-### Ajouté (audit du code du 15/12/2026, C-20 à C-23, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
+### Ajouté (audit du code du 15/12/2026, C-03, C-04, C-16, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
 - **Admin ALTAIR › Développeurs** (`/plateforme/developpeurs`, super-administrateur seulement, 404 sinon) : « Par où commencer » (README, Architecture, Contribuer, règles), note de qualité du code par axe (audit 67/100 → 78/100 après les lots 1, 2, 3 et 5), mesures du code de la version en ligne (fichiers, lignes, pages, services, cas de test, migrations, `any`, exceptions de lint sans raison, gros fichiers), carte du code par bloc avec son rôle, taille de chaque module, plus gros services, liste de tous les documents avec lien vers le dépôt.
 - **Carte du code** : `pnpm code:map` (`scripts/code-map.ts`, `src/lib/platform/code-map-build.ts`) mesure le dépôt ; lancée dans le Dockerfile après le build, jamais commitée (`code-map.json`). Absente : la page affiche « Donnée manquante ».
 - **CONTRIBUTING.md** : branche, règles d'écriture, vérifications, fichiers à mettre à jour à chaque version, suivi du déploiement.
 
 ### Modifié
-- **C-20 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
-- **C-21 ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
-- **C-22 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
-- **C-23 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
+- **C-03 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
+- **ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
+- **C-16 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
+- **C-04 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
 - Tests : `tests/unit/developer-docs.test.ts`. Décision : ADR-301. Limites : K-533.
 
 ## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres

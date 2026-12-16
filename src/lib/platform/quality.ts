@@ -30,12 +30,15 @@ export const QUALITY_EVALUATIONS: QualityEvaluation[] = [
     date: "2026-12-15", version: "0.485", label: "Après les lots 1, 2, 3 et 5",
     scores: { architecture: 7.5, noms: 6, codeMort: 8.5, lisibilite: 5.5, typage: 9, tests: 8.5, securite: 9, perf: 8, applis: 7.5, docs: 8 },
   },
+  {
+    date: "2026-12-16", version: "0.488", label: "Après le lot 6",
+    scores: { architecture: 7.5, noms: 6, codeMort: 8.5, lisibilite: 5.5, typage: 9, tests: 9.5, securite: 9, perf: 8, applis: 8.5, docs: 8 },
+  },
 ];
 
 /** Lots restants et note visée après chacun (rapport d'audit). */
 export const QUALITY_NEXT: { lot: string; target: number }[] = [
-  { lot: "Lot 6 : tests et applications", target: 85 },
-  { lot: "Lot 4 : rangement par domaine et formateur", target: 95 },
+  { lot: "Lot 4 : rangement par domaine et formateur", target: 88 },
 ];
 
 /** Note sur 100 : moyenne des axes × 10, arrondie à l'unité. */

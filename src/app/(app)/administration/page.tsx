@@ -129,6 +129,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>
             <div className="flex flex-wrap items-center gap-3">
               <a href="/administration/donnees/export" download className={buttonClass("secondary", "sm")} data-export-all>Tout télécharger (ZIP)</a>
+              <Link href="/administration/donnees/conservation" className={buttonClass("secondary", "sm")} data-retention-link>Durées de conservation</Link>
               {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
             </div>
           </Card>

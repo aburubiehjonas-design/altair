@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
 **15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
 **15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
@@ -14,6 +15,9 @@
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**16/12/2026 (v0.493)** : base de données lot 5 sur 6 : cube de données (activité, achats, HACCP, heures), export Excel.
+**16/12/2026 (v0.491)** : base de données lot 4 sur 6 : Admin ALTAIR › Base de données, carte, tables, sources, qui a fait quoi et santé, en lecture seule.
+**16/12/2026 (v0.489)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.
 **15/12/2026 (v0.462)** : base de données lot 2 sur 6 : qui a fait quoi sur chaque fiche, journal partout, contrôle du journal chaque nuit.
 **15/12/2026 (v0.461)** : base de données lot 1 sur 6 : listes fermées, unités et heures rangées, e-mail/téléphone/SIRET sous une seule forme, 286 index de liens, argent au même format.
 **15/12/2026 (v0.460)** : audit Finance, lot 3 sur 3 : Finance lisible en 10 secondes sur téléphone (barre Finance, bénéfice après impôt, « En bref »).
@@ -233,6 +237,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Fournisseurs prévenus du paiement (v0.492)
+Finance › À payer › Fournisseurs prévenus : e-mail automatique au fournisseur quand sa facture est payée (Pennylane ou virement bancaire lu via Pennylane), une fois par facture, interrupteur général et par fournisseur, journal. Suite : essai réel avec le jeton Pennylane (K-537).
 
 ## Instagram et Facebook (v0.449)
 Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).

@@ -804,9 +804,49 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
-## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.486, 16/12/2026)
+## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.494, 16/12/2026)
 - Contexte : audit UX v0.462, lot 4 (UX-25, 27, 28, 30, 31, 32, 38).
 - Une liste de gestion au téléphone = cartes (`md:hidden`) à côté du tableau d'ordinateur (`max-md:hidden`), même données, même lien ; filtres derrière un bouton « Filtres · n » ; action principale flottante au-dessus de `--tabbar-h`.
 - Accueil : `groupAcrossPlaces` regroupe après tri les tâches portant `place` (établissement) par module, niveau et titre ; seules les tâches par établissement (RH, fin de mois, HACCP) le portent.
 - Alertes du planning : rappel visible, jamais bloquant (règle du porteur du 08/12/2026).
+## ADR-303 — Parcours e2e rangés par module plutôt que réécrits pour Playwright Test ; couverture fusionnée et plancher (v0.488, 16/12/2026)
+- Contexte : audit du code lot 6 (C-19, C-20, C-23, C-24).
+- Les 94 scénarios forment une histoire suivie (un fournisseur ou un salarié créé plus tôt est réutilisé plus loin) : les passer au lanceur Playwright Test aurait exigé de rendre chacun indépendant, soit une réécriture complète à risque. Choix : un fichier par module (`tests/e2e/parcours/NN-module.mjs`, fonction `parcours`), un état partagé explicite (`state`), un lanceur qui donne le bilan par module, le JUnit et la relance ciblée (`E2E_ONLY`, dépendances dans `NEEDS`). Les scénarios et leur ordre sont inchangés (vérifié : mêmes 94 noms).
+- Couverture : chaque morceau de la CI écrit un « blob » Vitest, le travail « couverture » les fusionne (`vitest --merge-reports --coverage`) et vérifie les planchers (un point sous la valeur mesurée). Les seuils de Vitest ne sont pas utilisés : ils s'appliqueraient à chaque morceau, qui ne voit qu'un quart des tests.
+- Émulateur : deux applications (HACCP, POINTEUSE) sur Android 14, contre le site en ligne en lecture (page de connexion) ; pas d'iPhone (simulateur macOS dix fois plus coûteux en minutes de CI, même code partagé).
+
+## ADR-302 — Durées de conservation appliquées chaque nuit, avec préavis et fiches gardées (v0.489, 16/12/2026)
+- Contexte : lot 3 sur 6 du chantier Base de données. Jonas a validé les durées proposées le 16/12/2026 (« Oui, ces durées »). Le RGPD impose une durée limitée pour chaque donnée personnelle ; rien n'était purgé.
+- Règles en code pur (`src/lib/privacy/retention.ts`) : clé, durée en mois, point de départ, action (effacer ou anonymiser), source. Une liste fermée (`RETENTION_RULE_KEYS`) lie le code et la base.
+- Anonymiser plutôt qu'effacer quand la ligne porte des chiffres utiles (salarié du registre du personnel, client, devis accepté, réservation) : les montants et dates restent, la personne disparaît.
+- Préavis obligatoire : une application n'a lieu que si le premier préavis a au moins 30 jours (`retention_states`). Un préavis repart si de nouvelles lignes arrivent, sinon un rappel par semaine.
+- Fiches gardées (`retention_holds`) avec raison écrite (3 à 500 caractères), journalisées, pour un litige ou un contrôle.
+- Pointages et téléchargements sont en ajout seul : la purge passe par `altair.purge_organization` dans la transaction, comme la suppression d'organisation.
+- Le journal (`audit_log`) n'est jamais purgé : c'est la preuve de qui a fait quoi ; il ne garde que des identifiants.
+
+## ADR-304 — Admin ALTAIR › Base de données : lecture seule par la base, données personnelles jamais lues (v0.491, 16/12/2026)
+- Contexte : lot 4 sur 6 du chantier Base de données (Jonas : voir les tables, d'où viennent les données, qui a fait quoi, une base homogène et sûre).
+- Accès : super-administrateur actif seulement (`assertDbAdmin`, relu en base), 404 pour tout autre compte ; jamais ouvert aux pôles de l'équipe ALTAIR.
+- Lecture seule : transaction `SET TRANSACTION READ ONLY` + `statement_timeout` 5 s, hors isolation (`withoutTenant`, la plateforme regarde toutes les organisations). Choisi plutôt qu'un rôle PostgreSQL séparé : même garantie (la base refuse toute écriture), aucun rôle à créer sur le serveur, rien à faire contourner au cloisonnement.
+- Données personnelles : catalogue par nom et type de colonne (`db-catalog.ts`), large par prudence. Pour une colonne personnelle ou secrète la requête ne demande que `IS NOT NULL` : la valeur ne quitte jamais la base. Textes coupés, fichiers remplacés par leur taille.
+- Nom de table : accepté seulement s'il existe dans le catalogue PostgreSQL et respecte `^[a-z][a-z0-9_]{0,62}$`, cité par `sql.identifier`.
+- Journal : ouverture d'une fiche de table = `platform.db_view` (chaîne de la plateforme), une fois par heure et par table.
+- Santé : les règles du test `db-regles` (exceptions partagées depuis `db-catalog.ts`) mesurées en direct ; la carte reste complète car un test impose un domaine pour chaque table.
+- Pas de migration.
+
+## ADR-305 — Avis de paiement aux fournisseurs : détection depuis Pennylane, journal unique par facture (v0.492, 16/12/2026)
+
+**Contexte.** Jonas veut que le fournisseur soit prévenu par e-mail quand sa facture est payée, que le paiement passe par Pennylane ou directement par le compte bancaire. ALTAIR complète Pennylane, ne le remplace pas ; la banque arrive uniquement par Pennylane (pas d'API bancaire directe).
+
+**Décision.** Une étape du planificateur lit, après la synchronisation Pennylane, les factures fournisseurs passées « payées » et les virements sortants des transactions Pennylane qui règlent exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, sans ambiguïté). Établissement sans Pennylane : factures ALTAIR marquées payées. Chaque facture vue a une ligne unique dans `supplier_payment_notices` (index unique par pièce, et par virement), écrite dans la même transaction que la mise en file de l'e-mail : jamais deux avis. Interrupteur général éteint par défaut (e-mails réels vers l'extérieur) ; l'historique est rangé sans e-mail à l'activation. E-mail via la file existante (`email_outbox`), boîte du restaurant sinon boîte ALTAIR.
+
+**Conséquences.** Un paiement fait depuis la banque est prévenu dès que Pennylane a lu la transaction, sans attendre le rapprochement ; si le libellé ne contient pas le nom du fournisseur, l'avis part quand Pennylane rapproche. Rien n'est écrit dans Pennylane.
+
+## ADR-306 — Cube de données : dimensions en liste fermée, totaux par PostgreSQL (v0.493, 16/12/2026)
+- Contexte : lot 5 sur 6 du chantier Base de données (Jonas : « un cube » pour croiser les données). Version 1 (activité) et version 2 (faits métier : achats, HACCP, heures) livrées ensemble.
+- Sujets, dimensions et mesures sont des expressions SQL écrites dans `src/lib/services/db-cube.ts` ; l'écran ne transmet que leurs clés (une clé inconnue reprend la valeur par défaut). Filtres (client, période) en paramètres.
+- Une sous-requête nomme les deux dimensions (a, b), puis `GROUPING SETS ((a, b), (a), (b), ())` donne cellules et totaux en une requête : aucun montant additionné en JavaScript ; tri par valeur en décimal exact.
+- Lecture directe des tables, en transaction READ ONLY (5 s) : pas d'entrepôt de données tant que le volume le permet.
+- Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
+- Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 

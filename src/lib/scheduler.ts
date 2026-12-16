@@ -1,6 +1,7 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
+import { runSupplierPaymentNotices } from "@/lib/services/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
@@ -26,6 +27,7 @@ import { runContextSync } from "@/lib/services/context-data";
 import { runWeatherSync } from "@/lib/services/weather";
 import { runRecallWatch } from "@/lib/services/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/audit-chain";
+import { runRetention } from "@/lib/services/retention";
 import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team";
@@ -181,10 +183,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     } },
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
     { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
+    // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
+    { name: "durées de conservation", run: async () => { const rt = await runRetention(now, { hour: parisHour(now) }); if (rt.notified || rt.applied || rt.technical) info(`durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`); } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
     { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
     { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
+    // Avis de paiement (v0.492) : juste après la lecture de Pennylane, le fournisseur dont la facture vient d'être payée est prévenu une fois.
+    { name: "avis de paiement fournisseurs", run: async () => { const pn = await runSupplierPaymentNotices(now); if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`); } },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
     { name: "réseaux sociaux", module: "instagram", run: async () => {
       const sg = await generateAutoPosts(now);

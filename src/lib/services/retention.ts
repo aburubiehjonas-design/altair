@@ -1,0 +1,252 @@
+/**
+ * Durées de conservation appliquées chaque nuit (lot 3 Base de données, ADR-302). Règles : `src/lib/privacy/retention.ts`.
+ *
+ * Pour chaque organisation et chaque règle :
+ * 1. préavis : les fiches qui atteindront leur durée dans les 37 jours sont comptées ; s'il y en a, les membres qui ont
+ *    « Données personnelles : gérer » sont prévenus (au plus une fois par semaine) ;
+ * 2. effacement : seulement si le premier préavis de cette règle a 30 jours au moins ; une fiche gardée avec un motif
+ *    (`retention_holds`) n'est jamais touchée ;
+ * 3. chaque passage qui efface est inscrit au journal (règle, nombre, identifiants), jamais les données elles-mêmes.
+ * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
+ * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais touché.
+ */
+import { and, eq, sql, type SQL } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { DEVICE_MONTHS, NOTICE_DAYS, NOTICE_REPEAT_DAYS, NOTICE_WINDOW_DAYS, RETENTION_RULES, THROTTLE_HOURS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
+import { writeAudit } from "./audit";
+import { dispatchNotification, membersWith } from "./notification-center";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+const DAY = 86_400_000;
+const ANON = "Client anonymisé";
+const monthsAgo = (now: Date, months: number) => { const d = new Date(now); d.setUTCMonth(d.getUTCMonth() - months); return d; };
+
+/** Identifiants des fiches de l'organisation arrivées à échéance à `cutoff` (date limite de la règle). */
+function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
+  const c = cutoff.toISOString();
+  switch (key) {
+    case "salarie_identite": return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c} AND anonymized_at IS NULL`;
+    case "salarie_banque": return sql`SELECT id FROM employees WHERE organization_id = ${org} AND archived_at < ${c}
+      AND (iban_enc IS NOT NULL OR social_security_enc IS NOT NULL OR bic IS NOT NULL OR account_holder IS NOT NULL)`;
+    case "pointages": return sql`SELECT id FROM clock_events WHERE organization_id = ${org} AND at < ${c}`;
+    case "signatures": return sql`SELECT id FROM planning_signatures WHERE organization_id = ${org} AND signed_at < ${c}
+      UNION ALL SELECT id FROM hygiene_rule_signatures WHERE organization_id = ${org} AND signed_at < ${c}`;
+    case "candidats": return sql`SELECT id FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND last_contact_at < ${c}`;
+    case "clients": return sql`SELECT cu.id FROM customers cu WHERE cu.organization_id = ${org} AND cu.anonymized_at IS NULL
+      AND greatest(cu.created_at, cu.updated_at, (SELECT max(r.starts_at) FROM reservations r WHERE r.customer_id = cu.id)) < ${c}`;
+    case "prospects": return sql`SELECT id FROM leads WHERE organization_id = ${org} AND greatest(created_at, updated_at, closed_at) < ${c}`;
+    case "devis_acceptes": return sql`SELECT id FROM quotes WHERE organization_id = ${org} AND status = 'accepte' AND issued_on < ${c}::date AND client_name <> ${ANON}`;
+    case "devis_autres": return sql`SELECT id FROM quotes WHERE organization_id = ${org} AND status <> 'accepte' AND issued_on < ${c}::date AND client_name <> ${ANON}`;
+    case "reservations": return sql`SELECT id FROM reservations WHERE organization_id = ${org} AND starts_at < ${c} AND name <> ${ANON}`;
+    case "liste_attente": return sql`SELECT id FROM reservation_waitlist WHERE organization_id = ${org} AND day < ${c}::date`;
+    case "marketing": return sql`SELECT id FROM campaign_recipients WHERE organization_id = ${org} AND created_at < ${c}
+      UNION ALL SELECT id FROM whatsapp_sends WHERE organization_id = ${org} AND created_at < ${c}`;
+    case "telechargements": return sql`SELECT id FROM file_downloads WHERE organization_id = ${org} AND created_at < ${c}`;
+  }
+}
+
+async function dueIds(dbx: DB | Tx, key: RetentionRuleKey, org: string, cutoff: Date): Promise<string[]> {
+  const rows = await dbx.execute<{ id: string }>(sql`SELECT d.id FROM (${dueQuery(key, org, cutoff)}) d
+    WHERE NOT EXISTS (SELECT 1 FROM retention_holds h WHERE h.organization_id = ${org} AND h.rule_key = ${key} AND h.entity_id = d.id) LIMIT 5000`);
+  return rows.rows.map((r) => r.id);
+}
+
+/** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
+async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
+  const list = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const n = now.toISOString();
+  switch (key) {
+    case "salarie_identite":
+      await tx.execute(sql`UPDATE employees SET first_name = 'Ancien', last_name = 'salarié n° ' || registry_number, birth_name = 'salarié n° ' || registry_number,
+        gender = NULL, birth_date = NULL, birth_place = NULL, nationality = NULL, birth_country = NULL, birth_department = NULL, family_situation = NULL,
+        work_permit_type = NULL, work_permit_number = NULL, work_permit_expiry = NULL, work_permits = '[]'::jsonb, email = NULL, phone = NULL,
+        address_line = NULL, postal_code = NULL, city = NULL, emergency_contact = NULL, emergency_phone = NULL, disability = false,
+        medical_visit_date = NULL, medical_visit_next_due = NULL, reinforced_medical = false, notes = NULL, anonymized_at = ${n}, updated_at = ${n}
+        WHERE organization_id = ${org} AND id IN (${list})`);
+      await tx.execute(sql`DELETE FROM employee_files WHERE organization_id = ${org} AND employee_id IN (${list})`);
+      await tx.execute(sql`DELETE FROM employee_signatures WHERE organization_id = ${org} AND employee_id IN (${list})`);
+      return;
+    case "salarie_banque":
+      await tx.execute(sql`UPDATE employees SET iban_enc = NULL, social_security_enc = NULL, bic = NULL, account_holder = NULL, updated_at = ${n}
+        WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "pointages":
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', ${org}, true)`);
+      await tx.execute(sql`DELETE FROM clock_events WHERE organization_id = ${org} AND id IN (${list})`);
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
+      return;
+    case "signatures":
+      await tx.execute(sql`DELETE FROM planning_signatures WHERE organization_id = ${org} AND id IN (${list})`);
+      await tx.execute(sql`DELETE FROM hygiene_rule_signatures WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "candidats":
+      await tx.execute(sql`DELETE FROM candidates WHERE organization_id = ${org} AND stage <> 'embauche' AND id IN (${list})`);
+      return;
+    case "clients":
+      await tx.execute(sql`UPDATE customers SET first_name = NULL, last_name = ${ANON}, phone = NULL, email = NULL, notes = NULL, allergies = NULL,
+        preferences = NULL, birthday = NULL, vip = false, tags = '{}', consent_email = false, consent_sms = false, consent_whatsapp = false,
+        consent_at = ${n}, consent_source = 'effacement', anonymized_at = ${n}, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "prospects":
+      await tx.execute(sql`DELETE FROM leads WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "devis_acceptes": case "devis_autres":
+      await tx.execute(sql`UPDATE quotes SET client_name = ${ANON}, client_company = NULL, client_email = NULL, client_phone = NULL, client_address = NULL,
+        accepted_name = NULL, accepted_meta = NULL, updated_at = ${n} WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "reservations":
+      await tx.execute(sql`UPDATE reservations SET name = ${ANON}, phone = NULL, email = NULL, request = NULL, internal_note = NULL, updated_at = ${n}
+        WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "liste_attente":
+      await tx.execute(sql`DELETE FROM reservation_waitlist WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "marketing":
+      await tx.execute(sql`DELETE FROM campaign_recipients WHERE organization_id = ${org} AND id IN (${list})`);
+      await tx.execute(sql`DELETE FROM whatsapp_sends WHERE organization_id = ${org} AND id IN (${list})`);
+      return;
+    case "telechargements":
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', ${org}, true)`);
+      await tx.execute(sql`DELETE FROM file_downloads WHERE organization_id = ${org} AND id IN (${list})`);
+      await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
+      return;
+  }
+}
+
+async function stateOf(dbx: DB | Tx, org: string, key: RetentionRuleKey) {
+  const S = schema.retentionStates;
+  await dbx.insert(S).values({ organizationId: org, ruleKey: key }).onConflictDoNothing();
+  const [s] = await dbx.select().from(S).where(and(eq(S.organizationId, org), eq(S.ruleKey, key)));
+  return s!;
+}
+
+/** Une règle pour une organisation : préavis, puis effacement si le préavis a 30 jours. */
+export async function runRetentionRule(org: string, key: RetentionRuleKey, now: Date, dbx: DB = defaultDb) {
+  const rule = ruleOf(key)!;
+  const S = schema.retentionStates;
+  const cutoff = monthsAgo(now, rule.months);
+  const st = await stateOf(dbx, org, key);
+  let notified = 0, applied = 0;
+  const upcoming = await dueIds(dbx, key, org, new Date(cutoff.getTime() + NOTICE_WINDOW_DAYS * DAY));
+  if (upcoming.length && (!st.lastNoticeAt || now.getTime() - st.lastNoticeAt.getTime() >= NOTICE_REPEAT_DAYS * DAY || upcoming.length > st.lastNoticeCount)) {
+    const who = await membersWith(dbx, org, "privacy.manage");
+    await dispatchNotification(dbx, org, who, { category: "securite", kind: "conservation_preavis",
+      title: `Données personnelles : ${upcoming.length} fiche(s) arrivent au bout de leur durée de conservation`,
+      body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase()}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
+      href: `/administration/donnees/conservation#${key}` });
+    await dbx.update(S).set({ firstNoticeAt: st.firstNoticeAt ?? now, lastNoticeAt: now, lastNoticeCount: upcoming.length }).where(eq(S.id, st.id));
+    notified = upcoming.length;
+  }
+  const noticeOld = st.firstNoticeAt && now.getTime() - st.firstNoticeAt.getTime() >= NOTICE_DAYS * DAY;
+  if (noticeOld) {
+    applied = await dbx.transaction(async (tx) => {
+      const ids = await dueIds(tx, key, org, cutoff);
+      if (!ids.length) return 0;
+      await apply(tx, key, org, ids, now);
+      await writeAudit(tx, { organizationId: org, userId: null, action: "retention.apply", entityType: "retention_rule", source: "systeme",
+        after: { rule: key, action: rule.action, months: rule.months, count: ids.length, ids: ids.slice(0, 500) } });
+      return ids.length;
+    });
+  }
+  await dbx.update(S).set({ lastRunAt: now, ...(noticeOld ? { lastApplied: applied } : {}) }).where(eq(S.id, st.id));
+  return { notified, applied };
+}
+
+/** Passe de la nuit (à partir de 2 h), une fois par jour et par organisation. Ne lève jamais. */
+export async function runRetention(now = new Date(), opts: { hour?: number; force?: boolean } = {}, dbx: DB = defaultDb) {
+  const out = { organizations: 0, notified: 0, applied: 0, technical: 0 };
+  if (!opts.force && (opts.hour ?? 2) < 2) return out;
+  const S = schema.retentionStates;
+  const orgs = await dbx.select({ id: schema.organizations.id }).from(schema.organizations).where(and(eq(schema.organizations.isDemo, false),
+    sql`NOT EXISTS (SELECT 1 FROM ${S} s WHERE s.organization_id = ${schema.organizations.id} AND s.last_run_at > ${new Date(now.getTime() - 20 * 3600_000)})`));
+  for (const o of orgs) {
+    out.organizations++;
+    for (const r of RETENTION_RULES) {
+      try { const x = await runRetentionRule(o.id, r.key, now, dbx); out.notified += x.notified; out.applied += x.applied; }
+      catch (e) { console.error(`[conservation] règle ${r.key} en échec pour ${o.id}`, e); }
+    }
+  }
+  // Traces techniques hors organisation, sans préavis : appareils connus et essais de connexion.
+  try {
+    const dev = await dbx.execute(sql`DELETE FROM known_devices WHERE last_seen_at < ${monthsAgo(now, DEVICE_MONTHS).toISOString()}`);
+    const thr = await dbx.execute(sql`DELETE FROM auth_throttle WHERE created_at < ${new Date(now.getTime() - THROTTLE_HOURS * 3600_000).toISOString()}`);
+    out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0);
+  } catch (e) { console.error("[conservation] traces techniques", e); }
+  return out;
+}
+
+/** Écran « Durées de conservation » : chaque règle, ses prochains effacements et les fiches gardées. */
+export async function retentionOverview(ctx: AccessContext, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.view");
+  const org = ctx.organizationId;
+  const S = schema.retentionStates, H = schema.retentionHolds;
+  const [states, holds] = await Promise.all([dbx.select().from(S).where(eq(S.organizationId, org)), dbx.select().from(H).where(eq(H.organizationId, org))]);
+  const rules = [];
+  for (const r of RETENTION_RULES) {
+    const cutoff = monthsAgo(now, r.months);
+    const [due, soon] = await Promise.all([dueIds(dbx, r.key, org, cutoff), dueIds(dbx, r.key, org, new Date(cutoff.getTime() + NOTICE_WINDOW_DAYS * DAY))]);
+    const st = states.find((s) => s.ruleKey === r.key) ?? null;
+    rules.push({ ...r, due: due.length, soon: soon.length, firstNoticeAt: st?.firstNoticeAt ?? null, lastRunAt: st?.lastRunAt ?? null, lastApplied: st?.lastApplied ?? 0,
+      holds: holds.filter((h) => h.ruleKey === r.key) });
+  }
+  return { rules, canManage: hasPermission(ctx, "privacy.manage") };
+}
+
+/** Garder une fiche au-delà de sa durée, avec un motif écrit (litige en cours…). Tracé. */
+export async function holdRecord(ctx: AccessContext, input: { ruleKey: string; entityId: string; reason: string }, now = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.manage");
+  const rule = ruleOf(input.ruleKey);
+  const reason = input.reason.trim();
+  if (!rule || !HOLDABLE.includes(rule.key)) throw new RetentionError("Règle inconnue.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.entityId)) throw new RetentionError("Fiche inconnue.");
+  if (reason.length < 3 || reason.length > 500) throw new RetentionError("Écrivez le motif (3 à 500 caractères).");
+  const soon = await dueIds(dbx, rule.key, ctx.organizationId, new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY));
+  if (!soon.includes(input.entityId)) throw new RetentionError("Cette fiche n'arrive pas au bout de sa durée de conservation.");
+  return dbx.transaction(async (tx) => {
+    const [h] = await tx.insert(schema.retentionHolds).values({ organizationId: ctx.organizationId, ruleKey: rule.key, entityId: input.entityId, reason, createdBy: ctx.userId })
+      .onConflictDoNothing().returning();
+    if (h) await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "retention.hold", entityType: "retention_hold", entityId: h.id, reason, after: { rule: rule.key, entityId: input.entityId } });
+    return h ?? null;
+  });
+}
+
+/** Ne plus garder une fiche : elle repart avec la règle (au prochain passage, après le préavis déjà donné). */
+export async function releaseHold(ctx: AccessContext, holdId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "privacy.manage");
+  const H = schema.retentionHolds;
+  return dbx.transaction(async (tx) => {
+    const [h] = await tx.delete(H).where(and(eq(H.id, holdId), eq(H.organizationId, ctx.organizationId))).returning();
+    if (!h) throw new RetentionError("Fiche gardée introuvable.");
+    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "retention.release", entityType: "retention_hold", entityId: h.id, before: { rule: h.ruleKey, entityId: h.entityId, reason: h.reason } });
+  });
+}
+
+/** Règles dont une fiche peut être gardée une par une (les autres sont des traces : pointages, signatures, envois, téléchargements). */
+export const HOLDABLE: readonly RetentionRuleKey[] = ["salarie_identite", "salarie_banque", "candidats", "clients", "prospects", "devis_acceptes", "devis_autres", "reservations"];
+
+function labelQuery(key: RetentionRuleKey, ids: SQL): SQL | null {
+  switch (key) {
+    case "salarie_identite": case "salarie_banque": return sql`SELECT id, first_name || ' ' || last_name || ' (matricule ' || registry_number || ')' AS label FROM employees WHERE id IN (${ids})`;
+    case "candidats": return sql`SELECT id, first_name || ' ' || last_name AS label FROM candidates WHERE id IN (${ids})`;
+    case "clients": return sql`SELECT id, coalesce(first_name || ' ', '') || last_name AS label FROM customers WHERE id IN (${ids})`;
+    case "prospects": return sql`SELECT id, contact_name || ' · ' || title AS label FROM leads WHERE id IN (${ids})`;
+    case "devis_acceptes": case "devis_autres": return sql`SELECT id, 'Devis ' || number || ' · ' || client_name AS label FROM quotes WHERE id IN (${ids})`;
+    case "reservations": return sql`SELECT id, name || ' · ' || to_char(day, 'DD/MM/YYYY') AS label FROM reservations WHERE id IN (${ids})`;
+    default: return null;
+  }
+}
+
+/** Fiches d'une règle qui arrivent au bout de leur durée dans les 37 jours, avec un libellé court (pour en garder une). */
+export async function upcomingRecords(ctx: AccessContext, key: RetentionRuleKey, now = new Date(), dbx: DB = defaultDb): Promise<{ id: string; label: string }[]> {
+  assertPermission(ctx, "privacy.view");
+  const rule = ruleOf(key);
+  if (!rule || !HOLDABLE.includes(rule.key)) return [];
+  const ids = (await dueIds(dbx, rule.key, ctx.organizationId, new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY))).slice(0, 100);
+  if (!ids.length) return [];
+  const q = labelQuery(rule.key, sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `))!;
+  const rows = await dbx.execute<{ id: string; label: string }>(q);
+  return rows.rows.sort((a, b) => a.label.localeCompare(b.label, "fr"));
+}
+
+export class RetentionError extends Error {}

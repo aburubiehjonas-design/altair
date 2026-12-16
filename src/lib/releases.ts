@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.486.0",
+    version: "0.494.0",
     date: "2026-12-16",
     title: "Plus simple au téléphone",
     highlights: [
@@ -25,6 +25,52 @@ export const RELEASES = [
       { text: "Planning : le nombre d'alertes de la semaine s'affiche à côté de « Publier » ; elles ne bloquent rien.", href: "/planning" },
       { text: "Accueil : une même tâche pour plusieurs restaurants tient sur une seule ligne." },
       { text: "Mon argent : bénéfice et chiffre d'affaires en grand ; « Liquide » s'appelle maintenant « Boissons (coût) ».", href: "/finance/mon-argent" },
+    ],
+  },
+  {
+    version: "0.493.0",
+    date: "2026-12-16",
+    title: "Un cube pour croiser les chiffres de tous les restaurants",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données › Cube : choisissez deux axes (client, restaurant, mois, fournisseur, domaine…) et voyez l'activité, les achats en €, les relevés HACCP ou les heures planifiées, avec les totaux.", href: "/plateforme/base-de-donnees/cube" },
+      { text: "Export Excel du tableau complet en un clic." },
+    ],
+  },
+  {
+    version: "0.492.0",
+    date: "2026-12-16",
+    title: "Vos fournisseurs prévenus quand leur facture est payée",
+    highlights: [
+      { text: "Quand une facture fournisseur est payée, dans Pennylane ou directement depuis la banque, ALTAIR envoie un e-mail au fournisseur avec la ou les factures réglées (numéro, date, montant, date du paiement).", href: "/finance/a-payer/fournisseurs-prevenus" },
+      { text: "Un seul e-mail par facture, jamais deux. Plusieurs factures du même fournisseur payées ensemble partent dans un seul e-mail." },
+      { text: "Vous l'allumez en un clic, vous pouvez exclure un fournisseur, et le journal montre chaque envoi. Les factures déjà payées avant l'activation ne reçoivent rien." },
+    ],
+  },
+  {
+    version: "0.491.0",
+    date: "2026-12-16",
+    title: "La base de données visible dans l'administration ALTAIR",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données : carte des tables par domaine, fiche de chaque table, sources des données, qui a fait quoi et santé de la base, en lecture seule.", href: "/plateforme/base-de-donnees" },
+      { text: "Les données personnelles n'y sont jamais affichées et chaque table ouverte est inscrite au journal." },
+    ],
+  },
+  {
+    version: "0.489.0",
+    date: "2026-12-16",
+    title: "Durées de conservation des données appliquées automatiquement",
+    highlights: [
+      { text: "Les données anciennes (anciens salariés, clients, candidats, réservations…) sont effacées ou anonymisées d'elles-mêmes quand leur durée de conservation est passée.", href: "/administration/donnees/conservation" },
+      { text: "Vous êtes prévenu 30 jours avant ; une fiche peut être gardée plus longtemps avec une raison (litige, contrôle)." },
+    ],
+  },
+  {
+    version: "0.488.0",
+    date: "2026-12-16",
+    title: "Des vérifications plus complètes avant chaque mise à jour",
+    highlights: [
+      { text: "Les applications HACCP et POINTEUSE sont maintenant ouvertes automatiquement dans un téléphone Android simulé : elles doivent s'ouvrir sur leur module et afficher « Pas de connexion » sans internet." },
+      { text: "Chaque mise à jour mesure la part du logiciel vérifiée par des tests, et refuse de passer si elle recule." },
     ],
   },
   {

@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.486).
+- [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.494).
+- [x] Finance : fournisseurs prévenus par e-mail quand leur facture est payée, dans Pennylane ou par la banque (v0.492). Reste : essai réel avec le jeton Pennylane de Jonas (K-537).
 - [x] Expérience utilisateur lot 2c : bouton « Restaurant » dans l'en-tête et choix commun à tous les modules, fil d'Ariane, sommaire de l'administration (v0.482).
 - [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
 - [x] Expérience utilisateur lot 2a : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module avec « Plus », menu du compte (v0.479).
@@ -18,10 +19,14 @@
 - [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
 - [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).
 - [x] Audit du code lot 5 « Accueil développeur » : README, ARCHITECTURE, CONTRIBUTING réécrits, racine 28 → 16 documents (docs/ par thème), AGENTS.md sans accord permanent, module Admin ALTAIR › Développeurs (carte du code mesurée au build, note de qualité 78/100) (v0.485).
-- [ ] Audit du code lot 6 puis lot 4 (moment calme) : tests et applis, rangement homogène (chacun avec le feu vert de Jonas).
+- [x] Audit du code lot 6 « Tests et applis » : parcours e2e en 13 fichiers par module (rapport, relance ciblée), couverture mesurée en CI avec plancher, 8 services testés, applis lancées dans l'émulateur Android, correctif notifications Apple (v0.488).
+- [ ] Audit du code lot 4 (moment calme) : rangement homogène (formateur, dossiers par domaine), avec le feu vert de Jonas.
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
-- [ ] Base de données lots 3 à 6 : RGPD (catalogue + purges), module Base de données (/plateforme), cube, alertes de sécurité (chacun avec l'accord de Jonas).
+- [x] Base de données lot 3 « Durées de conservation » : 13 règles appliquées chaque nuit, préavis de 30 jours, fiches gardées avec raison, écran Mes données › Durées de conservation (v0.489, migration 0240).
+- [x] Base de données lot 4 « Module Base de données » : Admin ALTAIR › Base de données (carte, tables, fiche masquée, sources, qui a fait quoi, santé), lecture seule, fiches ouvertes journalisées (v0.491).
+- [x] Base de données lot 5 « Cube » : 4 sujets (activité, achats en €, relevés HACCP, heures planifiées), 2 axes au choix, totaux par la base, export Excel (v0.493).
+- [ ] Base de données lot 6 : alertes de sécurité (chacun avec l'accord de Jonas).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Une seule vérité » : une Trésorerie lue dans Pennylane, import de relevé en secours seulement, comparaison comptable sur les mêmes établissements, droit « Écrire dans Pennylane », Mon argent juste (moyenne, centime, × N, food cost sur CA nourriture) (v0.459). Suit le lot 3 « Directeur en 10 s ».
 - [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.

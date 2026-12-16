@@ -34,8 +34,11 @@ pnpm test                      # unitaires + intégration
 pnpm build                     # puis pnpm start et pnpm test:e2e pour un changement d'écran
 ```
 
-La CI refait tout : tests en 4 parts, contrôles (typage, lint, code mort, failles des dépendances, build), parcours
-e2e et accessibilité. Une pull request ne se fusionne que toute verte.
+La CI refait tout : tests en 4 parts avec la couverture (fusionnée, plancher dans `scripts/coverage-floor.mjs`),
+contrôles (typage, lint, code mort, failles des dépendances, build), parcours e2e et accessibilité. Une pull request ne
+se fusionne que toute verte. Les parcours e2e sont rangés par module (`tests/e2e/parcours/`) : pour en relancer un,
+`E2E_ONLY=06-haccp pnpm test:e2e`. Un changement des applications des stores (`mobile/`) les compile et lance HACCP et
+POINTEUSE dans un émulateur Android (`mobile.yml`).
 
 ## 4. Chaque version
 
