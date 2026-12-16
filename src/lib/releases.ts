@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.486.0",
+    date: "2026-12-16",
+    title: "Plus simple au téléphone",
+    highlights: [
+      { text: "Équipe au téléphone : une carte par salarié, un bouton « Filtres » et « Ajouter » en bas à droite.", href: "/equipe" },
+      { text: "Planning : le nombre d'alertes de la semaine s'affiche à côté de « Publier » ; elles ne bloquent rien.", href: "/planning" },
+      { text: "Accueil : une même tâche pour plusieurs restaurants tient sur une seule ligne." },
+      { text: "Mon argent : bénéfice et chiffre d'affaires en grand ; « Liquide » s'appelle maintenant « Boissons (coût) ».", href: "/finance/mon-argent" },
+    ],
+  },
+  {
     version: "0.485.0",
     date: "2026-12-15",
     title: "Un accueil pour les développeurs dans l'administration ALTAIR",

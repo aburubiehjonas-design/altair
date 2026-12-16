@@ -161,17 +161,22 @@ export default async function MyMoneyPage({ searchParams }: { searchParams: Prom
         {brief.length > 0 && <div className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed" data-section="money-brief">
           <p className="mb-1 text-meta font-semibold text-muted">En bref</p>{brief.map((t) => <p key={t}>{t}</p>)}
         </div>}
-        <div className="grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4" data-section="money-cards">
-          {cur.cards.map((c) => {
+        {/* UX-30 (lot 4) : bénéfice et chiffre d'affaires en grand, les autres chiffres en cartes compactes dessous. Calculs inchangés. */}
+        <div data-section="money-cards">
+        {([["main", cur.cards.filter((c) => c.key === "profit" || c.key === "revenue")], ["rest", cur.cards.filter((c) => c.key !== "profit" && c.key !== "revenue")]] as const).map(([part, cards]) => (
+        <div key={part} className={part === "main" ? `mb-3 grid items-start gap-3 sm:mb-4 sm:gap-4 ${afterTax ? "sm:grid-cols-3" : "sm:grid-cols-2"}` : "grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"} data-money-part={part}>
+          {cards.map((c) => {
             const p1 = y1?.cards.find((x) => x.key === c.key), p2 = y2?.cards.find((x) => x.key === c.key);
             return (
               <Fragment key={c.key}>
-                <FigureCard figure={c.amount} share={c.share} shareBase={c.shareBase} emphasis={c.key === "profit"} lowerIsBetter={c.lowerIsBetter} compact
+                <FigureCard figure={c.amount} share={c.share} shareBase={c.shareBase} emphasis={part === "main"} lowerIsBetter={c.lowerIsBetter} compact={part !== "main"}
                   previous={p1?.amount} previousLabel={y1?.label} previous2={p2?.amount} previous2Label={y2?.label} />
                 {c.key === "profit" && afterTax && <FigureCard figure={afterTax.cur} share={afterTax.share} emphasis compact previous={afterTax.prev ?? undefined} previousLabel={y1?.label} />}
               </Fragment>
             );
           })}
+        </div>
+        ))}
         </div>
         </>
       )}

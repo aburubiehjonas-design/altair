@@ -81,7 +81,7 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
   const purchases = { ...r.costOfGoods, label: "Coût d'achat" };
   const foodFig = amountFig("food", "Food cost", food ? Money.of(food.amountHt).round().toFixed() : null,
     "Achats alimentaires consommés (inventaires encadrant la période, sinon achats datés), proratisés", r.foodCostRatio, r.foodCostRatio.warnings);
-  const drinksFig = amountFig("drinks", "Liquide", drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
+  const drinksFig = amountFig("drinks", "Boissons (coût)", drinks ? Money.of(drinks.amountHt).round().toFixed() : null,
     "Boissons consommées (inventaires encadrant la période, sinon achats datés), proratisées", r.beverageCostRatio, r.beverageCostRatio.warnings);
   const lossFig: Figure = {
     ...base, key: "losses", label: "Pertes", unit: "EUR",

@@ -10,7 +10,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import type { PackCode } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
-import { fromHaccpNow, fromWatchItem, plural, rankTodos, type TodoModule, type TodoTask } from "@/lib/home/todo";
+import { fromHaccpNow, fromWatchItem, groupAcrossPlaces, plural, rankTodos, type TodoModule, type TodoTask } from "@/lib/home/todo";
 import { listEstablishments } from "./structure";
 import { rhWatch } from "./rh-overview";
 import { monthAlreadySent } from "./month-close";
@@ -42,7 +42,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   if (packs.includes("rh") && can("team.manage")) {
     for (const e of ests) jobs.push(safe("rh", async () => (await rhWatch(ctx, e.id, today)).items.map((i) => {
       const t = fromWatchItem(i, multi ? `-${e.id}` : "");
-      return multi ? { ...t, detail: `${t.detail} · ${e.name}` } : t;
+      return multi ? { ...t, detail: `${t.detail} · ${e.name}`, place: e.name } : t;
     }), []));
     // Fin de mois : du 1er au 10, tant que le mois précédent n'est pas parti chez la comptable.
     if (canReadPayroll(ctx) && can("clock.manage") && Number(today.slice(8, 10)) <= 10) {
@@ -50,7 +50,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
       for (const e of ests) jobs.push(safe("fin-de-mois", async () => (await monthAlreadySent(ctx, e.id, month)) ? [] : [{
         key: `rh-mois-${e.id}`, module: "rh" as const, level: "semaine" as const, title: `Envoyer ${monthLabel(month)} à la comptable`,
         detail: ["avant le 10", where(e.name)].filter(Boolean).join(" · "), date: `${today.slice(0, 7)}-10`, amount: null, minutes: 10,
-        href: `/rh/fin-de-mois?e=${e.id}&mois=${month}`, action: "Préparer",
+        href: `/rh/fin-de-mois?e=${e.id}&mois=${month}`, action: "Préparer", ...(multi ? { place: e.name } : {}),
       }], []));
     }
   }
@@ -58,7 +58,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   if (packs.includes("haccp") && can("haccp.record")) {
     for (const e of ests) jobs.push(safe("haccp", async () => {
       const r = await haccpNow(ctx, e.id, now);
-      return r.open ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }) : [];
+      return r.open ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }).map((t) => (multi ? { ...t, place: e.name } : t)) : [];
     }, []));
   }
 
@@ -115,7 +115,8 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
     }, []));
   }
 
-  const tasks = rankTodos((await Promise.all(jobs)).flat());
+  // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
+  const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat()));
   const byModule: Record<TodoModule, number> = { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 };
   for (const t of tasks) byModule[t.module] += 1;
   return { tasks, byModule, today };

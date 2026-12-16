@@ -74,3 +74,14 @@ describe("accueil « À faire » : sources", () => {
     expect(out[1]).toMatchObject({ level: "semaine", title: "Nettoyage", href: "/haccp/Plonge", minutes: 5 });
   });
 });
+
+describe("Accueil : une tâche regroupée pour tous les restaurants (UX-28, lot 4)", () => {
+  it("même module, niveau et titre : une ligne, établissements comptés, durées additionnées, échéance la plus proche", async () => {
+    const { groupAcrossPlaces } = await import("@/lib/home/todo");
+    const t = (key: string, place: string | undefined, date: string | null, title = "CP N-1 à solder") =>
+      ({ key, module: "rh" as const, level: "semaine" as const, title, detail: "x", date, amount: null, minutes: 10, href: `/rh?k=${key}`, action: "Voir", place });
+    const out = groupAcrossPlaces([t("a", "Brasserie", "2027-05-31"), t("b", "Café", "2027-05-20"), t("c", "Brasserie", null), t("d", undefined, null), t("e", "Café", null, "Autre")]);
+    expect(out.map((x) => x.key)).toEqual(["a-groupe", "d", "e"]);
+    expect(out[0]).toMatchObject({ detail: "Brasserie (2), Café", minutes: 30, date: "2027-05-20", href: "/rh?k=a" });
+  });
+});
