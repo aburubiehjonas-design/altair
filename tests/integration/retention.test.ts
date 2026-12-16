@@ -6,7 +6,7 @@ import { RetentionError, holdRecord, releaseHold, retentionOverview, runRetentio
 import { RETENTION_RULES } from "@/lib/privacy/retention";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-/** Lot 3 Base de données (v0.487, ADR-302) : durées de conservation, préavis de 30 jours, fiches gardées. Données fictives. */
+/** Lot 3 Base de données (v0.489, ADR-302) : durées de conservation, préavis de 30 jours, fiches gardées. Données fictives. */
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string;
 const NOW = new Date("2030-06-15T03:00:00Z");

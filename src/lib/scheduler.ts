@@ -182,7 +182,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     } },
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
     { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
-    // Durées de conservation (v0.487) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
+    // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
     { name: "durées de conservation", run: async () => { const rt = await runRetention(now, { hour: parisHour(now) }); if (rt.notified || rt.applied || rt.technical) info(`durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`); } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.

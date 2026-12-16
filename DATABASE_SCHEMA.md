@@ -73,7 +73,7 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 - `audit_chain_checks` : un contrôle de la chaîne par organisation et par nuit (ok, lignes, dernière ligne vue et son empreinte, ligne en défaut, motif). RLS.
 - Index `audit_log_entity_idx` (organisation, type, identifiant, date) : historique d'une fiche.
 
-## Durées de conservation (v0.487, ADR-302, migration 0240)
+## Durées de conservation (v0.489, ADR-302, migration 0240)
 - `retention_holds` : fiche gardée au-delà de sa durée (règle, identifiant, raison, auteur) ; (organisation, règle, identifiant) unique. RLS.
 - `retention_states` : par organisation et règle, premier et dernier préavis, nombre annoncé, dernier passage et nombre appliqué. RLS.
 - `employees.anonymized_at` : date d'anonymisation d'un ancien salarié.

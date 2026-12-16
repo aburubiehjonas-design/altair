@@ -804,7 +804,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
-## ADR-302 — Durées de conservation appliquées chaque nuit, avec préavis et fiches gardées (v0.487, 16/12/2026)
+## ADR-303 — Parcours e2e rangés par module plutôt que réécrits pour Playwright Test ; couverture fusionnée et plancher (v0.488, 16/12/2026)
+- Contexte : audit du code lot 6 (C-19, C-20, C-23, C-24).
+- Les 94 scénarios forment une histoire suivie (un fournisseur ou un salarié créé plus tôt est réutilisé plus loin) : les passer au lanceur Playwright Test aurait exigé de rendre chacun indépendant, soit une réécriture complète à risque. Choix : un fichier par module (`tests/e2e/parcours/NN-module.mjs`, fonction `parcours`), un état partagé explicite (`state`), un lanceur qui donne le bilan par module, le JUnit et la relance ciblée (`E2E_ONLY`, dépendances dans `NEEDS`). Les scénarios et leur ordre sont inchangés (vérifié : mêmes 94 noms).
+- Couverture : chaque morceau de la CI écrit un « blob » Vitest, le travail « couverture » les fusionne (`vitest --merge-reports --coverage`) et vérifie les planchers (un point sous la valeur mesurée). Les seuils de Vitest ne sont pas utilisés : ils s'appliqueraient à chaque morceau, qui ne voit qu'un quart des tests.
+- Émulateur : deux applications (HACCP, POINTEUSE) sur Android 14, contre le site en ligne en lecture (page de connexion) ; pas d'iPhone (simulateur macOS dix fois plus coûteux en minutes de CI, même code partagé).
+
+## ADR-302 — Durées de conservation appliquées chaque nuit, avec préavis et fiches gardées (v0.489, 16/12/2026)
 - Contexte : lot 3 sur 6 du chantier Base de données. Jonas a validé les durées proposées le 16/12/2026 (« Oui, ces durées »). Le RGPD impose une durée limitée pour chaque donnée personnelle ; rien n'était purgé.
 - Règles en code pur (`src/lib/privacy/retention.ts`) : clé, durée en mois, point de départ, action (effacer ou anonymiser), source. Une liste fermée (`RETENTION_RULE_KEYS`) lie le code et la base.
 - Anonymiser plutôt qu'effacer quand la ligne porte des chiffres utiles (salarié du registre du personnel, client, devis accepté, réservation) : les montants et dates restent, la personne disparaît.

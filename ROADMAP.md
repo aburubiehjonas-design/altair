@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
 **15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
 **15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
@@ -14,7 +15,7 @@
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
-**16/12/2026 (v0.487)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.
+**16/12/2026 (v0.489)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.
 **15/12/2026 (v0.462)** : base de données lot 2 sur 6 : qui a fait quoi sur chaque fiche, journal partout, contrôle du journal chaque nuit.
 **15/12/2026 (v0.461)** : base de données lot 1 sur 6 : listes fermées, unités et heures rangées, e-mail/téléphone/SIRET sous une seule forme, 286 index de liens, argent au même format.
 **15/12/2026 (v0.460)** : audit Finance, lot 3 sur 3 : Finance lisible en 10 secondes sur téléphone (barre Finance, bénéfice après impôt, « En bref »).

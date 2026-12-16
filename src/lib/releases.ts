@@ -17,12 +17,21 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.487.0",
+    version: "0.489.0",
     date: "2026-12-16",
     title: "Durées de conservation des données appliquées automatiquement",
     highlights: [
       { text: "Les données anciennes (anciens salariés, clients, candidats, réservations…) sont effacées ou anonymisées d'elles-mêmes quand leur durée de conservation est passée.", href: "/administration/donnees/conservation" },
       { text: "Vous êtes prévenu 30 jours avant ; une fiche peut être gardée plus longtemps avec une raison (litige, contrôle)." },
+    ],
+  },
+  {
+    version: "0.488.0",
+    date: "2026-12-16",
+    title: "Des vérifications plus complètes avant chaque mise à jour",
+    highlights: [
+      { text: "Les applications HACCP et POINTEUSE sont maintenant ouvertes automatiquement dans un téléphone Android simulé : elles doivent s'ouvrir sur leur module et afficher « Pas de connexion » sans internet." },
+      { text: "Chaque mise à jour mesure la part du logiciel vérifiée par des tests, et refuse de passer si elle recule." },
     ],
   },
   {

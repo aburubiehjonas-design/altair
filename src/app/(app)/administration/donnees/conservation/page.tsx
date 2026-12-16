@@ -12,7 +12,7 @@ const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris
 const field = "h-9 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-72";
 
 /**
- * Durées de conservation des données personnelles (v0.487, lot 3 Base de données) : chaque règle, son préavis, ses
+ * Durées de conservation des données personnelles (v0.489, lot 3 Base de données) : chaque règle, son préavis, ses
  * prochains effacements et les fiches gardées avec un motif. Lecture « Données personnelles : voir », garde « gérer ».
  */
 export default async function RetentionPage() {

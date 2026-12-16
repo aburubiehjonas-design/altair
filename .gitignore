@@ -19,3 +19,4 @@ public/vendor/
 
 # Carte du code (pnpm code:map, produite au build de l'image)
 code-map.json
+.vitest-reports/
