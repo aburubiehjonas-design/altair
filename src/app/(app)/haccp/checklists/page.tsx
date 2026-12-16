@@ -10,6 +10,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Listes de contrôle" };
 const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -37,7 +38,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
               {active.map(({ template: t, lastDoneAt, doneToday }) => (
                 <div key={t.id} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                   <div className="flex items-start justify-between gap-2">
-                    <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{t.items.length} point(s) · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
+                    <div><p className="font-semibold">{t.name}</p><p className="text-xs text-muted">{pluriel(t.items.length, "point")} · {lastDoneAt ? `dernière le ${fmtDateTime(lastDoneAt)}` : "jamais remplie"}</p></div>
                     {(() => {
                       const due = checklistDue(t.dueBy, Number(doneToday) > 0, parisHHMM(new Date()));
                       return due === "faite" ? <Badge tone="success">Faite aujourd&apos;hui</Badge>

@@ -16,12 +16,13 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Se
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { addAssetAction, addEntryAction, cancelEntryAction, disposeAssetAction, linkAssetAction, unlinkAssetAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Registres" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const STATE_TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral", never: "danger" } as const;
 const stateText = (state: string, days: number | null) => (state === "never" ? "Jamais consigné" : dueLabel(state as "ok", days));
 
@@ -98,7 +99,7 @@ async function Register({ kind, establishmentId, today, manage }: { kind: Regist
                   <td>{kind === "epi" ? e.employeeName ?? "—" : kind === "vigilance" ? e.supplierName ?? "—" : e.organism ?? "—"}</td>
                   <td className="text-xs">
                     {e.quantity !== null && <span>Quantité {e.quantity}{e.size ? ` · taille ${e.size}` : ""}. </span>}
-                    {e.participants !== null && <span>{e.participants} participant(s){e.durationMinutes ? ` · ${e.durationMinutes} min` : ""}. </span>}
+                    {e.participants !== null && <span>{pluriel(e.participants, "participant")}{e.durationMinutes ? ` · ${e.durationMinutes} min` : ""}. </span>}
                     {e.result && <Badge tone={resultTone(e.result)}>{resultLabel(e.result)}</Badge>}
                     {e.observations && <span className="block whitespace-pre-line text-muted">{e.observations}</span>}
                     <span className="block text-muted">par {e.by}</span>
@@ -155,7 +156,7 @@ async function Vigilance({ establishmentId, today, manage }: { establishmentId: 
             <tbody>{v.rows.map((r) => (
               <tr key={r.supplierId} data-supplier={r.name}>
                 <td>{r.name}{r.siret && <span className="block text-xs text-muted">SIRET {r.siret}</span>}</td>
-                <td className="num text-right">{eur(r.totalHt)}<span className="block text-xs text-muted">{r.invoices} facture(s)</span></td>
+                <td className="num text-right">{eur(r.totalHt)}<span className="block text-xs text-muted">{pluriel(r.invoices, "facture")}</span></td>
                 <td>{r.attestation ? `${fr(r.attestation.performedOn)}${r.attestation.nextDueOn ? ` · à renouveler avant le ${fr(r.attestation.nextDueOn)}` : ""}` : "—"}</td>
                 <td><Badge tone={r.concerned ? VIGILANCE_TONE[r.state] : "neutral"}>{r.concerned ? VIGILANCE_LABEL[r.state] : "Sous le seuil"}</Badge></td>
               </tr>
@@ -231,7 +232,7 @@ async function Assets({ establishmentId, today, manage }: { establishmentId: str
                       </ActionForm>
                     )}
                     {candidates.has(a.id) && (
-                      <div className="mt-2 rounded-[10px] border border-warning/30 bg-warning/5 p-2 text-xs" data-asset-link>
+                      <div className="mt-2 rounded-btn border border-warning/30 bg-warning/5 p-2 text-xs" data-asset-link>
                         <p className="mb-1">Aucune pièce d&apos;achat liée : le bien est amorti. Si sa facture est aussi comptée en charge (achats ou Pennylane), choisissez-la pour qu&apos;elle ne soit pas comptée deux fois. Une charge saisie à la main se corrige dans Finance › Charges.</p>
                         {candidates.get(a.id)!.length ? (
                           <ActionForm action={linkAssetAction} hidden={{ id: a.id }} submit="Lier cette pièce" buttonClass={small} className="flex flex-wrap items-end gap-2 space-y-0">

@@ -19,7 +19,7 @@ const PERIODS = [{ n: 1, label: "Ce mois" }, { n: 3, label: "3 mois" }, { n: 6, 
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
 const pill = "inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold";
-const DOT: Record<PieceStatus, string> = { ok: "bg-[#1F6B3A]", alerte: "bg-[#D98A1C]", manquant: "bg-[#C0262D]", reserve: "bg-[#B4B4B8]", na: "bg-transparent border border-border" };
+const DOT: Record<PieceStatus, string> = { ok: "bg-ok", alerte: "bg-wait-3", manquant: "bg-ko-bright", reserve: "bg-stone", na: "bg-transparent border border-border" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /**
@@ -67,7 +67,7 @@ export default async function RhControlePage({ searchParams }: { searchParams: P
         <div className="space-y-5">
           <Card data-controle-summary>
             <div className="flex flex-wrap items-center gap-4">
-              <div className={cn("grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white", c.summary.missing ? "bg-[#C0262D]" : c.summary.toCheck ? "bg-[#D98A1C]" : "bg-[#1F6B3A]")} data-pct>
+              <div className={cn("grid h-20 w-20 shrink-0 place-items-center rounded-full text-2xl font-bold text-white", c.summary.missing ? "bg-ko-bright" : c.summary.toCheck ? "bg-wait-3" : "bg-ok")} data-pct>
                 {c.summary.pct}%
               </div>
               <div className="min-w-0 flex-1 text-sm">

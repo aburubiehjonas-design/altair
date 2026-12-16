@@ -9,10 +9,11 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Se
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { addWaitlistAction, convertWaitlistAction, offerWaitlistAction, removeWaitlistAction, waitlistSettingsAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Liste d'attente" };
 const frDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border px-3 text-meta font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-8 items-center justify-center rounded-btn border border-border px-3 text-meta font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const h = (t: string) => t.replace(":", " h ");
 
 export default async function AttentePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -38,11 +39,11 @@ export default async function AttentePage({ searchParams }: { searchParams: Prom
             </Alert>
             {!open.length ? <Card><EmptyState title="Personne en attente">Inscrivez un client quand un service est complet.</EmptyState></Card> : days.map((day) => (
               <Card key={day} data-day={day}>
-                <CardTitle hint={`${open.filter((r) => r.day === day).reduce((n, r) => n + r.covers, 0)} couvert(s) en attente`}><span className="capitalize">{frDay(day)}</span></CardTitle>
+                <CardTitle hint={`${pluriel(open.filter((r) => r.day === day).reduce((n, r) => n + r.covers, 0), "couvert")} en attente`}><span className="capitalize">{frDay(day)}</span></CardTitle>
                 <ul className="divide-y divide-border text-sm">{open.filter((r) => r.day === day).map((r, i) => (
                   <li key={r.id} className="py-3" data-waitlist={r.name}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0"><p className="font-medium"><span className="num mr-2 text-xs text-muted">{i + 1}.</span>{r.name} · {r.covers} couvert(s) · entre {h(r.timeFrom)} et {h(r.timeTo)}</p>
+                      <div className="min-w-0"><p className="font-medium"><span className="num mr-2 text-xs text-muted">{i + 1}.</span>{r.name} · {pluriel(r.covers, "couvert")} · entre {h(r.timeFrom)} et {h(r.timeTo)}</p>
                         <p className="text-xs text-muted">{[r.phone ? formatPhone(r.phone) : null, r.email].filter(Boolean).join(" · ")}{r.note ? ` · ${r.note}` : ""}</p>
                         {r.status === "proposee" && r.offeredTime && <p className="text-xs text-warning">Place de {h(r.offeredTime)} proposée par e-mail{r.offeredAt ? ` le ${r.offeredAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : ""} : en attente de sa réponse.</p>}
                         {r.freeSlots.length > 0 ? <p className="text-xs text-success">Place libre maintenant à {r.freeSlots.slice(0, 6).map(h).join(", ")} : {r.email ? "proposez-la ou réservez directement." : "appelez le client."}</p>
@@ -75,7 +76,7 @@ export default async function AttentePage({ searchParams }: { searchParams: Prom
               <Card>
                 <CardTitle hint="à partir d'aujourd'hui">Traitées</CardTitle>
                 <ul className="divide-y divide-border text-sm">{closed.map((r) => (
-                  <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{r.name} · {r.covers} couvert(s) · <span className="capitalize">{frDay(r.day)}</span>{r.closeReason ? ` · ${r.closeReason}` : ""}</span><Badge tone={waitlistTone(r.status)}>{waitlistLabel(r.status)}</Badge></li>
+                  <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{r.name} · {pluriel(r.covers, "couvert")} · <span className="capitalize">{frDay(r.day)}</span>{r.closeReason ? ` · ${r.closeReason}` : ""}</span><Badge tone={waitlistTone(r.status)}>{waitlistLabel(r.status)}</Badge></li>
                 ))}</ul>
               </Card>
             )}

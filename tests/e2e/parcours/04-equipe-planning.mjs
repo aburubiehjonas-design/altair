@@ -2,7 +2,7 @@ import { devices } from "playwright";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { PDFDocument } from "pdf-lib";
-import { BASE, setAccessParts } from "../lib.mjs";
+import { BASE, setAccessParts, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Équipe et planning : fiche salarié, contrats, planning, documents RH, espace salarié, e-mails. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, owner, state }) {
@@ -206,7 +206,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // Suppression de plusieurs shifts cochés sur la grille : seul celui du vendredi.
     await p.getByRole("button", { name: "Sélectionner" }).click();
     await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id] input[type=checkbox]").check();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await p.locator("[data-selection-bar]").getByRole("button", { name: "Supprimer" }).click();
     await p.locator("[data-planning-toast]", { hasText: /1 shift\(s\) supprimé\(s\)/ }).waitFor();
     await row.locator("td[data-drop$='|2026-11-27'] [data-shift-id]").waitFor({ state: "detached" });
@@ -265,7 +265,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.waitForURL(/\/equipe\/[0-9a-f-]{36}\?cree=1/);
     await p.waitForLoadState("networkidle");
     await p.getByRole("navigation", { name: "Sections de la fiche" }).getByRole("link", { name: "Planification et accès" }).click();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await p.locator("[data-delete-employee]").getByRole("button", { name: "Supprimer la fiche" }).click();
     await p.waitForURL(/\/equipe\?supprime=1/);
     await p.getByText("Fiche salarié supprimée.").waitFor();

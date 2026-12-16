@@ -7,10 +7,11 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { postingPhotoAction, savePostingAction, validatePostingAction } from "./actions";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Affichages" };
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 
 /** Générateur d'affichages (§15.10) : affiches à préparer, imprimer (A4, A3), photographier une fois posées et valider. */
 export default async function AffichagesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -28,7 +29,7 @@ export default async function AffichagesPage({ searchParams }: { searchParams: P
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="af-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="af-e" name="e" defaultValue={scope.selection} className="min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-5"><Alert tone="warning" title="Modèles à valider par un professionnel">
         {POSTING_DISCLAIMER} Cette liste vient du cahier des charges d&apos;ALTAIR : elle n&apos;est ni officielle ni exhaustive, et aucune affiche n&apos;est déclarée obligatoire par ALTAIR. Un champ vide s&apos;imprime « À compléter ».

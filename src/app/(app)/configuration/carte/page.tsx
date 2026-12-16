@@ -35,7 +35,7 @@ export default async function MenuFromSalesPage() {
                   <tr key={c.key} data-candidate={c.label}>
                     <td><input type="checkbox" name="key" value={c.key} defaultChecked aria-label={`Créer la fiche ${c.label}`} /></td>
                     <td>{c.label}{c.category && <span className="block text-xs text-muted">{c.category}</span>}</td>
-                    <td className="max-sm:justify-self-end"><select name={`course:${c.key}`} defaultValue={c.course} className="h-8 max-w-full rounded-[10px] border border-border px-2 text-xs text-fg" aria-label={`Type de ${c.label}`}>
+                    <td className="max-sm:justify-self-end"><select name={`course:${c.key}`} defaultValue={c.course} className="h-8 max-w-full rounded-btn border border-border px-2 text-xs text-fg" aria-label={`Type de ${c.label}`}>
                       {COURSES.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</select></td>
                     <td className="num text-right max-sm:col-start-2 max-sm:text-left max-sm:before:mr-1.5 max-sm:before:font-sans max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted max-sm:before:content-['Prix_TTC']">{c.priceTtc ? formatEUR(Money.of(c.priceTtc)) : <span className="text-muted">Donnée manquante</span>}</td>
                     <td className="num max-sm:before:mr-1.5 max-sm:before:font-sans max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted max-sm:before:content-['TVA']">{pct(c.vatRate)}</td>

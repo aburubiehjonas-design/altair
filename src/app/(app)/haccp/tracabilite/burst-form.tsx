@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { recordTraceQuickAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
+import { askConfirm } from "@/components/ui/confirm-dialog";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Photos gardées dans le navigateur avant l'enregistrement : au-delà, le téléphone risque de manquer de mémoire. */
 export const MAX_BURST = 40;
@@ -50,8 +52,8 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
     setPreparing(false);
   };
   const remove = (url: string) => setShots((p) => { URL.revokeObjectURL(url); return p.filter((s) => s.url !== url); });
-  const clear = () => {
-    if (!confirm(`Retirer les ${shots.length} photos ? Rien n'a encore été enregistré.`)) return;
+  const clear = async () => {
+    if (!(await askConfirm(`Retirer les ${shots.length} photos ? Rien n'a encore été enregistré.`))) return;
     setShots((p) => { for (const s of p) URL.revokeObjectURL(s.url); return []; });
   };
 
@@ -91,7 +93,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
 
       <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
         <div className="grid grid-cols-3 gap-2">{usages.map((u) => (
-          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} disabled={saving} className={`min-h-12 rounded-[10px] border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
+          <button key={u.code} type="button" aria-pressed={usage === u.code} onClick={() => setUsage(u.code)} disabled={saving} className={`min-h-12 rounded-btn border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{u.label}</button>
         ))}</div>
       </fieldset>
 
@@ -119,7 +121,7 @@ export function BurstForm({ establishmentId, usages }: { establishmentId: string
       <div aria-live="polite">
         {saved > 0 && !shots.length && <Alert tone="success" title={`${saved} étiquette${saved > 1 ? "s" : ""} enregistrée${saved > 1 ? "s" : ""}.`}>Avec l&apos;heure et votre nom. Le produit peut être précisé plus tard depuis la liste (« Compléter »).</Alert>}
         {!shots.length && !saved && <p className="text-xs text-muted">Prenez les photos à la suite : elles s&apos;affichent ici, retirez les ratées, puis enregistrez.</p>}
-        {error && <Alert tone="danger" title={error}>{saved > 0 ? `${saved} enregistrée(s) ; les photos restantes sont gardées, réessayez.` : "Les photos sont gardées, réessayez."}</Alert>}
+        {error && <Alert tone="danger" title={error}>{saved > 0 ? `${pluriel(saved, "enregistrée")} ; les photos restantes sont gardées, réessayez.` : "Les photos sont gardées, réessayez."}</Alert>}
       </div>
     </div>
   );

@@ -100,7 +100,7 @@ export default async function FoodCostPage({ searchParams }: { searchParams: Pro
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         {([["Stock au début", r.stock.opening, r.gap.opening.countDate], ["Stock à la fin", r.stock.closing, r.gap.closing.countDate]] as const).map(([title, st, d]) => (
           <Card key={title}>
-            <CardTitle hint={day(d)} action={<span className="num text-[17px] font-bold">{st.value ? `${formatEUR(st.value)} HT` : "Donnée manquante"}</span>}>{title}</CardTitle>
+            <CardTitle hint={day(d)} action={<span className="num text-lead font-bold">{st.value ? `${formatEUR(st.value)} HT` : "Donnée manquante"}</span>}>{title}</CardTitle>
             {!st.zones.length ? <p className="text-sm text-muted">Aucune ligne.</p> : (
               <ul className="divide-y divide-border/70" data-zone-totals>
                 {st.zones.map((z) => (

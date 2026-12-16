@@ -25,16 +25,16 @@ export default async function SignPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <Link href="/mon-planning" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-accent"><ChevronLeft className="h-4 w-4" />Mon planning</Link>
-      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Signer mes horaires</h1>
+      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Signer mes horaires</h1>
       {!list.length ? <EmptyState title="Rien à signer">Votre responsable ne vous a encore envoyé aucun planning à signer.</EmptyState> : (
         <div className="space-y-4" data-sign-periods>
           {list.map((p) => {
             const done = p.upToDate && p.signedAt;
             return (
-              <section key={p.period + p.start} className={cn("rounded-[16px] border bg-surface px-4 py-4 shadow-xs", done ? "border-border" : "border-accent/40")} data-sign-period={`${p.period}:${p.start}`}>
-                <h2 className="text-[15px] font-bold text-fg first-letter:uppercase">{p.label}</h2>
+              <section key={p.period + p.start} className={cn("rounded-2xl border bg-surface px-4 py-4 shadow-xs", done ? "border-border" : "border-accent/40")} data-sign-period={`${p.period}:${p.start}`}>
+                <h2 className="text-body font-bold text-fg first-letter:uppercase">{p.label}</h2>
                 <p className="mb-3 text-xs text-muted">Envoyé le {at(p.sentAt)}{p.signedAt && !p.upToDate ? " · modifié depuis votre signature : à signer à nouveau" : ""}</p>
-                <ul className="mb-3 divide-y divide-border rounded-[12px] border border-border text-sm">
+                <ul className="mb-3 divide-y divide-border rounded-xl border border-border text-sm">
                   {p.days.map((d) => (
                     <li key={d.date} className="flex gap-3 px-3 py-1.5">
                       <span className="w-20 shrink-0 text-muted">{dayName(d.date)} {shortDate(d.date)}</span>
@@ -44,7 +44,7 @@ export default async function SignPage({ searchParams }: { searchParams: Promise
                 </ul>
                 <p className="mb-3 text-sm text-muted">Total : <strong className="text-fg">{p.total}</strong></p>
                 {done
-                  ? <p className="flex items-center justify-center gap-1.5 rounded-[12px] bg-[#D9EEDD] px-3 py-2 text-sm font-semibold text-[#1F6B3A]" data-period-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Signé le {at(p.signedAt!)}</p>
+                  ? <p className="flex items-center justify-center gap-1.5 rounded-xl bg-ok-soft px-3 py-2 text-sm font-semibold text-ok" data-period-signed><CheckCircle2 className="h-4 w-4" aria-hidden />Signé le {at(p.signedAt!)}</p>
                   : <SignPeriodForm period={p.period} start={p.start} onFile={onFile?.dataUrl ?? null} />}
               </section>
             );

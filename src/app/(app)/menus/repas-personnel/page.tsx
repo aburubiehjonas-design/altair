@@ -120,7 +120,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div className="min-w-0 rounded-xl bg-surface-2/60 p-4">
       <p className="text-meta font-medium text-muted">{label}</p>
-      <p className="num mt-2 text-[22px] font-bold leading-none tracking-tight text-fg">{value}</p>
+      <p className="num mt-2 text-h3 font-bold leading-none tracking-tight text-fg">{value}</p>
       {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>
   );

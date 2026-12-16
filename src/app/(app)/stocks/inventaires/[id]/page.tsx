@@ -76,7 +76,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
       ) : (
         <Card>
           <CardTitle hint={inv.validatedAt ? `Validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}` : undefined}
-            action={inv.totalValue ? <span className="num text-[17px] font-bold tracking-[-0.02em] text-fg">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
+            action={inv.totalValue ? <span className="num text-lead font-bold tracking-[-0.02em] text-fg">{formatEUR(Money.of(inv.totalValue))} HT</span> : undefined}>Stock compté</CardTitle>
           {draft && <div className="mb-4"><Alert tone="info" title="Inventaire en cours de saisie" /></div>}
           {!lines.length ? <EmptyState title="Aucune ligne" /> : (() => {
             const t = inventoryTotals(lines.map((l) => ({ category: l.category, value: l.line.value })));

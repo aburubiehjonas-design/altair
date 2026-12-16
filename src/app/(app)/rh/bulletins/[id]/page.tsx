@@ -12,7 +12,7 @@ import { cancelPayslipBatchAction, distributePayslipBatchAction } from "../actio
 export const metadata: Metadata = { title: "RH · Vérifier les bulletins" };
 
 const TONE: Record<PageMatchReason, string> = {
-  nir: "text-[#1F6B3A]", nom: "text-[#1F6B3A]", suite: "text-[#8A5300]", homonymes: "text-[#A3242A]", recap: "text-muted", aucun: "text-[#A3242A]", illisible: "text-[#A3242A]",
+  nir: "text-ok", nom: "text-ok", suite: "text-wait-ink-2", homonymes: "text-ko", recap: "text-muted", aucun: "text-ko", illisible: "text-ko",
 };
 
 /** Vérification d'un dépôt (v0.400) : une ligne par page, salarié proposé modifiable, puis distribution. */
@@ -53,7 +53,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
                 <div className="overflow-x-auto"><table className={tableClass} data-batch-pages={grp.key}>
                   <thead><tr><th>Page</th><th>Aperçu</th><th>Reconnaissance</th><th>Salarié</th></tr></thead>
                   <tbody>{grp.rows.map((p) => (
-                    <tr key={p.page} data-page={p.page} className={cn(!p.employeeId && p.reason !== "recap" && "[&_td]:bg-[#FFF4F4]")}>
+                    <tr key={p.page} data-page={p.page} className={cn(!p.employeeId && p.reason !== "recap" && "[&_td]:bg-ko-mist")}>
                       <td className="whitespace-nowrap"><b>{p.page}</b> <a href={`/rh/bulletins/${b.id}/page/${p.page}`} target="_blank" rel="noopener" className="ml-1 text-xs font-semibold text-accent underline">Voir</a></td>
                       <td className="max-w-[22rem] text-xs text-muted">{p.excerpt || "(aucun texte)"}</td>
                       <td className={cn("text-xs font-semibold", TONE[p.reason as PageMatchReason])}>{MATCH_REASON_LABEL[p.reason as PageMatchReason] ?? p.reason}</td>
@@ -80,7 +80,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
       {editable && (
         <div className="mt-4">
           <ActionForm action={cancelPayslipBatchAction} hidden={{ batchId: b.id, establishmentId: b.establishmentId }} submit="Annuler le dépôt"
-            confirm="Annuler ? Rien n'est distribué." buttonClass="inline-flex h-9 items-center rounded-full border border-[#E7B9BB] px-4 text-sm font-semibold text-[#A3242A]" />
+            confirm="Annuler ? Rien n'est distribué." buttonClass="inline-flex h-9 items-center rounded-full border border-ko-line px-4 text-sm font-semibold text-ko" />
         </div>
       )}
     </>

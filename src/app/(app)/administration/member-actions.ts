@@ -10,6 +10,7 @@ import { MODULE_ROLES } from "@/lib/auth/module-roles";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -89,7 +90,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
     revalidatePath("/administration");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
-    return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${r.added.length} ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle.` };
+    return { status: "success", message: !r.added.length && !r.removed.length ? "Accès enregistrés : identiques à ceux du rôle." : `Accès enregistrés : ${pluriel(r.added.length, "ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
   } catch (e) { return fail(e); }
 }
 
@@ -99,7 +100,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
     revalidatePath("/administration");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
-    return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${r.removed.length} retiré(s) par rapport au rôle.` };
+    return { status: "success", message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.` };
   } catch (e) { return fail(e); }
 }
 
@@ -117,7 +118,7 @@ export async function verifyAuditChainAction(_p: FormState, _f: FormData): Promi
   try {
     const r = await verifyAuditChain(s.ctx);
     return r.ok
-      ? { status: "success", message: `Journal intègre : ${r.lines} ligne(s) vérifiée(s), aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
+      ? { status: "success", message: `Journal intègre : ${pluriel(r.lines, "ligne vérifiée")}, aucune modification ni suppression.${r.last ? ` Dernière ligne n° ${r.last.seq}, empreinte ${r.last.hash} : notez-les, une prochaine vérification doit montrer un numéro au moins égal et la même empreinte pour cette ligne.` : ""}` }
       : { status: "error", message: `Journal altéré${r.broken!.seq === null ? "" : ` à la ligne n° ${r.broken!.seq}`} (${r.broken!.reason}). Prévenez l'exploitant : la dernière sauvegarde fait foi.` };
   } catch (e) { return fail(e); }
 }

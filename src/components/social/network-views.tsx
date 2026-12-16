@@ -33,9 +33,9 @@ import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
 type SP = Record<string, string | string[] | undefined>;
 const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
 const base = (n: SocialNetwork) => `/${n}`;
-const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
-const area = "min-h-32 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const small = "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
+const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 const box = "h-5 w-5 shrink-0";
 
 function monday(day: string) {
@@ -257,7 +257,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       {lib.photos.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
           {lib.photos.map((p) => (
-            <li key={p.id} className="overflow-hidden rounded-[12px] border border-border bg-surface">
+            <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
               <Img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
               <div className="space-y-1 p-2">
                 <p className="truncate text-xs font-medium">{p.title}</p>

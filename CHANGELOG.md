@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.502.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
+
+### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)
+- **UX-18 Jetons** : plus aucune taille de texte, aucun rayon ni aucune couleur hexadécimale écrits en dur dans les classes des écrans (405 fichiers) : échelle `text-body`/`lead`/`h3`/`h2`/`h1`/`display`/`hero`, rayons `rounded-btn`/`tile`/`panel`/`card`/`sheet`, palette d'état nommée (`ok`, `ko`, `wait`, `navy-*`, `sky`, `coal`…) avec les mêmes valeurs. Règle de lint qui refuse `text-[15px]`, `rounded-[10px]`, `bg-[#…]`.
+- **UX-19 Confirmation unique** : `askConfirm` / `confirmSubmit` / `confirmClick` (`src/components/ui/confirm-dialog.tsx`) remplacent la boîte du navigateur dans 18 écrans (suppressions, retraits, coupures de lien) ; « Annuler » a le focus, l'action est à droite ; `window.confirm` refusé par le lint.
+- **UX-20 Pluriels** : `pluriel(n, "alerte")` (`src/lib/format/pluriel.ts`) dans 177 fichiers d'écrans : « 4 alertes », « 1 ligne importée » au lieu de « alerte(s) ».
+- **UX-21 Icônes** : émojis 🍽 ✍ 📎 📌 ⚠ ✓ remplacés par les icônes lucide (repas, signature, pièce jointe, note, alerte, validé).
+- **UX-22 Accusé de réception** : quand le message d'une action est hors de l'écran, il s'affiche aussi en bas de l'écran 5 s (`showToast`, au-dessus de la barre du téléphone).
+- **UX-23 Filtres** : 29 filtres s'appliquent dès le choix (`SubmitOnChange`) ; le filtre de période propose « Ce mois · Mois dernier · 30 jours · Cette année ».
+- **UX-24 Dates** : la période choisie est écrite en toutes lettres à côté des champs date (« Du mar. 1 déc. au mar. 15 déc. 2026 »).
+- **UX-17** : `DESIGN_SYSTEM.md` réécrit depuis les jetons réels ; un test vérifie que chaque couleur citée existe dans `globals.css`.
+- Tests : `tests/unit/design-system-doc.test.ts` ; parcours e2e mis à jour (confirmation ALTAIR, pluriels, filtres sans bouton). Aucune migration. Décision : ADR-310. Limites : K-544.
+
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 
 ### Corrigé (refus Apple 2.1(a) d'ALTAIR - COMMANDE sur iPad Air, 16/12/2026)

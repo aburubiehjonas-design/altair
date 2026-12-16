@@ -10,6 +10,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Alertes" };
 
@@ -60,13 +62,13 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="a-e" className="mb-1 block text-xs text-muted">Établissement</label>
               <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!alerts.length ? (
         <EmptyState title="Aucune alerte">Rien à signaler : pas de hausse de prix marquée, pas de rupture, pas de commande en retard.</EmptyState>
       ) : (
         <div className="space-y-6">
-          {danger > 0 && <Alert tone="danger" title={`${danger} alerte(s) importante(s) sur ${alerts.length}`} />}
+          {danger > 0 && <Alert tone="danger" title={`${pluriel(danger, "alerte importante")} sur ${alerts.length}`} />}
           {SECTIONS.map((sec) => {
             const list = alerts.filter((a) => a.kind === sec.kind);
             if (!list.length) return null;

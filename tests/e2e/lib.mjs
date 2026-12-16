@@ -56,3 +56,12 @@ export function selectModules(all, only) {
   for (const m of [...picked]) for (const dep of NEEDS[m] ?? []) picked.add(dep);
   return all.filter((m) => picked.has(m));
 }
+
+/**
+ * Accepte la prochaine confirmation (UX-19, v0.502) : la fenêtre ALTAIR (« Confirmer ») et, par sécurité, une boîte du
+ * navigateur. À appeler juste avant le clic qui la déclenche, comme `page.once("dialog")` avant.
+ */
+export function acceptNextConfirm(page) {
+  page.once("dialog", (d) => void d.accept().catch(() => {}));
+  page.locator("dialog[data-confirm-dialog] [data-confirm-ok]").click({ timeout: 20000 }).catch(() => {});
+}

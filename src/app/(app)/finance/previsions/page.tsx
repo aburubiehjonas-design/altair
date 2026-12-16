@@ -13,6 +13,8 @@ import { Alert, buttonClass, Card, CardTitle, Input, Label, PageHeader, Select, 
 import { FigureCard, FigureInline, StatusBadge, formatFigure } from "@/components/finance/figure";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Prévisions" };
 
@@ -56,7 +58,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
   const forecast = await calendarForecast(s.ctx, scope.establishmentIds, { from: start, to: addDays(start, horizon - 1) });
   const canEvents = hasPermission(s.ctx, "budget.manage");
   const estName = (id: string | null) => (id ? scope.establishments.find((e) => e.id === id)?.name ?? "Établissement" : "Tous les établissements");
-  const effectText = (f: string | null, n: number, min: string) => (f === null ? `pas encore mesurable (${n} exemple(s), ${min} minimum)` : `${Number(f) >= 1 ? "+" : ""}${Math.round((Number(f) - 1) * 100)} % (sur ${n} jour(s))`);
+  const effectText = (f: string | null, n: number, min: string) => (f === null ? `pas encore mesurable (${pluriel(n, "exemple")}, ${min} minimum)` : `${Number(f) >= 1 ? "+" : ""}${Math.round((Number(f) - 1) * 100)} % (sur ${pluriel(n, "jour")})`);
   let leverError: string | null = null;
   let prof;
   try {
@@ -84,7 +86,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <div><label htmlFor="p-h" className="mb-1 block text-xs text-muted">Horizon</label>
               <Select id="p-h" name="h" defaultValue={String(horizon)} className="h-9 text-meta">{HORIZONS.map((h) => <option key={h} value={h}>{h} jours</option>)}</Select></div>
             <input type="hidden" name="m" value={month} />
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
@@ -99,11 +101,11 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <h3 className="text-xs font-medium text-muted">Fourchette sur la période</h3>
             <p className="num mt-2 text-xl font-bold tracking-[-0.02em]">{forecast.totalLow === null ? <span className="text-muted">Donnée manquante</span> : `${eur(forecast.totalLow)} – ${eur(forecast.totalHigh)}`}</p>
             <p className="mt-2 text-xs text-muted">Somme des bornes de chaque jour : hypothèse prudente.</p>
-            {forecast.total.value === null && forecast.knownTotal !== null && <p className="mt-1 text-xs text-warning">Sur les {forecast.knownDays} jour(s) prévisibles seulement : {eur(forecast.knownTotal)}.</p>}
+            {forecast.total.value === null && forecast.knownTotal !== null && <p className="mt-1 text-xs text-warning">Sur les {pluriel(forecast.knownDays, "jour")} prévisibles seulement : {eur(forecast.knownTotal)}.</p>}
           </article>
           <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <h3 className="text-xs font-medium text-muted">Couverts déjà réservés</h3>
-            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]" data-forecast-reserved>{forecast.reservedCovers.toLocaleString("fr-FR")}</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]" data-forecast-reserved>{forecast.reservedCovers.toLocaleString("fr-FR")}</p>
             <p className="mt-2 text-xs text-muted">Réservations en attente ou confirmées ; annulations et non-venues exclues. <Link className="text-accent hover:underline" href="/reservations">Réservations</Link></p>
           </article>
         </div>
@@ -126,7 +128,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
                     <td className="num whitespace-nowrap text-right text-muted">{d.low === null ? "—" : `${eur(d.low)} – ${eur(d.high)}`}</td>
                     <td className="num whitespace-nowrap text-right">{d.reservedCovers ? `${d.reservedCovers} couv.` : "—"}</td>
                     <td className="max-w-64 text-xs" data-forecast-labels title={d.revenue.warnings.slice(0, -1).join(" · ")}>{d.labels.length ? d.labels.join(" · ") : <span className="text-muted">—</span>}</td>
-                    <td className="text-xs text-muted">{d.closed ? "Fermeture exceptionnelle" : d.revenue.value === null ? "Aucune vente de référence" : `${Number.isFinite(sample) ? sample : 0} jour(s) N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}</td>
+                    <td className="text-xs text-muted">{d.closed ? "Fermeture exceptionnelle" : d.revenue.value === null ? "Aucune vente de référence" : `${pluriel(Number.isFinite(sample) ? sample : 0, "jour")} N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}</td>
                     <td><StatusBadge status={d.revenue.status} /></td>
                   </tr>
                 );
@@ -156,7 +158,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             {forecast.events.map((ev) => (
               <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span><strong>{ev.label}</strong> · {fmtDay(ev.fromDay)}{ev.toDay !== ev.fromDay ? ` → ${fmtDay(ev.toDay)}` : ""} · {estName(ev.establishmentId)} · {ev.impactPct === null ? <span className="text-muted">effet non chiffré</span> : `${ev.impactPct.startsWith("-") ? "" : "+"}${Number(ev.impactPct).toLocaleString("fr-FR")} %`}{ev.note ? <span className="text-muted"> · {ev.note}</span> : null}</span>
-                {canEvents && <ActionForm action={deleteForecastEventAction} hidden={{ id: ev.id }} submit="Retirer" pending="…" className="space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" confirm="Retirer cet événement des prévisions ?" />}
+                {canEvents && <ActionForm action={deleteForecastEventAction} hidden={{ id: ev.id }} submit="Retirer" pending="…" className="space-y-0" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" confirm="Retirer cet événement des prévisions ?" />}
               </li>
             ))}
           </ul>
@@ -186,7 +188,7 @@ export default async function PrevisionsPage({ searchParams }: { searchParams: P
             <form method="get" action="/finance/previsions" className="flex items-end gap-2" aria-label="Choisir le mois de référence">
               {Object.entries({ e: keep.e, d: keep.d, h: keep.h }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <Input aria-label="Mois de référence" name="m" type="month" defaultValue={month} className="h-9 text-meta" />
-              <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Changer</button>
+              <button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Changer</button>
             </form>
           }>
           Seuil de rentabilité — {monthLabel(month)}

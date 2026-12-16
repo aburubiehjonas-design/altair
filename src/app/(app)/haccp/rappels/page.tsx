@@ -60,7 +60,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
               <div className="grid grid-cols-2 gap-2">
                 {QUICK_ANSWERS.map((a) => (
                   <ActionForm key={a.label} action={closeCorrectiveActionAction} hidden={{ id: r.action!.id, actionTaken: a.text }} submit={a.label} pending="…" className="space-y-1"
-                    buttonClass="flex min-h-12 w-full items-center rounded-[10px] border border-border bg-surface px-3 py-2 text-left text-sm font-medium text-fg shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
+                    buttonClass="flex min-h-12 w-full items-center rounded-btn border border-border bg-surface px-3 py-2 text-left text-sm font-medium text-fg shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 disabled:opacity-50" />
                 ))}
               </div>
               <details>
@@ -95,13 +95,13 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
       {!est || !data ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <h2 className="text-[15px] font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
+            <h2 className="text-body font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
             {!data.mine.length ? (
               <EmptyState title="Aucun rappel pour vous">
                 {data.state?.lastSuccessAt ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.` : "La veille démarre au premier passage du matin : Donnée manquante pour l'instant."}
               </EmptyState>
             ) : [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)}
-            <h2 className="pt-2 text-[15px] font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
+            <h2 className="pt-2 text-body font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
             {!data.recent.length ? <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>{data.search ? "Aucune fiche récente ne correspond à cette recherche." : "Donnée manquante : la première lecture a lieu au premier passage du matin."}</EmptyState>
               : data.recent.map((r) => <RecallCard key={r.id} r={r} canRecord={false} />)}
           </div>
@@ -123,7 +123,7 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
               <form action="/haccp/rappels" className="flex gap-2">
                 <input type="hidden" name="e" value={est.id} />
                 <Input name="q" defaultValue={q} placeholder="Nom, marque ou code-barres" maxLength={80} aria-label="Produit, marque ou code-barres" />
-                <button type="submit" className="h-10 shrink-0 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Chercher</button>
+                <button type="submit" className="h-10 shrink-0 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Chercher</button>
               </form>
               {q && <Link href={`/haccp/rappels?e=${est.id}`} className="mt-2 inline-block text-xs text-muted hover:text-fg">Effacer la recherche</Link>}
               <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>

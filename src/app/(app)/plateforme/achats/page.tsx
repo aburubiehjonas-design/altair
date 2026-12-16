@@ -152,7 +152,7 @@ export default async function PlatformPurchasingPage({ searchParams }: { searchP
         </label>
         {vue === "produits" && sp.famille && <input type="hidden" name="famille" value={sp.famille} />}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="masques" value="1" defaultChecked={sp.masques === "1"} className="h-4 w-4" /> Afficher les masqués</label>
-        <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
+        <button type="submit" className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-medium hover:border-border-strong">Filtrer</button>
       </form>
       {vue === "produits" && families.length > 1 && (
         <nav aria-label="Catégories de produits" className="mb-5 flex flex-wrap items-center gap-1.5" data-catalog-families>

@@ -42,7 +42,7 @@ function deltaCell(r: YearCompareRow) {
   const main = r.unit === "percent" ? signed(r.delta, `${r.delta.replace(/\.?0+$/, "").replace(".", ",")} pt`)
     : r.deltaPct !== null ? signed(r.deltaPct, pctTxt(r.deltaPct))
     : r.unit === "minutes" ? signed(r.delta, fmtPayrollHours(Math.abs(Number(r.delta)))) : signed(r.delta, eur(r.delta));
-  return <span className={cn("font-semibold", bad && "text-[#C0262D]", good && "text-success")}>{main}</span>;
+  return <span className={cn("font-semibold", bad && "text-ko-bright", good && "text-success")}>{main}</span>;
 }
 
 /**
@@ -90,7 +90,7 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
           <input type="hidden" name="e" value={est.id} />
           <div><label htmlFor="rms-du" className="mb-1 block text-xs text-muted">Du</label><Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" /></div>
           <div><label htmlFor="rms-au" className="mb-1 block text-xs text-muted">Au</label><Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" /></div>
-          <SubmitOnChange /><button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
+          <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
         </form>
       </div>
 
@@ -147,7 +147,7 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
           </div>
 
           <details className="group mt-8" data-section="rh-payroll-detail">
-            <summary className="cursor-pointer list-none text-[15px] font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour, poste, équipe, semaine</summary>
+            <summary className="cursor-pointer list-none text-body font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Détail : par jour, poste, équipe, semaine</summary>
             <div className="mt-3"><PayrollTrackingView t={data.current} est={est.id} period={period} today={today} resultLink={false} /></div>
           </details>
         </>
@@ -155,7 +155,7 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
 
       {/* Ouvert d'office tant que le coefficient manque : sans lui, rien n'est chargé. */}
       <details className="group mt-6" id="coefficient" data-section="rh-payroll-settings" open={!hasCoef || undefined}>
-        <summary className="cursor-pointer list-none text-[15px] font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Charges patronales et primes</summary>
+        <summary className="cursor-pointer list-none text-body font-semibold"><span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>Charges patronales et primes</summary>
         <div className="mt-3"><PayrollSettings est={est} versions={versions} bonuses={bonuses} people={people} canEdit={canEdit} canBonus={canBonus} period={period} today={today} /></div>
       </details>
     </RhShell>

@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { BASE } from "../lib.mjs";
+import { BASE, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Studio et conformité : charte, réseaux sociaux, conformité, masse salariale, ventes, DUERP, affichages, contrôleur. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -153,7 +153,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const row = g.page.locator("[data-bonus='Prime e2e']");
     await row.waitFor();
     await row.locator("input[name=reason]").fill("Test e2e");
-    g.page.once("dialog", (d) => d.accept());
+    acceptNextConfirm(g.page);
     await row.locator("button:has-text('Supprimer')").click();
     await row.waitFor({ state: "detached" });
     await g.ctx.close();
@@ -213,10 +213,10 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.fill("#profile_name", "Caisse e2e");
     await shot(g.page, "75-import-association");
     await g.page.click("text=Convertir et importer");
-    await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j1.csv avec le profil « Caisse e2e »").waitFor();
+    await g.page.getByText("1 ligne importée depuis caisse-j1.csv avec le profil « Caisse e2e »").waitFor();
     await g.page.setInputFiles("#file", f2);
     await g.page.click("text=Vérifier et importer");
-    await g.page.getByText("1 ligne(s) importée(s) depuis caisse-j2.csv avec le profil « Caisse e2e »").waitFor();
+    await g.page.getByText("1 ligne importée depuis caisse-j2.csv avec le profil « Caisse e2e »").waitFor();
     await g.page.reload();
     await g.page.locator("[data-profile='Caisse e2e']").waitFor();
     await g.ctx.close();
@@ -303,7 +303,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForLoadState("networkidle");
     const row = card.locator("li[data-share=actif]", { hasText: "Commission (e2e)" });
     await row.getByText(/2 consultations/).waitFor();
-    g.page.once("dialog", (d) => d.accept());
+    acceptNextConfirm(g.page);
     await row.locator("button:has-text('Révoquer')").click();
     await card.locator("li[data-share=revoque]", { hasText: "Commission (e2e)" }).waitFor();
     await p.reload();

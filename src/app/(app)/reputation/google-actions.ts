@@ -6,6 +6,7 @@ import { GoogleError, setEstablishmentLocation, syncGoogleReviews } from "@/lib/
 import { AUTOPUBLISH_CONFIRMATION, AutopublishError, LEVEL_KEYS, cancelScheduledReply, editScheduledReply, publishNow, replyToOldReviews, saveAutopublish } from "@/lib/services/review-autopublish";
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -31,7 +32,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
     const r = await syncGoogleReviews(s.ctx, str(f, "establishmentId"));
     refresh();
     if (r.error) return { status: "error", message: r.error };
-    return { status: "success", message: `${r.added} nouvel(s) avis, ${r.updated} mis à jour, ${r.linked} rattaché(s)${r.scheduled ? `, ${r.scheduled} réponse(s) prévue(s)` : ""}${r.blocked ? `, ${r.blocked} bloquée(s)` : ""}.` };
+    return { status: "success", message: `${pluriel(r.added, "nouvel", "nouveaux")} avis, ${r.updated} mis à jour, ${pluriel(r.linked, "rattaché")}${r.scheduled ? `, ${pluriel(r.scheduled, "réponse prévue")}` : ""}${r.blocked ? `, ${pluriel(r.blocked, "bloquée")}` : ""}.` };
   } catch (e) { return fail(e); }
 }
 
@@ -91,6 +92,6 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
     const r = await replyToOldReviews(s.ctx, str(f, "establishmentId"));
     refresh();
     const plural = r.scheduled > 1 ? "s" : "";
-    return { status: "success", message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).${r.blocked ? ` ${r.blocked} bloquée(s) : mot interdit ou trop longue.` : ""}` };
+    return { status: "success", message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "bloquée")} : mot interdit ou trop longue.` : ""}` };
   } catch (e) { return fail(e); }
 }

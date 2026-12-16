@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { AlertTriangle, ChevronLeft, ChevronRight, PenLine, Printer, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, PenLine, Printer, TriangleAlert, UtensilsCrossed, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/planning-signatures";
@@ -24,6 +24,7 @@ import { AbsenceEditor, BudgetForm, BulkDeleteForm, ShiftEditor, TeamPublishButt
 import { DraggableAbsence, DraggableTemplate, TimelineBar } from "./dnd";
 import { AbsenceBar, DayTrack, EmployeeSearch, EstablishmentSelect, GridCell, MoreMenu, PlanningGrid, WeekPicker, PlanningToast, SelectionBar, ShiftCard } from "./grid";
 import { ValidatedMark } from "./validated-mark";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Planning" };
 const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -162,7 +163,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       <ShiftCard key={x.id} shift={{ id: x.id, date: x.date, startTime: x.startTime, endTime: x.endTime, breakMinutes: x.breakMinutes, tag: x.tag, employeeId: x.employeeId, team: x.team, validated: !!x.validatedAt, title, meals: x.meals }}
         className={cn("block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight", col.cls)}>
         <span className="flex items-center justify-between gap-1">
-          <span className="truncate font-semibold">{x.tag ?? "Shift"}{x.meals > 0 && !x.noShow && <span className="ml-1" role="img" aria-label={`${x.meals} repas sur place (avantage en nature)`} title={`${x.meals} repas sur place (avantage en nature)`} data-shift-meal>🍽️{x.meals > 1 ? `×${x.meals}` : ""}</span>}</span>
+          <span className="truncate font-semibold">{x.tag ?? "Shift"}{x.meals > 0 && !x.noShow && <span className="ml-1" role="img" aria-label={`${x.meals} repas sur place (avantage en nature)`} title={`${x.meals} repas sur place (avantage en nature)`} data-shift-meal><UtensilsCrossed aria-hidden className="inline h-3.5 w-3.5 -mt-0.5" />{x.meals > 1 ? `×${x.meals}` : ""}</span>}</span>
           {x.validatedAt && (x.noShow ? <span className="text-danger" title="Absent">absent</span> : <ValidatedMark />)}
         </span>
         <span className="num block">{hm(x.startTime)} - {hm(x.endTime)}{x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}</span>
@@ -205,7 +206,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <Link href={weekHref(addDays(monday, 7))} className={buttonClass("ghost", "sm") + " h-9 px-2"} aria-label="Semaine suivante"><ChevronRight className="h-4 w-4" /></Link>
           <span className="hidden sm:inline-flex"><Link href={`${base}&semaine=${mondayOf(today)}${vue === "jour" ? `&vue=jour&jour=${today}` : ""}`} className={buttonClass("ghost", "sm") + " h-9"}>Aujourd&apos;hui</Link></span>
         </div>
-        <div className="hidden gap-1 rounded-[10px] border border-border bg-surface p-0.5 text-meta shadow-xs sm:flex">
+        <div className="hidden gap-1 rounded-btn border border-border bg-surface p-0.5 text-meta shadow-xs sm:flex">
           <Link href={`${base}&semaine=${monday}`} aria-current={vue === "semaine" ? "page" : undefined} className={seg(vue === "semaine")}>Semaine</Link>
           <Link href={`${base}&semaine=${monday}&vue=jour&jour=${jour}`} aria-current={vue === "jour" ? "page" : undefined} className={seg(vue === "jour")}>Jour</Link>
           {vue === "heures" && <span aria-current="page" className={seg(true)}>Heures et budget</span>}
@@ -214,7 +215,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           {vue === "semaine" && <SelectionBar />}
           <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />
           <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print
-            className="hidden h-9 min-w-9 items-center justify-center gap-1.5 px-2 sm:inline-flex rounded-[10px] border border-border bg-surface text-meta font-semibold text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" aria-hidden /><span className="hidden 2xl:inline">Imprimer</span></a>
+            className="hidden h-9 min-w-9 items-center justify-center gap-1.5 px-2 sm:inline-flex rounded-btn border border-border bg-surface text-meta font-semibold text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" aria-hidden /><span className="hidden 2xl:inline">Imprimer</span></a>
           <MoreMenu>
             <form action="/planning/export-mois" method="get" target="_blank" className="mb-1 space-y-1.5 border-b border-border px-2.5 pb-2 pt-1" data-month-export>
               <input type="hidden" name="e" value={est.id} />
@@ -243,25 +244,25 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </div>
           </MoreMenu>
           {/* UX-31 (lot 4) : les alertes de la semaine à côté de « Publier », pas seulement sous la grille (rappel, jamais bloquant). */}
-          {w.alerts.length > 0 && <a href="#alertes" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-danger/25 bg-danger/8 px-3 text-meta font-semibold text-danger hover:bg-danger/12 print:hidden" data-week-alerts title="Voir les alertes de la semaine (repos, durées…) : elles ne bloquent pas la publication">
+          {w.alerts.length > 0 && <a href="#alertes" className="inline-flex h-9 items-center gap-1.5 rounded-btn border border-danger/25 bg-danger/8 px-3 text-meta font-semibold text-danger hover:bg-danger/12 print:hidden" data-week-alerts title="Voir les alertes de la semaine (repos, durées…) : elles ne bloquent pas la publication">
             <AlertTriangle className="h-4 w-4" aria-hidden />{w.alerts.length}<span className="max-sm:sr-only"> alerte{w.alerts.length > 1 ? "s" : ""}</span></a>}
-          {canManage && <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="hidden h-9 items-center sm:inline-flex gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden" data-send-signature><PenLine className="h-4 w-4" aria-hidden />Envoyer à signer</Link>}
+          {canManage && <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="hidden h-9 items-center sm:inline-flex gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden" data-send-signature><PenLine className="h-4 w-4" aria-hidden />Envoyer à signer</Link>}
           {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
         </div>
       </div>
       {
         <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" data-week-status>
           {statusBadge}
-          {w.unassigned.length > 0 && <span className="text-warning">{w.unassigned.length} shift(s) non assigné(s)</span>}
-          {w.alerts.length > 0 && <a href="#alertes" className="inline-flex min-h-6 items-center text-danger hover:underline">{w.alerts.length} alerte(s)</a>}
+          {w.unassigned.length > 0 && <span className="text-warning">{pluriel(w.unassigned.length, "shift")} non assigné(s)</span>}
+          {w.alerts.length > 0 && <a href="#alertes" className="inline-flex min-h-6 items-center text-danger hover:underline">{pluriel(w.alerts.length, "alerte")}</a>}
           {sigs.size > 0 && (() => {
             const signed = [...sigs.values()].filter((v) => v.status === "signe").length;
-            return <span className={signed === sigs.size ? "text-success" : "text-muted"} data-signatures-summary>{signed === sigs.size ? "✓ Tous les horaires de la semaine sont signés" : `✍️ ${signed}/${sigs.size} signé(s)`}</span>;
+            return <span className={signed === sigs.size ? "text-success" : "text-muted"} data-signatures-summary>{signed === sigs.size ? <><Check aria-hidden className="inline h-4 w-4 -mt-0.5" /> Tous les horaires de la semaine sont signés</> : <><PenLine aria-hidden className="inline h-4 w-4 -mt-0.5" /> {signed}/{sigs.size} {signed > 1 ? "signés" : "signé"}</>}</span>;
           })()}
         </p>
       }
       {canManage && unsigned.length > 0 && (
-        <div className="mb-2 rounded-[12px] border border-[#F0D39A] bg-[#FDF3E1] px-3 py-2 text-meta text-[#8A5A00] print:hidden" data-signatures-alert>
+        <div className="mb-2 rounded-xl border border-wait-line-3 bg-wait-cream px-3 py-2 text-meta text-wait-ink print:hidden" data-signatures-alert>
           {unsigned.length === 1 ? "1 salarié n'a pas encore signé" : `${unsigned.length} salariés n'ont pas encore signé`} ses horaires de la semaine :{" "}
           {w.rows.filter((r) => unsigned.includes(r.employee.id)).map((r) => `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`).join(", ")}{" "}
           <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="font-bold underline">Relancer</Link>
@@ -272,7 +273,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <span className="text-muted">Glisser sur la grille :</span>
           {templates.map((t) => (
             <DraggableTemplate key={t.id} id={t.id} title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}${t.meals ? ", repas sur place compris" : ""}`} className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>
-              {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>{t.meals > 0 && <span aria-label="repas sur place compris"> 🍽️</span>}
+              {t.name} <span className="num text-muted">{hm(t.startTime)}–{hm(t.endTime)}</span>{t.meals > 0 && <span role="img" aria-label="repas sur place compris"> <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /></span>}
             </DraggableTemplate>
           ))}
           {/* v0.318 : absences en favori (Repos hebdomadaire par défaut), à glisser sur la case d'un salarié. */}
@@ -293,13 +294,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           Le planning affiche les salariés de {est.name} sous contrat cette semaine.
         </EmptyState>
       ) : vue === "semaine" ? (
-        <div className="overflow-x-auto rounded-[14px] border border-border bg-surface" tabIndex={0} role="region" aria-label="Planning de la semaine (défilement horizontal)">
+        <div className="overflow-x-auto rounded-tile border border-border bg-surface" tabIndex={0} role="region" aria-label="Planning de la semaine (défilement horizontal)">
           <table className="w-full min-w-[760px] table-fixed border-collapse text-sm" data-planning-grid>
             <thead>
               <tr className="border-b border-border bg-surface-2/60 text-meta">
                 <th className="sticky left-0 z-10 w-40 bg-surface-2 px-3 py-2 text-left xl:w-56">
                   <span className="num rounded bg-fg px-1.5 py-0.5 text-xs font-semibold text-bg" data-week-number>S. {isoWeekNumber(monday)}</span>
-                  <Hint className="ml-1.5" text="Sous chaque nom : heures planifiées | heures réalisées (validées, sinon pointées) | écart avec le contrat. « Bande » ou « Cpt » : écart cumulé depuis le 1er janvier ; « RC » : repos compensateur ; ⚠ : alertes de la semaine." />
+                  <Hint className="ml-1.5" text="Sous chaque nom : heures planifiées | heures réalisées (validées, sinon pointées) | écart avec le contrat. « Bande » ou « Cpt » : écart cumulé depuis le 1er janvier ; « RC » : repos compensateur ; triangle : alertes de la semaine." />
                 </th>
                 {w.days.map((d, i) => (
                   <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-fg/80">
@@ -319,7 +320,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                 <tr className="border-b border-border/60 align-top" data-notes-row>
                   <td className="sticky left-0 z-10 bg-surface px-3 py-1.5 text-xs text-muted">Notes et événements</td>
                   {w.days.map((d) => (
-                    <td key={d} className={cn("border-l border-border/60 px-1 py-1", w.notes[d] && "bg-[#FFF6E8]")}>
+                    <td key={d} className={cn("border-l border-border/60 px-1 py-1", w.notes[d] && "bg-wait-soft")}>
                       {canManage ? <DayNoteForm c={c} date={d} text={w.notes[d] ?? ""} /> : <p className="text-xs" data-day-note>{w.notes[d]}</p>}
                     </td>
                   ))}
@@ -344,7 +345,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`} />
 
       {w.alerts.length > 0 && (
-        <section id="alertes" className="mt-5 scroll-mt-24 rounded-[14px] border border-border bg-surface p-4">
+        <section id="alertes" className="mt-5 scroll-mt-24 rounded-tile border border-border bg-surface p-4">
           <h2 className="mb-2 text-meta font-semibold text-fg">Alertes de la semaine</h2>
           <ul className="space-y-1 text-meta">
             {w.alerts.map((a, i) => {
@@ -407,15 +408,15 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                         : <span title="Durée du contrat inconnue">contrat ?</span>}
                       {b && hourBank ? <Link href={`/planning/bande-heures?e=${est!.id}&salarie=${r.employee.id}`} title="Bande d'heures : solde cumulé depuis le 1er janvier" className="hover:text-fg hover:underline" data-cumul>Bande {signed(b.minutes)}</Link> : b ? <span title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`} data-cumul>Cpt {signed(b.minutes)}</span> : null}
                       {rc?.enabled && <span title="Solde de repos compensateur" data-rc>RC {signed(rc.balanceMin)}</span>}
-                      {al.length > 0 && <span className="font-semibold text-danger" title={al.map((a) => a.message).join("\n")}>⚠ {al.length}</span>}
+                      {al.length > 0 && <span className="font-semibold text-danger" title={al.map((a) => a.message).join("\n")}><TriangleAlert aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {al.length}</span>}
                       {(() => {
                         const sg = sigs.get(r.employee.id);
                         if (!sg) return null;
                         const when = sg.signedAt?.toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit" });
                         const badge = "rounded-full px-1.5 text-xs font-semibold";
-                        if (sg.status === "signe") return <span className={cn(badge, "bg-[#D9EEDD] text-[#1F6B3A]")} data-signature="signe" title={sg.via === "mois" ? "Horaires signés (mois)" : `Horaires signés ${when}`}>✓ Signé</span>;
-                        if (sg.status === "a_resigner") return <span className={cn(badge, "bg-[#F8D5D6] text-[#A3242A]")} data-signature="a_resigner" title="Planning modifié après la signature">À re-signer</span>;
-                        if (sg.status === "envoye") return <span className={cn(badge, "bg-[#FBE7C6] text-[#8A5A00]")} data-signature="envoye" title="Envoyé à signer, pas encore signé">À signer</span>;
+                        if (sg.status === "signe") return <span className={cn(badge, "bg-ok-soft text-ok")} data-signature="signe" title={sg.via === "mois" ? "Horaires signés (mois)" : `Horaires signés ${when}`}>✓ Signé</span>;
+                        if (sg.status === "a_resigner") return <span className={cn(badge, "bg-ko-soft text-ko")} data-signature="a_resigner" title="Planning modifié après la signature">À re-signer</span>;
+                        if (sg.status === "envoye") return <span className={cn(badge, "bg-wait-tint text-wait-ink")} data-signature="envoye" title="Envoyé à signer, pas encore signé">À signer</span>;
                         return <span className="sr-only" data-signature="non_envoye">Pas encore envoyé à signer</span>;
                       })()}
                     </p>
@@ -479,13 +480,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     const max = Math.max(...slots.map((x) => x.count), 1);
     const first = compact ? slots.indexOf(used[0]!) : 0, last = compact ? slots.indexOf(used[used.length - 1]!) : slots.length - 1;
     const view = slots.slice(first, last + 1);
-    const tone = (n: number) => !n ? "bg-surface-2 text-muted" : n / max > 0.75 ? "bg-[#0C2D5E] text-white" : n / max > 0.4 ? "bg-[#3E6AA8] text-white" : "bg-[#C9D8EE] text-[#0C2D5E]";
-    const title = (x: (typeof slots)[number]) => `${x.hour % 24}h-${(x.hour + 1) % 24}h : ${x.count} présent(s)${Object.keys(x.teams).length ? ` (${Object.entries(x.teams).map(([t, n]) => `${t} ${n}`).join(", ")})` : ""}${x.open ? `, ${x.open} à pourvoir` : ""}`;
+    const tone = (n: number) => !n ? "bg-surface-2 text-muted" : n / max > 0.75 ? "bg-navy-2 text-white" : n / max > 0.4 ? "bg-navy-3 text-white" : "bg-navy-soft text-navy-2";
+    const title = (x: (typeof slots)[number]) => `${x.hour % 24}h-${(x.hour + 1) % 24}h : ${pluriel(x.count, "présent")}${Object.keys(x.teams).length ? ` (${Object.entries(x.teams).map(([t, n]) => `${t} ${n}`).join(", ")})` : ""}${x.open ? `, ${x.open} à pourvoir` : ""}`;
     const cells = (
       <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${view.length}, minmax(0, 1fr))` }}>
         {view.map((x) => (
           <div key={x.hour} title={title(x)} data-staff-hour={x.hour} data-staff-count={x.count}
-            className={cn("num flex min-h-8 flex-col items-center justify-center rounded-[4px] text-xs font-semibold leading-none", tone(x.count))}>
+            className={cn("num flex min-h-8 flex-col items-center justify-center rounded-sm text-xs font-semibold leading-none", tone(x.count))}>
             <span>{x.count}</span>{x.open > 0 && <span className="mt-0.5 text-xs font-medium opacity-80">+{x.open}</span>}
           </div>
         ))}
@@ -509,7 +510,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   function PhoneDay() {
     const dayShifts = allShifts.filter((x) => x.date === jour);
     const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
-    const tap = "flex min-h-11 items-center rounded-xl border px-3 text-[14px] font-semibold";
+    const tap = "flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold";
     return (
       <div data-phone-day>
         <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Jours de la semaine">
@@ -520,7 +521,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             </Link>
           ))}
         </nav>
-        <p className="mb-3 flex items-center justify-between gap-2 text-meta text-muted"><span>{dayShifts.length} shift(s) · {fmtHours(dayMinutes(jour))}</span><Weather date={jour} className="text-meta" /></p>
+        <p className="mb-3 flex items-center justify-between gap-2 text-meta text-muted"><span>{pluriel(dayShifts.length, "shift")} · {fmtHours(dayMinutes(jour))}</span><Weather date={jour} className="text-meta" /></p>
         <StaffStrip compact />
         <div className="space-y-4">
           {shownTeams.map((team) => {
@@ -537,7 +538,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                     const alert = w.alerts.some((a) => a.employeeId === r.employee.id && (a.date === jour || a.date === null));
                     return (
                       <li key={r.employee.id} className="flex flex-wrap items-center gap-2 px-3 py-2" data-phone-row={r.employee.id}>
-                        <span className="min-w-0 flex-1 truncate text-[14px]">{r.employee.firstName} {r.employee.lastName.slice(0, 1)}.{alert && <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm">{r.employee.firstName} {r.employee.lastName.slice(0, 1)}.{alert && <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />}</span>
                         {mine.map((x) => canManage
                           ? <Link key={x.id} href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>{hm(x.startTime)}-{hm(x.endTime)}</Link>
                           : <span key={x.id} className={cn(tap, shiftColor(x).cls)}>{hm(x.startTime)}-{hm(x.endTime)}</span>)}
@@ -549,7 +550,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
                   })}
                   {open.map((x) => (
                     <li key={x.id} className="flex items-center gap-2 px-3 py-2">
-                      <span className="flex-1 text-[14px] text-warning">À pourvoir</span>
+                      <span className="flex-1 text-sm text-warning">À pourvoir</span>
                       {canManage ? <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>{hm(x.startTime)}-{hm(x.endTime)}</Link>
                         : <span className={cn(tap, shiftColor(x).cls)}>{hm(x.startTime)}-{hm(x.endTime)}</span>}
                     </li>
@@ -595,7 +596,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               className={cn("rounded-lg px-2.5 py-1 text-xs font-medium", d === jour ? "bg-accent text-white shadow-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>{DAY_LABELS[i]!.slice(0, 3)} {shortDate(d)}</Link>
           ))}
         </div>
-        <CardTitle hint={`${dayShifts.length} shift(s) · ${fmtHours(dayMinutes(jour))}`} action={<Weather date={jour} className="text-meta" />}>
+        <CardTitle hint={`${pluriel(dayShifts.length, "shift")} · ${fmtHours(dayMinutes(jour))}`} action={<Weather date={jour} className="text-meta" />}>
           Qui travaille le {dayLabel}
         </CardTitle>
         <StaffStrip />
@@ -655,14 +656,14 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-4">
           {[
-            { label: "Chiffre d'affaires HT", prev: f.salesHt ? eur(f.salesHt) : "Non saisi", real: t.salesHt ? eur(t.salesHt) : missingSales, hint: perf.salesDaysCount ? `${perf.salesDaysCount} jour(s) importé(s)` : "" },
-            { label: "Heures", prev: f.hoursMinutes !== null ? fmtHours(f.hoursMinutes) : "Non saisi", real: `${fmtHours(t.allValidated ? t.realMinutes : t.plannedMinutes)}`, hint: t.allValidated ? "réelles (tout est validé)" : `planifiées · ${t.validatedShifts}/${t.shifts} shift(s) validé(s)` },
+            { label: "Chiffre d'affaires HT", prev: f.salesHt ? eur(f.salesHt) : "Non saisi", real: t.salesHt ? eur(t.salesHt) : missingSales, hint: perf.salesDaysCount ? `${pluriel(perf.salesDaysCount, "jour importé")}` : "" },
+            { label: "Heures", prev: f.hoursMinutes !== null ? fmtHours(f.hoursMinutes) : "Non saisi", real: `${fmtHours(t.allValidated ? t.realMinutes : t.plannedMinutes)}`, hint: t.allValidated ? "réelles (tout est validé)" : `planifiées · ${t.validatedShifts}/${pluriel(t.shifts, "shift validé")}` },
             { label: "Productivité (CA HT / heure)", prev: f.productivity ? eph(f.productivity) : "Donnée manquante", real: eph(t.productivity), hint: "" },
             { label: "Coût brut en % du CA", prev: f.costPct ? pct(f.costPct) : "Donnée manquante", real: pct(t.costPct), hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}` },
           ].map((k) => (
             <Card key={k.label}>
               <p className="text-meta font-medium text-muted">{k.label}</p>
-              <p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{k.real}</p>
+              <p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg">{k.real}</p>
               <p className="num mt-1 text-xs text-muted">Prévu : {k.prev}</p>
               {k.hint && <p className="mt-1 text-xs text-muted">{k.hint}</p>}
             </Card>

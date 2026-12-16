@@ -17,6 +17,7 @@ import { cancelInterventionAction } from "../../actions";
 import { DetailsForm, InterventionForm, InvoiceForm } from "../../forms";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Fiche équipement" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : null);
@@ -35,7 +36,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Maintenance" title={e.name} description="Fiche, pannes et interventions de l'équipement."
-        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Signaler une panne</Link> : undefined} />
+        actions={canReport ? <Link href={`/maintenance/panne?e=${e.establishmentId}&eq=${e.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Signaler une panne</Link> : undefined} />
       <RowHistory ctx={s.ctx} entityType="equipment" entityId={id} className="-mt-3 mb-4" />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
@@ -50,13 +51,13 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           <CardTitle hint="12 derniers mois : factures de réparation et d'entretien rattachées, plus les interventions chiffrées sans facture.">Coût sur 12 mois</CardTitle>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div><p className="text-xs text-muted">Coût HT</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg" data-figure="maintenance.cost12">{r.cost12Ht !== null ? formatEUR(Money.of(r.cost12Ht)) : "Donnée manquante"}</p>
-              {r.interventions12 > r.priced12 && <p className="text-xs text-muted">{r.interventions12 - r.priced12} intervention(s) sans coût</p>}</div>
+              {r.interventions12 > r.priced12 && <p className="text-xs text-muted">{pluriel(r.interventions12 - r.priced12, "intervention")} sans coût</p>}</div>
             <div><p className="text-xs text-muted">Interventions</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.interventions12}</p></div>
             <div><p className="text-xs text-muted">Réparations (pannes)</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.repairs12}</p></div>
             <div><p className="text-xs text-muted">Part du prix d&apos;achat</p><p className="num mt-1 text-xl font-bold tracking-[-0.02em] text-fg">{r.verdict ? `${r.verdict.ratioPct} %` : "Donnée manquante"}</p>
               {!e.purchasePriceHt && <p className="text-xs text-muted">Renseignez le prix d&apos;achat dans la fiche.</p>}</div>
           </div>
-          {r.verdict?.replace && <p className="mt-4 rounded-[14px] border border-warning/25 bg-warning/8 px-4 py-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
+          {r.verdict?.replace && <p className="mt-4 rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm" data-replace-hint>Les réparations de l&apos;année atteignent {r.verdict.ratioPct} % du prix d&apos;achat : comparez avec le prix d&apos;un appareil neuf avant la prochaine réparation (indicatif).</p>}
         </Card>
         <Card className="min-w-0">
           <CardTitle>Nouvelle intervention</CardTitle>

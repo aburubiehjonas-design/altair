@@ -10,6 +10,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { saveRotationAction } from "./actions";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rotation du stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -34,22 +35,22 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
         <div><label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-        <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+        <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
       </form>
       {r.warnings.map((w) => <Alert key={w} tone="info" title={w} />)}
       {!r.alertable && !r.stale && r.coverage.value !== null && <Alert tone="warning" title="Couverture des ventes par les fiches inférieure à 80 % : les jours de couverture sont surestimés, aucune alerte de surstock n'est émise." />}
       <div className="my-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={r.coverage} />
-        <Card><p className="text-xs text-muted">Produits en surstock</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{r.settings.overstockDays === null && !r.rows.some((x) => x.threshold !== null) ? "Aucun seuil" : surstock}</p><p className="mt-1 text-xs text-muted">Au-delà du seuil de jours de couverture</p></Card>
-        <Card><p className="text-xs text-muted">Stocks dormants</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{dormant}</p><p className="mt-1 text-xs text-muted">Stock positif, aucune consommation théorique sur {r.days} jours</p></Card>
+        <Card><p className="text-xs text-muted">Produits en surstock</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{r.settings.overstockDays === null && !r.rows.some((x) => x.threshold !== null) ? "Aucun seuil" : surstock}</p><p className="mt-1 text-xs text-muted">Au-delà du seuil de jours de couverture</p></Card>
+        <Card><p className="text-xs text-muted">Stocks dormants</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{dormant}</p><p className="mt-1 text-xs text-muted">Stock positif, aucune consommation théorique sur {r.days} jours</p></Card>
       </div>
 
       <Card className="mb-6">
         <CardTitle hint="Seuil vide = aucune alerte de surstock (aucun seuil n'est inventé). Un seuil propre à un produit se règle dans Seuils de stock.">Réglages de l&apos;établissement</CardTitle>
         {canManage ? (
           <ActionForm action={saveRotationAction} hidden={{ establishmentId: est }} submit="Enregistrer les réglages" className="flex flex-wrap items-end gap-3 space-y-0">
-            <div><label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
-            <div><label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
+            <div><label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
+            <div><label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
           </ActionForm>
         ) : (
           <p className="text-sm text-muted">Seuil de surstock : {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · fenêtre : {r.settings.lookbackDays} jours.</p>

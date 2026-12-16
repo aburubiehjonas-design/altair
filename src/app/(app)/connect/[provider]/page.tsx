@@ -9,13 +9,14 @@ import { connectorDetail } from "@/lib/services/connect";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { autoSyncAction, disconnectConnectorAction, syncNowAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "ALTAIR Connect" };
 
 const AVAIL_TONE: Record<Availability, "success" | "warning" | "danger" | "neutral"> = { verified: "success", to_verify: "warning", access_required: "neutral", unavailable: "danger" };
 const OUTCOME_TONE: Record<SyncOutcome, "success" | "warning" | "danger"> = { success: "success", partial: "warning", error: "danger" };
 const when = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
-const smallBase = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
+const smallBase = "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
@@ -39,7 +40,7 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
 
       {erased && (
         <div className="mb-4" aria-live="polite">
-          <Alert tone="success" title={`${def.name} déconnecté. Accès effacé${erased.records ? `, ${erased.records} donnée(s) lue(s) effacée(s)` : ""}${erased.history ? `, ${erased.history} ligne(s) d'historique effacée(s)` : ""}. Rien n'a été supprimé chez l'éditeur.`} />
+          <Alert tone="success" title={`${def.name} déconnecté. Accès effacé${erased.records ? `, ${pluriel(erased.records, "donnée lue effacée")}` : ""}${erased.history ? `, ${pluriel(erased.history, "ligne")} d'historique effacée(s)` : ""}. Rien n'a été supprimé chez l'éditeur.`} />
         </div>
       )}
 
@@ -85,12 +86,12 @@ export default async function ConnectorPage({ params, searchParams }: { params: 
                     {live && d.syncable && manage && (
                       <ActionForm action={autoSyncAction} hidden={hidden} submit="Enregistrer" className="mt-3 flex flex-wrap items-end gap-2 space-y-0" buttonClass={small}>
                         <label className="text-xs">Synchronisation automatique
-                          <select name="enabled" defaultValue={c.autoSync ? "1" : "0"} className="ml-2 h-9 rounded-[10px] border border-border px-3 text-sm text-fg">
+                          <select name="enabled" defaultValue={c.autoSync ? "1" : "0"} className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg">
                             <option value="0">Désactivée</option><option value="1">Activée</option>
                           </select>
                         </label>
                         <label className="text-xs">toutes les
-                          <select name="intervalHours" defaultValue={String(c.syncIntervalHours)} className="ml-2 h-9 rounded-[10px] border border-border px-3 text-sm text-fg">
+                          <select name="intervalHours" defaultValue={String(c.syncIntervalHours)} className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg">
                             {[...new Set([...INTERVALS, c.syncIntervalHours])].sort((a, b) => a - b).map((h) => <option key={h} value={h}>{h === 168 ? "semaine" : `${h} h`}</option>)}
                           </select>
                         </label>

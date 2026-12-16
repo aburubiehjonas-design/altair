@@ -14,8 +14,8 @@ import { confirmPageAction, pastedReviewAction, platformLinksAction, qrModeActio
 
 export const metadata: Metadata = { title: "Mes notes partout" };
 
-const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
 const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const frInt = (n: number) => n.toLocaleString("fr-FR");
 
@@ -39,7 +39,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
       <div className="mb-6 grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <Card data-combined>
           <p className="text-xs font-medium text-muted">Note globale</p>
-          <p className="num mt-2 text-[34px] font-bold leading-none tracking-[-0.03em]">{b.combined ? `${frRating(b.combined.rating)} / 5` : "Donnée manquante"}</p>
+          <p className="num mt-2 text-display font-bold leading-none tracking-[-0.03em]">{b.combined ? `${frRating(b.combined.rating)} / 5` : "Donnée manquante"}</p>
           <p className="mt-2 text-xs text-muted">{b.combined ? `${frInt(b.combined.count)} avis · ${b.combined.platforms} plateforme${b.combined.platforms > 1 ? "s" : ""}` : "Ajoutez une note ci-dessous."}</p>
           {b.toUpdate > 0 && <p className="mt-2"><Badge tone="warning">{b.toUpdate} note{b.toUpdate > 1 ? "s" : ""} à mettre à jour</Badge></p>}
         </Card>
@@ -70,7 +70,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                 {b.target?.code === r.code && <Badge tone="info">QR</Badge>}
               </div>
               <p className="mt-2 flex items-baseline gap-2">
-                <span className="num text-[28px] font-bold leading-none tracking-[-0.03em]" data-rating>{r.rating ? frRating(r.rating) : "—"}</span>
+                <span className="num text-h1 font-bold leading-none tracking-[-0.03em]" data-rating>{r.rating ? frRating(r.rating) : "—"}</span>
                 <span className="text-sm text-muted">{r.rating ? "/ 5" : "Donnée manquante"}</span>
                 {r.delta && r.delta !== "=" && <span className={`text-xs font-semibold ${r.delta.startsWith("+") ? "text-success" : "text-danger"}`}>{r.delta}</span>}
               </p>
@@ -85,7 +85,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
               </div>
 
               {manage && r.found && (
-                <div className="mt-3 rounded-[10px] bg-surface-2 p-3" data-found={r.code}>
+                <div className="mt-3 rounded-btn bg-surface-2 p-3" data-found={r.code}>
                   <p className="text-xs text-muted">{r.foundFrom === "google" ? "Trouvée sur votre fiche Google" : "Votre page Facebook reliée"}</p>
                   <a href={r.found} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate text-sm text-accent underline">{r.found.replace(/^https:\/\/(www\.)?/, "")}</a>
                   <ActionForm action={confirmPageAction} hidden={{ establishmentId: est.id, platform: r.code, pageUrl: r.found }} submit="C'est ma page" pending="…" buttonClass={`${primary} mt-2`} className="space-y-0" />
@@ -141,7 +141,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
               </Select>
               <Input name="author" placeholder="Prénom du client" aria-label="Prénom du client" className="w-44" />
             </div>
-            <textarea name="text" aria-label="Texte de l'avis" placeholder="Texte de l'avis" maxLength={5000} className="min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm" />
+            <textarea name="text" aria-label="Texte de l'avis" placeholder="Texte de l'avis" maxLength={5000} className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm" />
           </ActionForm>
         </Card>
       )}

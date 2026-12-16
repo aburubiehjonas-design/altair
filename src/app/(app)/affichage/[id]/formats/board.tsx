@@ -11,8 +11,8 @@ import { DECLINAISONS, declinaisonFileName, declinaisonPixels, declinaisonSize, 
 import { loadImage, paintPoster } from "../../editor";
 import { uploadGooglePhotoAction } from "../../../reputation/photos/actions";
 
-const small = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
+const small = "inline-flex h-11 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
 
 type Images = { photo: HTMLImageElement | null; bg: HTMLImageElement | null; logo: HTMLImageElement | null };
 

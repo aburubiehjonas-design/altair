@@ -24,7 +24,7 @@ import { formatPhone } from "@/lib/contact";
 export const metadata: Metadata = { title: "Demande commerciale" };
 const eur = (v: string) => formatEUR(Money.of(v));
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("quotes.view");
@@ -43,7 +43,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title={l.title}
         description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
-        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
+        actions={manage && !closed ? <Link href={quoteHref} className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><FilePlus2 className="h-4 w-4" aria-hidden />Créer le devis</Link> : undefined} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Badge tone={STAGE_TONE[l.stage] ?? "neutral"}>{stageLabel(l.stage)}</Badge>
         <span className="text-xs text-muted">Demande du {stamp(l.createdAt)} · origine : {sourceLabel(l.source)}{g.owner ? ` · suivie par ${g.owner}` : ""}{l.closedAt ? ` · décision commerciale le ${stamp(l.closedAt)}` : ""}</span>

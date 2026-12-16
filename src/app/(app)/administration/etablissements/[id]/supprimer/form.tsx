@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { deleteEstablishmentAction, type DeleteState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: DeleteState = { status: "idle", message: null };
 
@@ -11,13 +12,13 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
   const [typed, setTyped] = useState("");
   const ok = archived && typed.trim() === name.trim();
   return (
-    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok || !window.confirm(`Supprimer définitivement « ${name} » et toutes ses données ?`)) e.preventDefault(); }}>
+    <form action={a} className="space-y-3" onSubmit={(e) => { if (!ok) { e.preventDefault(); return; } confirmSubmit(e, { message: `Supprimer définitivement « ${name} » et toutes ses données ?`, confirmLabel: "Supprimer définitivement" }); }}>
       <input type="hidden" name="establishmentId" value={id} />
       <div>
         <Label htmlFor="del-name" required>Pour confirmer, retapez le nom de l&apos;établissement : « {name} »</Label>
         <Input id="del-name" name="confirmName" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
+      <button type="submit" disabled={!ok || p} className="inline-flex h-9 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
         {p ? "Suppression…" : "Supprimer définitivement l'établissement"}
       </button>
       {!archived && <p className="text-xs text-muted" data-archive-needed>Téléchargez d&apos;abord l&apos;archive (étape 1).</p>}

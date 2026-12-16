@@ -45,15 +45,15 @@ export default async function GuidePage({ params }: Props) {
           {g.sections.map((s) => (
             <section key={s.h2}>
               <h2 className="font-display text-[clamp(1.6rem,3.4vw,2.4rem)] font-extrabold leading-tight tracking-[-0.03em] text-fg">{s.h2}</h2>
-              {s.paragraphs.map((p) => <p key={p} className="mt-4 text-[17px] leading-relaxed text-muted">{p}</p>)}
+              {s.paragraphs.map((p) => <p key={p} className="mt-4 text-lead leading-relaxed text-muted">{p}</p>)}
               {s.bullets && (
                 <ul className="mt-5 space-y-3">
-                  {s.bullets.map((b) => <li key={b} className="flex gap-3 text-[16px] leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{b}</li>)}
+                  {s.bullets.map((b) => <li key={b} className="flex gap-3 text-base leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{b}</li>)}
                 </ul>
               )}
             </section>
           ))}
-          <p className="rounded-[26px] border border-border bg-surface p-6 text-[15px] leading-relaxed text-muted shadow-xs">
+          <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-muted shadow-xs">
             Tout le détail, avec les captures de l&apos;application : <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">module {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </p>
         </div>

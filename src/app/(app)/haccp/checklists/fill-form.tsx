@@ -46,7 +46,7 @@ export function ChecklistFillForm({ templateId, items, photoItems = [], establis
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
               {OPTIONS.map((o) => (
                 <button key={o.v} type="button" role="radio" aria-checked={answers[i] === o.v} onClick={() => setAnswers((a) => a.map((x, j) => (j === i ? o.v : x)))}
-                  className={`h-12 rounded-[10px] border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}>{o.label}</button>
+                  className={`h-12 rounded-btn border text-sm font-medium touch-manipulation ${answers[i] === o.v ? o.on : "border-border"}`}>{o.label}</button>
               ))}
             </div>
             <label className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}>

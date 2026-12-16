@@ -35,7 +35,7 @@ export default async function MailSettingsPage() {
     <>
       <PageHeader eyebrow="RH & Planning" title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
-        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={m.verifiedAt ? `Dernier test réussi : ${when(m.verifiedAt)}` : undefined}>Boîte d&apos;envoi Gmail <Badge tone={st.tone} className="ml-2">{st.label}</Badge></CardTitle>
@@ -60,9 +60,9 @@ export default async function MailSettingsPage() {
               </ol>
               {m.hasPassword && (
                 <div className="mt-4 flex flex-wrap gap-3 border-t border-border pt-4">
-                  <ActionForm action={testMailAction} submit="Envoyer un e-mail de test" pending="Envoi…" className="space-y-2" buttonClass="h-9 rounded-[10px] border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                  <ActionForm action={testMailAction} submit="Envoyer un e-mail de test" pending="Envoi…" className="space-y-2" buttonClass="h-9 rounded-btn border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
                   <ActionForm action={disconnectMailAction} submit="Désactiver l'envoi" pending="…" className="space-y-2" confirm="Arrêter l'envoi d'e-mails et effacer le mot de passe enregistré ?"
-                    buttonClass="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger" />
+                    buttonClass="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger" />
                 </div>
               )}
             </>
@@ -86,7 +86,7 @@ export default async function MailSettingsPage() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <CardTitle hint="Après une erreur, ALTAIR réessaie tout seul : 5 essais en tout, espacés de 5 min, 15 min, 1 h puis 4 h.">Derniers e-mails</CardTitle>
             {resendable > 1 && (
-              <ActionForm action={retryMailAction} submit={`Renvoyer les ${resendable} e-mails en échec`} pending="Envoi…" className="space-y-1" buttonClass="h-8 rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+              <ActionForm action={retryMailAction} submit={`Renvoyer les ${resendable} e-mails en échec`} pending="Envoi…" className="space-y-1" buttonClass="h-8 rounded-btn border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
             )}
           </div>
           {mails.length ? (

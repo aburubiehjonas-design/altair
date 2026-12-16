@@ -35,7 +35,7 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
       <Icon className="h-6 w-6 shrink-0" aria-hidden />
       <span className="text-left leading-tight">
         <span className="block text-xs font-medium opacity-75">{live ? "Disponible sur" : "Bientôt sur"}</span>
-        <span className="block font-display text-[17px] font-bold tracking-[-0.01em]">{store.name}</span>
+        <span className="block font-display text-lead font-bold tracking-[-0.01em]">{store.name}</span>
       </span>
       <span className="st-soon ml-1">{store.devices}</span>
     </>
@@ -54,12 +54,12 @@ export function StoreAppsPanel() {
   const live = anyStoreLive();
   const soon = STORES.filter((s) => !storeLive(s));
   return (
-    <div id={STORE_APPS_ANCHOR} className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-[28px] border border-border bg-surface p-6 text-center sm:p-10" data-reveal>
+    <div id={STORE_APPS_ANCHOR} className="mx-auto mt-12 max-w-4xl scroll-mt-24 rounded-sheet border border-border bg-surface p-6 text-center sm:p-10" data-reveal>
       <p className="st-eyebrow">{live ? "Sur les boutiques" : "Bientôt sur les boutiques"}</p>
       <p className="mt-3 font-display text-[clamp(1.4rem,3vw,2rem)] font-extrabold tracking-[-0.03em]">
         {live ? "Téléchargez les applications ALTAIR." : "Les applications ALTAIR arrivent sur l'App Store et Google Play."}
       </p>
-      <p className="mx-auto mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
+      <p className="mx-auto mt-3 max-w-2xl text-body leading-relaxed text-muted">
         {STORE_APPS.length} applications gratuites, une par métier, en France. {storesSentence()}.
         {soon.length > 0 ? " Chaque module s'installe aussi depuis le navigateur, avec sa propre icône." : ""}
       </p>
@@ -68,7 +68,7 @@ export function StoreAppsPanel() {
         {STORE_APPS.map((a) => (
           <li key={a.code} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3">
             <span className="inline-flex items-center gap-3 font-medium">
-              <Img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[11px] shadow-pop" />ALTAIR {a.shortName}
+              <Img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-btn shadow-pop" />ALTAIR {a.shortName}
             </span>
             <span className="flex flex-wrap gap-2">
               {STORES.map((s) => s.appUrl

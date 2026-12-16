@@ -13,6 +13,7 @@ import { MembersCard } from "./members";
 import { normalizePacks } from "@/lib/modules/packs";
 import { getSecurityStatus } from "@/lib/services/account";
 import { LoginForm, PasswordForm } from "../profil/forms";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration" };
 
@@ -52,7 +53,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           { href: "#mon-compte", label: "Mon compte", hint: "E-mail, identifiant, mot de passe" },
         ].map((t) => (
           <Link key={t.href} href={t.href} className="flex min-h-16 flex-col justify-center rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong">
-            <span className="text-[15px] font-semibold text-fg">{t.label}</span>
+            <span className="text-body font-semibold text-fg">{t.label}</span>
             <span className="text-meta text-muted">{t.hint}</span>
           </Link>
         ))}
@@ -61,7 +62,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">
         <Card id="societes" className="scroll-mt-24">
-          <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
+          <CardTitle hint={`${pluriel(companies.length, "société")}`}>Sociétés et participations</CardTitle>
           {canManage && !mayDelete && <p className="mb-2 text-xs text-muted">Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société ou un établissement.{mayDeleteHolding ? " Vous pouvez retirer une participation." : ""}</p>}
           {companies.length === 0 ? <EmptyState title="Aucune société" /> : (
             <ul className="space-y-3">
@@ -79,11 +80,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   })}
                   {canManage && (
                     <details className="mt-3" data-company-edit-toggle={c.legalName}>
-                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
+                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
                       <div className="mt-3"><CompanyEditForm company={{ id: c.id, legalName: c.legalName, legalForm: c.legalForm, siren: c.siren, vatNumber: c.vatNumber, representativeName: c.hrSettings?.representativeName ?? null, representativeTitle: c.hrSettings?.representativeTitle ?? null, registeredAddress: c.hrSettings?.registeredAddress ?? null }} /></div>
                     </details>
                   )}
-                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
+                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}
             </ul>
@@ -94,7 +95,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </div>
         <div className="space-y-6">
         <Card id="etablissements" className="scroll-mt-24">
-          <CardTitle hint={`${ests.length} établissement(s) accessible(s)`}>Établissements</CardTitle>
+          <CardTitle hint={`${pluriel(ests.length, "établissement accessible")}`}>Établissements</CardTitle>
           {canManage && <p className="mb-2 text-xs text-muted">Vous pouvez gérer plusieurs restaurants dans le même compte : ajoutez-en un avec « Nouvel établissement » ci-dessous.</p>}
           {ests.length === 0 ? <EmptyState title="Aucun établissement" /> : (
             <ul className="space-y-3">
@@ -104,12 +105,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <p className="text-xs text-muted">{[e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée"} · {companyName}</p>
                   <p className="text-xs text-muted">SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} · {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}</p>
                   {(contractNeeds.get(e.id)?.length ?? 0) > 0 && (
-                    <p className="mt-2 rounded-[10px] border border-[#F3D9AE] bg-[#FFF6E8] px-3 py-2 text-xs text-[#7A4B00]" data-contract-needs={e.name}>
+                    <p className="mt-2 rounded-btn border border-wait-line bg-wait-soft px-3 py-2 text-xs text-wait-deep" data-contract-needs={e.name}>
                       Pour remplir les contrats, il manque : {contractNeeds.get(e.id)!.join(", ")}. <Link href={`/administration/etablissements/${e.id}#mentions-employeur`} className="font-semibold underline">Compléter</Link>
                     </p>
                   )}
-                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
-                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
+                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
+                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}
             </ul>
@@ -130,7 +131,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div className="flex flex-wrap items-center gap-3">
               <a href="/administration/donnees/export" download className={buttonClass("secondary", "sm")} data-export-all>Tout télécharger (ZIP)</a>
               <Link href="/administration/donnees/conservation" className={buttonClass("secondary", "sm")} data-retention-link>Durées de conservation</Link>
-              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
+              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
             </div>
           </Card>
         )}
@@ -150,8 +151,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <CardTitle hint={s.user.platformAdmin ? "Compte administrateur ALTAIR" : "Votre propre compte"}>Mon compte</CardTitle>
         <p className="mb-4 text-sm text-muted">Connecté en tant que <strong className="text-fg">{me.displayName}</strong> · {me.email}{me.username ? <> · nom d&apos;utilisateur <strong className="text-fg">{me.username}</strong></> : null}</p>
         <div className="grid gap-6 md:grid-cols-2">
-          <div><p className="mb-3 text-[15px] font-semibold text-fg">E-mail et nom d&apos;utilisateur</p><LoginForm email={me.email} username={me.username} /></div>
-          <div><p className="mb-3 text-[15px] font-semibold text-fg">Mot de passe</p><PasswordForm /></div>
+          <div><p className="mb-3 text-body font-semibold text-fg">E-mail et nom d&apos;utilisateur</p><LoginForm email={me.email} username={me.username} /></div>
+          <div><p className="mb-3 text-body font-semibold text-fg">Mot de passe</p><PasswordForm /></div>
         </div>
       </Card>
     </>

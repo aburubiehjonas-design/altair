@@ -15,7 +15,7 @@ import { contactAction } from "./actions";
 import { Composer } from "./composer";
 
 export const metadata: Metadata = { title: "WhatsApp" };
-const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-[17px] font-bold tracking-[-0.02em] text-fg">{children}</h2>;
+const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>;
 /** Légende du calendrier sans les mots-dièse (inutiles sur WhatsApp). */
 const fromCaption = (c: string) => c.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 

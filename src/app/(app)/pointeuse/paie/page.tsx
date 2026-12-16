@@ -12,6 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DeductionsCard } from "./deductions-card";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Préparation de la paie" };
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -39,10 +40,10 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
               <div><label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
-                <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-[10px] border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+                <select id="p-e" name="e" defaultValue={est?.id} className="h-10 rounded-btn border border-border bg-field px-3 pr-8 text-sm text-fg shadow-xs">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
             )}
             <div><label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" /></div>
-            <SubmitOnChange /><button type="submit" className="h-10 rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-10 rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
           </form>
         } />
       {!est || !p ? <EmptyState title="Aucun établissement accessible" /> : (
@@ -55,8 +56,8 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
           )}
           {(planned > 0 || pending > 0) && (
             <Alert tone="warning" title="À vérifier avant l'envoi">
-              {planned > 0 && <>{planned} journée(s) comptée(s) d&apos;après le planning faute de shift validé ou de pointage. </>}
-              {pending > 0 && <>{pending} pointage(s) hors ligne à valider dans <Link href="/pointeuse" className="underline">Aujourd&apos;hui</Link> (non comptés).</>}
+              {planned > 0 && <>{pluriel(planned, "journée comptée")} d&apos;après le planning faute de shift validé ou de pointage. </>}
+              {pending > 0 && <>{pluriel(pending, "pointage")} hors ligne à valider dans <Link href="/pointeuse" className="underline">Aujourd&apos;hui</Link> (non comptés).</>}
             </Alert>
           )}
           {!p.rows.length ? <EmptyState title="Aucune heure ce mois-ci">Rien n&apos;est planifié, validé ni pointé sur ces semaines.</EmptyState> : (
@@ -84,7 +85,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
                       <td className="num text-right">{hh(r.split.ot50)}</td>
                       <td className="num text-right">{r.meals || "—"}</td>
                       <td className="text-xs">{Object.entries(r.absences).map(([k, n]) => `${absenceShort(k)} ${String(n).replace(".", ",")} j`).join(" · ") || "—"}</td>
-                      <td className="text-xs text-muted">{[r.days.validated && `${r.days.validated} validé(s)`, r.days.clock && `${r.days.clock} pointé(s)`, r.days.planned && <span key="p" className="text-warning">{r.days.planned} prévu(s)</span>].filter(Boolean).map((x, i) => <span key={i} className="mr-1">{x}</span>)}{r.noShows ? <span className="text-danger"> · {r.noShows} absence(s) injustifiée(s)</span> : null}</td>
+                      <td className="text-xs text-muted">{[r.days.validated && `${pluriel(r.days.validated, "validé")}`, r.days.clock && `${pluriel(r.days.clock, "pointé")}`, r.days.planned && <span key="p" className="text-warning">{pluriel(r.days.planned, "prévu")}</span>].filter(Boolean).map((x, i) => <span key={i} className="mr-1">{x}</span>)}{r.noShows ? <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span> : null}</td>
                     </tr>
                   ))}</tbody>
                 </table>

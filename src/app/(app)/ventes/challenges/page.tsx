@@ -9,6 +9,7 @@ import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableC
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { createChallengeAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Challenges des serveurs" };
 
@@ -36,7 +37,7 @@ export default async function ChallengesPage({ searchParams }: { searchParams: P
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
       <Card data-challenges>
-        <CardTitle hint={`${rows.length} challenge(s)`}>Challenges</CardTitle>
+        <CardTitle hint={`${pluriel(rows.length, "challenge")}`}>Challenges</CardTitle>
         {!rows.length ? <p className="text-sm text-muted">Aucun challenge pour l&apos;instant.</p> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>

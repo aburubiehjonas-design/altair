@@ -9,6 +9,7 @@ import { CustomerError, anonymizeCustomer, createCustomer, mergeCustomers, setCo
 import type { FormState } from "@/components/ui/action-form";
 import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/loyalty";
 import { todayParis } from "@/lib/web/scope";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -52,7 +53,7 @@ export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormS
   try { r = await anonymizeCustomer(s.ctx, str(f, "id")); } catch (e) { return fail(e); }
   revalidatePath("/clients", "layout");
   revalidatePath("/reservations", "layout");
-  return { status: "success", message: `Fiche anonymisée (${r.reservations} réservation(s) effacée(s) des coordonnées).` };
+  return { status: "success", message: `Fiche anonymisée (${pluriel(r.reservations, "réservation effacée")} des coordonnées).` };
 }
 
 export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -61,7 +62,7 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   try { r = await mergeCustomers(s.ctx, str(f, "id"), str(f, "other")); } catch (e) { return fail(e); }
   revalidatePath("/clients", "layout");
   revalidatePath("/reservations", "layout");
-  return { status: "success", message: `Fiches fusionnées : ${r.reservations} réservation(s), ${r.quotes} devis et ${r.leads} demande(s) rattachés à cette fiche.` };
+  return { status: "success", message: `Fiches fusionnées : ${pluriel(r.reservations, "réservation")}, ${r.quotes} devis et ${pluriel(r.leads, "demande")} rattachés à cette fiche.` };
 }
 
 export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -79,7 +80,7 @@ export async function redeemRewardAction(_p: FormState, f: FormData): Promise<Fo
   let r;
   try { r = await redeemReward(s.ctx, { establishmentId: str(f, "establishmentId"), customerId: str(f, "customerId") }, todayParis()); } catch (e) { return fail(e); }
   revalidatePath("/clients", "layout");
-  return { status: "success", message: `Récompense remise : « ${r.event.label} ». ${r.remaining.available > 0 ? `Encore ${r.remaining.available} disponible(s).` : `Prochaine dans ${r.remaining.toNext} visite(s).`}` };
+  return { status: "success", message: `Récompense remise : « ${r.event.label} ». ${r.remaining.available > 0 ? `Encore ${pluriel(r.remaining.available, "disponible")}.` : `Prochaine dans ${pluriel(r.remaining.toNext, "visite")}.`}` };
 }
 
 export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<FormState> {

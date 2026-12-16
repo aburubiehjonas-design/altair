@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { PDFDocument } from "pdf-lib";
-import { BASE, PW, pickBrasserie } from "../lib.mjs";
+import { BASE, PW, pickBrasserie, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Service, RH et mobile : service du jour, rôles, groupe, congés, application salarié, notifications, registres, 320 px. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs, state }) {
@@ -63,7 +63,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByRole("button", { name: "Clore l'incident" }).click();
     await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
     await p.goto(BASE + "/rapports/fermeture");
-    if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.click("button:has-text('Afficher')"); await p.waitForURL(/e=/); }
+    if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.waitForURL(/e=/); }
     await p.getByText("Service : caisse et registres").first().waitFor();
     await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
     const flashLink = p.getByRole("link", { name: "Aperçu du Flash" });
@@ -101,7 +101,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await m.page.getByRole("heading", { name: "Trésorerie" }).first().waitFor();
     await g.page.reload();
     await g.page.waitForLoadState("networkidle");
-    g.page.once("dialog", (d) => d.accept());
+    acceptNextConfirm(g.page);
     await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).click();
     // Plus d'écart avec le rôle : le bouton disparaît de la page rechargée.
     await g.page.getByRole("button", { name: "Revenir aux accès du rôle" }).waitFor({ state: "detached" });
@@ -127,8 +127,8 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await table.waitFor();
     assert.ok(await table.locator("tr[data-line=establishment]").count() >= 2, "au moins deux établissements");
     await table.locator("tr[data-line=total]").getByText("Ensemble du groupe").waitFor();
+    // Lot 3 UX : le choix s'applique tout seul (plus de bouton « Appliquer »).
     await p.getByLabel("Comparer à").selectOption("n1");
-    await p.getByRole("button", { name: "Appliquer" }).click();
     await p.waitForURL(/cmp=n1/);
     await p.getByText(/à la même période un an avant/).waitFor();
     await shot(p, "80-groupe");
@@ -143,7 +143,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await box.getByRole("button", { name: "Programmer l'envoi" }).click();
     const row = box.locator("li[data-schedule]", { hasText: "chaque mercredi (semaine écoulée) à 08:30" });
     await row.waitFor();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await row.getByRole("button", { name: "Supprimer" }).click();
     await row.waitFor({ state: "detached" });
     await p.goto(BASE + "/groupe");
@@ -324,7 +324,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await g.page.fill("#r-d", "5");
     await g.page.getByRole("button", { name: "Enregistrer" }).click();
     await g.page.getByText(/Prochaine échéance : \d{2}\/\d{2}\/\d{4}/).waitFor();
-    await g.page.locator("[data-testid=register-table] tbody tr").first().getByText("12 participant(s)").waitFor();
+    await g.page.locator("[data-testid=register-table] tbody tr").first().getByText("12 participants").waitFor();
     await g.page.goto(BASE + "/conformite/registres?r=immobilisations");
     await g.page.locator("[data-testid=asset-totals]").waitFor();
     await g.page.goto(BASE + "/conformite/calendrier");

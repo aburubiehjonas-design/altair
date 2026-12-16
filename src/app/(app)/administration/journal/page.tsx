@@ -7,10 +7,11 @@ import { lastChainCheck } from "@/lib/services/audit-chain";
 import { listEstablishments } from "@/lib/services/structure";
 import { auditFilterOptions, listAuditLog, parseAuditFilters, visibleEstablishments, AUDIT_EXPORT_MAX } from "@/lib/services/audit-journal";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Journal d'audit" };
 
-const field = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
+const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
 const label = "mb-1.5 block text-meta font-medium text-fg/90";
 const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique" };
 
@@ -39,10 +40,10 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
         description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
         actions={<Link href="/administration" className={buttonClass("secondary", "sm")}>Retour à l&apos;administration</Link>} />
       <ActionForm action={verifyAuditChainAction} submit="Vérifier l'intégrité du journal" pending="Vérification…" className="mb-4"
-        buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+        buttonClass="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
       <p className="-mt-2 mb-4 text-xs text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
         {!night ? "Contrôle automatique chaque nuit : pas encore fait." : night.ok
-          ? <>Contrôle de la nuit du {night.checkedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : chaîne intacte, {night.lines.toLocaleString("fr-FR")} ligne(s).</>
+          ? <>Contrôle de la nuit du {night.checkedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : chaîne intacte, {pluriel(night.lines.toLocaleString("fr-FR"), "ligne")}.</>
           : <span className="font-semibold text-danger">Contrôle de la nuit du {night.checkedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} : {night.reason}{night.brokenSeq !== null ? ` (ligne n° ${night.brokenSeq})` : ""}. Prévenez l&apos;exploitant.</span>}
       </p>
       {restricted && <div className="mb-4"><Alert tone="info" title="Vous voyez les événements de vos établissements uniquement.">Les événements du compte (membres, sociétés, réglages) sont réservés aux accès à tous les établissements.</Alert></div>}
@@ -79,7 +80,7 @@ export default async function AuditJournalPage({ searchParams }: { searchParams:
       <Card>
         {res.total === 0 ? <EmptyState title="Aucun événement ne correspond aux filtres." /> : (
           <>
-            <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>{res.total.toLocaleString("fr-FR")} événement(s)
+            <p className="mb-2 text-xs text-muted" data-audit-total={res.total}>{pluriel(res.total.toLocaleString("fr-FR"), "événement")}
               {res.total > AUDIT_EXPORT_MAX && <span className="ml-2 font-semibold text-warning" data-audit-export-truncated>L'export CSV ne contiendra que les {AUDIT_EXPORT_MAX.toLocaleString("fr-FR")} plus récents : resserrez les filtres pour tout exporter.</span>}</p>
             <div className="overflow-x-auto">
               <table className={tableClass}>

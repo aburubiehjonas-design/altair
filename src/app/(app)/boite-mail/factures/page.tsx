@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -16,10 +17,10 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : n
 const eur = (v: string | null) => (v ? formatEUR(Money.of(v)) : "—");
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const plain = (v: string | null) => (v ? Money.of(v).round().toFixed().replace(".", ",") : "");
-const field = "mt-1 block h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs";
+const field = "mt-1 block h-9 w-full rounded-btn border border-border px-3 text-sm text-fg shadow-xs";
 const TABS = [{ code: "a_verifier", label: "À vérifier" }, { code: "verifiee", label: "Vérifiées" }, { code: "classee", label: "Classées" }, { code: "ignoree", label: "Ignorées" }, { code: "toutes", label: "Toutes" }];
 const STATUS_TONE: Record<string, "warning" | "success" | "neutral"> = { a_verifier: "warning", verifiee: "success", classee: "success", ignoree: "neutral" };
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50";
 
 export default async function MailDocumentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("mail.view");
@@ -61,10 +62,10 @@ export default async function MailDocumentsPage({ searchParams }: { searchParams
                   <div><dt className="text-xs text-muted">Lecture</dt><dd className="text-xs">{read?.method === "facturx" ? "Facture électronique" : read ? "Texte du PDF" : "Non lue (photo ou scan)"}{read?.consistent === false ? " · HT + TVA ≠ TTC" : ""}</dd></div>
                 </dl>
                 <div className="mt-3 space-y-1 text-xs">
-                  {d.kind === "facture" && (d.pennylaneRecordId ? <p className="text-success">✓ Déjà dans Pennylane{d.pennylaneNumber ? ` (pièce ${d.pennylaneNumber})` : ""}.</p> : <p className="text-warning">Pas encore retrouvée dans Pennylane : déposez-la dans Pennylane si elle n&apos;y arrive pas seule (ALTAIR n&apos;écrit pas dans Pennylane).</p>)}
+                  {d.kind === "facture" && (d.pennylaneRecordId ? <p className="text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Déjà dans Pennylane{d.pennylaneNumber ? ` (pièce ${d.pennylaneNumber})` : ""}.</p> : <p className="text-warning">Pas encore retrouvée dans Pennylane : déposez-la dans Pennylane si elle n&apos;y arrive pas seule (ALTAIR n&apos;écrit pas dans Pennylane).</p>)}
                   {d.matchReason && <p className="text-muted">Rapprochement : {d.matchReason}.</p>}
-                  {d.businessDocumentId && <p className="text-success">✓ Classée dans <Link href={`/documents/${d.businessDocumentId}`} className="underline">Documents</Link>.</p>}
-                  {d.maintenanceInvoiceId && <p className="text-success">✓ Rattachée à une panne (Maintenance).</p>}
+                  {d.businessDocumentId && <p className="text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Classée dans <Link href={`/documents/${d.businessDocumentId}`} className="underline">Documents</Link>.</p>}
+                  {d.maintenanceInvoiceId && <p className="text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Rattachée à une panne (Maintenance).</p>}
                 </div>
                 {manage && (
                   <details className="mt-3" open={d.id === focus || undefined}>

@@ -19,6 +19,7 @@ import { deleteFileAction, uploadFileAction } from "../space-actions";
 import { cancelSignatureAction, resendSignatureAction } from "../signature-actions";
 import { GenerateDocumentForm, type DocModel } from "./fiche-forms";
 import { EmptyRows, Menu, Modal, Section, softTable } from "./fiche-parts";
+import { pluriel } from "@/lib/format/pluriel";
 
 const small = "inline-flex h-8 items-center rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const fr = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
@@ -124,7 +125,7 @@ export async function DocumentsTab({ ctx, employee: e, canManage, sp, today }: {
           </table>
           {!shown.length && !pending.length && <EmptyRows title="Pas de document à afficher">{q || type ? "Aucun document ne correspond au filtre." : "Ajoutez votre premier document et faites-le signer simplement."}</EmptyRows>}
         </div>
-        {fileList.hiddenCount > 0 && <p className="mt-3 text-xs text-muted">{fileList.hiddenCount} document(s) de santé réservé(s) aux rôles qui voient les données sensibles.</p>}
+        {fileList.hiddenCount > 0 && <p className="mt-3 text-xs text-muted">{pluriel(fileList.hiddenCount, "document")} de santé réservé(s) aux rôles qui voient les données sensibles.</p>}
         {canManage && !mail && <p className="mt-3 text-xs text-muted">Pour faire signer par e-mail, <Link href="/equipe/emails" className="text-accent hover:underline">activez l&apos;envoi d&apos;e-mails</Link>.</p>}
       </Section>
 

@@ -6,7 +6,7 @@ import { Input, Label, Select } from "@/components/ui/primitives";
 import { cashCountAction, cashWithdrawalAction, waiterClosingAction, closeIncidentAction, logbookDoneAction, postLogbookAction, reportIncidentAction } from "./actions";
 
 type Opt = { code: string; label: string };
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg shadow-xs";
 
 function PhotoField({ label = "Photo (facultative)" }: { label?: string }) {
   return (
@@ -61,13 +61,13 @@ export function CashCountForm({ establishmentId, denominations }: { establishmen
                 <span className="num w-12 shrink-0 font-semibold text-fg">{d.label}</span>
                 <input name={`n:${d.code}`} inputMode="numeric" pattern="[0-9]*" maxLength={6} aria-label={`Nombre de ${d.label}`} placeholder="0"
                   value={counts[d.code] ?? ""} onChange={(e) => setCounts((c) => ({ ...c, [d.code]: e.target.value.replace(/\D/g, "") }))}
-                  className="num h-10 w-full min-w-0 rounded-[10px] border border-border px-2 text-right text-base text-fg" />
+                  className="num h-10 w-full min-w-0 rounded-btn border border-border px-2 text-right text-base text-fg" />
               </label>
             ))}
           </div>
         </fieldset>
       ))}
-      <p className="num text-[17px] font-bold text-fg" aria-live="polite">Total compté : {total}</p>
+      <p className="num text-lead font-bold text-fg" aria-live="polite">Total compté : {total}</p>
       <div><Label htmlFor="cc-com">Commentaire</Label><Input id="cc-com" name="comment" maxLength={1000} placeholder="Ex. 2 € de pièces étrangères mises de côté" /></div>
       <PhotoField label="Photo du ticket Z ou de l'enveloppe (facultative)" />
     </ActionForm>
@@ -108,7 +108,7 @@ export function IncidentForm({ establishmentId, kinds, severities, notice }: { e
         <div><Label htmlFor="in-kind" required>Type</Label><Select id="in-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
         <div><Label htmlFor="in-sev" required>Gravité</Label><Select id="in-sev" name="severity" defaultValue="mineur">{severities.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
       </div>
-      {kind === "accident" && <p className="rounded-[14px] border border-warning/25 bg-warning/8 px-3 py-2 text-xs leading-relaxed">{notice}</p>}
+      {kind === "accident" && <p className="rounded-tile border border-warning/25 bg-warning/8 px-3 py-2 text-xs leading-relaxed">{notice}</p>}
       <div><Label htmlFor="in-title" required>En quelques mots</Label><Input id="in-title" name="title" required minLength={3} maxLength={160} placeholder="Ex. Client mécontent de l'attente, verre cassé en salle" /></div>
       <div><Label htmlFor="in-desc">Ce qui s&apos;est passé</Label><textarea id="in-desc" name="description" maxLength={2000} rows={3} className={area} /></div>
       <div><Label htmlFor="in-act">Ce qui a été fait sur le moment</Label><textarea id="in-act" name="actionsTaken" maxLength={1000} rows={2} className={area} placeholder="Ex. Dessert offert, zone sécurisée, responsable prévenu" /></div>

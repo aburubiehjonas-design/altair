@@ -9,6 +9,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tab
 import { FigureCard, formatFigure } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Ventes détaillées" };
 
@@ -110,7 +111,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <DetailFilterForm action="/ventes/analyse" establishments={scope.establishments} selection={scope.selection} period={scope.period} filters={d.filters} options={d.options} extra={{ tri: sort }}>
         <div><label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg/90">Comparer à</label>
-          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto">
+          <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto">
             <option value="prec">Période précédente</option><option value="n1">Même période N-1</option><option value="aucune">Aucune</option>
           </select></div>
       </DetailFilterForm>
@@ -137,7 +138,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
 
           <Card className="mt-6" data-section="products">
             <CardTitle hint="Produits tels que libellés dans la caisse (regroupés sans tenir compte des majuscules, accents et espaces). Prix moyen = encaissé après remise."
-              action={<span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-[10px] bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">{(Object.keys(SORTS) as SortKey[]).map((sk) => (
+              action={<span className="flex max-w-44 shrink-0 flex-wrap justify-end gap-0.5 rounded-btn bg-surface-2 p-0.5 text-xs sm:max-w-none sm:flex-nowrap">{(Object.keys(SORTS) as SortKey[]).map((sk) => (
                 <Link key={sk} href={`/ventes/analyse?${q({ tri: sk })}`} className={sk === sort ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs" : "whitespace-nowrap rounded-lg px-2.5 py-1 font-medium text-muted hover:text-fg"}>{SORTS[sk]}</Link>
               ))}</span>}>Produits vendus</CardTitle>
             {products.length === 0 ? <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p> : (
@@ -162,7 +163,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
             <Coverage f={d.products.coverage} />
             {d.products.gone.length > 0 && (
               <details className="mt-3" data-section="products-gone">
-                <summary className="cursor-pointer text-sm font-medium">{d.products.gone.length} produit(s) vendu(s) sur la période de comparaison mais pas sur celle-ci</summary>
+                <summary className="cursor-pointer text-sm font-medium">{pluriel(d.products.gone.length, "produit vendu")} sur la période de comparaison mais pas sur celle-ci</summary>
                 <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">{d.products.gone.map((g) => <li key={g.key}>{g.label} : <V f={g.previousHt} /> HT, quantité <V f={g.previousQuantity} /></li>)}</ul>
               </details>
             )}
@@ -183,7 +184,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
                           const a = heat(c.averageHt.value);
                           return (
                             <td key={h} className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 47) + 8}%, transparent)` : undefined }}
-                              title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${c.tickets.value ?? 0} ticket(s) · ${c.averageHt.formula}`}
+                              title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${pluriel(c.tickets.value ?? 0, "ticket")} · ${c.averageHt.formula}`}
                               data-cell={`${w.weekday}-${h}`}>
                               {c.averageHt.value === null ? "" : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
                             </td>
@@ -201,7 +202,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
 
           <div className="mt-6 grid gap-6">
             <GroupTable title="Par service" hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)." g={d.services} first="Service" testId="services" daysLabel="Services" />
-            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="inline-flex min-h-8 items-center rounded-[10px] border border-border bg-surface px-3 py-1.5 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
+            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="inline-flex min-h-8 items-center rounded-btn border border-border bg-surface px-3 py-1.5 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
             {d.servers && <GroupTable title="Par serveur" hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur." g={d.servers} first="Serveur" testId="servers" extra="server" />}
             <Card data-section="tables">
               <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">Par table</CardTitle>
@@ -221,7 +222,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
             <GroupTable title="Par canal" g={d.channels} first="Canal" testId="channels" />
           </div>
           <p className="mt-6 text-xs text-muted">
-            <Badge tone="info">Gestion</Badge> Chiffres recalculés à partir des fichiers de caisse importés ({d.lineCount.toLocaleString("fr-FR")} ligne(s), dont {d.v2Lines.toLocaleString("fr-FR")} au format détaillé). Ce n&apos;est ni la comptabilité (Pennylane) ni la caisse officielle (Cashpad). Les jours de la semaine sont ceux de la date de service.
+            <Badge tone="info">Gestion</Badge> Chiffres recalculés à partir des fichiers de caisse importés ({pluriel(d.lineCount.toLocaleString("fr-FR"), "ligne")}, dont {d.v2Lines.toLocaleString("fr-FR")} au format détaillé). Ce n&apos;est ni la comptabilité (Pennylane) ni la caisse officielle (Cashpad). Les jours de la semaine sont ceux de la date de service.
           </p>
         </>
       )}

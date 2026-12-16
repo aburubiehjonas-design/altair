@@ -15,6 +15,8 @@ import { dismissRecoAction, prepareNegotiationAction, preparePriceChangeAction, 
 import { DISMISS_DAYS, RECO_DECIDE, recoDomain } from "@/lib/intelligence/follow-up";
 import { AI_ACTION_STATUS_LABEL } from "@/lib/intelligence/actions";
 import { canDecideKind } from "@/lib/services/ai-actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Recommandations" };
 
@@ -40,19 +42,19 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="r-e" className="mb-1 block text-xs text-muted">Établissement</label>
               <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
 
       {r.items.length > 0 && (
         <div className="mb-6 grid gap-4 sm:grid-cols-2">
           <Card data-reco-count>
             <p className="text-xs text-muted">Recommandations</p>
-            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{r.items.length}</p>
-            <p className="mt-1 text-xs text-muted">{urgent} importante(s) ou urgente(s)</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{r.items.length}</p>
+            <p className="mt-1 text-xs text-muted">{pluriel(urgent, "importante")} ou urgente(s)</p>
           </Card>
           <Card data-reco-total>
             <p className="text-xs text-muted">Gains estimés sur 12 mois (achats et carte)</p>
-            <p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{r.total ? formatEUR(r.total) : <span className="text-base font-medium tracking-normal text-muted">Donnée manquante</span>}</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{r.total ? formatEUR(r.total) : <span className="text-base font-medium tracking-normal text-muted">Donnée manquante</span>}</p>
             <p className="mt-1 text-xs text-muted">Somme des impacts chiffrés, à volume constant. Estimation, pas un résultat comptable.</p>
           </Card>
         </div>
@@ -69,7 +71,7 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
             if (!list.length) return null;
             return (
               <Card key={d}>
-                <CardTitle hint={`${list.length} recommandation(s)`}>{RECO_DOMAIN_LABEL[d]}</CardTitle>
+                <CardTitle hint={`${pluriel(list.length, "recommandation")}`}>{RECO_DOMAIN_LABEL[d]}</CardTitle>
                 <ul className="divide-y divide-border">
                   {list.map((x) => (
                     <li key={x.id} className="py-3" data-reco={x.id}>

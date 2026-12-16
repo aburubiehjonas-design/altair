@@ -121,7 +121,7 @@ export function SupplierLookup() {
     <div className="rounded-xl border border-accent/25 bg-accent-soft/40 p-3 sm:col-span-2" data-supplier-lookup>
       <label htmlFor="s-lookup" className="mb-1.5 flex items-center gap-2 text-meta font-semibold"><Search className="h-4 w-4 text-accent" aria-hidden />Trouver la fiche du fournisseur</label>
       <input id="s-lookup" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom de l'entreprise ou SIRET" autoComplete="off"
-        className="h-11 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted" />
+        className="h-11 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted" />
       {pending ? <p className="mt-1 text-xs text-muted">Recherche dans l&apos;annuaire des entreprises…</p>
         : !applied && <p className="mt-1 text-xs text-muted">Nom, SIRET, TVA et adresse se remplissent depuis l&apos;annuaire public des entreprises.</p>}
       {error && <p className="mt-1 text-xs text-warning" role="status">{error}</p>}

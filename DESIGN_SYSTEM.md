@@ -1,65 +1,74 @@
 # Design system ALTAIR — v4 « Aigle tricolore »
 
-Direction artistique du 05/12/2026 (demande du porteur) : un site **minimaliste, simple et épuré**, aéré comme les outils de commande modernes (cadre ivoire, grand panneau de contenu clair, cartes blanches très arrondies, titres francs), avec les couleurs et la voix du **logo ALTAIR fourni par Jonas**. On reprend la clarté et la mise en page des références montrées, jamais leur nom, logo, illustrations ni palette exacte.
+Référence unique, réécrite au lot 3 de l'audit UX (v0.502, 16/12/2026) à partir des jetons réels de `src/app/globals.css`. Un test (`tests/unit/design-system-doc.test.ts`) vérifie que chaque couleur citée ici existe dans `globals.css`. À tenir à jour à chaque lot.
 
-1. **L'ivoire** du logo : `#F4F0E6` pour le cadre (menu, catégories), `#FBF9F4` pour le panneau de contenu (`--canvas`), blanc pour les cartes.
-2. **Le bleu marine** du logo (`#0C3974`) marque les actions, les liens et la sélection (bleu pâle `#E4EBF6`) ; l'encre marine (`#13213F`) porte le texte ; les bandeaux d'accueil (`.ink`) sont en marine profond (`#0B2147`).
-3. **Le rouge** du logo (`#C42F33`, `--aube`) reste rare : pastilles de notification, repères de titre. Les erreurs gardent un rouge orangé distinct (`--danger`).
-4. **Deux voix** : Outfit (titres, menu, boutons : géométrique et arrondie comme le mot « ALTAIR ») et Inter (texte, chiffres tabulaires). Polices libres (OFL), servies par l'application.
-5. **Une petite couleur par catégorie** (`--mod-*` et `--mod-*-soft`) sur les pictogrammes du menu et des catégories : Mon espace ardoise, Pilotage marine, HACCP vert, RH & Planning violet, Achats orange, Finance vert d'eau, Salle & clients framboise, Marketing ocre, Réglages gris bleu. Texte AA sur sa teinte pâle.
+Direction artistique (porteur, 05/12/2026) : minimaliste, simple et épuré, aux couleurs du logo ALTAIR. Un seul thème, **clair**, quel que soit le réglage de l'appareil (porteur, 01/12/2026). On reprend la clarté des références montrées, jamais leur nom, logo, illustrations ni palette.
 
 ## Identité
-- Logo : `public/brand/altair-mark.svg` (carré), `altair-wordmark.svg` (mot), `altair-logo.svg` (les deux), redessinés en vectoriel depuis le fichier fourni. Composants `AltairMark` et `AltairWordmark` (`src/components/brand/logo.tsx`) ; le mot prend la couleur du texte (marine sur clair, clair sur « encre »).
-- Favicon et icônes : `src/app/favicon.ico` (16/32/48), `src/app/icon.svg`, `public/brand/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (fond marine plein), `apple-touch-icon.png`.
-- Slogan : Tout voir. Tout comprendre. Tout anticiper.
+- Logo : `public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg` ; composants `AltairMark`, `AltairWordmark` (`src/components/brand/logo.tsx`).
+- Favicon et icônes : `src/app/favicon.ico`, `src/app/icon.svg`, `public/brand/icon-*.png`, `apple-touch-icon.png`.
+- Polices : Outfit (titres, menu, boutons) et Inter (texte, chiffres tabulaires), libres (OFL), servies par l'application.
+- Icônes : **lucide-react uniquement**. Pas d'émoji comme icône (UX-21) ; une étoile « ★ » reste permise dans un texte ou une option de liste (note d'avis).
 
-## Jetons (`src/app/globals.css`)
-| Jeton | Valeur | Zone « encre » | Usage |
-|---|---|---|---|
-| `--bg` | #F4F0E6 | #0B2147 (`--side-bg`) | cadre : menu, catégories |
-| `--canvas` | #FBF9F4 | | panneau de contenu |
-| `--surface` | #FFFFFF | #13305F | cartes, entrée active du menu |
-| `--surface-2` / `--surface-3` | #F2EEE4 / #E8E3D6 | voiles blancs | survols, puits, pistes |
-| `--border` / `--border-strong` | #E5DFD0 / #CDC5B2 | voiles blancs | filets |
-| `--text` / `--text-muted` | #13213F / #566079 | #F8F5EC / #B9C3D8 | textes |
-| `--accent` / `--accent-strong` | #0C3974 / #082A57 | #C42F33 | actions et survols |
-| `--accent-soft` | #E4EBF6 | rouge à 20 % | sélections |
-| `--aube` | #C42F33 | #FF8F8A | rares repères (rouge du logo) |
-| `--mod-<catégorie>` / `-soft` | voir globals.css | | pictogrammes par catégorie |
-| `--danger` `--success` `--warning` `--info` `--demo` | AA | AA | états |
+## Couleurs de base (`:root`)
+| Jeton | Valeur | Usage |
+|---|---|---|
+| `--bg` | #f4f0e6 | cadre : menu, catégories |
+| `--canvas` | #fbf9f4 | panneau de contenu |
+| `--surface` | #ffffff | cartes |
+| `--surface-2` / `--surface-3` | #f2eee4 / #e8e3d6 | survols, puits, pistes |
+| `--border` / `--border-strong` | #e5dfd0 / #cdc5b2 | filets |
+| `--text` / `--text-muted` | #13213f / #566079 | textes (`text-fg`, `text-muted`) |
+| `--accent` / `--accent-strong` / `--accent-soft` | #0c3974 / #082a57 / #e4ebf6 | actions, liens, sélections |
+| `--aube` | #c42f33 | rouge du logo : rares repères, pastilles de notification |
+| `--success` `--warning` `--danger` `--info` `--demo` | #19613a, #8a5200, #a8330a, #1b5fa8, #7429c9 | états (texte AA) ; `bg-success`… donne l'aplat |
+| `--ring` | #3a62a3 | contour de focus clavier |
+| `--side-bg` | #0b2147 | bandeaux « encre » |
+| `--mod-<catégorie>` / `-soft` | voir `globals.css` | une petite couleur par catégorie du menu |
 
- | #FAE7E5 | rouge à 20 % | sélections, pastilles et pictogrammes |
-| `--ring` | #9A5359 | rose à 70 % | contour de focus clavier |
-| `--aube` | #B8862F | #DCAE5A | repères rares |
-| `--danger` | #A8330A | #FF9A7A | erreurs : rouge orangé, distinct du bordeaux de la marque |
-| `--success` `--warning` `--info` `--demo` | AA sur fond et teintes | AA | textes d'état |
-| `--*-solid` | | | aplats d'état (`bg-danger`…) : le blanc reste lisible |
+## Palette d'état (UX-18)
+Les nuances des feux et pastilles (planning, présence, HACCP, contrôle, météo, borne) sont nommées une fois dans le bloc `@theme` : `ok` (#1f6b3a), `ok-soft` (#d9eedd), `ok-ink` (#1f4d2e), `ko` (#a3242a), `ko-bright` (#c0262d), `ko-soft` (#f8d5d6), `wait` (#d9930d), `wait-ink` (#8a5a00), `wait-soft` (#fff6e8), `wait-line` (#f3d9ae), `rust` (#9a4a12), `rust-soft` (#fbe3c8), `navy-2` (#0c2d5e), `navy-3` (#3e6aa8), `navy-soft` (#c9d8ee), `navy-mist` (#eaf0fa), `sky` (#2f6db5), `violet` (#6b5bb5), `coal` (#1d1a1b), `stone` (#b4b4b8)… S'utilisent comme toute couleur Tailwind : `bg-ok-soft text-ok`, `bg-coal/45`. Liste complète dans `globals.css`.
 
-- **Rayons** : cartes 20 px (`--radius-card`), champs et boutons 12 px, pastilles et en-tête en pilule, bandeau d'accueil 24 px.
-- **Ombres** : `shadow-xs` (cartes au repos), `shadow-card`, `shadow-pop` (survol, menus), `shadow-float` (tiroir, bandeau), `shadow-accent` (bouton principal). Teinte chaude.
-- **Espacements** : grille de 4 px ; cartes 20–24 px ; 16 px entre cartes ; 32 px entre sections.
-- **Typographie** : titre de page 26–30 px/700 ; titre de section 17 px/700 ; titre de carte 15 px/600 ; texte 14 px ; légende 12 px ; valeur d'indicateur 28 px/700 chiffres tabulaires.
-- **Plancher de lecture (v0.475, ADR-291)** : trois petites tailles seulement, `text-xs` (12), `text-meta` (13), `text-sm` (14) ; jamais `text-[9–13px]`. Sur ordinateur, elles restent à 12 / 12,5 / 13 px réels malgré le zoom de densité. Contrôlé par `pnpm test:a11y` (échec sous 12 px affichés).
-- **Au doigt (v0.475)** : sur `pointer: coarse` (téléphone, tablette), boutons 48 px (petits 44), champs 48, toute cible 44 × 44 au moins, cases 24 px ; `data-dense` exclut une grille dense, `data-touch-halo` garde une pastille de 24 px avec une zone de 44 px.
-- **Contrastes** : paires texte/fond ≥ 4,5:1, vérifiées par `pnpm test:a11y`.
+## Échelle des textes
+| Classe | Taille | Usage |
+|---|---|---|
+| `text-xs` | 12 px | légendes, badges (plancher : rien en dessous) |
+| `text-meta` | 13 px | métadonnées, libellés de champ |
+| `text-sm` | 14 px | texte des formulaires et tableaux |
+| `text-body` | 15 px | texte courant des listes et cartes |
+| `text-base` / `text-lead` | 16 / 17 px | titre de carte, chiffre secondaire |
+| `text-lg` `text-xl` | 18 / 20 px | sous-titres |
+| `text-h3` `text-2xl` `text-h2` `text-h1` | 22 / 24 / 26 / 28 px | titres de page et gros chiffres |
+| `text-3xl` `text-display` `text-4xl` | 30 / 34 / 36 px | chiffre phare |
+| `text-hero` `text-hero-lg` | 46 / 54 px | site public, horloge de borne |
 
-## Mouvements
-Courts et rares, tous coupés par `prefers-reduced-motion` : entrée de page (`.page-enter`, `src/app/(app)/template.tsx`), cascade des cartes (`.stagger`), soulèvement des cartes cliquables (`.lift`), barres du graphique (`.bar-grow`), ouverture des panneaux `<details>`, transitions de couleur 140 ms sur liens et boutons. Les valeurs chiffrées ne sont jamais animées en comptant : un chiffre affiché est toujours le chiffre exact.
+Sur ordinateur, `text-xs`, `text-meta` et `text-sm` restent à 12 / 12,5 / 13 px réels malgré le zoom de densité (v0.475). Contrôlé par `pnpm test:a11y`.
 
-## Composants (`src/components`)
-`Button`/`buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px), `Card`/`CardTitle`, `Badge` (7 tons, sans bordure), `Input`, `Select`, `Label`, `FieldError`, `Alert` (avec pictogramme), `EmptyState`, `PageHeader`, `tableClass` (en-têtes teintés, survol de ligne),
-`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav` (sous-pages : colonne de gauche à l'ordinateur, bouton « Page ▾ » au téléphone), `FilterChips` (filtres d'une liste, jamais pour changer de page), `TabBar`.
+## Rayons et ombres
+- Rayons : `rounded-btn` 10 px (boutons, champs), `rounded-xl` 12 px, `rounded-tile` 14 px (tuiles, lignes cliquables), `rounded-2xl` 16 px, `rounded-panel` 20 px, `rounded-card` 22 px (cartes), `rounded-3xl` 24 px, `rounded-sheet` 26 px (grands panneaux), `rounded-4xl` 32 px, `rounded-full` (pastilles).
+- Ombres : `shadow-xs` (repos), `shadow-card`, `shadow-pop` (survol, menus), `shadow-float` (fenêtres, tiroir), `shadow-accent` (bouton principal).
+- Espacements : grille de 4 px ; 16 px entre cartes ; 32 px entre sections.
 
-Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent le même fond, le même anneau de focus et la même flèche que `Input`/`Select` grâce aux règles de base de `globals.css`.
+**Règle de lint (v0.502)** : dans `src/**/*.tsx`, `text-[15px]`, `rounded-[10px]` et `bg-[#1F6B3A]` sont refusés (`pnpm lint`) ; ajouter un jeton dans `globals.css` si aucun ne convient.
+
+## Composants (`src/components/ui`, `src/components/shell`)
+- `Button` / `buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px, 48 et 44 px au doigt), `Card` / `CardTitle`, `Badge`, `Input`, `Select`, `Label`, `Alert`, `EmptyState`, `PageHeader`, `tableClass`.
+- `ActionForm` : formulaire d'action serveur, bouton occupé pendant l'envoi, message à côté du bouton.
+- **Confirmation** (UX-19) : `askConfirm`, `confirmSubmit`, `confirmClick` (`confirm-dialog.tsx`), ou `ActionForm confirm="…"`. Une phrase qui dit la conséquence, « Annuler » a le focus, l'action à droite. `window.confirm` est refusé par le lint.
+- **Accusé de réception** (UX-22) : le message reste à côté du bouton ; s'il est hors de l'écran, le même message apparaît en bas (`showToast`, `toast.tsx`, au-dessus de la barre du téléphone, 5 s).
+- **Pluriels** (UX-20) : `pluriel(n, "alerte")` (`src/lib/format/pluriel.ts`) au lieu de « alerte(s) ».
+- **Filtres** (UX-23) : `SubmitOnChange` dans tout formulaire GET de filtre (le choix s'applique tout seul ; le bouton ne reste qu'avec un champ texte). `ScopeFilter` ajoute les pastilles « Ce mois · Mois dernier · 30 jours · Cette année » et la période en toutes lettres (UX-24, `src/lib/format/periode.ts`).
+- `FilterChips` (filtres d'une liste, jamais pour changer de page), `SubNav` (sous-pages), `Breadcrumbs` (pages de détail), `QuickSearch` (Ctrl K), `FigureCard`, `ScopeFilter`.
 
 ## Navigation
-- **Catégories en haut** (`CategoryBar`) : un clic ouvre la première page de la catégorie. Seules les catégories qui ont au moins une page accessible s'affichent (droits, offres et interrupteurs de `navigationFor`). Règles : `src/lib/shell/categories.ts`.
-- **Colonne de gauche** (264 px, repliable en rail de 72 px) : logo ; juste dessous les outils (organisation, recherche, « Une idée ? Un souci ? », notifications, nouveautés, démonstration, plateforme) ; puis les pages de la catégorie active, chacune avec sa pastille de couleur ; le compte et la déconnexion en bas. Rien en haut à droite.
-- Téléphone : logo et catégories qui défilent en haut, barre d'onglets en bas, tiroir avec les outils et toutes les catégories.
-- Chargement : logo qui respire et barre qui glisse (`loading.tsx`), seulement si la page tarde.
+- En-tête : catégories (`CategoryBar`), bouton Restaurant, loupe (Ctrl K), cloche, menu du compte. Au téléphone : logo, « Module ▾ », cloche, compte ; barre d'onglets en bas.
+- Colonne de gauche : 212 px, repliable en rail de 72 px ; les pages de la catégorie active et leurs sous-pages.
+- Règles : `src/lib/shell/categories.ts`, `src/lib/shell/navigation.ts`.
+
+## Mouvements
+Courts et rares, coupés par `prefers-reduced-motion` : entrée de page, cascade des cartes, ouverture des panneaux, fenêtres (`animate-pop`). Un chiffre n'est jamais animé en comptant.
 
 ## Règles
-- Chaque KPI affiche son statut de donnée ; « DÉMO » sur toute donnée fictive ; bandeau violet sur toute organisation de démonstration.
+- Toute valeur affichée vient d'un `Figure` ; une donnée absente s'affiche « Donnée manquante », jamais 0.
 - États obligatoires : chargement (`loading.tsx`), vide (`EmptyState`), erreur (`error.tsx`, `Alert`).
-- Accessibilité : labels associés, `aria-live` sur résultats de formulaire, focus visible, navigation clavier, contrastes AA, pas de défilement horizontal de 390 à 1440 px.
-- Un seul thème, clair, quel que soit le réglage de l'appareil. Aucune couleur écrite en dur dans un écran : tout passe par les jetons.
+- Accessibilité : labels associés, `aria-live` sur les résultats, focus visible, cibles de 44 px au doigt, contrastes AA, pas de défilement horizontal de 320 à 1920 px.

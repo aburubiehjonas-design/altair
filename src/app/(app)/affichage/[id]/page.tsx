@@ -19,7 +19,7 @@ import { CanvaVersion } from "@/components/canva/canva-version";
 import { openPosterInCanvaAction } from "../../canva/actions";
 
 export const metadata: Metadata = { title: "Affiche" };
-const small = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 
 export default async function PosterPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");

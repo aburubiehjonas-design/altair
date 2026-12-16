@@ -57,7 +57,7 @@ export function QuickHireForm({ establishments }: { establishments: { id: string
         <div><Label htmlFor="qh-rate" required>Taux horaire brut (€)</Label><Input id="qh-rate" name="hourlyRateGross" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Minimum proposé selon le poste" aria-invalid={!!fe.hourlyRateGross} />{err("hourlyRateGross")}</div>
         <div className="sm:col-span-2"><Label htmlFor="qh-email">E-mail du salarié</Label><Input id="qh-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" placeholder="Pour qu'il complète sa fiche lui-même" aria-invalid={!!fe.email} />{err("email")}</div>
       </div>
-      <label className="flex items-start gap-3 rounded-[12px] border border-border bg-surface-2 px-4 py-3 text-sm">
+      <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm">
         <input type="checkbox" name="sendAccess" defaultChecked disabled={!email.trim()} className="mt-0.5 h-5 w-5 accent-[var(--accent)]" data-quick-access />
         <span><b>Lui envoyer son accès Mon planning</b><span className="block text-xs text-muted">Il y voit son planning et complète lui-même sa date de naissance, son adresse, sa sécurité sociale et son IBAN. Vous êtes prévenu pour vérifier.</span></span>
       </label>

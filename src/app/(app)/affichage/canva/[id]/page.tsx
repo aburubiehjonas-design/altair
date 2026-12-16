@@ -27,7 +27,7 @@ export default async function CanvaPosterPage({ params, searchParams }: { params
         actions={manage && !d.posterId ? (
           <ActionForm action={archiveCanvaDesignAction} hidden={{ id: d.id, back: "/affichage" }} submit="Retirer de la liste" pending="…" className="space-y-0"
             confirm="Retirer cette création de la liste ? Elle reste dans votre compte Canva."
-            buttonClass="inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
+            buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
         ) : undefined} />
       {manage && sp.rapporter === "1" && <div className="mb-5"><CanvaAutoPull run={pullCanvaDesignAction.bind(null, d.id)} /></div>}
       <CanvaVersion design={d} />

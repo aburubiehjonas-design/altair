@@ -32,7 +32,7 @@ export default async function SiteHome() {
       <section className="ink st-night pb-10 pt-28 sm:pt-32">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
         <div className="st-wrap text-center">
-          <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-meta font-medium text-white/85" data-reveal><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#ff8f8a]" />Le système d&apos;exploitation de la restauration</p>
+          <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-meta font-medium text-white/85" data-reveal><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ko-light" />Le système d&apos;exploitation de la restauration</p>
           <h1 className="st-display mx-auto mt-7 max-w-6xl uppercase" data-reveal style={delay(100)}>
             Tout votre restaurant.<br />Un seul système.<br /><span className="st-grad">0&nbsp;€. À vie.</span>
           </h1>
@@ -72,7 +72,7 @@ export default async function SiteHome() {
             <li key={x.t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 120)}>
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-accent-soft text-accent"><x.icon className="h-5 w-5" aria-hidden /></span>
               <h3 className="mt-5 font-display text-xl font-bold tracking-[-0.02em]">{x.t}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">{x.d}</p>
+              <p className="mt-2 text-body leading-relaxed text-muted">{x.d}</p>
             </li>
           ))}
         </ul>
@@ -83,7 +83,7 @@ export default async function SiteHome() {
         <div className="st-wrap">
           <SectionHead eyebrow="L'écosystème" title={<>Tout ce dont vous avez besoin. <span className="st-grad-navy">Rien à payer.</span></>} lead="Chaque module est un vrai logiciel, avec son tableau de bord et son application. Ils partagent vos établissements, votre équipe et vos produits." />
           <div className="mt-12" data-reveal><ModuleExplorer /></div>
-          <div className="mt-16 rounded-[28px] border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
+          <div className="mt-16 rounded-sheet border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="font-display text-xl font-bold tracking-[-0.02em]">Et ce n&apos;est que le début</p>
               <Link href="/decouvrir/ecosysteme" className="st-link">Voir tout l&apos;écosystème<ArrowRight className="h-4 w-4" aria-hidden /></Link>
@@ -110,7 +110,7 @@ export default async function SiteHome() {
         <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
-              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
+              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-panel shadow-pop" />
               <p className="mt-4 font-display text-base font-bold">{a.name}</p>
               <p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
             </li>

@@ -43,19 +43,19 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
     <>
       <PageHeader eyebrow="Mon espace" title={`Bonjour ${me.firstName}`} description="Votre planning publié par votre responsable." />
       {toSign > 0 && <div className="mb-4"><Alert tone="info" title={`${toSign} document${toSign > 1 ? "s" : ""} à signer`}><Link href="/moi/profil" className="text-accent underline">Les lire et les signer</Link></Alert></div>}
-      <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-[12px] border border-border bg-surface p-1 text-sm shadow-xs sm:w-fit">
+      <nav aria-label="Affichage" className="mb-4 flex gap-1 rounded-xl border border-border bg-surface p-1 text-sm shadow-xs sm:w-fit">
         {VIEWS.map((v) => (
           <Link key={v.key} href={href(date, v.key)} aria-current={view === v.key ? "page" : undefined}
             className={cn("flex-1 rounded-lg px-3 py-1.5 text-center", view === v.key ? "bg-accent-soft font-semibold text-fg" : "font-medium text-muted hover:bg-surface-2 hover:text-fg")}>{v.label}</Link>
         ))}
       </nav>
       <div className="mb-4 flex items-center gap-2">
-        <Link href={href(addDays(date, -step))} className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Link>
+        <Link href={href(addDays(date, -step))} className="grid h-9 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période précédente"><ChevronLeft className="h-4 w-4" /></Link>
         <p className="min-w-0 flex-1 text-center text-sm font-semibold text-fg">
           {view === "jour" ? `${DAY_LABELS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]} ${shortDate(date)}` : `Semaine du ${shortDate(monday)} au ${shortDate(addDays(monday, 6))}`}
         </p>
-        <Link href={href(addDays(date, step))} className="grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Link>
-        {date !== today && <Link href={href(today)} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Aujourd&apos;hui</Link>}
+        <Link href={href(addDays(date, step))} className="grid h-9 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" aria-label="Période suivante"><ChevronRight className="h-4 w-4" /></Link>
+        {date !== today && <Link href={href(today)} className="inline-flex h-9 items-center rounded-btn border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Aujourd&apos;hui</Link>}
       </div>
 
       {!w.published ? (

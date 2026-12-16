@@ -1,6 +1,6 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
-import { BASE, PW } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Salle et réservations : plan de salle, agenda, réservation en ligne, plateformes, service. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -63,7 +63,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
     await p.getByRole("button", { name: "Enregistrer le plan" }).click();
-    await p.getByText("Plan enregistré : 2 table(s), 7 couvert(s).").waitFor();
+    await p.getByText("Plan enregistré : 2 tables, 7 couverts.").waitFor();
     await p.reload();
     await p.locator('g[data-label="T20"]').waitFor();
     assert.equal(await p.locator('g[data-item="wall"]').count(), 1);
@@ -320,7 +320,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     // Doublon de démonstration : fusion dans la fiche de l'habituée, l'e-mail est repris.
     const dup = p.locator("[data-duplicates]");
     await dup.getByRole("link", { name: "C. Lefèvre (démo)" }).waitFor();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await dup.getByRole("button", { name: "Fusionner dans cette fiche" }).click();
     // La carte des doublons disparaît une fois la fusion faite (la page est recalculée).
     await dup.waitFor({ state: "detached" });

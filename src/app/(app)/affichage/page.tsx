@@ -59,7 +59,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
         description="Un modèle, vos textes : prête à imprimer ou à publier."
         actions={est && brand ? (
           <Link href={`/affichage/charte?e=${est.id}`} data-brand-link
-            className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9">
+            className="inline-flex h-11 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9">
             {brand.configured
               ? <span className="flex" aria-hidden>{[brand.background, brand.primary, brand.text].map((c, i) => <span key={i} className="-ml-1 size-4 rounded-full border border-white first:ml-0" style={{ background: c }} />)}</span>
               : <Palette size={16} aria-hidden />}
@@ -74,7 +74,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
             <ActionForm action={createPosterAction} hidden={{ establishmentId: est.id, template: "" }} submit="Créer l'affiche" pending="Création…" className="space-y-3">
               <label htmlFor="aff-prompt-new" className="sr-only">Votre affiche</label>
               <textarea id="aff-prompt-new" name="prompt" required maxLength={600} rows={3}
-                className="min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
+                className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm"
                 placeholder="Ex. : soirée match France contre Angleterre dans 2 jours à 21h, pinte à 5 €, fond bleu marine, format A3" />
             </ActionForm>
           </Card>
@@ -99,7 +99,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
       )}
       {rows.length > 0 && (
         <section className="mb-8" data-my-posters>
-          <h2 className="mb-3 text-[15px] font-semibold">Mes affiches</h2>
+          <h2 className="mb-3 text-body font-semibold">Mes affiches</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
             {mine.map((r) => {
               const soon = !!(r.eventDate && r.eventDate >= today);
@@ -125,7 +125,7 @@ export default async function AffichagePage({ searchParams }: { searchParams: Pr
       )}
       {manage && est && (
         <section className="mb-8 scroll-mt-20" id="modeles" data-template-gallery>
-          <h2 className="mb-1 text-[15px] font-semibold">Nouvelle affiche</h2>
+          <h2 className="mb-1 text-body font-semibold">Nouvelle affiche</h2>
           <p className="mb-4 text-sm text-muted">Touchez un modèle : il s&apos;ouvre en A4.</p>
           {/* Téléphone (audit MKT-001) : une famille de modèles à la fois ; tablette et ordinateur gardent tout. */}
           <nav aria-label="Familles de modèles" className="mb-4 flex gap-2 overflow-x-auto sm:hidden" data-template-tabs>

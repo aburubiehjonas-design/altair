@@ -22,7 +22,7 @@ export default async function CorrectivePage({ searchParams }: { searchParams: P
   const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status }) : [];
   const tab = (v: string, label: string) => (
     <Link href={`/haccp/actions-correctives?e=${est?.id ?? ""}${v === "ouvertes" ? "" : `&vue=${v}`}`} aria-current={status === v ? "page" : undefined}
-      className={`rounded-[10px] border px-3 py-1.5 text-sm ${status === v ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}>{label}</Link>
+      className={`rounded-btn border px-3 py-1.5 text-sm ${status === v ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}>{label}</Link>
   );
   return (
     <>
