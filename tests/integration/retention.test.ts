@@ -100,7 +100,7 @@ describe("durées de conservation", () => {
   });
 
   it("passe de la nuit : une fois par jour, rien avant 2 h, traces techniques effacées ; écran de synthèse", async () => {
-    expect(await runRetention(NOW, { hour: 1 })).toEqual({ organizations: 0, notified: 0, applied: 0, technical: 0 });
+    expect(await runRetention(NOW, { hour: 1 })).toEqual({ organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0 });
     await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
     const r = await runRetention(NOW, { hour: 3 });
     expect(r.organizations).toBeGreaterThanOrEqual(1); // Alpha vient de passer (règles ci-dessus) : seul Beta est relu

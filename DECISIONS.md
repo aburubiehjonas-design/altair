@@ -860,6 +860,12 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
+## ADR-309 — Adresse IP du journal effacée après 1 an, journal toujours vérifiable (v0.498, 16/12/2026)
+- Contexte : le journal d'audit est en ajout seul et chaîné (TRA-001) ; l'adresse IP entre dans l'empreinte de chaque ligne. Jonas a choisi par carte (16/12/2026) de ne plus la garder au-delà d'un an (RGPD, minimisation).
+- Choix : une seule modification permise par la garde en base : IP → vide sur une ligne de plus d'un an dont l'empreinte est intacte, les autres colonnes identiques, avec `ip_erased_at` et `content_hash` (empreinte de la ligne sans l'IP, même fonction). `row_hash` et `prev_hash` ne bougent pas : la chaîne détecte toujours une ligne retirée, ajoutée ou déplacée ; `altair_audit_verify` contrôle `content_hash` sur les lignes effacées.
+- Rejeté : recalculer toute la chaîne (efface la preuve des lignes suivantes) ; garder une empreinte de l'IP (une IPv4 se retrouve à partir de son empreinte : ce serait encore une donnée personnelle).
+- Effacement par `altair_audit_erase_ips` (SECURITY DEFINER), appelé par la passe de nuit des durées de conservation.
+
 ## ADR-308 — Garde de nuit de la base : cloisonnement, délai des requêtes, croissance des tables (v0.497, 16/12/2026)
 - Contexte : lot 6 sur 6 du chantier Base de données (« sécuriser la base »). Le cloisonnement des restaurants (RLS, ADR-180) n'était vérifié que par les tests, avant chaque mise à jour : une modification faite à la main sur le serveur serait passée inaperçue.
 - Contrôle lu dans le catalogue PostgreSQL (pg_class, pg_policies, pg_roles), sans lire aucune donnée : sécurité par ligne active, politique `tenant_isolation` intacte, aucune politique supplémentaire, rôle `altair_tenant` sans contournement. Les 4 tables partagées restent la seule exception, listée dans `RLS_EXEMPT` et SECURITY.md.

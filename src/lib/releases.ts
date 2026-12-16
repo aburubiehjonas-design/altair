@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.498.0",
+    date: "2026-12-16",
+    title: "Adresse IP du journal effacée après 1 an",
+    highlights: [
+      { text: "Le journal « qui a fait quoi » efface l'adresse IP de chaque action au bout d'un an ; le reste est gardé comme preuve.", href: "/administration/donnees/conservation" },
+    ],
+  },
+  {
     version: "0.497.0",
     date: "2026-12-16",
     title: "La base de données surveillée chaque nuit",
