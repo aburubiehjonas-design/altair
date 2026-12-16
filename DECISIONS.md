@@ -804,3 +804,12 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
+## ADR-302 — Durées de conservation appliquées chaque nuit, avec préavis et fiches gardées (v0.487, 16/12/2026)
+- Contexte : lot 3 sur 6 du chantier Base de données. Jonas a validé les durées proposées le 16/12/2026 (« Oui, ces durées »). Le RGPD impose une durée limitée pour chaque donnée personnelle ; rien n'était purgé.
+- Règles en code pur (`src/lib/privacy/retention.ts`) : clé, durée en mois, point de départ, action (effacer ou anonymiser), source. Une liste fermée (`RETENTION_RULE_KEYS`) lie le code et la base.
+- Anonymiser plutôt qu'effacer quand la ligne porte des chiffres utiles (salarié du registre du personnel, client, devis accepté, réservation) : les montants et dates restent, la personne disparaît.
+- Préavis obligatoire : une application n'a lieu que si le premier préavis a au moins 30 jours (`retention_states`). Un préavis repart si de nouvelles lignes arrivent, sinon un rappel par semaine.
+- Fiches gardées (`retention_holds`) avec raison écrite (3 à 500 caractères), journalisées, pour un litige ou un contrôle.
+- Pointages et téléchargements sont en ajout seul : la purge passe par `altair.purge_organization` dans la transaction, comme la suppression d'organisation.
+- Le journal (`audit_log`) n'est jamais purgé : c'est la preuve de qui a fait quoi ; il ne garde que des identifiants.
+

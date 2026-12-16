@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.487.0",
+    date: "2026-12-16",
+    title: "Durées de conservation des données appliquées automatiquement",
+    highlights: [
+      { text: "Les données anciennes (anciens salariés, clients, candidats, réservations…) sont effacées ou anonymisées d'elles-mêmes quand leur durée de conservation est passée.", href: "/administration/donnees/conservation" },
+      { text: "Vous êtes prévenu 30 jours avant ; une fiche peut être gardée plus longtemps avec une raison (litige, contrôle)." },
+    ],
+  },
+  {
     version: "0.485.0",
     date: "2026-12-15",
     title: "Un accueil pour les développeurs dans l'administration ALTAIR",

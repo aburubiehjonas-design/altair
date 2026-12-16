@@ -1,0 +1,116 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { RetentionError, holdRecord, releaseHold, retentionOverview, runRetention, runRetentionRule, upcomingRecords } from "@/lib/services/retention";
+import { RETENTION_RULES } from "@/lib/privacy/retention";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Lot 3 Base de données (v0.487, ADR-302) : durées de conservation, préavis de 30 jours, fiches gardées. Données fictives. */
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string;
+const NOW = new Date("2030-06-15T03:00:00Z");
+const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
+const q = async <T>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[];
+
+async function employee(org: string, e: string, n: number, archivedDaysAgo: number | null) {
+  const [r] = await q<{ id: string }>(`INSERT INTO employees (organization_id, establishment_id, team, registry_number, first_name, birth_name, last_name, email, phone, birth_date, iban_enc, archived_at)
+    VALUES ($1, $2, 'Cuisine', $3, 'Inès', 'Exemple', 'Exemple', 'ines${n}@test.local', '0600000000', '1990-01-01', 'chiffre', $4) RETURNING id`,
+    [org, e, n, archivedDaysAgo === null ? null : ago(archivedDaysAgo)]);
+  return r!.id;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Alpha"); B = await makeTenant("Beta");
+  est = (await createEstablishment(A.ctx, { companyId: (await createCompany(A.ctx, { legalName: "Alpha SAS" })).id, name: "Alpha" })).id;
+  estB = (await createEstablishment(B.ctx, { companyId: (await createCompany(B.ctx, { legalName: "Beta SAS" })).id, name: "Beta" })).id;
+});
+afterAll(async () => { await pool.end(); });
+
+describe("durées de conservation", () => {
+  it("le catalogue couvre chaque règle de la base une fois", () => {
+    expect(new Set(RETENTION_RULES.map((r) => r.key)).size).toBe(RETENTION_RULES.length);
+    for (const r of RETENTION_RULES) expect(r.months).toBeGreaterThan(0);
+  });
+
+  it("rien n'est effacé avant 30 jours de préavis ; puis anonymisation, journal sans les données", async () => {
+    const gone = await employee(A.ctx.organizationId, est, 1, 6 * 365);       // parti il y a 6 ans : identité à retirer
+    const recent = await employee(A.ctx.organizationId, est, 2, 365);         // parti il y a 1 an : rien
+    const present = await employee(A.ctx.organizationId, est, 3, null);       // présent : rien
+    const other = await employee(B.ctx.organizationId, estB, 1, 6 * 365);     // autre restaurant : traité pour lui seul
+
+    // Premier passage : préavis seulement.
+    const first = await runRetentionRule(A.ctx.organizationId, "salarie_identite", NOW);
+    expect(first).toEqual({ notified: 1, applied: 0 });
+    const notes = await db.select().from(schema.notifications).where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "conservation_preavis")));
+    expect(notes).toHaveLength(1);
+    expect((await q<{ first_name: string }>(`SELECT first_name FROM employees WHERE id = $1`, [gone]))[0]!.first_name).toBe("Inès");
+
+    // 31 jours plus tard : anonymisé.
+    const later = new Date(NOW.getTime() + 31 * 86_400_000);
+    const second = await runRetentionRule(A.ctx.organizationId, "salarie_identite", later);
+    expect(second.applied).toBe(1);
+    const [row] = await q<Record<string, unknown>>(`SELECT first_name, last_name, email, phone, birth_date, iban_enc, anonymized_at, registry_number FROM employees WHERE id = $1`, [gone]);
+    expect(row).toMatchObject({ first_name: "Ancien", last_name: "salarié n° 1", email: null, phone: null, birth_date: null, iban_enc: "chiffre", registry_number: 1 });
+    expect(row!.anonymized_at).not.toBeNull();
+    for (const id of [recent, present]) expect((await q<{ first_name: string }>(`SELECT first_name FROM employees WHERE id = $1`, [id]))[0]!.first_name).toBe("Inès");
+    expect((await q<{ first_name: string }>(`SELECT first_name FROM employees WHERE id = $1`, [other]))[0]!.first_name).toBe("Inès");
+    const [log] = await q<{ after: { rule: string; count: number; ids: string[] } }>(`SELECT after FROM audit_log WHERE action = 'retention.apply' AND organization_id = $1`, [A.ctx.organizationId]);
+    expect(log!.after).toMatchObject({ rule: "salarie_identite", count: 1, ids: [gone] });
+    expect(JSON.stringify(log)).not.toContain("Inès");
+
+    // IBAN : 6 ans après le départ (règle à part).
+    await runRetentionRule(A.ctx.organizationId, "salarie_banque", NOW);
+    expect((await runRetentionRule(A.ctx.organizationId, "salarie_banque", later)).applied).toBe(1);
+    expect((await q<{ iban_enc: string | null }>(`SELECT iban_enc FROM employees WHERE id = $1`, [gone]))[0]!.iban_enc).toBeNull();
+  });
+
+  it("fiche gardée avec un motif : jamais effacée tant qu'elle est gardée ; libérée, elle repart", async () => {
+    const [c] = await q<{ id: string }>(`INSERT INTO customers (organization_id, first_name, last_name, phone, allergies, created_at, updated_at)
+      VALUES ($1, 'Paul', 'Fictif', '0611111111', 'arachide', $2, $2) RETURNING id`, [A.ctx.organizationId, ago(4 * 365)]);
+    expect((await upcomingRecords(A.ctx, "clients", NOW)).map((u) => u.label)).toEqual(["Paul Fictif"]);
+    await expect(holdRecord(A.ctx, { ruleKey: "clients", entityId: c!.id, reason: "x" })).rejects.toThrow(RetentionError);
+    await expect(holdRecord(A.ctx, { ruleKey: "pointages", entityId: c!.id, reason: "litige" })).rejects.toThrow(RetentionError);
+    const hold = (await holdRecord(A.ctx, { ruleKey: "clients", entityId: c!.id, reason: "Litige en cours (fictif)" }, NOW))!;
+    expect(hold.reason).toBe("Litige en cours (fictif)");
+    // Gardée : ni préavis, ni effacement.
+    expect(await runRetentionRule(A.ctx.organizationId, "clients", NOW)).toEqual({ notified: 0, applied: 0 });
+    const later = new Date(NOW.getTime() + 31 * 86_400_000);
+    expect((await runRetentionRule(A.ctx.organizationId, "clients", later)).applied).toBe(0);
+    // Libérée : nouveau préavis, effacement 30 jours après seulement.
+    await releaseHold(A.ctx, hold.id);
+    expect(await runRetentionRule(A.ctx.organizationId, "clients", later)).toEqual({ notified: 1, applied: 0 });
+    expect((await runRetentionRule(A.ctx.organizationId, "clients", new Date(later.getTime() + 31 * 86_400_000))).applied).toBe(1);
+    const [cu] = await q<Record<string, unknown>>(`SELECT first_name, last_name, phone, allergies, anonymized_at FROM customers WHERE id = $1`, [c!.id]);
+    expect(cu).toMatchObject({ first_name: null, last_name: "Client anonymisé", phone: null, allergies: null });
+  });
+
+  it("pointages : effacés malgré la garde « ajout seul », seulement ceux de plus de 3 ans", async () => {
+    const e = await employee(A.ctx.organizationId, est, 10, null);
+    for (const d of [4 * 365, 10]) {
+      await q(`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, created_by) VALUES ($1, $2, $3, 'in', $4::timestamptz, ($4::timestamptz)::date, 'borne', $5)`,
+        [A.ctx.organizationId, est, e, ago(d), A.userId]);
+    }
+    await runRetentionRule(A.ctx.organizationId, "pointages", NOW);
+    expect((await runRetentionRule(A.ctx.organizationId, "pointages", new Date(NOW.getTime() + 31 * 86_400_000))).applied).toBe(1);
+    expect(await q(`SELECT 1 FROM clock_events WHERE employee_id = $1`, [e])).toHaveLength(1);
+    // La garde reste en place hors de cette transaction.
+    await expect(pool.query(`DELETE FROM clock_events WHERE employee_id = $1`, [e])).rejects.toThrow(/jamais supprimé/);
+  });
+
+  it("passe de la nuit : une fois par jour, rien avant 2 h, traces techniques effacées ; écran de synthèse", async () => {
+    expect(await runRetention(NOW, { hour: 1 })).toEqual({ organizations: 0, notified: 0, applied: 0, technical: 0 });
+    await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
+    const r = await runRetention(NOW, { hour: 3 });
+    expect(r.organizations).toBeGreaterThanOrEqual(1); // Alpha vient de passer (règles ci-dessus) : seul Beta est relu
+    expect(r.technical).toBeGreaterThanOrEqual(1);
+    expect((await runRetention(new Date(NOW.getTime() + 3600_000), { hour: 4 })).organizations).toBe(0);
+    const o = await retentionOverview(A.ctx, NOW);
+    expect(o.rules.map((x) => x.key)).toEqual(RETENTION_RULES.map((x) => x.key));
+    expect(o.canManage).toBe(true);
+    await expect(retentionOverview({ ...A.ctx, role: "staff" }, NOW)).rejects.toThrow();
+    expect(await db.select().from(schema.retentionStates).where(eq(schema.retentionStates.organizationId, B.ctx.organizationId))).not.toHaveLength(0);
+    void sql;
+  });
+});
