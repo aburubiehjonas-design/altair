@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.495).
+- [x] RH : retirer les entretiens (onglet, alertes, type de document), données gardées (v0.494).
 - [x] Finance : fournisseurs prévenus par e-mail quand leur facture est payée, dans Pennylane ou par la banque (v0.492). Reste : essai réel avec le jeton Pennylane de Jonas (K-537).
 - [x] Expérience utilisateur lot 2c : bouton « Restaurant » dans l'en-tête et choix commun à tous les modules, fil d'Ariane, sommaire de l'administration (v0.482).
 - [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
