@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.493.0",
+    date: "2026-12-16",
+    title: "Un cube pour croiser les chiffres de tous les restaurants",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données › Cube : choisissez deux axes (client, restaurant, mois, fournisseur, domaine…) et voyez l'activité, les achats en €, les relevés HACCP ou les heures planifiées, avec les totaux.", href: "/plateforme/base-de-donnees/cube" },
+      { text: "Export Excel du tableau complet en un clic." },
+    ],
+  },
+  {
     version: "0.492.0",
     date: "2026-12-16",
     title: "Vos fournisseurs prévenus quand leur facture est payée",

@@ -836,3 +836,12 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 **Décision.** Une étape du planificateur lit, après la synchronisation Pennylane, les factures fournisseurs passées « payées » et les virements sortants des transactions Pennylane qui règlent exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, sans ambiguïté). Établissement sans Pennylane : factures ALTAIR marquées payées. Chaque facture vue a une ligne unique dans `supplier_payment_notices` (index unique par pièce, et par virement), écrite dans la même transaction que la mise en file de l'e-mail : jamais deux avis. Interrupteur général éteint par défaut (e-mails réels vers l'extérieur) ; l'historique est rangé sans e-mail à l'activation. E-mail via la file existante (`email_outbox`), boîte du restaurant sinon boîte ALTAIR.
 
 **Conséquences.** Un paiement fait depuis la banque est prévenu dès que Pennylane a lu la transaction, sans attendre le rapprochement ; si le libellé ne contient pas le nom du fournisseur, l'avis part quand Pennylane rapproche. Rien n'est écrit dans Pennylane.
+
+## ADR-306 — Cube de données : dimensions en liste fermée, totaux par PostgreSQL (v0.493, 16/12/2026)
+- Contexte : lot 5 sur 6 du chantier Base de données (Jonas : « un cube » pour croiser les données). Version 1 (activité) et version 2 (faits métier : achats, HACCP, heures) livrées ensemble.
+- Sujets, dimensions et mesures sont des expressions SQL écrites dans `src/lib/services/db-cube.ts` ; l'écran ne transmet que leurs clés (une clé inconnue reprend la valeur par défaut). Filtres (client, période) en paramètres.
+- Une sous-requête nomme les deux dimensions (a, b), puis `GROUPING SETS ((a, b), (a), (b), ())` donne cellules et totaux en une requête : aucun montant additionné en JavaScript ; tri par valeur en décimal exact.
+- Lecture directe des tables, en transaction READ ONLY (5 s) : pas d'entrepôt de données tant que le volume le permet.
+- Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
+- Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
+

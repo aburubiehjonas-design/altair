@@ -80,4 +80,4 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 
 ## Admin ALTAIR › Base de données (v0.491, ADR-304)
 - Lecture seule de la base en ligne par le super-administrateur (`src/lib/services/db-explorer.ts`) ; domaines, colonnes personnelles et secrètes : `src/lib/platform/db-catalog.ts`. Une nouvelle table doit entrer dans un domaine (test `db-explorer`).
-
+- Cube (v0.493, ADR-306) : `src/lib/services/db-cube.ts`, lecture seule des tables audit_log, purchase_orders, temperature_readings, shifts.

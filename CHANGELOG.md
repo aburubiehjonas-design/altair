@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.493.0] — 16/12/2026 — Base de données, lot 5 : cube de données
+
+### Ajouté (chantier Base de données, lot 5 sur 6)
+- **Admin ALTAIR › Base de données › Cube** (`/plateforme/base-de-donnees/cube`, super-administrateur seulement) : croise deux dimensions au choix sur un sujet, toutes organisations, sur 1 à 24 mois, avec filtre par client.
+  - **Activité (journal)** : client, restaurant, mois, jour de la semaine, domaine, action, type de fiche, canal, rôle ; écritures ou personnes.
+  - **Achats commandés** : client, restaurant, mois, jour, fournisseur, statut ; montant HT en € ou nombre de commandes (annulées exclues).
+  - **Relevés HACCP** : client, restaurant, mois, jour, équipement, conforme, sonde ou à la main ; relevés ou non conformes.
+  - **Heures planifiées** : client, restaurant, mois, jour, équipe ; heures (pause déduite) ou shifts.
+- Totaux de ligne, de colonne et général calculés par PostgreSQL (GROUPING SETS), au centime près ; écran limité à 300 × 24, **export Excel** complet (journalisé, `platform.db_cube_export`).
+- Lecture seule (transaction READ ONLY), aucune donnée personnelle (ni salarié, ni client du restaurant), organisations de démonstration exclues.
+- Tests : `tests/integration/db-cube.test.ts`. Aucune migration. Décision : ADR-306. Limites : K-538.
+
 ## [0.492.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
 
 ### Ajouté (demande de Jonas du 16/12/2026 : « ça envoie un mail au fournisseur que la facture a été payée », ALTAIR complète Pennylane)

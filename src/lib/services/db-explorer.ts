@@ -25,7 +25,7 @@ export async function assertDbAdmin(userId: string | null | undefined, dbx: DB =
 
 type Conn = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Lecture seule garantie par PostgreSQL, toutes organisations (console de la plateforme). */
-async function readOnly<T>(dbx: DB, fn: (tx: Conn) => Promise<T>): Promise<T> {
+export async function readOnly<T>(dbx: DB, fn: (tx: Conn) => Promise<T>): Promise<T> {
   return withoutTenant(() => dbx.transaction(async (tx) => {
     await tx.execute(sql`SET TRANSACTION READ ONLY`);
     await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
