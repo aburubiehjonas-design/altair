@@ -17,13 +17,244 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.463.0",
-    date: "2026-12-15",
+    version: "0.503.0",
+    date: "2026-12-16",
     title: "Les groupes du Club arrivent dans ALTAIR",
     highlights: [
       { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés) avec le menu, les personnes, les créneaux d'arrivée et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
       { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
     ],
+  },
+  {
+    version: "0.499.0",
+    date: "2026-12-16",
+    title: "Applications : plus d'écran blanc après la connexion",
+    highlights: [
+      { text: "Dans les applications ALTAIR (HACCP, Planning, Pointeuse, Commande, Marketing), la connexion ouvre toujours le module : plus de page blanche, sur iPad comme sur téléphone." },
+      { text: "Nouvelle page Assistance : nous contacter, questions fréquentes, suppression du compte.", href: "/assistance" },
+    ],
+  },
+  {
+    version: "0.498.0",
+    date: "2026-12-16",
+    title: "Adresse IP du journal effacée après 1 an",
+    highlights: [
+      { text: "Le journal « qui a fait quoi » efface l'adresse IP de chaque action au bout d'un an ; le reste est gardé comme preuve.", href: "/administration/donnees/conservation" },
+    ],
+  },
+  {
+    version: "0.497.0",
+    date: "2026-12-16",
+    title: "La base de données surveillée chaque nuit",
+    highlights: [
+      { text: "Chaque nuit, ALTAIR vérifie que les données de chaque restaurant restent cloisonnées ; au moindre écart, une alerte part par e-mail.", href: "/plateforme/base-de-donnees/sante" },
+      { text: "La taille de chaque table est mesurée chaque jour : une croissance anormale est signalée dans l'administration." },
+    ],
+  },
+  {
+    version: "0.496.0",
+    date: "2026-12-16",
+    title: "Plus vite à l'ordinateur",
+    highlights: [
+      { text: "Recherche : la loupe en haut à droite, ou Ctrl K, trouve une page, un salarié, un fournisseur, un produit ou une fiche." },
+      { text: "Raccourcis clavier facultatifs : N pour « Nouveau », G puis R pour RH & Planning, G puis A pour Achats… ; ? les affiche tous." },
+      { text: "Accueil : « Vos pages » rassemble les 4 dernières pages ouvertes, et les tâches sont rangées selon le moment de la journée (la règle est écrite sous le titre).", href: "/" },
+    ],
+  },
+  {
+    version: "0.495.0",
+    date: "2026-12-16",
+    title: "Plus simple au téléphone",
+    highlights: [
+      { text: "Équipe au téléphone : une carte par salarié, un bouton « Filtres » et « Ajouter » en bas à droite.", href: "/equipe" },
+      { text: "Planning : le nombre d'alertes de la semaine s'affiche à côté de « Publier » ; elles ne bloquent rien.", href: "/planning" },
+      { text: "Accueil : une même tâche pour plusieurs restaurants tient sur une seule ligne." },
+      { text: "Mon argent : bénéfice et chiffre d'affaires en grand ; « Liquide » s'appelle maintenant « Boissons (coût) ».", href: "/finance/mon-argent" },
+    ],
+  },
+  {
+    version: "0.494.0",
+    date: "2026-12-16",
+    title: "RH : plus d'entretiens",
+    highlights: [
+      { text: "L'onglet Entretiens et ses alertes sont retirés du module RH, comme demandé. Les entretiens déjà saisis restent enregistrés.", href: "/rh" },
+    ],
+  },
+  {
+    version: "0.493.0",
+    date: "2026-12-16",
+    title: "Un cube pour croiser les chiffres de tous les restaurants",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données › Cube : choisissez deux axes (client, restaurant, mois, fournisseur, domaine…) et voyez l'activité, les achats en €, les relevés HACCP ou les heures planifiées, avec les totaux.", href: "/plateforme/base-de-donnees/cube" },
+      { text: "Export Excel du tableau complet en un clic." },
+    ],
+  },
+  {
+    version: "0.492.0",
+    date: "2026-12-16",
+    title: "Vos fournisseurs prévenus quand leur facture est payée",
+    highlights: [
+      { text: "Quand une facture fournisseur est payée, dans Pennylane ou directement depuis la banque, ALTAIR envoie un e-mail au fournisseur avec la ou les factures réglées (numéro, date, montant, date du paiement).", href: "/finance/a-payer/fournisseurs-prevenus" },
+      { text: "Un seul e-mail par facture, jamais deux. Plusieurs factures du même fournisseur payées ensemble partent dans un seul e-mail." },
+      { text: "Vous l'allumez en un clic, vous pouvez exclure un fournisseur, et le journal montre chaque envoi. Les factures déjà payées avant l'activation ne reçoivent rien." },
+    ],
+  },
+  {
+    version: "0.491.0",
+    date: "2026-12-16",
+    title: "La base de données visible dans l'administration ALTAIR",
+    highlights: [
+      { text: "Administration ALTAIR › Base de données : carte des tables par domaine, fiche de chaque table, sources des données, qui a fait quoi et santé de la base, en lecture seule.", href: "/plateforme/base-de-donnees" },
+      { text: "Les données personnelles n'y sont jamais affichées et chaque table ouverte est inscrite au journal." },
+    ],
+  },
+  {
+    version: "0.489.0",
+    date: "2026-12-16",
+    title: "Durées de conservation des données appliquées automatiquement",
+    highlights: [
+      { text: "Les données anciennes (anciens salariés, clients, candidats, réservations…) sont effacées ou anonymisées d'elles-mêmes quand leur durée de conservation est passée.", href: "/administration/donnees/conservation" },
+      { text: "Vous êtes prévenu 30 jours avant ; une fiche peut être gardée plus longtemps avec une raison (litige, contrôle)." },
+    ],
+  },
+  {
+    version: "0.488.0",
+    date: "2026-12-16",
+    title: "Des vérifications plus complètes avant chaque mise à jour",
+    highlights: [
+      { text: "Les applications HACCP et POINTEUSE sont maintenant ouvertes automatiquement dans un téléphone Android simulé : elles doivent s'ouvrir sur leur module et afficher « Pas de connexion » sans internet." },
+      { text: "Chaque mise à jour mesure la part du logiciel vérifiée par des tests, et refuse de passer si elle recule." },
+    ],
+  },
+  {
+    version: "0.485.0",
+    date: "2026-12-15",
+    title: "Un accueil pour les développeurs dans l'administration ALTAIR",
+    highlights: [
+      { text: "Administration ALTAIR › Développeurs : par où commencer, la note de qualité du code, la carte du code et toute la documentation, mesurées sur la version en ligne.", href: "/plateforme/developpeurs" },
+      { text: "Documentation du projet remise à jour et rangée : un développeur qui arrive sait quoi lire et comment livrer." },
+    ],
+  },
+  {
+    version: "0.483.0",
+    date: "2026-12-15",
+    title: "Écrans plus stables, erreurs mieux contenues",
+    highlights: [
+      { text: "Si un module rencontre une erreur, seul ce module affiche un message avec « Réessayer » et « Retour » : le menu et les autres modules restent utilisables." },
+      { text: "Formulaires, recherches et réglages gardés sur l'appareil se mettent à jour sans clignoter ni se recharger deux fois." },
+    ],
+    fixes: ["127 points des écrans corrigés ; ALTAIR refuse désormais toute mise à jour qui en réintroduirait un."],
+  },
+  {
+    version: "0.482.0",
+    date: "2026-12-15",
+    title: "Choisir son restaurant une seule fois",
+    highlights: [
+      { text: "Le bouton « Restaurant » est en haut à droite : le restaurant choisi vaut pour tous les modules, et aussi quand vous le changez dans une page." },
+      { text: "Sur une commande, un salarié ou un fournisseur ouverts, un fil « Module › Page » en haut montre où vous êtes et ramène en arrière." },
+      { text: "Structure et administration commence par un sommaire : sociétés, établissements, membres, journal, données, mon compte." },
+    ],
+  },
+  {
+    version: "0.480.0",
+    date: "2026-12-15",
+    title: "Les pages de chaque module à gauche",
+    highlights: [
+      { text: "À l'ordinateur, les pages d'un module s'affichent dans le menu de gauche, sous la rubrique ouverte : plus d'onglets en haut des pages." },
+      { text: "Sur téléphone, un bouton au nom de la page ouvre la liste des pages du module." },
+      { text: "Marketing tient en 7 rubriques : « Réseaux sociaux » regroupe Instagram, Facebook et WhatsApp, « Clients et newsletter » vos clients et vos envois." },
+      { text: "Les filtres d'une liste (« À recevoir », « En retard »…) sont des pastilles avec leur nombre." },
+    ],
+  },
+  {
+    version: "0.479.0",
+    date: "2026-12-15",
+    title: "Une navigation plus simple",
+    highlights: [
+      { text: "« Accueil » est maintenant dans le menu, et l'accueil montre vos modules à gauche." },
+      { text: "Sur téléphone, un bouton au nom du module en cours ouvre la liste des modules : plus de noms coupés en haut." },
+      { text: "HACCP et Marketing ont leur propre barre en bas, comme RH, Achats et Finance ; « Plus » ouvre toujours le menu." },
+      { text: "Votre pastille en haut à droite ouvre Mon compte, Aide et Se déconnecter." },
+    ],
+  },
+  {
+    version: "0.477.0",
+    date: "2026-12-15",
+    title: "WhatsApp : annonces gratuites seulement",
+    highlights: [
+      { text: "WhatsApp n'envoie plus de messages payants : préparez votre annonce dans ALTAIR, elle s'ouvre dans votre application WhatsApp Business et vous l'envoyez gratuitement.", href: "/whatsapp" },
+      { text: "Le bouton « Écrire sur WhatsApp » de votre page de réservation ne change pas." },
+    ],
+  },
+  {
+    version: "0.476.0",
+    date: "2026-12-15",
+    title: "Des pages qui restent rapides avec un an d'historique",
+    highlights: [
+      { text: "Planning, Commander, Commandes, Réceptions, Bénéfice et Mon argent ne relisent plus toute l'année : testé avec 20 restaurants et 400 salariés, la plupart des pages s'ouvrent en moins d'un quart de seconde.", href: "/planning" },
+      { text: "Commandes affiche les 100 plus récentes ; « Voir toutes les commandes » ou la recherche montrent le reste.", href: "/achats/commandes" },
+      { text: "Réceptions : une commande jamais reçue depuis plus de 60 jours est signalée avec un lien vers Commandes, au lieu d'encombrer la page.", href: "/achats/receptions" },
+    ],
+  },
+  {
+    version: "0.475.0",
+    date: "2026-12-15",
+    title: "Plus lisible, plus facile au doigt",
+    highlights: [
+      { text: "Plus aucun texte sous 12 px : les petites légendes, heures et montants sont plus faciles à lire, surtout sur ordinateur." },
+      { text: "Sur téléphone et tablette, boutons, champs et liens sont plus grands : moins de touches ratées en service." },
+      { text: "Vous pouvez de nouveau zoomer avec deux doigts sur le site. Les tablettes appairées et les applications gardent l'écran fixe." },
+      { text: "Planning : une pastille « ? » explique les compteurs sous chaque nom.", href: "/planning" },
+    ],
+    fixes: ["Tableaux larges utilisables au clavier, contrastes et libellés corrigés pour les lecteurs d'écran."],
+  },
+  {
+    version: "0.473.0",
+    date: "2026-12-15",
+    title: "Bons de livraison mieux lus, fûts comptés en litres",
+    highlights: [
+      { text: "La lecture du bon de livraison distingue les unités : 500 g = 0,5 kg, 50 cl = 0,5 L, 2 sacs de 25 kg = 50 kg, 3 fûts de 30 L = 90 L.", href: "/achats/receptions" },
+      { text: "Fiche d'un produit au fût (BIB, sac…) : « Compter en L » d'un geste, 3 fûts commandés = 90 L en stock et à la réception.", href: "/achats/mercuriales" },
+      { text: "Un bon de livraison mal photographié se retire de la commande." },
+    ],
+  },
+  {
+    version: "0.472.0",
+    date: "2026-12-15",
+    title: "Achats : plus de rappels « à commander »",
+    highlights: [
+      { text: "L'accueil et Achats ne rappellent plus quels fournisseurs commander : vous savez quoi commander et quand. Les livraisons à recevoir restent affichées.", href: "/achats/accueil" },
+      { text: "Plus de notification du matin « fournisseurs à commander aujourd'hui »." },
+    ],
+  },
+  {
+    version: "0.471.0",
+    date: "2026-12-15",
+    title: "Grand ménage du code, retours plus fiables",
+    highlights: [
+      { text: "Les retours après une connexion Google, Meta ou Canva et le bouton « Réserver » de Google ramènent toujours sur la bonne adresse d'ALTAIR." },
+      { text: "Le serveur d'ALTAIR est deux fois plus léger : mises à jour plus rapides." },
+    ],
+    fixes: ["Plus de 150 fonctions et 5 fichiers inutilisés retirés, sans effet sur vos écrans."],
+  },
+  {
+    version: "0.468.0",
+    date: "2026-12-15",
+    title: "Finance plus rapide quand l'historique grandit",
+    highlights: [
+      { text: "Les pages Factures, À payer et Contrôle des commandes restent rapides même avec une année de commandes.", href: "/finance/factures" },
+      { text: "À payer montre 50 factures par échéance, avec un lien pour voir tout le reste." },
+    ],
+  },
+  {
+    version: "0.463.0",
+    date: "2026-12-15",
+    title: "Code plus sûr, contrôlé à chaque mise à jour",
+    highlights: [
+      { text: "Avant chaque mise en ligne, ALTAIR vérifie maintenant ses propres règles d'écriture du code et que chaque action contrôle vos droits et votre restaurant." },
+      { text: "Le site et les applications utilisent la même version de Node.js, mise à jour plus longtemps." },
+    ],
+    fixes: ["77 morceaux de code inutiles retirés, sans effet sur vos écrans."],
   },
   {
     version: "0.462.0",

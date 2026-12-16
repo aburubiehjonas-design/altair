@@ -14,7 +14,6 @@ import { writeAudit } from "./audit";
 
 export const GENERATED_SOURCES = ["generated_report", "generated_hr_document", "data_export"] as const;
 export type GeneratedSource = (typeof GENERATED_SOURCES)[number];
-export const GENERATED_SOURCE_LABEL: Record<GeneratedSource, string> = { generated_report: "Rapport", generated_hr_document: "Document RH", data_export: "Export de données" };
 
 export interface GeneratedDownload {
   /** Permission exigée par la route (garde-fou, déjà vérifiée par le générateur). */

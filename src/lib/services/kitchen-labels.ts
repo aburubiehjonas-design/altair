@@ -9,7 +9,7 @@
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
   KITCHEN_LABEL_KINDS, LABEL_FORMATS, THAW_STORAGE, buildComposition, formatLotNumber, labelDlc, lotPrefix,
@@ -334,14 +334,4 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
     }
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "kitchen_label.shelf_life", entityType: d.target === "recipe" ? "recipe" : "purchase_item", entityId: d.id, after: { days: d.days, storageNote: d.storageNote } });
   });
-}
-
-/** Compteurs du jour pour l'écran d'accueil HACCP. */
-export async function kitchenLabelStats(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
-  assertPermission(ctx, "haccp.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const K = schema.kitchenLabels;
-  const [r] = await dbx.select({ today: sql<number>`count(*) FILTER (WHERE (${K.producedAt} AT TIME ZONE 'Europe/Paris')::date = ${parisDay(now)}::date)::int` })
-    .from(K).where(and(eq(K.organizationId, ctx.organizationId), eq(K.establishmentId, establishmentId), isNull(K.cancelledAt)));
-  return { today: r?.today ?? 0, canManage: hasPermission(ctx, "haccp.manage") };
 }

@@ -237,13 +237,13 @@ describe("mots interdits et transmission manuelle", () => {
 });
 
 describe("comparatif et courbe mensuelle", () => {
-  let C: Awaited<ReturnType<typeof makeTenant>>, x: string, y: string, z: string;
+  let C: Awaited<ReturnType<typeof makeTenant>>, x: string, y: string, _z: string;
   beforeAll(async () => {
     C = await makeTenant("Cmp");
     const co = await createCompany(C.ctx, { legalName: "Cmp SAS" });
     x = (await createEstablishment(C.ctx, { companyId: co.id, name: "A Comptoir" })).id;
     y = (await createEstablishment(C.ctx, { companyId: co.id, name: "B Terrasse" })).id;
-    z = (await createEstablishment(C.ctx, { companyId: co.id, name: "C Vide" })).id;
+    _z = (await createEstablishment(C.ctx, { companyId: co.id, name: "C Vide" })).id;
     const base = { organizationId: C.ctx.organizationId, source: "google", createdBy: C.ctx.userId };
     await db.insert(schema.reviews).values([
       { ...base, establishmentId: x, reviewedOn: "2026-11-01", rating: 5, fingerprint: "a", repliedAt: new Date("2026-11-02T09:00:00Z") },

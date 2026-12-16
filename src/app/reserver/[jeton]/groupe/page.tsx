@@ -27,7 +27,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
             <p className="mt-4 text-center text-sm"><Link href={`/reserver/${jeton}`} className="text-accent underline">Réserver une table classique</Link></p>
           </>
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" />Demande gérée avec ALTAIR</p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" />Demande gérée avec ALTAIR</p>
       </div>
     </main>
   );

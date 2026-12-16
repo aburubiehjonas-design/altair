@@ -7,7 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { NegotiationDraft } from "@/components/purchases/negotiation-draft";
 import { FigureInline } from "@/components/finance/figure";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Hausses de prix" };
 const day = (d: string) => (d ? d.split("-").reverse().join("/") : "date inconnue");

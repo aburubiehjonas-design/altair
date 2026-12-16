@@ -1,62 +1,71 @@
-# ALTAIR — Restaurant Operating System
+# ALTAIR — logiciel de gestion de restaurant
 
 > Tout voir. Tout comprendre. Tout anticiper.
 
-Plateforme SaaS de pilotage des restaurants, brasseries, cafés, bars et groupes de restauration.
-État actuel : **fondations Phase 0 + Phase 1** (voir [ROADMAP.md](ROADMAP.md) et [TASKS.md](TASKS.md)).
+ALTAIR est un logiciel gratuit pour les restaurants : HACCP, planning et RH, pointeuse, achats et stocks, finance
+(lue dans Pennylane), marketing. Il tourne en production sur <https://altair.paris> et dans cinq applications des
+stores (HACCP, Planning, Pointeuse, Commande, Marketing). Version et nouveautés : [CHANGELOG.md](CHANGELOG.md).
 
-## Ce qui fonctionne aujourd'hui
+**Nouveau sur le projet ?** Lisez dans l'ordre : ce README → [ARCHITECTURE.md](ARCHITECTURE.md) (carte du code) →
+[CONTRIBUTING.md](CONTRIBUTING.md) (comment livrer) → [CLAUDE.md](CLAUDE.md) (règles non négociables). Les mêmes
+repères, mesurés sur la version en ligne, sont dans Admin ALTAIR › Développeurs (`/plateforme/developpeurs`).
 
-| Fonction | État |
-|---|---|
-| Authentification (argon2id, sessions serveur, verrouillage après 5 échecs) | Opérationnel |
-| Rôles et permissions (8 rôles, périmètre par établissement) | Opérationnel |
-| Organisation → sociétés → participations → établissements | Opérationnel |
-| Moteur financier déterministe (Decimal, TVA, arrondis, répartition, prorata) | Opérationnel |
-| Import CSV des ventes (format ALTAIR v1), anti-doublons, tout-ou-rien | Opérationnel |
-| Saisie des charges, suppression tracée avec motif | Opérationnel |
-| Résultat opérationnel **estimé** + food/beverage/labor/prime cost | Opérationnel |
-| Centre de commande (chiffres traçables : source, formule, période, statut) | Opérationnel |
-| ALTAIR Connect (registre des intégrations, état réel) | Opérationnel (aucune connexion réelle) |
-| Pennylane, Cashpad API, Gmail, etc. | **Non connectés** — voir [INTEGRATION_REGISTRY.md](INTEGRATION_REGISTRY.md) |
-| Double authentification | **Non fait** — bloquant avant production |
+## Pile technique
 
-## Démarrage local
+Next.js 16 (App Router, rendu serveur, actions serveur) · React 19 · TypeScript strict · Tailwind CSS 4 ·
+PostgreSQL 16 avec isolation par organisation (RLS) · Drizzle ORM · Vitest + parcours Playwright · Capacitor pour les
+applications des stores · Docker sur un VPS, déploiement automatique à chaque fusion sur `main`.
 
-Prérequis : Node.js ≥ 22, pnpm 10, PostgreSQL 16 (ou Docker).
+## Démarrer en local
+
+Prérequis : Node.js 24 (`.nvmrc`), pnpm 10, PostgreSQL 16 (ou Docker).
 
 ```bash
 pnpm install
-cp .env.example .env.local          # puis renseigner les valeurs LOCALEMENT
-docker compose --env-file .env.local up -d db            # ou un PostgreSQL local (créer altair_dev et altair_test)
+cp .env.example .env.local          # puis renseigner les valeurs LOCALEMENT (jamais commitées)
+docker compose --env-file .env.local up -d db   # ou un PostgreSQL local (bases altair_dev et altair_test)
 pnpm db:migrate && pnpm db:migrate:test
-pnpm db:seed-demo                   # organisation de DÉMONSTRATION (données fictives, isolées)
+pnpm db:seed-demo                   # organisation de DÉMONSTRATION (données fictives, isolées, refusée en production)
 pnpm dev                            # http://localhost:3000
 ```
 
-Base neuve : toutes les migrations passent dans une seule transaction et dépassent les 64 verrous par défaut de PostgreSQL
-(« out of shared memory »). `docker-compose.yml` et `deploy/docker-compose.prod.yml` démarrent PostgreSQL avec
-`max_locks_per_transaction=512` ; avec un PostgreSQL installé à la main, l'ajouter une fois :
-`ALTER SYSTEM SET max_locks_per_transaction = 512;` puis redémarrer PostgreSQL (TECH-001).
+Base neuve : toutes les migrations passent dans une seule transaction et dépassent les 64 verrous par défaut de
+PostgreSQL. `docker-compose.yml` règle `max_locks_per_transaction=512` ; avec un PostgreSQL installé à la main :
+`ALTER SYSTEM SET max_locks_per_transaction = 512;` puis redémarrer (TECH-001).
 
-Le seed affiche une seule fois le mot de passe généré des comptes de démonstration
-(ou utilise `DEMO_PASSWORD` de `.env.local`). Pour créer un compte réel et son organisation :
+Le seed affiche une seule fois le mot de passe des comptes de démonstration (ou utilise `DEMO_PASSWORD`). Compte réel :
 `pnpm db:create-admin` (mot de passe saisi dans le terminal, jamais écrit dans un fichier).
 
-## Tests
+## Commandes
 
-```bash
-pnpm typecheck
-pnpm test                 # unitaires + intégration (base altair_test, réinitialisée)
-pnpm build && pnpm start  # puis, dans un autre terminal :
-DEMO_PASSWORD=... pnpm test:e2e
-```
+| Commande | Rôle |
+|---|---|
+| `pnpm typecheck` | TypeScript strict, zéro erreur |
+| `pnpm lint` | ESLint (règles Next.js et React), zéro avertissement |
+| `pnpm lint:dead` | knip : fichiers, exports et dépendances inutilisés |
+| `pnpm test` | tests unitaires + intégration (base `altair_test` réinitialisée) |
+| `pnpm build` | build de production (`.next/standalone`) |
+| `pnpm test:coverage` | mêmes tests avec la couverture (`coverage/`) |
+| `pnpm test:e2e` | parcours de bout en bout sur un serveur lancé (`DEMO_PASSWORD=…`) ; un module : `E2E_ONLY=06-haccp` |
+| `pnpm db:generate` | nouvelle migration après une modification de `src/lib/db/schema.ts` |
+| `pnpm code:map` | carte du code (`code-map.json`) affichée dans Admin ALTAIR › Développeurs |
 
-## Documentation
+La CI (`.github/workflows/ci.yml`) lance tout cela à chaque pull request ; une fusion sur `main` construit l'image et
+la déploie (procédure : [docs/exploitation/DEPLOYMENT.md](docs/exploitation/DEPLOYMENT.md)).
 
-Vision : [PRODUCT_VISION.md](PRODUCT_VISION.md) · Cahier des charges : [MASTER_SPECIFICATION.md](MASTER_SPECIFICATION.md) ·
-Architecture : [ARCHITECTURE.md](ARCHITECTURE.md) · Données : [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), [DATA_DICTIONARY.md](DATA_DICTIONARY.md) ·
-Finance : [FINANCIAL_RULES.md](FINANCIAL_RULES.md) · Sécurité : [SECURITY.md](SECURITY.md) · IA : [AI_GOVERNANCE.md](AI_GOVERNANCE.md) ·
-Design : [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) · Modules : [MODULE_REGISTRY.md](MODULE_REGISTRY.md), [docs/modules/](docs/modules) ·
-Décisions : [DECISIONS.md](DECISIONS.md) · Exploitation : [DEPLOYMENT.md](DEPLOYMENT.md), [RUNBOOK.md](RUNBOOK.md) ·
-Suivi : [TASKS.md](TASKS.md), [CHANGELOG.md](CHANGELOG.md), [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [TEST_STRATEGY.md](TEST_STRATEGY.md)
+## Où trouver quoi
+
+| Sujet | Document |
+|---|---|
+| Architecture, couches, dossiers | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Contribuer, versions, mise en ligne | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Décisions techniques (ADR) | [DECISIONS.md](DECISIONS.md) |
+| Limites connues | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| Base de données | [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md), [DATA_DICTIONARY.md](DATA_DICTIONARY.md) |
+| Modules et leur état | [MODULE_REGISTRY.md](MODULE_REGISTRY.md), [docs/modules/](docs/modules) |
+| Intégrations (Pennylane, Google…) | [INTEGRATION_REGISTRY.md](INTEGRATION_REGISTRY.md) |
+| Sécurité | [SECURITY.md](SECURITY.md) |
+| Design | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
+| Applications des stores | [mobile/README.md](mobile/README.md) |
+| Produit, règles métier, exploitation, historique | [docs/](docs/README.md) |
+| Travail en cours | [ROADMAP.md](ROADMAP.md), [TASKS.md](TASKS.md) |

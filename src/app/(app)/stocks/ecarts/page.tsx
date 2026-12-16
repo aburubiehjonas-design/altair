@@ -32,9 +32,9 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
   const openingReplaced = !!askedOpening && askedOpening.id !== openingId;
   const form = (
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir les inventaires">
-      <div><label htmlFor="g-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="g-e" name="e" defaultValue={est} className="h-9 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-      <div><label htmlFor="g-a" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire initial</label><Select id="g-a" name="debut" defaultValue={openingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
-      <div><label htmlFor="g-b" className="mb-1.5 block text-[13px] font-medium text-fg/90">Inventaire final</label><Select id="g-b" name="fin" defaultValue={closingId} className="h-9 text-[13px]">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="g-e" name="e" defaultValue={est} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+      <div><label htmlFor="g-a" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire initial</label><Select id="g-a" name="debut" defaultValue={openingId} className="h-9 text-meta">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
+      <div><label htmlFor="g-b" className="mb-1.5 block text-meta font-medium text-fg/90">Inventaire final</label><Select id="g-b" name="fin" defaultValue={closingId} className="h-9 text-meta">{invs.map((i) => <option key={i.id} value={i.id}>{day(i.countDate)}{i.label ? ` · ${i.label}` : ""}</option>)}</Select></div>
       <button className={buttonClass("secondary", "sm") + " h-9"}>Comparer</button>
     </form>
   );
@@ -67,7 +67,7 @@ export default async function GapPage({ searchParams }: { searchParams: Promise<
                 {gap.rows.map((r) => (
                   <tr key={r.item.id} data-gap={r.item.name}>
                     <td><Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">{r.item.name}</Link>
-                      {r.warnings.length > 0 && <ul className="mt-0.5 text-[11px] text-warning">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}</td>
+                      {r.warnings.length > 0 && <ul className="mt-0.5 text-xs text-warning">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}</td>
                     <td className="num text-right">{q(r.opening, r.item.unit)}</td>
                     <td className="num text-right">{q(r.purchased, r.item.unit)}</td>
                     <td className="num text-right text-muted">{r.transfers.isZero() ? "—" : q(r.transfers, r.item.unit)}</td>

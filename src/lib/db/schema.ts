@@ -8,7 +8,7 @@ import {
   pgTable, uuid, text, timestamp, boolean, integer, bigint, smallint, time, numeric, date, jsonb, pgEnum, uniqueIndex, index, primaryKey, check, customType, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { WorkPermit } from "../team/work-permits";
-import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
+import { ABSENCE_KIND_CODES, CANDIDATE_SOURCE_CODES, CLOCK_PHOTO_MODE_CODES, CONSENT_SOURCE_CODES, CONTRACT_KIND_CODES, EQUIPMENT_KIND_CODES, ESTABLISHMENT_KIND_CODES, EVENT_KIND_CODES, LEAD_ACTIVITY_KIND_CODES, LEAD_SOURCE_CODES, PURCHASE_UNIT_CODES, RESERVATION_SOURCE_CODES, RETENTION_RULE_KEYS, TIME_HHMM_PATTERN, YIELD_UNIT_CODES, sqlInList } from "./value-lists";
 
 export const roleEnum = pgEnum("member_role", ["owner", "admin", "director", "manager", "accountant", "chef", "staff", "cuisine", "viewer", "rh", "controller", "purchasing", "module"]);
 export const dataStatusEnum = pgEnum("data_status", ["real_validated", "real_unvalidated", "provisional", "estimated", "forecast", "missing"]);
@@ -573,6 +573,13 @@ export const auditLog = pgTable("audit_log", {
   after: jsonb("after"),
   ip: text("ip"),
   /**
+   * Adresse IP effacée après 1 an (choix du porteur du 16/12/2026, v0.498) : la seule modification permise sur le journal,
+   * par `altair_audit_erase_ips` en base. `contentHash` = empreinte de la ligne sans l'IP, calculée juste avant
+   * l'effacement sur une ligne vérifiée intacte : la vérification du journal la contrôle à la place de `rowHash`.
+   */
+  ipErasedAt: timestamp("ip_erased_at", { withTimezone: true }),
+  contentHash: text("content_hash"),
+  /**
    * Contexte de l'événement (TRA-003), posé par `writeAudit` : établissement concerné (sans clé étrangère : le journal
    * survit à la suppression d'un établissement et n'est jamais modifié), motif saisi, canal (« web », « systeme »…) et
    * navigateur de la personne. Les lignes antérieures les ont vides (empreintes inchangées).
@@ -599,6 +606,67 @@ export const auditLog = pgTable("audit_log", {
  * organisation et par contrôle. La dernière ligne vue (numéro + empreinte complète) est gardée pour voir, au contrôle
  * suivant, si des lignes ont disparu à la fin de la chaîne (ce que la vérification seule ne voit pas). L'application n'y fait qu'ajouter.
  */
+/**
+ * Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un
+ * responsable (litige en cours…). Tant qu'elle existe, l'effacement de la nuit passe cette fiche.
+ */
+export const retentionHolds = pgTable("retention_holds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleKey: text("rule_key").$type<(typeof RETENTION_RULE_KEYS)[number]>().notNull(),
+  entityId: uuid("entity_id").notNull(),
+  reason: text("reason").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("retention_holds_uq").on(t.organizationId, t.ruleKey, t.entityId), index("retention_holds_created_by_idx").on(t.createdBy),
+  check("retention_holds_reason_ck", sql`length(btrim(${t.reason})) BETWEEN 3 AND 500`),
+  check("retention_holds_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
+
+/**
+ * Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement),
+ * dernier passage et nombre de fiches traitées.
+ */
+export const retentionStates = pgTable("retention_states", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  ruleKey: text("rule_key").$type<(typeof RETENTION_RULE_KEYS)[number]>().notNull(),
+  firstNoticeAt: timestamp("first_notice_at", { withTimezone: true }),
+  lastNoticeAt: timestamp("last_notice_at", { withTimezone: true }),
+  lastNoticeCount: integer("last_notice_count").notNull().default(0),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastApplied: integer("last_applied").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("retention_states_uq").on(t.organizationId, t.ruleKey),
+  check("retention_states_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
+
+/**
+ * Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. Tables de la plateforme (aucune
+ * organisation) : cloisonnement des restaurants, rôle d'isolation, délai des requêtes, croissance anormale d'une table.
+ */
+export const dbGuardRuns = pgTable("db_guard_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  ok: boolean("ok").notNull(),
+  /** Problèmes de sécurité (cloisonnement, rôle) : un seul suffit à déclencher l'alerte. */
+  problems: jsonb("problems").$type<string[]>().notNull().default([]),
+  /** Points à regarder sans urgence (croissance, délai des requêtes). */
+  warnings: jsonb("warnings").$type<string[]>().notNull().default([]),
+  tables: integer("tables").notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  durationMs: integer("duration_ms").notNull().default(0),
+}, (t) => [index("db_guard_runs_checked_idx").on(t.checkedAt), check("db_guard_runs_tables_ck", sql`${t.tables} >= 0`)]);
+
+/** Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jours). */
+export const dbTableStats = pgTable("db_table_stats", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  day: date("day").notNull(),
+  tableName: text("table_name").notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  rows: bigint("rows", { mode: "number" }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("db_table_stats_day_table_uq").on(t.day, t.tableName), index("db_table_stats_table_idx").on(t.tableName, t.day),
+  check("db_table_stats_name_ck", sql`${t.tableName} ~ '^[a-z][a-z0-9_]{0,62}$'`), check("db_table_stats_bytes_ck", sql`${t.bytes} >= 0 AND ${t.rows} >= 0`)]);
+
 export const auditChainChecks = pgTable("audit_chain_checks", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
@@ -688,6 +756,11 @@ export const suppliers = pgTable("suppliers", {
   deliveryFeeFixed: money("delivery_fee_fixed"),
   deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
   deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
+  /**
+   * Avis de paiement (v0.492, Jonas 16/12/2026) : le fournisseur reçoit un e-mail quand sa facture est payée. Coché par défaut ;
+   * décoché, ce fournisseur n'est jamais prévenu (l'interrupteur général du restaurant reste prioritaire).
+   */
+  paymentNoticeEnabled: boolean("payment_notice_enabled").notNull().default(true),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   /**
    * Supprimé par le restaurant (v0.354) : ses prix, numéros client, planning et logo sont effacés ; la ligne ne reste que
@@ -1641,6 +1714,8 @@ export const employees = pgTable("employees", {
   /** Responsable hiérarchique (v0.211, fiche salarié) : un autre salarié de l'organisation ; « Supervise N personnes » en découle. */
   managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Durées de conservation (lot 3 Base de données) : identité retirée 5 ans après le départ ; matricule, poste et heures restent. */
+  anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
@@ -3830,6 +3905,62 @@ export const pennylaneRecords = pgTable("pennylane_records", {
   uniqueIndex("pennylane_records_uq").on(t.establishmentId, t.kind, t.externalId),
   index("pennylane_records_date_idx").on(t.organizationId, t.establishmentId, t.kind, t.date),
   check("pennylane_records_kind_ck", sql`${t.kind} IN ('supplier_invoice', 'customer_invoice', 'transaction', 'bank_account')`),
+]);
+
+/**
+ * Avis de paiement aux fournisseurs (v0.492, Jonas 16/12/2026) : interrupteur général du restaurant. Éteint par défaut
+ * (e-mails réels envoyés à l'extérieur). `baselineEstablishments` : établissements dont les factures déjà payées au moment
+ * de l'activation ont été rangées « avant l'activation », sans e-mail (aucune avalanche d'e-mails sur l'historique).
+ */
+export const supplierPaymentNoticeSettings = pgTable("supplier_payment_notice_settings", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  enabledBy: uuid("enabled_by").references(() => users.id, { onDelete: "set null" }),
+  baselineEstablishments: uuid("baseline_establishments").array().notNull().default(sql`'{}'::uuid[]`),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("supplier_payment_notice_settings_enabled_by_idx").on(t.enabledBy)]);
+
+/**
+ * Journal des avis de paiement : une ligne par facture payée vue par ALTAIR (jamais deux : index unique par pièce), avec
+ * l'e-mail parti ou la raison pour laquelle rien n'est parti. Source : facture Pennylane (payée dans Pennylane ou par la
+ * banque puis rapprochée), virement lu dans les transactions Pennylane avant rapprochement, ou facture ALTAIR marquée payée
+ * (relevé importé, établissement sans Pennylane).
+ */
+export const supplierPaymentNotices = pgTable("supplier_payment_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
+  /** pennylane (facture Pennylane) ou altair (facture d'achat ALTAIR). */
+  source: text("source").notNull(),
+  /** Identifiant de la pièce dans ALTAIR (pennylane_records.id ou purchase_invoices.id). */
+  sourceRef: uuid("source_ref").notNull(),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+  supplierName: text("supplier_name"),
+  invoiceNumber: text("invoice_number"),
+  invoiceDate: date("invoice_date", { mode: "string" }),
+  amountTtc: money("amount_ttc"),
+  /** Date du paiement : celle du virement quand il est retrouvé, sinon le jour où ALTAIR l'a vu payé. */
+  paidOn: date("paid_on", { mode: "string" }).notNull(),
+  /** pennylane (état « payée » lu dans Pennylane), banque (virement retrouvé), altair (marquée payée dans ALTAIR). */
+  paidVia: text("paid_via").notNull(),
+  /** Transaction Pennylane du virement retrouvé (un virement ne sert qu'une fois). */
+  transactionRef: uuid("transaction_ref"),
+  /** en_file (e-mail parti dans la file d'envoi), historique, sans_email, fournisseur_inconnu, desactive, sans_boite. */
+  status: text("status").notNull(),
+  toEmail: text("to_email"),
+  emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("supplier_payment_notices_uq").on(t.organizationId, t.source, t.sourceRef),
+  uniqueIndex("supplier_payment_notices_tx_uq").on(t.transactionRef).where(sql`${t.transactionRef} IS NOT NULL`),
+  index("supplier_payment_notices_list_idx").on(t.organizationId, t.createdAt),
+  index("supplier_payment_notices_establishment_idx").on(t.establishmentId),
+  index("supplier_payment_notices_supplier_idx").on(t.supplierId),
+  index("supplier_payment_notices_outbox_idx").on(t.emailOutboxId),
+  check("supplier_payment_notices_source_ck", sql`${t.source} IN ('pennylane', 'altair')`),
+  check("supplier_payment_notices_via_ck", sql`${t.paidVia} IN ('pennylane', 'banque', 'altair')`),
+  check("supplier_payment_notices_status_ck", sql`${t.status} IN ('en_file', 'historique', 'sans_email', 'fournisseur_inconnu', 'desactive', 'sans_boite')`),
 ]);
 
 /**

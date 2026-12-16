@@ -63,7 +63,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
                       </ul>
                       {r.fixes?.length ? (
                         <>
-                          <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">Corrections</p>
+                          <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Corrections</p>
                           <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-fg/80">{r.fixes.map((f) => <li key={f}>{f}</li>)}</ul>
                         </>
                       ) : null}

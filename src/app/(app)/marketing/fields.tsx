@@ -22,7 +22,7 @@ export function CampaignFields({ c, establishments, counts }: { c?: C; establish
           : <input type="hidden" name="establishmentId" value={c?.establishmentId ?? establishments[0]?.id ?? ""} />}
       </div>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-medium text-fg/90">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
+        <legend className="mb-2 text-meta font-medium text-fg/90">Destinataires <span className="text-xs font-normal text-muted">(uniquement les clients qui ont donné leur accord e-mail)</span></legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{options.map((s) => (
           <label key={s.code} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3 hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
             <input type="radio" name="segment" value={s.code} defaultChecked={s.code === seg} className="mt-1 h-5 w-5" required />

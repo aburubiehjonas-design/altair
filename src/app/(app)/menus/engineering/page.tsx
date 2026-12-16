@@ -53,12 +53,12 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
       <PageHeader eyebrow="ALTAIR Menus" title="Rentabilité de la carte"
         description="Popularité × marge unitaire de chaque produit vendu, par type de plat : Étoiles, Chevaux de labour, Énigmes et Poids morts. Estimation de gestion, pas un résultat comptable." />
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Période et périmètre">
-        <div><label htmlFor="m-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-          <select id="m-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
+        <div><label htmlFor="m-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
+          <select id="m-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
-        <div><label htmlFor="m-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><input id="m-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
-        <div><label htmlFor="m-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><input id="m-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
+        <div><label htmlFor="m-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="m-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
+        <div><label htmlFor="m-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="m-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
         <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
       <div className="mb-6 grid gap-4 sm:grid-cols-3"><FigureCard figure={m.coverage} /></div>

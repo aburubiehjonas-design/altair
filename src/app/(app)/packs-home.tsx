@@ -3,6 +3,7 @@ import { Boxes, CalendarRange, Check, ChevronRight, LineChart, Megaphone, Shield
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { RecentPagesStrip } from "@/components/shell/quick-search";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { LEVELS, TIME_CHOICES, fitInTime, formatMinutes, plural, totalMinutes, type TodoLevel, type TodoModule } from "@/lib/home/todo";
 import type { HomeTodo } from "@/lib/services/home-todo";
@@ -38,16 +39,17 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
     <>
       <div className="mb-5 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-end lg:justify-between" data-home-todo-head>
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-muted">Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}</p>
+          <p className="text-meta font-medium text-muted">Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}</p>
           <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">À faire</h1>
           {todo.tasks.length > 0 && (
             <p className="mt-1 text-sm text-muted" data-home-todo-total>
               {time === null ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}` : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
             </p>
           )}
+          {todo.tasks.length > 1 && <p className="mt-0.5 text-meta text-muted" data-home-moment={todo.moment.code}>{todo.moment.label}</p>}
         </div>
         {todo.tasks.length > 1 && (
-          <nav aria-label="Temps dont je dispose" className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted" data-home-time>
+          <nav aria-label="Temps dont je dispose" className="flex flex-wrap items-center gap-1.5 text-meta text-muted" data-home-time>
             <span className="mr-0.5 hidden sm:inline">J&apos;ai</span>
             {TIME_CHOICES.map((c) => (
               <Link key={c.label} href={timeHref(c.minutes)} aria-current={c.minutes === time ? "true" : undefined}
@@ -85,10 +87,10 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
                           <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2 block text-[15px] font-semibold leading-snug text-fg sm:truncate">{t.title}</span>
-                            <span className={`line-clamp-2 block text-[13px] leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}>{t.detail}</span>
+                            <span className={`line-clamp-2 block text-meta leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}>{t.detail}</span>
                           </span>
                           <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
-                          <span className={`hidden shrink-0 rounded-[10px] px-3.5 py-2 text-[13px] font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
+                          <span className={`hidden shrink-0 rounded-[10px] px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
                           <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
                         </Link>
                       </li>
@@ -99,18 +101,20 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
             );
           })}
           {hidden > 0 && (
-            <Link href="/" className="block rounded-2xl bg-surface-2 p-3.5 text-center text-[13px] text-muted hover:text-fg" data-home-todo-more>
+            <Link href="/" className="block rounded-2xl bg-surface-2 p-3.5 text-center text-meta text-muted hover:text-fg" data-home-todo-more>
               {hidden > 1 ? `${hidden} autres tâches` : "1 autre tâche"} quand vous aurez plus de temps
             </Link>
           )}
         </div>
       )}
 
+      <RecentPagesStrip />
+
       <div className="mt-8 flex items-baseline justify-between gap-3">
         <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>
         {canManage && (manageOpen
-          ? <Link href="/" className="text-[13px] font-semibold text-accent">Fermer</Link>
-          : <Link href="/?modules=1#gerer-modules" className="text-[13px] font-semibold text-accent">Gérer mes modules</Link>)}
+          ? <Link href="/" className="text-meta font-semibold text-accent">Fermer</Link>
+          : <Link href="/?modules=1#gerer-modules" className="inline-flex min-h-6 items-center text-meta font-semibold text-accent">Gérer mes modules</Link>)}
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" data-packs-home>
         {mine.map((p) => {
@@ -127,8 +131,8 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
             </>
           );
           return main
-            ? <Link key={p.code} href={main.href} data-pack={p.code} style={toneStyle(p.code)} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px] font-semibold text-fg hover:border-[var(--tone)]">{body}</Link>
-            : <span key={p.code} data-pack={p.code} style={toneStyle(p.code)} title="Votre accès ne comprend aucun écran de ce module." className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-[13px] font-semibold text-muted">{body}</span>;
+            ? <Link key={p.code} href={main.href} data-pack={p.code} style={toneStyle(p.code)} className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)]">{body}</Link>
+            : <span key={p.code} data-pack={p.code} style={toneStyle(p.code)} title="Votre accès ne comprend aucun écran de ce module." className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-meta font-semibold text-muted">{body}</span>;
         })}
       </div>
       {canManage && manageOpen && (

@@ -27,10 +27,14 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
 }) {
   const [value, setValue] = useState(defaultValue);
   const [typed, setTyped] = useState(false);
-  const [results, setResults] = useState<AddressSuggestion[]>([]);
+  const [found, setResults] = useState<AddressSuggestion[]>([]);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setError] = useState<string | null>(null);
+  // Moins de 3 lettres ou champ non tapé : pas de suggestion ni d'erreur affichée.
+  const searching = typed && value.replace(/[^\p{L}\p{N}]/gu, "").length >= 3;
+  const results = searching ? found : [];
+  const error = searching ? failure : null;
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
@@ -48,7 +52,7 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (!typed || value.replace(/[^\p{L}\p{N}]/gu, "").length < 3) { setResults([]); setError(null); return; }
+    if (!searching) return;
     const n = ++seq.current;
     timer.current = setTimeout(() => start(async () => {
       const r = await lookup(value, kind);
@@ -58,7 +62,7 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
     }), 300);
     return () => { if (timer.current) clearTimeout(timer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, typed, kind]);
+  }, [value, searching, kind]);
 
   const pick = (r: AddressSuggestion) => {
     const set = (target: string | undefined, v: string | null, onlyEmpty = false) => {
@@ -95,10 +99,10 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
         onKeyDown={onKey}
         onFocus={() => { if (results.length) setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 150)} />
-      {pending && typed && <p className="mt-1 text-[11px] text-muted">Recherche…</p>}
+      {pending && typed && <p className="mt-1 text-xs text-muted">Recherche…</p>}
       {error && <p className="mt-1 text-xs text-warning" role="status">{error}</p>}
       {typed && !pending && !error && open && results.length === 0 && value.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && (
-        <p className="mt-1 text-[11px] text-muted">Aucune suggestion : continuez à la main.</p>
+        <p className="mt-1 text-xs text-muted">Aucune suggestion : continuez à la main.</p>
       )}
       {shown && (
         <ul id={listId} role="listbox" aria-label={kind === "municipality" ? "Communes proposées" : "Adresses proposées"}
@@ -120,7 +124,7 @@ export function AddressField({ id, name, defaultValue, kind, fill = {}, invalid,
               </button>
             </li>
           ))}
-          <li role="presentation" className="px-3 py-1.5 text-[10px] text-muted" aria-hidden>Base Adresse Nationale (IGN)</li>
+          <li role="presentation" className="px-3 py-1.5 text-xs text-muted" aria-hidden>Base Adresse Nationale (IGN)</li>
         </ul>
       )}
     </div>

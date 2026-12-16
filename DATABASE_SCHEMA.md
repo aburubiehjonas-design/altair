@@ -72,3 +72,21 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 ## Contrôle du journal (v0.462, ADR-289, migration 0239)
 - `audit_chain_checks` : un contrôle de la chaîne par organisation et par nuit (ok, lignes, dernière ligne vue et son empreinte, ligne en défaut, motif). RLS.
 - Index `audit_log_entity_idx` (organisation, type, identifiant, date) : historique d'une fiche.
+
+## Durées de conservation (v0.489, ADR-302, migration 0240)
+- `retention_holds` : fiche gardée au-delà de sa durée (règle, identifiant, raison, auteur) ; (organisation, règle, identifiant) unique. RLS.
+- `retention_states` : par organisation et règle, premier et dernier préavis, nombre annoncé, dernier passage et nombre appliqué. RLS.
+- `employees.anonymized_at` : date d'anonymisation d'un ancien salarié.
+
+## Admin ALTAIR › Base de données (v0.491, ADR-304)
+- Lecture seule de la base en ligne par le super-administrateur (`src/lib/services/db-explorer.ts`) ; domaines, colonnes personnelles et secrètes : `src/lib/platform/db-catalog.ts`. Une nouvelle table doit entrer dans un domaine (test `db-explorer`).
+- Cube (v0.493, ADR-306) : `src/lib/services/db-cube.ts`, lecture seule des tables audit_log, purchase_orders, temperature_readings, shifts.
+
+## Garde de la base (v0.497, ADR-308, migration 0243)
+- `db_guard_runs` : un contrôle de nuit (ok, problèmes de cloisonnement, avertissements, tables, octets, durée). Table de la plateforme.
+- `db_table_stats` : taille et lignes de chaque table, une mesure par jour, gardées 400 jours ; (jour, table) unique.
+
+
+## Journal : adresse IP effacée après 1 an (v0.498, ADR-309, migration 0244)
+- `audit_log.ip_erased_at`, `audit_log.content_hash` : posés par `altair_audit_erase_ips` (passe de nuit des durées de conservation) ; seule modification acceptée par la garde `altair_audit_log_guard`.
+- `altair_audit_verify` contrôle `content_hash` sur les lignes dont l'IP est effacée, `row_hash` sur les autres.

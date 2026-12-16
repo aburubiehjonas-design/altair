@@ -4,6 +4,7 @@
  * zone « Pour la Société », puis un clic sur « Signer et tamponner ». Les décalages partent en points PDF (sigDx, sigDy,
  * stampDx, stampDy) et sont bornés côté PDF (±120 en largeur, ±40 en hauteur).
  */
+import { Img } from "@/components/ui/img";
 import { useRef, useState } from "react";
 import { pageZoom } from "@/lib/web/page-zoom";
 
@@ -27,7 +28,7 @@ function Draggable({ label, pos, onMove, children, testId }: { label: string; po
         const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
         if (d) { e.preventDefault(); onMove({ x: pos.x + d[0]!, y: pos.y + d[1]! }); }
       }}>
-      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-accent px-1.5 text-[10px] font-semibold leading-4 text-white">{label} · déplaçable</span>
+      <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-accent px-1.5 text-xs font-semibold leading-4 text-white">{label} · déplaçable</span>
       {children}
     </div>
   );
@@ -47,29 +48,29 @@ export function SignPlacement({ marks, today }: { marks: EmployerMarksPreview; t
     <fieldset className="rounded-2xl border border-border p-3" data-sign-placement>
       <legend className="px-1 text-sm font-medium text-fg">Signature et tampon</legend>
       <p className="mb-6 text-xs text-muted">Glissez la signature et le tampon où vous voulez, puis « Signer et tamponner ».</p>
-      <div className="relative mx-auto h-[170px] overflow-hidden rounded-xl border border-border bg-white px-3 pt-2 text-[11px] text-fg" style={{ maxWidth: ZONE_W * 2 + 24 }}>
+      <div className="relative mx-auto h-[170px] overflow-hidden rounded-xl border border-border bg-white px-3 pt-2 text-xs text-fg" style={{ maxWidth: ZONE_W * 2 + 24 }}>
         <div className="grid grid-cols-2 gap-6">
           <div>
             <p className="font-bold">Pour la Société</p>
             <div className="relative mt-6 h-[60px]" style={{ width: ZONE_W }}>
               {marks.signature && (
                 <Draggable label="Signature" pos={sig} onMove={(p) => setSig(limit(p))} testId="signature">
-                  <img src={marks.signature} alt="" className="h-[50px] max-w-[150px] object-contain" draggable={false} />
+                  <Img src={marks.signature} alt="" className="h-[50px] max-w-[150px] object-contain" draggable={false} />
                 </Draggable>
               )}
               {marks.stamp && useStamp && (
                 <div className="absolute" style={{ left: 120 / PT_PER_PX }}>
                   <Draggable label="Tampon" pos={st} onMove={(p) => setSt(limit(p))} testId="tampon">
-                    <img src={marks.stamp} alt="" className="max-h-[70px] max-w-[110px] object-contain opacity-90" draggable={false} />
+                    <Img src={marks.stamp} alt="" className="max-h-[70px] max-w-[110px] object-contain opacity-90" draggable={false} />
                   </Draggable>
                 </div>
               )}
             </div>
-            {marks.signature && <p className="mt-2 text-[9px] text-muted">Signé le {today.split("-").reverse().join("/")} à hh:mm:ss (heure de Paris)</p>}
+            {marks.signature && <p className="mt-2 text-xs text-muted">Signé le {today.split("-").reverse().join("/")} à hh:mm:ss (heure de Paris)</p>}
           </div>
           <div><p className="font-bold">Le Salarié</p></div>
         </div>
-        {marks.initials && <p className="absolute bottom-1.5 right-3 text-[9px] font-bold">Paraphes : {[marks.initials, marks.employeeInitials].filter(Boolean).join(" · ")} (contrats et avenants)</p>}
+        {marks.initials && <p className="absolute bottom-1.5 right-3 text-xs font-bold">Paraphes : {[marks.initials, marks.employeeInitials].filter(Boolean).join(" · ")} (contrats et avenants)</p>}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
         {marks.stamp && <label className="flex items-center gap-1.5"><input type="checkbox" checked={useStamp} onChange={(e) => setUseStamp(e.target.checked)} data-use-stamp /> Apposer le tampon</label>}

@@ -1,0 +1,22 @@
+# Mises à jour des dépendances (audit du code C-18) : une fois par mois, regroupées, au plus 2 propositions ouvertes.
+# Chaque proposition passe la CI complète ; comme tout changement, elle n'est fusionnée qu'avec le feu vert du porteur.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups:
+      mineures:
+        update-types: [minor, patch]
+    ignore:
+      # Versions majeures : décidées et testées à la main (Next.js, React, TypeScript, Drizzle…).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

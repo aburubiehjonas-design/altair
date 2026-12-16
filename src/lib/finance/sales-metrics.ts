@@ -8,7 +8,7 @@ import { serviceAt, type ServicePeriod } from "./service-periods";
 import type { SaleInput } from "./operating-result";
 
 /**
- * Indicateurs de ventes (règles FIN-SALES-001 à 005, FINANCIAL_RULES.md §7 bis et §7 ter). Calculés uniquement à partir
+ * Indicateurs de ventes (règles FIN-SALES-001 à 005, docs/regles/FINANCIAL_RULES.md §7 bis et §7 ter). Calculés uniquement à partir
  * des champs présents dans les ventes importées : format `csv_altair_v1` (date, référence, montants, taux, couverts,
  * mode de paiement) et format enrichi `csv_altair_v2` (heure, service, produit, quantité, serveur, canal, remises,
  * offerts, lignes de paiement). Un champ absent des ventes de la période reste « Donnée manquante », jamais 0.

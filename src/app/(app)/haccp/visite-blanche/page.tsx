@@ -24,7 +24,7 @@ const SEVERITY_TONE: Record<GapSeverity, string> = {
   conseil: "border-border bg-surface-2/50",
 };
 const SEVERITY_BADGE: Record<GapSeverity, string> = {
-  urgent: "bg-danger text-white", majeur: "bg-warning/20 text-warning", mineur: "bg-surface-2 text-fg", conseil: "bg-surface-2 text-muted",
+  urgent: "bg-danger text-white", majeur: "bg-warning text-white", mineur: "bg-surface-2 text-fg", conseil: "bg-surface-2 text-muted",
 };
 const frDay = (d: string) => d.split("-").reverse().join("/");
 
@@ -57,7 +57,7 @@ export default async function VisiteBlanchePage({ searchParams }: { searchParams
               {LEVELS.map((l, i) => (
                 <li key={l.code} className="min-w-0">
                   <div className={cn("h-2 rounded-full", i === levelIdx ? LEVEL_TONE[l.code].bar : "bg-border")} aria-hidden />
-                  <p className={cn("mt-1 text-[11px] leading-tight", i === levelIdx ? "font-semibold text-fg" : "text-muted")}>{l.label}{i === levelIdx && <span className="sr-only"> (votre niveau)</span>}</p>
+                  <p className={cn("mt-1 text-xs leading-tight", i === levelIdx ? "font-semibold text-fg" : "text-muted")}>{l.label}{i === levelIdx && <span className="sr-only"> (votre niveau)</span>}</p>
                 </li>
               ))}
             </ol>
@@ -73,8 +73,8 @@ export default async function VisiteBlanchePage({ searchParams }: { searchParams
                 {counted.map((g) => (
                   <li key={g.id} className={cn("rounded-2xl border p-4 shadow-xs", SEVERITY_TONE[g.severity])} data-gap={g.id}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", SEVERITY_BADGE[g.severity])}>{severityLabel[g.severity]}</span>
-                      <span className="text-[11px] text-muted">{DOMAINS[g.domain]}</span>
+                      <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", SEVERITY_BADGE[g.severity])}>{severityLabel[g.severity]}</span>
+                      <span className="text-xs text-muted">{DOMAINS[g.domain]}</span>
                     </div>
                     <p className="mt-2 font-semibold">{g.title}</p>
                     <details className="mt-1 text-sm">

@@ -10,12 +10,11 @@ import { Money, formatEUR } from "@/lib/finance";
 import type { PackCode } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
-import { fromHaccpNow, fromWatchItem, plural, rankTodos, type TodoModule, type TodoTask } from "@/lib/home/todo";
+import { dayMoment, fromHaccpNow, fromWatchItem, groupAcrossPlaces, parisHourOf, plural, rankTodos, type DayMoment, type TodoModule, type TodoTask } from "@/lib/home/todo";
 import { listEstablishments } from "./structure";
 import { rhWatch } from "./rh-overview";
 import { monthAlreadySent } from "./month-close";
 import { haccpNow } from "./haccp-now";
-import { orderPlan } from "./order-planning";
 import { receptionsByDate } from "./order-catalog";
 import { pendingApprovals } from "./purchase-budgets";
 import { pendingCredits } from "./order-control";
@@ -29,7 +28,7 @@ async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promis
   try { return await fn(); } catch (e) { console.error(`[accueil-a-faire] ${label}`, e); return fallback; }
 }
 
-export interface HomeTodo { tasks: TodoTask[]; byModule: Record<TodoModule, number>; today: string }
+export interface HomeTodo { tasks: TodoTask[]; byModule: Record<TodoModule, number>; today: string; moment: DayMoment }
 
 export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], now: Date = new Date()): Promise<HomeTodo> {
   const today = todayParis(now);
@@ -43,7 +42,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   if (packs.includes("rh") && can("team.manage")) {
     for (const e of ests) jobs.push(safe("rh", async () => (await rhWatch(ctx, e.id, today)).items.map((i) => {
       const t = fromWatchItem(i, multi ? `-${e.id}` : "");
-      return multi ? { ...t, detail: `${t.detail} · ${e.name}` } : t;
+      return multi ? { ...t, detail: `${t.detail} · ${e.name}`, place: e.name } : t;
     }), []));
     // Fin de mois : du 1er au 10, tant que le mois précédent n'est pas parti chez la comptable.
     if (canReadPayroll(ctx) && can("clock.manage") && Number(today.slice(8, 10)) <= 10) {
@@ -51,7 +50,7 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
       for (const e of ests) jobs.push(safe("fin-de-mois", async () => (await monthAlreadySent(ctx, e.id, month)) ? [] : [{
         key: `rh-mois-${e.id}`, module: "rh" as const, level: "semaine" as const, title: `Envoyer ${monthLabel(month)} à la comptable`,
         detail: ["avant le 10", where(e.name)].filter(Boolean).join(" · "), date: `${today.slice(0, 7)}-10`, amount: null, minutes: 10,
-        href: `/rh/fin-de-mois?e=${e.id}&mois=${month}`, action: "Préparer",
+        href: `/rh/fin-de-mois?e=${e.id}&mois=${month}`, action: "Préparer", ...(multi ? { place: e.name } : {}),
       }], []));
     }
   }
@@ -59,16 +58,12 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   if (packs.includes("haccp") && can("haccp.record")) {
     for (const e of ests) jobs.push(safe("haccp", async () => {
       const r = await haccpNow(ctx, e.id, now);
-      return r.open ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }) : [];
+      return r.open ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }).map((t) => (multi ? { ...t, place: e.name } : t)) : [];
     }, []));
   }
 
   if (packs.includes("achats") && can("purchases.manage")) {
-    for (const e of ests) jobs.push(safe("commander", async () => (await orderPlan(ctx, e.id, now)).suppliers.filter((s) => s.plan.status === "a_commander").map((s) => ({
-      key: `achats-commander-${e.id}-${s.supplier.id}`, module: "achats" as const, level: "semaine" as const, title: `Commander ${s.supplier.name}`,
-      detail: [s.plan.cutoff ? `avant ${s.plan.cutoff.slice(0, 5)}` : "aujourd'hui", s.draftId ? "brouillon prêt" : null, where(e.name)].filter(Boolean).join(" · "),
-      date: today, amount: null, minutes: 3, href: `/achats/catalogue${multi ? `?e=${e.id}` : ""}`, action: "Commander",
-    })), []));
+    // Plus de rappel « Commander <fournisseur> » (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
     jobs.push(safe("receptions", async () => (await receptionsByDate(ctx, ids, now)).days.flatMap((d) => d.orders)
       .filter((o) => o.state === "en_retard" || o.state === "aujourdhui").map((o) => ({
         key: `achats-recevoir-${o.id}`, module: "achats" as const, level: "semaine" as const, title: `Recevoir ${o.supplierName}`,
@@ -120,8 +115,10 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
     }, []));
   }
 
-  const tasks = rankTodos((await Promise.all(jobs)).flat());
+  // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
+  const moment = dayMoment(parisHourOf(now));
+  const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
   const byModule: Record<TodoModule, number> = { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 };
   for (const t of tasks) byModule[t.module] += 1;
-  return { tasks, byModule, today };
+  return { tasks, byModule, today, moment };
 }

@@ -35,15 +35,15 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
         description="Score de préparation, référentiel des obligations avec leur source et leur statut de validation, mode S.O.S. contrôle. ALTAIR ne délivre aucune certification."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="c-e" name="e" defaultValue={scope.selection} className="min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+              <Select id="c-e" name="e" defaultValue={scope.selection} className="min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <Link href={scope.selection !== "all" ? `/conformite/sos?e=${scope.selection}` : "/conformite/sos"} data-testid="sos-button"
         className="mb-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
         <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
       </Link>
-      {hasPermission(s.ctx, "privacy.view") && <p className="mb-5 rounded-[14px] border border-border bg-surface px-4 py-3 text-[13px] leading-relaxed shadow-xs"><Link href="/conformite/rgpd" className="font-semibold text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
+      {hasPermission(s.ctx, "privacy.view") && <p className="mb-5 rounded-[14px] border border-border bg-surface px-4 py-3 text-meta leading-relaxed shadow-xs"><Link href="/conformite/rgpd" className="font-semibold text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
       </Alert></div>
@@ -152,7 +152,7 @@ function Rows({ rows, est, docs, manage }: { rows: OverviewRow[]; est: string; d
                       <Select id={`doc-${key}`} name="documentId" defaultValue={r.item?.documentId ?? proposed?.id ?? ""}>
                         <option value="">Choisir…</option>{docs.map((x) => <option key={x.id} value={x.id}>{x.title}{x.id === proposed?.id ? " (proposé)" : ""}</option>)}
                       </Select>
-                      <Link href={`/documents/nouveau?e=${est}`} className="mt-1 inline-block text-[11px] text-accent hover:underline">Ajouter un document</Link></div>
+                      <Link href={`/documents/nouveau?e=${est}`} className="mt-1 inline-block text-xs text-accent hover:underline">Ajouter un document</Link></div>
                     <div><Label htmlFor={`note-${key}`}>Note</Label><Input id={`note-${key}`} name="note" maxLength={500} defaultValue={r.item?.note ?? ""} /></div>
                   </ActionForm>
                   <ActionForm action={setItemAction} hidden={{ establishmentId: est, code: o.code, status: "non_applicable_declare" }} submit="Déclarer non applicable" className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>

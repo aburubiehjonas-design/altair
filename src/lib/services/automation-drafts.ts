@@ -15,7 +15,7 @@ import { and, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, convertQuantity, formatEUR, offerUnitPrice } from "@/lib/finance";
+import { D, Money, formatEUR, offerUnitPrice } from "@/lib/finance";
 import {
   ACTION_PERMISSION, DRAFT_EXPIRY_DAYS, DRAFT_KIND_LABEL, KIND_PERMISSION, actionKind, creditOccurrenceKey, isDraftAction, maintenanceOccurrenceKey,
   reorderAmount, stockOccurrenceKey, type DraftAction, type DraftKind,
@@ -34,13 +34,11 @@ import { createCreditRequest, suggestionsFromOrder, CREDIT_REASONS, type CreditR
 import { equipmentRegister, listIssues, setIssueStatus } from "./maintenance";
 
 type Rule = typeof schema.automationRules.$inferSelect;
-type Draft = typeof schema.automationDrafts.$inferSelect;
 const T = schema.automationDrafts, O = schema.automationOccurrences;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const frDay = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "Donnée manquante");
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const num = (d: D | string) => new D(d).toDecimalPlaces(4).toString().replace(".", ",");
 const MISSING = "Donnée manquante";
 
 /* ───────── Contenu des brouillons (chaînes décimales, jamais de flottant) ───────── */
@@ -544,5 +542,3 @@ export async function expireStaleDrafts(now: Date = new Date(), dbx: DB = defaul
     return rows.length;
   });
 }
-
-export type DraftRow = Draft;

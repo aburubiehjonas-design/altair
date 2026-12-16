@@ -77,7 +77,8 @@ describe("lecture du compte du Club (faux serveur, réponses fictives)", () => {
       toValidate: true, pax: 37, freePax: 1, agency: "VOYAGES EXEMPLE", groupName: "GRP BETA", totalTtc: "1278.00", sourceUpdatedOn: "2026-12-15" }) });
     expect(mapClubReservation({ ...row, montant: 1501.5, statut: "OPTION" })).toEqual({ group: expect.objectContaining({ totalTtc: "1501.50", state: "option" }) });
     expect(mapClubReservation({ ...row, statut: "MODIFICATION" })).toEqual({ group: expect.objectContaining({ state: "confirmee", changeNote: expect.any(String) }) });
-    expect(mapClubReservation({ ...row }, true)).toEqual({ group: expect.objectContaining({ state: "annulee", toValidate: false }) });
+    expect(mapClubReservation({ ...row }, true)).toEqual({ group: expect.objectContaining({ state: "annulee", toValidate: true }) });
+    expect(mapClubReservation({ ...row, confirmation: true }, true)).toEqual({ group: expect.objectContaining({ state: "annulee", toValidate: false }) });
     expect(mapClubReservation({ ...row, heureReservation: null })).toEqual({ ref: "9001", reason: "Heure illisible" });
   });
   it("heures et dates avec fuseau ramenées à Paris", () => {

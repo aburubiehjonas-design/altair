@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
 import {
   changeLoginAction, changePasswordAction, disableMfaAction, enrollAction, regenerateCodesAction, type CodesState, type EnrollState, type FormState,
@@ -12,11 +13,19 @@ function Result({ s }: { s: FormState }) {
   return <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
 }
 
+/** Compte des envois réussis : sert de clé au formulaire, vidé après chaque succès. */
+function useSuccessRound(s: { status: string }): number {
+  const [round, setRound] = useState(0);
+  if (useChanged(s) && s.status === "success") setRound((r) => r + 1);
+  return round;
+}
+
 export function PasswordForm() {
   const [s, a, p] = useActionState(changePasswordAction, idle);
   const aSubmit = useKeptSubmit(s, a);
+  const round = useSuccessRound(s);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-3" key={s.status === "success" ? "ok" + Date.now() : "f"}>
+    <form action={a} onSubmit={aSubmit} className="space-y-3" key={round}>
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div><Label htmlFor="pw-cur" required>Mot de passe actuel</Label><Input id="pw-cur" name="current" type="password" autoComplete="current-password" required /></div>
       <div><Label htmlFor="pw-new" required>Nouveau mot de passe</Label><Input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={6} aria-describedby="pw-hint" /></div>
@@ -32,8 +41,9 @@ export function PasswordForm() {
 export function LoginForm({ email, username }: { email: string; username: string | null }) {
   const [s, a, p] = useActionState(changeLoginAction, idle);
   const aSubmit = useKeptSubmit(s, a);
+  const round = useSuccessRound(s);
   return (
-    <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={s.status === "success" ? "ok" + Date.now() : "f"}>
+    <form action={a} onSubmit={aSubmit} className="space-y-3" data-login-form key={round}>
       <div><Label htmlFor="lg-email" required>E-mail de connexion</Label><Input id="lg-email" name="email" type="email" autoComplete="email" required defaultValue={email} /></div>
       <div><Label htmlFor="lg-user">Nom d&apos;utilisateur (facultatif)</Label><Input id="lg-user" name="username" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={30} defaultValue={username ?? ""} placeholder="ex. jonas" aria-describedby="lg-hint" /></div>
       <p id="lg-hint" className="text-xs text-muted">Pour vous connecter avec lui au lieu de l&apos;e-mail. Minuscules, chiffres, point ou tiret. Laissez vide pour n&apos;utiliser que l&apos;e-mail.</p>

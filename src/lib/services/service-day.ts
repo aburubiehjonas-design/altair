@@ -6,7 +6,7 @@
  * - Cahier de liaison non lu, incidents ouverts, comptage de caisse à la fermeture.
  * Lecture seule : aucune écriture, donc aucun journal d'audit ici.
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dutyFor, type DutyShift } from "@/lib/ops/service";
@@ -17,7 +17,6 @@ import { cleaningDueOn } from "./haccp-routines";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 /** Ancre midi UTC : toujours le même jour civil à Paris. */
-const anchor = (day: string) => new Date(`${day}T12:00:00Z`);
 
 /** Personnes au planning un jour donné dans un établissement (shifts avec salarié, hors absence signalée « non venu »). */
 export async function dayRoster(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb): Promise<DutyShift[]> {
@@ -85,7 +84,6 @@ export async function myServiceDay(ctx: AccessContext, establishmentId: string, 
     },
   };
 }
-export type MyServiceDay = Awaited<ReturnType<typeof myServiceDay>>;
 
 /** Équipes proposées pour une liste de contrôle ou une tâche : celles des salariés de l'établissement, puis les équipes types. */
 export async function establishmentTeams(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb): Promise<string[]> {

@@ -26,7 +26,6 @@ export const metadata: Metadata = { title: "Contrôle des commandes" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const MISSING = <span className="text-xs text-muted">Donnée manquante</span>;
-const eur = (m: Money | null) => (m ? formatEUR(m) : MISSING);
 
 const tone: Record<OrderControlStatus, "warning" | "info" | "success" | "neutral"> = { ecart: "warning", avoir: "info", traite: "neutral", a_completer: "neutral", conforme: "success" };
 const TABS: { key: "" | OrderControlStatus; label: string }[] = [
@@ -55,19 +54,19 @@ function OrderCard({ r, multi, canManage }: { r: OrderControlRow; multi: boolean
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Commande</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
           <p className="num mt-1 text-sm">Commandé : {formatEUR(r.orderedHt)} HT</p>
           <p className="num text-sm">Reçu : {r.receivedHt ? `${formatEUR(r.receivedHt)} HT` : <span className="text-xs text-muted">réception à valider</span>}</p>
         </div>
         <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
           {r.bl.state === "absent" ? <p className="mt-1 text-sm">{MISSING}<span className="block text-xs text-muted">pas encore photographié</span></p>
             : r.bl.state === "echec" ? <p className="mt-1 text-sm text-danger">Illisible, à reprendre en photo</p>
             : <div className="mt-1 space-y-1 text-sm"><p>{r.bl.number ? `BL n° ${r.bl.number}` : "BL lu"}</p><DocStatus status={r.bl.status} gapCount={r.bl.gapCount} />
               {r.bl.gapHt && !r.bl.gapHt.isZero() && <p className="num text-xs text-warning">livré plus cher : +{formatEUR(r.bl.gapHt)} HT</p>}</div>}
         </div>
         <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
           {r.invoice.state === "non_connecte" ? <p className="mt-1 text-sm">{MISSING}<span className="block text-xs text-muted">Pennylane non connecté</span></p>
             : r.invoice.state === "aucune_facture" ? <p className="mt-1 text-sm">{MISSING}<span className="block text-xs text-muted">facture pas encore reçue</span></p>
             : <div className="mt-1 space-y-1 text-sm"><p>{r.invoice.number ? `n° ${r.invoice.number}` : "Facture"}{r.invoice.date ? ` du ${day(r.invoice.date)}` : ""}</p>
@@ -127,10 +126,10 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
         description="Commande, bon de livraison et facture Pennylane côte à côte." />
       {flash && <p className={`mb-4 rounded-lg px-3 py-2 text-sm ${flash.ok ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`} role="status">{flash.text}</p>}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-[13px] font-medium text-muted">À récupérer</p><p className={`${kpi} ${totals.toRecover.isZero() ? "text-fg" : "text-warning"}`}>{formatEUR(totals.toRecover)}</p><p className="mt-2 text-xs text-muted">HT · {totals.counts.ecart} commande{totals.counts.ecart > 1 ? "s" : ""}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Avoirs en attente &gt; {PENDING_CREDIT_DAYS} jours</p><p className={`${kpi} ${pending.length ? "text-warning" : "text-fg"}`}>{formatEUR(pendingTotal)}</p><p className="mt-2 text-xs text-muted">HT · {pending.length} à relancer</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Argent récupéré</p><p className={`${kpi} text-success`}>{formatEUR(recovered.total)}</p><p className="mt-2 text-xs text-muted">HT · {recovered.count} avoir{recovered.count > 1 ? "s" : ""}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Commandes conformes</p><p className={`${kpi} text-fg`}>{totals.counts.conforme} / {rows.length}</p><p className="mt-2 text-xs text-muted">{totals.counts.a_completer} à compléter</p></Card>
+        <Card><p className="text-meta font-medium text-muted">À récupérer</p><p className={`${kpi} ${totals.toRecover.isZero() ? "text-fg" : "text-warning"}`}>{formatEUR(totals.toRecover)}</p><p className="mt-2 text-xs text-muted">HT · {totals.counts.ecart} commande{totals.counts.ecart > 1 ? "s" : ""}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Avoirs en attente &gt; {PENDING_CREDIT_DAYS} jours</p><p className={`${kpi} ${pending.length ? "text-warning" : "text-fg"}`}>{formatEUR(pendingTotal)}</p><p className="mt-2 text-xs text-muted">HT · {pending.length} à relancer</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Argent récupéré</p><p className={`${kpi} text-success`}>{formatEUR(recovered.total)}</p><p className="mt-2 text-xs text-muted">HT · {recovered.count} avoir{recovered.count > 1 ? "s" : ""}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Commandes conformes</p><p className={`${kpi} text-fg`}>{totals.counts.conforme} / {rows.length}</p><p className="mt-2 text-xs text-muted">{totals.counts.a_completer} à compléter</p></Card>
       </div>
 
       {pending.length > 0 && (
@@ -150,10 +149,10 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
 
       <Card>
         <AutoForm className="mb-4 flex flex-wrap items-end gap-2" label="Filtrer les commandes">
-          {multi && <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-          <div><label htmlFor="c-f" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-[13px]"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
-          <div><label htmlFor="c-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Livrées du</label><Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-[13px]" /></div>
-          <div><label htmlFor="c-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">au</label><Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-[13px]" /></div>
+          {multi && <div><label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+          <div><label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg/90">Fournisseur</label><Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta"><option value="">Tous les fournisseurs</option>{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+          <div><label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg/90">Livrées du</label><Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" /></div>
+          <div><label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg/90">au</label><Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" /></div>
           {statut && <input type="hidden" name="statut" value={statut} />}
           <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
         </AutoForm>
@@ -162,7 +161,7 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
           {TABS.map((t) => {
             const n = t.key ? totals.counts[t.key] : rows.length;
             return <Link key={t.key || "all"} href={link(t.key)} aria-current={statut === t.key ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 text-[13px] ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-fg/80 hover:bg-muted/10"}`}>{t.label} <span className="num text-muted">{n}</span></Link>;
+              className={`rounded-full border px-3 py-1 text-meta ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-fg/80 hover:bg-muted/10"}`}>{t.label} <span className="num text-muted">{n}</span></Link>;
           })}
         </nav>
         {truncated && <p className="mb-3 text-xs text-warning">Plus de 300 commandes sur la période : seules les 300 plus récentes sont contrôlées. Resserrez les dates.</p>}

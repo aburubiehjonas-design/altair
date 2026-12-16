@@ -45,6 +45,7 @@ export function HaccpOfflineSync() {
     }
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des saisies gardées hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     const on = () => void flush();
     window.addEventListener("online", on);

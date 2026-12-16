@@ -11,6 +11,7 @@ import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CONTENT_UNITS, D, EXPENSE_CATEGORIES, Money, addDays, compatibleUnits, isMeasureUnit, convertQuantity, valueStock, type DataStatus, type Figure, type Reliability, type ValuationInput, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "./audit";
@@ -312,7 +313,7 @@ export async function saveStockSettings(ctx: AccessContext, establishmentId: str
  */
 export async function stockMovementsUnchecked(ctx: AccessContext, establishmentId: string, sinceExcl: string | null, toIncl: string, dbx: DB = defaultDb) {
   const since = sinceExcl ?? "0001-01-01";
-  const { purchases, receptions } = await purchaseMovementRows(ctx, [establishmentId], toIncl, dbx);
+  const totals = await purchaseMovementTotals(ctx, establishmentId, since, toIncl, dbx);
   const losses = await dbx.select({ itemId: schema.stockLosses.itemId, quantity: schema.stockLosses.quantity, date: schema.stockLosses.lossDate, reason: schema.stockLosses.reason })
     .from(schema.stockLosses)
     .where(and(eq(schema.stockLosses.organizationId, ctx.organizationId), eq(schema.stockLosses.establishmentId, establishmentId), isNull(schema.stockLosses.cancelledAt), lte(schema.stockLosses.lossDate, toIncl)));
@@ -320,12 +321,11 @@ export async function stockMovementsUnchecked(ctx: AccessContext, establishmentI
   /** Dernière entrée (achat ou réception, transfert reçu ; toutes dates ≤ toIncl) : les pertes et les ventes n'en sont pas. */
   const lastInflow = new Map<string, string>();
   const bump = (m: Map<string, string>, k: string, d: string) => { if (!m.has(k) || m.get(k)! < d) m.set(k, d); };
-  for (const p of [...purchases, ...receptions]) {
-    bump(last, p.itemId!, p.date);
-    if (p.kind !== "credit_note") bump(lastInflow, p.itemId!, p.date);
-    if (p.date <= since) continue;
-    const q = new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1);
-    purchased.set(p.itemId!, (purchased.get(p.itemId!) ?? new D(0)).plus(q));
+  for (const t of totals) {
+    bump(last, t.itemId, t.last);
+    if (t.lastInflow) bump(lastInflow, t.itemId, t.lastInflow);
+    if (t.quantity === null) continue;
+    purchased.set(t.itemId, (purchased.get(t.itemId) ?? new D(0)).plus(new D(t.quantity)));
   }
   for (const l of losses) {
     bump(last, l.itemId, l.date);
@@ -337,6 +337,31 @@ export async function stockMovementsUnchecked(ctx: AccessContext, establishmentI
   for (const [id, d] of tr.last) bump(last, id, d);
   for (const [id, d] of tr.lastIn) bump(lastInflow, id, d);
   return { purchased, lost, last, lossReasons, lastInflow, transferIn: tr.transferIn, transferOut: tr.transferOut };
+}
+
+/**
+ * Mêmes entrées que purchaseMovementRows, totalisées par produit dans la base (une ligne par produit, et non toute l'année
+ * d'achats : le stock en continu ne ralentit plus avec l'historique) : dernière date (toutes dates ≤ toIncl), dernière entrée
+ * hors avoir, quantité nette (avoirs déduits) datée dans ]since ; toIncl] (null s'il n'y en a pas).
+ */
+async function purchaseMovementTotals(ctx: AccessContext, establishmentId: string, since: string, toIncl: string, dbx: DB) {
+  const IL = schema.purchaseInvoiceLines, I = schema.purchaseInvoices, OL = schema.purchaseOrderLines, O = schema.purchaseOrders;
+  const signed = sql`case when ${I.kind} = 'credit_note' then -${IL.quantity} else ${IL.quantity} end`;
+  const [purchases, receptions] = await allFor(dbx, [
+    () => dbx.select({ itemId: sql<string>`${IL.itemId}`, last: sql<string>`max(${I.invoiceDate})::text`,
+      lastInflow: sql<string | null>`(max(${I.invoiceDate}) filter (where ${I.kind} <> 'credit_note'))::text`,
+      quantity: sql<string | null>`(sum(${signed}) filter (where ${I.invoiceDate} > ${since}))::text` })
+      .from(IL).innerJoin(I, eq(I.id, IL.invoiceId))
+      .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt), lte(I.invoiceDate, toIncl),
+        sql`${IL.itemId} IS NOT NULL`, isNull(I.purchaseOrderId)))
+      .groupBy(IL.itemId),
+    () => dbx.select({ itemId: OL.itemId, last: sql<string>`max(${O.receivedDate})::text`, lastInflow: sql<string | null>`max(${O.receivedDate})::text`,
+      quantity: sql<string | null>`(sum(${OL.receivedQuantity}) filter (where ${O.receivedDate} > ${since}))::text` })
+      .from(OL).innerJoin(O, eq(O.id, OL.orderId))
+      .where(and(eq(O.organizationId, ctx.organizationId), eq(O.establishmentId, establishmentId), eq(O.status, "received"), lte(O.receivedDate, toIncl)))
+      .groupBy(OL.itemId),
+  ]);
+  return [...purchases, ...receptions];
 }
 
 /**

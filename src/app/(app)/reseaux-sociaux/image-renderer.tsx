@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { loadImage } from "@/lib/react/use-loaded-image";
 import { useRouter } from "next/navigation";
 import { layoutVisual, parseContent, type Brand, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint } from "@/lib/studio/paint";
@@ -7,9 +8,6 @@ import { attachImageAction } from "./actions";
 
 export type PendingImage = { id: string; format: "carre" | "portrait" | "facebook" | "story"; template: StudioTemplate; content: unknown; brand: Brand; photoUrl: string | null; logoUrl: string | null };
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}
 
 /**
  * Dessine dans le navigateur les images des publications qui n'en ont pas encore (publications automatiques,

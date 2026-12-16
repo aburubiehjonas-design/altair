@@ -1,53 +1,81 @@
 # Architecture
 
+Mise à jour le 15/12/2026 (v0.485). Les tailles de chaque bloc, mesurées sur la version en ligne, sont dans
+Admin ALTAIR › Développeurs ; l'historique des choix est dans [DECISIONS.md](DECISIONS.md).
+
 ## Choix : monolithe modulaire (ADR-001)
-Une seule application Next.js (App Router) en TypeScript strict, découpée en couches et modules.
-Les services peuvent être extraits plus tard (workers de synchronisation, IA) sans changer le domaine.
+
+Une seule application Next.js (App Router) en TypeScript strict, découpée en couches. Les écrans ne parlent jamais à la
+base : ils appellent des services, qui portent les règles (un test d'architecture l'impose,
+`tests/unit/architecture.test.ts`).
 
 ```
-Navigateur ──HTTPS──▶ Next.js (React Server Components + Server Actions)
-                         │  src/app/            pages, actions serveur, gardes d'accès
-                         │  src/components/     design system (ui/, brand/, finance/, shell/)
-                         ▼
-                      src/lib/services/       cas d'usage : permission → tenant → validation → transaction → audit
-                         │      │
-                         │      └─▶ src/lib/finance/   ALTAIR FINANCIAL ENGINE (pur, sans E/S, testé)
-                         │          src/lib/imports/   analyse CSV (pur)
-                         ▼
-                      src/lib/db/ (Drizzle ORM) ──▶ PostgreSQL 16
+Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serveur autonome, 2 processus)
+   src/proxy.ts                 en-têtes de sécurité (CSP à nonce), garde des applis des stores, choix du restaurant
+   src/app/(app)/<module>/      écrans connectés : page.tsx (serveur), actions.ts (actions serveur), composants client
+   src/app/<page publique>/     site vitrine, connexion, liens envoyés (devis, signature, désabonnement), /api
+        │
+        ▼
+   src/lib/services/            cas d'usage : assertPermission → organization_id → requireEstablishment → transaction → writeAudit
+        │        └──▶ src/lib/<domaine>/   règles pures et testées (finance, haccp, purchasing, planning…)
+        ▼
+   src/lib/db/                  Drizzle ORM (schema.ts), pool, RLS par organisation (tenant.ts) ──▶ PostgreSQL 16
+   src/lib/integrations/ …      Pennylane, Google, Meta, WhatsApp, Gmail : registre des API vérifiées
+   src/lib/scheduler.ts         tâches de fond (rappels, synchronisations, purges), lancé par src/instrumentation.ts
 ```
 
-## Pile technique (versions vérifiées le 27/11/2026)
+## Carte des dossiers
+
+| Dossier | Contenu | Règle |
+|---|---|---|
+| `src/app/(app)/` | Un dossier par module (`haccp`, `achats`, `planning`, `equipe`, `finance`, `plateforme`…) | `requirePage("permission")` en tête de page ; jamais de `db` |
+| `src/app/` (hors `(app)`) | Pages publiques, liens à jeton, routes `/api` | Jeton lu dans le fragment d'URL (`useUrlToken`) |
+| `src/components/ui/` | Design system : `primitives.tsx`, `Img`, formulaires | Composants sans accès aux données |
+| `src/components/shell/` | Coquille : menu, en-tête, barre d'onglets mobile, pages d'erreur par module | |
+| `src/lib/services/` | ~270 services métier (un fichier par sujet) | Permission + organisation + établissement + journal |
+| `src/lib/finance/` | Moteur financier : `Money`, `toDecimal`, TVA, prorata, `Figure` | Jamais de flottant JavaScript |
+| `src/lib/react/` | Hooks partagés (`useStored`, `useChanged`, `useUrlToken`…) | Pas de `setState` en cascade dans un effet |
+| `src/lib/db/` | `schema.ts`, migrations dans `drizzle/` | Toute table avec `organization_id` passe par la RLS |
+| `src/lib/auth/` | Sessions, permissions, rôles par module, chiffrement des secrets | |
+| `src/lib/log.ts` | Journal serveur en une ligne JSON par message (production) | |
+| `tests/unit/`, `tests/integration/` | Vitest ; l'intégration tourne sur une vraie base | |
+| `tests/e2e/` | Parcours de bout en bout sur le serveur construit | |
+| `mobile/` | Applications des stores (Capacitor), voir [mobile/README.md](mobile/README.md) | Même Node 24 que le site |
+| `deploy/`, `Dockerfile` | Image de production, déploiement, sauvegardes | Voir [docs/exploitation/](docs/exploitation) |
+
+## Pile technique (versions du 15/12/2026)
+
 | Domaine | Choix | Version |
 |---|---|---|
-| Framework | Next.js (App Router, Server Actions) | 16.4.6 |
-| UI | React | 19.3.1 |
-| Langage | TypeScript strict (`noUncheckedIndexedAccess`) | 5.9.3 (TS 7 écarté : trop récent pour l'outillage) |
-| Styles | Tailwind CSS v4 + composants maison style shadcn | 4.3.5 |
-| Base | PostgreSQL | 16 |
+| Framework | Next.js (App Router, actions serveur, sortie autonome) | 16.4.6 |
+| UI | React (règles du compilateur React actives dans ESLint) | 19.3.1 |
+| Langage | TypeScript strict (`noUncheckedIndexedAccess`) | 5.9.3 |
+| Styles | Tailwind CSS v4 + composants maison | 4.3.5 |
+| Base | PostgreSQL, RLS par organisation (ADR-180) | 16 |
 | ORM / migrations | Drizzle ORM / drizzle-kit | 0.45.4 / 0.31.11 |
 | Décimaux | decimal.js (instance clonée, 40 chiffres) | 10.6.0 |
 | Validation | Zod | 4.6.7 |
 | Mots de passe | argon2id (@node-rs/argon2) | 2.2.2 |
-| CSV | PapaParse | 5.7.1 |
 | Tests | Vitest + Playwright | 5.1.0 / 1.63.0 |
-| Gestionnaire de paquets | pnpm (npm 10.9 plante sur la résolution des pairs de Vitest) | 10.28 |
+| Qualité | ESLint (zéro avertissement), knip (code mort) | 9.39.5 / 6.56.0 |
+| Exécution | Node.js 24 (`.nvmrc`, image `node:24-bookworm-slim`), pnpm | 24 / 10.28 |
 
-## Multi-tenant
-Organisation (tenant / client SaaS) → Sociétés (personnes morales, participations) → Établissements.
-Chaque table métier porte `organization_id`. Les services filtrent systématiquement sur le tenant du contexte
-d'accès et vérifient le périmètre d'établissement. Étape suivante prévue : Row Level Security PostgreSQL
-en défense en profondeur (KNOWN_ISSUES K-003).
+## Multi-organisation
 
-## Flux principaux
-- **Import des ventes** : fichier → décodage UTF-8 (repli Windows-1252) → analyse et validation pure → contrôle doublons (fichier SHA-256 + lignes) → transaction unique (lot + lignes + audit).
-- **Résultat estimé** : lecture ventes + charges du périmètre → `computeOperatingResult` (pur, déterministe) → `Figure` traçables → rendu serveur.
+Organisation (compte client) → sociétés → établissements. Chaque table métier porte `organization_id` :
+les services filtrent dessus, et PostgreSQL l'impose en plus par la Row Level Security (ADR-180). Un traitement qui
+traverse volontairement plusieurs organisations (Admin ALTAIR, tâches de fond) passe par `withoutTenant`
+(`src/lib/db/tenant.ts`). Chaque écriture est inscrite dans `audit_log` (chaîné, vérifié chaque nuit).
+
+## Flux d'une requête
+
+1. `src/proxy.ts` pose les en-têtes de sécurité, signe le chemin et garde une appli des stores dans son module.
+2. La page serveur appelle `requirePage("permission")` : session, organisation, établissement retenu.
+3. Elle lit ses données par un service (`getX(ctx, …)`), qui vérifie la permission et le périmètre.
+4. Un formulaire appelle une action serveur (`actions.ts`), qui valide avec Zod puis appelle un service d'écriture.
+5. Le service écrit dans une transaction et ajoute la ligne de journal. Une erreur est contenue par l'`error.tsx` du module.
 
 ## Environnements
-`ALTAIR_ENV` = development | test | staging | production, chacun avec sa propre base. Les données de démonstration
-sont dans une organisation `is_demo` et le seed refuse de s'exécuter en production.
 
-## Évolutions prévues
-File de tâches (pg-boss ou BullMQ/Redis) pour les synchronisations ; OpenTelemetry + Sentry (ou équivalent UE) ;
-stockage documentaire chiffré (S3 compatible, hébergement UE) ; API REST publique documentée (OpenAPI) ; couche
-d'abstraction des fournisseurs IA.
+`ALTAIR_ENV` = development | test | staging | production, chacun avec sa base. Les données de démonstration vivent dans
+une organisation `is_demo` créée par `scripts/seed-demo.ts`, refusée en production.

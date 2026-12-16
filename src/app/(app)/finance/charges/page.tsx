@@ -52,16 +52,16 @@ export default async function ChargesPage({ searchParams }: { searchParams: Prom
                       <td className="w-full min-w-56"><p className="font-medium">{r.label}</p>{(() => {
                         const po = payrollFlags.get(r.id);
                         if (po) return (
-                          <div className="mt-1 text-[11px]" data-payroll-overlap={po.replaced ? "replaced" : po.partial ? "partial" : po.excluded ? "excluded" : "kept"}>
+                          <div className="mt-1 text-xs" data-payroll-overlap={po.replaced ? "replaced" : po.partial ? "partial" : po.excluded ? "excluded" : "kept"}>
                             <Badge tone={po.excluded ? "warning" : "info"}>{po.replaced ? "Remplace la masse salariale estimée" : po.partial ? "Exclue sur les semaines estimées, comptée pour le reste" : po.excluded ? "Exclue : masse salariale estimée retenue" : po.decision === "keep" ? "S'ajoute à la masse salariale estimée" : "Comptée : aucune masse salariale estimée injectée"}</Badge>
                             <p className="mt-1 text-muted">{po.reason} Décision dans Finance › Résultat.</p>
                           </div>
                         );
-                        if (r.category === "payroll") return <p className="text-[11px] text-muted">Salaires et cotisations : aucun jour de masse salariale estimée sur la période affichée, comptée dans le résultat estimé.</p>;
+                        if (r.category === "payroll") return <p className="text-xs text-muted">Salaires et cotisations : aucun jour de masse salariale estimée sur la période affichée, comptée dans le résultat estimé.</p>;
                         const f = flags.get(r.id);
-                        if (!f) return isPurchaseLikeCategory(r.category) ? <p className="text-[11px] text-muted">Aucune facture d&apos;achat de la même catégorie sur la période de la charge : comptée dans le résultat estimé.</p> : null;
+                        if (!f) return isPurchaseLikeCategory(r.category) ? <p className="text-xs text-muted">Aucune facture d&apos;achat de la même catégorie sur la période de la charge : comptée dans le résultat estimé.</p> : null;
                         return (
-                          <div className="mt-1 text-[11px]" data-double-count={f.excluded ? "excluded" : "kept"}>
+                          <div className="mt-1 text-xs" data-double-count={f.excluded ? "excluded" : "kept"}>
                             {f.excluded
                               ? <Badge tone="warning">Exclue du résultat (double comptage {f.confidence === "certain" ? "certain" : "probable"})</Badge>
                               : <Badge tone="info">Conservée{r.doubleCountDecidedAt ? ` (décision du ${new Date(r.doubleCountDecidedAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })})` : ""}</Badge>}

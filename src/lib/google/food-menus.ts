@@ -70,8 +70,5 @@ export function buildFoodMenus(input: { title: string; sections: Section[]; alle
   const body = { menus: sections.length ? [menu] : [] };
   return { body, dishes, skipped, hash: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 32) };
 }
-
-/** Nom v4 du menu d'une fiche : « accounts/1/locations/2/foodMenus ». */
-export const foodMenusName = (locationName: string) => `${locationName}/foodMenus`;
 /** Nom Business Information v1 d'une fiche (« locations/2 ») depuis le nom v4. */
 export const infoLocationName = (locationName: string) => locationName.replace(/^accounts\/[^/]+\//, "");

@@ -2,11 +2,36 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.463, migration 0240).
+- [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.503, migration 0245).
 - [ ] Groupes du Club : brancher la lecture des vraies pages du Club (pages enregistrées par Jonas), puis dépôt d'une fiche PDF en secours.
+- [x] Expérience utilisateur lot 5 : recherche Ctrl K, raccourcis clavier, « Vos pages » et accueil trié selon l'heure (v0.496).
+- [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.495).
+- [x] RH : retirer les entretiens (onglet, alertes, type de document), données gardées (v0.494).
+- [x] Finance : fournisseurs prévenus par e-mail quand leur facture est payée, dans Pennylane ou par la banque (v0.492). Reste : essai réel avec le jeton Pennylane de Jonas (K-537).
+- [x] Expérience utilisateur lot 2c : bouton « Restaurant » dans l'en-tête et choix commun à tous les modules, fil d'Ariane, sommaire de l'administration (v0.482).
+- [x] Expérience utilisateur lot 2b : pages du module dans la colonne de gauche (plus d'onglets dans la page), « Page ▾ » au téléphone, 7 entrées au plus par module, filtres en pastilles (v0.480).
+- [x] Expérience utilisateur lot 2a : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module avec « Plus », menu du compte (v0.479).
+- [x] WhatsApp : envoi automatique payant retiré, annonces gratuites seulement (v0.477).
+- [x] Expérience utilisateur lot 1 « Lisible et touchable » (audit UX v0.462) : plus rien sous 12 px affichés, cibles 44 px au doigt, zoom rendu au site, contrôle a11y étendu + contrôle de nuit (v0.475).
+- [ ] Expérience utilisateur lots 2 (une seule navigation), 4 (écrans de terrain téléphone), 5 (plus vite pour les pros, Ctrl K), puis 3 (design system, après le lot 4 du fil code).
+- [x] Achats v0.473 : lecture des bons de livraison par unité, « Compter en L » (3 fûts = 90 L), « Retirer ce bon ». Reste à étudier : lecture d'une commande importée en Excel/CSV, règles de lecture par fournisseur.
+- [x] Achats v0.472 : rappels « Commander <fournisseur> » retirés (À faire, accueil Achats, notification du matin) ; audit A-20 « Tout est commandé » abandonné (plus de rappel de commande).
+- [x] Vitesse lot 1 « Finance rapide » (test de charge 20 restaurants × 20 salariés, base de 12 mois) : contrôle des commandes / Factures / À payer en lectures groupées, À payer 50 par échéance (v0.468).
+- [x] Vitesse lot 2 « Pages qui ne vieillissent pas » : Planning, Commandes (100 récentes), Réceptions (> 60 jours signalées), accueil Achats, stock en continu, derniers prix, masse salariale lue une fois (v0.476).
+- [ ] Vitesse lots 3 et 4 : serveur et sauvegardes ; nouveau test sur 12 mois (chacun avec le feu vert de Jonas).
+- [x] Audit du code lot 1 « Filets de sécurité » : ESLint en CI (0 erreur, avertissements plafonnés), test d'architecture (droits, organisation, pas de base dans les écrans), Dependabot, .nvmrc, .editorconfig, Node 24 partout (v0.463).
+- [x] Audit du code lot 2 « Grand ménage » : knip en CI, 5 fichiers et plus de 150 fonctions inutilisés retirés, serveur 551 → 268 Mo, SQL paramétré, redirections relatives (bug 0.0.0.0 corrigé) (v0.471).
+- [x] Audit du code lot 3 « Écrans React propres » : 127 alertes corrigées, règles React bloquantes, outils src/lib/react, Img unique, pages d'erreur par module, journal JSON, 0 écran qui lit la base (v0.483).
+- [x] Audit du code lot 5 « Accueil développeur » : README, ARCHITECTURE, CONTRIBUTING réécrits, racine 28 → 16 documents (docs/ par thème), AGENTS.md sans accord permanent, module Admin ALTAIR › Développeurs (carte du code mesurée au build, note de qualité 78/100) (v0.485).
+- [x] Audit du code lot 6 « Tests et applis » : parcours e2e en 13 fichiers par module (rapport, relance ciblée), couverture mesurée en CI avec plancher, 8 services testés, applis lancées dans l'émulateur Android, correctif notifications Apple (v0.488).
+- [ ] Audit du code lot 4 (moment calme) : rangement homogène (formateur, dossiers par domaine), avec le feu vert de Jonas.
 - [x] Base de données lot 1 « Ranger et uniformiser » : listes fermées + contrôles, unités/statuts/heures rangés, coordonnées uniques (déclencheur), 286 index, argent à 19 chiffres, created_at sur 6 tables, tables mortes retirées (v0.461, migration 0238).
 - [x] Base de données lot 2 « Qui a fait quoi » : historique par fiche (6 écrans), journal partout (test), contrôle de la chaîne chaque nuit avec alerte (v0.462, migration 0239).
-- [ ] Base de données lots 3 à 6 : RGPD (catalogue + purges), module Base de données (/plateforme), cube, alertes de sécurité (chacun avec l'accord de Jonas).
+- [x] Base de données lot 3 « Durées de conservation » : 13 règles appliquées chaque nuit, préavis de 30 jours, fiches gardées avec raison, écran Mes données › Durées de conservation (v0.489, migration 0240).
+- [x] Base de données lot 4 « Module Base de données » : Admin ALTAIR › Base de données (carte, tables, fiche masquée, sources, qui a fait quoi, santé), lecture seule, fiches ouvertes journalisées (v0.491).
+- [x] Base de données lot 5 « Cube » : 4 sujets (activité, achats en €, relevés HACCP, heures planifiées), 2 axes au choix, totaux par la base, export Excel (v0.493).
+- [x] Base de données lot 6 « Renforts de sécurité » : garde de nuit du cloisonnement (alerte par e-mail), délai des requêtes, taille et croissance des tables, 4 tables partagées documentées (v0.497, migration 0243). Les 6 lots du chantier sont faits.
+- [x] Adresse IP du journal d'audit effacée après 1 an (choix de Jonas, v0.498, migration 0244).
 - [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Une seule vérité » : une Trésorerie lue dans Pennylane, import de relevé en secours seulement, comparaison comptable sur les mêmes établissements, droit « Écrire dans Pennylane », Mon argent juste (moyenne, centime, × N, food cost sur CA nourriture) (v0.459). Suit le lot 3 « Directeur en 10 s ».
 - [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.
@@ -198,7 +223,7 @@
 - [ ] Passer le bloc Nginx d'ALTAIR en HTTP/2 sur le serveur (`http2 on;`), avec l'accord du porteur.
 - [ ] Réactiver Finance et Pilotage quand le porteur le demande (`SIDES` dans `src/lib/modules/packs.ts`).
 
-- [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](ALTAIR_V2_PILOTE.md).
+- [x] Cartographier les 43 chapitres et ordonner les lots dans [le plan du pilote](docs/produit/ALTAIR_V2_PILOTE.md).
 - [x] Signaler les réponses Gmail illisibles et conserver la position de lecture pour la reprise.
 - [x] Appliquer une première palette rouge pâle sur les composants communs de l'interface.
 - [x] Décliner le nouvel emblème Altaïr sur le site, le favicon et les icônes de l'application.
@@ -222,6 +247,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (16/12/2026, v0.499 « Applications : plus d'écran blanc après la connexion »)
+- [x] Proxy : redirection absolue (500 « Invalid URL » depuis v0.471), page /assistance, fiches des stores sans lien d'inscription.
+- [ ] Jonas : recopier textes + Support URL dans App Store Connect / Play Console, renvoyer les 5 applis à Apple.
 
 ## Terminé (14/12/2026, v0.441 « Achats : télécharger le bon de commande »)
 - [x] Bouton « Télécharger le bon de commande » (navigateur : téléchargement direct ; applications des stores : navigateur du téléphone par lien signé 10 min), fichier « BC-numéro-Fournisseur-date.pdf » (K-501).

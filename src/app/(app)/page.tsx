@@ -22,7 +22,7 @@ import type { ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, CalendarCheck, Landmark, Receipt, Share2, Star, Target, Users, type LucideIcon } from "lucide-react";
 import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
-import { pathHidden, viewOf } from "@/lib/modules/packs";
+import { viewOf } from "@/lib/modules/packs";
 import { PacksHome } from "./packs-home";
 import { homeTodo } from "@/lib/services/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
@@ -35,7 +35,7 @@ const tile = "lift group relative block h-full rounded-[var(--radius-card)] bord
 /** En-tête d'une tuile du centre de commande : pictogramme, libellé et flèche qui apparaît au survol. */
 function TileLabel({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <p className="flex items-center gap-2.5 text-[13px] font-medium text-muted">
+    <p className="flex items-center gap-2.5 text-meta font-medium text-muted">
       <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><I className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1">{children}</span>
       <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
@@ -145,11 +145,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <FigureCard figure={r.beverageCostRatio} previous={n1?.beverageCostRatio} previous2={n2?.beverageCostRatio} lowerIsBetter />
           <FigureCard figure={r.laborCostRatio} previous={n1?.laborCostRatio} previous2={n2?.laborCostRatio} lowerIsBetter />
         </section>
-        <p className="text-[11px] text-muted" data-cogs-method={r.cogsMethod.method}>
+        <p className="text-xs text-muted" data-cogs-method={r.cogsMethod.method}>
           Coût des marchandises : {r.cogsMethod.label}{r.excludedExpenses.length ? ` · ${r.excludedExpenses.length} charge(s) exclue(s) pour double comptage` : ""} · <Link href={`/finance/resultat?${resultQuery}`} className="text-accent hover:underline">Détail</Link>
         </p>
         {methodChanges.length > 0 && (
-          <p className="text-[11px] text-warning" data-cogs-method-change>
+          <p className="text-xs text-warning" data-cogs-method-change>
             Comparaison à lire avec prudence : le coût des marchandises n&apos;est pas calculé de la même façon {methodChanges.join(" ; ")} (marge brute, ratios, charges et résultat).
           </p>
         )}
@@ -256,7 +256,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-40" />
         <div className="relative flex flex-col gap-7 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />{s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span></p>
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />{s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span></p>
             <p className="mt-3 font-serif text-[38px] leading-[1.05] text-fg sm:text-[46px]">{greeting()}, {s.user.displayName.split(/\s+/)[0]}.</p>
             <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Centre de commande</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{scopeLabel}. Chaque chiffre indique sa source, sa formule et son statut. Aucune estimation n&apos;est présentée comme un résultat comptable.</p>
@@ -281,7 +281,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         ))}
         {!groups.length && <EmptyState title="Aucun bloc affiché" action={<Link href="/tableau-de-bord" className={buttonClass("secondary", "sm")}>Choisir les blocs</Link>}>Votre centre de commande est vide : choisissez une fonction ou les blocs à afficher.</EmptyState>}
       </div>
-      <p className="mt-6 text-[11px] text-muted" data-layout-hint>
+      <p className="mt-6 text-xs text-muted" data-layout-hint>
         Affichage : {presetLabel(layout.preset)}{!layout.saved && layout.suggested !== "complet" ? " (proposé pour votre fonction)" : ""} · <Link href="/tableau-de-bord" className="text-accent hover:underline">Personnaliser le centre de commande</Link>
       </p>
     </>

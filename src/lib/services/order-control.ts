@@ -19,7 +19,7 @@ import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type DocumentMatch, type Period } from "@/lib/finance";
-import { deliveryNoteControlUnchecked, pennylaneInvoiceUnchecked, prefetchPennylaneInvoices, type PennylaneInvoiceState } from "./supplier-control";
+import { deliveryNoteControlUnchecked, pennylaneInvoiceUnchecked, prefetchLatestScans, prefetchPennylaneInvoices, type PennylaneInvoiceState } from "./supplier-control";
 
 /** Une demande d'avoir sans réponse depuis plus de 7 jours est à relancer. */
 export const PENDING_CREDIT_DAYS = 7;
@@ -107,7 +107,8 @@ export async function orderControlBoard(ctx: AccessContext, establishmentIds: st
   // proche en date) : les autres commandes du même fournisseur restent « facture pas encore dans Pennylane ».
   const invoices = new Map<string, Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>>();
   const owner = new Map<string, { orderId: string; received: boolean; dist: number }>();
-  const pre = await prefetchPennylaneInvoices(ctx, list.map((x) => x.order), dbx); // audit Finance F-22 : une lecture pour tout le tableau
+  // Audit Finance F-22 + test de charge 20 restaurants (v0.468) : factures, lignes attendues et bons de livraison lus une fois pour tout le tableau.
+  const [pre, scans] = await Promise.all([prefetchPennylaneInvoices(ctx, list.map((x) => x.order), dbx), prefetchLatestScans(ctx, ids, dbx)]);
   for (const { order: o } of list) {
     const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, pre);
     invoices.set(o.id, pl);
@@ -128,7 +129,7 @@ export async function orderControlBoard(ctx: AccessContext, establishmentIds: st
       creditedHt: Money.sum(c.filter((x) => x.status === "accepted" && x.creditedHt).map((x) => Money.of(x.creditedHt!))),
       open: c.filter((x) => x.status === "open" || x.status === "sent").length,
     };
-    const blc = await deliveryNoteControlUnchecked(ctx, o, dbx);
+    const blc = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected: pre.expected });
     const bl: OrderControlRow["bl"] = {
       state: !blc.scan ? "absent" : blc.scan.status === "lu" && blc.match ? "lu" : "echec",
       number: blc.scan?.extracted?.number ?? null, status: blc.match?.status ?? null, gapCount: blc.match?.gapCount ?? 0, gapHt: blc.match ? overchargedHt(blc.match) : null,

@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,12 +40,12 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
               <tbody>
                 {r.lines.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.label}{receptionCategoryLabel(l.category) !== l.label && <p className="text-[11px] text-muted">{receptionCategoryLabel(l.category)}</p>}</td>
-                    <td className="num text-right">{l.temperature ? formatTemperature(l.temperature) : "—"}{l.tempMax && <p className="text-[11px] text-muted">max {formatTemperature(l.tempMax)}</p>}</td>
+                    <td>{l.label}{receptionCategoryLabel(l.category) !== l.label && <p className="text-xs text-muted">{receptionCategoryLabel(l.category)}</p>}</td>
+                    <td className="num text-right">{l.temperature ? formatTemperature(l.temperature) : "—"}{l.tempMax && <p className="text-xs text-muted">max {formatTemperature(l.tempMax)}</p>}</td>
                     <td className="num">{l.dlc ? day(l.dlc) : "—"}</td>
                     <td className="text-xs">{l.lotNumber ?? "—"}</td>
                     <td>{l.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
-                      {!l.packagingOk && <p className="text-[11px] text-danger">Emballage abîmé</p>}{!l.labelOk && <p className="text-[11px] text-danger">Étiquetage absent ou illisible</p>}</td>
+                      {!l.packagingOk && <p className="text-xs text-danger">Emballage abîmé</p>}{!l.labelOk && <p className="text-xs text-danger">Étiquetage absent ou illisible</p>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -66,8 +67,7 @@ export default async function ReceptionPage({ params, searchParams }: { params: 
           </dl>
           {r.hasPhoto && (
             <a href={`/haccp/receptions/${c.id}/photo`} target="_blank" rel="noopener" className="mt-4 block" data-reception-photo-view>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/haccp/receptions/${c.id}/photo`} alt="Photo du bon de livraison" className="max-h-72 w-full rounded-xl border border-border object-cover" />
+              <Img src={`/haccp/receptions/${c.id}/photo`} alt="Photo du bon de livraison" className="max-h-72 w-full rounded-xl border border-border object-cover" />
             </a>
           )}
           {hasPermission(s.ctx, "haccp.record") && !c.cancelledAt && <Link href={`/haccp/receptions/nouvelle?corrige=${c.id}`} className={`${buttonClass("secondary")} mt-4 w-full justify-center print:hidden`}>Corriger cette réception</Link>}

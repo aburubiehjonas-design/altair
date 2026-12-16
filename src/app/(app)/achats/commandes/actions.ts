@@ -6,8 +6,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
-import { SupplierControlError, acknowledgeSupplierGaps, scanDeliveryNote } from "@/lib/services/supplier-control";
-import { prepareOrderFromPlan } from "@/lib/services/order-planning";
+import { SupplierControlError, acknowledgeSupplierGaps, removeDeliveryNoteScan, scanDeliveryNote } from "@/lib/services/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/credit-auto";
 import { recordReceptionTemperatures } from "@/lib/services/reception-haccp";
 import { RECEPTION_CATEGORIES, type ReceptionCategory } from "@/lib/haccp/rules";
@@ -136,21 +135,22 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
   return { status: "success", message: !m ? "Bon de livraison lu." : m.status === "ok" ? "Bon de livraison lu : conforme à la commande, au détail près." : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).` };
 }
 
+/** Retirer le bon de livraison lu (mauvaise photo, mauvais document). */
+export async function removeDeliveryNoteScanAction(f: FormData): Promise<void> {
+  return quietAction("removeDeliveryNoteScanAction", async () => {
+    const s = await requirePage("purchases.manage");
+    const id = str(f, "id");
+    await removeDeliveryNoteScan(s.ctx, id, str(f, "scan"));
+    revalidatePath(`/achats/commandes/${id}`);
+  });
+}
+
 export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> {
   return quietAction("acknowledgeSupplierGapsAction", async () => {
     const s = await requirePage("purchases.manage");
     await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
     revalidatePath("/", "layout");
   });
-}
-
-/** Commandes du jour (v0.171) : brouillon prérempli avec les quantités proposées, ouvert pour relecture. */
-export async function prepareFromPlanAction(_p: OrderState, f: FormData): Promise<OrderState> {
-  const s = await requirePage("purchases.manage");
-  let id: string;
-  try { id = (await prepareOrderFromPlan(s.ctx, str(f, "establishmentId"), str(f, "supplierId"))).id; } catch (e) { return toError(e); }
-  revalidatePath("/achats/commandes", "layout");
-  redirect(`/achats/commandes/${id}`);
 }
 
 /** Validation en un clic (v0.401) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */

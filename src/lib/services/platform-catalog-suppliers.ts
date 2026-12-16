@@ -278,15 +278,6 @@ export async function addSuppliersAndOffers(tx: Tx, organizationId: string, supp
   return { suppliers: addedSuppliers, offers: addedOffers };
 }
 
-/** Copie de départ : fournisseurs visibles de la base et leurs prix sur des produits actifs. */
-export async function seedOrganizationSuppliers(tx: Tx, organizationId: string, userId: string | null) {
-  const suppliers = await tx.select().from(S()).where(and(isNull(S().archivedAt), isNull(S().hiddenAt)));
-  if (!suppliers.length) return { suppliers: 0, offers: 0 };
-  const offers = await tx.select({ o: O() }).from(O()).innerJoin(schema.platformCatalogItems, eq(schema.platformCatalogItems.id, O().itemId))
-    .where(and(isNull(O().archivedAt), isNull(schema.platformCatalogItems.archivedAt), inArray(O().supplierId, suppliers.map((s) => s.id))));
-  return addSuppliersAndOffers(tx, organizationId, suppliers, offers.map((r) => r.o), userId);
-}
-
 /* ───────────── Report des modifications ───────────── */
 
 /** Reporte une fiche modifiée, champ par champ, chez les restaurants qui ont encore l'ancienne valeur de ce champ. */
@@ -718,7 +709,7 @@ export async function supplierAccountsUnscoped(userId: string, supplierId: strin
 }
 
 /** Le compte utilise ce fournisseur (coché si compte limité, plus masqué) : fiche et prix arrivent aussitôt. */
-export async function useSupplierForAccount(tx: Tx, base: PSupplier, organizationId: string, userId: string): Promise<number> {
+export async function linkSupplierToAccount(tx: Tx, base: PSupplier, organizationId: string, userId: string): Promise<number> {
   const [o] = await tx.select({ r: schema.organizations.platformSuppliersRestricted }).from(schema.organizations).where(eq(schema.organizations.id, organizationId));
   if (o?.r) await tx.insert(schema.platformSupplierAssignments).values({ organizationId, supplierId: base.id, createdBy: userId }).onConflictDoNothing();
   const H = schema.platformSupplierHidden;
@@ -736,7 +727,7 @@ export async function setSupplierForAccountUnscoped(userId: string, supplierId: 
     const base = await loadSupplier(tx, supplierId);
     await loadAccount(tx, organizationId);
     let changed: number;
-    if (use) changed = await useSupplierForAccount(tx, base, organizationId, userId);
+    if (use) changed = await linkSupplierToAccount(tx, base, organizationId, userId);
     else {
       await tx.insert(schema.platformSupplierHidden).values({ supplierId, organizationId, createdBy: userId }).onConflictDoNothing();
       changed = await hideSupplierForOrg(tx, supplierId, organizationId, userId);
@@ -763,7 +754,7 @@ export async function setAccountOfferPriceInTx(tx: Tx, offer: POffer, organizati
   if (linked.length) return { added: 0 };
   if (offer.restricted) await tx.insert(schema.platformOfferAssignments).values({ offerId: offer.id, organizationId, createdBy: userId }).onConflictDoNothing();
   const base = await loadSupplier(tx, offer.supplierId);
-  await useSupplierForAccount(tx, base, organizationId, userId);
+  await linkSupplierToAccount(tx, base, organizationId, userId);
   const r = await addSuppliersAndOffers(tx, organizationId, [base], [offer], userId);
   return { added: r.offers };
 }

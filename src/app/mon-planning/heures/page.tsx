@@ -78,7 +78,7 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-muted">Semaine entière, comparée au contrat.</p>
+          <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat.</p>
         </section>
 
         <div className="space-y-4">
@@ -99,7 +99,7 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
                   </tbody>
                 </table>
               )}
-              <p className="mt-2 text-[11px] text-muted">Remis à 0 au 1er janvier.</p>
+              <p className="mt-2 text-xs text-muted">Remis à 0 au 1er janvier.</p>
             </section>
           )}
 
@@ -117,10 +117,10 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
                 </>
               )}
               {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && <p className="mt-2 flex justify-between text-sm"><span>Repos compensateur</span><strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>{fmtRestHours(leave.rc.balanceMin)}</strong></p>}
-              <p className="mt-2 text-[11px] text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}. <Link href="/mon-planning/absences" className="font-medium text-accent">Demander une absence</Link></p>
+              <p className="mt-2 text-xs text-muted">En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}. <Link href="/mon-planning/absences" className="font-medium text-accent">Demander une absence</Link></p>
             </section>
           )}
-          <p className="text-center text-[11px] text-muted">Indicatif : le bulletin de paie fait foi.</p>
+          <p className="text-center text-xs text-muted">Indicatif : le bulletin de paie fait foi.</p>
         </div>
       </div>
     </>

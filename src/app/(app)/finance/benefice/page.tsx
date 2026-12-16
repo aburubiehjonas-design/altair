@@ -93,9 +93,9 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
     try { return await getProfitBreakdown(s.ctx, scope.establishmentIds, p, { granularity: "month", compare: yearMode }); }
     catch (e) { if (e instanceof ProfitError) return null; throw e; }
   };
-  const y1 = data ? (compare === yearMode ? data : await sideCall(data.period)) : null;
+  // Test de charge 20 restaurants (v0.468) : les deux années de comparaison se calculent en même temps.
   const p1 = data ? comparisonPeriod(data.period, yearMode) : null;
-  const y2 = p1 ? await sideCall(p1) : null;
+  const [y1, y2] = await Promise.all([data ? (compare === yearMode ? data : sideCall(data.period)) : null, p1 ? sideCall(p1) : null]);
   const yearOf = (p: { from: string; to: string } | null | undefined) => (!p ? undefined : p.from.slice(0, 4) === p.to.slice(0, 4) ? p.from.slice(0, 4) : `${p.from.slice(0, 4)}-${p.to.slice(2, 4)}`);
   const n1 = y1?.total.compare?.line, n2 = y2?.total.compare?.line;
   const n1Label = yearOf(y1?.comparePeriod), n2Label = yearOf(y2?.comparePeriod);
@@ -130,7 +130,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
         {granularity === "hour" && (
           <form method="get" action="/finance/benefice" className="flex items-end gap-2" aria-label="Choisir le jour">
             {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour", cmp: compare }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-            <div><Label htmlFor="b-jour">Jour détaillé</Label><Input id="b-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={data?.hourly?.date ?? scope.period.to} className="h-9 text-[13px]" /></div>
+            <div><Label htmlFor="b-jour">Jour détaillé</Label><Input id="b-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={data?.hourly?.date ?? scope.period.to} className="h-9 text-meta" /></div>
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Voir</button>
           </form>
         )}
@@ -194,8 +194,8 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                       <tr key={r.key} data-bucket={r.key}>
                         <td className="whitespace-nowrap">
                           {granularity === "day" ? <Link className="hover:text-accent hover:underline" href={q({ maille: "hour", jour: r.key })} title="Voir heure par heure">{r.label}</Link> : r.label}
-                          {granularity === "day" && weatherLabel(context?.weather.get(r.key)) && <span className="block text-[11px] text-muted" data-weather>{weatherLabel(context?.weather.get(r.key))}</span>}
-                          {r.compare && <span className="block text-[11px] text-muted">vs {frDate(r.compare.period.from)}{r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}{granularity === "day" && weatherLabel(context?.weather.get(r.compare.period.from)) ? ` (${weatherLabel(context?.weather.get(r.compare.period.from))})` : ""}</span>}
+                          {granularity === "day" && weatherLabel(context?.weather.get(r.key)) && <span className="block text-xs text-muted" data-weather>{weatherLabel(context?.weather.get(r.key))}</span>}
+                          {r.compare && <span className="block text-xs text-muted">vs {frDate(r.compare.period.from)}{r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}{granularity === "day" && weatherLabel(context?.weather.get(r.compare.period.from)) ? ` (${weatherLabel(context?.weather.get(r.compare.period.from))})` : ""}</span>}
                         </td>
                         <LineCells line={r.line} prev={r.compare?.line} />
                       </tr>
@@ -224,7 +224,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                       <tbody>
                         {dishes.rows.map((r) => (
                           <tr key={r.key} data-dish={r.key}>
-                            <td>{r.label}<span className="block text-[11px] text-muted">{r.group}</span></td>
+                            <td>{r.label}<span className="block text-xs text-muted">{r.group}</span></td>
                             <td className="num text-right">{qty(r.quantity)}</td>
                             <td className="num text-right text-muted">{money(r.unitPrice)}</td>
                             <td className="num text-right">{money(r.revenueHt)}</td>
@@ -270,7 +270,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
               </div>
               {context.sources.length === 0 ? <p className="mt-2 text-xs text-muted">Première lecture des données publiques en attente (elle se fait automatiquement chaque matin).</p>
                 : context.sources.filter((x) => x.lastError).map((x) => <p key={x.source} className="mt-2 text-xs text-warning">{x.source === "insee" ? "INSEE" : "Météo-France"} : dernière lecture en échec ({x.lastError}). Nouvel essai automatique.</p>)}
-              <p className="mt-2 text-[11px] text-muted">L&apos;INSEE publie l&apos;occupation hôtelière avec environ deux mois de décalage : le mois en cours reste « Donnée manquante ».</p>
+              <p className="mt-2 text-xs text-muted">L&apos;INSEE publie l&apos;occupation hôtelière avec environ deux mois de décalage : le mois en cours reste « Donnée manquante ».</p>
             </Card>
           )}
 

@@ -55,19 +55,19 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">Équipe</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:hidden">
           <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}><Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel</a>
           {canManage && <Link href="/equipe/importer" className={buttonClass("secondary", "md") + " rounded-full"} data-team-import-link><Upload className="h-4 w-4" aria-hidden /> Importer</Link>}
           {canManage && <Link href="/equipe/nouveau" className={buttonClass("primary", "md") + " rounded-full"}><Plus className="h-4 w-4" aria-hidden /> Ajouter un collaborateur</Link>}
         </div>
       </div>
       {p("supprime") === "1" && <div className="mb-4"><Alert tone="success" title="Fiche salarié supprimée." /></div>}
-      <TeamFiltersForm>
+      <TeamFiltersForm active={[scope.selection !== "all" && scope.establishments.length > 1, !!role, !!p("contrat"), status !== "actifs", sort !== "nom"].filter(Boolean).length} search={
         <div className="relative">
           <label htmlFor="t-q" className="sr-only">Rechercher</label>
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input id="t-q" name="q" type="search" defaultValue={p("q")} placeholder="Rechercher par prénom, nom ou matricule." className="h-11 w-full rounded-full pl-10 text-[14px]" />
-        </div>
+        </div>}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
           <div><label htmlFor="t-e" className="sr-only">Établissement</label>
             <Select id="t-e" name="e" defaultValue={scope.selection} className={filterClass}>
@@ -99,10 +99,33 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <EmptyState title={status === "actifs" && !p("q") && !role && !p("contrat") ? "Aucun collaborateur" : "Aucun résultat"}
           action={canManage ? <Link href="/equipe/nouveau" className={buttonClass("secondary", "sm")}>Ajouter un collaborateur</Link> : undefined} />
       ) : (
-        <div className="overflow-x-auto" data-team-list>
+        <>
+        {/* Téléphone (UX-25) : une carte par salarié ; le tableau reste à l'ordinateur. */}
+        <ul className="space-y-2 md:hidden" data-team-cards>
+          {rows.map(({ employee: e, establishmentName }) => {
+            const r = roleOf(e.userId);
+            const account = e.userId ? accounts.get(e.userId) : undefined;
+            return (
+              <li key={e.id}>
+                <Link href={`/equipe/${e.id}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs touch-manipulation">
+                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-sm font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-fg">{e.firstName} {e.lastName.toUpperCase()}{e.archivedAt ? " · sorti" : ""}</span>
+                    <span className="block truncate text-meta text-muted">{establishmentName}{e.team ? ` / ${e.team}` : ""}</span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">{ROLE_LABEL[r]}</Badge> : <Badge className="text-xs font-medium">Sans accès</Badge>}
+                      {account && <Badge tone={account.accepted ? "success" : "info"} className="text-xs font-medium">{account.accepted ? "Invitation acceptée" : "Invitation envoyée"}</Badge>}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="overflow-x-auto max-md:hidden" data-team-list>
           <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[14px]">
             <thead>
-              <tr className="text-left text-[13px] font-semibold text-fg">
+              <tr className="text-left text-meta font-semibold text-fg">
                 <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
                 <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
                 <th className="bg-surface-2 px-3 py-3.5">Email</th>
@@ -120,21 +143,21 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <tr key={e.id} className="[&>td]:border-b [&>td]:border-border">
                     <td className="py-3.5 pl-6 pr-3">
                       <div className="flex items-center gap-3">
-                        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[13px] font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
+                        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-meta font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
                         <span className="min-w-0">
                           <Link href={`/equipe/${e.id}`} className="font-medium text-fg underline-offset-2 hover:text-accent hover:underline">{e.firstName} {e.lastName.toUpperCase()}</Link>
                           {e.archivedAt && <Badge className="ml-2">Sorti</Badge>}
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3.5">{r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-[12px] font-medium">{ROLE_LABEL[r]}</Badge> : <span className="text-muted">Sans accès</span>}</td>
+                    <td className="px-3 py-3.5">{r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">{ROLE_LABEL[r]}</Badge> : <span className="text-muted">Sans accès</span>}</td>
                     <td className="px-3 py-3.5 [overflow-wrap:anywhere]">{e.email ? <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a> : <span className="text-muted">Non renseigné</span>}</td>
                     <td className="num whitespace-nowrap px-3 py-3.5">{e.phone ? <a href={`tel:${e.phone}`} className="hover:text-accent">{formatPhone(e.phone)}</a> : <span className="text-muted">Non renseigné</span>}</td>
                     <td className="px-3 py-3.5">{establishmentName}{e.team ? ` / ${e.team}` : ""}</td>
                     <td className="py-3.5 pl-3 pr-6">
-                      {account ? (account.accepted ? <Badge tone="success" className="text-[12px] font-medium">Acceptée</Badge> : <Badge tone="info" className="text-[12px] font-medium">Envoyée</Badge>) : (
+                      {account ? (account.accepted ? <Badge tone="success" className="text-xs font-medium">Acceptée</Badge> : <Badge tone="info" className="text-xs font-medium">Envoyée</Badge>) : (
                         <span className="inline-flex items-center gap-1">
-                          <Badge className="text-[12px] font-medium">Non envoyée</Badge>
+                          <Badge className="text-xs font-medium">Non envoyée</Badge>
                           {canManage && !e.archivedAt && e.email && <InviteButton employeeId={e.id} name={name} />}
                         </span>
                       )}
@@ -145,7 +168,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             </tbody>
           </table>
         </div>
+        </>
       )}
+      {/* Téléphone : actions secondaires sous la liste, « Ajouter » flottant au-dessus de la barre du bas. */}
+      <div className="mt-6 flex flex-wrap gap-2 md:hidden">
+        <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}><Download className="h-4 w-4" aria-hidden /> Registre unique du personnel</a>
+        {canManage && <Link href="/equipe/importer" className={buttonClass("secondary", "md") + " rounded-full"}><Upload className="h-4 w-4" aria-hidden /> Importer</Link>}
+      </div>
+      {canManage && <Link href="/equipe/nouveau" aria-label="Ajouter un collaborateur" className="fixed bottom-[calc(var(--tabbar-h)+1rem)] right-4 z-20 inline-flex h-14 items-center gap-2 rounded-full bg-accent px-5 font-semibold text-white shadow-lg md:hidden" data-team-add-fab><Plus className="h-5 w-5" aria-hidden />Ajouter</Link>}
+      <div className="h-16 md:hidden" aria-hidden />
     </>
   );
 }

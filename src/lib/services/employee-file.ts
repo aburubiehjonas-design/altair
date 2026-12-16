@@ -3,7 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -126,9 +126,6 @@ export const hoursLabel = (min: number) => `${Math.floor(min / 60)}h${String(min
 /* ------------------------------------------------------------------ Disponibilités */
 
 export const WEEKDAY_LABELS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
-export const AVAILABILITY_STATUS = [
-  { code: "disponible", label: "Disponible" }, { code: "partiel", label: "Disponible sur un créneau" }, { code: "indisponible", label: "Indisponible" },
-] as const;
 export type AvailabilityDay = { weekday: number; status: "disponible" | "partiel" | "indisponible"; fromTime: string | null; toTime: string | null; note: string | null; set: boolean };
 
 /** Sept jours, du lundi au dimanche ; un jour jamais renseigné est « Disponible » (aucune restriction déclarée). */
@@ -361,13 +358,4 @@ export async function generateToEmployeeFiles(ctx: AccessContext, employeeId: st
   const { bytes, fileName } = await generateHrDocument(ctx, e.id, input.kind, input.contractId, dbx, input.options ?? {});
   const category = input.category || signatureFileCategory(input.kind);
   return uploadEmployeeFile(ctx, e.id, { category, title, fileName, bytes, visibleToEmployee: input.visibleToEmployee ?? false }, dbx);
-}
-
-/** Contrats d'un salarié pour les listes de choix (« CDI · 01/02/2026 »). */
-export async function contractOptions(ctx: AccessContext, employeeIds: string[], dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.view");
-  if (!employeeIds.length) return [];
-  const C = schema.employeeContracts;
-  return dbx.select({ id: C.id, employeeId: C.employeeId, kind: C.kind, startDate: C.startDate, amendsId: C.amendsId }).from(C)
-    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, employeeIds))).orderBy(desc(C.startDate));
 }

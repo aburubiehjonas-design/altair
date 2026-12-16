@@ -83,13 +83,13 @@ export default async function ThermometersPage({ searchParams }: { searchParams:
                     <p className="font-medium">{c.thermometer} <Badge tone={c.conform ? "success" : "danger"} className="ml-1">{c.conform ? "Fiable" : "Non fiable"}</Badge></p>
                     <p className="text-xs text-muted">{fmtDateTime(c.checkedAt)} · eau glacée : <strong className="text-fg">{fmt(c.measured)}</strong> (écart {fmt(c.deviation)}) · {c.by}</p>
                     {c.action && <p className="text-xs">Action : {thermoActionLabel(c.action)}{c.comment && ` · ${c.comment}`}</p>}
-                    {c.cancelledAt && <p className="text-[11px] text-danger">Annulée : {c.cancelReason}</p>}
+                    {c.cancelledAt && <p className="text-xs text-danger">Annulée : {c.cancelReason}</p>}
                   </div>
                   {!c.cancelledAt && canManage && <CancelForm id={c.id} action={cancelThermometerCheckAction} />}
                 </li>
               ))}</ul>
             )}
-            <p className="mt-4 text-[11px] text-muted">Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C : inscrit aux actions correctives.</p>
+            <p className="mt-4 text-xs text-muted">Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C : inscrit aux actions correctives.</p>
           </Card>
         </div>
       )}

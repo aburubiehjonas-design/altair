@@ -1,32 +1,63 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { subPageActive, useRegisterSubPages, type SubPage } from "./sub-pages";
 
-/** Onglets d'un module. `match` : préfixes supplémentaires qui activent l'onglet ; `exclude` : préfixes qui ne l'activent jamais. */
-/** `phoneHiddenAt` : pages où les onglets sont masqués sur téléphone (accueil d'un module déjà pensé pour le doigt). */
-export function SubNav({ items, label, phoneHiddenAt = [] }: { items: { href: string; label: string; match?: string[]; exclude?: string[]; exact?: boolean }[]; label: string; phoneHiddenAt?: string[] }) {
+/**
+ * Sous-pages d'un module. `match` : préfixes supplémentaires qui activent l'entrée ; `exclude` : préfixes qui ne l'activent jamais.
+ * `phoneHiddenAt` : pages où le choix de page est masqué sur téléphone (accueil d'un module déjà pensé pour le doigt).
+ *
+ * Une seule navigation (audit UX lot 2b, UX-01) : à l'ordinateur, les sous-pages s'affichent dans la colonne de gauche,
+ * sous l'entrée active (sub-pages.tsx) ; la rangée d'onglets ne reste dans la page que si la colonne est repliée en icônes.
+ * Au téléphone et à la tablette en portrait, un seul bouton « Page ▾ » ouvre la liste des pages du module.
+ */
+/** `register={false}` : la page inscrit elle-même ses niveaux (onglets RH) ; seul le bouton du téléphone est rendu. */
+export function SubNav({ items, label, phoneHiddenAt = [], depth = 0, register = true }: { items: SubPage[]; label: string; phoneHiddenAt?: string[]; depth?: number; register?: boolean }) {
   const path = usePathname();
-  const nav = useRef<HTMLElement>(null);
-  const active = (i: (typeof items)[number]) => !(i.exclude ?? []).some((x) => path.startsWith(x))
-    && ((i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/")) || (i.match ?? []).some((m) => path.startsWith(m)));
-  // Bande plus large que l'écran : l'onglet actif est amené au centre (sans faire défiler la page).
-  useEffect(() => {
-    const el = nav.current;
-    const current = el?.querySelector<HTMLElement>("[aria-current='page']");
-    if (el && current && el.scrollWidth > el.clientWidth) el.scrollLeft = current.offsetLeft - (el.clientWidth - current.offsetWidth) / 2;
-  }, [path]);
+  useRegisterSubPages(label, items, depth, register);
+  const current = items.find((i) => subPageActive(path, i));
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === path;
   return (
-    // Téléphone (v0.365) : pastilles arrondies qui défilent au doigt, l'active en couleur ; ordinateur : onglets soulignés.
-    <div className={`print:hidden ${phoneHiddenAt.includes(path) ? "hidden sm:block" : ""} relative -mx-4 mb-5 px-4 sm:mx-0 sm:mb-7 sm:border-b sm:border-border sm:px-0`}>
-      <nav ref={nav} aria-label={label} className="flex gap-1.5 overflow-x-auto py-0.5 [mask-image:linear-gradient(90deg,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] after:w-8 after:shrink-0 after:content-[''] sm:-mb-px sm:gap-1 sm:py-0">
-        {items.map((i) => (
-          <Link key={i.href} href={i.href} aria-current={active(i) ? "page" : undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full sm:min-h-0 px-3.5 py-2 text-[13px] touch-manipulation sm:rounded-none sm:rounded-t-lg sm:border-b-2 sm:px-3 sm:py-2.5 sm:text-sm ${active(i) ? "bg-accent font-semibold text-white sm:border-accent sm:bg-transparent sm:text-fg" : "bg-surface font-medium text-fg/75 ring-1 ring-border sm:border-transparent sm:bg-transparent sm:text-muted sm:ring-0 sm:hover:bg-surface-2/60 sm:hover:text-fg"}`}>
-            {i.label}
-          </Link>
-        ))}
-      </nav>
+    <div className="print:hidden" data-subnav>
+      <div className={`relative mb-4 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`} data-subnav-picker>
+        <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpenAt(open ? null : path)}
+          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-fg ring-1 ring-border touch-manipulation">
+          <span className="sr-only">{label} : </span>
+          <span className="truncate">{current?.label ?? label}</span>
+          <ChevronDown className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        {open && (
+          <>
+            <button type="button" aria-label="Fermer la liste des pages" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenAt(null)} />
+            <nav aria-label={label} className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 shadow-lg">
+              {items.map((i) => {
+                const active = i === current;
+                return (
+                  <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} onClick={() => setOpenAt(null)}
+                    className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-[15px] touch-manipulation ${active ? "bg-accent-soft font-semibold text-accent" : "font-medium text-fg hover:bg-surface-2"}`}>
+                    <span className="flex-1 truncate">{i.label}</span>
+                    {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#C0262D] px-1 text-xs font-bold text-white">{i.badge}</span> : null}
+                  </Link>
+                );
+              })}
+            </nav>
+          </>
+        )}
+      </div>
+      {/* Colonne repliée en icônes (ou planning sur tablette paysage) : les sous-pages restent en onglets dans la page. */}
+      {register && <div className="page-subnav relative mb-7 hidden border-b border-border">
+        <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          {items.map((i) => (
+            <Link key={i.href} href={i.href} aria-current={i === current ? "page" : undefined}
+              className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-t-lg border-b-2 px-3 py-2.5 text-sm ${i === current ? "border-accent font-semibold text-fg" : "border-transparent font-medium text-muted hover:bg-surface-2/60 hover:text-fg"}`}>
+              {i.label}
+            </Link>
+          ))}
+        </nav>
+      </div>}
     </div>
   );
 }

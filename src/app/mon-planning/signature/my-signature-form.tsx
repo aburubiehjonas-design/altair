@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/primitives";
 import { saveMySignatureAction } from "../actions";
 
 const primary = "inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
-const label = "mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-muted";
+const label = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted";
 
 /** Ma signature (v0.286) : signature gardée (ou cadre à tracer), « Refaire ma signature », paraphe automatique modifiable. */
 export function MySignatureForm({ dataUrl, initials, autoInitials, custom }: { dataUrl: string | null; initials: string; autoInitials: string; custom: boolean }) {
@@ -18,8 +19,7 @@ export function MySignatureForm({ dataUrl, initials, autoInitials, custom }: { d
         {redo ? <SignaturePad name="drawing" label="Tracez votre signature avec le doigt" />
           : (
             <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-border-strong bg-white" data-my-signature>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={dataUrl!} alt="Ma signature" className="max-h-24 max-w-full object-contain" />
+              <Img src={dataUrl!} alt="Ma signature" className="max-h-24 max-w-full object-contain" />
             </div>
           )}
       </div>

@@ -10,7 +10,7 @@ function Choice<T extends string>({ name, value, options, onChange }: { name: st
   return (
     <div className="flex flex-wrap gap-1.5" role="radiogroup">
       {options.map(([v, label]) => (
-        <label key={v} className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-semibold", value === v ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2")}>
+        <label key={v} className={cn("cursor-pointer rounded-full border px-3 py-1.5 text-meta font-semibold", value === v ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2")}>
           <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />{label}
         </label>
       ))}
@@ -29,7 +29,7 @@ export function MercurialeExport({ suppliers, families, supplierId, family, view
   const [scope, setScope] = useState<Scope>(supplierId ? "fournisseur" : family ? "famille" : "tout");
   const [detail, setDetail] = useState<"references" | "produits">(view);
   const [format, setFormat] = useState<"xlsx" | "csv" | "pdf">("xlsx");
-  const sel = "mt-2 h-10 w-full rounded-xl border border-border bg-surface px-3 text-[13px]";
+  const sel = "mt-2 h-10 w-full rounded-xl border border-border bg-surface px-3 text-meta";
   return (
     <details className="relative" data-mercuriale-export>
       <summary className={buttonClass("secondary", "sm") + " h-10 cursor-pointer list-none gap-1.5"}><Download className="h-4 w-4" aria-hidden />Exporter</summary>

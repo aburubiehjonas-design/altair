@@ -79,7 +79,7 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
       {scope.establishments.length > 1 && (
         <AutoForm className="mb-4 flex flex-wrap items-center gap-2" label="Établissement">
           {vue !== "fournisseurs" && <input type="hidden" name="vue" value={vue} />}
-          <Select name="e" defaultValue={scope.selection} className="h-9 w-auto text-[13px]" aria-label="Établissement">
+          <Select name="e" defaultValue={scope.selection} className="h-9 w-auto text-meta" aria-label="Établissement">
             <option value="all">Tous les établissements</option>
             {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
@@ -129,12 +129,12 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
                             </span>
                           ) : <span className="text-xs text-muted">Aucun produit en concurrence</span>}</td>
                           <td className={cn("num text-right font-semibold", r.avgGapPct?.gt(0) ? "text-danger" : "text-success")}>{r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}</td>
-                          <td className="text-[13px]">{fee ?? missing}</td>
+                          <td className="text-meta">{fee ?? missing}</td>
                           <td className="num text-right">{sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : missing}</td>
                           <td><span className="flex gap-0.5" aria-label={sup.deliveryDays.length ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}` : "Tous les jours"}>
                             {DAYS.map((d, i) => {
                               const on = !sup.deliveryDays.length || sup.deliveryDays.includes(i + 1);
-                              return <span key={i} className={cn("grid h-5 w-5 place-items-center rounded text-[10px] font-semibold", on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted/50")}>{d}</span>;
+                              return <span key={i} className={cn("grid h-5 w-5 place-items-center rounded text-xs font-semibold", on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted/50")}>{d}</span>;
                             })}
                           </span></td>
                           <td className="num text-center">{sup.orderCutoff ?? missing}</td>
@@ -163,9 +163,9 @@ export default async function OffersComparisonPage({ searchParams }: { searchPar
           <form method="get" className="mb-3 flex flex-wrap items-center gap-2">
             <input type="hidden" name="vue" value="produits" />
             {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
-            <Input name="q" defaultValue={q} placeholder="Rechercher un produit" className="h-9 w-56 text-[13px]" aria-label="Rechercher un produit" />
+            <Input name="q" defaultValue={q} placeholder="Rechercher un produit" className="h-9 w-56 text-meta" aria-label="Rechercher un produit" />
             {families.length > 0 && (
-              <Select name="famille" defaultValue={famille} className="h-9 w-auto text-[13px]" aria-label="Famille">
+              <Select name="famille" defaultValue={famille} className="h-9 w-auto text-meta" aria-label="Famille">
                 <option value="">Toutes les familles</option>
                 {families.map((f) => <option key={f} value={f}>{f}</option>)}
               </Select>

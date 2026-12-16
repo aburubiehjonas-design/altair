@@ -2,7 +2,7 @@
  * Générateur d'affichages (§15.10, v0.93) : catalogue en données, règles pures.
  *
  * Règles (CLAUDE.md, ADR-092) :
- * - Liste reprise du cahier des charges (ALTAIR_MASTER_PLAN.md §15.10), « à valider par un professionnel » : ce n'est ni la
+ * - Liste reprise du cahier des charges (docs/produit/ALTAIR_MASTER_PLAN.md §15.10), « à valider par un professionnel » : ce n'est ni la
  *   liste officielle ni une liste exhaustive. Aucune affiche n'est déclarée obligatoire par ALTAIR.
  * - ALTAIR ne reproduit AUCUN modèle officiel ni aucun texte de loi : quand un modèle ou un texte peut être imposé, l'affiche le
  *   signale et laisse un champ à compléter avec le texte validé. Référence légale, emplacement et mode d'information (affichage

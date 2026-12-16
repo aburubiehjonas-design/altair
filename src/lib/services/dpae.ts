@@ -106,7 +106,9 @@ async function lastSendOf(dbx: DB, organizationId: string, contractId: string): 
  */
 export async function declareDpae(ctx: AccessContext, contractId: string, input: { hireTime?: string | null } = {}, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  let { c, e } = await loadContract(ctx, contractId, dbx);
+  const loaded = await loadContract(ctx, contractId, dbx);
+  const e = loaded.e;
+  let c = loaded.c;
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
@@ -175,7 +177,9 @@ function xmlInputOf(em: Awaited<ReturnType<typeof loadEmployer>>["employer"], es
  */
 export async function sendDpae(ctx: AccessContext, contractId: string, input: { hireTime?: string | null } = {}, dbx: DB = defaultDb, fetchFn?: typeof fetch) {
   assertPermission(ctx, "team.manage");
-  let { c, e } = await loadContract(ctx, contractId, dbx);
+  const loaded = await loadContract(ctx, contractId, dbx);
+  const e = loaded.e;
+  let c = loaded.c;
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   if (c.dpaeStatus === "enregistree") throw new DpaeError("La DPAE de ce contrat est déjà enregistrée.");
   const transport = dpaeTransportStatus();

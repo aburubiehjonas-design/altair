@@ -1,5 +1,5 @@
 /**
- * Changer la clé de chiffrement des secrets (SEC-010, RUNBOOK.md « Changer la clé de chiffrement »).
+ * Changer la clé de chiffrement des secrets (SEC-010, docs/exploitation/RUNBOOK.md « Changer la clé de chiffrement »).
  *   1. ALTAIR_ENCRYPTION_KEYS_OLD = ancienne clé, ALTAIR_ENCRYPTION_KEY = nouvelle clé (dans .env), redéployer ;
  *   2. lancer ce script (conteneur des outils) : tout est rechiffré avec la nouvelle clé ;
  *   3. retirer ALTAIR_ENCRYPTION_KEYS_OLD une fois le rapport à « 0 échec ».

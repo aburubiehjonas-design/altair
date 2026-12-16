@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/structure";
 import { createEmployee } from "@/lib/services/team";
 import { createUser } from "@/lib/services/auth";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/planning";
+import { createShift } from "@/lib/services/planning";
 import { ClockError, getPhoneSettings, myPhoneClock, punchPhone, runClockAutoApply, setPhoneSettings } from "@/lib/services/clock";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -11,10 +11,9 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement (coordonnées : centre de Paris, sans lien avec un établissement réel).
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, est2: string, eva: string, leo: string, max: string, evaCtx: AccessContext, leoCtx: AccessContext;
+let est: string, est2: string, eva: string, leo: string, _max: string, evaCtx: AccessContext, _leoCtx: AccessContext;
 const HERE = { lat: 48.8566, lng: 2.3522, accuracy: 15 };
 const FAR = { lat: 48.8666, lng: 2.3522, accuracy: 15 };
-const future = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 
 async function staffUser(employeeId: string, email: string): Promise<AccessContext> {
   const userId = await createUser({ email, displayName: email, password: "MotDePasseTest-123" });
@@ -34,9 +33,9 @@ beforeAll(async () => {
     contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "12" } }).then((r) => r.id);
   eva = await mk("Eva", "Salle");
   leo = await mk("Léo", "Cuisine");
-  max = await mk("Max", "Salle");
+  _max = await mk("Max", "Salle");
   evaCtx = await staffUser(eva, "eva.appli@test.local");
-  leoCtx = await staffUser(leo, "leo.appli@test.local");
+  _leoCtx = await staffUser(leo, "leo.appli@test.local");
 });
 afterAll(async () => { await pool.end(); });
 

@@ -7,7 +7,7 @@
  * - Les données des logiciels officiels (Pennylane, caisse) arrivent sans être bloquées : l'écart entre l'instantané et le
  *   calcul du jour est toujours montré sur l'écran des clôtures, jamais masqué.
  */
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
@@ -16,7 +16,7 @@ import { writeAudit } from "./audit";
 import { getOperatingResult } from "./reporting";
 import { monthBounds, monthLabel } from "./period-guard";
 
-export { PeriodClosedError, assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "./period-guard";
+export { PeriodClosedError,    monthLabel } from "./period-guard";
 
 export class PeriodCloseError extends Error {}
 

@@ -46,19 +46,19 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
         </Alert></div>
       )}
       <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-[13px] font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Heures de formation</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Coût saisi</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-[11px] text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
-        <Card><p className="text-[13px] font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-[11px] text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Heures de formation</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Coût saisi</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-xs text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
       </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
         <Card>
           <form method="get" className="mb-4 flex flex-wrap items-end gap-2 [&>div]:min-w-36 [&>div]:flex-1" aria-label="Filtrer les formations">
-            {scope.establishments.length > 1 && <div><label htmlFor="f-e" className={fieldLabel}>Établissement</label><Select id="f-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-            <div><label htmlFor="f-s" className={fieldLabel}>Salarié</label><Select id="f-s" name="salarie" defaultValue={p("salarie")} className="h-9 text-[13px]"><option value="">Tous</option>{staff.map((x) => <option key={x.employee.id} value={x.employee.id}>{x.employee.firstName} {x.employee.lastName}</option>)}</Select></div>
-            <div><label htmlFor="f-c" className={fieldLabel}>Catégorie</label><Select id="f-c" name="cat" defaultValue={p("cat")} className="h-9 text-[13px]"><option value="">Toutes</option>{TRAINING_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
-            <div><label htmlFor="f-t" className={fieldLabel}>État</label><Select id="f-t" name="etat" defaultValue={filter} className="h-9 text-[13px]"><option value="">Tous (sauf annulées)</option>{Object.entries(TRAINING_STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
+            {scope.establishments.length > 1 && <div><label htmlFor="f-e" className={fieldLabel}>Établissement</label><Select id="f-e" name="e" defaultValue={scope.selection} className="h-9 text-meta"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+            <div><label htmlFor="f-s" className={fieldLabel}>Salarié</label><Select id="f-s" name="salarie" defaultValue={p("salarie")} className="h-9 text-meta"><option value="">Tous</option>{staff.map((x) => <option key={x.employee.id} value={x.employee.id}>{x.employee.firstName} {x.employee.lastName}</option>)}</Select></div>
+            <div><label htmlFor="f-c" className={fieldLabel}>Catégorie</label><Select id="f-c" name="cat" defaultValue={p("cat")} className="h-9 text-meta"><option value="">Toutes</option>{TRAINING_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select></div>
+            <div><label htmlFor="f-t" className={fieldLabel}>État</label><Select id="f-t" name="etat" defaultValue={filter} className="h-9 text-meta"><option value="">Tous (sauf annulées)</option>{Object.entries(TRAINING_STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Filtrer</button>
           </form>
           {!shown.length ? <EmptyState title="Aucune formation">{canManage ? "Enregistrez les formations déjà suivies (hygiène, SST, permis d'exploitation…) avec leur attestation." : undefined}</EmptyState> : (
@@ -68,8 +68,8 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
                 <tbody>
                   {shown.map((t) => (
                     <tr key={t.id} data-training={t.id}>
-                      <td><Link href={`/equipe/${t.employeeId}`} className="font-medium hover:text-accent">{t.employeeName}</Link><p className="text-[11px] text-muted">{t.team}</p></td>
-                      <td>{t.title}<p className="text-[11px] text-muted">{trainingCategoryLabel(t.category)}{t.provider ? ` · ${t.provider}` : ""}{t.hours ? ` · ${t.hours.replace(".", ",")} h` : ""}{t.fileId ? " · attestation dans le dossier" : ""}</p></td>
+                      <td><Link href={`/equipe/${t.employeeId}`} className="font-medium hover:text-accent">{t.employeeName}</Link><p className="text-xs text-muted">{t.team}</p></td>
+                      <td>{t.title}<p className="text-xs text-muted">{trainingCategoryLabel(t.category)}{t.provider ? ` · ${t.provider}` : ""}{t.hours ? ` · ${t.hours.replace(".", ",")} h` : ""}{t.fileId ? " · attestation dans le dossier" : ""}</p></td>
                       <td className="text-xs">{t.status === "prevue" ? `prévue le ${frDate(t.plannedOn)}` : frDate(t.doneOn)}</td>
                       <td className="text-xs">{t.validUntil ? frDate(t.validUntil) : <span className="text-muted">—</span>}</td>
                       <td><Badge tone={TONE[t.state]}>{t.superseded ? "Renouvelée" : TRAINING_STATE_LABEL[t.state]}</Badge></td>
@@ -90,7 +90,7 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
               </table>
             </div>
           )}
-          <p className="mt-3 text-[11px] text-muted">Échéances proposées : {TRAINING_VALIDITY_SOURCE} Pour les autres formations, saisissez l&apos;échéance si l&apos;organisme en indique une.</p>
+          <p className="mt-3 text-xs text-muted">Échéances proposées : {TRAINING_VALIDITY_SOURCE} Pour les autres formations, saisissez l&apos;échéance si l&apos;organisme en indique une.</p>
         </Card>
 
         {canManage && (

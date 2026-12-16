@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { requestNow } from "@/lib/request-now";
 import { requirePage } from "@/lib/auth/session";
 import { formatOf, isTemplate, missingFields, parseContent, suggestCaption, templateLabel } from "@/lib/studio/rules";
-import { SOCIAL_NETWORKS, isPostableFormat, isRenderFormat, nextSlot, parisDay, parisTime, parseHashtags, withHashtags } from "@/lib/social/rules";
+import { SOCIAL_NETWORKS, isRenderFormat, nextSlot, parisDay, parisTime, parseHashtags, withHashtags } from "@/lib/social/rules";
 import { getBrand, getVisual, listVisuals } from "@/lib/services/studio";
 import { getSocialSettings } from "@/lib/services/social";
 import { ActionForm } from "@/components/ui/action-form";
@@ -48,7 +49,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
   const content = isTemplate(v.template) ? parseContent(v.template, v.content) : null;
   const missing = content ? missingFields(content, v.hasPhoto) : ["modèle inconnu"];
   const caption = withHashtags(v.caption?.trim() || (content ? suggestCaption(content, brand) : ""), parseHashtags(settings.hashtags));
-  const slot = nextSlot(new Date(Date.now() + 15 * 60_000), "11:00");
+  const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "11:00");
   const story = v.format === "story";
   return (
     <>
@@ -58,7 +59,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardTitle hint="L'image est dessinée à partir du visuel au moment de l'enregistrement, aux couleurs de votre charte.">Publication</CardTitle>
         <ActionForm action={scheduleAction} hidden={{ visualId: v.id, kind: story ? "story" : "post", back: "/instagram" }} submit={story ? "Programmer la story" : "Programmer"} pending="Programmation…">
-          <fieldset><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Réseaux</legend>
+          <fieldset><legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
             <div className="flex flex-wrap gap-4">{SOCIAL_NETWORKS.map((n) => (
               <label key={n.code} className="flex items-center gap-2 text-sm"><input type="checkbox" name="networks" value={n.code} defaultChecked={settings.networks.includes(n.code)} className="h-5 w-5" />{n.label}</label>
             ))}</div>

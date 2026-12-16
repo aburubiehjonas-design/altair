@@ -3,6 +3,7 @@
  * Ma charte (v0.405) : logo, couleurs, polices et coordonnées, enregistrés une fois pour tout le marketing.
  * Le logo propose ses couleurs tout seul ; l'aperçu montre la même affiche en story, carré et A4.
  */
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
 import { Wand2 } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
@@ -63,11 +64,9 @@ export function BrandForm({ establishmentId, establishmentName, brand, logoUrl, 
     configured: true, background: v.background, primary: v.primary, text: v.text,
     posterFont: isPosterFont(v.posterFont) ? v.posterFont : "classique", posterFontTitre: isPosterFont(v.posterFontTitre) ? v.posterFontTitre : null, hasLogo: !!shownLogo,
   };
-  const style = useMemo(() => {
-    const t = posterTemplate("evenement")!;
-    return withBrand({ ...initialPoster(t).style, photo: "aucune" as const }, kit);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(kit)]);
+  // Aperçu redessiné seulement quand la charte change vraiment (kit recréé à chaque affichage).
+  const kitKey = JSON.stringify(kit);
+  const style = useMemo(() => withBrand({ ...initialPoster(posterTemplate("evenement")!).style, photo: "aucune" as const }, JSON.parse(kitKey) as typeof kit), [kitKey]);
   const fields = { ...PREVIEW_FIELDS, pied: v.displayName || establishmentName };
   const ratio = contrastRatio(v.background, v.text);
 
@@ -104,8 +103,7 @@ export function BrandForm({ establishmentId, establishmentName, brand, logoUrl, 
         <fieldset disabled={!canManage} className="space-y-5">
           <section className="flex flex-wrap items-center gap-4">
             <span className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-surface-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {shownLogo ? <img src={shownLogo} alt="Logo" className="max-h-full max-w-full object-contain p-1.5" data-brand-logo /> : <span className="text-xs text-muted">Logo</span>}
+              {shownLogo ? <Img src={shownLogo} alt="Logo" className="max-h-full max-w-full object-contain p-1.5" data-brand-logo /> : <span className="text-xs text-muted">Logo</span>}
             </span>
             <div className="flex flex-wrap gap-2">
               <label className={`${small} cursor-pointer`}>{shownLogo ? "Changer" : "Ajouter mon logo"}

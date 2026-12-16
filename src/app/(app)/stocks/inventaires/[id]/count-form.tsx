@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useMemo, useState } from "react";
+import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
@@ -34,11 +35,12 @@ type Entry = { packs: string; units: string };
 const idle: StockState = { status: "idle", message: null };
 const storageKey = (id: string) => `altair.inventaire.${id}`;
 
-function readBackup(id: string): Record<string, Entry> | null {
-  try { const raw = window.localStorage.getItem(storageKey(id)); return raw ? JSON.parse(raw) as Record<string, Entry> : null; } catch { return null; }
+function parseBackup(raw: string | null): Record<string, Entry> | null {
+  try { return raw ? JSON.parse(raw) as Record<string, Entry> : null; } catch { return null; }
 }
 function writeBackup(id: string, v: Record<string, Entry> | null) {
-  try { if (v) window.localStorage.setItem(storageKey(id), JSON.stringify(v)); else window.localStorage.removeItem(storageKey(id)); } catch { /* stockage indisponible : la sauvegarde locale est un confort */ }
+  // Stockage indisponible : la sauvegarde locale est un confort, writeStored l'ignore.
+  writeStored(storageKey(id), v ? JSON.stringify(v) : null);
 }
 
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
@@ -57,7 +59,13 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
   const initial = useMemo(() => Object.fromEntries(rows.map((r) => [r.itemId, r.quantity ? splitPacks(normNum(r.quantity), r.packSize) : { packs: "", units: "" }])), [rows]);
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
-  const [backup, setBackup] = useState<Record<string, Entry> | null>(null);
+  // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…), lue une fois à l'ouverture.
+  const storedBackup = useStored(storageKey(id));
+  const [handled, setHandled] = useState(false);
+  const backup = useMemo(() => {
+    const b = parseBackup(storedBackup);
+    return !handled && b && JSON.stringify(b) !== JSON.stringify(initial) ? b : null;
+  }, [storedBackup, handled, initial]);
   const [cat, setCat] = useState<string>("");
   // Comptage zone par zone dès qu'un produit a une zone (chambre froide, réserve, bar, cave…).
   const byZone = rows.some((r) => r.zone);
@@ -73,11 +81,6 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
     setScan({ tone: "success", text: `${r.name} : saisissez la quantité comptée.` });
   };
 
-  // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…).
-  useEffect(() => {
-    const b = readBackup(id);
-    if (b && JSON.stringify(b) !== JSON.stringify(initial)) setBackup(b);
-  }, [id, initial]);
   useEffect(() => { if (s.status === "success") writeBackup(id, null); }, [s, id]);
 
   const set = (itemId: string, patch: Partial<Entry>) => { setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId))); setEntries((v) => {
@@ -129,8 +132,8 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
       {backup && (
         <Alert tone="warning" title="Une saisie non enregistrée a été retrouvée sur cet appareil">
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => { setEntries(backup); setTouched(new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k])))); setBackup(null); }}>Reprendre cette saisie</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => { writeBackup(id, null); setBackup(null); }}>L&apos;ignorer</Button>
+            <Button type="button" size="sm" onClick={() => { setEntries(backup); setTouched(new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k])))); setHandled(true); }}>Reprendre cette saisie</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { writeBackup(id, null); setHandled(true); }}>L&apos;ignorer</Button>
           </div>
         </Alert>
       )}
@@ -145,7 +148,7 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
         <BarcodeScan onCode={onScan} label="Scanner" />
         </div>
         {noZone > 0 && zoneChoices.length > 0 && (
-          <label className="flex flex-wrap items-center gap-2 text-[13px]" data-count-here>
+          <label className="flex flex-wrap items-center gap-2 text-meta" data-count-here>
             <span className="text-muted">Je compte dans</span>
             <select value={here} onChange={(e) => setHere(e.target.value)} className="h-11 rounded-[10px] border border-border bg-surface px-2 text-[14px] lg:h-10" aria-label="Zone où je compte">
               <option value="">— (ne pas ranger)</option>
@@ -161,13 +164,13 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
             const done = list.filter((r) => totalOf(r) !== null).length;
             return (
               <button key={code || "all"} type="button" onClick={() => setCat(code)} aria-pressed={cat === code} data-chip={code || "tout"}
-                className={cn("h-10 shrink-0 rounded-full border px-3.5 text-[13px] font-semibold touch-manipulation", cat === code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
-                {label} <span className={cn("num ml-1 text-[11px]", done === list.length && list.length ? "text-success" : "")}>{done}/{list.length}</span>
+                className={cn("h-10 shrink-0 rounded-full border px-3.5 text-meta font-semibold touch-manipulation", cat === code ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg")}>
+                {label} <span className={cn("num ml-1 text-xs", done === list.length && list.length ? "text-success" : "")}>{done}/{list.length}</span>
               </button>
             );
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta">
           <label className="flex items-center gap-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" /> À compter</label>
         </div>
       </div>
@@ -181,7 +184,7 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
             <section key={title} aria-label={title}>
               <header className="mb-1.5 flex items-baseline justify-between gap-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-accent">{title}</h3>
-                <span className={cn("num text-[11px]", done === list.length ? "text-success" : "text-muted")}>{done} / {list.length}</span>
+                <span className={cn("num text-xs", done === list.length ? "text-success" : "text-muted")}>{done} / {list.length}</span>
               </header>
               <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
                 {list.map((r) => <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? { packs: "", units: "" }} total={totalOf(r)} invalid={invalidOf(r)} onChange={(patch) => set(r.itemId, patch)} />)}
@@ -192,9 +195,9 @@ export function CountForm({ id, rows: initialRows, zones: zoneChoices }: { id: s
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-count-estimate aria-label="Chiffrage estimé">
-        <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2"><p className="text-[11px] font-semibold uppercase tracking-wider text-accent">Inventaire complet</p><p className="num text-sm font-bold">{eur(estimate.total)} HT</p></div>
+        <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p><p className="num text-sm font-bold">{eur(estimate.total)} HT</p></div>
         {INVENTORY_GROUPS.map((g) => (
-          <div key={g.code} className="rounded-xl border border-border bg-surface px-3 py-2" data-estimate={g.code}><p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</p><p className="num text-sm font-bold">{eur(estimate.by.get(g.code) ?? new D(0))} HT</p></div>
+          <div key={g.code} className="rounded-xl border border-border bg-surface px-3 py-2" data-estimate={g.code}><p className="text-xs font-semibold uppercase tracking-wider text-muted">{g.label}</p><p className="num text-sm font-bold">{eur(estimate.by.get(g.code) ?? new D(0))} HT</p></div>
         ))}
       </div>
       <p className="text-xs text-muted">Estimation au dernier prix{estimate.noPrice ? ` · ${estimate.noPrice} sans prix` : ""}. Vide = non compté, 0 = absent.</p>
@@ -236,12 +239,12 @@ function CountLine({ r, entry, total, invalid, onChange }: { r: CountRow; entry:
       <div className="flex flex-wrap items-end gap-3">
         {pack && (
           <div>
-            <p className="mb-1 text-[11px] uppercase tracking-wider text-muted">{pack}</p>
+            <p className="mb-1 text-xs uppercase tracking-wider text-muted">{pack}</p>
             <Stepper label={`Colis ${r.name}`} value={entry.packs} onChange={(v) => onChange({ packs: v })} invalid={invalid && entry.packs !== "" && !isNum(entry.packs)} />
           </div>
         )}
         <div>
-          {pack && <p className="mb-1 text-[11px] uppercase tracking-wider text-muted">+ au détail</p>}
+          {pack && <p className="mb-1 text-xs uppercase tracking-wider text-muted">+ au détail</p>}
           <Stepper label={`Quantité ${r.name}`} value={entry.units} onChange={(v) => onChange({ units: v })} unit={r.unit} invalid={invalid && entry.units !== "" && !isNum(entry.units)} />
         </div>
         {pack && total !== null && <p className="num pb-3 text-xs text-muted lg:pb-2">= {frNum(total)} {r.unit}</p>}

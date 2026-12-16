@@ -21,9 +21,16 @@ const TABS = [
   { key: "", label: "Toutes" }, { key: "draft", label: "Brouillons" }, { key: "a_recevoir", label: "À recevoir" },
   { key: "received", label: "Livrées" }, { key: "cancelled", label: "Annulées" },
 ] as const;
-const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: iso.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined, timeZone: "UTC" }).replace(/^./, (c) => c.toUpperCase());
+// Formateurs créés une fois (et non à chaque ligne) : l'historique peut compter des milliers de commandes.
+const SHORT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+const HEADING = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const HEADING_YEAR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const short = (iso: string) => SHORT.format(new Date(`${iso}T12:00:00Z`));
+const parisDay = (d: Date) => PARIS_DAY.format(d);
+const heading = (iso: string, today: string) => iso === today ? "Aujourd'hui" : (iso.slice(0, 4) !== today.slice(0, 4) ? HEADING_YEAR : HEADING).format(new Date(`${iso}T12:00:00Z`)).replace(/^./, (c) => c.toUpperCase());
+/** Commandes affichées par défaut (les plus récentes) ; « Voir toutes les commandes » ou une recherche les affiche toutes. */
+const RECENT_ORDERS = 100;
 
 /** Historique des commandes (v0.196) : toutes les commandes, classées par date de commande, avec onglets d'état et recherche. */
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -32,11 +39,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const scope = await loadScope(s.ctx, sp);
   const status = typeof sp.statut === "string" && TABS.some((t) => t.key === sp.statut) ? sp.statut : "";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+  const showAll = sp.tout === "1" || !!q;
   const [all, counts, templates, logos] = await Promise.all([
-    listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, byDate: true }),
+    listOrders(s.ctx, scope.establishmentIds, { status: status || undefined, byDate: true, limit: showAll ? undefined : RECENT_ORDERS + 1 }),
     orderCounts(s.ctx, scope.establishmentIds), listOrderTemplates(s.ctx, scope.establishmentIds), suppliersWithLogo(s.ctx),
   ]);
-  const orders = q ? all.filter((o) => `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q)) : all;
+  const truncated = !showAll && all.length > RECENT_ORDERS;
+  const listed = truncated ? all.slice(0, RECENT_ORDERS) : all;
+  const orders = q ? listed.filter((o) => `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q)) : listed;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const today = parisDay(new Date());
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -60,7 +70,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ]} />
       <form method="get" className="mb-5 flex flex-wrap items-center gap-2" role="search" aria-label="Rechercher une commande">
         {status && <input type="hidden" name="statut" value={status} />}
-        {scope.establishments.length > 1 && <Select name="e" defaultValue={scope.selection} className="h-11 text-[13px]" aria-label="Établissement"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>}
+        {scope.establishments.length > 1 && <Select name="e" defaultValue={scope.selection} className="h-11 text-meta" aria-label="Établissement"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>}
         <label className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <span className="sr-only">Fournisseur ou numéro</span>
@@ -90,11 +100,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                               <Clock className="h-3.5 w-3.5" aria-hidden />{late ? "En retard, prévue le" : "Prévue le"} {short(o.expectedDate)}</span>
                           )}
                         </div>
-                        <div className="hidden sm:block"><Badge tone={late || (st === "draft" && o.approvalRequestedAt) ? (late ? "danger" : "warning") : tone[st]}>{late ? "En retard" : st === "draft" && o.approvalRequestedAt ? "À valider" : STATUS_LABEL[st]}</Badge>{st === "received" && !invoiceId && <p className="mt-0.5 text-[11px] text-warning">facture à saisir</p>}</div>
+                        <div className="hidden sm:block"><Badge tone={late || (st === "draft" && o.approvalRequestedAt) ? (late ? "danger" : "warning") : tone[st]}>{late ? "En retard" : st === "draft" && o.approvalRequestedAt ? "À valider" : STATUS_LABEL[st]}</Badge>{st === "received" && !invoiceId && <p className="mt-0.5 text-xs text-warning">facture à saisir</p>}</div>
                         <div className="text-right">
                           <p className="num font-semibold">{formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}</p>
-                          <p className="text-[11px] text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>
-                          <p className="hidden text-[11px] text-muted sm:block">HT</p>
+                          <p className="text-xs text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>
+                          <p className="hidden text-xs text-muted sm:block">HT</p>
                         </div>
                         <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
                       </Link>
@@ -104,6 +114,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </ul>
             </section>
           ))}
+          {truncated && (
+            <p className="text-center">
+              <Link href={`${qs(status)}${qs(status).includes("?") ? "&" : "?"}tout=1`} className={buttonClass("secondary", "sm")} data-orders-more>Voir toutes les commandes</Link>
+            </p>
+          )}
         </div>
       )}
     </>

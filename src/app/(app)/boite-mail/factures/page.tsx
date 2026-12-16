@@ -54,11 +54,11 @@ export default async function MailDocumentsPage({ searchParams }: { searchParams
                   <div className="flex items-center gap-2"><Badge tone={STATUS_TONE[d.status]}>{DOC_STATUSES[d.status]}</Badge><a href={`/boite-mail/piece/${d.id}`} target="_blank" rel="noopener" className="text-xs text-accent hover:underline">Ouvrir {d.fileName}</a><Link href={`/boite-mail/${d.messageId}`} className="text-xs text-accent hover:underline">Voir l&apos;e-mail</Link></div>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
-                  <div><dt className="text-[11px] text-muted">N°</dt><dd>{d.invoiceNumber ?? "Donnée manquante"}</dd></div>
-                  <div><dt className="text-[11px] text-muted">Date</dt><dd>{d.invoiceDate ? fr(d.invoiceDate) : "Donnée manquante"}</dd></div>
-                  <div><dt className="text-[11px] text-muted">HT</dt><dd className="num">{ht ? eur(ht) : "Donnée manquante"}</dd></div>
-                  <div><dt className="text-[11px] text-muted">TTC</dt><dd className="num">{ttc ? eur(ttc) : "Donnée manquante"}</dd></div>
-                  <div><dt className="text-[11px] text-muted">Lecture</dt><dd className="text-xs">{read?.method === "facturx" ? "Facture électronique" : read ? "Texte du PDF" : "Non lue (photo ou scan)"}{read?.consistent === false ? " · HT + TVA ≠ TTC" : ""}</dd></div>
+                  <div><dt className="text-xs text-muted">N°</dt><dd>{d.invoiceNumber ?? "Donnée manquante"}</dd></div>
+                  <div><dt className="text-xs text-muted">Date</dt><dd>{d.invoiceDate ? fr(d.invoiceDate) : "Donnée manquante"}</dd></div>
+                  <div><dt className="text-xs text-muted">HT</dt><dd className="num">{ht ? eur(ht) : "Donnée manquante"}</dd></div>
+                  <div><dt className="text-xs text-muted">TTC</dt><dd className="num">{ttc ? eur(ttc) : "Donnée manquante"}</dd></div>
+                  <div><dt className="text-xs text-muted">Lecture</dt><dd className="text-xs">{read?.method === "facturx" ? "Facture électronique" : read ? "Texte du PDF" : "Non lue (photo ou scan)"}{read?.consistent === false ? " · HT + TVA ≠ TTC" : ""}</dd></div>
                 </dl>
                 <div className="mt-3 space-y-1 text-xs">
                   {d.kind === "facture" && (d.pennylaneRecordId ? <p className="text-success">✓ Déjà dans Pennylane{d.pennylaneNumber ? ` (pièce ${d.pennylaneNumber})` : ""}.</p> : <p className="text-warning">Pas encore retrouvée dans Pennylane : déposez-la dans Pennylane si elle n&apos;y arrive pas seule (ALTAIR n&apos;écrit pas dans Pennylane).</p>)}

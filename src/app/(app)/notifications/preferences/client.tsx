@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
+import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
 import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
 
@@ -32,18 +33,25 @@ function deviceLabel() {
   return `${b} sur ${o}`;
 }
 
+type PushState = "checking" | "unsupported" | "denied" | "ready" | "on" | "native" | "app-old";
+
 /** Activer les notifications push sur ce navigateur (service worker + abonnement Web Push). */
 export function PushActivate() {
-  const [state, setState] = useState<"checking" | "unsupported" | "denied" | "ready" | "on" | "native" | "app-old">("checking");
+  // Ce que le navigateur dit tout de suite ; l'abonnement existant se vérifie ensuite (asynchrone).
+  const known = useClientValue<PushState | null>(() => {
+    // Application des stores (v0.414) : notifications du téléphone par l'application elle-même, pas par le navigateur.
+    if (/\bAltairApp\//.test(navigator.userAgent)) return nativePushAvailable() ? "native" : "app-old";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
+    return Notification.permission === "denied" ? "denied" : null;
+  }, "checking");
+  const [checked, setState] = useState<PushState>("checking");
+  const state = known ?? checked;
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   useEffect(() => {
-    // Application des stores (v0.414) : notifications du téléphone par l'application elle-même, pas par le navigateur.
-    if (/\bAltairApp\//.test(navigator.userAgent)) { setState(nativePushAvailable() ? "native" : "app-old"); return; }
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { setState("unsupported"); return; }
-    if (Notification.permission === "denied") { setState("denied"); return; }
+    if (known !== null) return;
     navigator.serviceWorker.getRegistration("/").then(async (reg) => setState(reg && (await reg.pushManager.getSubscription()) ? "on" : "ready")).catch(() => setState("ready"));
-  }, []);
+  }, [known]);
   const activate = () => start(async () => {
     setMsg(null);
     try {

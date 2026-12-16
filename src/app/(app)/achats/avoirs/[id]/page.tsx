@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -56,7 +57,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
               <tbody>
                 {lines.map(({ line: l }) => (
                   <tr key={l.id} data-credit-line={l.label}>
-                    <td>{l.label}{l.note && <p className="text-[11px] text-muted">{l.note}</p>}</td>
+                    <td>{l.label}{l.note && <p className="text-xs text-muted">{l.note}</p>}</td>
                     <td>{creditReasonLabel(l.reason)}</td>
                     <td className="num text-right">{formatQuantity(l.quantity)} {l.unit}</td>
                     {priceGaps && <><td className="num text-right" data-credit-expected>{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td><td className="num text-right" data-credit-delivered>{l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}</td></>}
@@ -75,7 +76,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
           {r.comment && <p className="mt-3 text-sm text-muted">Commentaire : {r.comment}</p>}
           {r.closeReason && <p className={`mt-3 text-sm ${status === "refused" ? "text-danger" : "text-muted"}`}>{status === "refused" ? "Réponse du fournisseur" : "Annulée"} : {r.closeReason}</p>}
           {data.removed.length > 0 && <p className="mt-3 text-sm">{data.removed.every((x) => x.cancelledAt) ? "La marchandise retirée du stock y est revenue (demande annulée)." : <>Marchandise retirée du stock à la création ({data.removed.length} produit{data.removed.length > 1 ? "s" : ""}), visible dans les {central ? <Link href="/stocks/pertes" className="text-accent hover:underline">pertes</Link> : "pertes"} au motif « retour fournisseur ».</>}</p>}
-          <p className="mt-4 text-[11px] text-muted">Une demande d&apos;avoir ne modifie ni le stock ni les achats. Seul l&apos;avoir saisi dans Achats réduit les achats de la période.</p>
+          <p className="mt-4 text-xs text-muted">Une demande d&apos;avoir ne modifie ni le stock ni les achats. Seul l&apos;avoir saisi dans Achats réduit les achats de la période.</p>
         </Card>
         <Card>
           <CardTitle>Suivi</CardTitle>
@@ -106,8 +107,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
               {photos.map((p, i) => (
                 <li key={p.id} className="space-y-1">
                   <a href={`/achats/avoirs/photo/${p.id}`} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1} de la demande ${r.number}`} className="aspect-square w-full rounded-xl border border-border object-cover" />
+                    <Img src={`/achats/avoirs/photo/${p.id}`} alt={`Photo ${i + 1} de la demande ${r.number}`} className="aspect-square w-full rounded-xl border border-border object-cover" />
                   </a>
                   {open && canManage && <form action={removeCreditPhotoAction}><input type="hidden" name="photoId" value={p.id} /><button type="submit" className="text-xs text-muted hover:text-danger">Retirer</button></form>}
                 </li>
@@ -115,7 +115,7 @@ export default async function CreditRequestPage({ params, searchParams }: { para
             </ul>
           )}
           {open && canManage && photos.length < MAX_CREDIT_PHOTOS && <CreditPhotoForm id={id} />}
-          {open && photos.length > 0 && <p className="mt-2 text-[11px] text-muted">L&apos;e-mail prérempli ne peut pas joindre de fichier : ouvrez la photo puis joignez-la à votre e-mail, ou imprimez le document.</p>}
+          {open && photos.length > 0 && <p className="mt-2 text-xs text-muted">L&apos;e-mail prérempli ne peut pas joindre de fichier : ouvrez la photo puis joignez-la à votre e-mail, ou imprimez le document.</p>}
         </Card>
       </div>
     </>

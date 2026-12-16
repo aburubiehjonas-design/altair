@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { shareInfoAction, type ShareInfo } from "./actions";
 
 const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -7,15 +8,12 @@ const day = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Dossier vu par le contrôleur : lecture seule, téléchargement du ZIP en POST (le jeton n'apparaît jamais dans une URL). */
 export function InspectionShareView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<ShareInfo | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<ShareInfo | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void shareInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void shareInfoAction(token).then(setInfo);
+  }, [token]);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement du dossier…</p>;
   if (!info || !token) return <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.</p>;
@@ -40,7 +38,7 @@ export function InspectionShareView() {
           <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white hover:opacity-90">Télécharger le dossier (ZIP)</button>
         </form>
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }
@@ -91,7 +89,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
         </form>
         <p className="mt-3 text-xs leading-relaxed text-muted">Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.</p>
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }
@@ -126,7 +124,7 @@ function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>
           </ul>
         )}
       </section>
-      <p className="text-center text-[11px] text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
+      <p className="text-center text-xs text-muted">Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.</p>
     </div>
   );
 }

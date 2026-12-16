@@ -64,8 +64,10 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
   }
   await setSessionCookie(result.token, result.expiresAt);
   await checkDevice(result.userId);
-  // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil.
-  redirect(safeReturnPath(form.get("suite")) ?? "/");
+  // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
+  // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
+  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  redirect(safeReturnPath(form.get("suite")) ?? storeApp?.startUrl ?? "/");
 }
 
 export type MfaState = { error: string | null };
@@ -91,7 +93,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
   await checkDevice(r.userId);
-  redirect(r.usedRecoveryCode ? "/profil?secours=1" : "/");
+  redirect(r.usedRecoveryCode ? "/profil?secours=1" : storeAppFromUserAgent((await headers()).get("user-agent"))?.startUrl ?? "/");
 }
 
 export async function cancelMfaAction() {

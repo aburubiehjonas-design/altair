@@ -17,7 +17,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
   if (!data || !data.order.number) notFound();
   const { order: o, supplier, lines } = data;
   return (
-    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-[13px] text-black print:max-w-none print:border-0 print:p-0">
+    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-meta text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <Link href={`/achats/commandes/${id}`} className="text-sm text-gray-600 hover:underline">← Retour à la commande</Link>
         <PrintButton />
@@ -27,12 +27,12 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         <div className="text-right"><p className="font-semibold">{s.org.name}</p><p className="text-gray-600">Livraison : {data.establishmentName}</p></div>
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
-        <div><p className="text-[11px] uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
+        <div><p className="text-xs uppercase tracking-wider text-gray-500">Fournisseur</p><p className="font-medium">{supplier.name}</p>
           {supplier.contactName && <p>{supplier.contactName}</p>}{supplier.addressLine && <p>{supplier.addressLine}</p>}{(supplier.postalCode || supplier.city) && <p>{supplier.postalCode} {supplier.city}</p>}{supplier.email && <p>{supplier.email}</p>}{supplier.phone && <p>{formatPhone(supplier.phone)}</p>}</div>
         <div className="text-right"><p>Date de commande : {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}</p><p className="font-medium">Livraison souhaitée : {day(o.expectedDate)}</p></div>
       </section>
       <table className="mt-6 w-full border-collapse">
-        <thead><tr className="border-b border-gray-400 text-left text-[11px] uppercase tracking-wider text-gray-500"><th className="py-2">Réf.</th><th>Produit</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
+        <thead><tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-500"><th className="py-2">Réf.</th><th>Produit</th><th className="text-right">Quantité</th><th className="text-right">Prix HT</th><th className="text-right">Montant HT</th></tr></thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.line.id} className="border-b border-gray-200">
@@ -51,7 +51,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         <dt className="font-semibold">Total HT estimé</dt><dd className="text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
       </dl>
       {o.comment && <p className="mt-6"><span className="font-medium">Commentaire :</span> {o.comment}</p>}
-      <p className="mt-8 text-[11px] text-gray-500">Prix indicatifs selon nos derniers tarifs connus ; la facture du fournisseur fait foi.</p>
+      <p className="mt-8 text-xs text-gray-500">Prix indicatifs selon nos derniers tarifs connus ; la facture du fournisseur fait foi.</p>
     </div>
   );
 }

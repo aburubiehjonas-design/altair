@@ -39,6 +39,8 @@ Direction artistique du 05/12/2026 (demande du porteur) : un site **minimaliste,
 - **Ombres** : `shadow-xs` (cartes au repos), `shadow-card`, `shadow-pop` (survol, menus), `shadow-float` (tiroir, bandeau), `shadow-accent` (bouton principal). Teinte chaude.
 - **Espacements** : grille de 4 px ; cartes 20–24 px ; 16 px entre cartes ; 32 px entre sections.
 - **Typographie** : titre de page 26–30 px/700 ; titre de section 17 px/700 ; titre de carte 15 px/600 ; texte 14 px ; légende 12 px ; valeur d'indicateur 28 px/700 chiffres tabulaires.
+- **Plancher de lecture (v0.475, ADR-291)** : trois petites tailles seulement, `text-xs` (12), `text-meta` (13), `text-sm` (14) ; jamais `text-[9–13px]`. Sur ordinateur, elles restent à 12 / 12,5 / 13 px réels malgré le zoom de densité. Contrôlé par `pnpm test:a11y` (échec sous 12 px affichés).
+- **Au doigt (v0.475)** : sur `pointer: coarse` (téléphone, tablette), boutons 48 px (petits 44), champs 48, toute cible 44 × 44 au moins, cases 24 px ; `data-dense` exclut une grille dense, `data-touch-halo` garde une pastille de 24 px avec une zone de 44 px.
 - **Contrastes** : paires texte/fond ≥ 4,5:1, vérifiées par `pnpm test:a11y`.
 
 ## Mouvements
@@ -46,7 +48,7 @@ Courts et rares, tous coupés par `prefers-reduced-motion` : entrée de page (`.
 
 ## Composants (`src/components`)
 `Button`/`buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px), `Card`/`CardTitle`, `Badge` (7 tons, sans bordure), `Input`, `Select`, `Label`, `FieldError`, `Alert` (avec pictogramme), `EmptyState`, `PageHeader`, `tableClass` (en-têtes teintés, survol de ligne),
-`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav`, `TabBar`.
+`FigureCard` (valeur, évolutions en pastilles, statut, « D'où vient ce chiffre ? »), `MissingFigureCard`, `StatusBadge`, `RevenueChart`, `ScopeFilter`, `Sidebar` + `SideTools` + `CategoryBar` + `NavCollapse`, `SubNav` (sous-pages : colonne de gauche à l'ordinateur, bouton « Page ▾ » au téléphone), `FilterChips` (filtres d'une liste, jamais pour changer de page), `TabBar`.
 
 Les champs écrits à la main (`<input>`, `<select>`, `<textarea>`) reçoivent le même fond, le même anneau de focus et la même flèche que `Input`/`Select` grâce aux règles de base de `globals.css`.
 

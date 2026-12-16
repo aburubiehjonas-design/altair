@@ -20,7 +20,7 @@ export function TreasuryChart({ series, threshold }: { series: { date: string; b
         <path d={`${path} L${x(series.length - 1)},${y(min)} L0,${y(min)} Z`} fill="var(--accent)" opacity={0.08} />
         <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2.5} strokeLinejoin="round" />
         {vals.map((v, i) => v < thr && <circle key={i} cx={x(i)} cy={y(v)} r={3} fill="var(--danger)"><title>{`${series[i]!.date.split("-").reverse().join("/")} : ${formatEUR(Money.of(series[i]!.balance))}`}</title></circle>)}
-        {ticks.map(({ s, i }) => <text key={s.date} x={Math.min(W - 16, Math.max(16, x(i)))} y={H + 14} textAnchor="middle" fontSize="10" fill="var(--text-muted)">{s.date.slice(8)}/{s.date.slice(5, 7)}</text>)}
+        {ticks.map(({ s, i }) => <text key={s.date} x={Math.min(W - 16, Math.max(16, x(i)))} y={H + 14} textAnchor="middle" fontSize="12" fill="var(--text-muted)">{s.date.slice(8)}/{s.date.slice(5, 7)}</text>)}
       </svg>
       <figcaption className="sr-only">Solde prévu de {formatEUR(Money.of(series[0]!.balance))} à {formatEUR(Money.of(series.at(-1)!.balance))}.</figcaption>
     </figure>

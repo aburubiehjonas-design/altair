@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { publishedWeek } from "@/lib/services/employee-space";
 import { requestMyEmployee } from "../request-cache";
 import { mySignatures } from "@/lib/services/signatures";
-import { DAY_LABELS, absenceLabel, absenceShort, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
+import { DAY_LABELS, absenceShort, addDays, mondayOf, shortDate } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 
 export const metadata: Metadata = { title: "Mon planning" };
 const VIEWS = [{ key: "shifts", label: "Mes shifts" }, { key: "jour", label: "Jour" }, { key: "semaine", label: "Semaine" }] as const;
 type View = (typeof VIEWS)[number]["key"];
-const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 
 export default async function MyPlanning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requirePage("self.view");
@@ -37,7 +36,6 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
   }
   const [w, signatures] = await Promise.all([publishedWeek(s.ctx, date), mySignatures(s.ctx)]);
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length;
-  const mine = w.people.find((p) => p.isMe);
   const step = view === "jour" ? 1 : 7;
   const href = (d: string, v: View = view) => `/moi?vue=${v}&date=${d}`;
   const monday = mondayOf(date);
@@ -90,7 +88,7 @@ export default async function MyPlanning({ searchParams }: { searchParams: Promi
                 <tbody>
                   {w.people.map((p) => (
                     <tr key={p.id} className={cn("border-t border-border", p.isMe && "bg-accent-soft/40")}>
-                      <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-medium">{p.name}<span className="block text-[11px] font-normal text-muted">{p.team}</span></th>
+                      <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left font-medium">{p.name}<span className="block text-xs font-normal text-muted">{p.team}</span></th>
                       {w.days.map((d) => (
                         <td key={d} className="px-2 py-2 align-top">
                           {p.shifts.filter((x) => x.date === d).map((x) => <div key={x.id}>{x.startTime}–{x.endTime}</div>)}

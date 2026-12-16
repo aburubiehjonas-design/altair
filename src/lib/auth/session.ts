@@ -78,17 +78,8 @@ export async function setTabletCookie(token: string, mode: TabletMode) {
   // 400 jours : durée maximale acceptée par les navigateurs ; la tablette est retirée depuis l'administration.
   (await cookies()).set(tabletCookieName(mode), token, { httpOnly: true, secure: PROD, sameSite: "lax", path: "/", maxAge: 400 * 86400 });
 }
-export async function setTabletOperatorCookie(token: string) {
-  (await cookies()).set(TABLET_OPERATOR_COOKIE, token, { httpOnly: true, secure: PROD, sameSite: "strict", path: "/" });
-}
 export async function clearTabletOperatorCookie() {
   (await cookies()).delete(TABLET_OPERATOR_COOKIE);
-}
-export async function clearTabletCookies() {
-  const c = await cookies();
-  c.delete(TABLET_COOKIE);
-  for (const m of TABLET_MODES) c.delete(tabletCookieName(m));
-  c.delete(TABLET_OPERATOR_COOKIE);
 }
 
 /** Chemin de la requête, seulement s'il a été signé par le proxy (sinon "" : aucune page autorisée). */

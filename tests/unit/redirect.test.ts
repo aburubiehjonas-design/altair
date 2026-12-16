@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { proxyRedirectTo, redirectTo } from "@/lib/http/redirect";
+import { proxy } from "@/proxy";
+
+describe("redirections internes (v0.467)", () => {
+  it("donne un en-tête Location relatif, jamais l'adresse d'écoute du serveur", () => {
+    const r = redirectTo("/login?suite=%2Fcanva", 302, { "Cache-Control": "no-store" });
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location")).toBe("/login?suite=%2Fcanva");
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+  it("refuse une adresse externe ou ambiguë", () => {
+    expect(() => redirectTo("https://exemple.fr")).toThrow();
+    expect(() => redirectTo("//exemple.fr")).toThrow();
+  });
+  it("aucune route ne construit une redirection sur l'adresse de la requête (0.0.0.0 derrière le proxy)", () => {
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = path.join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : []; });
+    const bad = walk("src").filter((f) => /redirect\(new URL\([^)]*,\s*(req|request)\.(url|nextUrl)/.test(readFileSync(f, "utf8")));
+    expect(bad).toEqual([]);
+  });
+  it("le proxy ne renvoie jamais un Location relatif : Next.js le relit sans base et répond 500 (écran blanc Apple, 16/12/2026)", () => {
+    expect(readFileSync("src/proxy.ts", "utf8")).not.toMatch(/\bredirectTo\(/);
+    const r = proxyRedirectTo(new NextRequest("https://altair.paris/planning?x=1"), "/hors-application?de=1", 303);
+    expect(r.status).toBe(303);
+    expect(new URL(r.headers.get("location")!).toString()).toBe("https://altair.paris/hors-application?de=1");
+    expect(() => proxyRedirectTo(new NextRequest("https://altair.paris/"), "//exemple.fr")).toThrow();
+  });
+  it("chaque application des stores ouverte sur « / » part sur la page de départ de son module, par une adresse absolue", () => {
+    for (const [code, start] of [["commande", "/achats/accueil"], ["haccp", "/haccp"], ["planning", "/planning"], ["pointeuse", "/pointeuse"], ["marketing", "/ma-carte"]]) {
+      const req = new NextRequest("https://altair.paris/", { headers: { "user-agent": `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) AltairApp/${code}` } });
+      const r = proxy(req);
+      expect(r.status, code).toBe(303);
+      expect(r.headers.get("location"), code).toBe(`https://altair.paris${start}`);
+    }
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * Masse salariale chargée ESTIMÉE (FINANCIAL_RULES.md §16, FIN-PAYROLL-001 à 003). Moteur pur, testé :
+ * Masse salariale chargée ESTIMÉE (docs/regles/FINANCIAL_RULES.md §16, FIN-PAYROLL-001 à 003). Moteur pur, testé :
  * heures retenues par jour (validées, sinon pointées, sinon planning publié) × taux horaire brut du contrat en vigueur
  * ce jour-là × (1 + coefficient de charges patronales ÷ 100), coefficient saisi par l'établissement et versionné.
  * Aucun flottant, aucun arrondi intermédiaire : arrondi au centime sur les totaux seulement.

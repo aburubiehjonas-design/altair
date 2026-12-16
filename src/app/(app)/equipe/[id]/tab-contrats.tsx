@@ -356,7 +356,7 @@ export function DpaeBlock({ contract, canManage, today, overview: o }: { contrac
               <div><Label htmlFor={`dpae-r-${contract.id}`}>N° d&apos;accusé (facultatif)</Label><Input id={`dpae-r-${contract.id}`} name="reference" maxLength={40} defaultValue={contract.dpaeReference ?? ""} /></div>
               <div><Label htmlFor={`dpae-n-${contract.id}`}>Motif ou note</Label><Input id={`dpae-n-${contract.id}`} name="note" maxLength={300} defaultValue={contract.dpaeNote ?? ""} placeholder="Obligatoire pour « non concerné »" /></div>
             </div>
-            <p className="text-[11px] text-muted">ALTAIR ne transmet rien à l&apos;URSSAF et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
+            <p className="text-xs text-muted">ALTAIR ne transmet rien à l&apos;URSSAF et n&apos;indique aucun délai : il garde la trace de ce que vous avez fait. Chaque correction est inscrite au journal.</p>
           </ActionForm>
         </details>
       )}

@@ -106,8 +106,6 @@ export async function deposit(token: string, file: Uint8Array, fetchFn: Fetch = 
 }
 
 export interface DpaeReturn { nature: string; statut: string; id: string | null; url: string | null; publication: string | null }
-const RETURN_LABEL: Record<string, string> = { "10": "Accusé d'enregistrement électronique (ou avis de rejet)", "11": "Certificat de conformité (ou bilan d'anomalies)", "20": "Bilan d'identification du salarié", "41": "Accusé de réception de la DPAE" };
-export const dpaeReturnLabel = (nature: string) => RETURN_LABEL[nature] ?? `Retour ${nature}`;
 
 /** Liste des retours d'un flux (format <retours><flux><retour>…). */
 export function parseReturns(xml: string): DpaeReturn[] {

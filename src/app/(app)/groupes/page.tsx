@@ -73,7 +73,7 @@ export default async function GroupesPage({ searchParams }: { searchParams: Prom
                           {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}</span>
                         <span className="num text-right"><b className={`text-[18px] ${g.state === "annulee" ? "line-through" : ""}`}>{g.pax + g.childPax}</b>{g.freePax > 0 && <span className="text-xs text-muted"> ({g.freePax} gratuit{g.freePax > 1 ? "s" : ""})</span>}
                           {list.prices && <span className="block text-xs text-muted">{money(g.totalTtc)}</span>}</span>
-                        <span className="flex w-24 flex-col items-end gap-1"><StateBadge g={g} />{g.toValidate && g.state !== "annulee" && <Badge tone="warning">À valider</Badge>}</span>
+                        <span className="flex w-24 flex-col items-end gap-1"><StateBadge g={g} />{g.toValidate && <Badge tone="warning">À valider</Badge>}</span>
                       </Link>
                     </li>
                   ))}</ul>

@@ -67,12 +67,12 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
       {!sold.showAmounts && <p className="mb-4 text-xs text-muted">Montants de vente non affichés : votre rôle ne donne pas accès au chiffre d&apos;affaires. Les quantités vendues restent visibles.</p>}
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
-        <div><label htmlFor="c-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg">
+        <div><label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
+          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
-        <div><label htmlFor="c-from" className="mb-1.5 block text-[13px] font-medium text-fg/90">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
-        <div><label htmlFor="c-to" className="mb-1.5 block text-[13px] font-medium text-fg/90">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-[13px] text-fg" /></div>
+        <div><label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
+        <div><label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
         <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
 

@@ -75,7 +75,7 @@ export default async function PlatformTeamPage() {
             <div><Label htmlFor="tm-name" required>Nom</Label><Input id="tm-name" name="name" required maxLength={120} /></div>
             <div><Label htmlFor="tm-email" required>E-mail</Label><Input id="tm-email" name="email" type="email" required maxLength={200} /></div>
             <fieldset className="flex flex-wrap gap-3 text-sm">
-              <legend className="mb-1.5 text-[13px] font-medium">Pôles</legend>
+              <legend className="mb-1.5 text-meta font-medium">Pôles</legend>
               {PLATFORM_POLES.map((p) => <label key={p} className="flex items-center gap-1.5"><input type="checkbox" name="poles" value={p} className={check} />{POLE_LABEL[p]}</label>)}
             </fieldset>
           </ActionForm>

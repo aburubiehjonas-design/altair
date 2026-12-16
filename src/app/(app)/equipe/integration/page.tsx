@@ -37,7 +37,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             {toStart.map((t) => (
               <li key={t.employee.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-to-start={t.employee.id}>
                 <span><Link href={`/equipe/${t.employee.id}`} className="font-medium hover:text-accent">{t.employee.firstName} {t.employee.lastName}</Link>
-                  <span className="text-[11px] text-muted"> · {t.employee.team}{t.hiredOn ? ` · arrivé(e) le ${frDate(t.hiredOn)}` : " · aucun contrat saisi"}</span></span>
+                  <span className="text-xs text-muted"> · {t.employee.team}{t.hiredOn ? ` · arrivé(e) le ${frDate(t.hiredOn)}` : " · aucun contrat saisi"}</span></span>
                 {canManage && (
                   <ActionForm action={startOnboardingAction} hidden={{ employeeId: t.employee.id }} submit="Démarrer le parcours" buttonClass={buttonClass("secondary", "sm")} className="flex items-end gap-2 space-y-0">
                     <Input type="date" name="startDate" defaultValue={t.hiredOn ?? today} aria-label="Date d'arrivée" className="h-8 text-xs" />
@@ -58,7 +58,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
               <CardTitle hint={`${o.progress.done} / ${o.progress.total} faites${o.progress.late ? ` · ${o.progress.late} en retard` : ""}`}>
                 <Link href={`/equipe/${o.employee.id}`} className="hover:text-accent">{o.employee.firstName} {o.employee.lastName}</Link>
               </CardTitle>
-              <p className="-mt-2 mb-3 text-[11px] text-muted">{o.position ?? o.employee.team}{o.hiredOn ? ` · arrivé(e) le ${frDate(o.hiredOn)}` : ""}{scope.establishments.length > 1 ? ` · ${o.establishmentName}` : ""}</p>
+              <p className="-mt-2 mb-3 text-xs text-muted">{o.position ?? o.employee.team}{o.hiredOn ? ` · arrivé(e) le ${frDate(o.hiredOn)}` : ""}{scope.establishments.length > 1 ? ` · ${o.establishmentName}` : ""}</p>
               <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden><div className="h-full bg-accent" style={{ width: `${Math.round((o.progress.done / Math.max(1, o.progress.total)) * 100)}%` }} /></div>
               <ul className="space-y-1.5 text-sm">
                 {o.items.map((i) => {
@@ -68,7 +68,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
                       {i.doneAt ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Fait" /> : <Circle className={`mt-0.5 h-4 w-4 shrink-0 ${late ? "text-danger" : "text-muted"}`} aria-label="À faire" />}
                       <div className="min-w-0 flex-1">
                         <p className={i.doneAt ? "text-muted line-through" : ""}>{i.label} {i.autoCheck && <Zap className="inline h-3 w-3 text-accent" aria-label="Coché automatiquement" />}</p>
-                        <p className={`text-[11px] ${late ? "text-danger" : "text-muted"}`}>
+                        <p className={`text-xs ${late ? "text-danger" : "text-muted"}`}>
                           {i.doneAt ? `${i.doneHow === "auto" ? "Constaté par ALTAIR" : "Fait"} le ${frDate(i.doneAt.toISOString().slice(0, 10))}` : `${late ? "En retard, prévu" : "Prévu"} le ${frDate(i.dueOn)}`}
                           {!i.doneAt && i.autoCheck ? ` · ${autoLabel(i.autoCheck)}` : ""}
                         </p>
@@ -90,7 +90,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <ul className="divide-y divide-border/60 text-sm">
           {template.steps.map((st, n) => (
             <li key={st.id ?? n} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-              <span>{st.label} <span className="text-[11px] text-muted">· {offset(st.dayOffset)}{st.team ? ` · ${st.team} seulement` : ""}</span> {st.autoCheck && <Badge tone="accent"><Zap className="h-3 w-3" /> automatique</Badge>}</span>
+              <span>{st.label} <span className="text-xs text-muted">· {offset(st.dayOffset)}{st.team ? ` · ${st.team} seulement` : ""}</span> {st.autoCheck && <Badge tone="accent"><Zap className="h-3 w-3" /> automatique</Badge>}</span>
               {canManage && st.id && <ActionForm action={archiveStepAction} hidden={{ id: st.id }} submit="Retirer" buttonClass={small} className="space-y-0" />}
             </li>
           ))}
@@ -108,7 +108,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             </ActionForm>
           </details>
         )}
-        <p className="mt-3 text-[11px] text-muted">Repères : DPAE avant l&apos;embauche (C. trav. L1221-10) ; visite d&apos;information et de prévention dans les 3 mois (R4624-10). Un changement du modèle vaut pour les prochains parcours.</p>
+        <p className="mt-3 text-xs text-muted">Repères : DPAE avant l&apos;embauche (C. trav. L1221-10) ; visite d&apos;information et de prévention dans les 3 mois (R4624-10). Un changement du modèle vaut pour les prochains parcours.</p>
       </Card>
     </>
   );

@@ -101,8 +101,8 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
                   <thead><tr><th>Salarié</th><th>Formation</th><th>Attestation</th><th>Rappel</th><th>Règles</th></tr></thead>
                   <tbody>{board.rows.map((r) => (
                     <tr key={r.employeeId} data-staff-row={r.employeeId}>
-                      <td><span className="font-medium">{r.name}</span><span className="block text-[11px] text-muted">{r.team}</span></td>
-                      <td>{r.training ? <><Badge tone="success">Formé</Badge><span className="mt-1 block text-[11px] text-muted">{r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}</span></>
+                      <td><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{r.team}</span></td>
+                      <td>{r.training ? <><Badge tone="success">Formé</Badge><span className="mt-1 block text-xs text-muted">{r.training.doneOn ? frDate(r.training.doneOn) : "Donnée manquante"}</span></>
                         : met ? <span className="text-xs text-muted">Pas obligatoire</span> : <Badge tone="neutral">Non formé</Badge>}</td>
                       <td>{r.training?.fileTrainingId ? <a href={`/haccp/personnel/attestation/${r.training.fileTrainingId}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">Voir</a>
                         : r.training ? <span className="text-xs font-semibold text-warning">À photographier</span> : <span className="text-xs text-muted">—</span>}</td>
@@ -131,7 +131,7 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
             <CardTitle hint={`Version ${board.version}`}>Règles d&apos;hygiène</CardTitle>
             <ol className="list-decimal space-y-1 pl-5 text-sm">{HYGIENE_RULES.map((r) => <li key={r.title}><span className="font-medium">{r.title} :</span> <span className="text-muted">{r.text}</span></li>)}</ol>
           </Card>
-          <p className="text-[11px] text-muted">{HYGIENE_TRAINING_SOURCE}</p>
+          <p className="text-xs text-muted">{HYGIENE_TRAINING_SOURCE}</p>
         </div>
       )}
     </>

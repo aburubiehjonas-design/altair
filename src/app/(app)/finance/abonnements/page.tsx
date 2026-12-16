@@ -27,7 +27,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
         description="Logiciels, téléphone, location de matériel, assurances, loyers… : tout ce que vous payez à intervalle régulier, repéré automatiquement dans les factures d'achat (Pennylane compris) et les charges des 26 derniers mois. Rien à saisir. Coûts estimés, la comptabilité officielle reste Pennylane."
         actions={scope.establishments.length > 1 ? (
           <form method="get" action="/finance/abonnements" className="flex items-end gap-2">
-            <Select name="e" defaultValue={scope.selection} aria-label="Établissement" className="h-9 min-w-48 text-[13px]">
+            <Select name="e" defaultValue={scope.selection} aria-label="Établissement" className="h-9 min-w-48 text-meta">
               <option value="all">Tous les établissements</option>
               {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>

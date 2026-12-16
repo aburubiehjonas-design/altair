@@ -54,15 +54,6 @@ export async function setPin(ctx: AccessContext, employeeId: string, pin: string
   });
 }
 
-export async function removePin(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "clock.manage");
-  await loadEmployee(ctx, employeeId, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.delete(schema.clockPins).where(and(eq(schema.clockPins.employeeId, employeeId), eq(schema.clockPins.organizationId, ctx.organizationId)));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "clock.pin_remove", entityType: "employee", entityId: employeeId });
-  });
-}
-
 /* Qui choisit le code (v0.160) : le responsable seul, ou aussi le salarié depuis son profil. */
 
 export async function getPinPolicy(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -328,8 +319,6 @@ export async function getQrEnabled(ctx: AccessContext, establishmentId: string, 
 export const PHOTO_MODES = ["jamais", "hasard", "toujours"] as const;
 export type PhotoMode = (typeof PHOTO_MODES)[number];
 export const PHOTO_MODE_LABEL: Record<PhotoMode, string> = { jamais: "Jamais", hasard: "Au hasard", toujours: "À chaque pointage" };
-/** Part des pointages photographiés en mode « hasard ». */
-export const PHOTO_RANDOM_SHARE = 0.2;
 const asPhotoMode = (v: string | null | undefined): PhotoMode => (PHOTO_MODES as readonly string[]).includes(v ?? "") ? (v as PhotoMode) : "hasard";
 
 export async function readPhotoMode(organizationId: string, establishmentId: string, dbx: DB = defaultDb): Promise<PhotoMode> {

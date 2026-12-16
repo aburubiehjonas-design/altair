@@ -267,6 +267,9 @@ export async function deleteAccount(ctx: AccessContext, id: string, dbx: DB = de
 
 /* ───────── Opérations ───────── */
 
+/** Opérations par page (audit UX lot 4, UX-27 : 100 lignes faisaient 13 000 px au téléphone). */
+const BANK_PAGE_SIZE = 50;
+
 export async function listTransactions(ctx: AccessContext, opts: { establishmentId: string; accountId?: string | null; from?: string | null; to?: string | null; category?: string | null; q?: string | null; page?: number }, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");
   await requireEstablishment(ctx, opts.establishmentId, dbx);
@@ -282,10 +285,10 @@ export async function listTransactions(ctx: AccessContext, opts: { establishment
     dbx.select({ t, account: schema.bankAccounts.name, invoiceNumber: schema.purchaseInvoices.invoiceNumber, supplier: schema.suppliers.name }).from(t)
       .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, t.accountId))
       .leftJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, t.purchaseInvoiceId)).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
-      .where(where).orderBy(desc(t.bookingDate), desc(t.createdAt), desc(t.id)).limit(100).offset((page - 1) * 100),
+      .where(where).orderBy(desc(t.bookingDate), desc(t.createdAt), desc(t.id)).limit(BANK_PAGE_SIZE).offset((page - 1) * BANK_PAGE_SIZE),
     dbx.select({ n: sql<number>`count(*)::int`, inflow: sql<string>`coalesce(sum(${t.amount}) filter (where ${t.amount} > 0), 0)::text`, outflow: sql<string>`coalesce(sum(${t.amount}) filter (where ${t.amount} < 0), 0)::text` }).from(t).where(where),
   ]);
-  return { rows: rows.map((r) => ({ ...r.t, account: r.account, invoice: r.invoiceNumber ? { number: r.invoiceNumber, supplier: r.supplier } : null })), total: agg?.n ?? 0, inflow: agg?.inflow ?? "0", outflow: agg?.outflow ?? "0", page, pages: Math.max(1, Math.ceil((agg?.n ?? 0) / 100)) };
+  return { rows: rows.map((r) => ({ ...r.t, account: r.account, invoice: r.invoiceNumber ? { number: r.invoiceNumber, supplier: r.supplier } : null })), total: agg?.n ?? 0, inflow: agg?.inflow ?? "0", outflow: agg?.outflow ?? "0", page, pages: Math.max(1, Math.ceil((agg?.n ?? 0) / BANK_PAGE_SIZE)) };
 }
 
 async function loadTx(ctx: AccessContext, id: string, dbx: DB) {
@@ -311,6 +314,18 @@ export async function setCategory(ctx: AccessContext, id: string, category: stri
 }
 
 /** Factures fournisseurs candidates au rapprochement d'une opération (montant exact), les plus probables d'abord. */
+/** Fiche d'une opération bancaire (compte, facture rapprochée, fournisseur), ou null si elle n'est pas dans la société. */
+export async function getBankTransaction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "bank.view");
+  const [row] = await dbx.select({ t: schema.bankTransactions, account: schema.bankAccounts.name, invoiceNumber: schema.purchaseInvoices.invoiceNumber, supplier: schema.suppliers.name })
+    .from(schema.bankTransactions).innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.bankTransactions.accountId))
+    .leftJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.bankTransactions.purchaseInvoiceId)).leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .where(and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.organizationId, ctx.organizationId)));
+  if (!row) return null;
+  await requireEstablishment(ctx, row.t.establishmentId);
+  return row;
+}
+
 export async function matchSuggestions(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "bank.view");
   const t = await loadTx(ctx, id, dbx);

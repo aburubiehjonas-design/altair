@@ -25,7 +25,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
             <div className="mb-6 text-center">
               <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{v.restaurant}</h1>
               {v.address && <p className="mt-1 text-sm text-muted">{v.address}</p>}
-              <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Votre réservation</p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted">Votre réservation</p>
             </div>
             <div className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6" data-my-reservation>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm text-fg">
@@ -42,7 +42,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
             </div>
           </>
         )}
-        <p className="mt-6 flex items-center justify-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" />Réservation gérée avec ALTAIR</p>
       </div>
     </main>
   );

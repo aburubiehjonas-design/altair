@@ -26,7 +26,7 @@ import { internRows, isIntern, registerCsv } from "@/lib/team/register-csv";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import {
   PACK_DISCLAIMER, PACK_PIECES, PIECE_STATUS_LABEL, employeePieces, isPackInspector, monthEnd, monthLabel, monthStart, packGaps, packInspectorLabel, packMonths,
-  packSummary, periodLabel, permitRequired, registerGaps, type PackInspector, type PieceCheck,
+  packSummary, periodLabel, registerGaps, type PackInspector, type PieceCheck,
 } from "@/lib/team/inspection-pack";
 import { hashToken } from "./auth";
 import { loadAccessContext } from "./access";

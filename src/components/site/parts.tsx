@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
@@ -9,15 +10,15 @@ export function Browser({ shot, eager = false, className = "" }: { shot: Shot; e
   return (
     <figure className={`st-browser ${className}`}>
       <div className="st-browser-bar" aria-hidden><i /><i /><i /><span>altair</span></div>
-      <img src={shot.src} alt={shot.alt} width={1600} height={1000} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : undefined} />
+      <Img src={shot.src} alt={shot.alt} width={1600} height={1000} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : undefined} />
     </figure>
   );
 }
 export function Tablet({ shot, className = "" }: { shot: Shot; className?: string }) {
-  return <figure className={`st-tablet ${className}`}><div><img src={shot.src} alt={shot.alt} width={1200} height={900} loading="lazy" decoding="async" /></div></figure>;
+  return <figure className={`st-tablet ${className}`}><div><Img src={shot.src} alt={shot.alt} width={1200} height={900} loading="lazy" decoding="async" /></div></figure>;
 }
 export function Phone({ shot, className = "" }: { shot: Shot; className?: string }) {
-  return <figure className={`st-phone ${className}`}><div><img src={shot.src} alt={shot.alt} width={560} height={1212} loading="lazy" decoding="async" /></div></figure>;
+  return <figure className={`st-phone ${className}`}><div><Img src={shot.src} alt={shot.alt} width={560} height={1212} loading="lazy" decoding="async" /></div></figure>;
 }
 
 /** Les trois supports ensemble : ordinateur au centre, tablette et téléphone en avant-plan. */

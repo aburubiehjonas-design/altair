@@ -1,10 +1,28 @@
 # Feuille de route
 
-**15/12/2026 (v0.463)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.
+**16/12/2026 (v0.503)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.
+**16/12/2026 (v0.494)** : RH, entretiens professionnels retirés (onglet, alertes), à la demande de Jonas ; données gardées.
+**16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
+**15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
+**15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
+**15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.
+**15/12/2026 (v0.476)** : vitesse lot 2 sur 4 : avec 20 restaurants et un an d'historique, clic médian 0,12 s en plein service, 0 erreur.
+
+**15/12/2026 (v0.473)** : Achats, lecture des bons de livraison par unité (g/kg, cl/L, fûts, sacs, cartons), « Compter en L » pour les fûts, bon retirable.
+**15/12/2026 (v0.472)** : Achats, plus de rappels « à commander » (accueil « À faire », accueil Achats, notification du matin), à la demande de Jonas.
+**15/12/2026 (v0.471)** : audit du code lot 2 sur 6 : code mort retiré et contrôlé en CI (knip), serveur 551 → 268 Mo, SQL paramétré, redirections internes fiables.
+**15/12/2026 (v0.468)** : vitesse lot 1 sur 4 : test de charge 20 restaurants et 400 salariés, Finance (Factures, À payer, Contrôle des commandes) rapide même avec un an d'historique.
+**15/12/2026 (v0.463)** : audit du code lot 1 sur 6 : ESLint bloquant en CI, règles d'architecture testées, Dependabot, Node 24 partout.
 **14/12/2026 (v0.452)** : Achats sur téléphone, plus de photo cassée, prix au pack, Commander plus compact et fluide, réception et inventaire alignés.
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**16/12/2026 (v0.498)** : journal « qui a fait quoi » : adresse IP effacée après 1 an, journal toujours vérifiable.
+
+**16/12/2026 (v0.497)** : base de données lot 6 sur 6 : garde de nuit du cloisonnement des restaurants, croissance des tables. Chantier terminé.
+**16/12/2026 (v0.493)** : base de données lot 5 sur 6 : cube de données (activité, achats, HACCP, heures), export Excel.
+**16/12/2026 (v0.491)** : base de données lot 4 sur 6 : Admin ALTAIR › Base de données, carte, tables, sources, qui a fait quoi et santé, en lecture seule.
+**16/12/2026 (v0.489)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.
 **15/12/2026 (v0.462)** : base de données lot 2 sur 6 : qui a fait quoi sur chaque fiche, journal partout, contrôle du journal chaque nuit.
 **15/12/2026 (v0.461)** : base de données lot 1 sur 6 : listes fermées, unités et heures rangées, e-mail/téléphone/SIRET sous une seule forme, 286 index de liens, argent au même format.
 **15/12/2026 (v0.460)** : audit Finance, lot 3 sur 3 : Finance lisible en 10 secondes sur téléphone (barre Finance, bénéfice après impôt, « En bref »).
@@ -150,7 +168,7 @@
 
 **05/12/2026 (v0.194)** : le pilote se concentre sur trois modules vendus séparément (HACCP, RH & Planning, Achats) ; Finance et Pilotage sont masqués jusqu'à nouvel ordre du porteur.
 
-Le [plan du restaurant pilote V2](ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
+Le [plan du restaurant pilote V2](docs/produit/ALTAIR_V2_PILOTE.md) rapproche les 43 chapitres du nouveau cahier des charges du code existant et fixe les critères de passage par lot.
 
 | Phase | Contenu | État |
 |---|---|---|
@@ -224,6 +242,12 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Applications des stores : refus Apple du 16/12 (v0.499)
+Écran blanc après connexion corrigé côté site (5 applis), page /assistance, fiches sans lien d'inscription. Reste : renvoi à Apple par Jonas.
+
+## Fournisseurs prévenus du paiement (v0.492)
+Finance › À payer › Fournisseurs prévenus : e-mail automatique au fournisseur quand sa facture est payée (Pennylane ou virement bancaire lu via Pennylane), une fois par facture, interrupteur général et par fournisseur, journal. Suite : essai réel avec le jeton Pennylane (K-537).
 
 ## Instagram et Facebook (v0.449)
 Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).

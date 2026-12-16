@@ -18,8 +18,8 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
         description="Choisissez l'organisme : ALTAIR rassemble les pièces liées et prépare un dossier avec sommaire. Rien ici n'est un avis juridique."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="sos-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="sos-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="sos-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+              <Select id="sos-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!est ? <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState> : (

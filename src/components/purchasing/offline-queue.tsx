@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { CloudOff } from "lucide-react";
 
 /**
@@ -12,21 +13,21 @@ const PREFIX = "altair.achats.envoi.";
 
 export function useOfflineQueue(key: string, send: (prev: never, f: FormData) => Promise<Result>) {
   const storeKey = PREFIX + key;
-  const [waiting, setWaiting] = useState(false);
+  const waiting = useStored(storeKey) !== null;
   const [sent, setSent] = useState<Result | null>(null);
   const flush = useCallback(async () => {
     let raw: string | null = null;
-    try { raw = localStorage.getItem(storeKey); } catch { return; }
+    raw = readStored(storeKey);
     if (!raw || !navigator.onLine) return;
     const f = new FormData();
-    try { for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v); } catch { localStorage.removeItem(storeKey); setWaiting(false); return; }
+    try { for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v); } catch { writeStored(storeKey, null); return; }
     try {
       const r = await send({ status: "idle", message: null } as never, f);
-      localStorage.removeItem(storeKey); setWaiting(false); setSent(r);
+      writeStored(storeKey, null); setSent(r);
     } catch { /* toujours sans réseau : on réessaiera */ }
   }, [send, storeKey]);
   useEffect(() => {
-    try { setWaiting(!!localStorage.getItem(storeKey)); } catch { /* stockage indisponible */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi du formulaire gardé hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     window.addEventListener("online", flush);
     return () => window.removeEventListener("online", flush);
@@ -37,7 +38,8 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     e.preventDefault();
     const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? undefined);
     const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
-    try { localStorage.setItem(storeKey, JSON.stringify(entries)); setWaiting(true); } catch { return false; }
+    try { localStorage.setItem(storeKey, JSON.stringify(entries)); } catch { return false; }
+    notifyStored();
     return true;
   }, [storeKey]);
   return { waiting, sent, keepIfOffline };

@@ -9,9 +9,8 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { CONTRACT_KINDS } from "@/lib/team/hr";
 import {
-  CANDIDATE_RETENTION_MONTHS, CANDIDATE_SOURCES, CANDIDATE_STAGES, DEFAULT_ONBOARDING, DEFAULT_SKILLS, REVIEW_KINDS, TRAINING_CATEGORIES,
+  CANDIDATE_RETENTION_MONTHS, CANDIDATE_STAGES, DEFAULT_ONBOARDING, DEFAULT_SKILLS, REVIEW_KINDS, TRAINING_CATEGORIES,
   addDays, addMonths, candidateExpired, isAutoCheck, isOpenStage, latestTrainings, onboardingProgress, pipelineStats, reviewsDue, skillCoverage,
   suggestedValidUntil, trainingState, type AutoCheck, type CandidateStage, type ReviewKind, type TrainingState,
 } from "@/lib/team/development";
@@ -518,11 +517,6 @@ export async function listTrainings(ctx: AccessContext, establishmentIds: string
   };
 }
 
-/** Pour le registre du fil Administration et le dossier de contrôle : formations réalisées, toutes, avec attestation. */
-export async function trainingsRegister(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
-  return (await listTrainings(ctx, establishmentIds, todayParis(), { includeExited: true }, dbx)).rows.filter((r) => r.status === "realisee");
-}
-
 /* ═══════════════════════ Entretiens ═══════════════════════ */
 
 const reviewKind = z.enum(REVIEW_KINDS.map((k) => k.code) as [ReviewKind, ...ReviewKind[]], { message: "Type d'entretien obligatoire" });
@@ -854,7 +848,6 @@ export async function teamDevelopmentTile(ctx: AccessContext, establishmentIds: 
     trainingsExpired: tr.summary.expired, trainingsSoon: tr.summary.soon, reviewsLate: rv ? rv.late : null,
   };
 }
-
 
 /* ═══════════════════════ Résumé sur la fiche salarié ═══════════════════════ */
 

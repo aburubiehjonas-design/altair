@@ -1,0 +1,86 @@
+/**
+ * Règles d'architecture d'ALTAIR (audit du code C-12 et C-13, v0.463), vérifiées sur le code lui-même :
+ *
+ * 1. Chaque service qui écrit dans la base vérifie un droit (`assertPermission`, `hasPermission` ou une garde
+ *    `assert…` dédiée : administrateur de la plateforme, propriétaire, etc.), sauf les exceptions listées avec leur raison.
+ * 2. Chaque service qui écrit filtre par organisation (`organizationId`), sauf les données publiques partagées.
+ * 3. Les écrans (src/app, src/components) ne lisent ni n'écrivent la base directement : ils passent par un service.
+ *    Les fichiers déjà en écart sont listés ; ils sont corrigés au lot 3 de l'audit du code et la liste ne peut que rétrécir.
+ *
+ * Un nouveau fichier qui enfreint une règle fait échouer ce test : corrigez-le, ou ajoutez une exception argumentée.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const SERVICES = "src/lib/services";
+const WRITES = /\.(insert|update|delete)\(/;
+const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
+
+const NO_PERMISSION: Record<string, string> = {
+  "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
+  "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
+  "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
+  "google-review-cleanup.ts": "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
+  "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
+  "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
+  "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
+  "planning-notices.ts": "tâche planifiée et suite d'une publication déjà gardée dans planning.ts",
+  "product-photo-store.ts": "photothèque publique partagée (photos libres), aucune donnée d'un restaurant",
+  "product-photos.ts": "cache en mémoire des photos publiques",
+  "reservation-self-service.ts": "page publique du client, protégée par un jeton secret à usage limité",
+  "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
+  "signup.ts": "inscription publique d'un nouveau restaurant",
+  "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
+  "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
+};
+
+const NO_ORGANIZATION: Record<string, string> = {
+  "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",
+  "db-guard.ts": "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
+  "product-photo-store.ts": "photothèque publique partagée",
+  "product-photos.ts": "cache en mémoire des photos publiques",
+};
+
+/** Écrans qui interrogent encore la base directement (à déplacer dans un service au lot 3). Ne rien ajouter ici. */
+// Vidée au lot 3 de l'audit du code (v0.483) : plus aucun écran ne lit ni n'écrit la base directement.
+const DB_IN_UI_DEBT = new Set<string>([]);
+const DB_CALL = /\bdb\.(select|insert|update|delete|execute|query|transaction)\b/;
+
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+  const p = path.join(dir, f);
+  return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) ? [p.split(path.sep).join("/")] : [];
+});
+
+describe("architecture", () => {
+  const services = readdirSync(SERVICES).filter((f) => f.endsWith(".ts"));
+  const src = (f: string) => readFileSync(path.join(SERVICES, f), "utf8");
+  const writing = services.filter((f) => WRITES.test(src(f)));
+
+  it("chaque service qui écrit vérifie un droit, ou a une raison écrite", () => {
+    expect(writing.filter((f) => !GUARD.test(src(f)) && !NO_PERMISSION[f])).toEqual([]);
+  });
+
+  it("chaque service qui écrit filtre par organisation, ou a une raison écrite", () => {
+    expect(writing.filter((f) => !src(f).includes("organizationId") && !NO_ORGANIZATION[f])).toEqual([]);
+  });
+
+  it("les listes d'exceptions ne gardent pas de service disparu ou désormais en règle", () => {
+    for (const f of Object.keys(NO_PERMISSION)) {
+      expect(services, f).toContain(f);
+      expect(GUARD.test(src(f)), `${f} vérifie désormais un droit : retirez-le de NO_PERMISSION`).toBe(false);
+    }
+    for (const f of Object.keys(NO_ORGANIZATION)) {
+      expect(services, f).toContain(f);
+      expect(src(f).includes("organizationId"), `${f} filtre désormais par organisation : retirez-le de NO_ORGANIZATION`).toBe(false);
+    }
+  });
+
+  it("les écrans passent par les services pour lire ou écrire la base", () => {
+    const ui = [...walk("src/app"), ...walk("src/components")];
+    const direct = ui.filter((f) => DB_CALL.test(readFileSync(f, "utf8")));
+    expect(direct.filter((f) => !DB_IN_UI_DEBT.has(f))).toEqual([]);
+    // La dette ne peut que rétrécir : un fichier corrigé doit sortir de la liste.
+    expect([...DB_IN_UI_DEBT].filter((f) => !direct.includes(f))).toEqual([]);
+  });
+});

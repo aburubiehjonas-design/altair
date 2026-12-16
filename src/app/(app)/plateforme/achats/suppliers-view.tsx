@@ -121,7 +121,7 @@ export function SuppliersView({ suppliers, offers, restaurantsPerSupplier, items
                         </div>
                         {clients.length > 0 && (
                           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-supplier-accounts={s.name}>
-                            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Établissements</span>
+                            <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-muted">Établissements</span>
                             {clients.map((c) => {
                               const on = users.has(c.id);
                               return <ActionForm key={c.id} action={setSupplierForAccountAction} submit={c.name} hidden={{ id: s.id, org: c.id, use: on ? "0" : "1" }} className="space-y-0"

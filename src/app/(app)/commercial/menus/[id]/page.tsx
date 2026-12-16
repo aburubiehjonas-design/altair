@@ -51,7 +51,7 @@ export default async function EditSetMenuPage({ params }: { params: Promise<{ id
               )))}</tbody>
             </table>
           </div>
-          <p className="mt-3 text-[11px] text-muted">Estimation de gestion depuis les fiches techniques (dernier prix d&apos;achat connu), jamais un résultat comptable. {c.costing.formula}</p>
+          <p className="mt-3 text-xs text-muted">Estimation de gestion depuis les fiches techniques (dernier prix d&apos;achat connu), jamais un résultat comptable. {c.costing.formula}</p>
         </Card>
       )}
       <SetMenuForm id={m.id} initial={menuToForm(m)} establishments={ests} recipes={await recipeChoices(s.ctx)} today={today} />

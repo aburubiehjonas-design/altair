@@ -80,7 +80,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
           <p className="font-semibold">{ok === "a_valider" ? "Budget dépassé : envoyée pour validation." : "À valider : budget de la semaine dépassé."}</p>
-          {hasPermission(s.ctx, "purchases.approve") ? <div className="mt-3 max-w-md"><ApprovalActions orderId={id} /></div> : <p className="text-[13px] text-muted">Elle partira chez le fournisseur dès qu&apos;un responsable la valide.</p>}
+          {hasPermission(s.ctx, "purchases.approve") ? <div className="mt-3 max-w-md"><ApprovalActions orderId={id} /></div> : <p className="text-meta text-muted">Elle partira chez le fournisseur dès qu&apos;un responsable la valide.</p>}
         </div>
       )}
       {status === "draft" && !o.approvalRequestedAt && o.rejectedAt && <div className="mb-4" data-order-rejected><Alert tone="danger" title={`Refusée${o.rejectReason ? ` : ${o.rejectReason}` : ""}`}>Modifiez-la puis renvoyez-la.</Alert></div>}
@@ -102,7 +102,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <OrderEditor orderId={id} catalog={catalog} others={others} supplier={{ franco: o.groupId ? null : data.franco, cutoff: supplier.orderCutoff, fee: feeRule(supplier), email: orderMailboxes(supplier).join(", ") || null }}
             group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
             initial={{ expectedDate: o.expectedDate, comment: o.comment ?? "", lines: lines.map((l) => ({ itemId: l.line.itemId, amount: l.line.packs ?? l.line.quantity, unitPriceHt: l.line.unitPriceHt })) }} />
-          <p className="mt-4 text-[11px] text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
+          <p className="mt-4 text-xs text-muted">« Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.</p>
         </Card>
       )}
       {(status === "sent" || status === "confirmed") && canManage && (
@@ -131,8 +131,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <tbody>
                   {receivedRows.map((l) => (
                     <tr key={l.line.id}>
-                      <td>{l.name}{l.line.receptionNote && <p className="text-[11px] text-warning">{l.line.receptionNote}</p>}</td>
-                      <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}{l.line.packs && <p className="text-[11px] text-muted">{formatQuantity(l.line.packs)} {l.line.packLabel}</p>}</td>
+                      <td>{l.name}{l.line.receptionNote && <p className="text-xs text-warning">{l.line.receptionNote}</p>}</td>
+                      <td className="num text-right">{formatQuantity(l.line.quantity)} {l.unit}{l.line.packs && <p className="text-xs text-muted">{formatQuantity(l.line.packs)} {l.line.packLabel}</p>}</td>
                       <td className="num text-right">{formatUnitPrice(l.line.unitPriceHt)}</td>
                       <td className="num text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
                       {status === "received" && <>

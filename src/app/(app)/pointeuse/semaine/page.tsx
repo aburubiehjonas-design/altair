@@ -46,7 +46,7 @@ export default async function ClockWeekPage({ searchParams }: { searchParams: Pr
                         <Link href={`/pointeuse?e=${est.id}&d=${c.day}`} className="hover:underline">
                           {c.worked === null ? <span className="text-warning">Départ manquant</span> : c.worked ? fmtMinutes(c.worked) : c.planned ? <span className="text-muted">0 h 00</span> : "—"}
                         </Link>
-                        {c.planned > 0 && <span className="block text-[11px] text-muted">prévu {fmtMinutes(c.planned)}</span>}
+                        {c.planned > 0 && <span className="block text-xs text-muted">prévu {fmtMinutes(c.planned)}</span>}
                       </td>
                     ))}
                     <td className="whitespace-nowrap text-right font-medium">{fmtMinutes(r.worked)}</td>

@@ -738,17 +738,145 @@ Conséquences : la note hors Google reste recopiée ; Uber Eats et Deliveroo ret
 - Coordonnées : déclencheur `altair_normalize_contacts` (BEFORE INSERT/UPDATE des colonnes concernées) : e-mail minuscules, téléphone E.164, SIRET chiffres. Une valeur non reconnue reste telle quelle (jamais de refus). Les journaux et historiques (bons envoyés, file d'e-mails, WhatsApp) ne sont pas réécrits. Affichage français par `formatPhone`.
 - Règles vérifiées par `tests/integration/db-regles.test.ts` : chaque clé étrangère indexée, aucun flottant, argent en numeric(19,x) (exceptions listées : pourcentages, heures, jours, coût d'API en dollars), dates avec fuseau, chaque table porte une date (sauf deux compteurs par jour).
 
+## ADR-293 — WhatsApp sans envoi automatique (v0.477, 15/12/2026)
+Contexte : Jonas (15/12/2026) : « je veux que le META gratuit des 500 messages par mois max », puis « du coup enlève les messages promotionnels ». Meta facture chaque message promotionnel envoyé par l'API Cloud ; la gratuité ne vaut que pour répondre à un client qui a écrit (messages de service), jamais pour une annonce.
+Décision : retrait de l'envoi automatique (connexion du compte Meta, modèles, plafond, file, étape du planificateur, code de l'API Cloud). Restent l'annonce préparée dans ALTAIR et ouverte dans l'application WhatsApp Business (wa.me), et le bouton « Écrire sur WhatsApp ». Les données déjà enregistrées (identifiants Meta, historique) sont gardées en base, sans usage ; aucune migration.
+Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement les clients d'accord (K-523). Remplace le point (3) de l'ADR-286 pour l'envoi automatique.
+
 ## ADR-289 — Journal partout, historique par fiche, contrôle de la chaîne chaque nuit (v0.462, 15/12/2026)
 - Contexte : lot 2 sur 6 du chantier Base de données (Jonas, 15/12/2026). Le journal d'audit existe (ajout seul, chaîné, TRA-001/003/004) ; il manquait sa lecture fiche par fiche et un contrôle sans intervention.
 - Journal partout : règle vérifiée par un test sur le code (`tests/unit/audit-coverage.test.ts`). Exceptions écrites avec leur raison : données publiques en cache (météo, INSEE, RappelConso, photothèque libre), traces elles-mêmes (synchronisations, consultations sensibles, contrôles de chaîne), marques « déjà envoyé », et le nettoyage Google appelé dans une transaction déjà journalisée.
 - Historique par fiche : lu dans `audit_log` par (organisation, type, identifiant) avec un index dédié ; pas de table d'historique en double. Mêmes droits et cloisonnement que l'écran du journal. Les sous-objets (contrat d'un salarié, ligne d'une commande) gardent leur propre historique.
 - Contrôle de nuit : `altair_audit_verify` (existant) + comparaison de la fin de chaîne au contrôle précédent (numéro et empreinte complète gardés dans `audit_chain_checks`), seule façon de voir une suppression des dernières lignes. Une fois par 20 h par organisation, à partir de 3 h ; l'alerte passe par le centre de notifications, sujet « Sécurité du compte » (toujours dans ALTAIR).
 
-## ADR-290 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.463, 15/12/2026)
+## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.503, 15/12/2026)
 
 **Contexte.** Le Club des restaurants apporte des groupes et les publie sur un site de planning (compte du restaurant : planning, journal des annulations, fiches à valider sous 48 h, fiche PDF par groupe). Aucune API ni export publiés (vérifié le 15/12/2026), robots.txt du site refusant les robots d'indexation. Le porteur refuse la voie e-mail et ne veut rien changer pour le Club.
 
 **Décision.** Choix du porteur par carte (15/12/2026) : ALTAIR lit le compte du restaurant avec l'identifiant que le restaurant saisit lui-même (chiffré), toutes les 15 minutes au plus, en lecture seule. Tables propres `group_bookings` / `group_booking_changes` (et non `reservations`) : un groupe porte un menu, un tarif confidentiel, des gratuités et des arrivées échelonnées que l'agenda de salle n'a pas. Rapprochement par la référence du Club, historique champ par champ, annulation sans suppression. Tarifs limités à `reservations.manage` ; couverts au planning avec `team.view`, sans prix (demande explicite du porteur, alors que l'idée avait été écartée le 14/12 pour les réservations Google).
 
 **Conséquences.** Le 16/12/2026, le porteur s'est connecté au compte de FCSOLEIL dans le navigateur de l'appli Claude : le site s'appuie sur son propre service de données (jeton de session, liste des réservations en JSON, fiche PDF). ALTAIR lit ce service, plus fiable qu'une lecture de page, sur trois adresses seulement (liste fermée, testée) : jamais la validation « OK » (qui est un simple appel GET chez le Club), le pointage ni les règlements. Si le Club change son site, la lecture échoue visiblement (erreur sur la page) : il faudra l'adapter. Conseil donné au porteur : prévenir le Club en une phrase.
+## ADR-RH-ENTRETIENS — Entretiens retirés sans supprimer les données (v0.494, 16/12/2026)
+- Jonas juge les entretiens inutiles : l'onglet et les alertes disparaissent, la route `/rh/entretiens` renvoie à `/rh` par un layout (même méthode que la configuration guidée, ADR-213). Tables, services et fichiers déjà rangés sont gardés pour pouvoir rétablir.
+- L'obligation légale (L6315-1) lui a été rappelée ; ALTAIR ne la suit plus.
+## ADR-290 — Règles de code vérifiées en CI : ESLint, architecture, Node 24 (v0.463, 15/12/2026)
+- Contexte : audit du code du 15/12/2026 (67/100). `pnpm lint` relançait seulement le typage ; aucune règle React, Next.js ou d'architecture n'était vérifiée. Jonas : « Les 6 lots, un par un ».
+- ESLint 9 + `eslint-config-next` 16 (core-web-vitals + typescript), configuration plate. Erreur bloquante pour tout ; les règles de la dette React connue (set-state-in-effect, refs, immutability, purity, static-components, memo, no-html-link-for-pages) en avertissement avec un plafond `--max-warnings` qui ne peut que baisser, jusqu'au lot 3. `react/no-unescaped-entities` coupée : les textes français contiennent des apostrophes que React échappe.
+- Règles d'architecture écrites comme un test sur le code (`tests/unit/architecture.test.ts`), sur le modèle de `audit-coverage.test.ts` : listes d'exceptions argumentées, qui ne peuvent garder un fichier devenu conforme. Pas d'outil de dépendances supplémentaire (dependency-cruiser) : un test Vitest suffit et tourne déjà en CI.
+- Node 24 (LTS) partout : Capacitor 9 l'exige pour les applications ; une seule version (`.nvmrc`) lue par toutes les CI et alignée dans l'image Docker. Les modules natifs (argon2, canvas, onnxruntime) sont des modules N-API, indépendants de la version de Node.
+- Dependabot mensuel, regroupé, majeures exclues : aucune fusion automatique, chaque proposition attend le feu vert comme le reste.
+
+## ADR-291 — Lisible et touchable : plancher de 12 px affichés, tailles au doigt par pointeur, zoom rendu au site (v0.475, 15/12/2026)
+- Contexte : audit UX/UI v0.462 (63/100) : 31 % des textes sous 12 px affichés à l'ordinateur (zoom de densité 0,85–0,9), 76 % des cibles du téléphone sous 44 px, zoom bloqué partout. Jonas : « Les 5 lots, un par un », autorisation totale, « oui » au zoom rendu.
+- Trois tailles de petit texte : `text-xs` 12, `text-meta` 13 (nouveau jeton `@theme`), `text-sm` 14. Plus de `text-[9–13px]` écrit en dur. Sous le zoom de densité, ces jetons sont divisés par `--app-zoom` (12 / 12,5 / 13 px réels) : la densité reste portée par marges et icônes.
+- Tailles tactiles décidées par `pointer: coarse`, pas par la largeur : une tablette en paysage (1024 px) est traitée comme un écran au doigt. Règle générale dans `globals.css` (44 px mini) + `pointer-coarse:` dans `buttonClass` et les champs (48/44). Exclusions : `data-dense` (grille dense), `data-touch-halo` (pastille de 24 px avec zone de 44 px par pseudo-élément).
+- Zoom : `generateViewport` ne bloque l'échelle (et `NoZoom` le pincement Safari) que pour un appareil appairé (témoin `altair_tablet`) ou une application des stores (`AltairApp/`).
+- Zones qui défilent : attributs posés côté client (`ScrollRegions`) seulement si la zone déborde et n'a rien de focalisable, plutôt que 60 enveloppes à modifier à la main ; un tableau garde son rôle.
+- Contrôle : `pnpm test:a11y` (PR) + `ux-nuit.yml` (toutes les pages, chaque nuit, hors déploiement).
+## ADR-292 — Code mort contrôlé en CI, serveur allégé, redirections internes relatives (v0.471, 15/12/2026)
+- Contexte : audit du code lot 2 « Grand ménage » (C-05, C-07, C-21). knip trouvait 14 fichiers et 358 exports inutilisés ; le serveur autonome pesait 551 Mo parce que Next.js traçait tout le projet à cause de chemins construits depuis `process.cwd()`.
+- knip (`knip.json`, `pnpm lint:dead`) tourne en CI après ESLint : tout fichier, export ou dépendance inutilisé bloque. Les exports utilisés seulement dans leur propre fichier sont tolérés (`ignoreExportsUsedInFile`).
+- Traçage du serveur : `/* turbopackIgnore: true */` devant les chemins dynamiques lus à l'exécution (trames, modèles, polices) et `outputFileTracingExcludes` élargi (drizzle, docs, tests, sources). 551 → 268 Mo, 0 avertissement de traçage. Les fichiers lus à l'exécution restent copiés par le Dockerfile.
+- SQL : plus aucune valeur interpolée dans `sql.raw` ; seuls des noms de tables et colonnes issus du code y passent, les valeurs sont des paramètres.
+- Redirections : `redirectTo(chemin)` (`src/lib/http/redirect.ts`) renvoie un `Location` relatif. Construire l'URL depuis `req.url` ou `nextUrl.origin` donnait `http://0.0.0.0:3000/…` derrière Nginx en mode autonome. Un test interdit le retour de ce motif.
+
+## ADR-299 — Écrans React sans effet en cascade, journal serveur en JSON (v0.483, 15/12/2026)
+- Contexte : audit du code lot 3 (C-06, C-12, C-14, C-25). 127 avertissements React/Next tolérés depuis le lot 1.
+- Règle : une valeur dérivée se calcule pendant l'affichage ; une remise à zéro quand une valeur change passe par `useChanged` (modèle « Adjusting state when a prop changes » de React) ; une valeur du navigateur ou de l'appareil se lit par `useSyncExternalStore` (`useClientValue`, `useStored`, `useUrlToken`) ; un effet ne garde un `setState` direct que pour se synchroniser avec un système externe, avec la raison sur la ligne. Les règles sont bloquantes (`--max-warnings 0`).
+- Images : pas de `next/image` (images privées derrière la connexion, `blob:`/`data:`, captures déjà en WebP) ; une seule balise `Img` documentée.
+- Journal : pas de bibliothèque ajoutée ; la console du serveur est branchée au démarrage sur des lignes JSON, ce qui garde les 300 appels existants (`console.error("[module] …", e)`) sans les réécrire.
+
+
+## ADR-296 — Navigation : Accueil dans le menu, module en cours ▾ au téléphone, une barre du bas par module, menu du compte (v0.479, 15/12/2026)
+- Contexte : audit UX v0.462, UX-02/03/04/29 (trois modèles de navigation, catégories coupées au téléphone, pas d'entrée Accueil, déconnexion en un clic collée à l'avatar).
+- Accueil : entrée fixe en tête (CategoryBar à l'ordinateur, Sidebar dans le tiroir) ; sur « / », aucune catégorie active et la colonne liste les modules.
+- Téléphone : `CategoryBar` rend un bouton « module ▾ » et une feuille (pas de défilement horizontal).
+- Barre du bas : `haccpTabs` et barre Marketing (4 premières entrées de la catégorie, libellés courts) après RH et Finance, sauf si la barre de la fonction contient déjà /haccp ; « Plus » (ex-« Menu ») ouvre le tiroir partout, Achats compris.
+- `AccountMenu` (client) reçoit le formulaire de déconnexion rendu par la mise en page (action serveur).
+
+## ADR-297 — Une seule navigation : les sous-pages dans la colonne, filtres en pastilles, 7 entrées par module (v0.480, 15/12/2026)
+- Contexte : audit UX v0.462, UX-01/06/07 (33 entrées à gauche et 132 onglets dans les pages, filtres et pages sous la même forme, pages en double).
+- Les onglets de page (`SubNav`, onglets RH) s'inscrivent dans un petit magasin client (`useRegisterSubPages`, `src/components/shell/sub-pages.tsx`, `useSyncExternalStore`) ; la colonne les affiche sous l'entrée active. La liste reste définie et filtrée par droits là où elle l'était (mises en page serveur) : aucune règle dupliquée. Niveaux empilés par `depth` (RH : groupes puis pages).
+- À l'ordinateur la rangée d'onglets est masquée (`.page-subnav`), sauf colonne repliée en icônes ou planning sur tablette paysage ; sous 1024 px, un bouton « Page ▾ ».
+- Regroupements dans `groupEntries` (table `NAV_GROUPS`) : entrée parente avec `children`, ou absorption (`absorb`) quand la page figure déjà dans les onglets d'une autre. L'entrée parente garde les anciennes adresses dans `also` : `activeEntry` les retrouve.
+- Filtres : `FilterChips` (`aria-current="true"`, jamais « page ») ; `StatusTabs` en devient un alias.
+
+## ADR-298 — Un seul choix du restaurant, fil d'Ariane tiré de la navigation (v0.482, 15/12/2026)
+- Contexte : audit UX v0.462, UX-08/09/10 (restaurant choisi page par page, pas de fil d'Ariane, administration de 6 765 px commençant par « Mon compte »).
+- Le témoin `altair_etablissement` (bouton « Restaurant » des applications, v0.333) devient le choix commun : le proxy transmet l'établissement de la page (« ?e= », format vérifié) à l'en-tête par `x-altair-etablissement-page` (toujours effacé à l'entrée), et ne le retient (témoin + en-tête Cookie réécrit) que si la requête vient d'un sélecteur (`choix=1`, `EstablishmentSelect`) : un lien interne vers un autre restaurant ne change pas le choix de l'utilisateur. Valeur toujours filtrée à la lecture par `rememberedEstablishment` (établissements accessibles) : aucun droit ne change.
+- En-tête du site : `RestaurantSwitcher compact` (sm et plus) ; une règle CSS masque `[data-establishment-picker]` dans la page quand l'en-tête montre un restaurant précis. Au téléphone, l'en-tête garde la place du module.
+- `Breadcrumbs` (client) : catégorie › entrée › sous-pages actives (magasin de sous-pages, ADR-297), seulement quand l'adresse n'est pas elle-même une page de la navigation.
+
+## ADR-301 — Accueil développeur : carte du code mesurée au build, documentation rangée par thème (v0.485, 15/12/2026)
+- Contexte : audit du code lot 5 (C-20 à C-23) et demande de Jonas d'un module « Développeurs » dans Admin ALTAIR.
+- La carte du code est produite par `pnpm code:map` au build de l'image (Dockerfile) et lue à l'exécution (`code-map.json`, ou `ALTAIR_CODE_MAP`) : jamais commitée, donc jamais périmée en production et sans conflit entre branches. Le serveur autonome ne contient pas les sources : les mesurer au build est la seule façon d'avoir des chiffres justes.
+- La note de qualité n'est pas calculée en direct : ce sont des évaluations datées (`src/lib/platform/quality.ts`) sur les dix axes de l'audit, la note étant la moyenne × 10. Les mesures en direct sont affichées à côté, sans les mélanger.
+- Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
+- AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
+
+## ADR-307 — Recherche Ctrl K, raccourcis et « Vos pages » côté navigateur, accueil trié selon l'heure (v0.496, 16/12/2026)
+- Contexte : audit UX v0.462, lot 5 (UX-05, 33, 34, 35). Jonas a accepté le retour d'une recherche discrète le 15/12/2026 (« oui pour les deux »), après l'avoir retirée le 05/12.
+- Recherche : une action serveur (`quickSearchAction`) réutilise `globalSearch` (droits par famille, organisation, établissements) et filtre les liens vers des pages masquées (`openSearchGroups`) ; les pages viennent du menu déjà filtré par les droits. Pas de route API ni d'index de recherche : 6 résultats par famille, ILIKE.
+- « Vos pages » : gardées dans le navigateur (localStorage, clé par utilisateur), pas en base : rien de sensible (adresses du menu), aucune migration, et la liste est recoupée avec le menu actuel à chaque affichage.
+- Raccourcis : une seule écoute clavier, ignorée dans un champ, avec Ctrl/Alt, ou quand une fenêtre est ouverte ; « N » clique le premier bouton visible dont le libellé commence par Nouveau, Nouvelle, Nouvel ou Ajouter (pas d'attribut à poser page par page).
+- Accueil : règles fixes `dayMoment(heure de Paris)` → ordre des modules, appliqué après le niveau (Urgent reste en tête) ; aucune IA, rien de masqué, règle affichée.
+
+## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.495, 16/12/2026)
+- Contexte : audit UX v0.462, lot 4 (UX-25, 27, 28, 30, 31, 32, 38).
+- Une liste de gestion au téléphone = cartes (`md:hidden`) à côté du tableau d'ordinateur (`max-md:hidden`), même données, même lien ; filtres derrière un bouton « Filtres · n » ; action principale flottante au-dessus de `--tabbar-h`.
+- Accueil : `groupAcrossPlaces` regroupe après tri les tâches portant `place` (établissement) par module, niveau et titre ; seules les tâches par établissement (RH, fin de mois, HACCP) le portent.
+- Alertes du planning : rappel visible, jamais bloquant (règle du porteur du 08/12/2026).
+## ADR-303 — Parcours e2e rangés par module plutôt que réécrits pour Playwright Test ; couverture fusionnée et plancher (v0.488, 16/12/2026)
+- Contexte : audit du code lot 6 (C-19, C-20, C-23, C-24).
+- Les 94 scénarios forment une histoire suivie (un fournisseur ou un salarié créé plus tôt est réutilisé plus loin) : les passer au lanceur Playwright Test aurait exigé de rendre chacun indépendant, soit une réécriture complète à risque. Choix : un fichier par module (`tests/e2e/parcours/NN-module.mjs`, fonction `parcours`), un état partagé explicite (`state`), un lanceur qui donne le bilan par module, le JUnit et la relance ciblée (`E2E_ONLY`, dépendances dans `NEEDS`). Les scénarios et leur ordre sont inchangés (vérifié : mêmes 94 noms).
+- Couverture : chaque morceau de la CI écrit un « blob » Vitest, le travail « couverture » les fusionne (`vitest --merge-reports --coverage`) et vérifie les planchers (un point sous la valeur mesurée). Les seuils de Vitest ne sont pas utilisés : ils s'appliqueraient à chaque morceau, qui ne voit qu'un quart des tests.
+- Émulateur : deux applications (HACCP, POINTEUSE) sur Android 14, contre le site en ligne en lecture (page de connexion) ; pas d'iPhone (simulateur macOS dix fois plus coûteux en minutes de CI, même code partagé).
+
+## ADR-302 — Durées de conservation appliquées chaque nuit, avec préavis et fiches gardées (v0.489, 16/12/2026)
+- Contexte : lot 3 sur 6 du chantier Base de données. Jonas a validé les durées proposées le 16/12/2026 (« Oui, ces durées »). Le RGPD impose une durée limitée pour chaque donnée personnelle ; rien n'était purgé.
+- Règles en code pur (`src/lib/privacy/retention.ts`) : clé, durée en mois, point de départ, action (effacer ou anonymiser), source. Une liste fermée (`RETENTION_RULE_KEYS`) lie le code et la base.
+- Anonymiser plutôt qu'effacer quand la ligne porte des chiffres utiles (salarié du registre du personnel, client, devis accepté, réservation) : les montants et dates restent, la personne disparaît.
+- Préavis obligatoire : une application n'a lieu que si le premier préavis a au moins 30 jours (`retention_states`). Un préavis repart si de nouvelles lignes arrivent, sinon un rappel par semaine.
+- Fiches gardées (`retention_holds`) avec raison écrite (3 à 500 caractères), journalisées, pour un litige ou un contrôle.
+- Pointages et téléchargements sont en ajout seul : la purge passe par `altair.purge_organization` dans la transaction, comme la suppression d'organisation.
+- Le journal (`audit_log`) n'est jamais purgé : c'est la preuve de qui a fait quoi ; il ne garde que des identifiants.
+
+## ADR-304 — Admin ALTAIR › Base de données : lecture seule par la base, données personnelles jamais lues (v0.491, 16/12/2026)
+- Contexte : lot 4 sur 6 du chantier Base de données (Jonas : voir les tables, d'où viennent les données, qui a fait quoi, une base homogène et sûre).
+- Accès : super-administrateur actif seulement (`assertDbAdmin`, relu en base), 404 pour tout autre compte ; jamais ouvert aux pôles de l'équipe ALTAIR.
+- Lecture seule : transaction `SET TRANSACTION READ ONLY` + `statement_timeout` 5 s, hors isolation (`withoutTenant`, la plateforme regarde toutes les organisations). Choisi plutôt qu'un rôle PostgreSQL séparé : même garantie (la base refuse toute écriture), aucun rôle à créer sur le serveur, rien à faire contourner au cloisonnement.
+- Données personnelles : catalogue par nom et type de colonne (`db-catalog.ts`), large par prudence. Pour une colonne personnelle ou secrète la requête ne demande que `IS NOT NULL` : la valeur ne quitte jamais la base. Textes coupés, fichiers remplacés par leur taille.
+- Nom de table : accepté seulement s'il existe dans le catalogue PostgreSQL et respecte `^[a-z][a-z0-9_]{0,62}$`, cité par `sql.identifier`.
+- Journal : ouverture d'une fiche de table = `platform.db_view` (chaîne de la plateforme), une fois par heure et par table.
+- Santé : les règles du test `db-regles` (exceptions partagées depuis `db-catalog.ts`) mesurées en direct ; la carte reste complète car un test impose un domaine pour chaque table.
+- Pas de migration.
+
+## ADR-305 — Avis de paiement aux fournisseurs : détection depuis Pennylane, journal unique par facture (v0.492, 16/12/2026)
+
+**Contexte.** Jonas veut que le fournisseur soit prévenu par e-mail quand sa facture est payée, que le paiement passe par Pennylane ou directement par le compte bancaire. ALTAIR complète Pennylane, ne le remplace pas ; la banque arrive uniquement par Pennylane (pas d'API bancaire directe).
+
+**Décision.** Une étape du planificateur lit, après la synchronisation Pennylane, les factures fournisseurs passées « payées » et les virements sortants des transactions Pennylane qui règlent exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, sans ambiguïté). Établissement sans Pennylane : factures ALTAIR marquées payées. Chaque facture vue a une ligne unique dans `supplier_payment_notices` (index unique par pièce, et par virement), écrite dans la même transaction que la mise en file de l'e-mail : jamais deux avis. Interrupteur général éteint par défaut (e-mails réels vers l'extérieur) ; l'historique est rangé sans e-mail à l'activation. E-mail via la file existante (`email_outbox`), boîte du restaurant sinon boîte ALTAIR.
+
+**Conséquences.** Un paiement fait depuis la banque est prévenu dès que Pennylane a lu la transaction, sans attendre le rapprochement ; si le libellé ne contient pas le nom du fournisseur, l'avis part quand Pennylane rapproche. Rien n'est écrit dans Pennylane.
+
+## ADR-306 — Cube de données : dimensions en liste fermée, totaux par PostgreSQL (v0.493, 16/12/2026)
+- Contexte : lot 5 sur 6 du chantier Base de données (Jonas : « un cube » pour croiser les données). Version 1 (activité) et version 2 (faits métier : achats, HACCP, heures) livrées ensemble.
+- Sujets, dimensions et mesures sont des expressions SQL écrites dans `src/lib/services/db-cube.ts` ; l'écran ne transmet que leurs clés (une clé inconnue reprend la valeur par défaut). Filtres (client, période) en paramètres.
+- Une sous-requête nomme les deux dimensions (a, b), puis `GROUPING SETS ((a, b), (a), (b), ())` donne cellules et totaux en une requête : aucun montant additionné en JavaScript ; tri par valeur en décimal exact.
+- Lecture directe des tables, en transaction READ ONLY (5 s) : pas d'entrepôt de données tant que le volume le permet.
+- Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
+- Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
+
+## ADR-309 — Adresse IP du journal effacée après 1 an, journal toujours vérifiable (v0.498, 16/12/2026)
+- Contexte : le journal d'audit est en ajout seul et chaîné (TRA-001) ; l'adresse IP entre dans l'empreinte de chaque ligne. Jonas a choisi par carte (16/12/2026) de ne plus la garder au-delà d'un an (RGPD, minimisation).
+- Choix : une seule modification permise par la garde en base : IP → vide sur une ligne de plus d'un an dont l'empreinte est intacte, les autres colonnes identiques, avec `ip_erased_at` et `content_hash` (empreinte de la ligne sans l'IP, même fonction). `row_hash` et `prev_hash` ne bougent pas : la chaîne détecte toujours une ligne retirée, ajoutée ou déplacée ; `altair_audit_verify` contrôle `content_hash` sur les lignes effacées.
+- Rejeté : recalculer toute la chaîne (efface la preuve des lignes suivantes) ; garder une empreinte de l'IP (une IPv4 se retrouve à partir de son empreinte : ce serait encore une donnée personnelle).
+- Effacement par `altair_audit_erase_ips` (SECURITY DEFINER), appelé par la passe de nuit des durées de conservation.
+
+## ADR-308 — Garde de nuit de la base : cloisonnement, délai des requêtes, croissance des tables (v0.497, 16/12/2026)
+- Contexte : lot 6 sur 6 du chantier Base de données (« sécuriser la base »). Le cloisonnement des restaurants (RLS, ADR-180) n'était vérifié que par les tests, avant chaque mise à jour : une modification faite à la main sur le serveur serait passée inaperçue.
+- Contrôle lu dans le catalogue PostgreSQL (pg_class, pg_policies, pg_roles), sans lire aucune donnée : sécurité par ligne active, politique `tenant_isolation` intacte, aucune politique supplémentaire, rôle `altair_tenant` sans contournement. Les 4 tables partagées restent la seule exception, listée dans `RLS_EXEMPT` et SECURITY.md.
+- Alerte : l'étape du planificateur échoue, ce qui met en échec le signal de vie extérieur déjà en place (TECH-003) : un e-mail part sans nouveau service. La supervision affiche la panne.
+- Croissance : une mesure par table et par jour (`db_table_stats`, 400 jours) ; seuils 1 Go en 7 jours ou × 3 au-delà de 100 Mo, avertissement seulement.
+- Délai des requêtes : la limite de l'application (ALTAIR_DB_STATEMENT_TIMEOUT_MS) reste entre 1 s et 2 min ; les pages Base de données lisent avec 5 s.
 

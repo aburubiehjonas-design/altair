@@ -19,8 +19,6 @@ import { COST_CENTERS, COST_CENTER_LABELS, budgetGauge, isCostCenter, needsAppro
 import { writeAudit } from "./audit";
 import { requireEstablishment } from "./scope";
 
-export class BudgetError extends Error {}
-
 const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
 const O = () => schema.purchaseOrders;
 
@@ -127,6 +125,3 @@ export async function pendingApprovals(ctx: AccessContext, establishmentIds: str
     .orderBy(o.approvalRequestedAt);
   return rows.map((r) => ({ ...r, costCenter: isCostCenter(r.costCenter) ? r.costCenter : null }));
 }
-export type PendingApproval = Awaited<ReturnType<typeof pendingApprovals>>[number];
-
-export const budgetLabel = (c: CostCenter | null) => (c ? COST_CENTER_LABELS[c] : "Non affecté");

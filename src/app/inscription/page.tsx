@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { requestNow } from "@/lib/request-now";
 import { redirect } from "next/navigation";
 import { currentSession, requestMeta } from "@/lib/auth/session";
 import { UNAVAILABLE_MESSAGE, formStamp, signupAvailability } from "@/lib/services/signup";
@@ -16,7 +17,7 @@ export default async function SignupPage() {
   const { ip } = await requestMeta();
   return (
     <AuthShell subtitle="Créer le compte de mon restaurant" wide>
-      {avail.open ? <SignupForm stamp={formStamp(Date.now(), ip)} /> : (
+      {avail.open ? <SignupForm stamp={formStamp(requestNow().getTime(), ip)} /> : (
         <div role="status" className="space-y-3 text-sm" data-signup-unavailable>
           <p>{UNAVAILABLE_MESSAGE[avail.reason]}</p>
           <p className="text-muted">Aucun compte n&apos;a été créé et aucune information n&apos;a été enregistrée.</p>

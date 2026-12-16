@@ -182,7 +182,7 @@ export async function googleAccountAccessToken(organizationId: string, dbx: DB =
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
     if (o.error === "invalid_grant") throw new GoogleAccountError("Accès Google retiré ou expiré : reliez à nouveau le compte Google.", "revoked");
-    if (o.error === "invalid_client" || o.error === "unauthorized_client") throw new GoogleAccountError("Application Google d'ALTAIR refusée par Google : vérifiez la configuration du serveur (DEPLOYMENT.md).");
+    if (o.error === "invalid_client" || o.error === "unauthorized_client") throw new GoogleAccountError("Application Google d'ALTAIR refusée par Google : vérifiez la configuration du serveur (docs/exploitation/DEPLOYMENT.md).");
     throw new GoogleAccountError(`Google a refusé le renouvellement de l'accès (code ${res.status}).`, res.status >= 500 || res.status === 429 ? "retryable" : null);
   }
   const accessToken = typeof o.access_token === "string" ? o.access_token : "";

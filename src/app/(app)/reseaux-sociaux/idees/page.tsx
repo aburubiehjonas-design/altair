@@ -50,12 +50,12 @@ export default async function SocialIdeasPage({ searchParams }: { searchParams: 
                 <tr key={wd} data-best-time={b.time}>
                   <td className="capitalize">{WEEKDAYS[wd]}</td>
                   <td className="num font-medium" title={b.reason}>{b.time.replace(":", " h ")}</td>
-                  <td><Badge tone={METHOD[b.method].tone}>{METHOD[b.method].label}</Badge><p className="mt-0.5 text-[11px] text-muted">{b.reason}</p></td>
+                  <td><Badge tone={METHOD[b.method].tone}>{METHOD[b.method].label}</Badge><p className="mt-0.5 text-xs text-muted">{b.reason}</p></td>
                 </tr>
               );
             })}</tbody>
           </table>
-          <p className="mt-3 text-[11px] text-muted">Ordre de priorité : statistiques Meta dès 8 publications mesurées, puis heures de pointe des ventes horodatées (2 h avant), sinon 11 h. Recalculé à chaque affichage.</p>
+          <p className="mt-3 text-xs text-muted">Ordre de priorité : statistiques Meta dès 8 publications mesurées, puis heures de pointe des ventes horodatées (2 h avant), sinon 11 h. Recalculé à chaque affichage.</p>
           <p className="mt-2 text-sm"><Link href={`/reseaux-sociaux/reglages?e=${est.id}`} className="text-accent hover:underline">Automatique et connexion</Link></p>
         </Card>
       </div>

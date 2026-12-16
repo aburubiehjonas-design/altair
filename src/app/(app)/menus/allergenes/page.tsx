@@ -52,15 +52,15 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
               <thead>
                 <tr className="border-b border-border">
                   <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-2.5 text-left align-bottom text-xs font-semibold text-muted">Plat</th>
-                  {ALLERGENS.map((a) => <th key={a.code} scope="col" className="h-28 w-8 p-1 align-bottom text-[11px] font-semibold text-muted print:h-20"><span className="inline-block -rotate-[60deg] origin-bottom-left translate-x-3 whitespace-nowrap">{a.label}</span></th>)}
+                  {ALLERGENS.map((a) => <th key={a.code} scope="col" className="h-28 w-8 p-1 align-bottom text-xs font-semibold text-muted print:h-20"><span className="inline-block -rotate-[60deg] origin-bottom-left translate-x-3 whitespace-nowrap">{a.label}</span></th>)}
                 </tr>
               </thead>
               <tbody>
                 {dishes.map((d, i) => (
                   <tr key={d.id} className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""}`}>
                     <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
-                      <span className="font-medium text-fg">{d.name}</span> <span className="text-[11px] text-muted">{d.courseLabel}</span>
-                      {d.undeclared.length > 0 && <span className="ml-1 text-[11px] text-warning" title={`Allergènes non vérifiés : ${d.undeclared.join(", ")}`}>à vérifier</span>}
+                      <span className="font-medium text-fg">{d.name}</span> <span className="text-xs text-muted">{d.courseLabel}</span>
+                      {d.undeclared.length > 0 && <span className="ml-1 text-xs text-warning" title={`Allergènes non vérifiés : ${d.undeclared.join(", ")}`}>à vérifier</span>}
                     </th>
                     {ALLERGENS.map((a) => {
                       const c = d.contains.includes(a.code), t = d.traces.includes(a.code);

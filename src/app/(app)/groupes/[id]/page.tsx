@@ -27,7 +27,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
         description={<span className="first-letter:uppercase">{longDay(g.day)} · {g.time.replace(":", " h ")} {serviceLabel(g.service)}</span>}
         actions={<Link href="/groupes" className="text-sm text-accent underline">Tous les groupes</Link>} />
       {g.state === "annulee" && <div className="mb-4"><Alert tone="danger" title="Groupe annulé par le Club">{d.cancelledAt ? `Annulation reçue le ${stamp(d.cancelledAt)}.` : null} Il n&apos;est plus compté au planning.</Alert></div>}
-      {g.toValidate && g.state !== "annulee" && <div className="mb-4"><Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">Validez-la avec le bouton « OK » du site du Club.</Alert></div>}
+      {g.toValidate && <div className="mb-4"><Alert tone="warning" title="Fiche à valider sous 48 h sur le site du Club">Validez-la avec le bouton « OK » du site du Club.</Alert></div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <Card data-group-people>

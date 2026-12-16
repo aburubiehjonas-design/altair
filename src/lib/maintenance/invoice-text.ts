@@ -113,6 +113,3 @@ export function parseFacturX(xml: string): ReadDocument | null {
     totalTtc: amt(tag(xml, "GrandTotalAmount")),
   });
 }
-
-/** Le document donne-t-il au moins un montant exploitable ? */
-export const hasAmount = (r: ReadDocument | null) => !!r && (r.totalHt !== null || r.totalTtc !== null);

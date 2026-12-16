@@ -4,6 +4,8 @@ import { canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/pe
 import { pendingAdvanceCount } from "@/lib/services/payroll-deductions";
 import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { SubNav } from "@/components/shell/sub-nav";
+import { RegisterSubPages } from "@/components/shell/sub-pages";
 
 export type RhTab = "surveiller" | "fin" | "controle" | "affichages" | "presence" | "conges" | "bande" | "acomptes" | "bulletins" | "absences" | "masse" | "objectifs" | "entretiens";
 const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payroll?: boolean; manage?: boolean; clock?: boolean }[] = [
@@ -19,8 +21,6 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payr
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs" },
-  // v0.389 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
-  { key: "entretiens", href: "/rh/entretiens", label: "Entretiens", manage: true },
 ];
 
 /** Les 5 groupes d'onglets (v0.431, audit R-04). */
@@ -28,7 +28,7 @@ const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
   { key: "mois", label: "Fin de mois", keys: ["fin", "presence", "bulletins", "acomptes"] },
   { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
-  { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "entretiens"] },
+  { key: "controle", label: "Contrôle", keys: ["controle", "affichages"] },
   { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
 ];
 
@@ -47,7 +47,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
   const groups = GROUPS.map((g) => ({ ...g, tabs: g.keys.map((k) => visible.find((t) => t.key === k)).filter((t): t is (typeof TABS)[number] => !!t) }))
     .map((g) => g.key === "masse" && !g.tabs.some((t) => t.key === "masse") ? { ...g, label: "Objectifs" } : g).filter((g) => g.tabs.length);
   const activeGroup = groups.find((g) => g.tabs.some((t) => t.key === active)) ?? groups[0]!;
-  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-[11px] font-bold text-white" data-badge>{n}</span> : null);
+  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-xs font-bold text-white" data-badge>{n}</span> : null);
   return (
     <>
       <PageHeader eyebrow="RH & Planning" title={`RH · ${title}`} description={description}
@@ -56,7 +56,14 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
             <Link key={x.id} href={`${TABS.find((t) => t.key === active)!.href}?e=${x.id}`} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", x.id === est.id ? "border-accent bg-accent text-white" : "border-border text-muted hover:text-fg")}>{x.name}</Link>
           ))}</div>
         ) : undefined} />
+      {/* Une seule navigation (UX lot 2b) : à l'ordinateur, les groupes et leurs pages s'affichent dans la colonne de gauche, sous « RH » ;
+          au téléphone, un bouton « Page ▾ » liste toutes les pages RH. Les pastilles ne restent que si la colonne est repliée en icônes. */}
+      <RegisterSubPages label="Sections RH" items={groups.map((g) => ({ href: `${g.tabs[0]!.href}${q}`, label: g.label, match: g.tabs.map((t) => t.href), exact: true,
+        badge: g.key === "faire" ? watchCount : g.tabs.some((t) => t.key === "acomptes") ? pending : undefined }))} />
+      {activeGroup.tabs.length > 1 && <RegisterSubPages label={activeGroup.label} depth={1} items={activeGroup.tabs.map((t) => ({ href: `${t.href}${q}`, label: t.label, match: [t.href], exact: true, badge: t.key === "acomptes" ? pending : undefined }))} />}
+      <SubNav register={false} label="Pages RH" items={groups.flatMap((g) => g.tabs).map((t) => ({ href: `${t.href}${q}`, label: t.label, match: [t.href], exact: true, badge: t.key === "surveiller" ? watchCount : t.key === "acomptes" ? pending : undefined }))} />
       {/* v0.431 (audit R-04) : 13 onglets rangés en 5 groupes ; les pages du groupe ouvert en petites pastilles dessous. */}
+      <div className="page-subnav hidden">
       <nav aria-label="Sections RH" className="mb-2 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 print:hidden lg:mx-0 lg:px-0" data-rh-tabs>
         {groups.map((g) => (
           <Link key={g.key} href={`${g.tabs[0]!.href}${q}`} aria-current={g.key === activeGroup.key ? "page" : undefined}
@@ -69,12 +76,13 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
         <nav aria-label={activeGroup.label} className="mb-6 -mx-4 flex gap-1 overflow-x-auto px-4 print:hidden lg:mx-0 lg:px-0" data-rh-subtabs>
           {activeGroup.tabs.map((t) => (
             <Link key={t.key} href={`${t.href}${q}`} aria-current={t.key === active ? "page" : undefined}
-              className={cn("inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[13px] font-semibold", t.key === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>
+              className={cn("inline-flex h-10 shrink-0 items-center rounded-full px-3 text-meta font-semibold", t.key === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-fg")}>
               {t.label}{t.key === "acomptes" ? badge(pending) : null}
             </Link>
           ))}
         </nav>
       ) : <div className="mb-4" />}
+      </div>
       {children}
     </>
   );

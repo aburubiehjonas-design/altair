@@ -33,7 +33,6 @@ export const ACTIVITY_KINDS = [
   { code: "note", label: "Note" }, { code: "appel", label: "Appel" }, { code: "email", label: "E-mail" },
   { code: "rendez_vous", label: "Rendez-vous / visite" }, { code: "etape", label: "Étape" }, { code: "devis", label: "Devis" },
 ] as const;
-export type ActivityKind = (typeof ACTIVITY_KINDS)[number]["code"];
 export const activityLabel = (c: string) => ACTIVITY_KINDS.find((s) => s.code === c)?.label ?? c;
 
 /** Relance en retard : date de prochaine action passée sur une demande en cours. */

@@ -9,7 +9,7 @@ const idle: FormState = { status: "idle", message: null };
 export function CancelForm({ id, action, label = "Annuler" }: { id: string; action: (s: FormState, f: FormData) => Promise<FormState>; label?: string }) {
   const [s, a, p] = useActionState(action, idle);
   const aSubmit = useKeptSubmit(s, a);
-  if (s.status === "success") return <p className="text-[11px] text-success">{s.message}</p>;
+  if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
     <details className="text-left">
       <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger">{label}</summary>
@@ -17,7 +17,7 @@ export function CancelForm({ id, action, label = "Annuler" }: { id: string; acti
         <input type="hidden" name="id" value={id} />
         <input name="reason" required minLength={3} maxLength={300} placeholder="Motif (ex. erreur de saisie)" aria-label="Motif de l'annulation" className="h-11 rounded-[10px] border border-border px-3 text-sm text-fg" />
         <button type="submit" disabled={p} className="h-11 rounded-[10px] bg-danger px-3 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50">{p ? "…" : "Confirmer l'annulation"}</button>
-        {s.status === "error" && <p className="text-[11px] text-danger" role="alert">{s.message}</p>}
+        {s.status === "error" && <p className="text-xs text-danger" role="alert">{s.message}</p>}
       </form>
     </details>
   );

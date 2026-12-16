@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useState } from "react";
 import { unzip } from "fflate";
 import { FileArchive, ImagePlus } from "lucide-react";
@@ -152,8 +153,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
             <tbody>
               {[...plan].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((m) => (
                 <tr key={m.file} data-photo-lot-row={m.status}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <td><img src={byPath.get(m.file)?.url} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" /></td>
+                  <td><Img src={byPath.get(m.file)?.url} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" /></td>
                   <td className="text-xs">{shortName(m.file)}</td>
                   <td>
                     {editing === m.file ? (

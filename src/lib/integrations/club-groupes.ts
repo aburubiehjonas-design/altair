@@ -103,7 +103,7 @@ export function mapClubReservation(r: Record<string, unknown>, cancelledList = f
   return {
     group: {
       externalRef: id, day: d, time, service: parseClubService(str(r.service), time), state,
-      toValidate: state !== "annulee" && r.confirmation === false,
+      toValidate: r.confirmation === false,
       pax, freePax: Math.min(int(r.free ?? r.nbFree) ?? 0, pax),
       agency: str(r.agence) ?? "", groupName: str(r.reference) ?? "",
       totalTtc: amount(r.montant ?? r.montantTotal),

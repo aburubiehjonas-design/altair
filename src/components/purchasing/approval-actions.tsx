@@ -11,7 +11,7 @@ export function ApprovalActions({ orderId, compact = false }: { orderId: string;
   const [no, reject, rejecting] = useActionState(rejectOrderAction, IDLE);
   const [ask, setAsk] = useState(false);
   const done = ok.status === "success" ? ok : no.status === "success" ? no : null;
-  if (done) return <p className="text-[13px] font-semibold text-success" data-approval-done>{done.message}</p>;
+  if (done) return <p className="text-meta font-semibold text-success" data-approval-done>{done.message}</p>;
   return (
     <div className="space-y-2" data-approval-actions={orderId}>
       {!ask ? (

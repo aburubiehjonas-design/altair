@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { mfaAvailable, hasPermission, ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { mfaAvailable, hasPermission, ROLE_LABEL } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { getEmployer } from "@/lib/services/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
@@ -41,18 +41,26 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
       {deleted === "societe" && <div className="mb-6"><Alert tone="success" title="Société supprimée, avec ses établissements et toutes leurs données." /></div>}
       {ests.length === 0 && canManage && <div className="mb-6" data-no-establishment><Alert tone="info" title="Votre compte n'a plus aucun établissement.">Créez une société (si besoin) puis un établissement ci-dessous : les modules d&apos;ALTAIR se rouvriront dès qu&apos;il existera.</Alert></div>}
-      <Card className="mb-6" data-my-account>
-        <CardTitle hint={s.user.platformAdmin ? "Compte administrateur ALTAIR" : "Votre propre compte"}>Mon compte</CardTitle>
-        <p className="mb-4 text-sm text-muted">Connecté en tant que <strong className="text-fg">{me.displayName}</strong> · {me.email}{me.username ? <> · nom d&apos;utilisateur <strong className="text-fg">{me.username}</strong></> : null}</p>
-        <div className="grid gap-6 md:grid-cols-2">
-          <div><p className="mb-3 text-[15px] font-semibold text-fg">E-mail et nom d&apos;utilisateur</p><LoginForm email={me.email} username={me.username} /></div>
-          <div><p className="mb-3 text-[15px] font-semibold text-fg">Mot de passe</p><PasswordForm /></div>
-        </div>
-      </Card>
+      {/* Sommaire (audit UX lot 2c, UX-08) : chaque réglage à 2 clics ; « Mon compte » passe en bas (il est aussi dans le menu de la pastille). */}
+      <nav aria-label="Sommaire de l'administration" className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-admin-summary>
+        {[
+          { href: "#societes", label: "Sociétés et participations", hint: `${companies.length} société${companies.length > 1 ? "s" : ""}` },
+          { href: "#etablissements", label: "Établissements", hint: `${ests.length} établissement${ests.length > 1 ? "s" : ""}` },
+          ...(members ? [{ href: "#membres", label: "Membres et accès", hint: `${members.length} membre${members.length > 1 ? "s" : ""}` }] : []),
+          ...(canAudit ? [{ href: "/administration/journal", label: "Journal d'audit", hint: "Qui a fait quoi, et quand" }] : []),
+          ...(mayDelete ? [{ href: "#mes-donnees", label: "Mes données", hint: "Tout télécharger, fermer le compte" }] : []),
+          { href: "#mon-compte", label: "Mon compte", hint: "E-mail, identifiant, mot de passe" },
+        ].map((t) => (
+          <Link key={t.href} href={t.href} className="flex min-h-16 flex-col justify-center rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong">
+            <span className="text-[15px] font-semibold text-fg">{t.label}</span>
+            <span className="text-meta text-muted">{t.hint}</span>
+          </Link>
+        ))}
+      </nav>
       {/* Deux colonnes indépendantes : chaque carte suit directement celle du dessus, sans vide (05/12). */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">
-        <Card>
+        <Card id="societes" className="scroll-mt-24">
           <CardTitle hint={`${companies.length} société(s)`}>Sociétés et participations</CardTitle>
           {canManage && !mayDelete && <p className="mb-2 text-xs text-muted">Seul le propriétaire du compte (avec accès à tous les établissements) peut supprimer une société ou un établissement.{mayDeleteHolding ? " Vous pouvez retirer une participation." : ""}</p>}
           {companies.length === 0 ? <EmptyState title="Aucune société" /> : (
@@ -71,11 +79,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   })}
                   {canManage && (
                     <details className="mt-3" data-company-edit-toggle={c.legalName}>
-                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
+                      <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Modifier la société</summary>
                       <div className="mt-3"><CompanyEditForm company={{ id: c.id, legalName: c.legalName, legalForm: c.legalForm, siren: c.siren, vatNumber: c.vatNumber, representativeName: c.hrSettings?.representativeName ?? null, representativeTitle: c.hrSettings?.representativeTitle ?? null, registeredAddress: c.hrSettings?.registeredAddress ?? null }} /></div>
                     </details>
                   )}
-                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
+                  {mayDelete && <Link href={`/administration/societes/${c.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-company={c.legalName}>Supprimer cette société…</Link>}
                 </li>
               ))}
             </ul>
@@ -85,7 +93,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {canManage && <Card><CardTitle hint="Ex. holding AJM et ses filiales">Nouvelle participation</CardTitle><HoldingForm companies={companies} /></Card>}
         </div>
         <div className="space-y-6">
-        <Card>
+        <Card id="etablissements" className="scroll-mt-24">
           <CardTitle hint={`${ests.length} établissement(s) accessible(s)`}>Établissements</CardTitle>
           {canManage && <p className="mb-2 text-xs text-muted">Vous pouvez gérer plusieurs restaurants dans le même compte : ajoutez-en un avec « Nouvel établissement » ci-dessous.</p>}
           {ests.length === 0 ? <EmptyState title="Aucun établissement" /> : (
@@ -100,8 +108,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       Pour remplir les contrats, il manque : {contractNeeds.get(e.id)!.join(", ")}. <Link href={`/administration/etablissements/${e.id}#mentions-employeur`} className="font-semibold underline">Compléter</Link>
                     </p>
                   )}
-                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
-                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
+                  {canManage && <Link href={`/administration/etablissements/${e.id}`} className="mr-2 mt-3 inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-edit-establishment={e.name}>Modifier la fiche</Link>}
+                  {mayDelete && <Link href={`/administration/etablissements/${e.id}/supprimer`} className="mt-3 inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-delete-establishment={e.name}>Supprimer cet établissement…</Link>}
                 </li>
               ))}
             </ul>
@@ -110,18 +118,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         {canManage && <Card><CardTitle>Nouvel établissement</CardTitle><EstablishmentForm companies={companies} /></Card>}
         </div>
         {members && (
-          <Card className="xl:col-span-2" data-members>
+          <Card id="membres" className="scroll-mt-24 xl:col-span-2" data-members>
             <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">Membres ({members.length})</CardTitle>
             <MembersCard members={members} packs={normalizePacks(s.org.modulePacks)} ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))} isOwner={s.ctx.role === "owner"} restricted={s.ctx.establishmentIds !== null} />
           </Card>
         )}
         {/* AUTONOMIE-001 / 004 (v0.416) : tout télécharger, et fermer son compte seul. Propriétaire avec accès complet. */}
         {mayDelete && (
-          <Card className="xl:col-span-2" data-my-data>
+          <Card id="mes-donnees" className="scroll-mt-24 xl:col-span-2" data-my-data>
             <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>
             <div className="flex flex-wrap items-center gap-3">
               <a href="/administration/donnees/export" download className={buttonClass("secondary", "sm")} data-export-all>Tout télécharger (ZIP)</a>
-              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-[13px] font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
+              <Link href="/administration/donnees/conservation" className={buttonClass("secondary", "sm")} data-retention-link>Durées de conservation</Link>
+              {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-[10px] border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
             </div>
           </Card>
         )}
@@ -137,6 +146,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Card>
         )}
       </div>
+      <Card id="mon-compte" className="mt-6 scroll-mt-24" data-my-account>
+        <CardTitle hint={s.user.platformAdmin ? "Compte administrateur ALTAIR" : "Votre propre compte"}>Mon compte</CardTitle>
+        <p className="mb-4 text-sm text-muted">Connecté en tant que <strong className="text-fg">{me.displayName}</strong> · {me.email}{me.username ? <> · nom d&apos;utilisateur <strong className="text-fg">{me.username}</strong></> : null}</p>
+        <div className="grid gap-6 md:grid-cols-2">
+          <div><p className="mb-3 text-[15px] font-semibold text-fg">E-mail et nom d&apos;utilisateur</p><LoginForm email={me.email} username={me.username} /></div>
+          <div><p className="mb-3 text-[15px] font-semibold text-fg">Mot de passe</p><PasswordForm /></div>
+        </div>
+      </Card>
     </>
   );
 }

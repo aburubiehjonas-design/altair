@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert } from "@/components/ui/primitives";
 import { answerAction, priceRequestInfoAction, type AnswerState } from "./actions";
 
@@ -11,15 +12,12 @@ const field = "h-10 w-full rounded-[10px] border border-border px-3 text-sm text
 
 /** Demande de prix vue par le fournisseur : liste, quantités, et réponse ligne par ligne (prix HT par unité). */
 export function PriceRequestView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<Info | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void priceRequestInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void priceRequestInfoAction(token).then(setInfo);
+  }, [token]);
   const [state, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
 
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement de la demande…</p>;
@@ -27,7 +25,7 @@ export function PriceRequestView() {
   return (
     <div className="space-y-5">
       <header className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}{info.city ? ` · ${info.city}` : ""}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}{info.city ? ` · ${info.city}` : ""}</p>
         <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">Demande de prix {info.number}</h1>
         <p className="mt-1 text-sm text-muted">Pour {info.supplier} · réponse souhaitée avant le {day(info.replyBy)}{info.neededBy ? ` · livraison le ${day(info.neededBy)}` : ""}</p>
       </header>
@@ -46,14 +44,14 @@ export function PriceRequestView() {
             ))}</ul>
           </section>
           <section className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-            <label className="block text-sm"><span className="mb-1.5 block text-[13px] font-medium">Votre nom</span><input name="name" required minLength={2} maxLength={120} defaultValue={info.answeredName ?? ""} className={field} autoComplete="name" /></label>
-            <label className="block text-sm"><span className="mb-1.5 block text-[13px] font-medium">Message (facultatif)</span><textarea name="note" maxLength={1000} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder="Franco à partir de 150 €, livraison mardi et vendredi…" /></label>
+            <label className="block text-sm"><span className="mb-1.5 block text-meta font-medium">Votre nom</span><input name="name" required minLength={2} maxLength={120} defaultValue={info.answeredName ?? ""} className={field} autoComplete="name" /></label>
+            <label className="block text-sm"><span className="mb-1.5 block text-meta font-medium">Message (facultatif)</span><textarea name="note" maxLength={1000} rows={2} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder="Franco à partir de 150 €, livraison mardi et vendredi…" /></label>
             <button type="submit" disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Envoi…" : info.answeredAt ? "Mettre à jour ma réponse" : "Envoyer ma réponse"}</button>
           </section>
           <div aria-live="polite">{state.message && <Alert tone={state.status === "success" ? "success" : "danger"} title={state.message} />}</div>
         </form>
       )}
-      <p className="text-center text-[11px] text-muted">Lien personnel et confidentiel : vos prix ne sont visibles que par le restaurant. Service ALTAIR.</p>
+      <p className="text-center text-xs text-muted">Lien personnel et confidentiel : vos prix ne sont visibles que par le restaurant. Service ALTAIR.</p>
     </div>
   );
 }

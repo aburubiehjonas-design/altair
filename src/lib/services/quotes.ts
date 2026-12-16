@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { renderPdf } from "@/lib/documents/pdf";
-import { DEFAULT_TERMS, EVENT_KINDS, canMove, computeQuote, isExpired, nextQuoteNumber, quoteDoc, type QuoteStatus } from "@/lib/quotes/rules";
+import { DEFAULT_TERMS, canMove, computeQuote, isExpired, nextQuoteNumber, quoteDoc, type QuoteStatus } from "@/lib/quotes/rules";
 import { quoteAnsweredMail, quoteMail } from "@/lib/mail/messages";
 import { activeMailConfig, enqueueMail } from "./mail";
 import { hashToken } from "./auth";
@@ -267,19 +267,6 @@ export async function setDepositReceived(ctx: AccessContext, id: string, on: str
     await tx.update(schema.quotes).set({ depositReceivedOn: on, updatedAt: new Date() }).where(eq(schema.quotes.id, id));
     await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.deposit", entityType: "quote", entityId: id, before: { on: q.depositReceivedOn }, after: { on } });
   });
-}
-
-/** Lien avec la réservation créée pour l'événement. */
-export async function linkReservation(ctx: AccessContext, id: string, reservationId: string | null, dbx: DB = defaultDb) {
-  assertPermission(ctx, "quotes.manage");
-  const q = await load(ctx, id, dbx);
-  if (reservationId) {
-    if (!isUuid(reservationId)) throw new QuoteError("Réservation introuvable.");
-    const [r] = await dbx.select({ id: schema.reservations.id }).from(schema.reservations).where(and(eq(schema.reservations.id, reservationId), eq(schema.reservations.organizationId, ctx.organizationId), eq(schema.reservations.establishmentId, q.establishmentId)));
-    if (!r) throw new QuoteError("Réservation introuvable.");
-  }
-  await dbx.update(schema.quotes).set({ reservationId, updatedAt: new Date() }).where(eq(schema.quotes.id, id));
-  await writeAudit(dbx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "quote.reservation", entityType: "quote", entityId: id, after: { reservationId } });
 }
 
 /* ───────── Côté client (lien personnel) ───────── */

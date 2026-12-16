@@ -15,7 +15,7 @@ import { addFlowAction, cancelFlowAction, resolveSuggestionAction } from "./acti
 
 export const metadata: Metadata = { title: "Flux entre sociétés" };
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
-const label = "mb-1.5 block text-[13px] font-medium text-fg/90";
+const label = "mb-1.5 block text-meta font-medium text-fg/90";
 
 export default async function IntercompanyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
@@ -37,8 +37,8 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
         description={<>Refacturations, loyers, prestations de direction, prêts, comptes courants et dividendes entre vos sociétés, {periodLabel(period)}. ALTAIR les repère tout seul dans les factures d&apos;achat et les relevés bancaires.</>}
         actions={
           <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Période">
-            <div><label htmlFor="ic-from" className={label}>Du</label><Input id="ic-from" type="date" name="from" defaultValue={period.from} className="h-9 text-[13px]" /></div>
-            <div><label htmlFor="ic-to" className={label}>Au</label><Input id="ic-to" type="date" name="to" defaultValue={period.to} className="h-9 text-[13px]" /></div>
+            <div><label htmlFor="ic-from" className={label}>Du</label><Input id="ic-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" /></div>
+            <div><label htmlFor="ic-to" className={label}>Au</label><Input id="ic-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" /></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
           </form>
         } />
@@ -56,7 +56,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
                   <li key={`${x.source}-${x.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2" data-suggestion={x.id}>
                     <span className="min-w-0">
                       <Badge>{x.source === "facture" ? "Facture" : "Banque"}</Badge> {frDate(x.date)} · {x.label}
-                      <span className="block text-[11px] text-muted">{x.payerName} → {x.payeeName} · <span className="num">{eur(x.amountHt)}</span>{x.source === "facture" ? " HT" : ""}</span>
+                      <span className="block text-xs text-muted">{x.payerName} → {x.payeeName} · <span className="num">{eur(x.amountHt)}</span>{x.source === "facture" ? " HT" : ""}</span>
                     </span>
                     {canManage && (
                       <span className="flex flex-wrap items-center gap-2">
@@ -73,10 +73,10 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
           )}
 
           <section aria-label="Montants à éliminer" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-[11px] text-muted">{e.count} opération(s), montants HT.</p></Card>
-            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-[11px] text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
-            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalDividends)}</p><p className="mt-1 text-[11px] text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
-            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-[11px] text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
+            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-xs text-muted">{e.count} opération(s), montants HT.</p></Card>
+            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-xs text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
+            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalDividends)}</p><p className="mt-1 text-xs text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
+            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-xs text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
           </section>
           <Alert tone="info" title="À valider par l'expert-comptable">{o.note} Les conventions entre sociétés (trésorerie, prestations, bail) doivent exister par écrit ; notez leur référence sur chaque flux.</Alert>
 
@@ -91,7 +91,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
                       {o.flows.map((f) => (
                         <tr key={f.id} data-flow={f.id}>
                           <td className="text-xs">{frDate(f.flowDate)}</td>
-                          <td>{flowKindLabel(f.kind)}<p className="text-[11px] text-muted">{f.label}{f.agreementRef ? ` · convention ${f.agreementRef}` : ""} · {f.source === "saisie" ? "saisi" : f.source === "facture" ? "repris d'une facture" : "repris de la banque"}</p></td>
+                          <td>{flowKindLabel(f.kind)}<p className="text-xs text-muted">{f.label}{f.agreementRef ? ` · convention ${f.agreementRef}` : ""} · {f.source === "saisie" ? "saisi" : f.source === "facture" ? "repris d'une facture" : "repris de la banque"}</p></td>
                           <td className="text-xs">{f.payerName} → {f.payeeName}</td>
                           <td className="num text-right">{eur(f.amountHt)}</td>
                           <td>{canManage && (

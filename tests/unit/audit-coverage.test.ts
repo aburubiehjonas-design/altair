@@ -20,6 +20,7 @@ const EXEMPT: Record<string, string> = {
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
   "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
   "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",
+  "db-guard.ts": "mesures techniques de la plateforme (contrôle de nuit, tailles des tables), comme les contrôles de chaîne",
   "google-review-cleanup.ts": "appelé seulement dans la transaction de google-account et google-business, qui journalisent le changement",
 };
 const WRITES = /\.(insert|update|delete)\(/;

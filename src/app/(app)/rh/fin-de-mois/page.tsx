@@ -57,7 +57,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <form method="get" action="/rh/fin-de-mois" className="flex items-end gap-2">
           <input type="hidden" name="e" value={est.id} />
-          <div><label htmlFor="fm-mois" className="mb-1.5 block text-[13px] font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
+          <div><label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
           <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
         </form>
         <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-[#FFF6E3] text-[#8A5A00]" : "bg-[#D9EEDD] text-[#1F6B3A]")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
@@ -120,7 +120,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
                 <thead><tr><th>Salarié</th>{fields.map((f) => <th key={f.key} className="whitespace-nowrap">{f.label}</th>)}</tr></thead>
                 <tbody>{v.rows.map((r) => (
                   <tr key={r.employeeId} data-variable-row={r.name}>
-                    <td className="whitespace-nowrap"><Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">{r.name}</Link><span className="block text-[11px] text-muted">{r.team}</span></td>
+                    <td className="whitespace-nowrap"><Link href={`/equipe/${r.employeeId}`} className="font-medium hover:underline">{r.name}</Link><span className="block text-xs text-muted">{r.team}</span></td>
                     {fields.map((f) => <td key={f.key} className={cn(f.key === "mutuelle" && r.values[f.key] === "Non renseignée" && "text-warning", "align-top")} data-field={f.key}>{r.values[f.key] || "—"}</td>)}
                   </tr>
                 ))}</tbody>
@@ -128,7 +128,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
             </div>
           </Card>
         )}
-        <p className="mt-2 text-[11px] text-muted">7,50 = 7 h 30. Majorations HCR à valider par la comptable.</p>
+        <p className="mt-2 text-xs text-muted">7,50 = 7 h 30. Majorations HCR à valider par la comptable.</p>
       </section>
 
       <section className="mb-6" aria-labelledby="fm-send">

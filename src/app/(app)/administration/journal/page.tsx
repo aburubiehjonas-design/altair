@@ -11,12 +11,12 @@ import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } f
 export const metadata: Metadata = { title: "Journal d'audit" };
 
 const field = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
-const label = "mb-1.5 block text-[13px] font-medium text-fg/90";
+const label = "mb-1.5 block text-meta font-medium text-fg/90";
 const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique" };
 
 function Json({ v }: { v: unknown }) {
   if (v === null || v === undefined) return <span className="text-muted">—</span>;
-  return <pre className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-[11px] leading-snug">{JSON.stringify(v, null, 1)}</pre>;
+  return <pre className="max-h-48 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-2/70 p-2 text-xs leading-snug">{JSON.stringify(v, null, 1)}</pre>;
 }
 
 /** Journal d'audit complet (TRA-003) : filtrable, paginé, avant / après, export CSV tracé. Droit « audit.view ». */

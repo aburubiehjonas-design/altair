@@ -45,7 +45,7 @@ export const CATEGORIES: readonly Category[] = [
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" }, push: off, sms: none } },
   { code: "resume_groupe", label: "Résumé du groupe", description: "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.", kinds: ["resume_groupe"],
     channels: { in_app: on, email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" }, push: on, sms: on } },
-  { code: "commandes", label: "Commandes du jour", description: "Le matin : fournisseurs à commander aujourd'hui (heure limite, jour de livraison) et quantités proposées.", kinds: ["commandes_du_jour", "commande_recurrente"],
+  { code: "commandes", label: "Commandes récurrentes", description: "Brouillon de commande récurrente prêt à relire, les jours choisis.", kinds: ["commandes_du_jour", "commande_recurrente"],
     channels: { in_app: on, email: on, push: on, sms: off } },
   // Lot 6 Achats (13/12/2026) : sur demande seulement (tout est désactivé par défaut), envoyé chaque lundi matin.
   { code: "resume_achats", label: "Résumé Achats du lundi", description: "Chaque lundi matin : achats de la semaine par établissement, écarts de livraison, pertes, hausses de prix et avoirs en attente.", kinds: ["resume_achats"],
@@ -71,7 +71,7 @@ export const CATEGORIES: readonly Category[] = [
   { code: "entraide", label: "Idées de l'équipe", description: "Nouvelles idées, commentaires, réponses, testeurs.",
     kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_reponse", "feedback_fusion", "feedback_testeurs", "feedback_testeur"],
     channels: { in_app: on, email: off, push: off, sms: none } },
-  { code: "securite", label: "Sécurité du compte", description: "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; journal d'audit abîmé au contrôle de la nuit.", kinds: ["connexion_nouvel_appareil", "journal_altere"],
+  { code: "securite", label: "Sécurité du compte", description: "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.", kinds: ["connexion_nouvel_appareil", "journal_altere", "conservation_preavis"],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off } },
   { code: "challenges", label: "Challenges des serveurs", description: "Résultat d'un challenge commercial à sa clôture (classement, récompenses).", kinds: ["challenge_resultat"],
     channels: { in_app: on, email: off, push: on, sms: off } },
@@ -156,7 +156,6 @@ export const DELIVERY_STATUSES = [
   { code: "desactive", label: "Désactivé par la personne" },
   { code: "indisponible", label: "Canal indisponible" },
 ] as const;
-export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number]["code"];
 export const deliveryStatusLabel = (s: string) => DELIVERY_STATUSES.find((x) => x.code === s)?.label ?? s;
 
 /** Numéro de téléphone pour les SMS : format international +33…, 8 à 15 chiffres. Renvoie null si invalide. */

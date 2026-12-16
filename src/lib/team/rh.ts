@@ -3,11 +3,10 @@
  * - `parseSignedHours` : « +3 », « -1h30 », « 1,5 » → minutes signées.
  * - `cpMonthRow` : congés payés d'un salarié vus mois par mois (passé, en cours, à venir : projection).
  * - `watchItems` : ce qui demande une action (fin d'essai, titre de séjour, fin de CDD, visite médicale, CP N-1,
- *   bande d'heures, entretien professionnel, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
+ *   bande d'heures, DPAE, documents à signer). Une alerte n'empêche rien : il planifie librement.
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
-import { REVIEW_RULES, addMonths } from "./development";
 import { computeCp, cpDayValue, maxPerPeriod, monthlyRate, periodEndOf, periodStartOf, CP_EXCLUDED_KINDS, type LeaveAbsence, type LeaveAdjustment, type LeaveContract, type LeaveUnit } from "./leave";
 
 /** Heures signées saisies (« +17 », « -6 », « 1h30 », « -0,5 ») → minutes ; null si illisible. */
@@ -169,14 +168,7 @@ export function watchItems(list: readonly WatchEmployee[], today: string, opts: 
         detail: `${e.name}${e.position ? `, ${e.position}` : ""} · le ${frShort(c.endDate)} · renouveler ou certificat de travail`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
     }
     if (e.dpaeMissing) out.push({ key: `dpae-${e.id}`, severity: "rouge", title: "DPAE non enregistrée", detail: `${e.name} · à déclarer avant l'embauche`, href: `${fiche(e.id)}?onglet=contrats`, action: "Contrat" });
-    if (e.hiredOn && c) {
-      // v0.389 : même règle que la page Entretiens (REVIEW_RULES, loi 2025-989) : dans l'année de l'embauche, puis tous les 4 ans.
-      const due = e.lastProfessionalReview ? addMonths(e.lastProfessionalReview, REVIEW_RULES.professionalEveryMonths) : addMonths(e.hiredOn, REVIEW_RULES.firstProfessionalMonths);
-      const n = daysBetween(today, due);
-      if (n <= 60) out.push({ key: `entretien-${e.id}`, severity: n < 0 ? "orange" : "bleu", title: "Entretien professionnel", date: due,
-        detail: `${e.name} · ${e.lastProfessionalReview ? `dernier le ${frDate(e.lastProfessionalReview)} (tous les 4 ans)` : `embauché le ${frDate(e.hiredOn)} (dans l'année)`}${n < 0 ? " · en retard" : ` · avant le ${frDate(due)}`}`,
-        href: "/rh/entretiens", action: "Entretiens" });
-    }
+    // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
   }
   // Lignes regroupées.
   if (opts.sensitive) {

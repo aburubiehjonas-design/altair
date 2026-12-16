@@ -13,7 +13,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, comparisonBase, deliveryFee, normalizeStockPrice } from "@/lib/finance";
+import { D, comparisonBase, normalizeStockPrice } from "@/lib/finance";
 import { dayAdd, deliveryFor, earliestDelivery, isDeliverable, normalizeDays } from "@/lib/purchasing/order-day";
 const frDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 import { rankOffers } from "@/lib/purchasing/best-supplier";
@@ -283,23 +283,22 @@ export async function submitCart(ctx: AccessContext, input: CartInput, orgName: 
   return results;
 }
 
-/** Frais de livraison et total HT estimés d'un groupe du panier (affichage, mêmes règles que le bon). */
-export function cartGroupTotals(s: Pick<CatalogSupplier, "fee">, linesHt: Money) {
-  const fee = linesHt.isZero() ? Money.zero() : deliveryFee(s.fee, linesHt);
-  return { fee, total: linesHt.add(fee) };
-}
-
 /** Bons attendus et reçus récemment, par date de livraison (onglet Réceptions). */
 export async function receptionsByDate(ctx: AccessContext, establishmentIds: string[], now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
-  if (!establishmentIds.length) return { today: todayParis(now), days: [] as { day: string; orders: ReceptionRow[] }[] };
+  if (!establishmentIds.length) return { today: todayParis(now), days: [] as { day: string; orders: ReceptionRow[] }[], stale: 0 };
   const today = todayParis(now);
   const O = schema.purchaseOrders;
+  // Une commande jamais réceptionnée depuis plus de STALE_DAYS jours ne s'affiche plus ici (elle reste dans Commandes,
+  // onglet « À recevoir ») : sinon la page grossit sans fin avec l'historique. Elle est comptée pour le signaler.
+  const staleBefore = dayAdd(today, -STALE_DAYS);
+  const [staleRow] = await dbx.select({ n: sql<number>`count(*)::int` }).from(O)
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds), inArray(O.status, ["sent", "confirmed"]), sql`${O.expectedDate} < ${staleBefore}`));
   const rows = await dbx.select({ o: O, supplierName: schema.suppliers.name, establishmentName: schema.establishments.name,
     lines: sql<number>`(select count(*)::int from ${schema.purchaseOrderLines} l where l.order_id = ${O.id})` })
     .from(O).innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId)).innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
     .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.establishmentId, establishmentIds),
-      sql`(${O.status} IN ('sent', 'confirmed') OR (${O.status} = 'received' AND ${O.receivedDate} >= ${dayAdd(today, -14)}))`))
+      sql`((${O.status} IN ('sent', 'confirmed') AND ${O.expectedDate} >= ${staleBefore}) OR (${O.status} = 'received' AND ${O.receivedDate} >= ${dayAdd(today, -14)}))`))
     .orderBy(asc(O.expectedDate), asc(schema.suppliers.name));
   const days = new Map<string, ReceptionRow[]>();
   for (const r of rows) {
@@ -312,12 +311,14 @@ export async function receptionsByDate(ctx: AccessContext, establishmentIds: str
     days.set(d, list);
   }
   const order = (d: string) => (d < today ? 1 : 0);
-  return { today, days: [...days].map(([day, orders]) => ({ day, orders })).sort((a, b) => {
+  return { today, stale: staleRow?.n ?? 0, days: [...days].map(([day, orders]) => ({ day, orders })).sort((a, b) => {
     // Attendues d'abord (en retard, aujourd'hui, à venir), puis les reçues de la plus récente à la plus ancienne.
     const ra = a.orders.every((o) => o.state === "recue"), rb = b.orders.every((o) => o.state === "recue");
     if (ra !== rb) return ra ? 1 : -1;
     return ra ? b.day.localeCompare(a.day) : order(b.day) - order(a.day) || a.day.localeCompare(b.day);
   }) };
 }
+/** Au-delà de ce retard (jours), une commande non réceptionnée quitte la page Réceptions (voir receptionsByDate). */
+export const STALE_DAYS = 60;
 export type ReceptionState = "en_retard" | "aujourdhui" | "a_venir" | "recue";
 export interface ReceptionRow { id: string; number: string | null; supplierId: string; supplierName: string; establishmentName: string; lines: number; totalHt: string; state: ReceptionState; confirmed: boolean; emailed: boolean; expectedDate: string; orderedOn: string | null }

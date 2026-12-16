@@ -20,9 +20,9 @@ const PENNYLANE_APP = "https://app.pennylane.com";
 function Tile({ label, value, sub, tone }: { label: string; value: Money; sub?: string; tone?: "danger" | "warning" }) {
   return (
     <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-      <p className="text-[13px] font-medium text-muted">{label}</p>
+      <p className="text-meta font-medium text-muted">{label}</p>
       <p className={cn("num mt-1 text-[22px] font-bold leading-none tracking-[-0.03em] sm:text-[26px]", tone === "danger" && !value.isZero() ? "text-danger" : tone === "warning" && !value.isZero() ? "text-warning" : "text-fg")}>{formatEUR(value)}</p>
-      {sub && <p className="mt-1 text-[11px] text-muted">{sub}</p>}
+      {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
     </div>
   );
 }
@@ -42,14 +42,14 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
     <form action={payDecisionAction} className="flex items-center gap-1.5">
       {hidden}<input type="hidden" name="decision" value="hold" />
       <Badge tone="success">Bon à payer</Badge>
-      <button type="submit" className="text-[11px] font-medium text-muted underline-offset-2 hover:text-danger hover:underline">Bloquer</button>
+      <button type="submit" className="text-xs font-medium text-muted underline-offset-2 hover:text-danger hover:underline">Bloquer</button>
     </form>
   );
   return (
     <form action={payDecisionAction} className="flex items-center gap-1.5">
       {hidden}<input type="hidden" name="decision" value="pay" />
       <Badge tone="danger">Ne pas payer</Badge>
-      <button type="submit" className="text-[11px] font-medium text-muted underline-offset-2 hover:text-success hover:underline">Débloquer</button>
+      <button type="submit" className="text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline">Débloquer</button>
     </form>
   );
 }
@@ -61,20 +61,22 @@ function Row({ p, canManage, canWrite, multi, names, back }: { p: Payable; canMa
         <p className="truncate font-semibold text-fg">{p.supplier ?? "Fournisseur inconnu"}</p>
         <p className="text-xs text-muted">{p.number ? `N° ${p.number} · ` : ""}{multi ? `${names.get(p.establishmentId) ?? ""} · ` : ""}échéance {day(p.dueDate)}{p.daysLate ? <span className="font-semibold text-danger"> · {p.daysLate} j de retard</span> : null}</p>
       </div>
-      <p className="num text-sm font-semibold sm:w-28 sm:text-right">{formatEUR(p.remainingTtc)}<span className="block text-[11px] font-normal text-muted">TTC</span></p>
+      <p className="num text-sm font-semibold sm:w-28 sm:text-right">{formatEUR(p.remainingTtc)}<span className="block text-xs font-normal text-muted">TTC</span></p>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-64 sm:justify-end">
         {p.paymentDetail ? <Badge tone={p.onItsWay ? "info" : "warning"}>{p.paymentDetail}</Badge> : <Decision p={p} canManage={canManage} back={back} />}
-        {p.decision === "hold" && p.decisionReason && <span className="basis-full text-[11px] text-muted sm:text-right">{p.decisionReason}</span>}
+        {p.decision === "hold" && p.decisionReason && <span className="basis-full text-xs text-muted sm:text-right">{p.decisionReason}</span>}
         {canWrite && !p.onItsWay && (
           <form action={markPaidAction} className="basis-full sm:text-right" data-mark-paid>
             <input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={back} />
-            <button type="submit" className="text-[11px] font-medium text-muted underline-offset-2 hover:text-success hover:underline">Payée hors Pennylane</button>
+            <button type="submit" className="text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline">Payée hors Pennylane</button>
           </form>
         )}
       </div>
     </li>
   );
 }
+
+const ROWS_PER_BUCKET = 50;
 
 export default async function PayablesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("finance.view");
@@ -88,6 +90,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
   const back = `/finance/a-payer?e=${encodeURIComponent(scope.selection)}`;
   const multi = scope.establishmentIds.length > 1;
   const pl = typeof sp.pl === "string" ? PL_MESSAGES[sp.pl] ?? null : null;
+  const showAll = sp.tout === "1";
 
   return (
     <>
@@ -96,13 +99,14 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
           <div className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
               <form method="get" action="/finance/a-payer" className="flex items-end gap-2">
-                <Select name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]" aria-label="Établissement">
+                <Select name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta" aria-label="Établissement">
                   <option value="all">Tous les établissements</option>
                   {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </Select>
                 <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Voir</button>
               </form>
             )}
+            <Link href="/finance/a-payer/fournisseurs-prevenus" className="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Fournisseurs prévenus</Link>
             <a href={PENNYLANE_APP} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Payer dans Pennylane</a>
           </div>
         } />
@@ -114,14 +118,19 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
         <Tile label="Total bon à payer" value={t.total} />
       </div>
       {list.length ? BUCKETS.map((b) => {
-        const rows = list.filter((p) => p.bucket === b);
-        if (!rows.length) return null;
+        const all = list.filter((p) => p.bucket === b);
+        if (!all.length) return null;
+        // Test de charge 20 restaurants (v0.468) : 50 factures par échéance, le reste sur demande (page légère sur téléphone).
+        const rows = showAll ? all : all.slice(0, ROWS_PER_BUCKET);
         return (
-          <section key={b} className="mb-5" data-bucket={b}>
+          <section key={b} id={b} className="mb-5" data-bucket={b}>
             <h2 className={cn("mb-2 text-sm font-semibold", b === "retard" ? "text-danger" : "text-fg")}>{DUE_BUCKET_LABELS[b]}</h2>
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
               {rows.map((p) => <Row key={p.id} p={p} canManage={canManage} canWrite={canWrite} multi={multi} names={names} back={back} />)}
             </ul>
+            {rows.length < all.length && (
+              <Link href={`${back}&tout=1#${b}`} className="mt-2 inline-block text-sm font-medium text-accent hover:underline">Voir les {all.length} factures</Link>
+            )}
           </section>
         );
       }) : (

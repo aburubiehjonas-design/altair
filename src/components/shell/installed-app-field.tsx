@@ -1,14 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { isInstalledApp, useClientValue } from "@/lib/react/use-client-value";
 
 /**
  * Champ caché d'un formulaire de déconnexion (v0.309) : « 1 » quand la page tourne dans une application installée
  * (icône sur l'écran d'accueil), pour revenir à la connexion du module plutôt qu'au site public.
  */
 export function InstalledAppField() {
-  const [installed, setInstalled] = useState(false);
-  useEffect(() => {
-    setInstalled(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-  }, []);
+  const installed = useClientValue(isInstalledApp, false);
   return <input type="hidden" name="installe" value={installed ? "1" : "0"} />;
 }

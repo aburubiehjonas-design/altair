@@ -8,7 +8,6 @@
 import { z } from "zod";
 import { Money, toDecimal } from "@/lib/finance";
 
-export const GROUP_SOURCE = "club_groupes" as const;
 export const GROUP_SOURCE_LABEL = "Club des restaurants";
 
 /** État chez le Club : option (non ferme), réservation ferme, annulée. */

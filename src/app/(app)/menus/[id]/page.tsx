@@ -90,7 +90,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
               <dt className="font-medium">Prix minimum conseillé TTC</dt><dd className="num text-right font-medium" title={suggestion ? `${formatEUR(suggestion.ht.round())} HT, pour ${pct(new D(margin))} de marge brute` : undefined}>{suggestion ? formatEUR(suggestion.ttcRounded) : "—"}</dd>
             </dl>
             <details className="mt-3 text-sm" data-recipe-cost-more>
-              <summary className="cursor-pointer text-[13px] font-medium text-muted">Plus de détails</summary>
+              <summary className="cursor-pointer text-meta font-medium text-muted">Plus de détails</summary>
               <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-2">
                 <dt className="text-muted">Coût matière total</dt><dd className="num text-right">{cost.totalCost ? formatEUR(cost.totalCost) : "Donnée manquante"}</dd>
                 {r.yieldQuantity && cost.totalCost && <><dt className="text-muted">Coût par {r.yieldUnit}</dt><dd className="num text-right">{formatEUR(cost.totalCost.div(r.yieldQuantity))}</dd></>}
@@ -103,7 +103,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
             </details>
             {cost.missingPrices > 0 && <div className="mt-4"><Alert tone="warning" title={`${cost.missingPrices} ingrédient${cost.missingPrices > 1 ? "s" : ""} sans prix d'achat`}>Saisissez une facture ou un prix catalogue sur la fiche produit (ou complétez la préparation) pour obtenir le coût complet.</Alert></div>}
             {grossMargin && grossMargin.lt(margin) && <div className="mt-4"><Alert tone="warning" title="Marge sous l'objectif">Marge brute {pct(grossMargin)} pour un objectif de {pct(new D(margin))}{suggestion ? ` : prix conseillé ${formatEUR(suggestion.ttcRounded)} TTC` : ""}.</Alert></div>}
-            <p className="mt-3 text-[11px] text-muted">Estimation de gestion, non validée par la comptabilité.</p>
+            <p className="mt-3 text-xs text-muted">Estimation de gestion, non validée par la comptabilité.</p>
           </Card>
           <Card>
             <CardTitle hint="Ingrédients, préparations et ajouts de la cuisine">Allergènes</CardTitle>

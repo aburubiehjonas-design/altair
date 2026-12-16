@@ -27,7 +27,7 @@ export function OrderPdfButton({ orderId, fileName }: { orderId: string; fileNam
         }}>
         <Download className="h-4 w-4" /> {pending ? "Préparation…" : "Télécharger le bon de commande"}
       </a>
-      {error && <span role="alert" className="mt-1 text-[12px] text-danger">{error}</span>}
+      {error && <span role="alert" className="mt-1 text-xs text-danger">{error}</span>}
     </span>
   );
 }

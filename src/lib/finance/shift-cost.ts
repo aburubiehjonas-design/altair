@@ -70,8 +70,6 @@ export interface StripCell {
 
 export interface StripResult { days: (StripCell & { date: string })[]; week: StripCell; warnings: string[] }
 
-export const SHIFT_COST_NOTE = "Estimation de gestion : contrat de chaque salarié, majorations des heures au-delà du contrat (taux légaux et HCR, à valider par l'expert-comptable) et coefficient de charges patronales saisi. Ce n'est pas la paie.";
-
 const H = (n: number) => n * 60;
 /** Bandes de majoration d'une minute située à la position `pos` (0 = première minute de la semaine). */
 function premiumAt(pos: number, contract: number | null): string {

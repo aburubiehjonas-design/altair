@@ -109,7 +109,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
         </span>} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
       <DetailFilterForm action="/ventes/analyse" establishments={scope.establishments} selection={scope.selection} period={scope.period} filters={d.filters} options={d.options} extra={{ tri: sort }}>
-        <div><label htmlFor="d-cmp" className="mb-1.5 block text-[13px] font-medium text-fg/90">Comparer à</label>
+        <div><label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg/90">Comparer à</label>
           <select id="d-cmp" name="cmp" defaultValue={cmp} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto">
             <option value="prec">Période précédente</option><option value="n1">Même période N-1</option><option value="aucune">Aucune</option>
           </select></div>
@@ -182,7 +182,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
                           const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
                           const a = heat(c.averageHt.value);
                           return (
-                            <td key={h} className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 85) + 8}%, transparent)` : undefined }}
+                            <td key={h} className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium" style={{ background: a ? `color-mix(in oklab, var(--accent) ${Math.round(a * 47) + 8}%, transparent)` : undefined }}
                               title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${c.tickets.value ?? 0} ticket(s) · ${c.averageHt.formula}`}
                               data-cell={`${w.weekday}-${h}`}>
                               {c.averageHt.value === null ? "" : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
@@ -201,7 +201,7 @@ export default async function SalesDetailPage({ searchParams }: { searchParams: 
 
           <div className="mt-6 grid gap-6">
             <GroupTable title="Par service" hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)." g={d.services} first="Service" testId="services" daysLabel="Services" />
-            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="inline-flex min-h-8 items-center rounded-[10px] border border-border bg-surface px-3 py-1.5 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
+            {d.servers && <p className="text-xs"><Link href={`/ventes/serveurs?${new URLSearchParams(base)}`} className="inline-flex min-h-8 items-center rounded-[10px] border border-border bg-surface px-3 py-1.5 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" data-testid="link-servers">Serveurs reliés aux salariés : CA par heure travaillée et classement →</Link></p>}
             {d.servers && <GroupTable title="Par serveur" hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur." g={d.servers} first="Serveur" testId="servers" extra="server" />}
             <Card data-section="tables">
               <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">Par table</CardTitle>

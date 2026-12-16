@@ -36,7 +36,7 @@ export function AuthShell({ subtitle, children, wide, brandTitle = false, footer
           </div>
           <div className="rounded-[20px] border border-border bg-surface p-6 shadow-card sm:p-7">{children}</div>
           {footer}
-          <p className="mt-6 text-center text-[11px] text-muted lg:hidden">{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
+          <p className="mt-6 text-center text-xs text-muted lg:hidden">{ALTAIR_COPYRIGHT} · {ALTAIR_ORIGIN}</p>
         </div>
       </div>
     </main>

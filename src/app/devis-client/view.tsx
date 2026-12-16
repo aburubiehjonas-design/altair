@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel } from "@/lib/quotes/rules";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
@@ -13,15 +14,12 @@ const day = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC",
 
 /** Devis vu par le client : lecture, PDF, accord en ligne (« Bon pour accord ») ou refus. */
 export function QuoteClientView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<Info | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void quoteInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void quoteInfoAction(token).then(setInfo);
+  }, [token]);
   const [answer, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
   const actSubmit = useKeptSubmit(answer, act);
   const [refusing, setRefusing] = useState(false);
@@ -40,7 +38,7 @@ export function QuoteClientView() {
   return (
     <div className="space-y-5">
       <header className="text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
         <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.title}</h1>
         <p className="mt-1 text-sm text-muted">Devis {info.number} pour {info.clientName} · valable jusqu&apos;au {day(info.validUntil)}</p>
         <p className="mt-1 text-sm">{eventKindLabel(info.eventKind)}{info.eventDate ? ` · ${day(info.eventDate)}` : ""}{info.eventTime ? ` à ${info.eventTime.replace(":", " h ")}` : ""}{info.guests ? ` · ${info.guests} personnes` : ""}</p>
@@ -101,7 +99,7 @@ export function QuoteClientView() {
             )}
           </section>
         )}
-      <p className="text-center text-[11px] text-muted">Votre réponse est horodatée et transmise au restaurant.</p>
+      <p className="text-center text-xs text-muted">Votre réponse est horodatée et transmise au restaurant.</p>
     </div>
   );
 }

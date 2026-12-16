@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { saveEquipmentAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +18,8 @@ export function EquipmentForm({ establishmentId, kinds, initial }: { establishme
   const [max, setMax] = useState(initial.tempMax);
   const [tracked, setTracked] = useState(initial.tempTracked);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); setTracked(true); } }, [s, initial.id, kinds]);
+  if (useChanged(s) && s.status === "success" && !initial.id) { setMin(kinds[0]!.min ?? ""); setMax(kinds[0]!.max ?? ""); setTracked(true); }
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); } }, [s, initial.id, kinds]);
   const f = (v: string | null) => (v ?? "").replace(".", ",");
   return (
     <form ref={ref} action={a} onSubmit={aSubmit} className="space-y-4">

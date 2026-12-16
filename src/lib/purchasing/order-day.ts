@@ -2,7 +2,7 @@
  * « Qui commander aujourd'hui ? » (v0.171) : jours de livraison, heure limite et délai de chaque fournisseur, et quantités
  * calculées depuis la consommation prévue (ventes prévues × fiches techniques), arrondies au colis.
  *
- * Règle FIN-PURCH-010 (FINANCIAL_RULES.md) :
+ * Règle FIN-PURCH-010 (docs/regles/FINANCIAL_RULES.md) :
  * - Livraison possible pour une commande passée le jour J (avant l'heure limite) : premier jour ≥ J + délai dont le jour de la
  *   semaine est un jour de livraison du fournisseur (tous les jours si aucun n'est coché).
  * - Aujourd'hui est le DERNIER jour pour une livraison si la commande passée demain arriverait plus tard : il faut commander
@@ -21,7 +21,6 @@ export const WEEKDAYS = [
 
 export const dayAdd = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const isoWeekdayOf = (iso: string) => { const w = new Date(`${iso}T00:00:00Z`).getUTCDay(); return w === 0 ? 7 : w; };
-export const weekdayLabel = (iso: string) => WEEKDAYS[isoWeekdayOf(iso) - 1]!.label;
 
 export interface SupplierRhythm {
   /** Jours de livraison ISO ; vide = livre tous les jours. */

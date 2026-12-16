@@ -83,7 +83,7 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
   }, [inputId, allowSiren]);
 
   if (!pending && !facts && !error) {
-    return <p className="mt-1 text-[11px] text-muted" data-siret-hint>{hint ?? "Tapez le SIRET : la fiche se remplit toute seule depuis l'annuaire public des entreprises."}</p>;
+    return <p className="mt-1 text-xs text-muted" data-siret-hint>{hint ?? "Tapez le SIRET : la fiche se remplit toute seule depuis l'annuaire public des entreprises."}</p>;
   }
   return (
     <div className="mt-2 rounded-xl border border-accent/25 bg-accent-soft/40 p-3 text-xs" aria-live="polite" data-siret-autofill>
@@ -91,7 +91,7 @@ export function SiretAutofill({ inputId, fill, onlyIfEmpty = [], allowSiren = fa
       {!pending && error && <p className="text-warning" role="status">{error}</p>}
       {!pending && facts && (
         <div className="space-y-1.5" data-siret-facts={facts.siret}>
-          <p className="flex items-start gap-2 text-[13px] font-semibold text-fg"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+          <p className="flex items-start gap-2 text-meta font-semibold text-fg"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
             {facts.legalName}{facts.legalForm ? ` · ${facts.legalForm}` : ""}</p>
           {(facts.closed || facts.companyClosed) && <p className="font-semibold text-danger">{facts.companyClosed ? "Société cessée" : "Établissement fermé"} selon l&apos;annuaire : vérifiez le numéro.</p>}
           <dl className="grid gap-x-4 gap-y-0.5 text-muted sm:grid-cols-2">

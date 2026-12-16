@@ -1,6 +1,7 @@
 "use client";
 import { FamilySelect } from "@/components/ui/family-select";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { cancelLossAction, recordLossAction, saveProductAction, saveSettingsAction, setProductFamilyAction, type ProductState } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -25,7 +26,6 @@ export function ProductForm({ initial, units, categories, suppliers, families, z
   families: string[]; zones: string[]; unitLocked: boolean;
 }) {
   const [s, a, p] = useActionState(saveProductAction, idle);
-  const aSubmit = useKeptSubmit(s, a);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -121,7 +121,7 @@ export function LossForm({ establishments, items, reasons, defaults }: {
   const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
   const [qty, setQty] = useState("");
-  useEffect(() => { if (s.status === "success") setQty(""); }, [s]);
+  if (useChanged(s) && s.status === "success") { setQty(""); }
   const item = items.find((i) => i.id === itemId);
   const units = item ? COMPATIBLE[item.unit] ?? [item.unit] : [];
   return (

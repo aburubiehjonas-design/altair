@@ -7,7 +7,6 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp-routines";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
-import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
@@ -69,7 +68,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                   <tbody>{runs.map(({ run: r, by }) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap"><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{fmtDateTime(r.doneAt)}</Link></td>
-                      <td><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{r.templateName}</Link>{r.cancelledAt && <p className="text-[11px]"><Badge>annulée</Badge> {r.cancelReason}</p>}</td>
+                      <td><Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">{r.templateName}</Link>{r.cancelledAt && <p className="text-xs"><Badge>annulée</Badge> {r.cancelReason}</p>}</td>
                       <td className="text-xs"><span className="text-success">{r.yesCount} oui</span> · <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> · {r.naCount} non évalué(s)</td>
                       <td className="text-xs">{by}</td>
                     </tr>

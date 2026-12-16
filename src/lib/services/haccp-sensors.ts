@@ -34,6 +34,13 @@ async function loadSensor(ctx: AccessContext, id: string, dbx: DB) {
   return s;
 }
 
+/** Société de démonstration (base de test) : les sondes simulées y sont proposées. */
+export async function sensorsDemoMode(ctx: AccessContext, dbx: DB = defaultDb): Promise<boolean> {
+  assertPermission(ctx, "haccp.view");
+  const [o] = await dbx.select({ isDemo: schema.organizations.isDemo }).from(schema.organizations).where(eq(schema.organizations.id, ctx.organizationId));
+  return !!o?.isDemo;
+}
+
 export async function listSensors(ctx: AccessContext, establishmentId: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -172,11 +179,4 @@ export async function simulateSensorReading(ctx: AccessContext, id: string, temp
   const [equipment] = await dbx.select().from(schema.equipment).where(eq(schema.equipment.id, s.equipmentId));
   // Même chemin que l'appel HTTPS d'une sonde (après la vérification du jeton).
   return ingestForSensor({ sensor: s, equipment: equipment! }, { temperature }, now, dbx);
-}
-
-/** Sondes actives de toutes les organisations (planificateur) avec leur équipement. */
-export async function activeSensorsForScan(dbx: DB = defaultDb) {
-  return dbx.select({ sensor: schema.temperatureSensors, equipmentName: schema.equipment.name }).from(schema.temperatureSensors)
-    .innerJoin(schema.equipment, eq(schema.equipment.id, schema.temperatureSensors.equipmentId))
-    .where(and(isNull(schema.temperatureSensors.archivedAt), isNull(schema.equipment.archivedAt)));
 }

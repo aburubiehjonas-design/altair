@@ -30,7 +30,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-fg">{r.label}</p>
-          <p className="text-[11px] text-muted">{[r.brand, r.subcategory, `publié le ${day(r.publishedAt)}`, r.ficheNumber ? `fiche ${r.ficheNumber}` : null].filter(Boolean).join(" · ")}</p>
+          <p className="text-xs text-muted">{[r.brand, r.subcategory, `publié le ${day(r.publishedAt)}`, r.ficheNumber ? `fiche ${r.ficheNumber}` : null].filter(Boolean).join(" · ")}</p>
         </div>
         {r.action ? (r.action.closedAt ? <Badge tone="success">traité</Badge> : <Badge tone={strength === "a_verifier" ? "warning" : "danger"}>{strength === "a_verifier" ? "à vérifier" : strength === "probable" ? "probablement concerné" : "concerné"}</Badge>) : null}
       </div>
@@ -45,7 +45,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       </dl>
       {r.ficheUrl && <a href={r.ficheUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm font-medium text-accent hover:underline">Fiche officielle RappelConso</a>}
       {r.action && (r.action.closedAt ? (
-        <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg"><span className="font-medium">Action menée :</span> {r.action.actionTaken}<span className="mt-1 block text-[11px] text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span></p>
+        <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg"><span className="font-medium">Action menée :</span> {r.action.actionTaken}<span className="mt-1 block text-xs text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span></p>
       ) : (
         <div className="mt-3 space-y-3">
           <div className={`rounded-xl p-3 text-sm text-fg ${strength === "a_verifier" ? "bg-warning/[0.10]" : "bg-danger/[0.07]"}`}>
@@ -116,7 +116,7 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
               {canRecord && (
                 <ActionForm action={checkRecallsNowAction} hidden={{ establishmentId: est.id }} submit="Vérifier maintenant" pending="Vérification…" className="mt-3" />
               )}
-              <p className="mt-3 text-[11px] leading-relaxed text-muted">Source : RappelConso (data.economie.gouv.fr).</p>
+              <p className="mt-3 text-xs leading-relaxed text-muted">Source : RappelConso (data.economie.gouv.fr).</p>
             </Card>
             <Card>
               <CardTitle>Chercher un produit</CardTitle>
@@ -125,8 +125,8 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
                 <Input name="q" defaultValue={q} placeholder="Nom, marque ou code-barres" maxLength={80} aria-label="Produit, marque ou code-barres" />
                 <button type="submit" className="h-10 shrink-0 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Chercher</button>
               </form>
-              {q && <Link href={`/haccp/rappels?e=${est.id}`} className="mt-2 inline-block text-[11px] text-muted hover:text-fg">Effacer la recherche</Link>}
-              <p className="mt-2 text-[11px] text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>
+              {q && <Link href={`/haccp/rappels?e=${est.id}`} className="mt-2 inline-block text-xs text-muted hover:text-fg">Effacer la recherche</Link>}
+              <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>
             </Card>
           </div>
         </div>

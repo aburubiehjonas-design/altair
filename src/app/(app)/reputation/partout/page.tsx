@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { platformBoard } from "@/lib/services/review-platforms";
@@ -120,7 +121,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                   </ActionForm>
                 </details>
               )}
-              {r.code === "google" && !b.googleLinked && <p className="mt-3 text-xs"><a href="/reputation/google" className="text-accent underline">Relier Google</a></p>}
+              {r.code === "google" && !b.googleLinked && <p className="mt-3 text-xs"><Link href="/reputation/google" className="text-accent underline">Relier Google</Link></p>}
             </Card>
           </li>
         ))}

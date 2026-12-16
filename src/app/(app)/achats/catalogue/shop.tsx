@@ -2,6 +2,8 @@
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
 import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
@@ -62,6 +64,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const byId = useMemo(() => new Map(items.map((i) => [i.itemId, i])), [items]);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const cartRef = useRef<CartLine[]>([]);
+  useEffect(() => { cartRef.current = cart; }, [cart]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("tout");
@@ -69,8 +73,9 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [onlySup, setOnlySup] = useState<string[]>([]);
-  const [view, setView] = useState<"liste" | "grille">("liste");
-  const [favs, setFavs] = useState<string[]>([]);
+  const storedView = useStored("altair.achats.vue");
+  const view: "liste" | "grille" = storedView === "grille" ? "grille" : "liste";
+  const setView = (v: "liste" | "grille") => writeStored("altair.achats.vue", v);
   const [opts, setOpts] = useState<Record<string, SupplierOpts>>({});
   const favKey = `altair.favoris.${establishmentId}`;
   const [email, setEmail] = useState(true);
@@ -106,6 +111,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
       local = Array.isArray(raw) ? { lines: raw, version: 0, dirty: raw.length > 0 } : raw;
     } catch { /* panier illisible : vide */ }
     sync.current.version = local.version; sync.current.dirty = local.dirty; sync.current.fromServer = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
     void (async () => {
       const server = await loadSharedCartAction(establishmentId).catch(() => null);
@@ -152,24 +158,14 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
     window.addEventListener("online", refresh); document.addEventListener("visibilitychange", refresh);
     return () => { clearInterval(t); window.removeEventListener("online", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [loaded, establishmentId, push, applyServer]);
-  const cartRef = useRef<CartLine[]>([]);
-  cartRef.current = cart;
-  useEffect(() => {
-    try { setFavs(JSON.parse(localStorage.getItem(favKey) ?? "[]") as string[]); } catch { /* favoris illisibles : aucun */ }
-    const v = localStorage.getItem("altair.achats.vue"); if (v === "grille" || v === "liste") setView(v);
-  }, [favKey]);
-  useEffect(() => { if (loaded) localStorage.setItem("altair.achats.vue", view); }, [view, loaded]);
-  const toggleFav = (id: string) => setFavs((f) => { const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; localStorage.setItem(favKey, JSON.stringify(n)); return n; });
+  const favsRaw = useStored(favKey);
+  const favs = useMemo(() => parseStringList(favsRaw), [favsRaw]);
+  const toggleFav = (id: string) => writeStored(favKey, JSON.stringify(favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]));
   // Franco (v0.296) : les commandes sous le minimum restent dans le panier, en attente, après l'envoi des autres.
-  const keepRef = useRef<CartLine[]>([]);
+  // Lignes laissées dans le panier après l'envoi (franco non atteint), remises dans le panier une fois l'envoi réussi.
+  const [keepLines, setKeepLines] = useState<CartLine[]>([]);
   const [kept, setKept] = useState<string[]>([]);
   const [francoAsk, setFrancoAsk] = useState(false);
-  useEffect(() => {
-    if (s.status !== "success") return;
-    const keep = keepRef.current;
-    setCart(keep);
-    setPosteChoice(null);
-  }, [s]);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
   const inCart = (itemId: string) => cartById.get(itemId);
@@ -212,7 +208,8 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const [page, setPage] = useState(1);
   // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
   const [showAll, setShowAll] = useState(false);
-  useEffect(() => { setPage(1); }, [dq, filter, onlySup, favOnly]);
+  // Nouvelle recherche ou nouveau filtre : retour à la page 1.
+  if (useChanged(`${dq}|${filter}|${onlySup}|${favOnly}`)) setPage(1);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pages);
   const top = useRef<HTMLParagraphElement>(null);
@@ -255,6 +252,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const total = Money.sum(groups.map((g) => g.ht));
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  if (useChanged(s) && s.status === "success") { setCart(keepLines); setPosteChoice(null); }
   const autoPoste = useMemo(() => guessCostCenter(groups.flatMap((g) => g.lines.map((x) => ({ family: x.it.family, amountHt: x.ht })))), [groups]);
   const poste = posteChoice ?? autoPoste;
   const posteBudget = budgets.find((b) => b.costCenter === poste && b.budget);
@@ -272,7 +270,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   const submit = (send: boolean, onlyFranco = false) => {
     const skip = new Set(onlyFranco ? below.map((g) => g.s.id) : []);
     const lines = cart.filter((l) => !skip.has(l.supplierId));
-    keepRef.current = cart.filter((l) => skip.has(l.supplierId));
+    setKeepLines(cart.filter((l) => skip.has(l.supplierId)));
     setKept(below.filter((g) => skip.has(g.s.id)).map((g) => g.s.name));
     setFrancoAsk(false);
     const fd = new FormData();
@@ -312,7 +310,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   <Link href={`/fournisseurs/${g.s.id}`} className="min-w-0 flex-1 truncate text-lg font-bold text-accent underline-offset-4 hover:underline">{g.s.name}</Link>
                   <p className="num text-lg font-bold">{formatEUR(g.ht)}</p>
                 </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-2 text-[13px] text-muted"><Truck className="h-4 w-4" aria-hidden />
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 text-meta text-muted"><Truck className="h-4 w-4" aria-hidden />
                   {g.s.franco ? <>{francoLabel(g.s.franco)}{g.fst && g.fst.uncounted > 0 && <> ({g.fst.uncounted} produit{g.fst.uncounted > 1 ? "s" : ""} sans contenance non compté{g.fst.uncounted > 1 ? "s" : ""})</>}</> : <>Franco non renseigné{canManage && <> · <Link href={`/fournisseurs/${g.s.id}`} className="font-medium text-accent hover:underline">le renseigner</Link></>}</>}
                   {g.s.cutoff && <span className={g.s.cutoffPassed ? "text-warning" : ""}>· commander avant {g.s.cutoff}{left !== null && left > 0 ? ` (${cutoffLabel(left)})` : g.s.cutoffPassed ? " : heure passée" : ""}</span>}
                 </p>
@@ -327,19 +325,19 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   </button>
                   {o.pick && (
                     <div className="mt-2 rounded-2xl border border-border bg-surface p-2" data-cart-days>
-                      {pairs && <p className="px-1 pb-2 text-[12px] font-medium text-accent" data-cart-rhythm>Commande {pairs}{g.s.cutoff ? ` · avant ${g.s.cutoff.replace(":00", " h").replace(":", " h ")}` : ""}</p>}
+                      {pairs && <p className="px-1 pb-2 text-xs font-medium text-accent" data-cart-rhythm>Commande {pairs}{g.s.cutoff ? ` · avant ${g.s.cutoff.replace(":00", " h").replace(":", " h ")}` : ""}</p>}
                       {possible.length ? (
                         <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={`Date de livraison ${g.s.name}`}>
                           {possible.map((c) => (
                             <button key={c.date} type="button" aria-pressed={o.date === c.date} onClick={() => setOpt(g.s.id, { date: c.date, pick: false })}
                               title={`Livraison possible le ${dayLabel(c.date)}`} data-cart-day={c.date} data-ok="1"
-                              className={cn("flex h-12 min-w-0 flex-col items-center justify-center rounded-xl border text-[11px] leading-tight touch-manipulation",
+                              className={cn("flex h-12 min-w-0 flex-col items-center justify-center rounded-xl border text-xs leading-tight touch-manipulation",
                                 o.date === c.date ? "border-accent bg-accent text-white" : "border-border bg-surface font-semibold text-fg hover:border-accent")}>
-                              <span>{WEEKDAYS[isoWeekdayOf(c.date) - 1]!.short}</span><span className="num text-[13px]">{Number(c.date.slice(8, 10))}/{c.date.slice(5, 7)}</span>
+                              <span>{WEEKDAYS[isoWeekdayOf(c.date) - 1]!.short}</span><span className="num text-meta">{Number(c.date.slice(8, 10))}/{c.date.slice(5, 7)}</span>
                             </button>
                           ))}
                         </div>
-                      ) : <p className="p-2 text-[12px] text-muted">Aucune livraison possible dans les 14 prochains jours d&apos;après les réglages de ce fournisseur.</p>}
+                      ) : <p className="p-2 text-xs text-muted">Aucune livraison possible dans les 14 prochains jours d&apos;après les réglages de ce fournisseur.</p>}
                     </div>
                   )}
                 </div>
@@ -366,11 +364,11 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                             <p className="line-clamp-2 min-w-0 font-semibold leading-snug text-accent">{it.name}</p>
                             <span className="num shrink-0 font-semibold">{formatEUR(ht)}</span>
                           </div>
-                          <p className="truncate text-[12px] text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit} · <span className="num">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</span></p>
+                          <p className="truncate text-xs text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit} · <span className="num">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</span></p>
                           <div className="mt-2 inline-flex items-center gap-1 rounded-2xl border border-border bg-surface p-1" data-stepper>
                             <button type="button" aria-label={`Retirer un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Minus className="h-4 w-4" /></button>
                             <span className="w-24 text-center leading-tight"><span className="num block truncate text-[15px] font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
-                              {pk.size && <span className="num block truncate text-[11px] text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
+                              {pk.size && <span className="num block truncate text-xs text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
                             <button type="button" aria-label={`Ajouter un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Plus className="h-4 w-4" /></button>
                           </div>
                         </div>
@@ -378,7 +376,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                     );
                   })}
                 </ul>
-                {missing.length > 0 && <div className="mt-3 rounded-2xl bg-success/8 p-3 text-[13px] sm:p-4" data-cart-recommendation>
+                {missing.length > 0 && <div className="mt-3 rounded-2xl bg-success/8 p-3 text-meta sm:p-4" data-cart-recommendation>
                   <p className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-success" aria-hidden />Recommandation</p>
                   <ul className="mt-2 space-y-1.5">{missing.slice(0, 5).map((it) => (
                       <li key={it.itemId} className="flex items-center justify-between gap-2"><span>{it.name} : {formatQuantity(it.suggested!)} {it.packSize ? (it.packLabel ?? "colis").toLowerCase() : it.unit} proposé{Number(it.suggested) > 1 ? "s" : ""}</span>
@@ -386,13 +384,13 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                     ))}</ul>
                 </div>}
                 {o.showComment || o.comment ? (
-                  <label className="mt-3 block text-[13px] font-medium">Commentaire pour {g.s.name}
+                  <label className="mt-3 block text-meta font-medium">Commentaire pour {g.s.name}
                     <textarea value={o.comment} maxLength={500} rows={2} onChange={(e) => setOpt(g.s.id, { comment: e.target.value })} className="mt-1 block w-full rounded-xl border border-border bg-field p-3 text-sm" placeholder="Ex. livrer par l'entrée de service" data-cart-comment /></label>
                 ) : (
-                  <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex min-h-10 items-center gap-2 text-left text-[13px] font-semibold"><Plus className="h-4 w-4 shrink-0" aria-hidden />Ajouter un commentaire</button>
+                  <button type="button" onClick={() => setOpt(g.s.id, { showComment: true })} className="mt-3 inline-flex min-h-10 items-center gap-2 text-left text-meta font-semibold"><Plus className="h-4 w-4 shrink-0" aria-hidden />Ajouter un commentaire</button>
                 )}
-                {g.s.noCustomerRef && <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-[13px] text-danger" data-cart-no-customer-ref><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0"><b>Numéro client manquant.</b> Le bon indiquera « Code client : À communiquer ». <Link href={`/fournisseurs/${g.s.id}`} className="underline">À saisir sur la fiche du fournisseur.</Link></span></p>}
-                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-[13px] text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0">Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> (sinon, transmettez le bon vous-même).</span></p>}
+                {g.s.noCustomerRef && <p className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3 text-meta text-danger" data-cart-no-customer-ref><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0"><b>Numéro client manquant.</b> Le bon indiquera « Code client : À communiquer ». <Link href={`/fournisseurs/${g.s.id}`} className="underline">À saisir sur la fiche du fournisseur.</Link></span></p>}
+                {!g.s.email && <p className="mt-3 flex items-start gap-2 text-meta text-danger"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /><span className="min-w-0">Aucune adresse e-mail ne reçoit les commandes de ce fournisseur : <Link href={`/fournisseurs/${g.s.id}`} className="underline">ajoutez-en une sur sa fiche</Link> (sinon, transmettez le bon vous-même).</span></p>}
               </section>
             );
           })}
@@ -400,7 +398,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
         <aside className="min-w-0 lg:sticky lg:top-[96px] lg:self-start">
           <div className="rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-summary>
             <h3 className="text-lg font-bold">Récapitulatif</h3>
-            <ul className="mt-3 space-y-2 border-b border-border pb-3 text-[13px]">
+            <ul className="mt-3 space-y-2 border-b border-border pb-3 text-meta">
               {groups.map((g) => <li key={g.s.id} className="flex justify-between gap-3"><span className="truncate text-accent">{g.s.name}</span><span className="num">{formatEUR(g.ht)}</span></li>)}
             </ul>
             <div className="mt-3 flex items-baseline justify-between"><span className="text-sm font-semibold">Total HT</span><span className="num text-3xl font-bold tracking-tight">{formatEUR(total)}</span></div>
@@ -409,7 +407,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                 <div className="grid grid-cols-4 gap-1" role="radiogroup" aria-label="Poste">
                   {COST_CENTERS.map((c) => (
                     <button key={c} type="button" role="radio" aria-checked={poste === c} onClick={() => setPosteChoice(c)} data-poste={c}
-                      className={cn("h-10 rounded-xl border text-[13px] font-semibold touch-manipulation", poste === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent")}>{COST_CENTER_LABELS[c]}</button>
+                      className={cn("h-10 rounded-xl border text-meta font-semibold touch-manipulation", poste === c ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent")}>{COST_CENTER_LABELS[c]}</button>
                   ))}
                 </div>
                 {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} />}
@@ -418,10 +416,10 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
             {canManage && groups.length > 0 && (
               <div className="mt-4 space-y-2">
                 {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
-                {badDate && <p className="text-[12px] text-danger">Choisissez une date de livraison possible pour {badDate.s.name}.</p>}
+                {badDate && <p className="text-xs text-danger">Choisissez une date de livraison possible pour {badDate.s.name}.</p>}
                 <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} data-cart-email /> Envoyer chaque bon par e-mail au fournisseur</label>
                 {francoAsk && below.length > 0 ? (
-                  <div className="space-y-2 rounded-2xl border border-danger/25 bg-danger/5 p-3 text-[13px]" data-cart-franco>
+                  <div className="space-y-2 rounded-2xl border border-danger/25 bg-danger/5 p-3 text-meta" data-cart-franco>
                     <p className="font-semibold text-danger">Franco non atteint : {below.length === groups.length ? "aucune commande ne peut partir." : `${below.length} commande${below.length > 1 ? "s" : ""} ne peu${below.length > 1 ? "vent" : "t"} pas partir.`}</p>
                     <ul className="space-y-1">{below.map((g) => <li key={g.s.id}>{g.s.name} : encore {francoAmount(g.fst!.franco.unit, g.fst!.missing).replace(/ HT$/, "")} pour {francoAmount(g.fst!.franco.unit, g.fst!.franco.min)}</li>)}</ul>
                     {below.length < groups.length && <>
@@ -437,7 +435,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
               </div>
             )}
             <button type="button" onClick={() => setOpen(false)} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface text-sm font-semibold hover:bg-surface-2"><Plus className="h-4 w-4" aria-hidden />Ajouter d&apos;autres produits</button>
-            <p className="mt-2 text-center text-[11px] text-muted">{groups.length} commande{groups.length > 1 ? "s" : ""} fournisseur</p>
+            <p className="mt-2 text-center text-xs text-muted">{groups.length} commande{groups.length > 1 ? "s" : ""} fournisseur</p>
           </div>
         </aside>
       </div>
@@ -458,9 +456,9 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
         <div className="min-w-0">
           <div className="sticky top-16 z-10 -mx-4 mb-2 space-y-2 bg-canvas/95 px-4 pb-2 pt-1 sm:mb-3 sm:space-y-3 sm:pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" data-supplier-filter
+              <button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-label="Fournisseurs" data-supplier-filter
                 className={cn("flex h-12 shrink-0 items-center gap-2 rounded-2xl border px-3 text-[15px] font-semibold shadow-xs touch-manipulation sm:h-14 sm:px-4", onlySup.length ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
-                <Store className="h-5 w-5" aria-hidden /><span className="hidden sm:inline">Fournisseurs</span>{onlySup.length > 0 && <span className="num rounded-full bg-white/90 px-2 text-[13px] text-accent">{onlySup.length}</span>}<ChevronDown className="h-4 w-4" aria-hidden />
+                <Store className="h-5 w-5" aria-hidden /><span className="hidden sm:inline">Fournisseurs</span>{onlySup.length > 0 && <span className="num rounded-full bg-white/90 px-2 text-meta text-accent">{onlySup.length}</span>}<ChevronDown className="h-4 w-4" aria-hidden />
               </button>
               <label className="relative block flex-1">
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" aria-hidden />
@@ -479,13 +477,13 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                 <button key={c.key} type="button" onClick={() => setFilter(c.key)} aria-pressed={filter === c.key}
                   className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pl-1.5 pr-4 text-[15px] font-semibold touch-manipulation sm:h-14 sm:pl-2", !c.image && "pl-5", filter === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg")}>
                   {c.image && <ProductThumb src={c.image} size="sm" />}{c.label}
-                  {c.count != null && <span className={cn("num rounded-full px-2 py-0.5 text-[13px]", filter === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>}
+                  {c.count != null && <span className={cn("num rounded-full px-2 py-0.5 text-meta", filter === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>}
                 </button>
               ))}
             </div>
           </div>
 
-          <p ref={top} className="mb-1 scroll-mt-48 text-[12px] text-accent sm:mb-3 sm:text-[13px]">{shown.length} produit{shown.length > 1 ? "s" : ""}{pages > 1 && !showAll ? ` · page ${current} sur ${pages}` : ""}</p>
+          <p ref={top} className="mb-1 scroll-mt-48 text-xs text-accent sm:mb-3 sm:text-meta">{shown.length} produit{shown.length > 1 ? "s" : ""}{pages > 1 && !showAll ? ` · page ${current} sur ${pages}` : ""}</p>
           {!shown.length && <p className="py-10 text-center text-sm text-muted">{favOnly ? "Aucun favori : touchez le cœur d'un produit pour le retrouver ici." : "Aucun produit ne correspond."}</p>}
           {sections.map((sec) => (
             <section key={sec.family} className="mb-8" data-catalog-family={sec.family}>
@@ -501,7 +499,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   const cs = sup.get(chosen);
                   const fav = favSet.has(it.itemId);
                   const supplierLine = (
-                    <span className="relative flex min-w-0 items-center gap-2 text-[13px] text-muted">
+                    <span className="relative flex min-w-0 items-center gap-2 text-meta text-muted">
                       {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
                       <span className="min-w-0 truncate">{cs?.name}{it.offers.length > 1 ? ` · ${it.offers.length} offres` : ""}</span>
                       {it.offers.length > 1 && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
@@ -519,7 +517,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                         // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
                         <>
                           <p className="num text-xl font-bold leading-tight">{packPrice(offer.packSize, offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> / {(offer.packLabel ?? "Colis").toLowerCase()} de {formatQuantity(offer.packSize)}</span></p>
-                          <p className="num text-[13px] text-muted">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)} {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</p>
+                          <p className="num text-meta text-muted">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)} {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</p>
                         </>
                       ) : (
                         <p className="num text-xl font-bold leading-tight">{formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}<span className="text-sm font-normal text-muted"> {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}</span></p>
@@ -548,7 +546,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                       <div className="flex flex-1 flex-col gap-2 p-3">
                         <p className="font-bold leading-snug">{it.name}</p>
                         {supplierLine}
-                        {it.suggested && !line && <p className="text-[12px] text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                        {it.suggested && !line && <p className="text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
                         <div className="mt-auto space-y-2 pt-1">{price}<div className="flex justify-end">{control}</div></div>
                       </div>
                     </li>
@@ -562,12 +560,12 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="text-[16px] font-bold leading-snug sm:text-[17px]">{it.name}</p>
-                                {it.dishes.length > 0 && <p className="truncate text-[12px] text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
+                                {it.dishes.length > 0 && <p className="truncate text-xs text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
                               </div>
                               <span className="sm:hidden">{heart}</span>
                             </div>
                             <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
-                            {it.suggested && !line && <p className="mt-1 text-[12px] text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
+                            {it.suggested && !line && <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>{it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)} {it.packSize ? it.packLabel ?? "colis" : it.unit}</p>}
                           </div>
                           <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">{price}{control}<span className="hidden sm:block">{heart}</span></div>
                         </div>
@@ -594,25 +592,25 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40">Suivant<ArrowRight className="h-5 w-5" aria-hidden /></button>
             </nav>
           )}
-          {shown.length > 0 && <p className="mt-2 text-[11px] text-muted"><Link href="/produits/credits" className="hover:underline">Photos des produits : Wikimedia Commons, auteurs et licences</Link></p>}
+          {shown.length > 0 && <p className="mt-2 text-xs text-muted"><Link href="/produits/credits" className="hover:underline">Photos des produits : Wikimedia Commons, auteurs et licences</Link></p>}
         </div>
 
         <aside className="hidden lg:block" aria-label="Votre panier">
           <div className="sticky top-[96px] rounded-3xl border border-border bg-surface p-5 shadow-xs" data-cart-aside>
-            <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Votre panier</h2><span className="num grid h-7 min-w-7 place-items-center rounded-lg bg-accent/10 px-1.5 text-[13px] font-bold text-accent">{cart.length}</span></div>
-            {!groups.length ? <p className="mt-4 text-[13px] text-muted">Ajoutez des produits : ils se rangent ici par fournisseur.</p> : (
+            <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Votre panier</h2><span className="num grid h-7 min-w-7 place-items-center rounded-lg bg-accent/10 px-1.5 text-meta font-bold text-accent">{cart.length}</span></div>
+            {!groups.length ? <p className="mt-4 text-meta text-muted">Ajoutez des produits : ils se rangent ici par fournisseur.</p> : (
               <ul className="mt-4 space-y-3 border-b border-border pb-4">
                 {groups.map((g) => (
                   <li key={g.s.id}>
-                    <div className="flex items-baseline justify-between gap-3"><span className="truncate text-[13px] font-bold uppercase">{g.s.name}</span><span className="num text-[13px] font-semibold">{formatEUR(g.ht)}</span></div>
-                    <p className="text-[12px] text-muted">{g.fst ? (!g.fst.ok ? `${francoLabel(g.fst.franco)} : encore ${francoAmount(g.fst.franco.unit, g.fst.missing).replace(/ HT$/, "")}` : "Franco atteint") : "Franco non renseigné"}</p>
+                    <div className="flex items-baseline justify-between gap-3"><span className="truncate text-meta font-bold uppercase">{g.s.name}</span><span className="num text-meta font-semibold">{formatEUR(g.ht)}</span></div>
+                    <p className="text-xs text-muted">{g.fst ? (!g.fst.ok ? `${francoLabel(g.fst.franco)} : encore ${francoAmount(g.fst.franco.unit, g.fst.missing).replace(/ HT$/, "")}` : "Franco atteint") : "Franco non renseigné"}</p>
                   </li>
                 ))}
               </ul>
             )}
             <div className="mt-4 flex items-baseline justify-between"><span className="text-sm font-semibold">Total HT</span><span className="num text-3xl font-bold tracking-tight">{formatEUR(total)}</span></div>
             {posteBudget && <BudgetBar b={posteBudget} adding={total.toFixed()} className="mt-4" />}
-            {offline && <p className="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[13px] font-medium text-warning" data-cart-offline>Sans réseau : le panier est gardé sur cet appareil et partira au retour du réseau.</p>}
+            {offline && <p className="mt-3 rounded-lg bg-warning/10 px-3 py-2 text-meta font-medium text-warning" data-cart-offline>Sans réseau : le panier est gardé sur cet appareil et partira au retour du réseau.</p>}
             <Button type="button" className="mt-4 w-full" disabled={!cart.length} onClick={() => setOpen(true)} data-cart-open>Vérifier mon panier <ArrowRight className="h-4 w-4" aria-hidden /></Button>
           </div>
         </aside>
@@ -622,9 +620,9 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
         <button type="button" onClick={() => setOpen(true)} data-cart-banner
           className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden">
           <span className="relative shrink-0"><ShoppingCart className="h-7 w-7" aria-hidden />
-            <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-[11px] font-bold text-accent">{cart.length}</span></span>
+            <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-xs font-bold text-accent">{cart.length}</span></span>
           <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
-            <span className="block text-[13px] opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" ? " ⚠" : ""}</span>
+            <span className="block text-meta opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" ? " ⚠" : ""}</span>
               : offline ? <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               : <>{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}{sharedBy ? ` · partagé` : ""}</>}</span></span>
           <span className="num text-[17px] font-bold">{formatEUR(total)}</span>
@@ -654,7 +652,7 @@ function SupplierDrawer({ suppliers, counts, selected, matching, onClose, onAppl
         <div className="flex items-center justify-between border-b border-border px-6 py-5"><h2 className="text-2xl font-bold">Fournisseurs</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"><X className="h-5 w-5" /></button></div>
         <div className="px-6 pt-4">
-          <p className="mb-2 text-[13px] text-muted">Les fournisseurs des offres retenues dans votre catalogue.</p>
+          <p className="mb-2 text-meta text-muted">Les fournisseurs des offres retenues dans votre catalogue.</p>
           <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden /><span className="sr-only">Rechercher un fournisseur</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un fournisseur…" className="h-11 w-full rounded-xl border border-border bg-field pl-9 pr-3 text-sm" /></label>
         </div>
@@ -664,7 +662,7 @@ function SupplierDrawer({ suppliers, counts, selected, matching, onClose, onAppl
               <input type="checkbox" checked={ids.includes(x.id)} onChange={(e) => setIds((v) => e.target.checked ? [...v, x.id] : v.filter((y) => y !== x.id))} className="h-5 w-5" />
               <SupplierAvatar id={x.id} name={x.name} logo={x.logo} size="sm" />
               <span className="min-w-0 flex-1 truncate font-medium">{x.name}</span>
-              <span className="text-[12px] text-muted">{counts.get(x.id) ?? 0} produit{(counts.get(x.id) ?? 0) > 1 ? "s" : ""}</span>
+              <span className="text-xs text-muted">{counts.get(x.id) ?? 0} produit{(counts.get(x.id) ?? 0) > 1 ? "s" : ""}</span>
             </label></li>
           ))}
         </ul>

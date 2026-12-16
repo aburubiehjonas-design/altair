@@ -1,0 +1,90 @@
+name: Contrôle UX de nuit
+
+# Lisible et touchable (UX-36, audit UX v0.462) : chaque nuit, toutes les pages atteintes par les liens de l'application,
+# à l'ordinateur (1440 px) et au téléphone (390 px) : axe-core WCAG 2.2 AA, textes affichés sous 12 px, cibles tactiles
+# sous 24 px. Aucune mise en ligne : ce contrôle ne fait que signaler (échec visible dans l'onglet Actions).
+
+on:
+  schedule:
+    - cron: "37 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: altair
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: altair_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U altair" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ALTAIR_ENV: test
+      DATABASE_URL: postgres://altair:ci_only_password@localhost:5432/altair_e2e
+      # Valeurs propres à la CI, sans aucun secret réel : aucun e-mail, aucun appel Pennylane ni IA, pas de planificateur.
+      ALTAIR_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      ALTAIR_MAIL_TRANSPORT: log
+      ALTAIR_PENNYLANE_TRANSPORT: mock
+      ALTAIR_AI_TRANSPORT: mock
+      ALTAIR_OCR_TRANSPORT: mock
+      ALTAIR_META_TRANSPORT: mock
+      ALTAIR_BOOKING_PARTNERS_TRANSPORT: mock
+      ALTAIR_SCHEDULER: "off"
+      # Finance, Pilotage et modules hors packs masqués en production (src/lib/modules/packs.ts) : affichés ici pour garder leur parcours testé.
+      ALTAIR_SIDES_VISIBLE: finance-pilotage,autres-modules,outils-secondaires
+      DEMO_PASSWORD: Demo-ci-e2e-2026
+      BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Base neuve : toutes les migrations passent dans une seule transaction (drizzle) et chaque table de plus prend des verrous ;
+      # la limite par défaut (64 par connexion) ne suffit plus depuis ~212 migrations (« out of shared memory », v0.400).
+      - name: Postgres, plus de verrous par transaction
+        run: |
+          PG=$(docker ps -q --filter ancestor=postgres:16-alpine)
+          docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
+          docker restart "$PG"
+          for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      # Rôle applicatif (SEC-006) : l'application e2e tourne SANS les droits du propriétaire, comme en production.
+      - run: pnpm db:migrate
+        env:
+          ALTAIR_APP_DB_USER: altair_app
+          ALTAIR_APP_DB_PASSWORD: ci_only_app_password_0123456789
+      - run: pnpm db:seed-demo
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm build
+      - name: Démarrer l'application
+        run: |
+          DATABASE_URL=postgres://altair_app:ci_only_app_password_0123456789@localhost:5432/altair_e2e nohup pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null "$BASE_URL/login" && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Contrôle complet (toutes les pages)
+        run: A11Y_FULL=1 pnpm test:a11y
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-nuit-serveur
+          path: ${{ runner.temp }}/server.log
+          retention-days: 7

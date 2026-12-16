@@ -36,8 +36,8 @@ export default async function ReceptionsPage({ searchParams }: { searchParams: P
               <tbody>
                 {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
                   <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap"><Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">{fmtDateTime(c.receivedAt)}</Link>{scope.establishments.length > 1 && <p className="text-[11px] text-muted">{establishmentName}</p>}</td>
-                    <td><Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">{c.supplierName}</Link>{c.deliveryNote && <p className="text-[11px] text-muted">BL {c.deliveryNote}</p>}</td>
+                    <td className="num whitespace-nowrap"><Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">{fmtDateTime(c.receivedAt)}</Link>{scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}</td>
+                    <td><Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">{c.supplierName}</Link>{c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}</td>
                     <td className="text-sm">{c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${lines} produit(s)`}{c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}{nonConformLines > 0 && <span className="text-danger"> · {nonConformLines} non conforme(s)</span>}</td>
                     <td>{c.cancelledAt ? <Badge>{c.cancelReason?.startsWith("Corrigé") ? "corrigé" : "annulé"}</Badge> : <Badge tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}>{decisionLabel(c.decision)}</Badge>}</td>
                     <td className="text-xs">{by}</td>

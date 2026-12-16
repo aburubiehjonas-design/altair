@@ -37,14 +37,73 @@ export interface TodoTask {
   minutes: number;
   href: string;
   action: string;
+  /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
+  place?: string;
+}
+
+/**
+ * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
+ * seule ligne : « Brasserie Démo, Café Démo (2) », durées additionnées, échéance la plus proche, lien du premier.
+ */
+export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
+  const groups = new Map<string, TodoTask[]>();
+  const out: (TodoTask | string)[] = [];
+  for (const t of tasks) {
+    if (!t.place) { out.push(t); continue; }
+    const k = `${t.module}|${t.level}|${t.title}`;
+    if (!groups.has(k)) { groups.set(k, []); out.push(k); }
+    groups.get(k)!.push(t);
+  }
+  return out.map((x) => {
+    if (typeof x !== "string") return x;
+    const list = groups.get(x)!;
+    if (list.length === 1) return list[0]!;
+    const counts = new Map<string, number>();
+    for (const t of list) counts.set(t.place!, (counts.get(t.place!) ?? 0) + 1);
+    const first = list[0]!;
+    return {
+      ...first, key: `${first.key}-groupe`, place: undefined,
+      detail: [...counts].map(([name, n]) => (n > 1 ? `${name} (${n})` : name)).join(", "),
+      date: list.map((t) => t.date).filter((d): d is string => !!d).sort()[0] ?? null,
+      minutes: list.reduce((n, t) => n + t.minutes, 0),
+    };
+  });
 }
 
 const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, semaine: 1, temps: 2 };
 
-/** Range les tâches : niveau, puis date la plus proche, puis plus gros montant, puis titre (ordre stable). */
-export function rankTodos(tasks: readonly TodoTask[]): TodoTask[] {
+/**
+ * Moment de la journée (UX-35, v0.496) : à niveau égal, les modules utiles à ce moment passent devant. Règles fixes,
+ * affichées sur l'accueil, sans IA : rien n'est masqué, seul l'ordre change, et « Urgent » reste toujours en tête.
+ *  - avant 11 h : réceptions et relevés du matin (Achats, HACCP) ;
+ *  - 11 h-15 h et 18 h-23 h : le service (HACCP, équipe) ;
+ *  - 15 h-18 h, après 23 h et avant 5 h : le bureau (équipe, finance).
+ */
+export interface DayMoment { code: "matin" | "midi" | "apres-midi" | "soir" | "bureau"; label: string; order: readonly TodoModule[] }
+
+const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "marketing", "finance"];
+const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "achats", "haccp", "marketing"];
+
+/** Heure de Paris (0-23) d'un instant. */
+export const parisHourOf = (now: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "numeric", hourCycle: "h23" }).formatToParts(now).find((p) => p.type === "hour")?.value ?? 0);
+
+export function dayMoment(hour: number): DayMoment {
+  if (hour >= 5 && hour < 11) return { code: "matin", label: "Trié pour le matin : réceptions et relevés d'abord", order: ["achats", "haccp", "rh", "marketing", "finance"] };
+  if (hour >= 11 && hour < 15) return { code: "midi", label: "Trié pour le service du midi : HACCP et équipe d'abord", order: SERVICE_ORDER };
+  if (hour >= 15 && hour < 18) return { code: "apres-midi", label: "Trié pour l'après-midi : équipe et finance d'abord", order: OFFICE_ORDER };
+  if (hour >= 18 && hour < 23) return { code: "soir", label: "Trié pour le service du soir : HACCP et équipe d'abord", order: SERVICE_ORDER };
+  return { code: "bureau", label: "Trié pour le travail de bureau : équipe et finance d'abord", order: OFFICE_ORDER };
+}
+
+/**
+ * Range les tâches : niveau, puis (si un moment est donné) module utile à ce moment, puis date la plus proche,
+ * puis plus gros montant, puis titre (ordre stable).
+ */
+export function rankTodos(tasks: readonly TodoTask[], moment?: DayMoment): TodoTask[] {
+  const rank = (m: TodoModule) => (moment ? moment.order.indexOf(m) : 0);
   return [...tasks].sort((a, b) =>
     LEVEL_RANK[a.level] - LEVEL_RANK[b.level]
+    || rank(a.module) - rank(b.module)
     || (a.date ?? "9999-99-99").localeCompare(b.date ?? "9999-99-99")
     || toDecimal(b.amount ?? "0").comparedTo(toDecimal(a.amount ?? "0"))
     || a.title.localeCompare(b.title, "fr"));

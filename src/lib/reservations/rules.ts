@@ -117,9 +117,6 @@ export function formatPhone(p: string | null | undefined): string {
   return p;
 }
 
-/** Places restantes : null = illimité. */
-export const remaining = (capacity: number | null, used: number) => (capacity === null ? null : capacity - used);
-
 /** Tables proposées pour un nombre de couverts : la plus petite qui suffit d'abord, puis les plus grandes. */
 export function suggestTables<T extends { id: string; seats: number | null }>(free: T[], covers: number): T[] {
   return [...free].filter((t) => (t.seats ?? 0) >= covers).sort((a, b) => (a.seats ?? 0) - (b.seats ?? 0));
@@ -147,7 +144,6 @@ export const WAITLIST_STATUSES = [
   { code: "convertie", label: "Réservation faite", tone: "success" },
   { code: "annulee", label: "Retirée", tone: "neutral" },
 ] as const;
-export type WaitlistStatus = (typeof WAITLIST_STATUSES)[number]["code"];
 export const waitlistLabel = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.label ?? s;
 export const waitlistTone = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.tone ?? "neutral";
 

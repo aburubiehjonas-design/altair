@@ -49,8 +49,8 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
         description="Évaluation des risques professionnels par unité de travail, avec l'historique des versions publiées."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="du-e" className="mb-1.5 block text-[13px] font-medium text-fg">Établissement</label>
-              <Select id="du-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="du-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
+              <Select id="du-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-5"><Alert tone="warning" title="Modèle à valider par un professionnel">{DUERP_DISCLAIMER}</Alert></div>

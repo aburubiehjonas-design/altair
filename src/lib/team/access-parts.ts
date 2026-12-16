@@ -15,7 +15,6 @@ export const ACCESS_PARTS = ["planning", "espace", "haccp", "pointeuse", "comman
 export type AccessPart = (typeof ACCESS_PARTS)[number];
 /** Cases proposées pour un nouvel accès (sans l'ancien « Espace salarié »). */
 export const OFFERED_PARTS = ["haccp", "planning", "pointeuse", "commande", "marketing", "rh"] as const satisfies readonly AccessPart[];
-export const LEGACY_PARTS: readonly AccessPart[] = ["espace"];
 
 export const ACCESS_PART_LABEL: Record<AccessPart, { label: string; hint: string; color: string; soft: string }> = {
   haccp: { label: "HACCP", hint: "relevés de température, réceptions, nettoyage, traçabilité, étiquettes", color: "#2c6e2f", soft: "#e2f0dc" },
@@ -37,9 +36,6 @@ const PART_PERMISSIONS: Record<AccessPart, readonly Permission[]> = {
   marketing: ["marketing.view", "marketing.manage"],
   rh: ROLE_PERMISSIONS.rh,
 };
-
-/** Droits exacts d'une case (affichage, tests). */
-export const partPermissions = (p: AccessPart): readonly Permission[] => PART_PERMISSIONS[p];
 
 export const EMPLOYEE_ROLES = ["staff", "cuisine", "rh"] as const satisfies readonly Role[];
 export type EmployeeRole = (typeof EMPLOYEE_ROLES)[number];

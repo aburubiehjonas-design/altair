@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, type Money } from "@/lib/finance";
@@ -25,7 +26,7 @@ const FILTERS: { key: "" | "ecart" | "sans_commande" | "a_verifier" | "conforme"
 function Tile({ label, value, tone, href, active }: { label: string; value: React.ReactNode; tone?: "warning" | "success"; href: string; active: boolean }) {
   return (
     <Link href={href} className={cn("rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs hover:border-border-strong", active ? "border-accent/50" : "border-border")}>
-      <p className="text-[13px] font-medium text-muted">{label}</p>
+      <p className="text-meta font-medium text-muted">{label}</p>
       <p className={cn("num mt-1 text-[22px] font-bold sm:text-[26px] leading-none tracking-[-0.03em]", tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-fg")}>{value}</p>
     </Link>
   );
@@ -66,7 +67,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
       )}
     </div>
   );
-  if (!r.eInvoice) return <span className="basis-full text-[11px] text-muted sm:text-right" data-no-einvoice>Facture papier ou PDF : à signaler au fournisseur.</span>;
+  if (!r.eInvoice) return <span className="basis-full text-xs text-muted sm:text-right" data-no-einvoice>Facture papier ou PDF : à signaler au fournisseur.</span>;
   const duplicate = r.state === "doublon";
   return (
     <details className="basis-full sm:text-right" data-dispute>
@@ -81,7 +82,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
             </select>
           </>
         )}
-        <span className="basis-full text-[11px] text-muted">Le fournisseur sera prévenu par Pennylane.</span>
+        <span className="basis-full text-xs text-muted">Le fournisseur sera prévenu par Pennylane.</span>
         <button type="submit" className={smallBtn}>{duplicate ? "Confirmer : facture en double" : "Confirmer la contestation"}</button>
       </form>
     </details>
@@ -95,15 +96,15 @@ function Row({ r, multi, names, canCredit, canDispute, back }: { r: InvoiceRow; 
         <p className="truncate font-semibold text-fg">{r.supplier ?? "Fournisseur inconnu"}</p>
         <p className="text-xs text-muted">{r.number ? `N° ${r.number} · ` : ""}{day(r.date)}{multi ? ` · ${names.get(r.establishmentId) ?? ""}` : ""}</p>
       </div>
-      <p className="num text-sm sm:w-28 sm:text-right">{eur(r.amountTtc)}<span className="block text-[11px] text-muted">TTC</span></p>
+      <p className="num text-sm sm:w-28 sm:text-right">{eur(r.amountTtc)}<span className="block text-xs text-muted">TTC</span></p>
       <div className="w-36 text-sm">
         {r.order ? <Link href={`/achats/commandes/${r.order.id}`} className="whitespace-nowrap font-medium text-accent hover:underline">{r.order.number ?? "Commande"}</Link> : <span className="hidden text-xs text-muted sm:inline">—</span>}
-        {r.order && <span className="block text-[11px] text-muted">Livrée le {day(r.order.date)}</span>}
+        {r.order && <span className="block text-xs text-muted">Livrée le {day(r.order.date)}</span>}
       </div>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-60 sm:justify-end">
         {r.gapHt && r.state === "ecart" && <span className="num text-sm font-semibold text-warning">+{formatEUR(r.gapHt)} HT</span>}
         <Badge tone={TONE[r.state]} title={r.reason ?? undefined}>{INVOICE_STATE_LABELS[r.state]}</Badge>
-        {r.reason && r.state !== "conforme" && <span className="basis-full text-[11px] text-muted sm:text-right">{r.reason}</span>}
+        {r.reason && r.state !== "conforme" && <span className="basis-full text-xs text-muted sm:text-right">{r.reason}</span>}
         {r.state === "ecart" && r.order && canCredit && <Link href={`/achats/avoirs/nouvelle?commande=${r.order.id}`} className="basis-full text-xs font-semibold text-accent hover:underline sm:text-right">Demander l&apos;avoir</Link>}
         {(r.state === "ecart" || r.state === "doublon") && canDispute && <Dispute r={r} back={back} />}
       </div>
@@ -141,12 +142,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             <Tile label="Sans commande" value={t.sansCommande} href={q("sans_commande")} active={filter === "sans_commande"} />
             <Tile label="Conformes" value={`${t.conforme} / ${t.total}`} tone="success" href={q("conforme")} active={filter === "conforme"} />
           </div>
-          <nav className="mb-3 flex flex-wrap gap-1" aria-label="Filtrer les factures">
-            {FILTERS.map((f) => (
-              <Link key={f.key} href={q(f.key)} aria-current={f.key === filter ? "true" : undefined}
-                className={cn("rounded-full border px-3 py-1 text-xs", f.key === filter ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg")}>{f.label}</Link>
-            ))}
-          </nav>
+          <FilterChips label="Filtrer les factures" active={filter} items={FILTERS.map((f) => ({ key: f.key, label: f.label, href: q(f.key) }))} />
           {shown.length ? (
             <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4" data-section="invoice-list">
               {shown.map((r) => <Row key={r.id} r={r} multi={scope.establishmentIds.length > 1} names={names} canCredit={hasPermission(s.ctx, "purchases.manage")} canDispute={hasPermission(s.ctx, "pennylane.write")} back={back} />)}

@@ -1,22 +1,20 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
+import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert, Button } from "@/components/ui/primitives";
 import { unsubscribeAction, unsubscribeInfoAction } from "./actions";
 
 /** Désabonnement en un clic : le jeton reste dans l'ancre de l'URL (jamais envoyé dans l'adresse au serveur). */
 export function UnsubscribeView() {
-  const [token, setToken] = useState<string | null>(null);
-  const [info, setInfo] = useState<{ establishment: string; done: boolean } | null | undefined>(undefined);
+  const token = useUrlToken();
+  const [loaded, setInfo] = useState<{ establishment: string; done: boolean } | null | undefined>(undefined);
+  const info = token === null ? null : loaded;
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (!m?.[1]) { setInfo(null); return; }
-    const t = decodeURIComponent(m[1]);
-    setToken(t);
-    void unsubscribeInfoAction(t).then(setInfo);
-  }, []);
+    if (token) void unsubscribeInfoAction(token).then(setInfo);
+  }, [token]);
   if (info === undefined) return <p role="status" className="text-sm text-muted">Chargement…</p>;
   if (!info || !token) return <p role="alert" className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs">Ce lien de désabonnement n&apos;est pas valable. Répondez simplement à l&apos;e-mail reçu pour demander à ne plus en recevoir.</p>;
   if (done || info.done) return <Alert tone="success" title="C'est fait : vous ne recevrez plus nos e-mails d'information.">{info.establishment} a été prévenu. Vous pouvez toujours réserver comme d&apos;habitude.</Alert>;

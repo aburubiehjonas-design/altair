@@ -3,7 +3,7 @@ export function OperatorBar({ name, establishment }: { name: string; establishme
   return (
     <div className="min-w-0 text-right">
       <p className="truncate text-sm font-semibold">{name}</p>
-      <p className="truncate text-[11px] text-muted">{establishment}</p>
+      <p className="truncate text-xs text-muted">{establishment}</p>
     </div>
   );
 }

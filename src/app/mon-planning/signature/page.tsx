@@ -33,7 +33,7 @@ export default async function MySignaturePage() {
           <MySignatureForm dataUrl={onFile?.dataUrl ?? null} initials={onFile?.initials ?? auto} autoInitials={auto} custom={!!onFile?.initialsCustom} />
         </section>
         <section className={card} data-docs-a-signer>
-          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Document à signer</h2>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Document à signer</h2>
           {toSign.length ? (
             <ul className="space-y-3">
               {toSign.map((x) => (
