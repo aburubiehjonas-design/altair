@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.490.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
+
+### Ajouté (demande de Jonas du 16/12/2026 : « ça envoie un mail au fournisseur que la facture a été payée », ALTAIR complète Pennylane)
+- **Finance › À payer › Fournisseurs prévenus** (`/finance/a-payer/fournisseurs-prevenus`) : interrupteur général (éteint par défaut, droit `pennylane.write`), exemple de l'e-mail, liste des fournisseurs avec l'adresse utilisée (e-mail de la fiche Achats, sinon celui des commandes) et « Exclure / Inclure », journal des 200 dernières factures payées vues avec l'état de l'e-mail.
+- **Détection** (`src/lib/services/supplier-payment-notices.ts`, étape du planificateur « avis de paiement fournisseurs » juste après la lecture de Pennylane) : facture Pennylane passée « payée » (dans Pennylane ou virement rapproché) ; virement sortant lu dans les transactions Pennylane qui règle exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, après la date de facture, sans ambiguïté) ; établissement sans Pennylane : facture d'achat ALTAIR marquée payée (relevé importé ou à la main).
+- **Garde-fous** : une ligne par facture (index unique), donc jamais deux e-mails ; factures d'un même fournisseur regroupées dans un e-mail ; à l'activation et pour chaque nouvel établissement, l'historique est rangé « Payée avant l'activation » sans e-mail ; facture de plus de 180 jours jamais prévenue ; même numéro déjà prévenu par une autre source ignoré ; fournisseur inconnu, exclu ou sans e-mail : rien ne part, la raison est au journal. L'e-mail part de la boîte du restaurant, sinon de la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR », quotas existants).
+- Tables `supplier_payment_notice_settings` et `supplier_payment_notices`, colonne `suppliers.payment_notice_enabled` (migration 0241, RLS).
+- Tests : `tests/integration/avis-paiement-fournisseurs.test.ts`, `tests/unit/avis-paiement.test.ts` (transport « log » : aucun e-mail réel). Décision : ADR-304. Limites : K-536.
+
 ## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
 
 ### Ajouté (chantier Base de données, lot 3 sur 6 ; durées validées par Jonas le 16/12/2026 : « Oui, ces durées »)

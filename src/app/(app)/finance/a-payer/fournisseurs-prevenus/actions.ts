@@ -1,0 +1,27 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requirePage } from "@/lib/auth/session";
+import { PaymentNoticeError, setPaymentNoticesEnabled, setSupplierPaymentNotice } from "@/lib/services/supplier-payment-notices";
+
+const PAGE = "/finance/a-payer/fournisseurs-prevenus";
+
+/** Interrupteur général des avis de paiement (envoi réel d'e-mails aux fournisseurs : sur le clic de la direction). */
+export async function toggleNoticesAction(f: FormData): Promise<void> {
+  const s = await requirePage("pennylane.write");
+  await setPaymentNoticesEnabled(s.ctx, f.get("enabled") === "1");
+  revalidatePath(PAGE);
+  redirect(PAGE);
+}
+
+/** Inclure ou exclure un fournisseur des avis de paiement. */
+export async function toggleSupplierAction(f: FormData): Promise<void> {
+  const s = await requirePage("pennylane.write");
+  try {
+    await setSupplierPaymentNotice(s.ctx, String(f.get("id") ?? ""), f.get("enabled") === "1");
+  } catch (e) {
+    if (!(e instanceof PaymentNoticeError)) throw e;
+  }
+  revalidatePath(PAGE);
+  redirect(`${PAGE}#fournisseurs`);
+}

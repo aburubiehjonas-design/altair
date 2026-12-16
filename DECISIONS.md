@@ -819,3 +819,11 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Pointages et téléchargements sont en ajout seul : la purge passe par `altair.purge_organization` dans la transaction, comme la suppression d'organisation.
 - Le journal (`audit_log`) n'est jamais purgé : c'est la preuve de qui a fait quoi ; il ne garde que des identifiants.
 
+
+## ADR-304 — Avis de paiement aux fournisseurs : détection depuis Pennylane, journal unique par facture (v0.490, 16/12/2026)
+
+**Contexte.** Jonas veut que le fournisseur soit prévenu par e-mail quand sa facture est payée, que le paiement passe par Pennylane ou directement par le compte bancaire. ALTAIR complète Pennylane, ne le remplace pas ; la banque arrive uniquement par Pennylane (pas d'API bancaire directe).
+
+**Décision.** Une étape du planificateur lit, après la synchronisation Pennylane, les factures fournisseurs passées « payées » et les virements sortants des transactions Pennylane qui règlent exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, sans ambiguïté). Établissement sans Pennylane : factures ALTAIR marquées payées. Chaque facture vue a une ligne unique dans `supplier_payment_notices` (index unique par pièce, et par virement), écrite dans la même transaction que la mise en file de l'e-mail : jamais deux avis. Interrupteur général éteint par défaut (e-mails réels vers l'extérieur) ; l'historique est rangé sans e-mail à l'activation. E-mail via la file existante (`email_outbox`), boîte du restaurant sinon boîte ALTAIR.
+
+**Conséquences.** Un paiement fait depuis la banque est prévenu dès que Pennylane a lu la transaction, sans attendre le rapprochement ; si le libellé ne contient pas le nom du fournisseur, l'avis part quand Pennylane rapproche. Rien n'est écrit dans Pennylane.

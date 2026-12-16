@@ -106,6 +106,7 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                 <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Voir</button>
               </form>
             )}
+            <Link href="/finance/a-payer/fournisseurs-prevenus" className="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Fournisseurs prévenus</Link>
             <a href={PENNYLANE_APP} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Payer dans Pennylane</a>
           </div>
         } />

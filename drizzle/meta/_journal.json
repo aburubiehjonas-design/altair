@@ -1681,6 +1681,13 @@
       "when": 1797380661827,
       "tag": "0240_conservation",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1797411695556,
+      "tag": "0241_avis_paiement_fournisseurs",
+      "breakpoints": true
     }
   ]
 }

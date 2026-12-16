@@ -1,6 +1,7 @@
 import { runDueSchedules } from "@/lib/services/reports";
 import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
+import { runSupplierPaymentNotices } from "@/lib/services/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
@@ -188,6 +189,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
     { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
     { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
+    // Avis de paiement (v0.490) : juste après la lecture de Pennylane, le fournisseur dont la facture vient d'être payée est prévenu une fois.
+    { name: "avis de paiement fournisseurs", run: async () => { const pn = await runSupplierPaymentNotices(now); if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`); } },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
     { name: "réseaux sociaux", module: "instagram", run: async () => {
       const sg = await generateAutoPosts(now);
