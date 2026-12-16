@@ -1,17 +1,27 @@
 # Journal des modifications
 
+## [0.488.0] — 16/12/2026 — Audit du code, lot 6 : tests et applications
+
+### Modifié (audit du code du 15/12/2026, C-19, C-20, C-23, C-24)
+- **C-19 Parcours de bout en bout par module** : le script unique de 3 893 lignes devient 13 fichiers dans `tests/e2e/parcours/` (accès, pilotage, achats et stocks, équipe et planning, appareils, HACCP, salle et réservations, banque, commercial, marketing, droits, studio et conformité, service et RH), les mêmes 94 scénarios dans le même ordre. `tests/e2e/smoke.mjs` les lance, affiche un bilan par module, écrit un tableau par module dans la page du run de la CI et un rapport JUnit (`E2E_JUNIT`). Relance ciblée : `E2E_ONLY=06-haccp pnpm test:e2e` (les modules dont il dépend sont ajoutés tout seuls). Outils communs dans `tests/e2e/lib.mjs`.
+- **C-20 Couverture des tests** : mesurée à chaque CI (`@vitest/coverage-v8`) sur les 4 morceaux puis fusionnée par un travail « couverture » ; résumé dans la page du run et plancher vérifié (`scripts/coverage-floor.mjs`) : un recul bloque la mise en ligne. En local : `pnpm test:coverage`. 8 services sans test direct sont maintenant testés (`tests/integration/services-sans-test.test.ts`) : garde des mois clos, articles connus, rôle centrale d'achat, compte technique des appareils HACCP, changement de société, mots-clés des réponses aux avis, photo de preuve, accueil « À faire ».
+- **C-23 Applications dans l'émulateur** : les applications HACCP et POINTEUSE sont installées et lancées dans un émulateur Android à chaque changement des applications et chaque lundi : ouverture d'ALTAIR sur le module (page de connexion du site), page « Pas de connexion » en mode avion, aucun plantage (`tests/mobile/emulateur.sh`, travail « Émulateur Android » de `mobile.yml`).
+- **C-24 Notifications Apple** : le correctif de la PR #449 (paramètre `limit` refusé par App Store Connect) est repris dans `mobile/scripts/apple-register.mjs`.
+- Admin ALTAIR › Développeurs : nouvelle évaluation de la note après le lot 6.
+- Décision : ADR-303. Limites : K-535.
+
 ## [0.485.0] — 15/12/2026 — Audit du code, lot 5 : accueil du développeur
 
-### Ajouté (audit du code du 15/12/2026, C-20 à C-23, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
+### Ajouté (audit du code du 15/12/2026, C-03, C-04, C-16, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
 - **Admin ALTAIR › Développeurs** (`/plateforme/developpeurs`, super-administrateur seulement, 404 sinon) : « Par où commencer » (README, Architecture, Contribuer, règles), note de qualité du code par axe (audit 67/100 → 78/100 après les lots 1, 2, 3 et 5), mesures du code de la version en ligne (fichiers, lignes, pages, services, cas de test, migrations, `any`, exceptions de lint sans raison, gros fichiers), carte du code par bloc avec son rôle, taille de chaque module, plus gros services, liste de tous les documents avec lien vers le dépôt.
 - **Carte du code** : `pnpm code:map` (`scripts/code-map.ts`, `src/lib/platform/code-map-build.ts`) mesure le dépôt ; lancée dans le Dockerfile après le build, jamais commitée (`code-map.json`). Absente : la page affiche « Donnée manquante ».
 - **CONTRIBUTING.md** : branche, règles d'écriture, vérifications, fichiers à mettre à jour à chaque version, suivi du déploiement.
 
 ### Modifié
-- **C-20 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
-- **C-21 ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
-- **C-22 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
-- **C-23 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
+- **C-03 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
+- **ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
+- **C-16 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
+- **C-04 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
 - Tests : `tests/unit/developer-docs.test.ts`. Décision : ADR-301. Limites : K-533.
 
 ## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres

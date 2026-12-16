@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Lancement réel d'une application des stores dans l'émulateur Android (lot 6 de l'audit du code, v0.488).
+# Usage (CI, émulateur démarré) : tests/mobile/emulateur.sh <code> <apk>
+# 1. L'application s'installe, démarre et ouvre ALTAIR sur son module (page de connexion du site en ligne).
+# 2. Hors ligne (mode avion), elle affiche sa page « Pas de connexion » au lieu d'une erreur du navigateur.
+# 3. Aucun plantage (FATAL EXCEPTION) dans le journal du téléphone.
+set -euo pipefail
+CODE="$1"; APK="$2"; PKG="fr.ajm.altair.$CODE"
+OUT="${RUNNER_TEMP:-/tmp}/emulateur-$CODE"; mkdir -p "$OUT"
+
+ecran() { adb shell uiautomator dump /sdcard/ecran.xml >/dev/null 2>&1 || true; adb exec-out cat /sdcard/ecran.xml 2>/dev/null || true; }
+attendre() { # attendre <motif> <secondes> <nom>
+  local fin=$((SECONDS + $2))
+  while (( SECONDS < fin )); do
+    if ecran | tee "$OUT/$3.xml" | grep -qiE "$1"; then echo "✓ $3"; return 0; fi
+    sleep 3
+  done
+  adb exec-out screencap -p > "$OUT/$3.png" || true
+  echo "✗ $3 : « $1 » introuvable à l'écran (capture et arbre dans l'artefact)"; return 1
+}
+demarrer() { adb shell am force-stop "$PKG"; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+
+adb logcat -c
+adb install -r "$APK" >/dev/null
+echo "✓ installée ($PKG)"
+
+demarrer
+attendre "mot de passe" 90 "ouverture-en-ligne"
+adb shell pidof "$PKG" >/dev/null && echo "✓ application lancée"
+
+adb shell cmd connectivity airplane-mode enable
+sleep 3
+demarrer
+attendre "Pas de connexion internet|se reconnecte à ALTAIR" 60 "hors-ligne"
+adb shell cmd connectivity airplane-mode disable
+
+adb logcat -d > "$OUT/logcat.txt"
+if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then echo "✗ plantage dans le journal"; grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40; exit 1; fi
+echo "✓ aucun plantage"

@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.488.0",
+    date: "2026-12-16",
+    title: "Des vérifications plus complètes avant chaque mise à jour",
+    highlights: [
+      { text: "Les applications HACCP et POINTEUSE sont maintenant ouvertes automatiquement dans un téléphone Android simulé : elles doivent s'ouvrir sur leur module et afficher « Pas de connexion » sans internet." },
+      { text: "Chaque mise à jour mesure la part du logiciel vérifiée par des tests, et refuse de passer si elle recule." },
+    ],
+  },
+  {
     version: "0.485.0",
     date: "2026-12-15",
     title: "Un accueil pour les développeurs dans l'administration ALTAIR",

@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { BASE } from "../lib.mjs";
+
+/** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
+export default async function parcours({ step, shot, loginAs, owner }) {
+  await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
+    await owner.page.waitForURL(BASE + "/");
+    await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
+    // La démo couvre du 1er janvier N-2 au jour même : le mois en cours a des ventes, même le 1er du mois.
+    assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
+    // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
+    assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(), /N-1 : [\d\s\u202f]+,\d{2}/);
+    await owner.page.locator('[data-figure="operating_result"] summary').click();
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText(/Donnée estimée/).isVisible());
+    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
+    // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
+    await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
+    for (const t of ["banque", "factures", "avis"]) assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
+    assert.equal(await owner.page.locator('[data-tile="reservations"]').count(), 0, "la fonction Direction masque les réservations");
+    assert.equal(await owner.page.locator('main a[href^="/modules/"]').count(), 0, "aucun lien vers un module « à venir » sur le centre de commande");
+    await shot(owner.page, "02-dashboard");
+  });
+
+  await step("propriétaire : import CSV valide puis refus du doublon", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/ventes");
+    const d = new Date(Date.now() - 86400000 * 2).toISOString().slice(0, 10);
+    const csv = `date;reference;categorie;montant_ttc;taux_tva;couverts\n${d};E2E-${Date.now()};Cuisine;110,00;10;2\n`;
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "ventes.csv");
+    writeFileSync(file, csv);
+    await p.setInputFiles("#file", file);
+    await p.click("text=Vérifier et importer");
+    await p.getByText("1 ligne(s) importée(s)").waitFor();
+    await p.setInputFiles("#file", file);
+    await p.click("text=Vérifier et importer");
+    await p.getByText(/déjà été importé/).waitFor();
+    await shot(p, "03-ventes");
+  });
+
+  await step("propriétaire : fichier invalide rejeté avec numéros de ligne", async () => {
+    const p = owner.page;
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "ko.csv");
+    writeFileSync(file, "date;reference;montant_ttc;taux_tva\n2026-02-30;X;abc;7\n");
+    await p.setInputFiles("#file", file);
+    await p.click("text=Vérifier et importer");
+    await p.getByText("Ligne 2 (date) : date inexistante").waitFor();
+    await p.getByText("Aucune ligne n'a été enregistrée.").first().waitFor();
+  });
+
+  await step("propriétaire : saisie de charge avec validation puis succès", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/finance/charges");
+    await p.fill("#x-label", "Test e2e maintenance");
+    await p.selectOption("#x-cat", "cleaning_maintenance");
+    await p.fill("#x-ht", "abc");
+    await p.click("text=Enregistrer la charge");
+    await p.getByText("Montant positif invalide").waitFor();
+    await p.fill("#x-ht", "123,45");
+    await p.click("text=Enregistrer la charge");
+    await p.getByText("Charge « Test e2e maintenance » enregistrée.").waitFor();
+    await shot(p, "04-charges");
+    // Charge fixe récurrente : saisie une fois, fin de période remplacée par la fin de récurrence.
+    await p.fill("#x-label", "Test e2e assurance annuelle");
+    await p.selectOption("#x-cat", "insurance");
+    await p.selectOption("#x-rec", "yearly");
+    assert.equal(await p.locator("#x-to").count(), 0);
+    await p.fill("#x-ht", "1200");
+    await p.click("text=Enregistrer la charge");
+    await p.getByText("Charge « Test e2e assurance annuelle » enregistrée.").waitFor();
+    await p.locator('td[data-recurrence="yearly"]').first().waitFor();
+    // Achats alimentaires : avertissement de double comptage (K-020) dès le choix de la catégorie.
+    await p.selectOption("#x-cat", "food");
+    await p.locator("[data-double-count-warning]").waitFor();
+  });
+
+  await step("propriétaire : résultat estimé, Connect, administration, module non commencé", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/finance/resultat");
+    await p.getByText("Détail par catégorie").waitFor();
+    await shot(p, "05-resultat");
+    await p.goto(BASE + "/connect");
+    await p.locator('[data-connector="cashpad"]').getByText("API non confirmée").waitFor();
+    await shot(p, "06-connect");
+    // Filtre par catégorie : la caisse seule, avec un état honnête (jamais « connecté » sans test réel).
+    await p.locator('[data-connect-filter] [data-family="caisse"]').click();
+    await p.waitForURL(BASE + "/connect?categorie=caisse");
+    assert.equal(await p.locator('[data-connector="cashpad"]').getAttribute("data-availability"), "unavailable");
+    assert.equal(await p.locator('[data-connector="pennylane"]').count(), 0);
+    await p.locator('[data-connect-filter] [data-family="banque"]').click();
+    await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
+    await p.goto(BASE + "/administration");
+    await p.getByText("Holding Démo SAS").first().waitFor();
+    const inv = p.locator("[data-invite]");
+    await inv.locator("#inv-name").fill("Claire Comptable");
+    await inv.locator("#inv-email").fill("claire.compta@demo.altair.local");
+    // Rôle complet (v0.251) : dans le volet replié sous les rôles par module.
+    await inv.getByText("Ou donner un rôle complet").click();
+    await inv.locator("#inv-role").selectOption("accountant");
+    await inv.getByRole("button", { name: "Inviter" }).click();
+    await inv.getByLabel("Lien à copier").waitFor();
+    assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
+    await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
+    // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
+    await p.goto(BASE + "/administration");
+    const inv2 = p.locator("[data-invite]");
+    await inv2.locator("#inv-name").fill("Karim Modules");
+    await inv2.locator("#inv-email").fill("karim.modules@demo.altair.local");
+    await inv2.locator("#inv-haccp-modification").check();
+    await inv2.locator("#inv-achats-lecture").check();
+    await inv2.getByRole("button", { name: "Inviter" }).click();
+    await inv2.getByLabel("Lien à copier").waitFor();
+    const karim = p.locator('[data-member="karim.modules@demo.altair.local"]');
+    await karim.getByText("HACCP · lecture et modification").waitFor();
+    await karim.getByText("Achats · lecture").waitFor();
+    await shot(p, "07-administration");
+    // Double authentification retirée partout (ADR-205) : plus de carte de réglage dans l'administration.
+    assert.equal(await p.locator("[data-mfa-policy]").count(), 0, "aucune carte de double authentification");
+    // Journal, consultations sensibles et fichiers téléchargés retirés de la page (05/12) ; le journal reste à sa page.
+    assert.equal(await p.getByText(/30 derniers événements|Consultations sensibles|Fichiers générés téléchargés/).count(), 0, "plus de journaux sur l'administration");
+    await p.locator("[data-audit-journal-link]").click();
+    await p.waitForURL(/\/administration\/journal/);
+    await p.getByRole("button", { name: "Vérifier l'intégrité du journal" }).waitFor();
+    // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
+    await p.goto(BASE + "/boite-mail/boites");
+    await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
+  });
+
+  await step("budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule", async () => {
+    await owner.page.goto(BASE + "/");
+    await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
+    await owner.page.goto(BASE + "/finance/budget");
+    const vs = owner.page.locator("[data-budget-vs-actual]");
+    await vs.getByText(/Budget et réalisé/).waitFor();
+    assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+    await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
+    await owner.page.getByRole("button", { name: "Afficher" }).click();
+    const month = new Date().toISOString().slice(0, 7);
+    const box = owner.page.locator(`[data-budget-month="${month}"]`);
+    await box.locator("input[name=foodCostPct]").fill("27,5");
+    await box.getByRole("button", { name: "Enregistrer" }).click();
+    await box.getByText(/Objectif de .* enregistré\./).waitFor();
+    await owner.page.reload();
+    assert.equal(await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(), "27,5");
+    const ro = await loginAs("demo.lecture@altair.local");
+    await ro.page.waitForURL(BASE + "/");
+    await ro.page.goto(BASE + "/finance/budget");
+    await ro.page.locator("[data-budget-vs-actual]").waitFor();
+    assert.equal(await ro.page.getByRole("button", { name: "Enregistrer" }).count(), 0, "lecture seule : pas de saisie");
+    await ro.ctx.close();
+  });
+
+  await step("prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/finance/previsions?h=7");
+    await p.locator("[data-forecast]").getByText(/Chiffre d'affaires prévu/).waitFor();
+    assert.equal(await p.locator("[data-forecast-day]").count(), 7);
+    await p.locator("[data-break-even]").getByText(/Seuil de rentabilité/).first().waitFor();
+    const sim = p.locator("[data-simulator]");
+    await sim.getByLabel("Prix de vente (%)").fill("5");
+    await sim.getByRole("button", { name: "Simuler" }).click();
+    await p.waitForURL(/[?&]p=5/);
+    await p.locator('[data-sim-line="revenue"]').waitFor();
+    await shot(p, "70-previsions");
+    await p.goto(BASE + "/finance/previsions?f=abc");
+    await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+    const ro = await loginAs("demo.lecture@altair.local");
+    await ro.page.waitForURL(BASE + "/");
+    await ro.page.goto(BASE + "/finance/previsions");
+    await ro.page.locator("[data-simulator]").waitFor();
+    await ro.ctx.close();
+  });
+
+  await step("profil : page sécurité, CSP avec nonce sans violation", async () => {
+    const p = owner.page;
+    const violations = [];
+    p.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
+    const res = await p.goto(BASE + "/profil");
+    assert.match(res.headers()["content-security-policy"] ?? "", /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    // Double authentification retirée (ADR-205) ; sessions et appareils retirés de la page à la demande du porteur (05/12).
+    await p.getByText("Changer le mot de passe").first().waitFor();
+    assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
+    assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+    // Installation sur le téléphone : carte en tête de page, sans la liste d'étapes (05/12).
+    await p.locator("[data-install-card] [data-install]").waitFor();
+    const installBox = await p.locator("[data-install-card]").boundingBox();
+    const identityBox = await p.locator("section", { has: p.getByText("Identité", { exact: true }) }).last().boundingBox();
+    assert.ok(installBox && identityBox && installBox.y < identityBox.y, "carte d'installation en haut du profil");
+    assert.equal(await p.getByText("Double authentification", { exact: true }).count(), 0, "plus de carte de double authentification");
+    await shot(p, "08-profil");
+    await p.goto(BASE + "/");
+    await p.goto(BASE + "/finance/resultat");
+    assert.deepEqual(violations, [], "aucune violation CSP");
+  });
+}
