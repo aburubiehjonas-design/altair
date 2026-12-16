@@ -163,7 +163,8 @@ describe("photo de preuve (photo-proof)", () => {
 describe("accueil « À faire » (home-todo)", () => {
   it("rien à faire sans module coché, et une liste vide mais complète sur un compte neuf", async () => {
     const now = new Date("2026-12-16T09:00:00Z");
-    expect(await homeTodo(A.ctx, [], now)).toEqual({ tasks: [], byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 }, today: "2026-12-16" });
+    const empty = await homeTodo(A.ctx, [], now);
+    expect(empty).toEqual({ tasks: [], byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 }, today: "2026-12-16", moment: expect.objectContaining({ code: "matin" }) });
     const all = await homeTodo(A.ctx, ["haccp", "rh", "achats", "marketing"], now);
     expect(all.today).toBe("2026-12-16");
     expect(all.tasks.every((t) => ["haccp", "rh", "achats", "marketing"].includes(t.module))).toBe(true);

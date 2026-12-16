@@ -3,6 +3,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { globalSearch } from "@/lib/services/search";
 import { todayParis } from "@/lib/web/scope";
+import { viewOf } from "@/lib/modules/packs";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { openSearchGroups } from "@/lib/search/visible";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Recherche" };
@@ -12,11 +15,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const s = await requirePage("dashboard.view");
   const sp = await searchParams;
   const raw = typeof sp.q === "string" ? sp.q : "";
-  const { q, groups } = await globalSearch(s.ctx, raw, todayParis());
+  const found = await globalSearch(s.ctx, raw, todayParis());
+  const q = found.q;
+  const groups = openSearchGroups(found.groups, viewOf(s.org), isCentralPurchasing(s.user));
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR" title="Recherche" description="Un nom, un produit, un numéro de devis : ALTAIR cherche partout où votre rôle a accès." />
+      <PageHeader eyebrow="ALTAIR" title="Recherche" description="Un nom, un produit, une fiche : ALTAIR cherche partout où votre rôle a accès. Astuce : Ctrl K ouvre la recherche depuis n'importe quelle page." />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">Rechercher</label>
         <input id="search-q" name="q" type="search" defaultValue={q} minLength={2} maxLength={60} autoFocus placeholder="Ex. Lefèvre, saumon, D-2026-…" autoComplete="off"

@@ -39,6 +39,7 @@ import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
+import { QuickSearch } from "@/components/shell/quick-search";
 import { switchRestaurantAction } from "./restaurant-actions";
 
 /** Initiales de la pastille de profil (deux lettres au plus). */
@@ -93,6 +94,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
+      {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
+      {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {storeApp?.code !== "commande" && <Link href="/notifications" className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg" title="Notifications" aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}>
         <Bell className="h-[18px] w-[18px]" aria-hidden />

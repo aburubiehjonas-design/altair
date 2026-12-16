@@ -633,7 +633,7 @@ export const retentionStates = pgTable("retention_states", {
   check("retention_states_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
 
 /**
- * Garde de la base (lot 6 Base de données, v0.497, ADR-307) : une ligne par contrôle de nuit. Tables de la plateforme (aucune
+ * Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. Tables de la plateforme (aucune
  * organisation) : cloisonnement des restaurants, rôle d'isolation, délai des requêtes, croissance anormale d'une table.
  */
 export const dbGuardRuns = pgTable("db_guard_runs", {

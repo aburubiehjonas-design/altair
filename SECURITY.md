@@ -45,7 +45,7 @@ Row Level Security,
 chiffrement des secrets d'intégration (coffre ou KMS), sauvegardes chiffrées + test de restauration, gestion des invitations
 et réinitialisation de mot de passe, politique de conservation RGPD, analyse de dépendances en CI, test d'intrusion.
 
-## Base de données : cloisonnement et garde de nuit (v0.497, ADR-307)
+## Base de données : cloisonnement et garde de nuit (v0.497, ADR-308)
 - Chaque table qui porte `organization_id` est cloisonnée par restaurant dans PostgreSQL (sécurité par ligne, politique `tenant_isolation`, rôle `altair_tenant`, ADR-180).
 - Quatre tables partagées restent hors cloisonnement, toujours filtrées par les services : `memberships` (liste des organisations d'un compte), `sessions` (organisation active), `audit_log` (événements sans organisation, journal en ajout seul et chaîné), `account_invites` (liens d'invitation).
 - Délai maximal d'une requête : 30 s par défaut (ALTAIR_DB_STATEMENT_TIMEOUT_MS, 1 s à 2 min) ; 5 s et lecture seule pour Admin ALTAIR › Base de données.

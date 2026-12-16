@@ -1,5 +1,5 @@
 /**
- * Garde de la base (lot 6 du chantier Base de données, v0.497, ADR-307), une fois par nuit à partir de 4 h :
+ * Garde de la base (lot 6 du chantier Base de données, v0.497, ADR-308), une fois par nuit à partir de 4 h :
  *
  * 1. Cloisonnement des restaurants : chaque table qui porte `organization_id` (sauf les 4 tables partagées, documentées) a la
  *    sécurité par ligne active, la politique `tenant_isolation` qui filtre sur `altair_current_org()` pour le rôle

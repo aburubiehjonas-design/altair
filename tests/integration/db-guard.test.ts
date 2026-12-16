@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { dbGuardCheck, dbGuardOverview, growthWarnings, isolationProblems, runDbGuard } from "@/lib/services/db-guard";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-/** Lot 6 Base de données (v0.497, ADR-307) : garde de nuit du cloisonnement et de la croissance des tables. */
+/** Lot 6 Base de données (v0.497, ADR-308) : garde de nuit du cloisonnement et de la croissance des tables. */
 let admin: Awaited<ReturnType<typeof makeTenant>>;
 const q = (text: string) => pool.query(text);
 
