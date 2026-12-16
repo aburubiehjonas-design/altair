@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
+
+### Modifié (demande de Jonas, 16/12/2026 : « ne jamais afficher la version en bas des pages »)
+- **Logiciel et applications des stores** : le pied de page « ALTAIR v… » est supprimé (`src/app/(app)/layout.tsx`, l'espace sous le contenu est gardé pour la barre d'onglets).
+- **Site public** : « version … » retiré du bas de page (`src/components/site/footer.tsx`).
+- La version reste visible uniquement pour le super-admin, dans le menu « Nouveautés ».
+- Test : `tests/unit/no-version-footer.test.ts` (aucun pied de page ne cite la version). Aucune migration. Version provisoire (0.501 à 0.507 réservées).
+
 ## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
 
 ### Modifié (demande de Jonas, 16/12/2026)
