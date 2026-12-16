@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.504.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
+## [0.511.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
 
 ### Ajouté (demande de Jonas du 16/12/2026 : « exporter les fournisseurs ou planning fournisseurs, au cas où un autre établissement du groupe ouvre un nouveau restaurant… bien sûr changer le numéro de client », « avec logo aussi et images »)
 - **Fournisseurs › Exporter** : un fichier `altair-fournisseurs-AAAA-MM-JJ.zip` avec les fournisseurs actifs du compte : fiche (contact, e-mails des commandes, adresse, SIRET), planning fournisseurs (jours de livraison, délai J+n, heure limite, franco en € ou en bouteilles/litres, cas particulier), frais de livraison, logos, produits et prix (mercuriale active, masqués compris), catégories de produits avec leur ordre, icône et image. Aussi `fournisseurs.xlsx` et `mercuriale.xlsx` lisibles dans Excel. Jamais les numéros client ni les fournisseurs archivés ou supprimés.
@@ -8,6 +8,13 @@
 - Règles : un fournisseur déjà présent (même nom) n'est jamais dupliqué ni écrasé (champs vides complétés, logo ajouté s'il n'en a pas) ; produit repris par nom et unité ; prix ajouté seulement s'il n'existe pas déjà chez ce fournisseur ; catégorie déjà réglée gardée. Un second import ne crée rien. Les photos des produits ne voyagent pas : ALTAIR les retrouve d'après le nom.
 - Fichier contrôlé à l'import (format, doublons, prix sans produit, images reconnues par leur contenu, 5 Mo au plus). Journal : `supplier.package_export`, `supplier.package_import`, puis une ligne par fiche, logo, produit, prix, catégorie et numéro client.
 - Aucune migration. Tests : `tests/unit/supplier-package.test.ts`, `tests/integration/supplier-package.test.ts`. Limites : K-544.
+
+## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
+
+### Modifié (demande de Jonas, 16/12/2026)
+- **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
+- Aucune migration.
 
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 

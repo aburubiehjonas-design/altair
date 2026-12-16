@@ -1,5 +1,5 @@
 /**
- * Exporter ses fournisseurs vers un autre établissement, puis les importer là-bas (v0.504, demande du porteur du 16/12/2026).
+ * Exporter ses fournisseurs vers un autre établissement, puis les importer là-bas (v0.511, demande du porteur du 16/12/2026).
  * Le paquet (format dans `src/lib/purchasing/supplier-package.ts`) reprend les fiches, le planning fournisseurs (jours de
  * livraison, délai, heure limite, franco, cas particulier), les frais de livraison, les logos, les catégories de produits avec
  * leurs images, les produits et les prix. Jamais les numéros client : le nouvel établissement saisit les siens à l'import.

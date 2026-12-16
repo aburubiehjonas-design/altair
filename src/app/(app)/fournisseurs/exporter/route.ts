@@ -6,7 +6,7 @@ import { requestIp } from "@/lib/web/request-ip";
 import { todayParis } from "@/lib/web/scope";
 
 /**
- * « Exporter mes fournisseurs » (v0.504) : paquet .zip à importer dans un autre établissement (fiches, planning, franco, frais,
+ * « Exporter mes fournisseurs » (v0.511) : paquet .zip à importer dans un autre établissement (fiches, planning, franco, frais,
  * logos, catégories et leurs images, produits et prix ; jamais les numéros client). Seuls les fournisseurs du compte connecté.
  */
 export async function GET(req: Request) {

@@ -11,7 +11,7 @@ export default async function ImportSuppliersPage() {
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Importer mes fournisseurs et mes articles" />
-      {/* v0.504 : reprendre les fournisseurs d'un autre établissement ALTAIR (nouveau restaurant du groupe). */}
+      {/* v0.511 : reprendre les fournisseurs d'un autre établissement ALTAIR (nouveau restaurant du groupe). */}
       <Card className="mb-6" id="altair">
         <CardTitle>Depuis un autre établissement ALTAIR</CardTitle>
         <p className="mb-4 text-sm text-muted">

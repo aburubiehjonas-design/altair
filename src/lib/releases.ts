@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.504.0",
+    version: "0.511.0",
     date: "2026-12-16",
     title: "Achats : reprendre ses fournisseurs dans un nouveau restaurant",
     highlights: [
       { text: "Fournisseurs › Exporter : un fichier avec vos fournisseurs, leur planning (jours de livraison, heure limite, franco), leurs logos, vos produits, vos prix et vos catégories avec leurs images.", href: "/fournisseurs" },
       { text: "Dans le nouveau restaurant : Fournisseurs › Importer › « Depuis un autre établissement ALTAIR ». Vous saisissez seulement votre numéro client chez chaque fournisseur.", href: "/fournisseurs/importer" },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {
