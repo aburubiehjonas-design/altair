@@ -65,12 +65,9 @@ describe("À surveiller", () => {
     const keys = items.map((i) => i.key);
     expect(keys.slice(0, 2)).toEqual(["essai-e1", "sejour-e2"]);
     expect(keys).toContain("cdd-e3");
-    expect(keys).toContain("entretien-e4");
+    // Entretien professionnel retiré du suivi (Jonas, 15/12/2026).
+    expect(keys.some((k) => k.startsWith("entretien-"))).toBe(false);
     expect(items.find((i) => i.key === "essai-e1")!.detail).toContain("dans 4 j");
-    // v0.389 : même règle que la page Entretiens (loi 2025-989) : 4 ans après le dernier, plus tous les 2 ans.
-    const pro = watchItems([emp({ id: "e5", hiredOn: "2020-01-03", lastProfessionalReview: "2024-01-10" })], "2026-12-08", { sensitive: false, yearEndBank: false });
-    expect(pro.map((i) => i.key)).not.toContain("entretien-e5");
-    expect(items.find((i) => i.key === "entretien-e4")!.href).toBe("/rh/entretiens");
     expect(items.find((i) => i.key === "cp-n1")!.detail).toBe("2 salariés · 21 j au total");
     expect(items.find((i) => i.key === "bande")!.detail).toContain("2 salariés");
   });

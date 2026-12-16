@@ -21,8 +21,6 @@ const TABS: { key: RhTab; href: string; label: string; sensitive?: boolean; payr
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs" },
-  // v0.389 : entretiens professionnels (contenu personnel : rôles qui gèrent l'équipe).
-  { key: "entretiens", href: "/rh/entretiens", label: "Entretiens", manage: true },
 ];
 
 /** Les 5 groupes d'onglets (v0.431, audit R-04). */
@@ -30,7 +28,7 @@ const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
   { key: "mois", label: "Fin de mois", keys: ["fin", "presence", "bulletins", "acomptes"] },
   { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
-  { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "entretiens"] },
+  { key: "controle", label: "Contrôle", keys: ["controle", "affichages"] },
   { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
 ];
 

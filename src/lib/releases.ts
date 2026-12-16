@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.494.0",
+    date: "2026-12-16",
+    title: "RH : plus d'entretiens",
+    highlights: [
+      { text: "L'onglet Entretiens et ses alertes sont retirés du module RH, comme demandé. Les entretiens déjà saisis restent enregistrés.", href: "/rh" },
+    ],
+  },
+  {
     version: "0.493.0",
     date: "2026-12-16",
     title: "Un cube pour croiser les chiffres de tous les restaurants",

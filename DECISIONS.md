@@ -749,6 +749,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Historique par fiche : lu dans `audit_log` par (organisation, type, identifiant) avec un index dédié ; pas de table d'historique en double. Mêmes droits et cloisonnement que l'écran du journal. Les sous-objets (contrat d'un salarié, ligne d'une commande) gardent leur propre historique.
 - Contrôle de nuit : `altair_audit_verify` (existant) + comparaison de la fin de chaîne au contrôle précédent (numéro et empreinte complète gardés dans `audit_chain_checks`), seule façon de voir une suppression des dernières lignes. Une fois par 20 h par organisation, à partir de 3 h ; l'alerte passe par le centre de notifications, sujet « Sécurité du compte » (toujours dans ALTAIR).
 
+## ADR-RH-ENTRETIENS — Entretiens retirés sans supprimer les données (v0.494, 16/12/2026)
+- Jonas juge les entretiens inutiles : l'onglet et les alertes disparaissent, la route `/rh/entretiens` renvoie à `/rh` par un layout (même méthode que la configuration guidée, ADR-213). Tables, services et fichiers déjà rangés sont gardés pour pouvoir rétablir.
+- L'obligation légale (L6315-1) lui a été rappelée ; ALTAIR ne la suit plus.
 ## ADR-290 — Règles de code vérifiées en CI : ESLint, architecture, Node 24 (v0.463, 15/12/2026)
 - Contexte : audit du code du 15/12/2026 (67/100). `pnpm lint` relançait seulement le typage ; aucune règle React, Next.js ou d'architecture n'était vérifiée. Jonas : « Les 6 lots, un par un ».
 - ESLint 9 + `eslint-config-next` 16 (core-web-vitals + typescript), configuration plate. Erreur bloquante pour tout ; les règles de la dette React connue (set-state-in-effect, refs, immutability, purity, static-components, memo, no-html-link-for-pages) en avertissement avec un plafond `--max-warnings` qui ne peut que baisser, jusqu'au lot 3. `react/no-unescaped-entities` coupée : les textes français contiennent des apostrophes que React échappe.
