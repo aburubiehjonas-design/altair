@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL } from "@/lib/auth/permissions";
@@ -36,8 +37,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       {mfaOn && secours && <div className="mb-6"><Alert tone="warning" title="Vous vous êtes connecté avec un code de secours">Il est maintenant inutilisable. Il vous reste {st.recoveryCodesRemaining} code(s). Si votre téléphone est perdu, désactivez puis réactivez la double authentification avec le nouveau.</Alert></div>}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="xl:col-span-2" data-install-card>
-          <CardTitle hint="Gratuit, sans App Store">ALTAIR sur mon téléphone</CardTitle>
+          <CardTitle hint="Gratuit">ALTAIR sur mon téléphone</CardTitle>
           <InstallCard qrSvg={installQr} />
+          <p className="mt-3 text-sm"><Link href="/aide/applications" className="font-semibold text-accent hover:underline" data-store-apps>Les applications ALTAIR à télécharger</Link></p>
         </Card>
         <Card>
           <CardTitle>Identité</CardTitle>

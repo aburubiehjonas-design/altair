@@ -12,7 +12,7 @@ type Member = { id: string; name: string; email: string; role: Role; all: boolea
 const small = "inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
-const DOT: Record<string, string> = { success: "bg-success", info: "bg-info", warning: "bg-warning" };
+const DOT: Record<string, string> = { success: "bg-success", info: "bg-info", warning: "bg-warning", danger: "bg-danger" };
 
 /**
  * Rôles par module (v0.251) : une ligne par module du compte, « Aucun », « Lecture seule » ou « Lecture et modification ».
@@ -26,20 +26,22 @@ function ModuleRolesField({ prefix, packs, roles, role, isOwner }: { prefix: str
       <fieldset>
         <legend className="text-meta font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
         <p className="mb-2 text-xs text-muted">La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.</p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[460px] border-separate border-spacing-y-1.5 text-sm">
-            <thead><tr className="text-xs text-muted"><th className="text-left font-semibold">Module</th>{MODULE_ROLE_LEVELS.map((l) => <th key={l} className="px-2 text-center font-semibold">{MODULE_ROLE_LEVEL_LABEL[l]}</th>)}</tr></thead>
-            <tbody>{defs.map((d) => (
-              <tr key={d.code} className="[&>td]:border-y [&>td]:border-border [&>td]:bg-surface [&>td:first-child]:rounded-l-xl [&>td:first-child]:border-l [&>td:last-child]:rounded-r-xl [&>td:last-child]:border-r">
-                <td className="px-3 py-2.5"><span className="flex items-center gap-2 font-semibold text-fg"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[d.tone]}`} />{d.label}</span><span className="ml-[18px] block text-xs text-muted">{d.hint}</span></td>
+        {/* Audit Réglages RG-03 (16/12/2026) : une carte par module et 3 gros choix, lisibles sur téléphone (avant : tableau plus large que l'écran). */}
+        <div className="grid gap-2 lg:grid-cols-2">
+          {defs.map((d) => (
+            <div key={d.code} role="radiogroup" aria-label={d.label} className="rounded-xl border border-border bg-surface p-3" data-module-role={d.code}>
+              <p className="flex items-center gap-2 font-semibold text-fg"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[d.tone]}`} />{d.label}</p>
+              <p className="mb-2 ml-[18px] text-xs text-muted">{d.hint}</p>
+              <div className="grid grid-cols-3 gap-1.5">
                 {MODULE_ROLE_LEVELS.map((l) => (
-                  <td key={l} className="px-2 text-center">
-                    <input type="radio" name={`mr_${d.code}`} value={l} defaultChecked={(roles[d.code] ?? "aucun") === l} aria-label={`${d.label} : ${MODULE_ROLE_LEVEL_LABEL[l]}`} id={`${prefix}-${d.code}-${l}`} className="h-[18px] w-[18px] cursor-pointer accent-accent" />
-                  </td>
+                  <label key={l} htmlFor={`${prefix}-${d.code}-${l}`} className="flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+                    <input type="radio" name={`mr_${d.code}`} value={l} defaultChecked={(roles[d.code] ?? "aucun") === l} id={`${prefix}-${d.code}-${l}`} className="sr-only" />
+                    {MODULE_ROLE_LEVEL_LABEL[l]}
+                  </label>
                 ))}
-              </tr>
-            ))}</tbody>
-          </table>
+              </div>
+            </div>
+          ))}
         </div>
       </fieldset>
       <details open={role !== null} className="text-sm">

@@ -31,7 +31,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader eyebrow="Administration" title={`Fiche de « ${e.name} »`}
-        description="Identité reprise sur les contrats, devis et documents d'employeur. ALTAIR contrôle la forme des numéros, sans consulter le répertoire Sirene." />
+        description="Identité reprise sur les contrats, devis et documents d'employeur. Tapez le SIRET : la fiche se remplit depuis l'annuaire public des entreprises." />
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
           <CardTitle>Coordonnées et identité</CardTitle>

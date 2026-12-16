@@ -275,3 +275,14 @@ export function activeEntry(path: string, cats: readonly NavCategory[]): { categ
   }
   return best ? { category: best.category, href: best.href } : null;
 }
+
+/**
+ * Pages du compte sans entrée de menu (Mon compte, préférences de notification) : rangées dans Réglages (audit Réglages
+ * RG-05, 16/12/2026) au lieu de la première catégorie (la colonne de gauche montrait HACCP).
+ */
+const ACCOUNT_PAGES = ["/profil", "/notifications/preferences"];
+export function categoryOfPath(path: string, cats: readonly NavCategory[]): CategoryTone | null {
+  const hit = activeEntry(path, cats)?.category ?? null;
+  if (hit) return hit;
+  return ACCOUNT_PAGES.some((p) => path === p || path.startsWith(`${p}/`)) && cats.some((c) => c.code === "reglages") ? "reglages" : null;
+}

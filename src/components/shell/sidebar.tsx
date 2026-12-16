@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { Circle, type LucideIcon, Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
-import { activeEntry, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
+import { activeEntry, categoryOfPath, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
 import { SubPagesList, useSubPageLevels } from "./sub-pages";
 
@@ -33,7 +33,7 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
   const current = activeEntry(activePath, categories);
   // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
   const home = activePath === "/";
-  const activeCat = home ? null : current?.category ?? categories[0]?.code;
+  const activeCat = home ? null : categoryOfPath(activePath, categories) ?? categories[0]?.code;
   // Sous-pages ouvertes sous l'entrée active : c'est la sous-page qui porte « page courante ».
   const dynamicSub = useSubPageLevels().some((l) => l.items.length > 1);
   return (
