@@ -177,7 +177,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-sheet lg:border-l lg:border-t lg:border-border">
           <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{storeApp && <AppPushBridge />}<Breadcrumbs categories={categories} />{children}</main>
-          <footer className="print:hidden px-4 pb-[calc(var(--tabbar-h)+3.5rem)] text-xs text-muted lg:px-10">ALTAIR {s.user.platformAdmin ? <Link href="/nouveautes" className="hover:text-fg">v{CURRENT_RELEASE.version}</Link> : `v${CURRENT_RELEASE.version}`}</footer>
+          {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
+          <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
       <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
