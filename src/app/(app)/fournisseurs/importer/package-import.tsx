@@ -10,7 +10,7 @@ const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
 /**
- * Import « Depuis un autre établissement ALTAIR » (v0.511) : déposer le .zip exporté par l'autre restaurant, relire, saisir le
+ * Import « Depuis un autre établissement ALTAIR » (v0.517) : déposer le .zip exporté par l'autre restaurant, relire, saisir le
  * numéro client de chaque fournisseur (propre à ce restaurant), importer. Les fournisseurs déjà présents ne sont jamais dupliqués.
  */
 export function PackageImport() {

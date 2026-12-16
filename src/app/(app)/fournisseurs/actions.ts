@@ -124,7 +124,7 @@ const packageError = (e: unknown): PackageState => {
   return { status: "error", message: "Erreur technique : fichier non importé." };
 };
 
-/** « Depuis un autre établissement ALTAIR » (v0.511) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
+/** « Depuis un autre établissement ALTAIR » (v0.517) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
 export async function previewPackageAction(f: FormData): Promise<PackageState> {
   const s = await requirePage("purchases.manage");
   try {

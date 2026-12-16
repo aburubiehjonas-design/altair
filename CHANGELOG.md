@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.511.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
+## [0.517.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
 
 ### Ajouté (demande de Jonas du 16/12/2026 : « exporter les fournisseurs ou planning fournisseurs, au cas où un autre établissement du groupe ouvre un nouveau restaurant… bien sûr changer le numéro de client », « avec logo aussi et images »)
 - **Fournisseurs › Exporter** : un fichier `altair-fournisseurs-AAAA-MM-JJ.zip` avec les fournisseurs actifs du compte : fiche (contact, e-mails des commandes, adresse, SIRET), planning fournisseurs (jours de livraison, délai J+n, heure limite, franco en € ou en bouteilles/litres, cas particulier), frais de livraison, logos, produits et prix (mercuriale active, masqués compris), catégories de produits avec leur ordre, icône et image. Aussi `fournisseurs.xlsx` et `mercuriale.xlsx` lisibles dans Excel. Jamais les numéros client ni les fournisseurs archivés ou supprimés.
@@ -8,6 +8,13 @@
 - Règles : un fournisseur déjà présent (même nom) n'est jamais dupliqué ni écrasé (champs vides complétés, logo ajouté s'il n'en a pas) ; produit repris par nom et unité ; prix ajouté seulement s'il n'existe pas déjà chez ce fournisseur ; catégorie déjà réglée gardée. Un second import ne crée rien. Les photos des produits ne voyagent pas : ALTAIR les retrouve d'après le nom.
 - Fichier contrôlé à l'import (format, doublons, prix sans produit, images reconnues par leur contenu, 5 Mo au plus). Journal : `supplier.package_export`, `supplier.package_import`, puis une ligne par fiche, logo, produit, prix, catégorie et numéro client.
 - Aucune migration. Tests : `tests/unit/supplier-package.test.ts`, `tests/integration/supplier-package.test.ts`. Limites : K-544.
+
+## [0.512.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+
+### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
+- **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs, et « FAQ » quitte la barre du haut (elle reste dans le menu du téléphone et le pied de page) : sur le serveur de tests, le rendu des polices laissait encore « Démonstration… Pourquoi ALTAIR ? » toucher « Connexion » à 1280 px. Écart avant « Connexion » : 69 px. Tablette et téléphone (tiroir) inchangés.
+- Test : parcours e2e « Accès » vérifie à 1280, 1440, 1536 et 1920 px que le dernier lien du menu finit avant « Connexion ».
+- Aucune migration.
 
 ## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
 

@@ -1,5 +1,5 @@
 /**
- * Paquet « Mes fournisseurs ALTAIR » (v0.511, demande du porteur du 16/12/2026 : « exporter les fournisseurs ou le planning
+ * Paquet « Mes fournisseurs ALTAIR » (v0.517, demande du porteur du 16/12/2026 : « exporter les fournisseurs ou le planning
  * fournisseurs, au cas où un autre établissement du groupe ouvre un nouveau restaurant : il a les mêmes fournisseurs, il aura
  * juste à exporter et importer sur son établissement, bien sûr changer le numéro de client », « avec logo aussi et images »).
  *

@@ -84,7 +84,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         actions={canManage ? (
           <div className="flex flex-wrap items-center gap-2">
             {all.some((x) => !x.archivedAt && !x.deletedAt) && (
-              // v0.511 : un fichier .zip à importer dans un autre établissement (nouveau restaurant du groupe).
+              // v0.517 : un fichier .zip à importer dans un autre établissement (nouveau restaurant du groupe).
               <a href="/fournisseurs/exporter" download data-suppliers-export title="Fiches, planning, logos, produits et prix, pour un autre établissement"
                 className={buttonClass("secondary", "sm") + " h-10"}><Download className="h-4 w-4" /> Exporter</a>
             )}
