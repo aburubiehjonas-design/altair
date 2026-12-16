@@ -17,13 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.507.0",
+    version: "0.509.0",
     date: "2026-12-16",
     title: "« Tout le HACCP » plus clair",
     highlights: [
       { text: "Chaque page HACCP a maintenant son icône et sa phrase d'explication, rangée en trois parties de couleur : Registres, Dossier de contrôle, Réglages.", href: "/haccp/registres" },
       { text: "Une recherche trouve une page par un mot du métier (« friteuse » ouvre Huiles), et des boutons n'affichent qu'une partie ou seulement ce qui est à reprendre." },
       { text: "Des pastilles disent où vous en êtes (À jour, À reprendre, Urgent), d'après la visite blanche des 30 derniers jours." },
+    ],
+  },
+  {
+    version: "0.508.0",
+    date: "2026-12-16",
+    title: "Plus de numéro de version en bas des pages",
+    highlights: [
+      { text: "Le numéro de version n'apparaît plus en bas des pages, ni dans le logiciel, ni sur le site, ni dans les applications." },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {

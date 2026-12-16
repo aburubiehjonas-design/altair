@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.507.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
+## [0.509.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
 
 ### Modifié (demande de Jonas, 16/12/2026 : « un beau visuel clair et net, pour bien se situer »)
 - **`/haccp/registres` refaite en cartes** : une icône par page, la phrase d'explication visible (avant : au survol seulement), trois parties de couleur douce (Registres vert HACCP, Dossier de contrôle bleu, Réglages gris) avec leur rôle en une ligne, 1 colonne au téléphone, 2 sur tablette, 3 à l'ordinateur.
@@ -9,6 +9,21 @@
 - **Pastilles d'état** tirées de la visite blanche (30 jours, mêmes règles, rien de recalculé : `src/lib/haccp/hub.ts`) : Urgent, À reprendre, Conseil, À jour seulement pour un registre réellement vérifié ; niveau estimé sur « Visite blanche ». La page s'affiche tout de suite, les pastilles arrivent juste après (Suspense).
 - **« Dernière ouverte »** : la dernière page ouverte depuis cette page est entourée, pour se resituer en revenant.
 - Aucune migration, aucun composant partagé modifié. Tests : `tests/unit/haccp-hub.test.ts`.
+
+## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
+
+### Modifié (demande de Jonas, 16/12/2026 : « ne jamais afficher la version en bas des pages »)
+- **Logiciel et applications des stores** : le pied de page « ALTAIR v… » est supprimé (`src/app/(app)/layout.tsx`, l'espace sous le contenu est gardé pour la barre d'onglets).
+- **Site public** : « version … » retiré du bas de page (`src/components/site/footer.tsx`).
+- La version reste visible uniquement pour le super-admin, dans le menu « Nouveautés ».
+- Test : `tests/unit/no-version-footer.test.ts` (aucun pied de page ne cite la version). Aucune migration. Version provisoire (0.501 à 0.507 réservées).
+
+## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
+
+### Modifié (demande de Jonas, 16/12/2026)
+- **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
+- Aucune migration.
 
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 
