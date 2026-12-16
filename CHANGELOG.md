@@ -15,6 +15,13 @@
 - Migration 0245 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
 - Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-310. Limites : K-544.
 
+## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
+
+### Modifié (demande de Jonas, 16/12/2026)
+- **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
+- Aucune migration.
+
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 
 ### Corrigé (refus Apple 2.1(a) d'ALTAIR - COMMANDE sur iPad Air, 16/12/2026)
