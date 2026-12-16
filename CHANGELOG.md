@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.502.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
+## [0.510.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)
 - **UX-18 Jetons** : plus aucune taille de texte, aucun rayon ni aucune couleur hexadécimale écrits en dur dans les classes des écrans (405 fichiers) : échelle `text-body`/`lead`/`h3`/`h2`/`h1`/`display`/`hero`, rayons `rounded-btn`/`tile`/`panel`/`card`/`sheet`, palette d'état nommée (`ok`, `ko`, `wait`, `navy-*`, `sky`, `coal`…) avec les mêmes valeurs. Règle de lint qui refuse `text-[15px]`, `rounded-[10px]`, `bg-[#…]`.
@@ -12,6 +12,13 @@
 - **UX-24 Dates** : la période choisie est écrite en toutes lettres à côté des champs date (« Du mar. 1 déc. au mar. 15 déc. 2026 »).
 - **UX-17** : `DESIGN_SYSTEM.md` réécrit depuis les jetons réels ; un test vérifie que chaque couleur citée existe dans `globals.css`.
 - Tests : `tests/unit/design-system-doc.test.ts` ; parcours e2e mis à jour (confirmation ALTAIR, pluriels, filtres sans bouton). Aucune migration. Décision : ADR-310. Limites : K-544.
+
+## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
+
+### Modifié (demande de Jonas, 16/12/2026)
+- **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
+- Aucune migration.
 
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance
 

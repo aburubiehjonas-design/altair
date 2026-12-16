@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.502.0",
+    version: "0.510.0",
     date: "2026-12-16",
     title: "Un site plus homogène",
     highlights: [
@@ -25,6 +25,14 @@ export const RELEASES = [
       { text: "Les textes disent « 4 alertes » ou « 1 ligne importée » au lieu de « alerte(s) »." },
       { text: "Les filtres s'appliquent dès que vous choisissez, sans bouton « Afficher » ; la période propose « Ce mois », « Mois dernier », « 30 jours », « Cette année » et s'écrit en toutes lettres." },
       { text: "Quand un enregistrement se fait en bas d'une longue page, la confirmation apparaît aussi en bas de l'écran." },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {
