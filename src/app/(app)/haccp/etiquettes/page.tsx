@@ -40,7 +40,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
       <PageHeader eyebrow="ALTAIR HACCP" title="Étiquettes DLC"
         description="Touchez le produit, vérifiez, imprimez : DLC, préparateur et allergènes viennent des fiches techniques et de la base produit. Chaque étiquette a son n° de lot et alimente la traçabilité."
         actions={<div className="flex flex-wrap items-end gap-2">
-          {canManage && <Link href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation</Link>}
+          {canManage && <Link href={`/haccp/etiquettes/conservation${est ? `?e=${est.id}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Settings2 className="h-4 w-4" aria-hidden /> Durées de conservation</Link>}
           {!s.tablet && <EstablishmentPicker action="/haccp/etiquettes" establishments={scope.establishments} selected={est?.id ?? ""} />}
         </div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
@@ -59,8 +59,8 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
             </CardTitle>
             <form method="get" action="/haccp/etiquettes" className="mb-4 flex gap-2" role="search">
               <input type="hidden" name="e" value={est.id} />
-              <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot…" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg" />
-              <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
+              <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher un produit ou un lot" placeholder="Produit, n° de lot…" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg" />
+              <button type="submit" className="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
             </form>
             {!rows.length ? <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette imprimée"}>{q ? "Essayez un autre nom ou n° de lot." : "La première étiquette apparaîtra ici avec son lot et sa DLC."}</EmptyState> : (
               <ul className="divide-y divide-border">{rows.map((r) => {
@@ -79,7 +79,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
                     </div>
                     {!r.cancelledAt && (
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <ReprintButton ids={[r.id]} copies={1} format={fmtOf(r.format)} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
+                        <ReprintButton ids={[r.id]} copies={1} format={fmtOf(r.format)} label="Réimprimer" className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />
                         {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
                       </div>
                     )}

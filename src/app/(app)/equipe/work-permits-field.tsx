@@ -107,7 +107,7 @@ export function WorkPermitsField({ initial, errors }: { initial: WorkPermit[]; e
           <div key={i} className="rounded-xl border border-border bg-surface" data-work-permit>
             <button type="button" onClick={() => setOpenIdx(expanded && p.type ? null : i)} aria-expanded={expanded}
               className="flex w-full items-center gap-3 px-4 py-3 text-left">
-              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><FileBadge className="h-4 w-4" /></span>
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"><FileBadge className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-fg">{title}</span>
                 <span className="block truncate text-xs text-muted">

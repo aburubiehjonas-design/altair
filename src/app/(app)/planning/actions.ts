@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PlanningError, addShiftFromTemplate, setPlanningFavoriteAbsence, createShift, createSplitShift, deleteShiftsById, moveAbsences, deleteShift, deleteShiftTemplate, deleteShifts, duplicateWeek, moveShift, removeAbsence, saveDayNote, saveShiftTemplate, setAbsence, setWeekBudget, setWeekPublished, unvalidateShift, updateShift, validateDay, validateShift } from "@/lib/services/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type ActionState = { status: "idle" | "success" | "error"; message: string | null; fieldErrors: Record<string, string> };
 
@@ -66,7 +67,7 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
   try {
     const r = await duplicateWeek(s.ctx, str(f, "establishmentId"), addDays(to, -7), to);
     revalidatePath("/planning");
-    return { status: "success", message: `${r.copied} shift(s) copié(s) depuis la semaine précédente${r.skipped ? `, ${r.skipped} ignoré(s) (absence, conflit ou salarié sans contrat)` : ""}.`, fieldErrors: {} };
+    return { status: "success", message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (absence, conflit ou salarié sans contrat)` : ""}.`, fieldErrors: {} };
   } catch (e) { return toError(e); }
 }
 
@@ -80,8 +81,8 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
   revalidatePath("/planning");
   const what = team ? `Planning ${team}` : "Planning";
   return { status: "success", message: publish
-    ? `${what} publié.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
-    : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${emailed} salarié(s) prévenu(s) par e-mail.` : ""}`, fieldErrors: {} };
+    ? `${what} publié.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : " Aucun e-mail envoyé (boîte d'envoi non configurée ou salariés sans e-mail)."}`
+    : `${what} dépublié : il n'est plus visible des salariés${team ? " de cette équipe" : ""}.${emailed ? ` ${pluriel(emailed, "salarié prévenu")} par e-mail.` : ""}`, fieldErrors: {} };
 }
 
 export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -112,7 +113,7 @@ export async function validateDayAction(_p: ActionState, f: FormData): Promise<A
   try {
     const n = await validateDay(s.ctx, str(f, "establishmentId"), str(f, "date"), { mealsPerShift: Number(str(f, "meals") || 0) });
     revalidatePath("/planning");
-    return { status: "success", message: `${n} shift(s) validé(s) tels que prévus.`, fieldErrors: {} };
+    return { status: "success", message: `${pluriel(n, "shift validé")} tels que prévus.`, fieldErrors: {} };
   } catch (e) { return toError(e); }
 }
 
@@ -130,7 +131,7 @@ export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<Ac
   try {
     const r = await deleteShifts(s.ctx, str(f, "establishmentId"), { employeeIds: f.getAll("employeeIds").map(String), dates: f.getAll("dates").map(String), includeUnassigned: f.get("unassigned") === "on" });
     revalidatePath("/planning");
-    return { status: "success", message: `${r.deleted} shift(s) supprimé(s)${r.deletedValidated ? `, dont ${r.deletedValidated} déjà validé(s)` : ""}.`, fieldErrors: {} };
+    return { status: "success", message: `${pluriel(r.deleted, "shift supprimé")}${r.deletedValidated ? `, dont ${r.deletedValidated} déjà ${r.deletedValidated > 1 ? "validés" : "validé"}` : ""}.`, fieldErrors: {} };
   } catch (e) { return toError(e); }
 }
 
@@ -224,7 +225,7 @@ export async function quickCreateShifts(input: {
   }
   if (created) revalidatePath("/planning");
   if (!created) return { ok: false, message: errors[0] ?? "Aucun shift créé." };
-  return { ok: true, message: `${created} shift(s) ajouté(s).${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}` };
+  return { ok: true, message: `${pluriel(created, "shift ajouté")}.${errors.length ? ` Non créés : ${errors.slice(0, 2).join(" · ")}` : ""}` };
 }
 
 /**
@@ -262,7 +263,7 @@ export async function quickDeleteShifts(ids: string[]): Promise<DndResult> {
   let n = 0;
   try { n = (await deleteShiftsById(s.ctx, (Array.isArray(ids) ? ids : []).map(String))).deleted; } catch (e) { return dndError(e); }
   revalidatePath("/planning");
-  return { ok: true, message: `${n} shift(s) supprimé(s).` };
+  return { ok: true, message: `${pluriel(n, "shift supprimé")}.` };
 }
 
 export async function quickSetAbsence(input: { employeeId: string; date: string; until?: string | null; kind: string; part?: string; note?: string }): Promise<DndResult> {

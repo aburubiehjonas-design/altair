@@ -29,7 +29,7 @@ export function QuoteClientView() {
   const pdf = (label: string, dl = false) => (
     <form method="post" action="/devis-client/document" target={dl ? undefined : "_blank"}>
       <input type="hidden" name="token" value={token} />{dl && <input type="hidden" name="dl" value="1" />}
-      <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold">{label}</button>
+      <button type="submit" className="inline-flex h-11 w-full items-center justify-center rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold">{label}</button>
     </form>
   );
   const done = answer.status === "success";
@@ -39,7 +39,7 @@ export function QuoteClientView() {
     <div className="space-y-5">
       <header className="text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{info.restaurant}</p>
-        <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.title}</h1>
+        <h1 className="mt-2 text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.title}</h1>
         <p className="mt-1 text-sm text-muted">Devis {info.number} pour {info.clientName} · valable jusqu&apos;au {day(info.validUntil)}</p>
         <p className="mt-1 text-sm">{eventKindLabel(info.eventKind)}{info.eventDate ? ` · ${day(info.eventDate)}` : ""}{info.eventTime ? ` à ${info.eventTime.replace(":", " h ")}` : ""}{info.guests ? ` · ${info.guests} personnes` : ""}</p>
       </header>
@@ -77,7 +77,7 @@ export function QuoteClientView() {
             {!refusing ? (
               <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="accept" />
-                <h2 className="text-[15px] font-semibold text-fg">Donner votre accord</h2>
+                <h2 className="text-body font-semibold text-fg">Donner votre accord</h2>
                 <div><Label htmlFor="ans-name" required>Vos prénom et nom</Label><Input id="ans-name" name="name" required minLength={3} maxLength={120} autoComplete="name" /></div>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" required className="mt-1 h-5 w-5" />
                   <span>Bon pour accord : j&apos;accepte ce devis de {eur(info.totalTtc)} TTC et ses conditions.</span></label>
@@ -88,7 +88,7 @@ export function QuoteClientView() {
             ) : (
               <form action={act} onSubmit={actSubmit} className="space-y-3">
                 <input type="hidden" name="decision" value="refuse" />
-                <h2 className="text-[15px] font-semibold text-fg">Ne pas donner suite</h2>
+                <h2 className="text-body font-semibold text-fg">Ne pas donner suite</h2>
                 <div><Label htmlFor="ans-note">Un mot pour le restaurant (facultatif)</Label><Input id="ans-note" name="note" maxLength={500} placeholder="Ex. date changée, budget" /></div>
                 {answer.status === "error" && <Alert tone="danger" title={answer.message ?? "Erreur"} />}
                 <div className="flex gap-2">

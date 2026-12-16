@@ -72,7 +72,7 @@ export function SubPagesList({ path, statics, parentLabel }: { path: string; sta
               <Link href={i.href} aria-current={active && !all[depth + 1] ? "page" : active ? "true" : undefined} className={subRow(active)}>
                 {/* « Trésorerie › Trésorerie » : la page qui porte le nom de l'entrée devient « Vue d'ensemble ». */}
                 <span className="flex-1 truncate">{!depth && i.label === parentLabel ? "Vue d'ensemble" : i.label}</span>
-                {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#C0262D] px-1 text-xs font-bold text-white">{i.badge}</span> : null}
+                {i.badge ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ko-bright px-1 text-xs font-bold text-white">{i.badge}</span> : null}
               </Link>
               {active && render(depth + 1)}
             </li>

@@ -28,8 +28,8 @@ export default async function ComparePage() {
                 <div className="grid gap-0 lg:grid-cols-[1fr_1.25fr]">
                   <div className="p-6 sm:p-8">
                     <h2 className="font-display text-2xl font-bold tracking-[-0.02em]">{c.label}</h2>
-                    <p className="mt-4 flex gap-3 text-[15px] leading-relaxed"><Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden /><span><b className="font-semibold">Avec ALTAIR ({c.altair}) :</b> {c.covered}</span></p>
-                    <p className="mt-3 flex gap-3 text-[15px] leading-relaxed text-muted"><Minus className="mt-1 h-4 w-4 shrink-0" aria-hidden /><span><b className="font-semibold text-fg">À savoir :</b> {c.notCovered}</span></p>
+                    <p className="mt-4 flex gap-3 text-body leading-relaxed"><Check className="mt-1 h-4 w-4 shrink-0 text-success" aria-hidden /><span><b className="font-semibold">Avec ALTAIR ({c.altair}) :</b> {c.covered}</span></p>
+                    <p className="mt-3 flex gap-3 text-body leading-relaxed text-muted"><Minus className="mt-1 h-4 w-4 shrink-0" aria-hidden /><span><b className="font-semibold text-fg">À savoir :</b> {c.notCovered}</span></p>
                     <Link href={`/decouvrir/modules/${c.moduleSlug}`} className="st-link mt-6">Voir le module<ArrowRight className="h-4 w-4" aria-hidden /></Link>
                   </div>
                   <div className="overflow-x-auto border-t border-border bg-surface-2/40 lg:border-l lg:border-t-0">

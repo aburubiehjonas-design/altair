@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { INSPECTORS, SOS_GOOD_PRACTICES } from "@/lib/compliance/inspections";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "S.O.S. contrôle" };
 
@@ -20,7 +21,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="sos-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="sos-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!est ? <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState> : (
         <>

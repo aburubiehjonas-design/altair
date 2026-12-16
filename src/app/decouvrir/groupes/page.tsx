@@ -66,7 +66,7 @@ export default async function GroupsPage() {
         <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
           {SOON.map(([t, d], i) => (
             <li key={t} className="flex items-start gap-4 rounded-3xl border border-dashed border-border-strong p-6" data-reveal style={delay((i % 2) * 90)}>
-              <span className="st-soon mt-1 shrink-0">Bientôt</span><p className="text-[15px] leading-relaxed"><b className="font-semibold">{t}</b>, <span className="text-muted">{d}</span></p>
+              <span className="st-soon mt-1 shrink-0">Bientôt</span><p className="text-body leading-relaxed"><b className="font-semibold">{t}</b>, <span className="text-muted">{d}</span></p>
             </li>
           ))}
         </ul>

@@ -14,7 +14,7 @@ export function SignPeriodForm({ period, start, onFile }: { period: string; star
   return (
     <ActionForm action={signMyPeriodAction} hidden={{ periode: period, debut: start }} submit="Je signe mes horaires" pending="Signature…" className="space-y-3" buttonClass={btn}>
       {onFile ? (
-        <div className="rounded-[12px] border border-border bg-surface-2 px-3 py-2" data-signature-on-file>
+        <div className="rounded-xl border border-border bg-surface-2 px-3 py-2" data-signature-on-file>
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Votre signature</p>
           <Img src={onFile} alt="Votre signature enregistrée" className="mx-auto h-16 object-contain" />
         </div>

@@ -17,7 +17,7 @@ export default async function PublicAllergensPage({ params }: { params: Promise<
         <>
           <header className="mb-6">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Allergènes de la carte</p>
-            <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.establishmentName}</h1>
+            <h1 className="mt-2 text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.establishmentName}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted">
               Les 14 allergènes à déclaration obligatoire, plat par plat.
               {info.updatedAt ? ` Mise à jour le ${info.updatedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}.` : ""}

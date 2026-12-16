@@ -14,6 +14,7 @@ import { GroupNav } from "@/components/shell/group-nav";
 import { hasPermission } from "@/lib/auth/permissions";
 import { intercompanyOverview } from "@/lib/services/intercompany";
 import { Money, formatEUR } from "@/lib/finance";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Tableau de bord groupe" };
 
@@ -112,7 +113,7 @@ export default async function GroupDashboardPage({ searchParams }: { searchParam
             <div><label htmlFor="g-to" className="mb-1 block text-xs text-muted">Au</label><Input id="g-to" type="date" name="to" defaultValue={g.period.to} className="h-9 text-meta" required /></div>
             <div><label htmlFor="g-cmp" className="mb-1 block text-xs text-muted">Comparer à</label>
               <Select id="g-cmp" name="cmp" defaultValue={mode} className="h-9 text-meta">{COMPARE_MODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}</Select></div>
-            <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
+            <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
           </form>
         }
       />

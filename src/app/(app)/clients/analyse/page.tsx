@@ -8,6 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 import { FigureCard, FigureInline } from "@/components/finance/figure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Analyse de la clientèle" };
 const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
@@ -63,7 +64,7 @@ export default async function CustomerAnalysisPage({ searchParams }: { searchPar
               <li key={c.customerId}><Link href={`/clients/${c.customerId}`} className="flex items-center gap-2 py-2.5 text-sm hover:text-accent">
                 <span className="num w-6 text-muted">{i + 1}.</span>
                 <span className="min-w-0 flex-1 truncate font-medium">{c.name}{c.vip && <Star className="ml-1 inline h-3.5 w-3.5 text-accent" aria-label="VIP" />}</span>
-                <span className="text-xs text-muted">{c.visitsInWindow} visite(s) · {c.coversInWindow} couv.</span>
+                <span className="text-xs text-muted">{pluriel(c.visitsInWindow, "visite")} · {c.coversInWindow} couv.</span>
               </Link></li>
             ))}</ul>
           )}

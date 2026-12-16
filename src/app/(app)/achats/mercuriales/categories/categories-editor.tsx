@@ -129,7 +129,7 @@ export function CategoriesEditor({ rows, icons, suggestions = [] }: { rows: Row[
                 <button type="button" aria-label="Annuler" onClick={() => setEditing(null)} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2"><X className="h-4 w-4" /></button>
               </form>
             ) : (
-              <p className="w-full truncate text-center text-[14px] font-semibold" title={r.family}>{r.family} <span className="num text-xs font-normal text-muted">{r.count}</span></p>
+              <p className="w-full truncate text-center text-sm font-semibold" title={r.family}>{r.family} <span className="num text-xs font-normal text-muted">{r.count}</span></p>
             )}
             <div className="flex items-center gap-1">
               <button type="button" disabled={pending} onClick={() => { setName(r.family); setEditing(r.family); }} aria-label={`Renommer ${r.family}`} title="Renommer"

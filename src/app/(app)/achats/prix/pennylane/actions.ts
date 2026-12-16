@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PennylanePriceError, confirmInvoiceLabel, createItemFromInvoiceLabel } from "@/lib/services/pennylane-prices";
 import { ProductError } from "@/lib/services/products";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v : ""; };
 const back = (est: string, msg: string, tone: "ok" | "err") => `/achats/prix/pennylane?e=${encodeURIComponent(est)}&${tone}=${encodeURIComponent(msg)}`;
@@ -27,7 +28,7 @@ export async function linkLabelAction(f: FormData) {
     try {
       const choice = str(f, "itemId");
       const r = await confirmInvoiceLabel(s.ctx, { establishmentId: est, supplier: str(f, "supplier") || null, label: str(f, "label"), itemId: choice === "ignore" ? null : choice });
-      target = back(est, choice === "ignore" ? "Libellé ignoré pour les prochaines factures." : `Relié : ${r.linked} ligne(s) de facture donnent maintenant un prix.`, "ok");
+      target = back(est, choice === "ignore" ? "Libellé ignoré pour les prochaines factures." : `Relié : ${pluriel(r.linked, "ligne")} de facture donnent maintenant un prix.`, "ok");
     } catch (e) { target = back(est, message(e), "err"); }
     revalidatePath("/achats/prix/pennylane");
     redirect(target);

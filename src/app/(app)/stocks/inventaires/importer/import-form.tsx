@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/prim
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
 import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/inventory-import";
+import { pluriel } from "@/lib/format/pluriel";
 
 const TONE: Record<ImportStatus, "success" | "info" | "warning" | "danger" | "neutral"> = {
   ok: "success", converti: "info", a_creer: "info", non_reconnu: "warning", quantite_illisible: "danger", unite_incompatible: "danger", doublon: "neutral",
@@ -85,7 +86,7 @@ function Preview({ state, establishments, defaultEstablishmentId, today, items }
         <div><Label htmlFor="i-date" required>Date du comptage</Label><Input id="i-date" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="h-11" /></div>
         <Button type="submit" disabled={p || !lines.length}>{p ? "Création…" : `Créer l'inventaire en brouillon (${counts.kept} produit${counts.kept > 1 ? "s" : ""})`}</Button>
       </div>
-      <p className="text-xs text-muted">{counts.toCreate ? `${counts.toCreate} produit(s) seront créés. ` : ""}{counts.skipped ? `${counts.skipped} ligne(s) ignorée(s). ` : ""}L&apos;inventaire est créé en brouillon : relisez-le, puis validez-le. Une fois validé, il est figé et ne peut plus être modifié.</p>
+      <p className="text-xs text-muted">{counts.toCreate ? `${pluriel(counts.toCreate, "produit")} seront créés. ` : ""}{counts.skipped ? `${pluriel(counts.skipped, "ligne ignorée")}. ` : ""}L&apos;inventaire est créé en brouillon : relisez-le, puis validez-le. Une fois validé, il est figé et ne peut plus être modifié.</p>
       {s.status === "error" && <Alert tone="danger" title={s.message ?? "Erreur"} />}
     </form>
   );

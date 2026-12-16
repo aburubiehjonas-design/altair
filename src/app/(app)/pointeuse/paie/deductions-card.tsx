@@ -20,7 +20,7 @@ export async function DeductionsCard({ ctx, establishmentId, month, employees }:
       {pending.length > 0 && (
         <div className="mb-4 space-y-2" data-advance-requests>
           {pending.map((r) => (
-            <div key={r.d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#F3D9AE] bg-[#FFF6E8] px-3 py-2 text-sm">
+            <div key={r.d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-wait-line bg-wait-soft px-3 py-2 text-sm">
               <span><b>{r.firstName} {r.lastName}</b> demande un acompte de <b>{fmtAmount(r.d.amount)}</b> sur {ml(r.d.monthFrom)}{r.d.note ? ` · ${r.d.note}` : ""}</span>
               <span className="flex gap-2">
                 <ActionForm action={decideAdvanceAction} hidden={{ id: r.d.id, accept: "1" }} submit="Accepter" buttonClass={`${small} bg-accent text-white`} />
@@ -33,13 +33,13 @@ export async function DeductionsCard({ ctx, establishmentId, month, employees }:
       {active.length ? (
         <ul className="mb-4 divide-y divide-border text-sm">{active.map((r) => (
           <li key={r.d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span><span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold ${r.d.kind === "saisie" ? "bg-[#E6E0F3] text-[#4B3A7A]" : "bg-[#D9EEDD] text-[#1F6B3A]"}`}>{r.d.kind === "saisie" ? "Saisie" : "Acompte"}</span>
+            <span><span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold ${r.d.kind === "saisie" ? "bg-violet-soft text-violet-ink" : "bg-ok-soft text-ok"}`}>{r.d.kind === "saisie" ? "Saisie" : "Acompte"}</span>
               <b>{r.firstName} {r.lastName}</b> · {fmtAmount(r.d.amount)}{r.d.kind === "saisie" ? ` par mois · ${r.d.creditor ?? ""} · de ${ml(r.d.monthFrom)}${r.d.monthTo ? ` à ${ml(r.d.monthTo)}` : " jusqu'à nouvel ordre"}` : ` · ${ml(r.d.monthFrom)}`}</span>
             <ActionForm action={deleteDeductionAction} hidden={{ id: r.d.id }} submit="Supprimer" buttonClass={`${small} text-danger`} />
           </li>
         ))}</ul>
       ) : <p className="mb-4 text-sm text-muted">Aucun acompte ni saisie sur salaire pour ce mois.</p>}
-      <details className="rounded-[10px] border border-border p-3">
+      <details className="rounded-btn border border-border p-3">
         <summary className="cursor-pointer text-sm font-semibold">+ Ajouter un acompte ou une saisie sur salaire</summary>
         <ActionForm action={createDeductionAction} hidden={{ establishmentId }} submit="Enregistrer" className="mt-3 grid gap-3 sm:grid-cols-3">
           <div><Label htmlFor="d-emp" required>Salarié</Label><Select id="d-emp" name="employeeId">{employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>

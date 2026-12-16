@@ -15,8 +15,8 @@ export function CancelForm({ id, action, label = "Annuler" }: { id: string; acti
       <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger">{label}</summary>
       <form action={a} onSubmit={aSubmit} className="mt-2 flex min-w-56 flex-col gap-2">
         <input type="hidden" name="id" value={id} />
-        <input name="reason" required minLength={3} maxLength={300} placeholder="Motif (ex. erreur de saisie)" aria-label="Motif de l'annulation" className="h-11 rounded-[10px] border border-border px-3 text-sm text-fg" />
-        <button type="submit" disabled={p} className="h-11 rounded-[10px] bg-danger px-3 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50">{p ? "…" : "Confirmer l'annulation"}</button>
+        <input name="reason" required minLength={3} maxLength={300} placeholder="Motif (ex. erreur de saisie)" aria-label="Motif de l'annulation" className="h-11 rounded-btn border border-border px-3 text-sm text-fg" />
+        <button type="submit" disabled={p} className="h-11 rounded-btn bg-danger px-3 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50">{p ? "…" : "Confirmer l'annulation"}</button>
         {s.status === "error" && <p className="text-xs text-danger" role="alert">{s.message}</p>}
       </form>
     </details>

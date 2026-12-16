@@ -14,10 +14,11 @@ import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select } from 
 import { discardDraftAction, validateDraftAction } from "../actions";
 import { CopyText } from "../copy-text";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Brouillon" };
-const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const btn = "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const MISSING = "Donnée manquante";
 const qty = (v: string | null | undefined) => (v === null || v === undefined ? MISSING : new D(v).toDecimalPlaces(4).toString().replace(".", ","));
@@ -116,7 +117,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-4">
           {decided}
           <Card className="min-w-0">
-            <CardTitle hint={<>Fournisseur : {p.supplierName} · <Link className="text-accent underline" href={`/achats/commandes/${p.purchaseOrderId}`}>commande {p.orderNumber ?? ""}</Link>{p.invoiceIds.length ? ` · ${p.invoiceIds.length} facture(s) liée(s)` : " · aucune facture liée"}</>}>Lignes proposées</CardTitle>
+            <CardTitle hint={<>Fournisseur : {p.supplierName} · <Link className="text-accent underline" href={`/achats/commandes/${p.purchaseOrderId}`}>commande {p.orderNumber ?? ""}</Link>{p.invoiceIds.length ? ` · ${pluriel(p.invoiceIds.length, "facture liée")}` : " · aucune facture liée"}</>}>Lignes proposées</CardTitle>
             <ActionForm action={validateDraftAction} hidden={{ id: d.id, creditCount: String(p.lines.length) }} submit="Valider : créer la demande d'avoir (à envoyer)" pending="Création…" buttonClass={pending ? primary : "hidden"}>
               <ul className="divide-y divide-border">{p.lines.map((l, i) => (
                 <li key={i} className="grid min-w-0 gap-2 py-3 sm:grid-cols-[1fr_9rem_9rem]">

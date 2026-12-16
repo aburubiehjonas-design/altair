@@ -12,6 +12,7 @@ import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/p
 import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchases";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Photo ou PDF de mercuriale (audit ACHATS-001) : lu sur le serveur par l'OCR locale, sans service payant. */
 const SCAN_MIME: Record<string, OcrMime> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
@@ -96,7 +97,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
       revalidatePath("/", "layout");
       const n = (v: number, one: string, many: string) => `${v} ${v > 1 ? many : one}`;
       const who = accountsOf(f).length ? ` (${accountsOf(f).length} établissement${accountsOf(f).length > 1 ? "s" : ""} coché${accountsOf(f).length > 1 ? "s" : ""} seulement)` : "";
-      return { status: "success", message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${r.restaurantsAdded} ajout(s). Aucun doublon : même référence ou même désignation = même produit.` };
+      return { status: "success", message: `Base Achats à jour${who} : ${n(r.updated, "prix modifié", "prix modifiés")}, ${n(r.unchanged, "inchangé", "inchangés")}, ${n(r.pricesCreated, "nouveau prix", "nouveaux prix")}${r.productsCreated ? `, ${n(r.productsCreated, "produit créé", "produits créés")}` : ""}. Restaurants : ${r.restaurantsUpdated} prix mis à jour, ${pluriel(r.restaurantsAdded, "ajout")}. Aucun doublon : même référence ou même désignation = même produit.` };
     }
     const made = toCreate.length ? await createItemsFromPriceList(s.ctx, supplierId, toCreate) : { created: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));
@@ -104,6 +105,6 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     const r = await applyPriceList(s.ctx, supplierId, { fileName: String(f.get("fileName") ?? ""), effectiveDate: String(f.get("effectiveDate") ?? ""), basis, lines });
     const threshold = fmtThreshold(await priceListThreshold(s.ctx));
     revalidatePath("/", "layout");
-    return { status: "success", message: `${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${r.strongIncreases} hausse(s) de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.` };
+    return { status: "success", message: `${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.` };
   } catch (e) { return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") }; }
 }

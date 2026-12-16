@@ -38,10 +38,10 @@ export function BulkFamily({ families }: { families: string[] }) {
         className={`fixed inset-x-3 bottom-3 z-30 mx-auto ${count ? "flex" : "hidden"} max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-float sm:inset-x-6`} data-bulk-family>
         <span className="text-sm font-semibold"><span className="num">{count}</span> produit{count > 1 ? "s" : ""} coché{count > 1 ? "s" : ""}</span>
         <div className="min-w-48 flex-1"><FamilySelect id="bulk-family-select" families={families} emptyLabel="Sans famille" /></div>
-        <button type="submit" disabled={pending || count === 0} className="inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white disabled:opacity-40">
+        <button type="submit" disabled={pending || count === 0} className="inline-flex h-10 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white disabled:opacity-40">
           <FolderInput className="h-4 w-4" aria-hidden />{pending ? "Rangement…" : "Ranger dans cette famille"}
         </button>
-        <button type="button" onClick={() => all(false)} aria-label="Annuler la sélection" className="grid h-10 w-10 place-items-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={() => all(false)} aria-label="Annuler la sélection" className="grid h-10 w-10 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
       </form>
     </>
   );

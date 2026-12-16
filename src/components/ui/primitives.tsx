@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
 };
 /** Bouton du design system : 40 px (md) ou 32 px (sm), rayon 10 px, libellé en 14/13 px demi-gras. */
 export const buttonClass = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
-  cn("inline-flex select-none items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
+  cn("inline-flex select-none items-center justify-center gap-2 rounded-btn font-semibold tracking-[-0.005em] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none",
     size === "sm" ? "h-8 px-3 text-meta pointer-coarse:h-11" : "h-10 px-4 text-sm pointer-coarse:h-12", variants[variant]);
 
 export function Button({ variant = "primary", size = "md", className, ...props }: ComponentProps<"button"> & { variant?: Variant; size?: "sm" | "md" }) {
@@ -26,7 +26,7 @@ export function CardTitle({ children, hint, action }: { children: ReactNode; hin
   return (
     <header className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold leading-snug text-fg">{children}</h2>
+        <h2 className="text-body font-semibold leading-snug text-fg">{children}</h2>
         {hint && <p className="mt-1 text-meta leading-snug text-muted">{hint}</p>}
       </div>
       {action}
@@ -51,7 +51,7 @@ export function Badge({ tone = "neutral", children, className, title }: { tone?:
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
   return <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg/90">{children}{required && <span className="text-danger" aria-hidden> *</span>}</label>;
 }
-const field = "h-10 pointer-coarse:h-12 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
+const field = "h-10 pointer-coarse:h-12 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted aria-[invalid=true]:border-danger";
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -75,8 +75,8 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
             <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />{eyebrow}
           </p>
         )}
-        <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{title}</h1>
-        {description && <p data-page-desc className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-[15px]">{description}</p>}
+        <h1 className="text-h3 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{title}</h1>
+        {description && <p data-page-desc className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-body">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -87,7 +87,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
   return (
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-6 py-12 text-center">
       <span aria-hidden className="mb-4 grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent"><Inbox className="h-5 w-5" /></span>
-      <p className="text-[15px] font-semibold text-fg">{title}</p>
+      <p className="text-body font-semibold text-fg">{title}</p>
       {children && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -100,7 +100,7 @@ export function Alert({ tone = "info", title, children }: { tone?: "info" | "war
   const t = { info: "text-info", warning: "text-warning", danger: "text-danger", success: "text-success", demo: "text-demo" }[tone];
   const I = ALERT_ICON[tone];
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={cn("flex gap-3 rounded-[14px] border px-4 py-3 text-sm", c)}>
+    <div role={tone === "danger" ? "alert" : "status"} className={cn("flex gap-3 rounded-tile border px-4 py-3 text-sm", c)}>
       <I aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", t)} />
       <div className="min-w-0">
         <p className={cn("font-semibold", t)}>{title}</p>

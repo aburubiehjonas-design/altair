@@ -11,8 +11,8 @@ const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 const big = "h-12 text-base";
-const signBtn = "h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg";
-const tempInput = "h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs";
+const signBtn = "h-12 w-12 shrink-0 rounded-btn border border-border bg-surface-2 text-xl font-semibold text-fg";
+const tempInput = "h-12 w-full min-w-0 rounded-btn border bg-field px-3 text-base text-fg shadow-xs";
 /** `temp` garde le signe ASCII (« -5 », « - » tant qu'aucun chiffre n'est tapé). */
 const split = (temp: string) => ({ neg: temp.startsWith("-"), digits: temp.replace(/^-/, "") });
 const join = (neg: boolean, digits: string) => `${neg ? "-" : ""}${digits}`;
@@ -35,7 +35,7 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
       <input type="hidden" name="kind" value={kind} />
       <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
         <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
             <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
           </button>
         ))}</div>

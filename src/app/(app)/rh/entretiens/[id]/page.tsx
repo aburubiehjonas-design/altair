@@ -36,7 +36,7 @@ export default async function InterviewSheetPage({ params, searchParams }: { par
       ) : (
         <Card className="max-w-3xl">
           {trainings.length > 0 && (
-            <div className="mb-4 rounded-[12px] bg-surface-2/70 p-3 text-xs" data-review-trainings>
+            <div className="mb-4 rounded-xl bg-surface-2/70 p-3 text-xs" data-review-trainings>
               <p className="mb-1 font-semibold">Formations suivies</p>
               <ul>{trainings.map((t) => <li key={t.id}>{t.title}{t.doneOn ? ` · ${frDate(t.doneOn)}` : ""}</li>)}</ul>
             </div>

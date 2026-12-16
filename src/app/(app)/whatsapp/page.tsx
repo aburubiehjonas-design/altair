@@ -13,7 +13,7 @@ import { contactAction } from "./actions";
 import { Composer } from "./composer";
 
 export const metadata: Metadata = { title: "WhatsApp" };
-const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-[17px] font-bold tracking-[-0.02em] text-fg">{children}</h2>;
+const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>;
 
 export default async function WhatsappPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");

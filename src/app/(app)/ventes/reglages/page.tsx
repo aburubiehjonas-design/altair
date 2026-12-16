@@ -11,8 +11,8 @@ import { archiveFamilyAction, deleteRuleAction, deleteServiceAction, saveFamilyA
 
 export const metadata: Metadata = { title: "Réglages des ventes" };
 
-const input = "h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted";
-const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const input = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted";
+const small = "inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function SalesSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("sales.view");
@@ -115,7 +115,7 @@ export default async function SalesSettingsPage({ searchParams }: { searchParams
           const mine = periods.filter((p) => p.establishmentId === e.id);
           return (
             <div key={e.id} className="mt-4" data-service-establishment={e.id}>
-              <h3 className="text-[15px] font-semibold text-fg">{e.name}</h3>
+              <h3 className="text-body font-semibold text-fg">{e.name}</h3>
               {mine.length === 0 ? <p className="text-xs text-muted">Aucun horaire : le service n&apos;est pas déduit de l&apos;heure.</p> : (
                 <ul className="mt-1 divide-y divide-border">
                   {mine.map((p) => (

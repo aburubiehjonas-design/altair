@@ -15,6 +15,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { resetTaxSettingsAction, saveTaxSettingsAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Bénéfice avant et après impôt" };
 
@@ -131,7 +132,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
           <form method="get" action="/finance/benefice" className="flex items-end gap-2" aria-label="Choisir le jour">
             {Object.entries({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: "hour", cmp: compare }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
             <div><Label htmlFor="b-jour">Jour détaillé</Label><Input id="b-jour" type="date" name="jour" min={scope.period.from} max={scope.period.to} defaultValue={data?.hourly?.date ?? scope.period.to} className="h-9 text-meta" /></div>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Voir</button>
+            <button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Voir</button>
           </form>
         )}
       </nav>
@@ -246,7 +247,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                       <span className="text-muted"> Un écart positif vient des pertes, offerts, portions plus généreuses, boissons et produits vendus sans fiche, ou d&apos;achats stockés.</span>
                     </p>
                   )}
-                  {dishes.notAnalysed.length > 0 && <p className="mt-1 text-xs text-warning">{dishes.notAnalysed.length} produit(s) vendu(s) sans fiche technique reliée : {dishes.notAnalysed.slice(0, 8).map((x) => x.label).join(", ")}{dishes.notAnalysed.length > 8 ? "…" : ""} (<Link className="text-accent hover:underline" href="/menus/correspondances">associer les produits à leurs fiches</Link>).</p>}
+                  {dishes.notAnalysed.length > 0 && <p className="mt-1 text-xs text-warning">{pluriel(dishes.notAnalysed.length, "produit vendu")} sans fiche technique reliée : {dishes.notAnalysed.slice(0, 8).map((x) => x.label).join(", ")}{dishes.notAnalysed.length > 8 ? "…" : ""} (<Link className="text-accent hover:underline" href="/menus/correspondances">associer les produits à leurs fiches</Link>).</p>}
                 </>
               )}
             </Card>
@@ -302,7 +303,7 @@ export default async function ProfitPage({ searchParams }: { searchParams: Promi
                         <div><Label htmlFor={`t-s-${x.companyId}`}>Origine</Label><Input id={`t-s-${x.companyId}`} name="sourceNote" maxLength={300} placeholder="ex. taux confirmés par le cabinet le 12/12/2026" defaultValue={x.current.settings.isDefault ? "" : x.current.settings.sourceNote ?? ""} /></div>
                       </ActionForm>
                       {!x.current.settings.isDefault && (
-                        <ActionForm action={resetTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Revenir aux valeurs par défaut" className="mt-2" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" />
+                        <ActionForm action={resetTaxSettingsAction} hidden={{ companyId: x.companyId }} submit="Revenir aux valeurs par défaut" className="mt-2" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs" />
                       )}
                     </details>
                   )}

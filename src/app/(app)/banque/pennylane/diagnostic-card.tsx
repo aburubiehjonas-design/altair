@@ -25,11 +25,11 @@ export function DiagnosticCard({ diagnostic, establishmentId, canRun }: { diagno
     <Card className="min-w-0" data-pennylane-diagnostic>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Ce que Pennylane envoie</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Ce que Pennylane envoie</h2>
           <p className="text-sm text-muted">{diagnostic ? `Vérifié le ${when(diagnostic.at)}` : "Pas encore vérifié"}</p>
         </div>
         {canRun && <ActionForm action={diagnoseAction} hidden={{ establishmentId }} submit={diagnostic ? "Vérifier à nouveau" : "Vérifier"} pending="Vérification…" className="space-y-1"
-          buttonClass="h-11 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9" />}
+          buttonClass="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9" />}
       </div>
       {sum && (
         <div className="mb-4">

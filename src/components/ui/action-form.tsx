@@ -3,6 +3,8 @@ import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { inViewport, showToast } from "@/components/ui/toast";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null; link?: string | null; linkLabel?: string | null };
 export const IDLE: FormState = { status: "idle", message: null };
@@ -15,13 +17,16 @@ export function ActionForm({ action, children, submit, pending = "Enregistrement
   const [s, a, p] = useActionState(action, IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
+  const live = useRef<HTMLDivElement>(null);
   useEffect(() => { if (reset && s.status === "success") ref.current?.reset(); }, [s, reset]);
+  // Message hors de l'écran (formulaire en bas de page) : le même accusé de réception en bas de l'écran (UX-22).
+  useEffect(() => { if (s.status === "success" && s.message && !inViewport(live.current)) showToast(s.message); }, [s]);
   return (
-    <form ref={ref} action={a} onSubmit={(e) => { if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; } aSubmit(e); }} className={cn("space-y-3", className)}>
+    <form ref={ref} action={a} onSubmit={(e) => (confirm ? confirmSubmit(e, confirm, aSubmit) : aSubmit(e))} className={cn("space-y-3", className)}>
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
-      <button type="submit" disabled={p} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-[10px] bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"}>{p ? pending : submit}</button>
-      <div aria-live="polite">
+      <button type="submit" disabled={p} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"}>{p ? pending : submit}</button>
+      <div aria-live="polite" ref={live}>
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         {s.link && <CopyLink url={s.link} label={s.linkLabel ?? undefined} />}
       </div>

@@ -11,10 +11,12 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { addScheduleAction, removeScheduleAction } from "./actions";
 import { reportQuery } from "./query";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rapports" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
-const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
+const small = "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -67,22 +69,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </div>}
         <div><label htmlFor="r-du" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><Input id="r-du" type="date" name="du" defaultValue={q.period.from} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
         <div><label htmlFor="r-au" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><Input id="r-au" type="date" name="au" defaultValue={q.period.to} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
-        <button type="submit" className={small}>Afficher</button>
+        <SubmitOnChange /><button type="submit" className={small}>Afficher</button>
       </form>
 
       {!r ? <EmptyState title={empty ?? "Rapport indisponible"}>Demandez à la direction d&apos;ajuster vos accès si besoin.</EmptyState> : (
         <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
           <div className="min-w-0 space-y-6">
             <div>
-              <h2 className="text-[17px] font-bold text-fg first-letter:uppercase" data-report-label>{r.label}</h2>
-              {customized && <p className="mb-1 text-xs font-medium text-accent" data-report-custom>Aperçu du rapport personnalisé{audienceLabel ? ` · public : ${audienceLabel}` : ""} · {effective?.length ?? 0} indicateur(s)</p>}
+              <h2 className="text-lead font-bold text-fg first-letter:uppercase" data-report-label>{r.label}</h2>
+              {customized && <p className="mb-1 text-xs font-medium text-accent" data-report-custom>Aperçu du rapport personnalisé{audienceLabel ? ` · public : ${audienceLabel}` : ""} · {pluriel(effective?.length ?? 0, "indicateur")}</p>}
               <p className="text-xs text-muted">{r.establishments.join(", ")} · période précédente : {periodLabel(r.previous)} · un an avant (N-1) : {periodLabel(r.lastYear)}. Chiffres estimés à partir des données d&apos;ALTAIR : la comptabilité officielle reste Pennylane.</p>
             </div>
                         {r.sections.map((sec) => {
               const hasPrev = sec.lines.some((l) => l.previous !== undefined);
               return (
                 <Card key={sec.title} className="min-w-0 overflow-x-auto p-0" data-report-section={sec.title}>
-                  <h3 className="mb-3 text-[15px] font-semibold text-fg">{sec.title}</h3>
+                  <h3 className="mb-3 text-body font-semibold text-fg">{sec.title}</h3>
                   {sec.lines.length > 0 && (
                     <table className={tableClass}>
                       <thead><tr><th>Indicateur</th><th className="!text-right">{hasPrev ? "Période" : "Valeur"}</th>{hasPrev && <><th className="!text-right">Avant</th><th className="!text-right">N-1</th></>}<th>Statut</th></tr></thead>
@@ -104,7 +106,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           <div className="min-w-0 space-y-6">
             <Card className="min-w-0 space-y-3" id="personnaliser" data-report-customize>
-              <h2 className="text-[15px] font-semibold text-fg">Personnaliser le rapport</h2>
+              <h2 className="text-body font-semibold text-fg">Personnaliser le rapport</h2>
               <p className="text-xs text-muted">Cochez les indicateurs voulus et donnez-leur un rang (1 = en premier). Le public retire en plus les données confidentielles : les serveurs et la cuisine ne voient jamais le résultat, les charges ni la trésorerie. Aucun indicateur coché = rapport complet.</p>
               <form method="get" action="/rapports" className="space-y-3">
                 <input type="hidden" name="e" value={q.scope.selection} />
@@ -139,7 +141,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
             {exports.length > 0 && (
               <Card className="min-w-0 space-y-3">
-                <h2 className="text-[15px] font-semibold text-fg">Exports pour Excel</h2>
+                <h2 className="text-body font-semibold text-fg">Exports pour Excel</h2>
                 <p className="text-xs text-muted">Données de la période affichée : « Excel » donne un classeur .xlsx prêt à l'emploi (montants en nombres), « CSV » un fichier texte (séparateur « ; ») pour le comptable ou un autre logiciel.</p>
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   {exports.map((x) => (
@@ -155,14 +157,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
             {manage && (
               <Card className="min-w-0 space-y-4" id="envoi">
-                <h2 className="text-[15px] font-semibold text-fg">Envoi automatique par e-mail</h2>
+                <h2 className="text-body font-semibold text-fg">Envoi automatique par e-mail</h2>
                 {!mail && <Alert tone="warning" title="Boîte d'envoi non configurée">Configurez-la dans Équipe › E-mails : sans elle, aucun rapport ne part.</Alert>}
                 {schedules.length === 0 ? <p className="text-sm text-muted">Aucun envoi programmé.</p> : (
                   <ul className="divide-y divide-border text-sm">{schedules.map(({ s: x, establishment }) => (
                     <li key={x.id} className="flex flex-wrap items-center gap-2 py-2" data-schedule>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{scheduleLabel(x)}</span>
-                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : x.kind === "groupe" ? "Résumé du groupe" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.indicators?.length ? ` · ${x.indicators.length} indicateur(s)` : ""}{x.audience ? ` · public : ${REPORT_AUDIENCES.find((a) => a.code === x.audience)?.label ?? x.audience}` : ""}{x.sendCondition ? ` · envoyé seulement si ${conditionLabel(x.sendCondition)}` : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
+                        <span className="block text-xs text-muted" data-schedule-kind={x.kind}>{x.kind === "fermeture" ? "Rapport de fermeture" : x.kind === "groupe" ? "Résumé du groupe" : "Rapport de gestion"} · {establishment ?? "Tous les établissements"} · {x.recipients.join(", ")}{x.attachPdf ? " · PDF joint" : ""}{x.notifyInApp ? " · notification" : ""}{x.indicators?.length ? ` · ${pluriel(x.indicators.length, "indicateur")}` : ""}{x.audience ? ` · public : ${REPORT_AUDIENCES.find((a) => a.code === x.audience)?.label ?? x.audience}` : ""}{x.sendCondition ? ` · envoyé seulement si ${conditionLabel(x.sendCondition)}` : ""}{x.lastSentAt ? ` · dernier envoi le ${stamp(x.lastSentAt)}` : ""}</span>
                       </span>
                       <ActionForm action={removeScheduleAction} hidden={{ id: x.id }} submit="Supprimer" pending="…" className="space-y-1" buttonClass={`${small} text-danger hover:border-danger`} confirm="Supprimer cet envoi automatique ?" />
                     </li>
@@ -182,7 +184,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <fieldset className="min-w-0">
                     <legend className="mb-1.5 text-xs font-medium text-muted">Jours d&apos;envoi (seulement pour « chaque jour choisi » : le rapport porte sur la veille)</legend>
                     <div className="flex flex-wrap gap-1">{WEEKDAYS.map((w) => (
-                      <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-sm hover:bg-surface-2 lg:min-h-9">
+                      <label key={w.n} className="flex min-h-11 items-center gap-1.5 rounded-btn px-2 text-sm hover:bg-surface-2 lg:min-h-9">
                         <input type="checkbox" name="weekdays" value={w.n} defaultChecked={w.n <= 5} className="h-4 w-4 shrink-0" />{w.short}
                       </label>
                     ))}</div>
@@ -196,7 +198,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   {!many && q.scope.establishments[0] && <input type="hidden" name="establishmentId" value={q.scope.establishments[0].id} />}
                   {chosen.length > 0 && <input type="hidden" name="indicators" value={chosen.join(",")} />}
                   {q.custom.audience && <input type="hidden" name="audience" value={q.custom.audience} />}
-                  {customized && <p className="text-xs text-muted" data-schedule-custom>Rapport de gestion : l&apos;envoi reprend la personnalisation affichée ({effective?.length ?? 0} indicateur(s){audienceLabel ? `, public ${audienceLabel}` : ""}).</p>}
+                  {customized && <p className="text-xs text-muted" data-schedule-custom>Rapport de gestion : l&apos;envoi reprend la personnalisation affichée ({pluriel(effective?.length ?? 0, "indicateur")}{audienceLabel ? `, public ${audienceLabel}` : ""}).</p>}
                   <fieldset className="min-w-0">
                     <legend className="mb-1.5 text-xs font-medium text-muted">Envoyer seulement si (facultatif, rapport de gestion)</legend>
                     <div className="grid grid-cols-[1fr_7rem] gap-2">

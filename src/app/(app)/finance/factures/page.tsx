@@ -27,7 +27,7 @@ function Tile({ label, value, tone, href, active }: { label: string; value: Reac
   return (
     <Link href={href} className={cn("rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs hover:border-border-strong", active ? "border-accent/50" : "border-border")}>
       <p className="text-meta font-medium text-muted">{label}</p>
-      <p className={cn("num mt-1 text-[22px] font-bold sm:text-[26px] leading-none tracking-[-0.03em]", tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-fg")}>{value}</p>
+      <p className={cn("num mt-1 text-h3 font-bold sm:text-h2 leading-none tracking-[-0.03em]", tone === "warning" ? "text-warning" : tone === "success" ? "text-success" : "text-fg")}>{value}</p>
     </Link>
   );
 }

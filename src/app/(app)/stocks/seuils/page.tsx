@@ -8,6 +8,7 @@ import { SettingsForm } from "../product-forms";
 import { ActionForm } from "@/components/ui/action-form";
 import { getRotationSettings } from "@/lib/services/theoretical-stock";
 import { saveStockPreferencesAction } from "../preferences-actions";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Seuils de stock" };
 
@@ -40,7 +41,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <div><label htmlFor="t-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="t-e" name="e" defaultValue={est} className="h-10 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
           <div><label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg/90">Famille</label><Select id="t-f" name="famille" defaultValue={fam} className="h-10 text-sm"><option value="">Toutes</option>{families.map((f) => <option key={f}>{f}</option>)}</Select></div>
-          <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+          <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
         </form>
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">{shown.length} produit{shown.length > 1 ? "s" : ""}</CardTitle>
         {!est || !shown.length ? <EmptyState title="Aucun produit" /> : (

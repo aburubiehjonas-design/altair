@@ -52,8 +52,8 @@ export default async function RestaurantPage({ params }: Props) {
       <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{[r.cuisines.join(" · "), r.priceRange, r.city].filter(Boolean).join(" · ") || "Restaurant"}</p>
-        <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-[-0.02em] text-fg">{r.name}</h1>
-        {r.description && <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-fg">{r.description}</p>}
+        <h1 className="mt-1 text-3xl font-bold leading-tight tracking-[-0.02em] text-fg">{r.name}</h1>
+        {r.description && <p className="mt-3 whitespace-pre-line text-body leading-relaxed text-fg">{r.description}</p>}
         <div className="mt-5 flex flex-wrap gap-2">
           {bookingUrl && <a href={bookingUrl} className={`${pill} bg-accent text-white shadow-accent hover:bg-accent-strong`}><CalendarCheck className="h-4 w-4" aria-hidden />Réserver</a>}
           {r.phone && <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={`${pill} border border-border bg-surface shadow-xs hover:bg-surface-2`}><Phone className="h-4 w-4" aria-hidden />Appeler</a>}

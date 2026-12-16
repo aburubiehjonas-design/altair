@@ -14,6 +14,7 @@ import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { archiveOfferAction, saveOfferAction } from "../../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Prix d'un article" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -125,7 +126,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         )}
       </Card>
       <Card className="mb-6">
-        <CardTitle hint={pts.length ? `${pts.length} achat(s) du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}` : undefined}>Évolution du prix unitaire HT</CardTitle>
+        <CardTitle hint={pts.length ? `${pluriel(pts.length, "achat")} du ${day(pts[0]!.date)} au ${day(pts.at(-1)!.date)}` : undefined}>Évolution du prix unitaire HT</CardTitle>
         {pts.length < 2 ? <p className="text-sm text-muted">Au moins deux achats sont nécessaires pour tracer une évolution.</p> : <Sparkline points={pts} />}
       </Card>
       <Card>

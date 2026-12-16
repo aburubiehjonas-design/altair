@@ -12,7 +12,7 @@ import { GooglePhotoUpload } from "./upload";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
-const small = "inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
+const small = "inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
 const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
 
 export default async function GooglePhotosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -46,7 +46,7 @@ export default async function GooglePhotosPage({ searchParams }: { searchParams:
       {lib.photos.length === 0 ? <div className="mt-4"><EmptyState title="Aucune photo pour l&apos;instant">Ajoutez vos photos de plats, de salle ou d&apos;équipe : elles partiront avec vos actualités Google.</EmptyState></div> : (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>
           {lib.photos.map((p) => (
-            <li key={p.id} className="overflow-hidden rounded-[12px] border border-border bg-surface">
+            <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
               <Img src={p.url} alt={p.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
               <div className="space-y-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">

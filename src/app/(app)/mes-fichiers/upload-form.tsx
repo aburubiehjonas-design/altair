@@ -66,7 +66,7 @@ export function UploadForm({ establishmentId, defaultKind }: { establishmentId: 
     <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4" data-files-upload>
       <div className="sm:col-span-2"><Label htmlFor="mf-files">PDF ou image (25 Mo au plus)</Label>
         <input id="mf-files" name="files" type="file" accept={FILE_ACCEPT} multiple required
-          className="block w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
+          className="block w-full rounded-btn border border-border bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold" /></div>
       <div><Label htmlFor="mf-kind">Rangement</Label>
         <Select id="mf-kind" name="kind" defaultValue={defaultKind ?? ""}>
           <option value="">Deviner d&apos;après le nom</option>
@@ -74,7 +74,7 @@ export function UploadForm({ establishmentId, defaultKind }: { establishmentId: 
         </Select></div>
       <div><Label htmlFor="mf-date">Date (facultatif)</Label><Input id="mf-date" name="fileDate" type="date" /></div>
       <div className="sm:col-span-4">
-        <button type="submit" disabled={!!step} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10">
+        <button type="submit" disabled={!!step} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10">
           <Upload className="h-4 w-4" aria-hidden />{step ?? "Ranger"}</button>
         <div aria-live="polite" className="mt-3 space-y-2">
           {done && <Alert tone="success" title={done} />}

@@ -20,9 +20,9 @@ export type EditorProps = {
   photoUrl: string | null; logoUrl: string | null; brand: Brand; recipes: Recipe[]; reviews: Review[]; media?: Media[]; canManage: boolean; today: string;
 };
 
-const area = "min-h-20 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
-const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
+const area = "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-9";
 const fr = (v: string | null) => (v ? v.replace(".", ",") : "");
 const COURSE: Record<string, string> = { entree: "Entrée", plat: "Plat", dessert: "Dessert", boisson: "Boisson", preparation: "Préparation" };
 const idle: StudioState = { status: "idle", message: null };
@@ -146,7 +146,7 @@ export function StudioEditor(p: EditorProps) {
 
       <div className="min-w-0 space-y-5">
         <section className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-          <h2 className="text-[15px] font-semibold text-fg">Contenu</h2>
+          <h2 className="text-body font-semibold text-fg">Contenu</h2>
           {p.template === "menu_du_jour" && <MenuFields d={data as MenuContent} set={set} recipes={p.recipes} />}
           {p.template === "plat" && <PlatFields d={data as PlatContent} set={set} recipes={p.recipes} onRecipePhoto={(url) => { if (!images.photo) void photoFromUrl(url); }} />}
           {p.template === "evenement" && <EventFields d={data as EventContent} set={set} />}
@@ -172,7 +172,7 @@ export function StudioEditor(p: EditorProps) {
         </section>
 
         <section className="space-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2"><h2 className="text-[15px] font-semibold text-fg">Légende de la publication</h2>
+          <div className="flex items-center justify-between gap-2"><h2 className="text-body font-semibold text-fg">Légende de la publication</h2>
             <button type="button" className="inline-flex items-center gap-1 text-xs text-accent underline" onClick={() => void navigator.clipboard?.writeText(finalCaption).then(() => setNotice("Légende copiée."))}><Copy size={14} aria-hidden /> Copier</button></div>
           <textarea aria-label="Légende" className={`${area} min-h-40`} value={finalCaption} onChange={(e) => setCaption(e.target.value)} maxLength={2200} />
           <p className="text-xs text-muted">Proposée à partir du contenu, modifiable. {caption !== null && caption !== autoCaption && <button type="button" className="text-accent underline" onClick={() => setCaption(null)}>Revenir à la proposition</button>}</p>
@@ -217,7 +217,7 @@ function MenuFields({ d, set, recipes }: { d: MenuContent; set: SetFn; recipes: 
         <li key={i} className="space-y-2 rounded-xl border border-border bg-surface-2/60 p-3" data-menu-line={i}>
           <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] gap-2">
             <Input aria-label={`Plat ligne ${i + 1}`} list="st-recipes" value={it.name ?? ""} placeholder="Nom du plat" onChange={(e) => pickName(i, e.target.value)} maxLength={80} />
-            <button type="button" aria-label={`Retirer la ligne ${i + 1}`} className="inline-flex items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ items: items.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
+            <button type="button" aria-label={`Retirer la ligne ${i + 1}`} className="inline-flex items-center justify-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ items: items.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
             <Input aria-label={`Catégorie ligne ${i + 1}`} value={it.label ?? ""} placeholder="Catégorie (Plat)" onChange={(e) => upd(i, { label: e.target.value })} maxLength={30} />
@@ -233,7 +233,7 @@ function MenuFields({ d, set, recipes }: { d: MenuContent; set: SetFn; recipes: 
           <div key={i} className="grid grid-cols-[minmax(0,1fr)_5.5rem_2.25rem] gap-2">
             <Input aria-label={`Formule ${i + 1}`} value={o.label ?? ""} placeholder="Entrée + plat" onChange={(e) => updO(i, { label: e.target.value })} maxLength={50} />
             <Input aria-label={`Prix formule ${i + 1}`} inputMode="decimal" value={fr(o.price)} placeholder="Prix" onChange={(e) => updO(i, { price: e.target.value })} />
-            <button type="button" aria-label={`Retirer la formule ${i + 1}`} className="inline-flex items-center justify-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ offers: offers.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
+            <button type="button" aria-label={`Retirer la formule ${i + 1}`} className="inline-flex items-center justify-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger" onClick={() => set({ offers: offers.filter((_, n) => n !== i) })}><Trash2 size={16} /></button>
           </div>
         ))}
         {offers.length < 3 && <button type="button" className={small} onClick={() => set({ offers: [...offers, { label: null, price: null }] })}><Plus size={16} aria-hidden /> Ajouter une formule</button>}

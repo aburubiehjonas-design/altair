@@ -33,7 +33,7 @@ export default async function TemplatesPage() {
                     <ActionForm action={saveTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Enregistrer" className="space-y-2">
                       {t.limits.subject > 0 && <div><Label htmlFor={`s-${c.code}-${t.channel}`}>{t.channel === "email" ? "Objet" : "Titre"}</Label><Input id={`s-${c.code}-${t.channel}`} name="subject" defaultValue={t.subject} maxLength={t.limits.subject} /></div>}
                       <div><Label htmlFor={`b-${c.code}-${t.channel}`}>Texte ({t.limits.body} car. max)</Label>
-                        <textarea id={`b-${c.code}-${t.channel}`} name="body" defaultValue={t.body} maxLength={t.limits.body} rows={t.channel === "email" ? 6 : 3} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
+                        <textarea id={`b-${c.code}-${t.channel}`} name="body" defaultValue={t.body} maxLength={t.limits.body} rows={t.channel === "email" ? 6 : 3} className="w-full rounded-btn border border-border px-3 py-2 text-sm text-fg shadow-xs" /></div>
                     </ActionForm>
                     {t.custom && <ActionForm action={resetTemplateAction} hidden={{ category: c.code, channel: t.channel }} submit="Texte par défaut" pending="…" buttonClass="text-xs text-muted underline hover:text-fg" className="space-y-1" />}
                     <details className="text-xs text-muted"><summary className="cursor-pointer">Aperçu</summary>

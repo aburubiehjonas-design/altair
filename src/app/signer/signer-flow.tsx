@@ -35,7 +35,7 @@ export function SignerFlow({ id }: { id?: string }) {
   const docButton = (label: string, dl = false) => (
     <form method="post" action="/signer/document" target={dl ? undefined : "_blank"}>
       {hidden}{dl && <input type="hidden" name="dl" value="1" />}
-      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{label}</button>
+      <button type="submit" className="inline-flex h-10 w-full items-center justify-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{label}</button>
     </form>
   );
   const isSigned = info.status === "signe" || signed.status === "success";
@@ -44,7 +44,7 @@ export function SignerFlow({ id }: { id?: string }) {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">{info.organization}</p>
-        <h2 className="mt-1.5 text-[17px] font-bold leading-snug text-fg">{info.title}</h2>
+        <h2 className="mt-1.5 text-lead font-bold leading-snug text-fg">{info.title}</h2>
         <p className="mt-1 text-sm text-muted">Signataire : {info.fullName} · {info.email}</p>
       </div>
 

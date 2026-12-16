@@ -34,7 +34,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {/* Signale que le script tourne : les apparitions au défilement ne masquent rien sans lui. */}
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('site-js')" }} />
       <JsonLd data={siteGraph()} />
-      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0b2147]">Aller au contenu</a>
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-night-3">Aller au contenu</a>
       <SiteHeader signupOpen={signupOpen} />
       <main id="contenu">{children}</main>
       <SiteFooter signupOpen={signupOpen} />

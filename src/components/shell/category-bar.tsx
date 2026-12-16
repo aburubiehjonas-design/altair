@@ -30,7 +30,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   }, [open]);
   if (categories.length < 2) return null;
   const current = categories.find((c) => c.code === active) ?? null;
-  const pill = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-[14px] ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
+  const pill = (on: boolean) => `flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-sm ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
     <>
       <nav aria-label="Catégories" className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:flex">
@@ -50,7 +50,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
       </nav>
       <div ref={box} className="relative min-w-0 lg:hidden" data-module-switcher>
         <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)} style={current ? toneStyle(current.code) : undefined}
-          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full bg-surface pl-2 pr-3 font-display text-[15px] font-semibold text-fg shadow-xs">
+          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full bg-surface pl-2 pr-3 font-display text-body font-semibold text-fg shadow-xs">
           <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}>
             {current ? <NavIcon name={current.icon} className="h-4 w-4" /> : <LayoutDashboard className="h-4 w-4" aria-hidden />}
           </span>

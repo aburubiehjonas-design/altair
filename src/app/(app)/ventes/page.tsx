@@ -11,6 +11,7 @@ import { ImportForm } from "./import-form";
 import { ActionForm } from "@/components/ui/action-form";
 import { deleteImportProfileAction, revertImportAction } from "./actions";
 import { listImportProfiles } from "@/lib/services/sales-import-profiles";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Ventes" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -114,7 +115,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                     <td className="num whitespace-nowrap">{b.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
                     <td>{estName.get(b.establishmentId)}</td>
                     <td className="max-w-40 truncate" title={`SHA-256 ${b.fileSha256}`}>{b.fileName}</td>
-                    <td className="text-xs">{b.source === "csv_altair_v2" ? `v2${b.paymentCount ? ` · ${b.paymentCount} paiement(s)` : ""}` : "v1"}</td>
+                    <td className="text-xs">{b.source === "csv_altair_v2" ? `v2${b.paymentCount ? ` · ${pluriel(b.paymentCount, "paiement")}` : ""}` : "v1"}</td>
                     <td className="num whitespace-nowrap">{day(b.periodFrom)} → {day(b.periodTo)}</td>
                     <td className="num text-right">{b.rowCount.toLocaleString("fr-FR")}</td>
                     <td className="num text-right">{formatEUR(Money.of(b.totalTtc))}</td>
@@ -126,10 +127,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                         <details>
                           <summary className="cursor-pointer whitespace-nowrap text-xs font-medium text-accent">Annuler l&apos;import</summary>
                           <ActionForm action={revertImportAction} hidden={{ id: b.id }} submit="Retirer ces ventes" pending="Annulation…" className="mt-2"
-                            confirm={`Retirer les ${b.rowCount} ligne(s) de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
-                            buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8">
+                            confirm={`Retirer les ${pluriel(b.rowCount, "ligne")} de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
+                            buttonClass="inline-flex h-9 items-center justify-center rounded-btn border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8">
                             <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">Motif (gardé au journal)</label>
-                            <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full min-w-44 rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs" />
+                            <input id={`rv-${b.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Ex. mauvais établissement" className="h-9 w-full min-w-44 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs" />
                           </ActionForm>
                         </details>
                       ) : <span className="text-xs text-success">Importé</span>}

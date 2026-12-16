@@ -860,12 +860,19 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
-## ADR-310 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.513, 16/12/2026)
+## ADR-311 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.519, 16/12/2026)
 - Contexte : Jonas (16/12/2026) : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images, ce n'est pas son rôle » ; il veut à la place un endroit pour ranger ses menus, affiches et visuels d'événement finis pour les réimprimer. Règle : ne jamais réintroduire Ma carte, Affichage, le Calendrier marketing ni la liaison Canva.
 - Choix : code supprimé (pas masqué) ; tables supprimées par la migration 0246 (choix de Jonas par carte : « Supprimer les tables »), après recopie des PDF d'origine de Ma carte et des derniers PDF Canva dans `marketing_files`. Anciennes adresses redirigées vers `/mes-fichiers`.
 - Mes fichiers : fichiers gardés dans la base (comme les autres fichiers, ADR-282), jamais modifiés ; PDF, JPEG, PNG, WebP reconnus par leur signature ; 25 Mo au plus envoyés en morceaux (limite des actions serveur et du proxy) ; retrait = `archived_at` (rien n'est effacé par l'utilisateur).
 - Gardé : type de restaurant (actualités Google), typographie de la carte d'avis (`src/lib/typo/`), Studio (module masqué, non concerné par la demande).
 - Réversible : non pour les données supprimées ; oui pour le reste.
+
+## ADR-310 — Design system verrouillé : jetons nommés, lint, confirmation et accusé de réception uniques (v0.518, 16/12/2026)
+- Contexte : audit UX v0.462, lot 3 (UX-17 à 24), fait avant le lot 4 « rangement » du chantier code (choix du coordinateur, 16/12).
+- Jetons : les valeurs écrites en dur sont remplacées par des jetons de MÊMES valeurs (palette d'état nommée, rayons btn/tile/panel/sheet, échelle de texte) ; quelques écarts ≤ 2 px fusionnés (9→8, 11→10, 18→16, 28→26 px de rayon ; 19→18, 38→36, 44→46 px de texte). Les jetons d'échelle n'ont pas de hauteur de ligne : la ligne hérite comme avant. Lint `no-restricted-syntax` sur les littéraux des fichiers .tsx de src.
+- Confirmation : un hôte unique (`ConfirmHost`) dans la mise en page racine ; `confirmSubmit` bloque l'envoi, demande, puis renvoie le formulaire avec le même bouton (`requestSubmit`) ; l'« annuler pendant 10 s » proposé par l'audit n'est pas fait (il faudrait retarder les actions serveur).
+- Accusé de réception : le message reste à côté du bouton (les parcours e2e et les lecteurs d'écran le trouvent là) ; le toast ne s'ajoute que si ce message est hors de l'écran, pour ne jamais afficher deux fois le même texte.
+- Pluriels : remplacement mécanique des motifs `${n} mot(s)` et `{n} mot(s)` dans src/app et src/components seulement ; les titres d'alertes et notifications produits par src/lib gardent « (s) » (ils servent de clés de regroupement et de mots-clés d'automatisations).
 
 ## ADR-309 — Adresse IP du journal effacée après 1 an, journal toujours vérifiable (v0.498, 16/12/2026)
 - Contexte : le journal d'audit est en ajout seul et chaîné (TRA-001) ; l'adresse IP entre dans l'empreinte de chaque ligne. Jonas a choisi par carte (16/12/2026) de ne plus la garder au-delà d'un an (RGPD, minimisation).

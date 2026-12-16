@@ -10,6 +10,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { ArchiveTaskButton } from "./archive-button";
 import { TaskForm, type TaskInitial } from "./task-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Tâches prévues" };
 const blank: TaskInitial = { title: "", instructions: "", category: "cuisine", frequency: "daily", weekdays: [], monthDay: "", onceDate: "", dueTime: "", assigneeUserId: "", team: "", photoRequired: false };
@@ -35,7 +36,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
             <TaskForm key={editing?.id ?? "new"} establishmentId={est.id} initial={initial} frequencies={TASK_FREQUENCIES} categories={TASK_CATEGORIES} weekdays={WEEKDAYS} users={users} teams={teams} />
             {editing && <Link href={`/taches/gestion?e=${est.id}`} className="mt-3 inline-block text-xs text-muted hover:text-fg">Annuler la modification</Link>}</Card>}
           <Card className="min-w-0 xl:self-start">
-            <CardTitle hint={`${active.length} active(s)`}>Tâches</CardTitle>
+            <CardTitle hint={`${pluriel(active.length, "active")}`}>Tâches</CardTitle>
             {!active.length ? <EmptyState title="Aucune tâche prévue">Ajoutez par exemple : commande boucher le lundi et le jeudi avant 10 h, sortir les poubelles tous les soirs, inventaire le dernier jour du mois.</EmptyState> : (
               <ul className="divide-y divide-border">{active.map(({ task: t, assignee }) => (
                 <li key={t.id} className="flex items-start gap-3 py-3 text-sm">
@@ -44,7 +45,7 @@ export default async function TaskAdminPage({ searchParams }: { searchParams: Pr
                     <p className="text-xs text-muted">{describeTaskRule(t, t.dueTime)} · {taskCategoryLabel(t.category)}</p>
                     {(assignee || t.team || t.photoRequired) && <p className="mt-1 flex flex-wrap gap-1">{assignee && <Badge>{assignee}</Badge>}{!assignee && t.team && <Badge tone="accent">Équipe {t.team} (selon le planning)</Badge>}{t.photoRequired && <Badge>Photo exigée</Badge>}</p>}
                   </div>
-                  {canManage && <div className="flex shrink-0 items-center gap-1"><Link href={`/taches/gestion?e=${est.id}&edit=${t.id}`} className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-meta font-semibold text-accent hover:bg-accent-soft">Modifier</Link><ArchiveTaskButton id={t.id} archived={false} /></div>}
+                  {canManage && <div className="flex shrink-0 items-center gap-1"><Link href={`/taches/gestion?e=${est.id}&edit=${t.id}`} className="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-accent hover:bg-accent-soft">Modifier</Link><ArchiveTaskButton id={t.id} archived={false} /></div>}
                 </li>
               ))}</ul>
             )}

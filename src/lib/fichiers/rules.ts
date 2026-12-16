@@ -1,5 +1,5 @@
 /**
- * Mes fichiers (Marketing, v0.513) : règles pures du rangement des menus, affiches et visuels d'événement finis.
+ * Mes fichiers (Marketing, v0.519) : règles pures du rangement des menus, affiches et visuels d'événement finis.
  * Rien n'est modifiable dans ALTAIR (ce n'est pas un logiciel de création) : on dépose, on retrouve, on réimprime.
  */
 export const FILE_KINDS = [

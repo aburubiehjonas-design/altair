@@ -9,6 +9,7 @@ import {
   retryGooglePost, saveGooglePostSettings, setGooglePostAutopublish, updateGooglePost, type GooglePostContent,
 } from "@/lib/services/google-posts";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -39,7 +40,7 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
       defaultCtaType: str(f, "defaultCtaType"), defaultCtaUrl: str(f, "defaultCtaUrl"), language: (str(f, "language") || "fr") as "fr",
     });
   } catch (e) { return fail(e); }
-  const extra = [r.cancelled ? `${r.cancelled} actualité(s) hors du nouveau rythme annulée(s)` : "", r.backToDraft ? `${r.backToDraft} actualité(s) automatique(s) remise(s) à valider` : ""].filter(Boolean).join(" ; ");
+  const extra = [r.cancelled ? `${pluriel(r.cancelled, "actualité")} hors du nouveau rythme annulée(s)` : "", r.backToDraft ? `${pluriel(r.backToDraft, "actualité automatique remise")} à valider` : ""].filter(Boolean).join(" ; ");
   return done(`Réglages des actualités enregistrés.${extra ? ` ${extra}.` : ""}`);
 }
 
@@ -49,7 +50,7 @@ export async function setGooglePostAutopublishAction(_p: FormState, f: FormData)
   try {
     const r = await setGooglePostAutopublish(s.ctx, str(f, "establishmentId"), enable, str(f, "confirmation"));
     return done(enable ? "Publication automatique activée : les actualités préparées partiront à leur heure (mot interdit : jamais publiées)."
-      : `Publication automatique désactivée.${r.reverted ? ` ${r.reverted} actualité(s) planifiée(s) repassée(s) « à valider ».` : ""}`);
+      : `Publication automatique désactivée.${r.reverted ? ` ${pluriel(r.reverted, "actualité planifiée repassée")} « à valider ».` : ""}`);
   } catch (e) { return fail(e); }
 }
 

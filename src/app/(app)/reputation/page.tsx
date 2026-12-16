@@ -43,11 +43,11 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
     <>
       <PageHeader eyebrow="Marketing · Google" title="Réputation" description="Vos avis Google, Tripadvisor, TheFork et autres au même endroit : note moyenne, avis à traiter, réponses préparées à copier sur la plateforme. Sur Google (une fois connecté), avis lus automatiquement et réponses publiées seulement si vous l'avez activé, note par note." />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card><p className="text-xs font-medium text-muted">Note moyenne</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="mt-1.5 text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
-        <Card><p className="text-xs font-medium text-muted">90 derniers jours</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
+        <Card><p className="text-xs font-medium text-muted">Note moyenne</p><p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg" data-figure="reviews.average">{stats.average ? `${fr1(stats.average)} / 5` : "Donnée manquante"}</p><p className="mt-1.5 text-xs text-muted">{stats.count} avis enregistré(s)</p></Card>
+        <Card><p className="text-xs font-medium text-muted">90 derniers jours</p><p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg">{stats.average90 ? `${fr1(stats.average90)} / 5` : "Donnée manquante"}</p>
           <p className={`mt-1.5 text-xs ${trend === null ? "text-muted" : trend >= 0 ? "text-success" : "text-danger"}`}>{trend === null ? `${stats.count90} avis` : `${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}</p></Card>
-        <Card><p className="text-xs font-medium text-muted">Taux de réponse</p><p className="num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] text-fg">{stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}</p><p className="mt-1.5 text-xs text-muted">{stats.unanswered} avis sans réponse</p></Card>
-        <Card><p className="text-xs font-medium text-muted">Avis négatifs en attente</p><p className={`num mt-2 text-[22px] font-bold leading-tight tracking-[-0.03em] ${stats.lateNegative ? "text-danger" : "text-fg"}`}>{stats.lateNegative}</p><p className="mt-1.5 text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p></Card>
+        <Card><p className="text-xs font-medium text-muted">Taux de réponse</p><p className="num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] text-fg">{stats.responseRatePct === null ? "Donnée manquante" : `${stats.responseRatePct} %`}</p><p className="mt-1.5 text-xs text-muted">{stats.unanswered} avis sans réponse</p></Card>
+        <Card><p className="text-xs font-medium text-muted">Avis négatifs en attente</p><p className={`num mt-2 text-h3 font-bold leading-tight tracking-[-0.03em] ${stats.lateNegative ? "text-danger" : "text-fg"}`}>{stats.lateNegative}</p><p className="mt-1.5 text-xs text-muted">1-2 ★ sans réponse depuis plus de 2 jours</p></Card>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
@@ -66,7 +66,7 @@ export default async function ReputationPage({ searchParams }: { searchParams: P
                 {old.unanswered > 0 && (
                   <ActionForm action={replyToOldReviewsAction} hidden={{ establishmentId: bulkEst!.id }} submit="Répondre à tous les anciens avis" pending="Envoi en cours…"
                     confirm={`Publier sur Google une réponse à ${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis, avec vos réponses par note ?`} className="space-y-2"
-                    buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10" />
+                    buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10" />
                 )}
               </div>
             </Card>

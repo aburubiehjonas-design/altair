@@ -18,7 +18,7 @@ export function PairingForm({ action, children, submit, hidden, buttonClass, cla
       <form action={a} className={className ?? "space-y-3"}>
         {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {children}
-        <button type="submit" disabled={pending} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50"}>{pending ? "Création du code…" : submit}</button>
+        <button type="submit" disabled={pending} className={buttonClass ?? "inline-flex h-10 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50"}>{pending ? "Création du code…" : submit}</button>
       </form>
       <div aria-live="polite">
         {s.status === "error" && s.message && <div className="mt-3"><Alert tone="danger" title={s.message} /></div>}

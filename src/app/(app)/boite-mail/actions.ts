@@ -10,6 +10,7 @@ import {
   MailboxError, attachMailDocumentToIssue, disconnectMailAccount, fileMailDocument, ignoreMailDocument, syncMailAccountNow, verifyMailDocument,
 } from "@/lib/services/mailbox";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
@@ -29,11 +30,11 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
 export async function syncNowAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(async (ctx) => {
     const r = await syncMailAccountNow(ctx, str(f, "id"));
-    return r.messages ? `${r.messages} nouvel(s) e-mail(s), ${r.invoices} facture(s) repérée(s).` : "Aucun nouvel e-mail.";
+    return r.messages ? `${pluriel(r.messages, "nouvel e-mail", "nouveaux e-mails")}, ${pluriel(r.invoices, "facture repérée")}.` : "Aucun nouvel e-mail.";
   });
 }
 export async function disconnectAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run(async (ctx) => { const r = await disconnectMailAccount(ctx, str(f, "id")); return `Boîte ${r.email} retirée : ${r.messagesDeleted} e-mail(s) effacé(s) d'ALTAIR (rien n'a été touché dans Gmail).`; });
+  return run(async (ctx) => { const r = await disconnectMailAccount(ctx, str(f, "id")); return `Boîte ${r.email} retirée : ${pluriel(r.messagesDeleted, "e-mail effacé")} d'ALTAIR (rien n'a été touché dans Gmail).`; });
 }
 export async function verifyAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(async (ctx) => {

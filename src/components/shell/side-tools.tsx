@@ -5,7 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { WhatsNewLink } from "./whats-new";
 import { navRow } from "./sidebar";
 
-const tile = "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-muted group-hover:text-fg";
+const tile = "grid h-8 w-8 shrink-0 place-items-center rounded-btn text-muted group-hover:text-fg";
 
 /**
  * Outils rangés sous le logo (demande du porteur, 05/12/2026 : plus rien en haut de l'écran) :

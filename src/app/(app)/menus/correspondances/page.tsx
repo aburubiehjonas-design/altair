@@ -11,12 +11,14 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { deleteMappingAction, ignoreProductAction, setMappingAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Ventes ↔ fiches" };
 
 const day = (d: string) => d.split("-").reverse().join("/");
-const input = "h-8 rounded-[10px] border border-border px-2 text-xs text-fg";
-const small = "inline-flex h-8 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const input = "h-8 rounded-btn border border-border px-2 text-xs text-fg";
+const small = "inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const courseLabel = (c: string | null) => COURSES.find((x) => x.code === c)?.label ?? "";
 const STATE_LABEL: Record<SoldProductRow["state"], string> = { mapped: "Associé", ignored: "Hors stock", unmapped: "Sans fiche", failed: "Non calculable" };
 
@@ -68,18 +70,18 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Filtrer les ventes">
         <div><label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
-          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg">
+          <select id="c-e" name="e" defaultValue={scope.selection} className="h-9 rounded-btn border border-border px-3 text-meta text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
-        <div><label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
-        <div><label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <div><label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-btn border border-border px-3 text-meta text-fg" /></div>
+        <div><label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-btn border border-border px-3 text-meta text-fg" /></div>
+        <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <FigureCard figure={sold.coverage} />
-        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{sold.hasV2 ? unmapped.length : "Donnée manquante"}</p><p className="mt-2 text-xs text-muted">Sur la période, ventes au format v2</p></article>
-        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Correspondances</h3><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{mappings.length}</p><p className="mt-2 text-xs text-muted">Pour toute l&apos;organisation, dont {mappings.filter((m) => m.ignored).length} hors stock</p></article>
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Produits vendus sans fiche</h3><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{sold.hasV2 ? unmapped.length : "Donnée manquante"}</p><p className="mt-2 text-xs text-muted">Sur la période, ventes au format v2</p></article>
+        <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"><h3 className="text-xs font-medium text-muted">Correspondances</h3><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{mappings.length}</p><p className="mt-2 text-xs text-muted">Pour toute l&apos;organisation, dont {mappings.filter((m) => m.ignored).length} hors stock</p></article>
       </div>
 
       {!sold.hasV2 ? (
@@ -140,7 +142,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
             </table>
           </div>
         )}
-        {sold.rows.length > 0 && <p className="mt-3 text-xs text-muted">Période du {day(period.from)} au {day(period.to)} · {sold.rows.length} produit(s) vendu(s) dont {sold.rows.filter((r) => r.state === "mapped").length} associé(s), {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} : {failed.length}.</p>}
+        {sold.rows.length > 0 && <p className="mt-3 text-xs text-muted">Période du {day(period.from)} au {day(period.to)} · {pluriel(sold.rows.length, "produit vendu")} dont {sold.rows.filter((r) => r.state === "mapped").length} associé(s), {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} : {failed.length}.</p>}
       </Card>
     </>
   );

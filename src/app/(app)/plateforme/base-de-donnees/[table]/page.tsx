@@ -9,6 +9,7 @@ import { domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Table" };
 export const dynamic = "force-dynamic";
@@ -32,11 +33,11 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-table={t.name}>
         <Card>
-          <CardTitle hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${t.inLinks.length} lien(s) entrant(s)`}
+          <CardTitle hint={`${domainLabel(t.domain)} · ${t.columns.length} colonnes · ${t.indexes.length} index · ${t.checks.length} contrôles · ${pluriel(t.inLinks.length, "lien entrant")}`}
             action={t.tenant ? (t.rls ? <Badge tone="success">Cloisonnée par restaurant</Badge> : <Badge tone="warning">Partagée, filtrée par les services</Badge>) : <Badge tone="neutral">Commune à la plateforme</Badge>}>
             {t.name}
           </CardTitle>
-          <p className="text-sm text-muted">≈ {num(t.rows)} lignes · {bytes(t.bytes)} · {num(t.writes)} écritures depuis le dernier redémarrage de la base · {personal} colonne(s) personnelle(s){t.triggers.length ? ` · déclencheurs : ${t.triggers.join(", ")}` : ""}</p>
+          <p className="text-sm text-muted">≈ {num(t.rows)} lignes · {bytes(t.bytes)} · {num(t.writes)} écritures depuis le dernier redémarrage de la base · {pluriel(personal, "colonne personnelle")}{t.triggers.length ? ` · déclencheurs : ${t.triggers.join(", ")}` : ""}</p>
         </Card>
 
         <Card>

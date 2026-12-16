@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Mes fichiers" };
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const chip = "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm";
-const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
 
 /**
  * Mes fichiers (Marketing, v0.505) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
@@ -73,7 +73,7 @@ export default async function MesFichiersPage({ searchParams }: { searchParams: 
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-files-list>
           {rows.map((f) => (
-            <li key={f.id} className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs" data-file>
+            <li key={f.id} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-xs" data-file>
               <a href={`/mes-fichiers/${f.id}`} target="_blank" rel="noopener" className="grid aspect-[4/3] place-items-center overflow-hidden bg-surface-2" aria-label={`Ouvrir ${f.title}`}>
                 {f.mime.startsWith("image/")
                   ? <Img src={`/mes-fichiers/${f.id}`} alt="" loading="lazy" className="h-full w-full object-contain" />
@@ -105,7 +105,7 @@ export default async function MesFichiersPage({ searchParams }: { searchParams: 
                         </div>
                       </ActionForm>
                       <ActionForm action={archiveFileAction} hidden={{ id: f.id }} submit="Retirer" pending="…" confirm={`Retirer « ${f.title} » de Mes fichiers ?`}
-                        buttonClass="inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
+                        buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
                     </div>
                   </details>
                 )}

@@ -14,9 +14,11 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { setItemAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Conformité" };
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function ConformitePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("compliance.view");
@@ -37,32 +39,32 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="c-e" name="e" defaultValue={scope.selection} className="min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
           </form>) : undefined} />
       <Link href={scope.selection !== "all" ? `/conformite/sos?e=${scope.selection}` : "/conformite/sos"} data-testid="sos-button"
         className="mb-5 flex items-center justify-between gap-3 rounded-2xl border-2 border-danger bg-danger/10 px-4 py-3 text-sm font-semibold text-danger hover:bg-danger/15">
         <span>UN CONTRÔLEUR EST DANS MON ÉTABLISSEMENT</span><span className="text-xs font-normal">Mode S.O.S. contrôle →</span>
       </Link>
-      {hasPermission(s.ctx, "privacy.view") && <p className="mb-5 rounded-[14px] border border-border bg-surface px-4 py-3 text-meta leading-relaxed shadow-xs"><Link href="/conformite/rgpd" className="font-semibold text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
+      {hasPermission(s.ctx, "privacy.view") && <p className="mb-5 rounded-tile border border-border bg-surface px-4 py-3 text-meta leading-relaxed shadow-xs"><Link href="/conformite/rgpd" className="font-semibold text-accent hover:underline">Données personnelles (RGPD)</Link> <span className="text-muted">: registre des demandes, exports individuels, modèles à valider.</span></p>}
       <div className="mb-6"><Alert tone="info" title="Aucune obligation n'est activée tant qu'un professionnel ne l'a pas validée.">
         Les éléments ci-dessous sont à valider par un professionnel : ils ne constituent ni une liste exhaustive ni un avis juridique. « Non vérifiable » est l&apos;état par défaut : ALTAIR ne dit jamais qu&apos;un établissement est en règle.
       </Alert></div>
       {!overview.length && <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>}
       {overview.map((o) => (
         <section key={o.establishment.id} className="mb-10" data-establishment={o.establishment.name}>
-          <h2 className="mb-3 text-[17px] font-semibold text-fg">{o.establishment.name}
+          <h2 className="mb-3 text-lead font-semibold text-fg">{o.establishment.name}
             {!o.profile && <span className="mt-1 block text-xs font-normal text-muted sm:ml-2 sm:mt-0 sm:inline">Profil réglementaire non renseigné · <Link href={`/conformite/profil?e=${o.establishment.id}`} className="text-accent hover:underline">le compléter</Link></span>}</h2>
           <Card className="mb-4" data-testid="readiness">
             <CardTitle hint="Indicateur interne d'ALTAIR : ce n'est pas une certification officielle">Score de préparation administrative</CardTitle>
             <div className="flex flex-wrap items-end gap-6">
-              <p className="num text-[28px] font-bold leading-none tracking-[-0.035em]" title={READINESS_FORMULA}>
+              <p className="num text-h1 font-bold leading-none tracking-[-0.035em]" title={READINESS_FORMULA}>
                 {o.readiness.computable ? <>{o.readiness.score}<span className="text-base font-normal text-muted"> / 100</span></> : <span className="text-base font-medium text-muted">Non vérifiable</span>}
               </p>
               <ul className="flex flex-wrap gap-1.5 text-xs">
                 {(Object.keys(READINESS_COLOR_LABEL) as ReadinessColor[]).map((c) => <li key={c}><Badge tone={READINESS_COLOR_TONE[c]}>{READINESS_COLOR_LABEL[c]} : {o.readiness.tally[c]}</Badge></li>)}
               </ul>
             </div>
-            <p className="mt-2 text-xs text-muted">{o.readiness.computable ? `Calculé sur ${o.readiness.retained} obligation(s) validée(s) par un professionnel. ${READINESS_FORMULA}` : o.readiness.reason}
+            <p className="mt-2 text-xs text-muted">{o.readiness.computable ? `Calculé sur ${pluriel(o.readiness.retained, "obligation validée")} par un professionnel. ${READINESS_FORMULA}` : o.readiness.reason}
               {" "}Ce score mesure la présence de justificatifs rangés dans ALTAIR : ce n&apos;est ni une certification, ni un avis juridique.</p>
           </Card>
           {pieces.get(o.establishment.id) && (() => {
@@ -70,7 +72,7 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
             return (
               <Link href={`/documents?e=${o.establishment.id}`} data-testid="pieces-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 text-sm shadow-xs sm:px-6">
                 <span><span className="font-semibold">Pièces de l&apos;établissement : {p.fourni} / {p.total} fournies</span>
-                  {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${p.echu} échue(s)` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
+                  {(p.echu > 0 || p.bientot > 0) && <span className="ml-2 text-xs text-warning">{[p.echu ? `${pluriel(p.echu, "échue")}` : null, p.bientot ? `${p.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</span>}
                   <span className="block text-xs text-muted">Les fichiers déposés sur leur ligne servent de justificatifs ci-dessous et dans le mode S.O.S. contrôle.</span></span>
                 <span className="text-xs text-accent">Déposer les pièces →</span>
               </Link>
@@ -79,8 +81,8 @@ export default async function ConformitePage({ searchParams }: { searchParams: P
           {registers.get(o.establishment.id) && (() => {
             const r = registers.get(o.establishment.id)!;
             const issues = [r.fireDrill.state === "never" ? "aucun exercice d'évacuation consigné" : r.fireDrill.state === "expired" ? "exercice d'évacuation à refaire" : null,
-              r.controlsLate.length ? `${r.controlsLate.length} contrôle(s) échu(s)` : null, r.controlsSoon.length ? `${r.controlsSoon.length} contrôle(s) à prévoir` : null,
-              r.vigilanceMissing.length ? `${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir` : null].filter(Boolean);
+              r.controlsLate.length ? `${pluriel(r.controlsLate.length, "contrôle échu")}` : null, r.controlsSoon.length ? `${pluriel(r.controlsSoon.length, "contrôle")} à prévoir` : null,
+              r.vigilanceMissing.length ? `${pluriel(r.vigilanceMissing.length, "attestation")} de vigilance à obtenir` : null].filter(Boolean);
             return (
               <Link href={`/conformite/registres?e=${o.establishment.id}`} data-testid="registers-summary" className="mb-4 flex flex-wrap items-center justify-between gap-3 lift rounded-[var(--radius-card)] border border-border bg-surface px-5 py-4 text-sm shadow-xs sm:px-6">
                 <span><span className="font-semibold">Registres : EPI, incendie, contrôles, vigilance, immobilisations</span>

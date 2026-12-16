@@ -29,7 +29,7 @@ export function SlotDrop({ establishmentId, slot, label, filled }: { establishme
       </label>
       <details className="mt-1 text-xs text-muted">
         <summary className="cursor-pointer">Indiquer l&apos;échéance avant le dépôt</summary>
-        <input type="date" name="expiresOn" aria-label={`Échéance : ${label}`} className="mt-1 h-8 w-full rounded-[10px] border border-border px-2 text-xs text-fg" />
+        <input type="date" name="expiresOn" aria-label={`Échéance : ${label}`} className="mt-1 h-8 w-full rounded-btn border border-border px-2 text-xs text-fg" />
       </details>
       <div aria-live="polite">{state.message && <p className={`mt-1 text-xs ${state.status === "error" ? "text-danger" : "text-success"}`} data-slot-message>{state.message}</p>}</div>
     </form>

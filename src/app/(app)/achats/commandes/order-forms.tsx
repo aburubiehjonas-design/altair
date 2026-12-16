@@ -2,7 +2,7 @@
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Printer } from "lucide-react";
+import { AlertTriangle, Check, Printer } from "lucide-react";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { cancelOrderAction, createOrderAction, receiveOrderAction, reorderAction, saveOrderAction, scanDeliveryNoteAction, type OrderState } from "./actions";
 import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
@@ -183,7 +183,7 @@ export function OrderEditor({ orderId, catalog, others, initial, supplier, group
               ? <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="email" value="1" defaultChecked data-send-email /> Envoyer par e-mail à {supplier.email}</label>
               : <span className="text-xs text-muted">Pas d&apos;adresse e-mail sur la fiche fournisseur : bon à transmettre vous-même.</span>)}
             <Button type="submit" name="intent" value="save" variant="secondary" disabled={p || invalid}>Enregistrer</Button>
-            {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
+            {group ? <a href={group.href} className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Commande groupée{group.number ? ` ${group.number}` : ""} →</a>
               : <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>Valider la commande</Button>}
           </div>
         </div>
@@ -267,7 +267,7 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
                     {(gap || priceGap) && <> · reçu {v.q} {l.unit} à {v.p} €</>}{x.note && <> · « {x.note} »</>}</span>
                 </span>
                 {bad ? <span className="flex items-center gap-1 text-xs font-bold text-danger"><AlertTriangle className="h-4 w-4" aria-hidden />Écart</span>
-                  : done.has(l.id) ? <span className="text-xs font-bold text-success">✓ Conforme</span>
+                  : done.has(l.id) ? <span className="text-xs font-bold text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Conforme</span>
                   : <span className="text-xs font-semibold text-muted">Conforme</span>}
               </button>
             </li>
@@ -318,7 +318,7 @@ export function ReceptionForm({ orderId, lines: rawLines, today, prefill, delive
                 className="mt-3 w-full rounded-xl border border-border px-3 py-2 text-sm placeholder:text-muted" />
               <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs font-medium text-muted">Date limite et n° de lot (facultatif)</summary>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <select aria-label={`Type de date limite ${l.name}`} value={x.kind ?? "dlc"} onChange={(e) => setX({ kind: e.target.value })} className="h-10 rounded-[10px] border border-border px-1 text-xs"><option value="dlc">DLC</option><option value="ddm">DDM</option></select>
+                  <select aria-label={`Type de date limite ${l.name}`} value={x.kind ?? "dlc"} onChange={(e) => setX({ kind: e.target.value })} className="h-10 rounded-btn border border-border px-1 text-xs"><option value="dlc">DLC</option><option value="ddm">DDM</option></select>
                   <Input aria-label={`Date limite ${l.name}`} type="date" min={today} value={x.dlc ?? ""} onChange={(e) => setX({ dlc: e.target.value })} className="h-10 w-36! text-xs" />
                   <Input aria-label={`Numéro de lot ${l.name}`} maxLength={60} value={x.lot ?? ""} onChange={(e) => setX({ lot: e.target.value })} placeholder="N° de lot" className="h-10 w-28! text-xs" />
                 </div>

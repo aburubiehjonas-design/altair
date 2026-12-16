@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, LayoutGrid } from "lucide-react";
+import { ChevronRight, LayoutGrid, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myProfile } from "@/lib/services/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
@@ -15,7 +15,7 @@ import { formatPhone } from "@/lib/contact";
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
 const GENDER: Record<string, string> = { F: "Femme", M: "Homme", X: "Autre" };
-const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="flex justify-between gap-3 py-1.5 text-sm"><dt className="text-muted">{label}</dt><dd className="text-right">{children ?? <span className="text-muted">Non renseigné</span>}</dd></div>;
@@ -28,7 +28,7 @@ export default async function MyProfilePage() {
   const other = otherToolsHref(s.ctx);
   const password = (
     <section className={card}>
-      <h2 className="mb-3 text-[15px] font-bold text-fg">Mot de passe</h2>
+      <h2 className="mb-3 text-body font-bold text-fg">Mot de passe</h2>
       <PasswordForm />
     </section>
   );
@@ -37,17 +37,17 @@ export default async function MyProfilePage() {
   const missing = (await myMissingFields(s.ctx).catch(() => null)) ?? [];
   return (
     <>
-      <h1 className="text-[22px] font-bold tracking-[-0.02em] text-fg">{e.firstName} {e.lastName}</h1>
+      <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">{e.firstName} {e.lastName}</h1>
       <p className="mb-4 text-sm text-muted">{e.team} · {p.establishmentName}{c ? ` · ${c.position}` : ""}</p>
       {missing.length > 0 && !e.archivedAt && <CompleteMyFile missing={missing} />}
       {/* v0.286 : signature tracée une fois, pour le planning et tous les documents. */}
-      <Link href="/mon-planning/signature" className="mb-4 flex items-center gap-3 rounded-[16px] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong" data-ma-signature-link>
-        <span className="flex-1 text-sm"><span className="block font-semibold text-fg">✍️ Ma signature et mon paraphe</span><span className="block text-xs text-muted">Pour le planning et tous vos documents</span></span>
+      <Link href="/mon-planning/signature" className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong" data-ma-signature-link>
+        <span className="flex-1 text-sm"><span className="block font-semibold text-fg"><PenLine aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Ma signature et mon paraphe</span><span className="block text-xs text-muted">Pour le planning et tous vos documents</span></span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
       </Link>
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card}>
-          <h2 className="mb-1 text-[15px] font-bold text-fg">Contrat en cours</h2>
+          <h2 className="mb-1 text-body font-bold text-fg">Contrat en cours</h2>
           {c ? (
             <dl className="divide-y divide-border">
               <Row label="Contrat">{contractKindLabel(c.kind)}</Row>
@@ -62,7 +62,7 @@ export default async function MyProfilePage() {
         </section>
 
         <section className={card}>
-          <h2 className="mb-1 text-[15px] font-bold text-fg">Identité</h2>
+          <h2 className="mb-1 text-body font-bold text-fg">Identité</h2>
           <dl className="divide-y divide-border">
             <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
             <Row label="Né(e) le">{day(e.birthDate)}{e.birthPlace ? ` à ${e.birthPlace}` : ""}</Row>
@@ -75,7 +75,7 @@ export default async function MyProfilePage() {
         </section>
 
         <section className={card}>
-          <h2 className="mb-1 text-[15px] font-bold text-fg">Coordonnées</h2>
+          <h2 className="mb-1 text-body font-bold text-fg">Coordonnées</h2>
           <p className="mb-3 text-xs text-muted">E-mail : {e.email ?? "non renseigné"}. Vous pouvez mettre à jour le reste vous-même.</p>
           <ActionForm action={updateMyContactAction} submit="Enregistrer" className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -91,7 +91,7 @@ export default async function MyProfilePage() {
 
         <div className="space-y-4">
           <section className={card}>
-            <h2 className="mb-1 text-[15px] font-bold text-fg">Santé au travail</h2>
+            <h2 className="mb-1 text-body font-bold text-fg">Santé au travail</h2>
             <dl className="divide-y divide-border">
               <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
               <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
@@ -100,7 +100,7 @@ export default async function MyProfilePage() {
           {password}
           {other && (
             <Link href={other} className={`${card} flex items-center gap-3 hover:border-border-strong md:hidden`}>
-              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><LayoutGrid className="h-4 w-4" /></span>
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"><LayoutGrid className="h-4 w-4" /></span>
               <span className="flex-1 text-sm font-semibold text-fg">Mes autres outils</span>
               <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
             </Link>

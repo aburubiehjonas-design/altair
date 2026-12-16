@@ -1,6 +1,6 @@
 /**
  * Typographie d'impression partagée (polices gratuites, mesure des textes, fond perdu et traits de coupe), utilisée par
- * la carte d'avis Google (aperçu et PDF) et la charte du Studio. Reprise d'Affichage (v0.266), module retiré en v0.513 à la
+ * la carte d'avis Google (aperçu et PDF) et la charte du Studio. Reprise d'Affichage (v0.266), module retiré en v0.519 à la
  * demande du porteur. Les largeurs de texte sont mesurées avec les métriques des polices standard du PDF (Helvetica,
  * Times) ou des polices gratuites, identiques à l'aperçu et au PDF. Règles pures, sans base ni navigateur.
  */

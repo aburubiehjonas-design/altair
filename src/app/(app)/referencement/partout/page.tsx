@@ -15,7 +15,7 @@ import { loadScope } from "../../scope-data";
 import { checkSiteAction, publicPageAction, weeklyTaskAction } from "./actions";
 
 export const metadata: Metadata = { title: "Visible partout" };
-const btn = "inline-flex h-11 items-center justify-center rounded-[10px] px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
 const ghost = `${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`;
 const primary = `${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`;
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });

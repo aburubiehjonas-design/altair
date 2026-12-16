@@ -28,7 +28,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
-      <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
+      <button type="submit" className="inline-flex h-9 items-center gap-1.5 rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg" aria-label="Se déconnecter">
         <LogOut className="h-4 w-4" aria-hidden /><span>Déconnexion</span>
       </button>
     </form>
@@ -46,7 +46,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         {/* Téléphone : bandeau en haut, onglets en bas. */}
         <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <AltairMark className="h-7 w-7" title="ALTAIR" />
-          <span className="font-display text-[15px] font-bold tracking-[-0.01em] text-fg">Mon espace</span>
+          <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
           <div className="ml-auto">{logout}</div>
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8"><OfflinePlanning />{children}</main>

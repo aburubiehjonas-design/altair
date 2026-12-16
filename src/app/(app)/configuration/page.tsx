@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { quickSetupAction, skipStepAction } from "./actions";
 import { menuCandidates, supplierCandidates } from "@/lib/services/setup-autofill";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Configuration guidée" };
 const DAYS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Jeu"], [5, "Ven"], [6, "Sam"], [7, "Dim"]] as const;
@@ -42,11 +43,11 @@ function StepRow({ step, next }: { step: GuideStep; next: boolean }) {
         {step.href && step.status !== "awaiting_api" && !finished && <Link href={step.href} className={buttonClass(next ? "primary" : "secondary", "sm")}>{next ? "Commencer" : "Ouvrir"}</Link>}
         {step.skippable && step.status === "todo" && (
           <form action={skipStepAction}><input type="hidden" name="key" value={step.key} /><input type="hidden" name="skip" value="1" />
-            <button type="submit" className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Pas concerné</button></form>
+            <button type="submit" className="inline-flex h-8 items-center rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Pas concerné</button></form>
         )}
         {step.status === "skipped" && (
           <form action={skipStepAction}><input type="hidden" name="key" value={step.key} /><input type="hidden" name="skip" value="0" />
-            <button type="submit" className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Annuler</button></form>
+            <button type="submit" className="inline-flex h-8 items-center rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-fg">Annuler</button></form>
         )}
       </div>
     </li>
@@ -69,8 +70,8 @@ export default async function ConfigurationPage() {
         description="Les étapes pour que vos tableaux de bord affichent vos vrais chiffres. Chacune se coche toute seule une fois les informations saisies ; rien n'est coché à la main." />
       <Card className="mb-6" data-setup-progress>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-semibold"><span className="num text-[26px] font-bold leading-none tracking-[-0.035em]">{g.percent} %</span> <span className="text-muted">configuré</span></p>
-          <p className="text-xs text-muted">{g.done} étape(s) sur {g.total}</p>
+          <p className="text-sm font-semibold"><span className="num text-h2 font-bold leading-none tracking-[-0.035em]">{g.percent} %</span> <span className="text-muted">configuré</span></p>
+          <p className="text-xs text-muted">{pluriel(g.done, "étape")} sur {g.total}</p>
         </div>
         <div className="mb-4 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={g.percent} aria-label="Progression de la configuration">
           <div className="h-full rounded-full bg-accent" style={{ width: `${g.percent}%` }} />
@@ -81,7 +82,7 @@ export default async function ConfigurationPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent-soft/40 p-4" data-next-step={g.next.key}>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Prochaine étape</p>
-              <p className="text-[15px] font-semibold text-fg">{g.next.label}</p>
+              <p className="text-body font-semibold text-fg">{g.next.label}</p>
               {g.next.missing.length > 0 && <p className="text-xs text-muted">{g.next.missing.slice(0, 3).join(" · ")}</p>}
             </div>
             {g.next.href ? <Link href={g.next.href} className={buttonClass()}>Commencer</Link> : <a href="#reglage-express" className={buttonClass()}>Régler ci-dessous</a>}
@@ -118,7 +119,7 @@ export default async function ConfigurationPage() {
                     <legend className="mb-1.5 text-meta font-medium text-fg/90">Jours d&apos;ouverture</legend>
                     <div className="flex flex-wrap gap-2">
                       {DAYS.map(([n, l]) => (
-                        <label key={n} className="flex items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2.5 py-1.5 text-xs font-medium">
+                        <label key={n} className="flex items-center gap-1.5 rounded-btn border border-border bg-surface px-2.5 py-1.5 text-xs font-medium">
                           <input type="checkbox" name="weekdays" value={n} defaultChecked={n <= 6} />{l}
                         </label>
                       ))}

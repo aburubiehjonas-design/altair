@@ -8,6 +8,7 @@ import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmployerForm } from "./employer-form";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Mentions employeur" };
 
@@ -24,11 +25,11 @@ export default async function EmployerPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader eyebrow="RH & Planning" title="Mentions employeur"
         description="Ces informations sont reprises automatiquement dans les contrats, avenants, attestations et certificats de travail. Faites relire une fois les modèles par votre expert-comptable."
-        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       {scope.establishments.length > 1 && (
         <form method="get" className="mb-4 flex items-end gap-2">
           <div><label htmlFor="em-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+          <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
         </form>
       )}
       <Card className="max-w-3xl">
