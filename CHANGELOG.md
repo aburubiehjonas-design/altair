@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.510.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
+## [0.516.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)
 - **UX-18 Jetons** : plus aucune taille de texte, aucun rayon ni aucune couleur hexadécimale écrits en dur dans les classes des écrans (405 fichiers) : échelle `text-body`/`lead`/`h3`/`h2`/`h1`/`display`/`hero`, rayons `rounded-btn`/`tile`/`panel`/`card`/`sheet`, palette d'état nommée (`ok`, `ko`, `wait`, `navy-*`, `sky`, `coal`…) avec les mêmes valeurs. Règle de lint qui refuse `text-[15px]`, `rounded-[10px]`, `bg-[#…]`.
