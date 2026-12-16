@@ -1,11 +1,10 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
-import { CURRENT_RELEASE } from "@/lib/releases";
 import { StoreBadges } from "@/components/site/stores";
 import { ALT_LINKS, GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
-/** Pied de page du site public : plan complet, mentions de marque (© 2021, origine), version en ligne. */
+/** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
 export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
@@ -34,7 +33,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT} · version {CURRENT_RELEASE.version} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.</p>
+        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.</p>
       </div>
     </footer>
   );

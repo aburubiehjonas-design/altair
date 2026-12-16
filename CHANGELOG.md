@@ -15,6 +15,14 @@
 - Migration 0246 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
 - Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-310. Limites : K-544.
 
+## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
+
+### Modifié (demande de Jonas, 16/12/2026 : « ne jamais afficher la version en bas des pages »)
+- **Logiciel et applications des stores** : le pied de page « ALTAIR v… » est supprimé (`src/app/(app)/layout.tsx`, l'espace sous le contenu est gardé pour la barre d'onglets).
+- **Site public** : « version … » retiré du bas de page (`src/components/site/footer.tsx`).
+- La version reste visible uniquement pour le super-admin, dans le menu « Nouveautés ».
+- Test : `tests/unit/no-version-footer.test.ts` (aucun pied de page ne cite la version). Aucune migration. Version provisoire (0.501 à 0.507 réservées).
+
 ## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
 
 ### Modifié (demande de Jonas, 16/12/2026)
