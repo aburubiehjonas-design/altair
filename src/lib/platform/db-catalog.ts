@@ -10,7 +10,7 @@ export type DomainKey = "structure" | "rh" | "haccp" | "achats" | "finance" | "c
 export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: RegExp[] }[] = [
   { key: "securite", label: "Comptes et sécurité", hint: "Connexions, appareils, journal « qui a fait quoi », conservation",
     match: [/^(users|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
-      /^audit_/, /^(sensitive_views|file_downloads|retention_|privacy_requests)/] },
+      /^audit_/, /^db_/, /^(sensitive_views|file_downloads|retention_|privacy_requests)/] },
   { key: "structure", label: "Structure", hint: "Organisations, sociétés, établissements, membres, réglages",
     match: [/^(organizations|companies|company_holdings|establishments?|establishment_|memberships?|membership_)/, /^platform_settings$/,
       /^(dashboard_layouts|notification|notifications)/, /^intercompany_flows$/] },

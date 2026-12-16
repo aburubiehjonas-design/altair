@@ -37,6 +37,7 @@ const NO_PERMISSION: Record<string, string> = {
 
 const NO_ORGANIZATION: Record<string, string> = {
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",
+  "db-guard.ts": "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée",
   "product-photos.ts": "cache en mémoire des photos publiques",
 };

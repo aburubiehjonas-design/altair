@@ -632,6 +632,34 @@ export const retentionStates = pgTable("retention_states", {
 }, (t) => [uniqueIndex("retention_states_uq").on(t.organizationId, t.ruleKey),
   check("retention_states_rule_key_ck", sql`${t.ruleKey} IN (${sql.raw(sqlInList(RETENTION_RULE_KEYS))})`)]);
 
+/**
+ * Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. Tables de la plateforme (aucune
+ * organisation) : cloisonnement des restaurants, rôle d'isolation, délai des requêtes, croissance anormale d'une table.
+ */
+export const dbGuardRuns = pgTable("db_guard_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  ok: boolean("ok").notNull(),
+  /** Problèmes de sécurité (cloisonnement, rôle) : un seul suffit à déclencher l'alerte. */
+  problems: jsonb("problems").$type<string[]>().notNull().default([]),
+  /** Points à regarder sans urgence (croissance, délai des requêtes). */
+  warnings: jsonb("warnings").$type<string[]>().notNull().default([]),
+  tables: integer("tables").notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  durationMs: integer("duration_ms").notNull().default(0),
+}, (t) => [index("db_guard_runs_checked_idx").on(t.checkedAt), check("db_guard_runs_tables_ck", sql`${t.tables} >= 0`)]);
+
+/** Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jours). */
+export const dbTableStats = pgTable("db_table_stats", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  day: date("day").notNull(),
+  tableName: text("table_name").notNull(),
+  bytes: bigint("bytes", { mode: "number" }).notNull(),
+  rows: bigint("rows", { mode: "number" }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("db_table_stats_day_table_uq").on(t.day, t.tableName), index("db_table_stats_table_idx").on(t.tableName, t.day),
+  check("db_table_stats_name_ck", sql`${t.tableName} ~ '^[a-z][a-z0-9_]{0,62}$'`), check("db_table_stats_bytes_ck", sql`${t.bytes} >= 0 AND ${t.rows} >= 0`)]);
+
 export const auditChainChecks = pgTable("audit_chain_checks", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),

@@ -16,6 +16,7 @@
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**16/12/2026 (v0.497)** : base de données lot 6 sur 6 : garde de nuit du cloisonnement des restaurants, croissance des tables. Chantier terminé.
 **16/12/2026 (v0.493)** : base de données lot 5 sur 6 : cube de données (activité, achats, HACCP, heures), export Excel.
 **16/12/2026 (v0.491)** : base de données lot 4 sur 6 : Admin ALTAIR › Base de données, carte, tables, sources, qui a fait quoi et santé, en lecture seule.
 **16/12/2026 (v0.489)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.

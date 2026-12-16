@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.497.0] — 16/12/2026 — Base de données, lot 6 : renforts de sécurité
+
+### Ajouté (chantier Base de données, lot 6 sur 6, dernier lot)
+- **Garde de la base chaque nuit** (à partir de 4 h, étape « garde de la base » du planificateur) :
+  - **Cloisonnement des restaurants** : chaque table qui porte `organization_id` (sauf les 4 tables partagées) doit avoir la sécurité par ligne active, la politique `tenant_isolation` intacte (rôle `altair_tenant`, filtre `altair_current_org()`) et aucune autre politique ; le rôle `altair_tenant` ne doit pas pouvoir contourner le cloisonnement. Un écart fait échouer l'étape : le signal de vie extérieur (Healthchecks.io) passe en échec et prévient par e-mail, la supervision l'affiche en panne.
+  - **Délai des requêtes** vérifié (30 s par défaut, 2 min au plus).
+  - **Taille et croissance de chaque table** mesurées chaque jour (`db_table_stats`, gardées 400 jours) ; avertissement si une table prend plus de 1 Go en 7 jours ou triple au-delà de 100 Mo.
+- **Supervision** (Admin ALTAIR › Site) : ligne « Cloisonnement et croissance de la base ».
+- **Admin ALTAIR › Base de données › Santé** : dernier contrôle de la nuit, problèmes, avertissements, tables qui grossissent le plus sur 7 et 30 jours.
+- **SECURITY.md** : les 4 tables partagées hors cloisonnement et pourquoi, délai des requêtes, garde de nuit.
+- Migration 0243 (`db_guard_runs`, `db_table_stats`, tables de la plateforme). Tests : `tests/integration/db-guard.test.ts`. Décision : ADR-308. Limites : K-541.
 ## [0.496.0] — 16/12/2026 — Expérience utilisateur, lot 5 : plus vite pour les pros
 
 ### Ajouté (audit UX/UI du 15/12/2026, lot 5 ; autorisation totale de Jonas pour les lots UX, recherche acceptée le 15/12)
