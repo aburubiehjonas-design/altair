@@ -12,7 +12,7 @@ import { matchAction, noteAction, ruleAction, unmatchAction } from "../../action
 
 export const metadata: Metadata = { title: "Opération bancaire" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const btn = "inline-flex h-11 items-center justify-center rounded-[10px] border px-4 text-sm font-semibold lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-4 text-sm font-semibold lg:h-9";
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("bank.view");
@@ -31,7 +31,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
         actions={<Link href={`/banque/operations?e=${t.establishmentId}`} className={`${btn} border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>Toutes les opérations</Link>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
-          <h2 className="mb-2 text-[15px] font-semibold text-fg">Libellé de la banque</h2>
+          <h2 className="mb-2 text-body font-semibold text-fg">Libellé de la banque</h2>
           <p className="mb-3 break-words text-sm">{t.label}</p>
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-xs text-muted">Date de valeur</dt><dd>{t.valueDate ? day(t.valueDate) : "—"}</dd></div>
@@ -42,7 +42,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
           {manage && (
             <ActionForm action={noteAction} hidden={{ id: t.id }} submit="Enregistrer" className="mt-4 space-y-3" buttonClass={`${btn} border-accent bg-accent text-white shadow-accent hover:bg-accent-strong`}>
               <div><Label htmlFor="o-cat">Catégorie</Label>
-                <select id="o-cat" name="category" defaultValue={t.category ?? ""} disabled={!!t.purchaseInvoiceId} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9">
+                <select id="o-cat" name="category" defaultValue={t.category ?? ""} disabled={!!t.purchaseInvoiceId} className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9">
                   <option value="">À classer</option>{BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in") || c.code === t.category).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                 </select>
                 {t.purchaseInvoiceId && <input type="hidden" name="category" value="fournisseurs" />}
@@ -54,7 +54,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
         {manage && (
           <div className="space-y-4">
             <Card>
-              <h2 className="mb-2 text-[15px] font-semibold text-fg">Rapprochement avec une facture fournisseur</h2>
+              <h2 className="mb-2 text-body font-semibold text-fg">Rapprochement avec une facture fournisseur</h2>
               {t.purchaseInvoiceId ? (
                 <ActionForm action={unmatchAction} hidden={{ id: t.id }} submit="Retirer le rapprochement" buttonClass={`${btn} border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`} confirm="Retirer le rapprochement ? La facture redeviendra à payer." />
               ) : sugg.length ? (
@@ -69,11 +69,11 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
             </Card>
             {!t.purchaseInvoiceId && (
               <Card>
-                <h2 className="mb-2 text-[15px] font-semibold text-fg">Toujours classer ce libellé</h2>
+                <h2 className="mb-2 text-body font-semibold text-fg">Toujours classer ce libellé</h2>
                 <ActionForm action={ruleAction} hidden={{ direction: neg ? "out" : "in", apply: "1" }} submit="Créer la règle" buttonClass={`${btn} border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}>
                   <div><Label htmlFor="r-kw" required>Mot du libellé</Label><Input id="r-kw" name="keyword" required minLength={2} maxLength={60} defaultValue={keyword} /></div>
                   <div><Label htmlFor="r-cat" required>Catégorie</Label>
-                    <select id="r-cat" name="category" required defaultValue={t.category ?? ""} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9">
+                    <select id="r-cat" name="category" required defaultValue={t.category ?? ""} className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9">
                       <option value="">—</option>{BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in")).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                     </select></div>
                   <p className="text-xs text-muted">Les opérations à classer qui contiennent ce mot seront classées aussi.</p>

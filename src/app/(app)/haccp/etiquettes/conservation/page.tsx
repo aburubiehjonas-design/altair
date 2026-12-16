@@ -25,8 +25,8 @@ export default async function ShelfLifePage({ searchParams }: { searchParams: Pr
         actions={<Link href={back} className="text-sm font-medium text-muted hover:text-fg">← Étiquettes</Link>} />
       <form method="get" className="mb-4 flex max-w-xl gap-2" role="search">
         {typeof sp.e === "string" && <input type="hidden" name="e" value={sp.e} />}
-        <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher une fiche ou un produit" placeholder="Fiche ou produit…" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-sm text-fg" />
-        <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
+        <input name="q" defaultValue={q} maxLength={60} aria-label="Rechercher une fiche ou un produit" placeholder="Fiche ou produit…" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-sm text-fg" />
+        <button type="submit" className="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Rechercher</button>
       </form>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">

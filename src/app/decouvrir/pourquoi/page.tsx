@@ -24,18 +24,18 @@ export default async function WhyPage() {
           <p className="font-display text-[clamp(1.5rem,3.2vw,2.3rem)] font-bold leading-[1.25] tracking-[-0.03em]" data-reveal>ALTAIR a été créé pour toutes celles et ceux qui veulent les outils qui sont payants ailleurs, et qui les trouvent gratuits ici.</p>
           <p className="st-lead mt-8" data-reveal>Dans la restauration, on paie un logiciel pour le planning, un autre pour l&apos;hygiène, un troisième pour les commandes. Chacun est facturé par mois, souvent par établissement, parfois par salarié. Pour beaucoup de restaurants, c&apos;est trop : ils restent au papier, et prennent du retard.</p>
           <p className="st-lead mt-5" data-reveal>ALTAIR part de l&apos;idée inverse. Un seul outil, construit sur le terrain, ouvert à tous les restaurants, amélioré chaque semaine. Avec ALTAIR, tout le monde est aidé.</p>
-          <p className="mt-8 border-l-2 border-aube pl-5 text-[15px] italic text-muted" data-reveal data-brand-origin>{ALTAIR_ORIGIN}</p>
+          <p className="mt-8 border-l-2 border-aube pl-5 text-body italic text-muted" data-reveal data-brand-origin>{ALTAIR_ORIGIN}</p>
         </div>
       </section>
       <section className="border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
           <SectionHead eyebrow="Pour qui" title="L'entraide, plutôt que l'abonnement." />
           <ul className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
-            {BELIEFS.map(([t, d], i) => <li key={t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 110)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-3 text-[15px] leading-relaxed text-muted">{d}</p></li>)}
+            {BELIEFS.map(([t, d], i) => <li key={t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 110)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-3 text-body leading-relaxed text-muted">{d}</p></li>)}
           </ul>
-          <div className="mx-auto mt-6 max-w-5xl rounded-[26px] border border-border bg-surface p-7 sm:p-9" data-reveal>
+          <div className="mx-auto mt-6 max-w-5xl rounded-sheet border border-border bg-surface p-7 sm:p-9" data-reveal>
             <h3 className="font-display text-xl font-bold tracking-[-0.02em]">L&apos;entraide, concrètement</h3>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted">La base de produits du module Achats est commune : références, conditionnements et conditions de livraison sont partagés entre les membres. Un restaurant qui s&apos;inscrit démarre avec un catalogue déjà rempli, et chaque amélioration profite à tous.</p>
+            <p className="mt-3 text-body leading-relaxed text-muted">La base de produits du module Achats est commune : références, conditionnements et conditions de livraison sont partagés entre les membres. Un restaurant qui s&apos;inscrit démarre avec un catalogue déjà rempli, et chaque amélioration profite à tous.</p>
             <Link href="/decouvrir/modules/achats" className="st-link mt-5">Découvrir le module Achats<ArrowRight className="h-4 w-4" aria-hidden /></Link>
           </div>
         </div>

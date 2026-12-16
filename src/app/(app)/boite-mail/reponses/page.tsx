@@ -11,10 +11,10 @@ import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader, Select } from
 import { deleteTemplateAction, discardReplyAction, presetTemplateAction, saveTemplateAction, sendReplyAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réponses à relire" };
-const btn = "inline-flex h-11 select-none items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
-const tab = "inline-flex h-11 items-center rounded-[10px] border px-3 text-meta lg:h-9";
-const primary = "inline-flex h-11 select-none items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none lg:h-9";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg shadow-xs placeholder:text-muted lg:text-sm";
+const btn = "inline-flex h-11 select-none items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const tab = "inline-flex h-11 items-center rounded-btn border px-3 text-meta lg:h-9";
+const primary = "inline-flex h-11 select-none items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none lg:h-9";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs placeholder:text-muted lg:text-sm";
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
 const TABS = [["a_valider", "À relire"], ["envoye", "Envoyées"], ["ecarte", "Écartées"]] as const;
 type Status = (typeof TABS)[number][0];
@@ -57,7 +57,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
             <Card key={x.d.id} data-reply-draft>
               <div className="mb-3 min-w-0">
                 <p className="text-xs text-muted">{when(x.receivedAt)} · {x.mailbox} · <Badge tone="neutral">{mailCategoryLabel(x.category)}</Badge>{x.template ? ` · modèle « ${x.template} »` : ""}</p>
-                <p className="mt-0.5 text-[15px] font-semibold leading-snug text-fg"><Link href={`/boite-mail/${x.d.messageId}`} className="hover:underline">{x.originalSubject ?? "(sans objet)"}</Link></p>
+                <p className="mt-0.5 text-body font-semibold leading-snug text-fg"><Link href={`/boite-mail/${x.d.messageId}`} className="hover:underline">{x.originalSubject ?? "(sans objet)"}</Link></p>
                 <p className="text-sm text-muted">De {x.fromName ? `${x.fromName} <${x.fromEmail}>` : x.fromEmail} · {x.snippet}</p>
               </div>
               {status === "a_valider" && manage ? (
@@ -80,7 +80,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="min-w-0 space-y-6" id="modeles">
           <Card className="space-y-3">
-            <h2 className="text-[15px] font-semibold leading-snug text-fg">Modèles de réponse ({templates.length})</h2>
+            <h2 className="text-body font-semibold leading-snug text-fg">Modèles de réponse ({templates.length})</h2>
             <p className="text-xs text-muted">Champs remplis tout seuls : {REPLY_FIELDS.map((f) => `{${f.key}}`).join(", ")}. Un seul brouillon par conversation ; seulement pour les e-mails des 7 derniers jours.</p>
             {templates.map((t) => (
               <details key={t.id} className="rounded-xl bg-surface-2/60 px-3 py-2.5" data-reply-template={t.name}>
@@ -104,7 +104,7 @@ export default async function RepliesPage({ searchParams }: { searchParams: Prom
           </Card>
           {manage && (
             <Card>
-              <h2 className="mb-4 text-[15px] font-semibold leading-snug text-fg">Nouveau modèle</h2>
+              <h2 className="mb-4 text-body font-semibold leading-snug text-fg">Nouveau modèle</h2>
               <ActionForm action={saveTemplateAction} submit="Créer le modèle" reset buttonClass={primary}><TemplateFields prefix="new" /></ActionForm>
             </Card>
           )}

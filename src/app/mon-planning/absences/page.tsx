@@ -13,7 +13,7 @@ import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions
 export const metadata = { title: "Absences" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const STATUS_TONE: Record<string, "warning" | "success" | "danger" | "neutral"> = { en_attente: "warning", acceptee: "success", refusee: "danger", annulee: "neutral" };
-const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 
 /** « Mon espace », onglet Absences (v0.276) : solde de congés, demande d'absence et ses réponses, acompte. */
 export default async function MyAbsences() {
@@ -24,7 +24,7 @@ export default async function MyAbsences() {
   const showLeave = !!leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0);
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Absences</h1>
+      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Absences</h1>
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <div className="space-y-4">
           {showLeave && leave && (
@@ -32,7 +32,7 @@ export default async function MyAbsences() {
               {leave.cp.eligible && (
                 <>
                   <p className="text-xs font-medium text-muted">Congés disponibles</p>
-                  <p className={`num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] ${isNegative(leave.cp.total) ? "text-danger" : "text-accent"}`}>{fmtDays(leave.cp.total)}</p>
+                  <p className={`num mt-1 text-h1 font-bold leading-none tracking-[-0.03em] ${isNegative(leave.cp.total) ? "text-danger" : "text-accent"}`}>{fmtDays(leave.cp.total)}</p>
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5"><dt>Solde N-1</dt><dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd></div>
                     <div className="flex justify-between py-1.5"><dt>Solde N (en cours)</dt><dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd></div>
@@ -45,16 +45,16 @@ export default async function MyAbsences() {
             </section>
           )}
           <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>
-            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><Wallet className="h-4 w-4" /></span>
+            <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"><Wallet className="h-4 w-4" /></span>
             <span className="flex-1"><span className="block text-sm font-semibold text-fg">Demander un acompte</span><span className="block text-xs text-muted">Une avance sur votre salaire du mois</span></span>
             <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
           </Link>
         </div>
 
         <section className={card}>
-          <h2 className="mb-3 text-[15px] font-bold text-fg">Demander une absence</h2>
+          <h2 className="mb-3 text-body font-bold text-fg">Demander une absence</h2>
           <ActionForm action={requestMyAbsenceAction} submit="Envoyer la demande" pending="Envoi…" reset className="space-y-3"
-            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="ab-kind" required>Type</Label><Select id="ab-kind" name="kind" defaultValue="conge_paye">{REQUESTABLE_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>
               <div><Label htmlFor="ab-part">Durée</Label><Select id="ab-part" name="part" defaultValue="journee">{ABSENCE_PARTS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select></div>

@@ -9,10 +9,11 @@ import { ReportError, closingReport, type ClosingReport } from "@/lib/services/c
 import { StatusBadge } from "@/components/finance/figure";
 import { Alert, Card, EmptyState, Input, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { closingQuery } from "./query";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rapport de fermeture" };
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
-const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm lg:h-9";
+const small = "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 function Cell({ f, strong = false }: { f: ClosingLine["figure"] | undefined; strong?: boolean }) {
   if (!f) return <td className="num text-right text-muted" />;
@@ -57,7 +58,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
         </div>}
         {!many && q.establishmentId && <input type="hidden" name="e" value={q.establishmentId} />}
         <div><label htmlFor="f-jour" className="mb-1.5 block text-meta font-medium text-fg/90">Journée</label><Input id="f-jour" type="date" name="jour" defaultValue={q.day} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
-        <button type="submit" className={small}>Afficher</button>
+        <SubmitOnChange /><button type="submit" className={small}>Afficher</button>
         <Link href={nav(addDaysIso(q.day, -1))} className={`${small} inline-flex items-center`} data-closing-prev>Veille</Link>
         {q.day < q.today && <Link href={nav(addDaysIso(q.day, 1))} className={`${small} inline-flex items-center`} data-closing-next>Jour suivant</Link>}
       </form>
@@ -66,7 +67,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
       {!r ? <EmptyState title={empty ?? "Rapport indisponible"}>Demandez à la direction d&apos;ajuster vos accès si besoin.</EmptyState> : (
         <div className="min-w-0 space-y-6">
           <div>
-            <h2 className="text-[17px] font-bold text-fg first-letter:uppercase" data-closing-label>{r.label}</h2>
+            <h2 className="text-lead font-bold text-fg first-letter:uppercase" data-closing-label>{r.label}</h2>
             <p className="text-xs text-muted">{r.establishment.name} · comparaisons : veille (J-1), même jour de la semaine un an avant (N-1, jour) et, pour les ventes, même date un an avant (N-1, date). {ESTIMATE_DISCLAIMER}</p>
           </div>
           {r.isDemo && <Alert tone="demo" title="Organisation de démonstration">Données fictives.</Alert>}
@@ -76,7 +77,7 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
             const cols = sectionColumns(sec);
             return (
               <Card key={sec.code} className="min-w-0 overflow-x-auto p-0" data-closing-section={sec.code}>
-                <h3 className="mb-3 text-[15px] font-semibold text-fg">{sec.title}</h3>
+                <h3 className="mb-3 text-body font-semibold text-fg">{sec.title}</h3>
                 {sec.lines.length > 0 && (
                   <table className={tableClass}>
                     <thead><tr><th>Indicateur</th><th className="!text-right">Jour</th>{cols.map((c) => <th key={c.key} className="!text-right">{c.label}</th>)}<th>Statut</th></tr></thead>

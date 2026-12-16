@@ -46,8 +46,8 @@ export default async function AlternativePage({ params }: Props) {
         <div className="mx-auto max-w-4xl space-y-14">
           <section>
             <h2 className={H2}>{a.vendor} et ALTAIR, besoin par besoin</h2>
-            <p className="mt-4 text-[17px] leading-relaxed text-muted">{a.whatItIs} ALTAIR est un logiciel de gestion de restaurant gratuit, sans abonnement ni carte bancaire, imaginé par un restaurateur.</p>
-            <div className="mt-8 overflow-x-auto rounded-[26px] border border-border bg-surface shadow-xs">
+            <p className="mt-4 text-lead leading-relaxed text-muted">{a.whatItIs} ALTAIR est un logiciel de gestion de restaurant gratuit, sans abonnement ni carte bancaire, imaginé par un restaurateur.</p>
+            <div className="mt-8 overflow-x-auto rounded-sheet border border-border bg-surface shadow-xs">
               <table className="w-full min-w-[620px] text-left text-sm">
                 <caption className="sr-only">Comparaison entre {a.vendor} et ALTAIR</caption>
                 <thead><tr className="text-xs uppercase tracking-[0.1em] text-muted"><th scope="col" className="px-6 py-4 font-semibold">Besoin</th><th scope="col" className="px-4 py-4 font-semibold text-accent">ALTAIR</th><th scope="col" className="px-6 py-4 font-semibold">{a.vendor}</th></tr></thead>
@@ -67,23 +67,23 @@ export default async function AlternativePage({ params }: Props) {
 
           <section>
             <h2 className={H2}>Ce que {a.vendor} propose et qu&apos;ALTAIR ne fait pas</h2>
-            <p className="mt-4 text-[17px] leading-relaxed text-muted">En toute franchise, pour que vous choisissiez en connaissance de cause :</p>
+            <p className="mt-4 text-lead leading-relaxed text-muted">En toute franchise, pour que vous choisissiez en connaissance de cause :</p>
             <ul className="mt-5 space-y-3">
-              {a.theyDo.map((t) => <li key={t} className="flex gap-3 text-[16px] leading-relaxed text-fg"><Minus className="mt-1 h-4 w-4 shrink-0 text-muted" aria-hidden />{t}</li>)}
+              {a.theyDo.map((t) => <li key={t} className="flex gap-3 text-base leading-relaxed text-fg"><Minus className="mt-1 h-4 w-4 shrink-0 text-muted" aria-hidden />{t}</li>)}
             </ul>
           </section>
 
           <section>
             <h2 className={H2}>Et dans le même compte ALTAIR, gratuitement</h2>
             <ul className="mt-5 space-y-3">
-              {a.plus.map((t) => <li key={t} className="flex gap-3 text-[16px] leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{t}</li>)}
+              {a.plus.map((t) => <li key={t} className="flex gap-3 text-base leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{t}</li>)}
             </ul>
           </section>
 
           <section>
             <h2 className={H2}>Passer à ALTAIR sans rien casser</h2>
             <ul className="mt-5 space-y-3">
-              {["Créez votre compte gratuit et choisissez seulement les modules dont vous avez besoin.", `Utilisez ALTAIR en parallèle de ${a.vendor} le temps de vérifier qu'il vous convient.`, "Résiliez votre abonnement actuel quand vous êtes prêt : ALTAIR, lui, n'a rien à résilier."].map((t) => <li key={t} className="flex gap-3 text-[16px] leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{t}</li>)}
+              {["Créez votre compte gratuit et choisissez seulement les modules dont vous avez besoin.", `Utilisez ALTAIR en parallèle de ${a.vendor} le temps de vérifier qu'il vous convient.`, "Résiliez votre abonnement actuel quand vous êtes prêt : ALTAIR, lui, n'a rien à résilier."].map((t) => <li key={t} className="flex gap-3 text-base leading-relaxed text-fg"><Check className="mt-1 h-4 w-4 shrink-0" style={{ color: m.color }} aria-hidden />{t}</li>)}
             </ul>
           </section>
 

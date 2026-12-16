@@ -11,6 +11,7 @@ import { archiveBackgroundAction, updateBackgroundAction } from "../actions";
 import { PlatformTabs, iconButton } from "../tabs";
 import { AudienceFields } from "./audience";
 import { BackgroundUploader } from "./uploader";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Fonds d'affiche" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function PlatformBackgroundsPage() {
   const estName = new Map(establishments.map((e) => [e.id, e.name]));
   const themes = [...new Set(items.map((i) => i.theme))].sort((a, b) => themeLabel(a).localeCompare(themeLabel(b), "fr"));
   const who = (i: (typeof items)[number]) => i.audience === "types" ? i.styles.map((x) => RESTAURANT_STYLES[x as keyof typeof RESTAURANT_STYLES] ?? x).join(", ")
-    : i.audience === "restaurants" ? `${i.establishmentIds.length} restaurant(s) : ${i.establishmentIds.slice(0, 3).map((id) => estName.get(id) ?? "?").join(", ")}${i.establishmentIds.length > 3 ? "…" : ""}`
+    : i.audience === "restaurants" ? `${pluriel(i.establishmentIds.length, "restaurant")} : ${i.establishmentIds.slice(0, 3).map((id) => estName.get(id) ?? "?").join(", ")}${i.establishmentIds.length > 3 ? "…" : ""}`
     : AUDIENCES.tous;
   const noStyle = establishments.filter((e) => !e.style).length;
   return (
@@ -33,23 +34,23 @@ export default async function PlatformBackgroundsPage() {
       <Card className="mb-6">
         <CardTitle hint="Les restaurants choisissent un fond pour leur affiche et y posent leurs textes. Plusieurs fonds par événement : chacun choisit le sien.">Ajouter des fonds d&apos;affiche</CardTitle>
         <BackgroundUploader establishments={establishments} />
-        {noStyle > 0 && <p className="mt-3 text-xs text-muted">{noStyle} restaurant(s) sans type : ils reçoivent les fonds « tous » et ceux qui les visent nommément. Le type se règle sur la fiche du client.</p>}
+        {noStyle > 0 && <p className="mt-3 text-xs text-muted">{pluriel(noStyle, "restaurant")} sans type : ils reçoivent les fonds « tous » et ceux qui les visent nommément. Le type se règle sur la fiche du client.</p>}
       </Card>
       {items.length === 0 ? <EmptyState title="Aucun fond pour l'instant">Ajoutez vos premiers fonds ci-dessus.</EmptyState> : (
         <div className="space-y-6">
           {themes.map((t) => (
             <Card key={t} data-background-theme={t}>
-              <CardTitle hint={`${items.filter((i) => i.theme === t).length} fond(s)`}>{themeLabel(t)}</CardTitle>
+              <CardTitle hint={`${pluriel(items.filter((i) => i.theme === t).length, "fond")}`}>{themeLabel(t)}</CardTitle>
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
                 {items.filter((i) => i.theme === t).map((i) => (
                   <li key={i.id} className="space-y-2" data-background={i.title}>
-                    <Img src={`/plateforme/affichage/fond/${i.id}?mini=1`} alt={i.title} loading="lazy" className="aspect-[3/4] w-full rounded-[10px] border border-border object-cover" />
+                    <Img src={`/plateforme/affichage/fond/${i.id}?mini=1`} alt={i.title} loading="lazy" className="aspect-[3/4] w-full rounded-btn border border-border object-cover" />
                     <p className="truncate text-sm font-medium">{i.title}</p>
                     <p className="text-xs text-muted">{i.width} × {i.height} px · <Badge tone={i.audience === "tous" ? "success" : "info"}>{AUDIENCES[i.audience as Audience] ?? i.audience}</Badge></p>
                     <p className="line-clamp-2 text-xs text-muted">{who(i)}</p>
                     <details>
                       <summary className={`${iconButton} cursor-pointer list-none`}>Modifier</summary>
-                      <div className="mt-2 rounded-[10px] border border-border bg-surface p-3">
+                      <div className="mt-2 rounded-btn border border-border bg-surface p-3">
                         <ActionForm action={updateBackgroundAction} hidden={{ id: i.id }} submit="Enregistrer" pending="…">
                           <div><Label htmlFor={`t-${i.id}`}>Nom</Label><Input id={`t-${i.id}`} name="title" defaultValue={i.title} maxLength={120} /></div>
                           <div><Label htmlFor={`e-${i.id}`}>Événement</Label>

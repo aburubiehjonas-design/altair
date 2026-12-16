@@ -15,6 +15,7 @@ import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { CancelLossForm, LossForm } from "../product-forms";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Déclarations" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -81,7 +82,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
           </table>
         </div>
       )}
-      {losses.unvalued > 0 && <p className="mt-3 text-xs text-warning">{losses.unvalued} perte(s) sans prix connu, non valorisée(s).</p>}
+      {losses.unvalued > 0 && <p className="mt-3 text-xs text-warning">{pluriel(losses.unvalued, "perte")} sans prix connu, non valorisée(s).</p>}
       <p className="mt-3 text-xs text-muted">Une perte sort du stock et est valorisée au dernier prix connu ; elle ne s&apos;ajoute pas aux charges, les achats étant déjà comptés.</p>
     </>
   );

@@ -26,7 +26,7 @@ export default async function KioskSettingsPage({ searchParams }: { searchParams
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="max-w-3xl space-y-4">
           <Card data-photo-mode>
-            <p className="text-[15px] font-semibold text-fg">Photo à la borne</p>
+            <p className="text-body font-semibold text-fg">Photo à la borne</p>
             <p className="mt-1 text-sm text-muted">La signature est toujours demandée. La CNIL juge excessive une photo à chaque pointage : « Au hasard » (environ 1 fois sur 5) est conseillé.</p>
             <ActionForm action={setPhotoModeAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-4 space-y-0">
               {PHOTO_MODES.map((m) => (
@@ -35,7 +35,7 @@ export default async function KioskSettingsPage({ searchParams }: { searchParams
             </ActionForm>
           </Card>
           <Card data-clock-qr>
-            <p className="text-[15px] font-semibold text-fg">Pointage par QR code</p>
+            <p className="text-body font-semibold text-fg">Pointage par QR code</p>
             <p className="mt-1 text-sm text-muted">La borne affiche aussi un QR code qui change toutes les 30 secondes. Le salarié le scanne avec son téléphone, connecté à son espace ALTAIR. Une photo du code ne marche plus après 2 minutes.</p>
             <ActionForm action={setQrAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" className="mt-3 flex flex-wrap items-center gap-3 space-y-0">
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" defaultChecked={qrOn} className="h-5 w-5" />Proposer le pointage par QR code sur la borne</label>

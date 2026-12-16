@@ -16,7 +16,7 @@ export default async function SecurityPage() {
           {SECURITY.map((s, i) => (
             <li key={s.title} className="st-card st-spot flex gap-5 p-6 sm:p-8" data-reveal style={delay((i % 2) * 90)}>
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent"><SiteIcon name={s.icon} className="h-5 w-5" /></span>
-              <div><h2 className="font-display text-xl font-bold tracking-[-0.02em]">{s.title}</h2><p className="mt-2 text-[15px] leading-relaxed text-muted">{s.text}</p></div>
+              <div><h2 className="font-display text-xl font-bold tracking-[-0.02em]">{s.title}</h2><p className="mt-2 text-body leading-relaxed text-muted">{s.text}</p></div>
             </li>
           ))}
         </ul>

@@ -30,20 +30,21 @@ import { ModuleChooser } from "./module-chooser";
 import { chooserSummary } from "@/lib/services/module-packs";
 import { teamDevelopmentTile } from "@/lib/services/team-development";
 import { blockDef, presetLabel, renderGroups, type BlockKey } from "@/lib/dashboard/layouts";
+import { pluriel } from "@/lib/format/pluriel";
 
 const tile = "lift group relative block h-full rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs";
 /** En-tête d'une tuile du centre de commande : pictogramme, libellé et flèche qui apparaît au survol. */
 function TileLabel({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <p className="flex items-center gap-2.5 text-meta font-medium text-muted">
-      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><I className="h-4 w-4" /></span>
+      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"><I className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1">{children}</span>
       <ArrowUpRight aria-hidden className="h-4 w-4 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100" />
     </p>
   );
 }
 function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
-  return <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">{children}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>;
+  return <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-lead font-bold tracking-[-0.02em] text-fg">{children}</h2>{hint && <p className="text-xs text-muted">{hint}</p>}</div>;
 }
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 /** « mardi 1 décembre 2026 » à partir d'une date ISO (affichage seul). */
@@ -146,7 +147,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <FigureCard figure={r.laborCostRatio} previous={n1?.laborCostRatio} previous2={n2?.laborCostRatio} lowerIsBetter />
         </section>
         <p className="text-xs text-muted" data-cogs-method={r.cogsMethod.method}>
-          Coût des marchandises : {r.cogsMethod.label}{r.excludedExpenses.length ? ` · ${r.excludedExpenses.length} charge(s) exclue(s) pour double comptage` : ""} · <Link href={`/finance/resultat?${resultQuery}`} className="text-accent hover:underline">Détail</Link>
+          Coût des marchandises : {r.cogsMethod.label}{r.excludedExpenses.length ? ` · ${pluriel(r.excludedExpenses.length, "charge exclue")} pour double comptage` : ""} · <Link href={`/finance/resultat?${resultQuery}`} className="text-accent hover:underline">Détail</Link>
         </p>
         {methodChanges.length > 0 && (
           <p className="text-xs text-warning" data-cogs-method-change>
@@ -157,7 +158,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ),
     courbe: (
       <Card>
-        <CardTitle hint={`Ventes présentes sur ${r.salesDaysCovered} jour(s) sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>
+        <CardTitle hint={`Ventes présentes sur ${pluriel(r.salesDaysCovered, "jour")} sur ${r.periodDays}`}>Chiffre d&apos;affaires HT par jour</CardTitle>
         <RevenueChart data={r.dailyRevenueHt} />
       </Card>
     ),
@@ -166,19 +167,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     alertes: (
       <Link href="/alertes" className={tile}>
         <TileLabel icon={Bell}>Alertes</TileLabel>
-        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
+        <p className={`num mt-3 text-h2 font-bold leading-none tracking-[-0.035em] ${alertDanger ? "text-danger" : ""}`}>{alerts.length}</p>
         <p className="mt-2 text-xs leading-snug text-muted">{alerts.length ? alertSummary || "À consulter" : "Rien à signaler"}</p>
       </Link>
     ),
     jour: tiles0.activity && (
       <Link href={tiles0.activity.present !== null ? `/pointeuse${q}` : `/achats/commandes${q}`} className={tile} data-tile="activite">
           <TileLabel icon={Activity}>Activité aujourd&apos;hui</TileLabel>
-          <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.activity.present === null ? "—" : `${tiles0.activity.present} présent${tiles0.activity.present > 1 ? "s" : ""}`}{tiles0.activity.planned ? <span className="text-sm font-normal tracking-normal text-muted"> / {tiles0.activity.planned} prévu{tiles0.activity.planned > 1 ? "s" : ""}</span> : null}</p>
+          <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{tiles0.activity.present === null ? "—" : `${tiles0.activity.present} présent${tiles0.activity.present > 1 ? "s" : ""}`}{tiles0.activity.planned ? <span className="text-sm font-normal tracking-normal text-muted"> / {tiles0.activity.planned} prévu{tiles0.activity.planned > 1 ? "s" : ""}</span> : null}</p>
           <ul className="mt-2 space-y-0.5 text-xs leading-snug text-muted">
             {tiles0.activity.onBreak > 0 && <li>{tiles0.activity.onBreak} en pause</li>}
             {tiles0.activity.deliveries !== null && (
               <li className={tiles0.activity.lateDeliveries ? "text-warning" : ""} data-activity="livraisons">
-                {tiles0.activity.deliveries ? `${tiles0.activity.deliveries} livraison(s) attendue(s)${tiles0.activity.nextSuppliers.length ? ` : ${tiles0.activity.nextSuppliers.join(", ")}` : ""}` : "Aucune livraison attendue"}
+                {tiles0.activity.deliveries ? `${pluriel(tiles0.activity.deliveries, "livraison attendue")}${tiles0.activity.nextSuppliers.length ? ` : ${tiles0.activity.nextSuppliers.join(", ")}` : ""}` : "Aucune livraison attendue"}
                 {tiles0.activity.lateDeliveries ? ` · ${tiles0.activity.lateDeliveries} en retard` : ""}
               </li>
             )}
@@ -193,7 +194,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     budget: budget && (
       <Link href={`/finance/budget${q}`} className={tile} data-tile="budget">
         <TileLabel icon={Target}>Budget du mois (CA HT)</TileLabel>
-        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
+        <p className={`num mt-3 text-h2 font-bold leading-none tracking-[-0.035em] ${budgetRevenue?.favourable === true ? "text-success" : budgetRevenue?.favourable === false ? "text-danger" : "text-muted"}`}>
           {budgetRevenue?.attainment ? `${budgetRevenue.attainment.replace(".", ",")} %` : "—"}
         </p>
         <p className="mt-2 text-xs leading-snug text-muted">{!budget.complete ? "Aucun objectif saisi pour ce mois : fixez-le dans Budget." : budgetRevenue?.attainment ? `de l'objectif à date (${budget.elapsed} j sur ${budget.daysInMonth}). Estimation, pas un résultat comptable.` : "Objectif saisi ; ventes du mois : Donnée manquante."}</p>
@@ -202,46 +203,46 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     banque: tiles0.bank && (
       <Link href={`/banque${q}`} className={tile} data-tile="banque">
         <TileLabel icon={Landmark}>Solde bancaire</TileLabel>
-        <p className={`num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em] ${tiles0.bank.balance?.startsWith("-") ? "text-danger" : ""}`}>{tiles0.bank.balance === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.balance))}</p>
-        <p className="mt-2 text-xs leading-snug text-muted">{tiles0.bank.balance === null ? "Importez un relevé bancaire pour suivre la trésorerie." : `Relevés importés${tiles0.bank.lastOperation ? `, dernière opération le ${frDay(tiles0.bank.lastOperation)}` : ""}${tiles0.bank.covered < tiles0.bank.total ? ` · ${tiles0.bank.covered} établissement(s) sur ${tiles0.bank.total}` : ""}. Pennylane reste la comptabilité officielle.`}</p>
+        <p className={`num mt-3 text-h2 font-bold leading-none tracking-[-0.035em] ${tiles0.bank.balance?.startsWith("-") ? "text-danger" : ""}`}>{tiles0.bank.balance === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.balance))}</p>
+        <p className="mt-2 text-xs leading-snug text-muted">{tiles0.bank.balance === null ? "Importez un relevé bancaire pour suivre la trésorerie." : `Relevés importés${tiles0.bank.lastOperation ? `, dernière opération le ${frDay(tiles0.bank.lastOperation)}` : ""}${tiles0.bank.covered < tiles0.bank.total ? ` · ${pluriel(tiles0.bank.covered, "établissement")} sur ${tiles0.bank.total}` : ""}. Pennylane reste la comptabilité officielle.`}</p>
       </Link>
     ),
     factures: tiles0.bank && (
       <Link href={`/banque${q}`} className={tile} data-tile="factures">
         <TileLabel icon={Receipt}>Factures fournisseurs à payer (30 j)</TileLabel>
-        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.bank.payables === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.payables))}</p>
-        <p className={`mt-2 text-xs leading-snug ${tiles0.bank.overdue ? "text-danger" : "text-muted"}`}>{tiles0.bank.payables === null ? "Calculé dès qu'un compte bancaire est créé." : tiles0.bank.overdue ? `${tiles0.bank.overdue} facture(s) en retard ou payée(s) hors relevé` : "Factures non payées saisies dans Achats"}</p>
+        <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{tiles0.bank.payables === null ? "Donnée manquante" : formatEUR(Money.of(tiles0.bank.payables))}</p>
+        <p className={`mt-2 text-xs leading-snug ${tiles0.bank.overdue ? "text-danger" : "text-muted"}`}>{tiles0.bank.payables === null ? "Calculé dès qu'un compte bancaire est créé." : tiles0.bank.overdue ? `${pluriel(tiles0.bank.overdue, "facture")} en retard ou payée(s) hors relevé` : "Factures non payées saisies dans Achats"}</p>
       </Link>
     ),
     reservations: tiles0.bookings && (
       <Link href={`/reservations${q}`} className={tile} data-tile="reservations">
         <TileLabel icon={CalendarCheck}>Réservations aujourd&apos;hui</TileLabel>
-        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.bookings.withServices ? `${tiles0.bookings.count} · ${tiles0.bookings.covers} couv.` : "Donnée manquante"}</p>
+        <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{tiles0.bookings.withServices ? `${tiles0.bookings.count} · ${tiles0.bookings.covers} couv.` : "Donnée manquante"}</p>
         <p className="mt-2 text-xs leading-snug text-muted">{!tiles0.bookings.withServices ? "Configurez les horaires de service dans Réservations." : tiles0.bookings.pending ? `${tiles0.bookings.pending} à confirmer` : "Toutes confirmées"}</p>
       </Link>
     ),
     reseaux: social && (
       <Link href={`/reseaux-sociaux${q}`} className={tile} data-tile="reseaux">
         <TileLabel icon={Share2}>Réseaux sociaux (7 prochains jours)</TileLabel>
-        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{social.upcoming} publication{social.upcoming > 1 ? "s" : ""}</p>
+        <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{social.upcoming} publication{social.upcoming > 1 ? "s" : ""}</p>
         <p className={`mt-2 text-xs leading-snug ${social.toApprove ? "text-warning" : "text-muted"}`}>{social.toApprove ? `${social.toApprove} à valider` : social.next ? `Prochaine : ${frDay(social.next.day)} à ${social.next.time}${social.next.title ? ` · ${social.next.title}` : ""}` : "Programmez un visuel du Studio ou activez la préparation automatique."}</p>
       </Link>
     ),
     avis: tiles0.reviews && (
       <Link href={`/reputation${q}`} className={tile} data-tile="avis">
         <TileLabel icon={Star}>Avis clients</TileLabel>
-        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{tiles0.reviews.average === null ? "Donnée manquante" : `${tiles0.reviews.average.replace(".", ",")} / 5`}</p>
+        <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{tiles0.reviews.average === null ? "Donnée manquante" : `${tiles0.reviews.average.replace(".", ",")} / 5`}</p>
         <p className={`mt-2 text-xs leading-snug ${tiles0.reviews.lateNegative ? "text-danger" : "text-muted"}`}>{tiles0.reviews.count === 0 ? "Ajoutez ou importez vos avis dans Réputation." : tiles0.reviews.lateNegative ? `${tiles0.reviews.lateNegative} avis négatif(s) sans réponse depuis plus de 2 jours` : `${tiles0.reviews.count} avis · ${tiles0.reviews.unanswered} sans réponse`}</p>
       </Link>
     ),
     equipe: team && (
       <Link href={`/equipe/recrutement${q}`} className={tile} data-tile="equipe">
         <TileLabel icon={Users}>Équipe</TileLabel>
-        <p className="num mt-3 text-[26px] font-bold leading-none tracking-[-0.035em]">{team.candidates} candidat{team.candidates > 1 ? "s" : ""}</p>
+        <p className="num mt-3 text-h2 font-bold leading-none tracking-[-0.035em]">{team.candidates} candidat{team.candidates > 1 ? "s" : ""}</p>
         <p className={`mt-2 text-xs leading-snug ${team.trainingsExpired || team.reviewsLate || team.onboardingLate ? "text-warning" : "text-muted"}`}>
-          {[team.openings ? `${team.openings} poste(s) ouvert(s)` : null, team.onboardingOpen ? `${team.onboardingOpen} intégration(s) en cours${team.onboardingLate ? ` (${team.onboardingLate} étape(s) en retard)` : ""}` : null,
-            team.trainingsExpired ? `${team.trainingsExpired} formation(s) expirée(s)` : null, team.trainingsSoon ? `${team.trainingsSoon} à renouveler` : null,
-            team.reviewsLate ? `${team.reviewsLate} entretien(s) en retard` : null].filter(Boolean).join(" · ") || "Rien à signaler"}
+          {[team.openings ? `${pluriel(team.openings, "poste ouvert")}` : null, team.onboardingOpen ? `${pluriel(team.onboardingOpen, "intégration")} en cours${team.onboardingLate ? ` (${pluriel(team.onboardingLate, "étape")} en retard)` : ""}` : null,
+            team.trainingsExpired ? `${pluriel(team.trainingsExpired, "formation expirée")}` : null, team.trainingsSoon ? `${team.trainingsSoon} à renouveler` : null,
+            team.reviewsLate ? `${pluriel(team.reviewsLate, "entretien")} en retard` : null].filter(Boolean).join(" · ") || "Rien à signaler"}
         </p>
       </Link>
     ),
@@ -251,13 +252,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <header className="ink relative mb-8 overflow-hidden rounded-[24px] bg-side px-6 py-7 shadow-float sm:px-9 sm:py-9" data-hero>
+      <header className="ink relative mb-8 overflow-hidden rounded-3xl bg-side px-6 py-7 shadow-float sm:px-9 sm:py-9" data-hero>
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_90%_at_88%_0%,var(--ink-glow),transparent_70%),radial-gradient(40%_70%_at_0%_100%,rgb(242_179_76/0.16),transparent_70%)]" />
         <div aria-hidden className="grain-grid pointer-events-none absolute inset-0 opacity-40" />
         <div className="relative flex flex-col gap-7 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />{s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span></p>
-            <p className="mt-3 font-serif text-[38px] leading-[1.05] text-fg sm:text-[46px]">{greeting()}, {s.user.displayName.split(/\s+/)[0]}.</p>
+            <p className="mt-3 font-serif text-4xl leading-[1.05] text-fg sm:text-hero">{greeting()}, {s.user.displayName.split(/\s+/)[0]}.</p>
             <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Centre de commande</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{scopeLabel}. Chaque chiffre indique sa source, sa formule et son statut. Aucune estimation n&apos;est présentée comme un résultat comptable.</p>
           </div>

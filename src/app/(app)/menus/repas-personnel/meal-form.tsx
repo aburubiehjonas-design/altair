@@ -77,7 +77,7 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Prix du repas">
           {PRICINGS.map((x) => (
             <button key={x.code} type="button" role="radio" aria-checked={pricing === x.code} onClick={() => setPricing(x.code)}
-              className={`min-h-14 rounded-[10px] border px-2 text-sm touch-manipulation ${pricing === x.code ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2"}`}>
+              className={`min-h-14 rounded-btn border px-2 text-sm touch-manipulation ${pricing === x.code ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2"}`}>
               {x.label}<span className="block text-xs font-normal text-muted">{x.hint}</span>
             </button>
           ))}
@@ -90,7 +90,7 @@ export function MealForm({ establishmentId, recipes, people, today, defaultServi
           : <>Valeur du repas non renseignée (Finance, paramètres de masse salariale) : l&apos;avantage en nature ne sera pas calculé.</>}
       </p>
       <Input name="comment" maxLength={300} placeholder="Commentaire (facultatif)" aria-label="Commentaire" className="h-11" />
-      <button type="submit" disabled={p} className="inline-flex h-14 w-full select-none items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-base font-semibold tracking-[-0.005em] text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none touch-manipulation">
+      <button type="submit" disabled={p} className="inline-flex h-14 w-full select-none items-center justify-center gap-2 rounded-btn bg-accent px-4 text-base font-semibold tracking-[-0.005em] text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none touch-manipulation">
         {p ? "Enregistrement…" : picked.length > 1 ? `Enregistrer ${picked.length} repas` : "Enregistrer le repas"}
       </button>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>

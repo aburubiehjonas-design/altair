@@ -72,7 +72,7 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
   return (
     <div className="space-y-6">
       {flash && <Alert tone="success" title={flash} />}
-      <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-fg">Contrats</h2>
+      <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-fg">Contrats</h2>
 
       <Section icon={<FileText />} title={current ? "Contrat en cours" : upcoming ? `Contrat à venir · à partir du ${day(rootOf(upcoming).startDate)}` : "Aucun contrat en cours"} action={shown ? (
         <Menu label="Actions" icon={<MoreHorizontal className="h-4 w-4" aria-hidden />} testId="contrat-actions" items={[
@@ -104,7 +104,7 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
                   return (
                     <div key={v.id}>
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-surface-2 text-muted"><FileText className="h-4 w-4" /></span>
+                        <p className="flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-btn bg-surface-2 text-muted"><FileText className="h-4 w-4" /></span>
                           <span><span className="block text-xs text-muted">{longDay(v.startDate)}</span><span className="text-sm text-fg">{i === 0 ? "Nouveau contrat" : `Avenant n° ${i}`}</span>{v.id === current?.id && <Badge tone="success" className="ml-2">En cours</Badge>}</span></p>
                         <span className="flex gap-3">
                           {canManage && <Link href={`${base}&fenetre=corriger&contrat=${v.id}`} scroll={false} className="text-xs font-semibold text-muted hover:text-accent hover:underline" data-correct-link>Corriger la saisie</Link>}
@@ -307,7 +307,7 @@ export async function ContratsTab({ ctx, employee: e, contracts, current, chains
 /** DPAE du contrat initial (ADR-094) : constat sur ce qui est enregistré dans ALTAIR, sans délai légal. */
 export function DpaeBlock({ contract, canManage, today, overview: o }: { contract: { id: string; startDate: string; hireTime: string | null; dpaeStatus: string | null; dpaeDeclaredOn: string | null; dpaeReference: string | null; dpaeNote: string | null }; canManage: boolean; today: string; overview: DpaeOverview | null }) {
   const st = dpaeState(contract, today);
-  const btn = "inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+  const btn = "inline-flex h-8 items-center rounded-btn bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
   return (
     <div className="mb-2 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-xs" data-dpae={st}>
       <p className="flex flex-wrap items-center gap-2">
@@ -346,7 +346,7 @@ export function DpaeBlock({ contract, canManage, today, overview: o }: { contrac
       {canManage && (
         <details className="mt-2">
           <summary className="cursor-pointer font-medium text-accent hover:underline">Saisir à la main ou corriger</summary>
-          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-[10px] bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+          <ActionForm action={recordDpaeAction} hidden={{ contractId: contract.id }} submit="Enregistrer" className="mt-2 space-y-2" buttonClass="inline-flex h-8 items-center rounded-btn bg-accent px-3 text-xs font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
             <div className="grid gap-2 sm:grid-cols-2">
               <div><Label htmlFor={`dpae-s-${contract.id}`}>État</Label>
                 <Select id={`dpae-s-${contract.id}`} name="status" defaultValue={contract.dpaeStatus ?? ""}>

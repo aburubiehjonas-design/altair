@@ -16,7 +16,7 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
   return (
     <>
       <fieldset className="mb-6 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
-        <legend className="px-1 text-[15px] font-semibold text-fg">Je ne mange pas :</legend>
+        <legend className="px-1 text-body font-semibold text-fg">Je ne mange pas :</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {ALLERGENS.map((a) => (
             <button key={a.code} type="button" aria-pressed={avoid.has(a.code)} onClick={() => toggle(a.code)}
@@ -35,7 +35,7 @@ export function AllergenFilter({ dishes }: { dishes: Dish[] }) {
                 return (
                   <li key={d.id} className={`rounded-[var(--radius-card)] border bg-surface p-4 shadow-xs ${st === "non" ? "border-danger/40 opacity-60" : st === "traces" || st === "verifier" ? "border-warning/40" : "border-border"}`}>
                     <div className="flex items-start justify-between gap-2">
-                      <p className={`text-[15px] font-semibold leading-snug text-fg ${st === "non" ? "line-through" : ""}`}>{d.name}</p>
+                      <p className={`text-body font-semibold leading-snug text-fg ${st === "non" ? "line-through" : ""}`}>{d.name}</p>
                       {st === "ok" && <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold leading-4 text-success">Convient</span>}
                       {st === "verifier" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-xs font-semibold leading-4 text-warning">Demandez au personnel</span>}
                       {st === "traces" && <span className="whitespace-nowrap rounded-full bg-warning/12 px-2 py-0.5 text-xs font-semibold leading-4 text-warning">Traces possibles</span>}

@@ -8,6 +8,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { toCanvas } from "../../salle/to-canvas";
 import { LiveFloor } from "./live-floor";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Service en direct" };
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function LiveServicePage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader eyebrow="ALTAIR Réservations" title="Service en direct"
-        description={`${live.totals.seated} couvert(s) installé(s) · ${live.totals.expected} attendu(s) aujourd'hui${live.totals.done ? ` · ${live.totals.done} déjà parti(s)` : ""}`}
+        description={`${pluriel(live.totals.seated, "couvert installé")} · ${pluriel(live.totals.expected, "attendu")} aujourd'hui${live.totals.done ? ` · ${live.totals.done} déjà parti(s)` : ""}`}
         actions={<EstablishmentPicker action="/reservations/service" establishments={scope.establishments} selected={est.id} />} />
       {!room ? (
         <EmptyState title="Dessinez d'abord votre salle" action={hasPermission(s.ctx, "floor.manage") ? <Link href={`/salle?e=${est.id}`} className="text-sm text-accent hover:underline">Plan de salle</Link> : undefined}>

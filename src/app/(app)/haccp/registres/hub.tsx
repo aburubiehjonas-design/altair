@@ -11,6 +11,7 @@ import {
 import { HACCP_REGISTER_GROUPS, type HaccpHubGroupCode } from "@/lib/haccp/sections";
 import { filterHub, toFixCount, type HubGroup, type HubStatus, type HubTone, type HubView } from "@/lib/haccp/hub";
 import { cn } from "@/components/ui/cn";
+import { buttonClass } from "@/components/ui/primitives";
 
 /** Une icône par page : on reconnaît l'entrée avant de lire son nom. */
 const ICONS: Record<string, LucideIcon> = {
@@ -79,7 +80,7 @@ export function HaccpHub({ allowed, statuses, statusFor }: { allowed: string[]; 
               if (e.key === "Escape") setQuery("");
             }}
             placeholder="Chercher : huile, frigo, PDF…"
-            className="h-12 w-full rounded-2xl border border-border bg-field pl-11 pr-11 text-[15px] text-fg shadow-xs placeholder:text-muted focus:border-border-strong [&::-webkit-search-cancel-button]:hidden" />
+            className="h-12 w-full rounded-2xl border border-border bg-field pl-11 pr-11 text-body text-fg shadow-xs placeholder:text-muted focus:border-border-strong [&::-webkit-search-cancel-button]:hidden" />
           {query && (
             <button type="button" onClick={() => setQuery("")} aria-label="Effacer la recherche"
               className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11">
@@ -109,9 +110,9 @@ export function HaccpHub({ allowed, statuses, statusFor }: { allowed: string[]; 
 
       {total === 0 ? (
         <div className="rounded-2xl border border-dashed border-border-strong bg-surface/60 px-6 py-10 text-center">
-          <p className="text-[15px] font-semibold">Aucune page ne correspond</p>
+          <p className="text-body font-semibold">Aucune page ne correspond</p>
           <p className="mt-1 text-sm text-muted">Essayez un autre mot, ou la recherche de tout ALTAIR (Ctrl K).</p>
-          <button type="button" onClick={() => { setQuery(""); choose("tout"); }} className="mt-4 inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2">Tout afficher</button>
+          <button type="button" onClick={() => { setQuery(""); choose("tout"); }} className={cn("mt-4", buttonClass("secondary"))}>Tout afficher</button>
         </div>
       ) : shown.map((g) => {
         const look = GROUP_LOOK[g.code];

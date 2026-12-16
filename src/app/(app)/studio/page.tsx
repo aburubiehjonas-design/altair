@@ -35,7 +35,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
               <Link key={t.code} href={`/studio/nouveau?m=${t.code}&e=${est.id}`} data-studio-new={t.code}
                 className="group lift flex gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: brand?.primary }}><Icon size={20} aria-hidden /></span>
-                <span><span className="block text-[15px] font-semibold text-fg group-hover:text-accent">{t.label}</span><span className="block text-xs text-muted">{t.hint}</span></span>
+                <span><span className="block text-body font-semibold text-fg group-hover:text-accent">{t.label}</span><span className="block text-xs text-muted">{t.hint}</span></span>
               </Link>
             );
           })}

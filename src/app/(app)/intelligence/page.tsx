@@ -17,8 +17,8 @@ const SUGGESTIONS: { q: string; perm?: Permission }[] = [
   { q: "Combien ai-je acheté ce mois-ci, et quelles commandes sont en retard ?", perm: "purchases.view" },
   { q: "Comment puis-je améliorer mon bénéfice ce mois-ci ?" }, { q: "Où en suis-je par rapport à mon objectif du mois ?", perm: "finance.view" },
 ];
-const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
-const send = "inline-flex h-11 items-center justify-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
+const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const send = "inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50";
 
 export default async function AssistantPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("ai.use");
@@ -41,8 +41,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       )}
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <nav aria-label="Conversations" className="order-2 space-y-1 lg:order-1 lg:self-start lg:rounded-[var(--radius-card)] lg:border lg:border-border lg:bg-surface lg:p-3 lg:shadow-xs">
-          <Link href="/intelligence" className="mb-2 flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 last:mb-0">Nouvelle conversation</Link>
-          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-[10px] px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
+          <Link href="/intelligence" className="mb-2 flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 last:mb-0">Nouvelle conversation</Link>
+          {convs.map((c) => <Link key={c.id} href={`/intelligence?c=${c.id}`} aria-current={c.id === conv?.id ? "page" : undefined} className={`block truncate rounded-btn px-3 py-2 text-sm hover:bg-surface-2 ${c.id === conv?.id ? "bg-accent-soft" : ""}`}>{c.title}</Link>)}
         </nav>
         <div className="order-1 min-w-0 space-y-4 lg:order-2">
           {conv ? (

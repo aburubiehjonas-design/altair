@@ -5,7 +5,7 @@ import type { CanvaKind } from "@/lib/canva/rules";
 import { disconnectCanvaAction } from "@/app/(app)/canva/actions";
 import { CanvaCreateForm } from "./canva-create-form";
 
-const link = "inline-flex h-10 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong";
+const link = "inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong";
 
 /**
  * Canva dans Ma carte et Affichage (v0.279). Pas encore relié : tutoriel en trois étapes et bouton « Relier mon compte Canva »
@@ -46,7 +46,7 @@ export function CanvaPanel({ status, establishmentId, establishmentName, back, k
           <CardTitle hint={<span data-canva-account>Relié au compte « {status.account ?? "Canva"} »{establishmentName ? ` pour ${establishmentName}` : ""}</span>}
             action={<ActionForm action={disconnectCanvaAction} hidden={{ establishmentId }} submit="Délier" pending="…" className="space-y-0"
               confirm="Délier le compte Canva ? Vos designs restent dans votre compte Canva."
-              buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold hover:bg-surface-2" />}>
+              buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:bg-surface-2" />}>
             Canva
           </CardTitle>
           {status.error && (

@@ -26,7 +26,7 @@ export default async function RoadmapPage() {
       <Card className="mb-6 flex flex-wrap items-start gap-4">
         <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><FlaskConical className="h-5 w-5" aria-hidden /></span>
         <div className="min-w-56 flex-1">
-          <p className="text-[15px] font-semibold text-fg">Testeurs ALTAIR {tester && <Badge tone="success">vous en faites partie</Badge>}</p>
+          <p className="text-body font-semibold text-fg">Testeurs ALTAIR {tester && <Badge tone="success">vous en faites partie</Badge>}</p>
           <p className="mt-1 text-sm leading-relaxed text-muted">
             {tester
               ? "Vous êtes prévenu dans la cloche dès qu'une idée passe « En cours » : essayez-la et dites ce que vous en pensez dans ses commentaires."
@@ -40,7 +40,7 @@ export default async function RoadmapPage() {
           const items = cols[c.code];
           return (
             <section key={c.code} aria-labelledby={`col-${c.code}`} className="min-w-0">
-              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-[15px] font-semibold text-fg">{c.title}<span className="text-xs font-normal text-muted">{items.length}</span></h2>
+              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-body font-semibold text-fg">{c.title}<span className="text-xs font-normal text-muted">{items.length}</span></h2>
               <p className="mb-3 mt-0.5 text-xs text-muted">{c.hint}</p>
               {!items.length ? <p className="rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-4 py-10 text-center text-sm text-muted">Rien pour l&apos;instant.</p> : (
                 <ul className="space-y-3">

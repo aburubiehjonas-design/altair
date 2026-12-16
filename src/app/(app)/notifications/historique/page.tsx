@@ -34,7 +34,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       </div>
       {all && stats.length > 0 && (
         <Card className="mb-4 text-sm">
-          <p className="mb-1.5 text-[15px] font-semibold text-fg">30 derniers jours</p>
+          <p className="mb-1.5 text-body font-semibold text-fg">30 derniers jours</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted">{CHANNELS.map((c) => {
             const mine = stats.filter((x) => x.channel === c.code);
             if (!mine.length) return null;

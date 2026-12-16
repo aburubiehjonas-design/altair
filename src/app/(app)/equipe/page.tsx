@@ -23,7 +23,7 @@ const SORTS = { nom: "Tri par nom", prenom: "Tri par prénom", matricule: "Tri p
 const STATUSES = { actifs: "Utilisateurs actifs", sortis: "Utilisateurs sortis", tous: "Tous les utilisateurs" } as const;
 const LEAD_ROLES: readonly Role[] = ["owner", "admin", "director", "manager"];
 const initials = (a: string, b: string) => `${a.trim()[0] ?? ""}${b.trim()[0] ?? ""}`.toUpperCase() || "?";
-const filterClass = "h-11 w-full rounded-full px-4 text-[14px]";
+const filterClass = "h-11 w-full rounded-full px-4 text-sm";
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("team.view");
@@ -54,7 +54,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">Équipe</h1>
+        <h1 className="text-3xl font-bold leading-tight tracking-[-0.025em] text-fg sm:text-display">Équipe</h1>
         <div className="flex flex-wrap items-center gap-2 max-md:hidden">
           <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}><Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel</a>
           {canManage && <Link href="/equipe/importer" className={buttonClass("secondary", "md") + " rounded-full"} data-team-import-link><Upload className="h-4 w-4" aria-hidden /> Importer</Link>}
@@ -66,7 +66,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         <div className="relative">
           <label htmlFor="t-q" className="sr-only">Rechercher</label>
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input id="t-q" name="q" type="search" defaultValue={p("q")} placeholder="Rechercher par prénom, nom ou matricule." className="h-11 w-full rounded-full pl-10 text-[14px]" />
+          <Input id="t-q" name="q" type="search" defaultValue={p("q")} placeholder="Rechercher par prénom, nom ou matricule." className="h-11 w-full rounded-full pl-10 text-sm" />
         </div>}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
           <div><label htmlFor="t-e" className="sr-only">Établissement</label>
@@ -110,7 +110,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <Link href={`/equipe/${e.id}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs touch-manipulation">
                   <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-sm font-bold text-accent">{initials(e.firstName, e.lastName)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold text-fg">{e.firstName} {e.lastName.toUpperCase()}{e.archivedAt ? " · sorti" : ""}</span>
+                    <span className="block truncate text-body font-semibold text-fg">{e.firstName} {e.lastName.toUpperCase()}{e.archivedAt ? " · sorti" : ""}</span>
                     <span className="block truncate text-meta text-muted">{establishmentName}{e.team ? ` / ${e.team}` : ""}</span>
                     <span className="mt-1 flex flex-wrap gap-1">
                       {r ? <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">{ROLE_LABEL[r]}</Badge> : <Badge className="text-xs font-medium">Sans accès</Badge>}
@@ -123,7 +123,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           })}
         </ul>
         <div className="overflow-x-auto max-md:hidden" data-team-list>
-          <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[14px]">
+          <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr className="text-left text-meta font-semibold text-fg">
                 <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>

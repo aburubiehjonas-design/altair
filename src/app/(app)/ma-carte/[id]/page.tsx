@@ -17,7 +17,7 @@ import { openCardInCanvaAction, pullCanvaDesignAction } from "../../canva/action
 import { archiveMenuCardAction, duplicateMenuCardAction } from "../actions";
 
 export const metadata: Metadata = { title: "Ma carte" };
-const small = "inline-flex h-11 items-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const small = "inline-flex h-11 items-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 
 export default async function MenuCardPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");

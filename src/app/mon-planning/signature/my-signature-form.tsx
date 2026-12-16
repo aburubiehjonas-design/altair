@@ -6,7 +6,7 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { Input } from "@/components/ui/primitives";
 import { saveMySignatureAction } from "../actions";
 
-const primary = "inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+const primary = "inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const label = "mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted";
 
 /** Ma signature (v0.286) : signature gardée (ou cadre à tracer), « Refaire ma signature », paraphe automatique modifiable. */
@@ -28,7 +28,7 @@ export function MySignatureForm({ dataUrl, initials, autoInitials, custom }: { d
         <Input id="my-ini" name="initials" defaultValue={custom ? initials : ""} placeholder={autoInitials} maxLength={12} className="w-28 font-semibold" data-my-initials />
         <p className="mt-1 text-xs text-muted">Laissé vide : {autoInitials}. Il figure en bas de chaque page de vos contrats et avenants.</p>
       </div>
-      {!redo && <button type="button" onClick={() => setRedo(true)} className="inline-flex h-11 w-full items-center justify-center rounded-[12px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong">Refaire ma signature</button>}
+      {!redo && <button type="button" onClick={() => setRedo(true)} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong">Refaire ma signature</button>}
     </ActionForm>
   );
 }

@@ -10,6 +10,7 @@ import { PurchaseError } from "@/lib/services/purchases";
 import { SalesRecipeError } from "@/lib/services/sales-recipes";
 import type { FormState } from "@/components/ui/action-form";
 import type { ImportState } from "./import-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -28,9 +29,9 @@ async function readFile(f: FormData) {
 function done(r: Awaited<ReturnType<typeof importEmployeesFile>>, what: string): ImportState {
   if (r.dryRun) {
     const n = r.lines.filter((l) => l.status === "new").length, err = r.lines.filter((l) => l.status === "error").length;
-    return { status: "preview", report: r, message: err ? `${err} ligne(s) en erreur à corriger dans le fichier ; rien n'a été créé.` : `Aperçu : ${n} ${what} à créer. Rien n'est encore enregistré.` };
+    return { status: "preview", report: r, message: err ? `${pluriel(err, "ligne")} en erreur à corriger dans le fichier ; rien n'a été créé.` : `Aperçu : ${n} ${what} à créer. Rien n'est encore enregistré.` };
   }
-  return { status: "success", report: { ...r, dryRun: false }, message: `${r.created} ${what} créé(s).` };
+  return { status: "success", report: { ...r, dryRun: false }, message: `${r.created} ${pluriel(what, "créé")}.` };
 }
 
 export async function importEmployeesAction(_p: ImportState, f: FormData): Promise<ImportState> {
@@ -57,7 +58,7 @@ export async function menuFromSalesAction(_p: FormState, f: FormData): Promise<F
     const picks = f.getAll("key").map(String).map((key) => ({ key, course: String(f.get(`course:${key}`) ?? "") }));
     const r = await createMenuFromSales(s.ctx, picks);
     revalidatePath("/configuration", "layout"); revalidatePath("/menus", "layout");
-    return { status: "success", message: `${r.created.length} fiche(s) créée(s) et reliée(s) aux ventes. Ajoutez les ingrédients pour connaître leur coût matière.` };
+    return { status: "success", message: `${pluriel(r.created.length, "fiche créée")} et reliée(s) aux ventes. Ajoutez les ingrédients pour connaître leur coût matière.` };
   } catch (e) { return { status: "error", message: message(e) }; }
 }
 
@@ -66,6 +67,6 @@ export async function suppliersFromPennylaneAction(_p: FormState, f: FormData): 
   try {
     const r = await createSuppliersFromPennylane(s.ctx, f.getAll("key").map(String));
     revalidatePath("/configuration", "layout"); revalidatePath("/fournisseurs");
-    return { status: "success", message: `${r.created.length} fournisseur(s) créé(s) depuis Pennylane.` };
+    return { status: "success", message: `${pluriel(r.created.length, "fournisseur créé")} depuis Pennylane.` };
   } catch (e) { return { status: "error", message: message(e) }; }
 }

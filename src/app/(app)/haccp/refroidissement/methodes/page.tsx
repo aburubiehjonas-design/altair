@@ -9,6 +9,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { loadScope } from "../../../scope-data";
 import { EstablishmentPicker } from "../../ui";
 import { ArchiveMethod, MethodForm } from "../cooling-forms";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Méthodes de refroidissement" };
 
@@ -24,7 +25,7 @@ export default async function CoolingMethodsPage({ searchParams }: { searchParam
       <PageHeader eyebrow="ALTAIR HACCP · Refroidissement rapide" title="Méthodes et volumes"
         description="Réglez le refroidissement selon votre matériel : cellule, bain glacé, paliers. Vous pouvez être plus strict que la règle (moins de 10 °C en 2 h), jamais moins."
         actions={<div className="flex items-end gap-2"><EstablishmentPicker action="/haccp/refroidissement/methodes" establishments={scope.establishments} selected={est?.id ?? ""} />
-          {est && <Link href={`/haccp/refroidissement?e=${est.id}`} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Retour</Link>}</div>} />
+          {est && <Link href={`/haccp/refroidissement?e=${est.id}`} className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Retour</Link>}</div>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Card className="min-w-0 xl:self-start">
@@ -33,7 +34,7 @@ export default async function CoolingMethodsPage({ searchParams }: { searchParam
             {!cells.length && <p className="mt-3 text-xs text-muted">Pour relier une cellule, ajoutez-la dans <Link href={`/haccp/equipements?e=${est.id}`} className="underline underline-offset-2">Équipements</Link> (type « Cellule de refroidissement »).</p>}
           </Card>
           <Card className="min-w-0 xl:self-start">
-            <CardTitle hint={`${methods.filter((m) => !m.method.archivedAt).length} active(s)`}>Méthodes de {est.name}</CardTitle>
+            <CardTitle hint={`${pluriel(methods.filter((m) => !m.method.archivedAt).length, "active")}`}>Méthodes de {est.name}</CardTitle>
             {!methods.length ? <p className="text-sm text-muted">Aucune méthode réglée : l&apos;équipe choisit pour l&apos;instant entre cellule, bain glacé et paliers, avec la règle de base (moins de 10 °C en 2 h).</p> : (
               <ul className="divide-y divide-border">{methods.map(({ method: m, equipmentName }) => (
                 <li key={m.id} className={`py-3 ${m.archivedAt ? "opacity-60" : ""}`} data-cooling-method={m.name}>

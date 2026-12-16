@@ -156,19 +156,19 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   // Libellés courts (audit ACHATS-002) : entiers sur un téléphone de 320 px, sans « Récepti… ».
   const label = (h: string) => MODULE_LABELS[h] ?? TAB_DEFS[h]!.label;
   return (
-    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-[32px] border border-border bg-surface/95 p-1 max-[359px]:inset-x-1 max-[359px]:gap-0 max-[359px]:p-0.5 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden">
+    <nav aria-label="Module Achats" data-module-tabbar className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-4xl border border-border bg-surface/95 p-1 max-[359px]:inset-x-1 max-[359px]:gap-0 max-[359px]:p-0.5 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden">
       {hrefs.map((href) => {
         const active = href === current;
         const Icon = TAB_DEFS[href]!.icon;
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}>
             {href === "/achats/accueil" ? <AltairMark className="h-7 w-7 shrink-0" title="" /> : <Icon className="h-6 w-6 shrink-0" aria-hidden />}
             <span className="max-w-full truncate sm:px-0.5">{label(href)}</span>
           </Link>
         );
       })}
-      <label htmlFor="nav-toggle" className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-[26px] text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation" data-module-more>
+      <label htmlFor="nav-toggle" className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation" data-module-more>
         <Menu className="h-6 w-6 shrink-0" aria-hidden /><span className="max-w-full truncate sm:px-0.5">Plus</span>
       </label>
     </nav>

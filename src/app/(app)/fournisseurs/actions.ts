@@ -13,6 +13,9 @@ import type { AddressLookupState } from "../equipe/actions";
 import { SupplierDeletionError, deleteSuppliers, previewSupplierDeletion, type SupplierDeletionPreview } from "@/lib/services/supplier-deletion";
 import { ZodError } from "zod";
 import { DirectoryError, SupplierLogoError, saveSupplierLogo, suggestSuppliers, type SupplierSuggestion } from "@/lib/services/supplier-directory";
+import { SupplierPackageError, importSupplierPackage, previewSupplierPackage, type PackageImportResult, type PackagePreview } from "@/lib/services/supplier-package";
+import { readSupplierPackage } from "@/lib/purchasing/supplier-package";
+import { listEstablishments } from "@/lib/services/structure";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
 
@@ -104,6 +107,49 @@ export async function importCatalogueAction(f: FormData): Promise<CatalogueState
   } catch (e) { return importError(e); }
 }
 
+export type PackageState =
+  | { status: "idle" }
+  | { status: "error"; message: string }
+  | { status: "preview"; preview: PackagePreview; fileName: string }
+  | { status: "done"; result: PackageImportResult };
+
+async function packageOf(f: FormData) {
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) throw new SupplierPackageError("Déposez le fichier .zip exporté depuis l'autre établissement.");
+  return { name: file.name, pkg: readSupplierPackage(new Uint8Array(await file.arrayBuffer())) };
+}
+const packageError = (e: unknown): PackageState => {
+  if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[fournisseurs] import paquet", e);
+  return { status: "error", message: "Erreur technique : fichier non importé." };
+};
+
+/** « Depuis un autre établissement ALTAIR » (v0.517) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
+export async function previewPackageAction(f: FormData): Promise<PackageState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    const { name, pkg } = await packageOf(f);
+    const ests = (await listEstablishments(s.ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+    return { status: "preview", preview: await previewSupplierPackage(s.ctx, pkg, ests), fileName: name };
+  } catch (e) { return packageError(e); }
+}
+
+/** Importe les fournisseurs cochés (fiche, planning, logo), la mercuriale si demandé et les numéros client saisis. */
+export async function importPackageAction(f: FormData): Promise<PackageState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    const { name, pkg } = await packageOf(f);
+    const only = f.getAll("only").map(String);
+    const customerRefs: Record<string, string> = {};
+    for (const [k, v] of f.entries()) if (k.startsWith("ref-") && typeof v === "string") customerRefs[k.slice(4)] = v;
+    const est = String(f.get("establishmentId") ?? "") || null;
+    const result = await importSupplierPackage(s.ctx, pkg, { only, withMercuriale: f.get("mercuriale") === "1", establishmentId: est, customerRefs, fileName: name });
+    revalidatePath("/fournisseurs", "layout");
+    revalidatePath("/achats", "layout");
+    revalidatePath("/stocks", "layout");
+    return { status: "done", result };
+  } catch (e) { return packageError(e); }
+}
 
 /** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.336 : le restaurant les gère lui-même). */
 export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {

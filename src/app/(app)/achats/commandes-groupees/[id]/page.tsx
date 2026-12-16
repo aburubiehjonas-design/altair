@@ -11,11 +11,12 @@ import { listEstablishments } from "@/lib/services/structure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commande groupée" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-meta font-semibold";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-meta font-semibold";
 
 export default async function OrderGroupPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");
@@ -31,7 +32,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats · commande groupée" title={`${g.number ?? "Commande groupée (brouillon)"} · ${supplier.name}`}
-        description={`${orders.length} établissement(s) · livraison le ${day(g.expectedDate)}${g.comment ? ` · ${g.comment}` : ""}`}
+        description={`${pluriel(orders.length, "établissement")} · livraison le ${day(g.expectedDate)}${g.comment ? ` · ${g.comment}` : ""}`}
         actions={<div className="flex flex-wrap items-center gap-2"><Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>{GROUP_STATUS[g.status]}</Badge>
           {mailto && <a href={mailto} className={buttonClass("secondary", "sm")}><Mail className="h-4 w-4" /> E-mail au fournisseur</a>}
           <Link href="/achats/commandes-groupees" className="text-sm text-muted hover:text-fg">← Commandes groupées</Link></div>} />

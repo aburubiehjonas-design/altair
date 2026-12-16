@@ -111,7 +111,7 @@ export function LabelForm({ kinds, establishmentId, recipes, items, canManage, t
           <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
           <span className="min-w-0 flex-1 font-medium">{s.message}</span>
           {s.pdf && s.format && (
-            <button type="button" onClick={() => launchPrint(printer, { pdf: s.pdf!, direct: s.direct, format: s.format! })} className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">
+            <button type="button" onClick={() => launchPrint(printer, { pdf: s.pdf!, direct: s.direct, format: s.format! })} className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">
               <Printer className="h-4 w-4" aria-hidden /> Relancer l&apos;impression
             </button>
           )}
@@ -138,7 +138,7 @@ export function LabelForm({ kinds, establishmentId, recipes, items, canManage, t
             <li key={c.key}>
               <button type="button" onClick={() => open(c)} data-label-choice={c.name}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-between gap-2 rounded-2xl border border-border bg-surface p-3 text-left shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 active:bg-accent-soft">
-                <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg">{c.name}</span>
+                <span className="line-clamp-2 text-body font-semibold leading-snug text-fg">{c.name}</span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">
                   {c.days !== null
                     ? <span className="rounded-full bg-success/15 px-2 py-0.5 font-semibold text-success">{kind === "temoin" ? "5 jours" : `J+${c.days}`}</span>

@@ -5,6 +5,7 @@ import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
 import { batchFromForm, OFFLINE_KEY, pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
 import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Sonde connectée active reliée à l'équipement (dernière mesure reçue, telle qu'envoyée). */
 export type RoundSensor = { name: string; temperature: string | null; at: string | null; silent: boolean; conform: boolean | null };
@@ -76,11 +77,11 @@ export function RoundForm({ establishmentId, rows, canManage = false }: { establ
           {!offline.notice && s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         </div>
         {offline.pending > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg">
-            <span>{offline.pending} relevé(s) gardé(s) sur cet appareil, en attente de réseau.{offline.failed ? ` ${offline.failed}` : ""}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg">
+            <span>{pluriel(offline.pending, "relevé gardé")} sur cet appareil, en attente de réseau.{offline.failed ? ` ${offline.failed}` : ""}</span>
             <span className="flex gap-2">
-              <button type="button" onClick={offline.flush} className="min-h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Envoyer maintenant</button>
-              {offline.failed && <button type="button" onClick={offline.dropFailed} className="min-h-11 rounded-[10px] border border-danger/25 bg-danger/8 px-3 text-sm font-semibold text-danger hover:border-danger">Supprimer les relevés refusés</button>}
+              <button type="button" onClick={offline.flush} className="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Envoyer maintenant</button>
+              {offline.failed && <button type="button" onClick={offline.dropFailed} className="min-h-11 rounded-btn border border-danger/25 bg-danger/8 px-3 text-sm font-semibold text-danger hover:border-danger">Supprimer les relevés refusés</button>}
             </span>
           </div>
         )}
@@ -113,7 +114,7 @@ function useOfflineQueue(establishmentId: string) {
         writeQueue(store(), rest);
         if (r.ok) sent += b.entries.length; else setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.message}` });
       }
-      if (sent) setNotice({ tone: "success", text: `${sent} relevé(s) saisi(s) hors ligne envoyé(s).` });
+      if (sent) setNotice({ tone: "success", text: `${pluriel(sent, "relevé saisi")} hors ligne envoyé(s).` });
     } finally {
       busy.current = false;
       notifyStored();
@@ -131,13 +132,13 @@ function useOfflineQueue(establishmentId: string) {
     const q = [...readQueue(store()), b];
     if (!writeQueue(store(), q)) { setNotice({ tone: "danger", text: "Pas de réseau et stockage de l'appareil indisponible : notez les relevés et saisissez-les au retour du réseau." }); return false; }
     notifyStored();
-    setNotice({ tone: "warning", text: `Envoi impossible pour le moment : ${b.entries.length} relevé(s) gardé(s) sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.` });
+    setNotice({ tone: "warning", text: `Envoi impossible pour le moment : ${pluriel(b.entries.length, "relevé gardé")} sur l'appareil avec l'heure de saisie. Envoi automatique dès que le serveur répond.` });
     return true;
   };
   const dropFailed = () => { const q = readQueue(store()).filter((b) => !b.error); writeQueue(store(), q); notifyStored(); setNotice(null); };
   const mine = queue.filter((b) => b.establishmentId === establishmentId);
   const failedN = pendingCount(mine.filter((b) => b.error));
-  return { pending: pendingCount(mine), failed: failedN ? `${failedN} refusé(s) : ${mine.find((b) => b.error)?.error}` : "", notice, keep, clearNotice: () => setNotice(null), flush: () => void flush(), dropFailed };
+  return { pending: pendingCount(mine), failed: failedN ? `${pluriel(failedN, "refusé")} : ${mine.find((b) => b.error)?.error}` : "", notice, keep, clearNotice: () => setNotice(null), flush: () => void flush(), dropFailed };
 }
 
 function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManage: boolean }) {
@@ -165,7 +166,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
       <div role="radiogroup" aria-label={`Mode de relevé ${r.name}`} className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
         {([["sonde", "Sonde connectée"], ["manuel", "Manuel"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
-            className={`min-h-11 rounded-[10px] text-sm font-semibold ${mode === k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>{l}</button>
+            className={`min-h-11 rounded-btn text-sm font-semibold ${mode === k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>{l}</button>
         ))}
       </div>
       {mode === "sonde" && (
@@ -204,7 +205,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
         </div>
       )}
       <details className="mt-2"><summary className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">Ajouter un commentaire</summary>
-        <input name={`c:${r.id}`} aria-label={`Commentaire ${r.name}`} maxLength={500} className="mt-2 h-10 w-full rounded-[10px] border border-border px-3 text-sm text-fg" />
+        <input name={`c:${r.id}`} aria-label={`Commentaire ${r.name}`} maxLength={500} className="mt-2 h-10 w-full rounded-btn border border-border px-3 text-sm text-fg" />
       </details>
     </li>
   );

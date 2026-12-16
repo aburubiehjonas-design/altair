@@ -65,7 +65,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
           <div className="space-y-6">
             {byDay(shown).map(([d, list]) => (
               <div key={d}>
-                <h2 className="mb-3 text-[15px] font-medium text-muted">{longDay(d)}</h2>
+                <h2 className="mb-3 text-body font-medium text-muted">{longDay(d)}</h2>
                 <ul className="grid gap-3">
                   {list.map(({ inv, establishmentName, lines, liquide, solideAlimentaire, solideNonAlimentaire }) => {
                     const done = inv.status === "validated";
@@ -78,7 +78,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted">{done ? "Terminé" : "Brouillon"}</span>
-                            <span className="block text-[17px] font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
+                            <span className="block text-lead font-bold leading-snug">{inv.label ?? `Inventaire du ${day(inv.countDate)}`}</span>
                             <span className="block text-sm text-muted">{establishmentName}</span>
                           </span>
                           <span className="w-full shrink-0 sm:w-48">

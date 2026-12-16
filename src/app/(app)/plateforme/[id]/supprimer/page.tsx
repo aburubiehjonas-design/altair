@@ -8,6 +8,7 @@ import { clientDeletionPreview } from "@/lib/services/platform-admin";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, Input, Label } from "@/components/ui/primitives";
 import { deleteClientAction } from "../../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Supprimer un client · Administration ALTAIR" };
 export const dynamic = "force-dynamic";
@@ -26,10 +27,10 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
         {blocker ? <Alert tone="warning" title={blocker} /> : (
           <>
             <Alert tone="danger" title="Définitif">
-              {c.companies.length} société(s), {c.establishments.length} établissement(s), {c.members.length} compte(s) et toutes leurs données.
+              {pluriel(c.companies.length, "société")}, {pluriel(c.establishments.length, "établissement")}, {pluriel(c.members.length, "compte")} et toutes leurs données.
             </Alert>
             <ActionForm action={deleteClientAction} hidden={{ organizationId: c.id }} submit="Supprimer définitivement" pending="Suppression…" className="mt-5"
-              buttonClass="inline-flex h-10 w-full items-center justify-center rounded-[10px] bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50">
+              buttonClass="inline-flex h-10 w-full items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50">
               <Label htmlFor="pf-confirm">Retapez le nom</Label>
               <Input id="pf-confirm" name="confirmName" required autoComplete="off" placeholder={c.name} />
             </ActionForm>

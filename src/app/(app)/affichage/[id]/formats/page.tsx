@@ -19,7 +19,7 @@ export default async function PosterFormatsPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader eyebrow="Affichage" title={p.title} description="Le même visuel, prêt pour chaque réseau et pour l'impression."
-        actions={<Link href={`/affichage/${p.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9"><ArrowLeft size={16} aria-hidden />Modifier</Link>} />
+        actions={<Link href={`/affichage/${p.id}`} className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9"><ArrowLeft size={16} aria-hidden />Modifier</Link>} />
       <FormatsBoard id={p.id} establishmentId={p.establishmentId} title={p.title} fields={p.fields} style={p.style}
         photoUrl={p.photoMediaId && p.style.photo !== "aucune" ? `/media/${p.photoMediaId}` : null}
         bgUrl={p.backgroundId ? `/affichage/fond/${p.backgroundId}?e=${p.establishmentId}` : null}

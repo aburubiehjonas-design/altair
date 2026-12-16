@@ -58,7 +58,7 @@ export function RecipeImport() {
         <li>3. Déposez le fichier, vérifiez l&apos;aperçu, importez.</li>
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <a href="/menus/importer/modele" download className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border px-4 text-sm font-medium text-fg hover:bg-surface-2"><Download className="h-4 w-4" /> Télécharger le modèle Excel</a>
+        <a href="/menus/importer/modele" download className="inline-flex h-10 items-center gap-2 rounded-btn border border-border px-4 text-sm font-medium text-fg hover:bg-surface-2"><Download className="h-4 w-4" /> Télécharger le modèle Excel</a>
         <input ref={input} type="file" accept=".xlsx,.csv,.txt" className="sr-only" aria-label="Fichier de fiches techniques" onChange={(e) => preview(e.target.files?.[0] ?? null)} />
         <Button type="button" onClick={() => input.current?.click()} disabled={pending}><Upload className="h-4 w-4" /> {file ? "Changer de fichier" : "Choisir le fichier"}</Button>
         {file && <span className="inline-flex items-center gap-1 text-sm text-muted"><FileSpreadsheet className="h-4 w-4" /> {file.name}</span>}

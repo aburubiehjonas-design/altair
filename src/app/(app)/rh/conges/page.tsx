@@ -12,7 +12,7 @@ import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "RH · Congés payés" };
 
-const days = (v: string) => <span className={cn(isNegative(v) && "font-semibold text-[#A3242A]")}>{fmtDays(v)}</span>;
+const days = (v: string) => <span className={cn(isNegative(v) && "font-semibold text-ko")}>{fmtDays(v)}</span>;
 
 /** RH › Congés payés (v0.295) : acquis, pris, posés à venir et solde, mois par mois (période du 1er juin au 31 mai). */
 export default async function RhLeavePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -34,7 +34,7 @@ export default async function RhLeavePage({ searchParams }: { searchParams: Prom
       <div className="mb-4 flex flex-wrap gap-1.5" data-cp-months>
         {[...new Set([...choices, month])].sort().map((m) => (
           <Link key={m} href={`/rh/conges?e=${est.id}&mois=${m}`} scroll={false} aria-current={m === month ? "page" : undefined}
-            className={cn("rounded-[10px] px-3 py-1.5 text-sm font-medium", m === month ? "border-2 border-accent font-semibold" : m > cur ? "border border-dashed border-border-strong text-muted hover:text-fg" : "bg-surface-2 text-muted hover:text-fg")}>
+            className={cn("rounded-btn px-3 py-1.5 text-sm font-medium", m === month ? "border-2 border-accent font-semibold" : m > cur ? "border border-dashed border-border-strong text-muted hover:text-fg" : "bg-surface-2 text-muted hover:text-fg")}>
             {monthShort(m)}{m === cur ? " (en cours)" : ""}{m.slice(0, 4) !== cur.slice(0, 4) && m.slice(5) === "01" ? ` ${m.slice(0, 4)}` : ""}
           </Link>
         ))}

@@ -10,6 +10,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { addAdjustmentAction, deleteAdjustmentAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Détail des congés" };
 const fr = (d: string) => d.split("-").reverse().join("/");
@@ -21,7 +22,7 @@ function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
   return (
     <div className="rounded-xl border border-border bg-surface-2/60 p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
-      <p className={cn("num mt-1.5 text-[22px] font-bold leading-none tracking-[-0.03em] text-fg", isNegative(v) && "text-danger")}>{fmtDays(v)}</p>
+      <p className={cn("num mt-1.5 text-h3 font-bold leading-none tracking-[-0.03em] text-fg", isNegative(v) && "text-danger")}>{fmtDays(v)}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
@@ -98,7 +99,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             <p>Pris<br /><strong className="tabular-nums">{fmtRestHours(rc.takenMin)}</strong></p>
             <p>Solde<br /><strong className={cn("tabular-nums", rc.balanceMin < 0 && "text-danger")}>{fmtRestHours(rc.balanceMin)}</strong>{rc.upcomingMin > 0 && <span className="block text-xs text-muted">{fmtRestHours(rc.upcomingMin)} posées à venir</span>}</p>
           </div>
-          {rc.missingContractDays > 0 && <p className="mt-2 text-xs text-warning">{rc.missingContractDays} jour(s) de repos compensateur sans durée hebdomadaire au contrat : non décomptés (Donnée manquante).</p>}
+          {rc.missingContractDays > 0 && <p className="mt-2 text-xs text-warning">{pluriel(rc.missingContractDays, "jour")} de repos compensateur sans durée hebdomadaire au contrat : non décomptés (Donnée manquante).</p>}
           {rc.weeks.length > 0 && (
             <details className="mt-3 text-sm"><summary className="cursor-pointer text-muted">Semaines créditées ({rc.weeks.length})</summary>
               <ul className="mt-2 divide-y divide-border">{rc.weeks.slice().reverse().map((w) => <li key={w.monday} className="flex justify-between py-1"><span>Semaine du {fr(w.monday)} · {fmtRestHours(w.workedMin)} travaillées</span><span className="tabular-nums">+{fmtRestHours(w.creditMin)}</span></li>)}</ul>

@@ -8,6 +8,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const idle: FormState = { status: "idle", message: null };
 const Msg = ({ s }: { s: FormState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -56,7 +57,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
           placeholder={kind === "probleme" ? "Ex. le total des ventes du lundi est faux" : kind === "question" ? "Ex. comment dupliquer une semaine de planning ?" : "Ex. pouvoir commander chez le fournisseur depuis la fiche produit"} />
       </div>
       {similar.length > 0 && kind !== "probleme" && (
-        <div className="rounded-[14px] border border-info/25 bg-info/8 px-4 py-3 text-sm" aria-live="polite">
+        <div className="rounded-tile border border-info/25 bg-info/8 px-4 py-3 text-sm" aria-live="polite">
           <p className="font-medium text-fg">Ces idées ressemblent à la vôtre : votez plutôt, elles avanceront plus vite.</p>
           <ul className="mt-2 space-y-1">{similar.map((x) => (
             <li key={x.id}><Link href={`/idees/${x.id}`} className="text-accent hover:underline">n°{x.number} · {x.title}</Link> <span className="text-xs text-muted">({statusLabels[x.status] ?? x.status}, {x.votes} voix)</span></li>
@@ -65,7 +66,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       )}
       <div>
         <Label htmlFor="fb-body">Détails</Label>
-        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
+        <textarea id="fb-body" name="body" maxLength={4000} rows={4} className="w-full rounded-btn border border-border px-3 py-2 text-sm text-fg shadow-xs"
           placeholder={kind === "probleme" ? "Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé." : "Comment vous l'utiliseriez au quotidien, ce que cela vous ferait gagner."} />
       </div>
       <div>
@@ -83,7 +84,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       </div>
       {pagePath && <p className="text-xs text-muted">Envoyé depuis la page <code>{pagePath}</code> : la page, votre rôle et la version d&apos;ALTAIR sont joints automatiquement.</p>}
       <Msg s={s} />
-      <button type="submit" disabled={pending} className="h-11 w-full rounded-[10px] bg-accent text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:h-10 sm:w-auto sm:px-6">{pending ? "Envoi…" : "Envoyer"}</button>
+      <button type="submit" disabled={pending} className="h-11 w-full rounded-btn bg-accent text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:h-10 sm:w-auto sm:px-6">{pending ? "Envoi…" : "Envoyer"}</button>
     </form>
   );
 }
@@ -97,7 +98,7 @@ export function CommentForm({ id, official }: { id: string; official: boolean })
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-c">{official ? "Répondre au nom de la direction" : "Ajouter un commentaire"}</Label>
-      <textarea id="fb-c" name="body" required minLength={2} maxLength={2000} rows={3} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
+      <textarea id="fb-c" name="body" required minLength={2} maxLength={2000} rows={3} className="w-full rounded-btn border border-border px-3 py-2 text-sm text-fg shadow-xs"
         placeholder={official ? "Merci, voici ce qu'on en pense…" : "Comment vous l'utiliseriez, un exemple, une précision…"} />
       <Button type="submit" disabled={pending}>{pending ? "Envoi…" : "Publier"}</Button>
       <Msg s={s} />
@@ -119,7 +120,7 @@ export function StatusForm({ id, status, statuses, version }: { id: string; stat
         <Select key={round} id="fb-st" name="status" value={st} onChange={(e) => setSt(e.target.value)}>{statuses.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}</Select></div>
       {st === "livree" && <div><Label htmlFor="fb-v">Livrée dans la version</Label><Input id="fb-v" name="releaseVersion" defaultValue={version} pattern="\d+\.\d+\.\d+" /></div>}
       <div><Label htmlFor="fb-n" required={st === "pas_maintenant"}>Le mot pour l&apos;équipe</Label>
-        <textarea id="fb-n" name="note" maxLength={1000} rows={2} required={st === "pas_maintenant"} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg shadow-xs"
+        <textarea id="fb-n" name="note" maxLength={1000} rows={2} required={st === "pas_maintenant"} className="w-full rounded-btn border border-border px-3 py-2 text-sm text-fg shadow-xs"
           placeholder={st === "pas_maintenant" ? "Pourquoi, en une phrase" : "Facultatif : ce qui va se passer"} /></div>
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer et prévenir"}</Button>
       <Msg s={s} />
@@ -131,7 +132,7 @@ export function MergeForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(mergeAction, idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-2" onSubmit={(e) => { if (!window.confirm("Regrouper cette idée dans l'autre ? Ses voix y seront transférées.")) { e.preventDefault(); return; } actionSubmit(e); }}>
+    <form action={action} className="space-y-2" onSubmit={(e) => confirmSubmit(e, "Regrouper cette idée dans l'autre ? Ses voix y seront transférées.", actionSubmit)}>
       <input type="hidden" name="id" value={id} />
       <Label htmlFor="fb-m">Doublon : regrouper avec l&apos;idée n°</Label>
       <div className="flex gap-2"><Input id="fb-m" name="keepNumber" inputMode="numeric" required className="w-24" placeholder="12" /><Button type="submit" variant="secondary" disabled={pending}>Regrouper</Button></div>
@@ -159,12 +160,12 @@ export function DeleteIdeaForm({ id, number, back, compact }: { id: string; numb
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} className="space-y-2" data-delete-idea={number}
-      onSubmit={(e) => { if (!window.confirm(`Supprimer définitivement l'idée n°${number} ? Ses votes, ses commentaires et sa capture seront effacés.`)) { e.preventDefault(); return; } actionSubmit(e); }}>
+      onSubmit={(e) => confirmSubmit(e, `Supprimer définitivement l'idée n°${number} ? Ses votes, ses commentaires et sa capture seront effacés.`, actionSubmit)}>
       <input type="hidden" name="id" value={id} />
       {back && <input type="hidden" name="back" value={back} />}
       <button type="submit" disabled={pending} className={compact
         ? "text-xs text-danger underline-offset-2 hover:underline disabled:opacity-50"
-        : "inline-flex h-9 items-center justify-center rounded-[10px] border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"}>
+        : "inline-flex h-9 items-center justify-center rounded-btn border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"}>
         {pending ? "Suppression…" : "Supprimer l'idée"}
       </button>
       <Msg s={s} />

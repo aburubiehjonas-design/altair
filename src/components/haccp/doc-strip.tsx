@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 type Doc = { id: string; mime: string; name: string | null };
 const idle: FormState = { status: "idle", message: null };
@@ -51,11 +52,11 @@ export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefB
           <li key={d.id} className="relative">
             <a href={`${hrefBase}/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
               {d.mime === "application/pdf"
-                ? <span className="grid h-16 w-16 place-items-center rounded-[10px] border border-border bg-surface-2 text-xs font-semibold text-danger">PDF</span>
-                : <Img src={`${hrefBase}/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />}
+                ? <span className="grid h-16 w-16 place-items-center rounded-btn border border-border bg-surface-2 text-xs font-semibold text-danger">PDF</span>
+                : <Img src={`${hrefBase}/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-btn border border-border object-cover" />}
             </a>
             {canEdit && (
-              <form action={remove} onSubmit={(e) => { if (!confirm("Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")) e.preventDefault(); }}>
+              <form action={remove} onSubmit={(e) => confirmSubmit(e, "Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")}>
                 <input type="hidden" name="id" value={d.id} />
                 <button type="submit" disabled={removing} aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50">×</button>
               </form>
@@ -65,7 +66,7 @@ export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefB
         {canEdit && (
           <li>
             <input ref={input} id={`doc-${kind}-${targetId}`} type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
-            <label htmlFor={`doc-${kind}-${targetId}`} className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation">
+            <label htmlFor={`doc-${kind}-${targetId}`} className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation">
               <span className="text-xl leading-none" aria-hidden>＋</span>{busy ? "Envoi…" : addLabel}
             </label>
           </li>

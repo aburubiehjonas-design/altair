@@ -14,6 +14,7 @@ import { Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Feuille de présence" };
 
@@ -25,9 +26,9 @@ const navBtn = "inline-flex h-9 w-9 items-center justify-center rounded-full bor
 
 /** Couleur de la preuve du jour (pastille). */
 const PROOF_DOT: Record<PresenceProof, string> = {
-  emarge: "bg-[#1F6B3A]", pointe: "bg-[#0C3974]", valide: "bg-[#0C3974]", absent: "bg-[#C0262D]", manquant: "bg-[#C0262D]", a_venir: "bg-[#B4B4B8]", absence: "", aucun: "",
+  emarge: "bg-ok", pointe: "bg-accent", valide: "bg-accent", absent: "bg-ko-bright", manquant: "bg-ko-bright", a_venir: "bg-stone", absence: "", aucun: "",
 };
-const SIGN_TONE = (s: PresenceSignature["status"]) => (s === "signe" ? "text-[#1F6B3A]" : s === "aucun" ? "text-muted" : s === "partiel" || s === "envoye" ? "text-[#9A4A12]" : "text-[#C0262D]");
+const SIGN_TONE = (s: PresenceSignature["status"]) => (s === "signe" ? "text-ok" : s === "aucun" ? "text-muted" : s === "partiel" || s === "envoye" ? "text-rust" : "text-ko-bright");
 const SOURCE: Record<string, string> = { manuel: "saisi par le responsable", telephone: "téléphone", qr: "QR code", hors_ligne: "hors ligne" };
 const pngUrl = (png: Uint8Array) => `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
 const stamp = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
@@ -164,7 +165,7 @@ function MonthTable({ rows, dates, today, dayHref, weekHref }: { rows: PresenceR
                 <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
                   <p className="font-semibold">{fmtHours(r.workedMin)}</p>
                   <p className="text-xs text-muted">prévu {fmtHours(r.plannedMin)}</p>
-                  <p className={cn("text-xs", r.daysMissing ? "font-semibold text-[#C0262D]" : "text-muted")} title={r.daysMissing ? `${r.daysMissing} jour(s) prévu(s) sans pointage` : undefined}>émargé {r.daysEmarged}/{r.daysPresent} j</p>
+                  <p className={cn("text-xs", r.daysMissing ? "font-semibold text-ko-bright" : "text-muted")} title={r.daysMissing ? `${pluriel(r.daysMissing, "jour prévu")} sans pointage` : undefined}>émargé {r.daysEmarged}/{r.daysPresent} j</p>
                 </td>
                 <td className="border-b border-border/70 px-2 py-1"><SignatureCell sig={r.signature} /></td>
                 {r.days.map((d) => <td key={d.date} className={cn("border-b border-l border-border/70 px-0.5", (wd(d.date) === 0 || wd(d.date) === 6) && "bg-surface-2/40")}><MonthCell d={d} /></td>)}
@@ -179,11 +180,11 @@ function MonthTable({ rows, dates, today, dayHref, weekHref }: { rows: PresenceR
 
 function ProofIcons({ p, proof }: { p: PresencePunch | null; proof: boolean }) {
   if (!p) return null;
-  const cls = "inline-flex h-5 w-5 items-center justify-center rounded text-[#1F6B3A] hover:bg-surface-2";
+  const cls = "inline-flex h-5 w-5 items-center justify-center rounded text-ok hover:bg-surface-2";
   return (
     <span className="ml-1 inline-flex gap-0.5 align-middle">
-      {p.photo && (proof ? <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener" className={cls} title="Voir la photo"><Camera className="h-3.5 w-3.5" aria-label="Photo" /></a> : <Camera className="h-3.5 w-3.5 text-[#1F6B3A]" aria-label="Photo prise" />)}
-      {p.signature && (proof ? <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener" className={cls} title="Voir la signature"><PenLine className="h-3.5 w-3.5" aria-label="Signature" /></a> : <PenLine className="h-3.5 w-3.5 text-[#1F6B3A]" aria-label="Signature tracée" />)}
+      {p.photo && (proof ? <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener" className={cls} title="Voir la photo"><Camera className="h-3.5 w-3.5" aria-label="Photo" /></a> : <Camera className="h-3.5 w-3.5 text-ok" aria-label="Photo prise" />)}
+      {p.signature && (proof ? <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener" className={cls} title="Voir la signature"><PenLine className="h-3.5 w-3.5" aria-label="Signature" /></a> : <PenLine className="h-3.5 w-3.5 text-ok" aria-label="Signature tracée" />)}
     </span>
   );
 }
@@ -220,7 +221,7 @@ function WeekTable({ rows, dates, dayHref, proof }: { rows: PresenceRow[]; dates
                       </>
                     )}
                     {d.workedMin != null && <p className="num font-semibold">{fmtHours(d.workedMin)}{d.validated ? <span className="ml-1 font-normal text-muted">validé</span> : null}</p>}
-                    {(d.proof === "manquant" || d.proof === "absent") && <p className="font-semibold text-[#C0262D]">{PROOF_LABELS[d.proof]}</p>}
+                    {(d.proof === "manquant" || d.proof === "absent") && <p className="font-semibold text-ko-bright">{PROOF_LABELS[d.proof]}</p>}
                   </td>
                 ))}
               </tr>
@@ -260,7 +261,7 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
               <td>{thumb(d.departure)}</td>
               <td className="num text-right text-xs">{d.breakMin != null ? `${d.breakMin} min` : "—"}</td>
               <td className="num text-right font-semibold">{d.workedMin != null ? fmtHours(d.workedMin) : "—"}{d.validated && <p className="text-xs font-normal text-muted">validé</p>}</td>
-              <td className="text-xs"><span className={cn("inline-flex items-center gap-1.5 font-semibold", d.proof === "emarge" ? "text-[#1F6B3A]" : d.proof === "manquant" || d.proof === "absent" ? "text-[#C0262D]" : "text-fg")}>{PROOF_DOT[d.proof] && <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}{PROOF_LABELS[d.proof]}</span></td>
+              <td className="text-xs"><span className={cn("inline-flex items-center gap-1.5 font-semibold", d.proof === "emarge" ? "text-ok" : d.proof === "manquant" || d.proof === "absent" ? "text-ko-bright" : "text-fg")}>{PROOF_DOT[d.proof] && <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}{PROOF_LABELS[d.proof]}</span></td>
               <td><SignatureCell sig={r.signature} /></td>
             </tr>
           );
@@ -271,7 +272,7 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
 }
 
 function Legend() {
-  const items: [string, string][] = [["bg-[#1F6B3A]", "Émargé : photo + signature sur la borne"], ["bg-[#0C3974]", "Pointé ou validé"], ["bg-[#C0262D]", "Prévu sans pointage, ou pas venu"], ["bg-[#B4B4B8]", "À venir"]];
+  const items: [string, string][] = [["bg-ok", "Émargé : photo + signature sur la borne"], ["bg-accent", "Pointé ou validé"], ["bg-ko-bright", "Prévu sans pointage, ou pas venu"], ["bg-stone", "À venir"]];
   return (
     <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" data-presence-legend>
       {items.map(([c, t]) => <span key={t} className="inline-flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", c)} aria-hidden />{t}</span>)}

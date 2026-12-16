@@ -8,6 +8,7 @@ import { CampaignError, createCampaign, deleteCampaign, duplicateCampaign, sendC
 import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -64,5 +65,5 @@ export async function sendCampaignAction(_p: FormState, f: FormData): Promise<Fo
   try { n = (await sendCampaign(s.ctx, id, todayParis())).recipients; } catch (e) { return fail(e); }
   deliverAfterResponse(s.ctx.organizationId);
   revalidatePath("/marketing", "layout");
-  return { status: "success", message: `Campagne envoyée à ${n} client(s). Les e-mails partent par lots de 50.` };
+  return { status: "success", message: `Campagne envoyée à ${pluriel(n, "client")}. Les e-mails partent par lots de 50.` };
 }

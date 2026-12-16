@@ -21,7 +21,7 @@ function Tile({ label, value, sub, tone }: { label: string; value: Money; sub?: 
   return (
     <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
       <p className="text-meta font-medium text-muted">{label}</p>
-      <p className={cn("num mt-1 text-[22px] font-bold leading-none tracking-[-0.03em] sm:text-[26px]", tone === "danger" && !value.isZero() ? "text-danger" : tone === "warning" && !value.isZero() ? "text-warning" : "text-fg")}>{formatEUR(value)}</p>
+      <p className={cn("num mt-1 text-h3 font-bold leading-none tracking-[-0.03em] sm:text-h2", tone === "danger" && !value.isZero() ? "text-danger" : tone === "warning" && !value.isZero() ? "text-warning" : "text-fg")}>{formatEUR(value)}</p>
       {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
     </div>
   );
@@ -103,11 +103,11 @@ export default async function PayablesPage({ searchParams }: { searchParams: Pro
                   <option value="all">Tous les établissements</option>
                   {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </Select>
-                <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Voir</button>
+                <button type="submit" className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Voir</button>
               </form>
             )}
-            <Link href="/finance/a-payer/fournisseurs-prevenus" className="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Fournisseurs prévenus</Link>
-            <a href={PENNYLANE_APP} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Payer dans Pennylane</a>
+            <Link href="/finance/a-payer/fournisseurs-prevenus" className="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Fournisseurs prévenus</Link>
+            <a href={PENNYLANE_APP} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong">Payer dans Pennylane</a>
           </div>
         } />
       {pl && <div className="mb-4"><Alert tone={pl.ok ? "success" : "warning"} title={pl.text} /></div>}

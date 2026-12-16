@@ -23,7 +23,7 @@ export function StarterCard({ facts, query, canManage }: { facts: StarterFacts; 
           const body = (
             <>
               {s.done ? <CheckCircle2 className="h-6 w-6 shrink-0 text-success" aria-hidden /> : <Circle className="h-6 w-6 shrink-0 text-muted" aria-hidden />}
-              <span className={cn("min-w-0 flex-1 text-[15px] font-semibold", s.done && "text-muted line-through")}>{s.label}</span>
+              <span className={cn("min-w-0 flex-1 text-body font-semibold", s.done && "text-muted line-through")}>{s.label}</span>
               {s.done ? <span className="sr-only">fait</span> : open ? <ChevronRight className="h-5 w-5 shrink-0 text-accent" aria-hidden />
                 : <span className="shrink-0 text-xs text-muted">{s.key === "releve" ? "Après les frigos" : "Responsable"}</span>}
             </>

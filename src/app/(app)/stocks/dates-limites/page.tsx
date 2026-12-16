@@ -11,6 +11,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { saveStockPreferencesAction } from "../preferences-actions";
 import { addExpiryLotAction, closeExpiryLotAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Dates limites" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -39,16 +41,16 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
         <div><label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="d-e" name="e" defaultValue={est} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card><p className="text-xs text-muted">Dates dépassées</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "perime").length}</p><p className="mt-1 text-xs text-muted">Lots dont il resterait du stock (estimation)</p></Card>
-        <Card><p className="text-xs text-muted">À surveiller</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "bientot").length}</p><p className="mt-1 text-xs text-muted">{data.alertDays === 0 ? "Date limite aujourd'hui" : `Date limite dans ${data.alertDays} jour(s) ou moins`}</p></Card>
-        <Card><p className="text-xs text-muted">Lots suivis</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{data.rows.length}</p><p className="mt-1 text-xs text-muted">Non clos</p></Card>
+        <Card><p className="text-xs text-muted">Dates dépassées</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "perime").length}</p><p className="mt-1 text-xs text-muted">Lots dont il resterait du stock (estimation)</p></Card>
+        <Card><p className="text-xs text-muted">À surveiller</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{data.rows.filter((r) => r.state === "bientot").length}</p><p className="mt-1 text-xs text-muted">{data.alertDays === 0 ? "Date limite aujourd'hui" : `Date limite dans ${pluriel(data.alertDays, "jour")} ou moins`}</p></Card>
+        <Card><p className="text-xs text-muted">Lots suivis</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{data.rows.length}</p><p className="mt-1 text-xs text-muted">Non clos</p></Card>
       </div>
 
       <Card className="mb-6">
-        <CardTitle hint="Trié du plus urgent au moins urgent. « Probablement écoulé » : le stock actuel est couvert par des lots plus récents ; clôturez-le après vérification.">{urgent.length ? `${urgent.length} lot(s) à traiter` : "Lots suivis"}</CardTitle>
+        <CardTitle hint="Trié du plus urgent au moins urgent. « Probablement écoulé » : le stock actuel est couvert par des lots plus récents ; clôturez-le après vérification.">{urgent.length ? `${pluriel(urgent.length, "lot")} à traiter` : "Lots suivis"}</CardTitle>
         {!data.rows.length ? (
           <EmptyState title="Aucun lot avec date limite">Renseignez la DLC ou la DDM à la réception d&apos;une commande (Achats › Commandes), ou ajoutez un lot ci-dessous.</EmptyState>
         ) : (
@@ -69,7 +71,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
                       <td>
                         <div className="flex flex-wrap items-center gap-2">
                           <ActionForm action={closeExpiryLotAction} hidden={{ id: r.lot.id }} submit="Clore" pending="…" className="flex items-center gap-1 space-y-0" buttonClass={small}>
-                            <select name="reason" aria-label={`Motif de clôture ${r.item.name}`} defaultValue={r.state === "perime" ? "perte" : "ecoule"} className="h-8 rounded-[10px] border border-border px-2 text-xs text-fg">
+                            <select name="reason" aria-label={`Motif de clôture ${r.item.name}`} defaultValue={r.state === "perime" ? "perte" : "ecoule"} className="h-8 rounded-btn border border-border px-2 text-xs text-fg">
                               {CLOSE_REASONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                             </select>
                           </ActionForm>
@@ -104,7 +106,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
           <Card>
             <CardTitle hint="Préférence de l'établissement, pas une règle sanitaire.">Préavis de l&apos;alerte</CardTitle>
             <ActionForm action={saveStockPreferencesAction} hidden={{ establishmentId: est }} submit="Enregistrer" className="flex flex-wrap items-end gap-3 space-y-0">
-              <div><label htmlFor="x-days" className="mb-1.5 block text-meta font-medium text-fg/90">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-full rounded-[10px] border border-border px-3 text-sm text-fg" /></div>
+              <div><label htmlFor="x-days" className="mb-1.5 block text-meta font-medium text-fg/90">Jours avant la date limite (0 à 30)</label><input id="x-days" name="expiryAlertDays" defaultValue={data.alertDays} inputMode="numeric" className="h-9 w-full rounded-btn border border-border px-3 text-sm text-fg" /></div>
             </ActionForm>
             <p className="mt-2 text-xs text-muted">L&apos;alerte apparaît dans le centre d&apos;alertes et peut déclencher une automatisation (« Produit périmé ou proche de sa date limite »).</p>
           </Card>

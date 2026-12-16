@@ -109,7 +109,7 @@ export default async function PlatformDevelopersPage() {
               <div key={k} className="rounded-xl border border-border bg-surface p-3">
                 <dt className="text-meta text-muted">{label}</dt>
                 <dd className="mt-1 text-lg font-semibold tabular-nums">{map ? nf.format(map.measures[k]) : <span className="text-sm font-normal text-muted">{MISSING}</span>}</dd>
-                {better && <dd className="text-[11px] text-muted">plus bas = mieux</dd>}
+                {better && <dd className="text-xs text-muted">plus bas = mieux</dd>}
               </div>
             ))}
           </dl>

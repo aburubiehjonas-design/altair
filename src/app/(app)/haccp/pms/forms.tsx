@@ -4,8 +4,8 @@ import { Alert } from "@/components/ui/primitives";
 import { savePmsSettingsAction, validatePmsAction, type PmsFormState } from "./actions";
 
 const idle: PmsFormState = { status: "idle", message: null };
-const input = "h-12 w-full rounded-[10px] border border-border bg-field px-3 text-base text-fg";
-const area = "w-full rounded-[10px] border border-border bg-field px-3 py-2 text-base text-fg";
+const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
+const area = "w-full rounded-btn border border-border bg-field px-3 py-2 text-base text-fg";
 type Settings = { responsibleName: string | null; onSite: boolean | null; takeaway: boolean | null; delivery: boolean | null; waterSource: string | null; waterNote: string | null; wasteNote: string | null };
 const tri = (v: boolean | null) => (v === null ? "" : v ? "oui" : "non");
 

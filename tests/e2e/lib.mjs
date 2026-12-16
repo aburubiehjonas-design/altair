@@ -56,3 +56,33 @@ export function selectModules(all, only) {
   for (const m of [...picked]) for (const dep of NEEDS[m] ?? []) picked.add(dep);
   return all.filter((m) => picked.has(m));
 }
+
+/**
+ * Accepte la prochaine confirmation (UX-19, v0.502) : la fenêtre ALTAIR (« Confirmer ») et, par sécurité, une boîte du
+ * navigateur. À appeler juste avant le clic qui la déclenche, comme `page.once("dialog")` avant.
+ */
+export function acceptNextConfirm(page) {
+  page.once("dialog", (d) => void d.accept().catch(() => {}));
+  page.locator("dialog[data-confirm-dialog] [data-confirm-ok]").click({ timeout: 20000 }).catch(() => {});
+}
+
+/**
+ * Choisit une valeur dans un filtre qui s'applique tout seul (SubmitOnChange, lot 3 UX) et attend la nouvelle adresse.
+ * Si le choix est fait avant l'hydratation de la page (écouteur pas encore posé), on envoie le formulaire nous-mêmes.
+ */
+export async function pickFilter(page, selector, option, urlPattern) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.selectOption(selector, option);
+  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
+  await page.waitForURL(urlPattern);
+}
+
+/** Même chose pour un champ date d'un filtre automatique. */
+export async function fillFilter(page, selector, value, urlPattern) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.fill(selector, value);
+  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
+  await page.waitForURL(urlPattern);
+}

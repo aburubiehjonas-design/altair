@@ -105,7 +105,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
           <input type="hidden" id={`${prefix}k-level`} name={prefix + "level"} value={cls.level} />
           <input type="hidden" id={`${prefix}k-step`} name={prefix + "step"} value={cls.step} />
           <input type="hidden" name={prefix + "category"} value={cls.category} />
-          <div className="sm:col-span-2 grid gap-3 rounded-[12px] border border-border bg-surface-2/60 p-3 sm:grid-cols-4" data-position-locked>
+          <div className="sm:col-span-2 grid gap-3 rounded-xl border border-border bg-surface-2/60 p-3 sm:grid-cols-4" data-position-locked>
             {[["Pôle", locked.pole], ["Statut", CATEGORIES.find((c) => c.code === locked.category)?.label ?? ""], ["Niveau-échelon", `${locked.level}-${locked.step}`], ["Convention", "HCR (IDCC 1979)"]].map(([l, v]) => (
               <div key={l}><p className="text-xs font-semibold uppercase tracking-wide text-muted">{l}</p><p className="text-sm font-semibold">{v}</p></div>
             ))}
@@ -137,7 +137,7 @@ export function ContractFields({ prefix = "", errors, initial }: { prefix?: stri
         <div className="flex flex-wrap items-center gap-2">
           {["35", "39", "42"].map((h) => (
             <button key={h} type="button" onClick={() => onPay("weeklyHours", h)} data-hours={h}
-              className={`h-11 rounded-[10px] border px-4 text-sm font-semibold touch-manipulation ${raw(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}>{h} h</button>
+              className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${raw(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}>{h} h</button>
           ))}
           <Input id={`${prefix}k-weeklyHours`} name={prefix + "weeklyHours"} value={pay.weeklyHours} onChange={(e) => onPay("weeklyHours", e.target.value)} inputMode="decimal" placeholder="Autre" aria-label="Autre durée (heures par semaine)" aria-invalid={!!err("weeklyHours")} className="w-28" />
         </div>

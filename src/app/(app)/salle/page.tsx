@@ -10,6 +10,7 @@ import { EstablishmentPicker } from "../haccp/ui";
 import { archiveRoomAction, createRoomAction } from "./actions";
 import { FloorCanvas } from "./floor-canvas";
 import { toCanvas } from "./to-canvas";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Plan de salle" };
 
@@ -26,7 +27,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="ALTAIR Clients" title="Plan de salle"
-        description={rooms.length ? `${rooms.length} salle(s) · ${total.tables} table(s) · ${total.seats} couvert(s) au total.` : "Dessinez vos salles et placez vos tables : rondes, carrées ou rectangulaires, avec le numéro de votre choix."}
+        description={rooms.length ? `${pluriel(rooms.length, "salle")} · ${pluriel(total.tables, "table")} · ${pluriel(total.seats, "couvert")} au total.` : "Dessinez vos salles et placez vos tables : rondes, carrées ou rectangulaires, avec le numéro de votre choix."}
         actions={<EstablishmentPicker action="/salle" establishments={scope.establishments} selected={est?.id ?? ""} />} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-6">
@@ -36,8 +37,8 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
             {rooms.map((r) => (
               <Link key={r.room.id} href={`/salle/${r.room.id}`} className="lift group block min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6">
                 <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 className="truncate text-[15px] font-semibold text-fg">{r.room.name}</h2>
-                  <span className="shrink-0 text-xs text-muted">{r.tables} table(s) · {r.seats} couv.</span>
+                  <h2 className="truncate text-body font-semibold text-fg">{r.room.name}</h2>
+                  <span className="shrink-0 text-xs text-muted">{pluriel(r.tables, "table")} · {r.seats} couv.</span>
                 </div>
                 <FloorCanvas width={r.room.widthCm} height={r.room.heightCm} items={toCanvas(r.items)} className="block h-auto w-full rounded-xl" title={`Aperçu : ${r.room.name}`} />
                 <p className="mt-3 text-meta font-medium text-accent group-hover:underline">{canManage ? "Ouvrir et modifier" : "Ouvrir"}</p>
@@ -46,7 +47,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           </div>
           {canManage && (
             <Card className="max-w-xl md:max-w-[calc(50%-0.5rem)]">
-              <h2 className="mb-3 text-[15px] font-semibold text-fg">Nouvelle salle</h2>
+              <h2 className="mb-3 text-body font-semibold text-fg">Nouvelle salle</h2>
               <ActionForm action={createRoomAction} hidden={{ establishmentId: est.id }} submit="Créer et dessiner">
                 <div><Label htmlFor="n-name" required>Nom</Label><Input id="n-name" name="name" required maxLength={60} placeholder="Ex. Salle, Terrasse, Étage" /></div>
                 <div className="grid grid-cols-2 gap-3">
@@ -59,11 +60,11 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           )}
           {canManage && archived.length > 0 && (
             <Card className="max-w-xl md:max-w-[calc(50%-0.5rem)]">
-              <h2 className="mb-3 text-[15px] font-semibold text-fg">Salles archivées</h2>
+              <h2 className="mb-3 text-body font-semibold text-fg">Salles archivées</h2>
               <ul className="divide-y divide-border">{archived.map((r) => (
                 <li key={r.room.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span>{r.room.name}</span>
-                  <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "0" }} submit="Réactiver" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border px-3 text-xs font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />
+                  <ActionForm action={archiveRoomAction} hidden={{ id: r.room.id, archived: "0" }} submit="Réactiver" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-btn border border-border px-3 text-xs font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />
                 </li>
               ))}</ul>
             </Card>

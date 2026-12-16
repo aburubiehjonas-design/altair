@@ -24,16 +24,16 @@ export function AudienceFields({ establishments, audience = "tous", styles = [],
         ))}
       </div>
       {mode === "types" && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-[10px] border border-border p-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-btn border border-border p-3">
           {Object.entries(RESTAURANT_STYLES).map(([k, label]) => (
             <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="styles" value={k} defaultChecked={styles.includes(k)} />{label}</label>
           ))}
         </div>
       )}
       {mode === "restaurants" && (
-        <div className="space-y-2 rounded-[10px] border border-border p-3">
+        <div className="space-y-2 rounded-btn border border-border p-3">
           <input id={`${idPrefix}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un restaurant ou un client" aria-label="Chercher un restaurant"
-            className="h-9 w-full rounded-[10px] border border-border px-3 text-sm" />
+            className="h-9 w-full rounded-btn border border-border px-3 text-sm" />
           <ul className="max-h-56 space-y-1 overflow-y-auto">
             {establishments.map((e) => (
               <li key={e.id} className={shown.includes(e) ? "" : "hidden"}>

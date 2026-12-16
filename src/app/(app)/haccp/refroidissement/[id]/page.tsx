@@ -27,7 +27,7 @@ export default async function CoolingDetailPage({ params, searchParams }: { para
     <>
       <PageHeader eyebrow="ALTAIR HACCP · Refroidissement rapide" title={p.productLabel}
         description={`${coolingSummaryText(p)} · démarré le ${fmtDateTime(p.startAt)} par ${r.by} · ${r.establishmentName}`}
-        actions={<Link href={`/haccp/refroidissement?e=${p.establishmentId}`} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Retour au registre</Link>} />
+        actions={<Link href={`/haccp/refroidissement?e=${p.establishmentId}`} className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2">Retour au registre</Link>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <Card className="min-w-0">
           <CardTitle hint="mesures réelles, heures du serveur">Courbe de refroidissement</CardTitle>

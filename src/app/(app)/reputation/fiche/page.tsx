@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -180,7 +181,7 @@ export default async function GoogleFichePage({ searchParams }: { searchParams: 
           <CardTitle hint="Une fiche complète remonte plus souvent dans Google Maps.">{f.completeness.pct === null ? "Fiche complète" : `Fiche complète à ${f.completeness.pct} %`}</CardTitle>
           {f.completeness.pct === null ? <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p> : !f.completeness.todo.length ? <p className="text-sm font-semibold text-success">Rien à compléter.</p> : (
             <ul className="space-y-1.5 text-sm">{f.completeness.todo.map((t) => <li key={t.label} className="flex gap-2"><span aria-hidden className="text-danger">○</span>{t.label}</li>)}
-              {f.completeness.done.map((t) => <li key={t.label} className="flex gap-2 text-muted"><span aria-hidden className="text-success">✓</span>{t.label}</li>)}</ul>
+              {f.completeness.done.map((t) => <li key={t.label} className="flex gap-2 text-muted"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />{t.label}</li>)}</ul>
           )}
           <p className="mt-3 text-xs text-muted">À compléter dans Google Business Profile ; voir aussi le <Link href="/referencement" className="underline">Référencement</Link>.</p>
         </Card>

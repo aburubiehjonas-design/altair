@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
-import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, Truck, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Heart, LayoutGrid, List, Minus, Plus, Search, ShoppingCart, Sparkles, Store, TriangleAlert, Truck, X } from "lucide-react";
 import { showAllClass } from "@/components/ui/pager";
 import { WEEKDAYS, deliveryCalendar, isDeliverable, isoWeekdayOf, orderForDeliveryLabel } from "@/lib/purchasing/order-day";
 import { familyIcon, productIllustration } from "@/lib/purchasing/product-images";
@@ -286,7 +286,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
     <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart>
       <div className="mb-4 flex items-center gap-2" data-cart-header>
         <button type="button" onClick={() => setOpen(false)} aria-label="Revenir aux produits" className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2 touch-manipulation"><ArrowLeft className="h-6 w-6" /></button>
-        <h2 className="text-[26px] font-bold leading-tight tracking-tight">Mon panier</h2>
+        <h2 className="text-h2 font-bold leading-tight tracking-tight">Mon panier</h2>
       </div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -320,7 +320,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                   <button type="button" onClick={() => setOpt(g.s.id, { pick: !o.pick })} aria-expanded={!!o.pick} data-cart-date-button
                     className={cn("flex h-12 w-full items-center gap-3 rounded-2xl border bg-surface-2/60 px-3 text-left touch-manipulation", dateOk ? "border-transparent" : "border-danger/40")}>
                     <CalendarDays className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate text-[14px]"><span className="text-muted">Livraison </span><b className={dateOk ? "text-fg" : "text-danger"}>{o.date ? dayLabel(o.date) : "à choisir"}</b></span>
+                    <span className="min-w-0 flex-1 truncate text-sm"><span className="text-muted">Livraison </span><b className={dateOk ? "text-fg" : "text-danger"}>{o.date ? dayLabel(o.date) : "à choisir"}</b></span>
                     <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted transition-transform", o.pick && "rotate-180")} aria-hidden />
                   </button>
                   {o.pick && (
@@ -367,7 +367,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                           <p className="truncate text-xs text-muted">{pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit} · <span className="num">{formatUnitPrice(off.unitPriceHt)} / {it.unit}</span></p>
                           <div className="mt-2 inline-flex items-center gap-1 rounded-2xl border border-border bg-surface p-1" data-stepper>
                             <button type="button" aria-label={`Retirer un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, -1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Minus className="h-4 w-4" /></button>
-                            <span className="w-24 text-center leading-tight"><span className="num block truncate text-[15px] font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
+                            <span className="w-24 text-center leading-tight"><span className="num block truncate text-body font-bold">{formatQuantity(line.amount)} {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}</span>
                               {pk.size && <span className="num block truncate text-xs text-muted">{formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}</span>}</span>
                             <button type="button" aria-label={`Ajouter un ${it.name}`} onClick={() => setLine(it.itemId, g.s.id, step(line.amount, 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 touch-manipulation"><Plus className="h-4 w-4" /></button>
                           </div>
@@ -445,11 +445,11 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
   return (
     <div className="pb-28 lg:pb-8" data-catalog>
       <nav aria-label="Commande" className="-mx-1 mb-3 flex gap-1 overflow-x-auto border-b border-border lg:hidden" data-order-tabs>
-        <span aria-current="page" className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-accent px-3 text-[16px] font-semibold sm:h-12 sm:text-[17px]">Commander</span>
-        <button type="button" onClick={() => setOpen(true)} className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[16px] font-medium sm:h-12 sm:text-[17px] text-muted hover:text-fg touch-manipulation">
+        <span aria-current="page" className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-accent px-3 text-base font-semibold sm:h-12 sm:text-lead">Commander</span>
+        <button type="button" onClick={() => setOpen(true)} className="-mb-px flex h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation">
           Panier{cart.length > 0 && <span className="num text-sm">{cart.length}</span>}
         </button>
-        <Link href="/achats/receptions" className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-[16px] font-medium sm:h-12 sm:text-[17px] text-muted hover:text-fg touch-manipulation">Réception</Link>
+        <Link href="/achats/receptions" className="-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-base font-medium sm:h-12 sm:text-lead text-muted hover:text-fg touch-manipulation">Réception</Link>
       </nav>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -457,7 +457,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
           <div className="sticky top-16 z-10 -mx-4 mb-2 space-y-2 bg-canvas/95 px-4 pb-2 pt-1 sm:mb-3 sm:space-y-3 sm:pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" aria-label="Fournisseurs" data-supplier-filter
-                className={cn("flex h-12 shrink-0 items-center gap-2 rounded-2xl border px-3 text-[15px] font-semibold shadow-xs touch-manipulation sm:h-14 sm:px-4", onlySup.length ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
+                className={cn("flex h-12 shrink-0 items-center gap-2 rounded-2xl border px-3 text-body font-semibold shadow-xs touch-manipulation sm:h-14 sm:px-4", onlySup.length ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
                 <Store className="h-5 w-5" aria-hidden /><span className="hidden sm:inline">Fournisseurs</span>{onlySup.length > 0 && <span className="num rounded-full bg-white/90 px-2 text-meta text-accent">{onlySup.length}</span>}<ChevronDown className="h-4 w-4" aria-hidden />
               </button>
               <label className="relative block flex-1">
@@ -475,7 +475,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0" role="group" aria-label="Filtrer">
               {chips.map((c) => (
                 <button key={c.key} type="button" onClick={() => setFilter(c.key)} aria-pressed={filter === c.key}
-                  className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pl-1.5 pr-4 text-[15px] font-semibold touch-manipulation sm:h-14 sm:pl-2", !c.image && "pl-5", filter === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg")}>
+                  className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pl-1.5 pr-4 text-body font-semibold touch-manipulation sm:h-14 sm:pl-2", !c.image && "pl-5", filter === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg")}>
                   {c.image && <ProductThumb src={c.image} size="sm" />}{c.label}
                   {c.count != null && <span className={cn("num rounded-full px-2 py-0.5 text-meta", filter === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>}
                 </button>
@@ -559,7 +559,7 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="text-[16px] font-bold leading-snug sm:text-[17px]">{it.name}</p>
+                                <p className="text-base font-bold leading-snug sm:text-lead">{it.name}</p>
                                 {it.dishes.length > 0 && <p className="truncate text-xs text-accent" title={it.dishes.join(", ")}>Sur la carte : {it.dishes.slice(0, 2).join(", ")}{it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}</p>}
                               </div>
                               <span className="sm:hidden">{heart}</span>
@@ -585,11 +585,11 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
           {pages > 1 && !showAll && (
             <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-3 py-6" data-catalog-pages>
               <button type="button" disabled={current <= 1} onClick={() => goPage(current - 1)} aria-label="Page précédente"
-                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40"><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</button>
-              <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page" data-catalog-page>{current} / {pages}</span>
+                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40"><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</button>
+              <span className="num min-w-20 text-center text-body font-semibold" aria-current="page" data-catalog-page>{current} / {pages}</span>
               <button type="button" onClick={() => setShowAll(true)} className={showAllClass + " touch-manipulation"} data-show-all="off"><List className="h-5 w-5" aria-hidden />Tout afficher</button>
               <button type="button" disabled={current >= pages} onClick={() => goPage(current + 1)} aria-label="Page suivante"
-                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-[15px] font-semibold shadow-xs touch-manipulation disabled:opacity-40">Suivant<ArrowRight className="h-5 w-5" aria-hidden /></button>
+                className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40">Suivant<ArrowRight className="h-5 w-5" aria-hidden /></button>
             </nav>
           )}
           {shown.length > 0 && <p className="mt-2 text-xs text-muted"><Link href="/produits/credits" className="hover:underline">Photos des produits : Wikimedia Commons, auteurs et licences</Link></p>}
@@ -621,11 +621,11 @@ export function CatalogShop({ establishmentId, canManage, canApprove = false, bu
           className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl items-center gap-4 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden">
           <span className="relative shrink-0"><ShoppingCart className="h-7 w-7" aria-hidden />
             <span className="num absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-md bg-white px-1 text-xs font-bold text-accent">{cart.length}</span></span>
-          <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Voir mon panier</span>
-            <span className="block text-meta opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" ? " ⚠" : ""}</span>
+          <span className="min-w-0 flex-1"><span className="block text-lead font-bold">Voir mon panier</span>
+            <span className="block text-meta opacity-80">{posteGauge?.pct != null ? <span data-cart-banner-budget>{COST_CENTER_LABELS[poste]} {posteGauge.pct} %{posteGauge.state === "depasse" && <TriangleAlert aria-label="budget dépassé" className="ml-1 inline h-3.5 w-3.5 -mt-0.5" />}</span>
               : offline ? <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               : <>{cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur{groups.length > 1 ? "s" : ""}{sharedBy ? ` · partagé` : ""}</>}</span></span>
-          <span className="num text-[17px] font-bold">{formatEUR(total)}</span>
+          <span className="num text-lead font-bold">{formatEUR(total)}</span>
           <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
         </button>
       )}
@@ -689,8 +689,8 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
           </Link></li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2"><Link href="/achats/receptions" className="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white">Voir les réceptions</Link>
-        <a href="/achats/catalogue" className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold">Nouvelle commande</a></div>
+      <div className="flex flex-wrap gap-2"><Link href="/achats/receptions" className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white">Voir les réceptions</Link>
+        <a href="/achats/catalogue" className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold">Nouvelle commande</a></div>
     </div>
   );
 }

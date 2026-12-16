@@ -36,6 +36,7 @@ import { transferTargets } from "@/lib/services/employee-transfer";
 import { transferEmployeeAction } from "../transfer-actions";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Fiche salarié" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -87,13 +88,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const candidates = tab === "acces" && canManage ? await managerCandidates(s.ctx, e.id) : [];
   return (
     <>
-      <Link href="/equipe" className="mb-3 inline-flex items-center gap-2 text-[15px] font-semibold text-fg hover:text-accent sm:mb-6"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour<span className="hidden sm:inline"> à la liste des collaborateurs</span></Link>
-      <section className="mb-4 min-w-0 rounded-[22px] bg-surface-2 p-4 sm:mb-6 sm:rounded-[28px] sm:p-8" data-employee-header>
+      <Link href="/equipe" className="mb-3 inline-flex items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:mb-6"><ArrowLeft className="h-4 w-4" aria-hidden /> Retour<span className="hidden sm:inline"> à la liste des collaborateurs</span></Link>
+      <section className="mb-4 min-w-0 rounded-card bg-surface-2 p-4 sm:mb-6 sm:rounded-sheet sm:p-8" data-employee-header>
         <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
           <div className="flex min-w-0 items-center gap-3 sm:gap-5">
-            <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-[18px] sm:h-20 sm:w-20 sm:text-[28px] font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
+            <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-lg sm:h-20 sm:w-20 sm:text-h1 font-bold text-accent">{`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}</span>
             <div className="min-w-0">
-              <h1 className="break-words text-[22px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[34px]">{e.firstName} {e.lastName.toUpperCase()}</h1>
+              <h1 className="break-words text-h3 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-display">{e.firstName} {e.lastName.toUpperCase()}</h1>
               <p className="mt-1 text-sm text-muted">Matricule {e.registryNumber}{current ? ` · ${current.position}` : ""}{e.archivedAt && <Badge className="ml-2">Sorti des effectifs</Badge>}</p>
               <RowHistory ctx={s.ctx} entityType="employee" entityId={e.id} className="mt-1" />
               {hierarchy.supervised.length > 0 && (
@@ -143,7 +144,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       {sp.avenant && (() => {
         const [weeks, delta, kind] = sp.avenant.split("~");
         const n = Number(weeks) || 0;
-        return <div className="mb-4" data-retro-impact><Alert tone="warning" title={`Avenant rétroactif enregistré : il recalcule ${n} semaine(s) déjà écoulée(s).`}>
+        return <div className="mb-4" data-retro-impact><Alert tone="warning" title={`Avenant rétroactif enregistré : il recalcule ${pluriel(n, "semaine")} déjà écoulée(s).`}>
           {delta && /^-?\d+(\.\d+)?$/.test(delta) ? <>Masse salariale {kind === "charge" ? "chargée" : "brute"} estimée sur cette période : <span className="num font-semibold">{delta.startsWith("-") ? "" : "+"}{formatEUR(Money.of(delta))}</span>. Le motif et cet effet sont inscrits au journal d&apos;audit.</> : "Effet sur la masse salariale : Donnée manquante (heures ou taux non valorisables). Le motif est inscrit au journal d'audit."}
         </Alert></div>;
       })()}
@@ -151,10 +152,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       <nav className="mb-5 flex gap-1 overflow-x-auto sm:mb-8 rounded-full border border-border bg-surface p-1.5 [scrollbar-width:none]" aria-label="Sections de la fiche">
         {TABS.map((t) => (
           <Link key={t.key} href={`/equipe/${e.id}?onglet=${t.key}`} aria-current={tab === t.key ? "page" : undefined}
-            className={cn("whitespace-nowrap rounded-full px-3.5 py-2 text-[15px] sm:px-4 sm:py-2.5", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
+            className={cn("whitespace-nowrap rounded-full px-3.5 py-2 text-body sm:px-4 sm:py-2.5", tab === t.key ? "bg-surface-2 font-semibold text-fg" : "font-medium text-muted hover:text-fg")}>{t.label}</Link>
         ))}
       </nav>
-      {tab !== "documents" && tab !== "contrats" && <h2 className="mb-6 text-[24px] font-bold tracking-[-0.02em] text-fg">{TABS.find((t) => t.key === tab)?.label}</h2>}
+      {tab !== "documents" && tab !== "contrats" && <h2 className="mb-6 text-2xl font-bold tracking-[-0.02em] text-fg">{TABS.find((t) => t.key === tab)?.label}</h2>}
 
       {tab === "informations" && (sp.modifier === "1" && canManage ? (
         <Card className="max-w-4xl">
@@ -165,7 +166,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       ) : (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card>
-            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><IdCard className="h-4 w-4" /></span>État civil</span></CardTitle>
+            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent"><IdCard className="h-4 w-4" /></span>État civil</span></CardTitle>
             <dl>
               <Row label="Prénom">{e.firstName}</Row>
               <Row label="Nom de naissance">{e.birthName}</Row>
@@ -183,7 +184,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </dl>
           </Card>
           <Card>
-            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-[10px] bg-accent-soft text-accent"><Smartphone className="h-4 w-4" /></span>Coordonnées</span></CardTitle>
+            <CardTitle><span className="inline-flex items-center gap-3"><span aria-hidden className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent"><Smartphone className="h-4 w-4" /></span>Coordonnées</span></CardTitle>
             <dl>
               <Row label="E-mail">{e.email && <a href={`mailto:${e.email}`} className="hover:text-accent">{e.email}</a>}</Row>
               <Row label="Téléphone">{e.phone && <a href={`tel:${e.phone}`} className="hover:text-accent">{formatPhone(e.phone)}</a>}</Row>
@@ -218,7 +219,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
 
       {tab === "informations" && sp.modifier !== "1" && canManage && (
         <div className="pointer-events-none sticky bottom-20 z-10 mt-8 flex justify-end sm:justify-center lg:bottom-6">
-          <Link href={`/equipe/${e.id}?modifier=1`} aria-label="Modifier les informations personnelles" className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-5 text-[15px] font-semibold text-fg shadow-float hover:border-border-strong sm:px-6"><Pencil className="h-4 w-4" aria-hidden /> Modifier<span className="hidden sm:inline"> les informations personnelles</span></Link>
+          <Link href={`/equipe/${e.id}?modifier=1`} aria-label="Modifier les informations personnelles" className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full border border-border bg-surface px-5 text-body font-semibold text-fg shadow-float hover:border-border-strong sm:px-6"><Pencil className="h-4 w-4" aria-hidden /> Modifier<span className="hidden sm:inline"> les informations personnelles</span></Link>
         </div>
       )}
 
@@ -232,7 +233,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <CardTitle hint="Sur la fiche de la personne choisie, « Supervise N personnes » apparaît sous son nom (cliquable : la liste)">Responsable hiérarchique</CardTitle>
             {canManage && !e.archivedAt ? (
               <ActionForm action={setManagerAction} hidden={{ employeeId: e.id }} submit="Enregistrer" className="flex flex-wrap items-end gap-2 space-y-0"
-                buttonClass="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+                buttonClass="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
                 <div className="min-w-[16rem]"><Label htmlFor="mgr">Responsable</Label>
                   <Select id="mgr" name="managerId" defaultValue={hierarchy.manager?.id ?? ""}><option value="">Aucun</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.firstName} {c.lastName} ({c.team})</option>)}</Select></div>
               </ActionForm>
@@ -255,17 +256,17 @@ export default async function EmployeePage({ params, searchParams }: { params: P
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
-                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
+                    <ActionForm action={accessKindAction} hidden={{ employeeId: e.id }} submit="Enregistrer les accès" buttonClass="inline-flex h-9 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
                       <AccessPartsFields defaults={access.parts} origin={origin} hidden={hiddenParts} />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && !access.shared && (!!access.lastLoginAt) && (
-                    <ActionForm action={setPasswordAction} hidden={{ employeeId: e.id }} submit="Changer le mot de passe" reset buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
+                    <ActionForm action={setPasswordAction} hidden={{ employeeId: e.id }} submit="Changer le mot de passe" reset buttonClass="inline-flex h-9 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" className="min-w-0 flex-1">
                       <PasswordField required hint="Mot de passe oublié : choisissez-en un nouveau et donnez-le au salarié. Il est déconnecté de ses appareils." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && access.parts && (
-                    <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger" />
+                    <ActionForm action={revokeAccessAction} hidden={{ employeeId: e.id }} submit="Retirer l'accès" confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter." buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger" />
                   )}
                 </div>
               )}

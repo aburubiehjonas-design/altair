@@ -36,9 +36,9 @@ const num = (n: number) => String(n).replace(".", ",");
 /** Valeur affichée dans une unité (px entiers, cm au millimètre, mm au dixième). */
 const fromMm = (mm: number, unit: SizeUnit) => (unit === "px" ? Math.round((mm / 25.4) * PX_DPI) : unit === "cm" ? Math.round(mm) / 10 : Math.round(mm * 10) / 10);
 
-const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
-const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
+const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
 const pill = (on: boolean) => `inline-flex h-10 items-center rounded-full border px-3 text-sm lg:h-8 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`;
 const PHOTO_LABEL: Record<PhotoMode, string> = { cadre: "Dans un cadre", fond: "En fond", aucune: "Sans photo" };
 
@@ -389,7 +389,7 @@ export function PosterEditor(p: PosterEditorProps) {
             {Object.keys(style.positions ?? {}).length > 0 && <button type="button" className={small} onClick={() => patchStyle({ positions: {} })}>Replacer les textes</button>}
           </div>
         )}
-        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Repères : <span className="text-[#c42f33]">ligne de coupe</span> et <span className="text-info">marge de sécurité</span> (non imprimés)</label>
+        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Repères : <span className="text-aube">ligne de coupe</span> et <span className="text-info">marge de sécurité</span> (non imprimés)</label>
         {left.length > 0 && <Alert tone="warning" title="Textes à remplacer">Il reste {left.slice(0, 6).join(", ")}{left.length > 6 ? "…" : ""} sur l&apos;affiche.</Alert>}
         {dpi !== null && dpi < MIN_PRINT_DPI && <Alert tone="warning" title={`Photo un peu petite pour ce format (${dpi} points par pouce)`}>Elle risque d&apos;être floue à l&apos;impression : choisissez une photo plus grande ou un format plus petit (150 points par pouce au minimum, 300 idéalement).</Alert>}
         {message && <Alert tone={message.tone} title={message.text} />}
@@ -412,7 +412,7 @@ export function PosterEditor(p: PosterEditorProps) {
         {tab === "textes" && !ro && (
           <>
         {!ro && (
-          <div className="space-y-2 rounded-[10px] border border-accent/30 bg-accent/5 p-3" data-poster-prompt>
+          <div className="space-y-2 rounded-btn border border-accent/30 bg-accent/5 p-3" data-poster-prompt>
             <Label htmlFor="aff-prompt"><span className="inline-flex items-center gap-1.5"><Sparkles size={15} aria-hidden /> Décrivez votre affiche</span></Label>
             <textarea id="aff-prompt" className={area} rows={3} maxLength={600} value={prompt} onChange={(e) => onPrompt(e.target.value)}
               placeholder="Ex. : soirée match PSG contre OM samedi 21h, pinte à 5 €, fond bleu marine, texte justifié, 30 x 40 cm" />
@@ -490,10 +490,10 @@ export function PosterEditor(p: PosterEditorProps) {
                 <p className="text-sm font-medium">Fond d&apos;affiche</p>
                 <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto">
                   <button type="button" onClick={() => { setBackgroundId(null); setDirty(true); }} aria-pressed={!backgroundId}
-                    className={`grid aspect-[3/4] place-items-center rounded-[8px] border text-xs ${!backgroundId ? "border-accent ring-2 ring-accent" : "border-border"}`} style={{ background: style.colors.fond, color: style.colors.texte }}>Couleur seule</button>
+                    className={`grid aspect-[3/4] place-items-center rounded-lg border text-xs ${!backgroundId ? "border-accent ring-2 ring-accent" : "border-border"}`} style={{ background: style.colors.fond, color: style.colors.texte }}>Couleur seule</button>
                   {themeBackgrounds.map((b) => (
                     <button key={b.id} type="button" title={b.title} aria-label={`Fond : ${b.title}`} aria-pressed={backgroundId === b.id} onClick={() => { setBackgroundId(b.id); setDirty(true); }}
-                      className={`overflow-hidden rounded-[8px] border ${backgroundId === b.id ? "border-accent ring-2 ring-accent" : "border-border"}`}>
+                      className={`overflow-hidden rounded-lg border ${backgroundId === b.id ? "border-accent ring-2 ring-accent" : "border-border"}`}>
                       <Img src={b.thumbUrl} alt="" loading="lazy" className="aspect-[3/4] w-full object-cover" />
                     </button>
                   ))}

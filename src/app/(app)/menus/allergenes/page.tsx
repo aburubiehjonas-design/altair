@@ -12,6 +12,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { setAllergenPageAction } from "./actions";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Matrice des allergènes" };
 
@@ -41,14 +42,14 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
         <div className="space-y-6">
           {toCheck.length > 0 && (
             <div className="print:hidden">
-              <Alert tone="warning" title={`${toCheck.length} plat(s) contiennent des produits aux allergènes non vérifiés`}>
+              <Alert tone="warning" title={`${pluriel(toCheck.length, "plat")} contiennent des produits aux allergènes non vérifiés`}>
                 Vérifiez sur l&apos;étiquette du fournisseur, cochez les allergènes de ces produits puis « J&apos;ai vérifié les allergènes » (même s&apos;ils n&apos;en ont aucun). D&apos;ici là, ces plats ne sont jamais présentés comme sans allergène : {[...new Set(toCheck.flatMap((d) => d.undeclared))].slice(0, 12).join(", ")}{new Set(toCheck.flatMap((d) => d.undeclared)).size > 12 ? "…" : ""}.
               </Alert>
             </div>
           )}
           <div className="overflow-x-auto rounded-[var(--radius-card)] border border-border bg-surface shadow-xs print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
             <p className="hidden p-2 text-sm print:block"><strong>{est?.name ?? ""}</strong> · Allergènes à déclaration obligatoire (règlement UE 1169/2011) · Édité le {today}{updatedAt ? ` · fiches mises à jour le ${fmt(updatedAt)}` : ""}</p>
-            <table className="w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-[9px]">
+            <table className="w-full min-w-[900px] border-collapse text-sm print:min-w-0 print:text-xs">
               <thead>
                 <tr className="border-b border-border">
                   <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-2.5 text-left align-bottom text-xs font-semibold text-muted">Plat</th>
@@ -90,8 +91,8 @@ export default async function AllergenMatrixPage({ searchParams }: { searchParam
           {canManage && (
             <div className="mt-3 flex flex-wrap gap-2">
               {!page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "activer" }} submit="Activer la page publique" />}
-              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }} submit="Changer d'adresse" confirm="L'ancien QR ne fonctionnera plus. Continuer ?" buttonClass="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
-              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "desactiver" }} submit="Désactiver" buttonClass="inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }} submit="Changer d'adresse" confirm="L'ancien QR ne fonctionnera plus. Continuer ?" buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
+              {page?.enabled && <ActionForm action={setAllergenPageAction} hidden={{ establishmentId: est.id, do: "desactiver" }} submit="Désactiver" buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50" />}
             </div>
           )}
         </Card>

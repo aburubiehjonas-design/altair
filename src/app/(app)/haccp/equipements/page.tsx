@@ -50,14 +50,14 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
                         <td className="text-right whitespace-nowrap">
                           {canManage && (
                             <span className="inline-flex items-center gap-1 text-xs">
-                              {!e.archivedAt && <Link href={`/haccp/equipements?e=${est.id}&edit=${e.id}`} className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-meta font-semibold text-accent hover:bg-accent-soft">Modifier</Link>}
+                              {!e.archivedAt && <Link href={`/haccp/equipements?e=${est.id}&edit=${e.id}`} className="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-accent hover:bg-accent-soft">Modifier</Link>}
                               {e.archivedAt ? (
                                 <form action={archiveEquipmentAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="archived" value="0" />
-                                  <button type="submit" className="inline-flex h-8 items-center rounded-[10px] px-2.5 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg">Réactiver</button></form>
+                                  <button type="submit" className="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg">Réactiver</button></form>
                               ) : (
                                 <ActionForm action={deleteEquipmentAction} hidden={{ id: e.id }} className="space-y-0" submit="Supprimer" pending="…"
                                   confirm={`Supprimer « ${e.name} » ? S'il a déjà des relevés, ils restent dans les registres.`}
-                                  buttonClass="inline-flex h-8 items-center rounded-[10px] px-2.5 text-meta font-semibold text-danger hover:bg-danger/10 disabled:opacity-50" />
+                                  buttonClass="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-danger hover:bg-danger/10 disabled:opacity-50" />
                               )}
                             </span>
                           )}

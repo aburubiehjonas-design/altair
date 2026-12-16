@@ -19,8 +19,8 @@ import { RowHistory } from "@/components/ui/row-history";
 export const metadata: Metadata = { title: "Devis" };
 const eur = (v: string) => formatEUR(Money.of(v));
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const btn = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold lg:h-9";
-const small = "h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold lg:h-9";
+const btn = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold lg:h-9";
+const small = "h-11 rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm font-semibold lg:h-9";
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("quotes.view");
@@ -69,15 +69,15 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           </Card>
           {(q.notes || q.terms) && (
             <Card className="min-w-0 text-sm">
-              {q.notes && <><h2 className="mb-1.5 text-[15px] font-semibold text-fg">Précisions</h2><p className="mb-3 whitespace-pre-line">{q.notes}</p></>}
-              {q.terms && <><h2 className="mb-1.5 text-[15px] font-semibold text-fg">Conditions</h2><p className="whitespace-pre-line text-muted">{q.terms}</p></>}
+              {q.notes && <><h2 className="mb-1.5 text-body font-semibold text-fg">Précisions</h2><p className="mb-3 whitespace-pre-line">{q.notes}</p></>}
+              {q.terms && <><h2 className="mb-1.5 text-body font-semibold text-fg">Conditions</h2><p className="whitespace-pre-line text-muted">{q.terms}</p></>}
             </Card>
           )}
         </div>
 
         <div className="min-w-0 space-y-6">
           <Card className="min-w-0 text-sm">
-            <h2 className="mb-3 text-[15px] font-semibold text-fg">Client</h2>
+            <h2 className="mb-3 text-body font-semibold text-fg">Client</h2>
             <p className="font-medium">{q.clientName}</p>
             {q.clientCompany && <p>{q.clientCompany}</p>}
             {q.clientEmail && <p><a href={`mailto:${q.clientEmail}`} className="text-accent hover:underline">{q.clientEmail}</a></p>}
@@ -88,7 +88,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
 
           {manage && (
             <Card className="min-w-0 space-y-4">
-              <h2 className="text-[15px] font-semibold text-fg">Suivi</h2>
+              <h2 className="text-body font-semibold text-fg">Suivi</h2>
               {["brouillon", "envoye"].includes(q.status) && (
                 <div>
                   <ActionForm action={sendQuoteAction} hidden={{ ...hid, email: mail && q.clientEmail ? "1" : "0" }} submit={q.status === "envoye" ? "Renvoyer (nouveau lien)" : mail && q.clientEmail ? "Envoyer au client par e-mail" : "Marquer envoyé et obtenir le lien"} pending="Envoi…" />

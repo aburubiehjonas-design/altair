@@ -17,8 +17,8 @@ const toneStyle = (c: PackCode | TodoModule) => ({ "--tone": `var(--mod-${c})`, 
 /** Couleur de pastille par niveau (mêmes tons que RH « À surveiller »). */
 const LEVEL_TONE: Record<TodoLevel, { text: string; dot: string }> = {
   urgent: { text: "text-danger", dot: "bg-danger" },
-  semaine: { text: "text-warning", dot: "bg-[#D9930D]" },
-  temps: { text: "text-accent", dot: "bg-[#6b8fc4]" },
+  semaine: { text: "text-warning", dot: "bg-wait" },
+  temps: { text: "text-accent", dot: "bg-navy-dot" },
 };
 const MODULE_ICON: Record<TodoModule, LucideIcon> = { haccp: ShieldCheck, rh: CalendarRange, achats: Boxes, marketing: Megaphone, finance: LineChart };
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
@@ -40,7 +40,7 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
       <div className="mb-5 flex flex-col gap-4 sm:mb-6 lg:flex-row lg:items-end lg:justify-between" data-home-todo-head>
         <div className="min-w-0">
           <p className="text-meta font-medium text-muted">Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}</p>
-          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">À faire</h1>
+          <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">À faire</h1>
           {todo.tasks.length > 0 && (
             <p className="mt-1 text-sm text-muted" data-home-todo-total>
               {time === null ? `${plural(todo.tasks.length, "tâche")} · environ ${formatMinutes(minutes)}` : `${shown.length > 1 ? `Les ${shown.length} tâches les plus importantes` : "La tâche la plus importante"} · ${formatMinutes(minutes)}`}
@@ -61,8 +61,8 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
       {hiddenNotice && <div className="mb-6"><Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">Elle fait partie d&apos;un module qui n&apos;est pas activé sur ce compte.</Alert></div>}
 
       {todo.tasks.length === 0 ? (
-        <div className="flex items-center gap-4 rounded-[16px] bg-[#D9EEDD] px-5 py-4 text-[#1F4D2E]" data-home-todo-empty>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1F6B3A] text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
+        <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
           <div><p className="text-lg font-semibold">Rien à faire</p><p className="text-sm">Tout est à jour dans vos modules.</p></div>
         </div>
       ) : (
@@ -86,11 +86,11 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
                         <Link href={t.href} className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}>
                           <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
                           <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2 block text-[15px] font-semibold leading-snug text-fg sm:truncate">{t.title}</span>
+                            <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg sm:truncate">{t.title}</span>
                             <span className={`line-clamp-2 block text-meta leading-snug sm:truncate ${urgent ? "font-semibold text-danger" : "text-muted"}`}>{t.detail}</span>
                           </span>
                           <span className="shrink-0 whitespace-nowrap text-xs text-muted">{formatMinutes(t.minutes)}</span>
-                          <span className={`hidden shrink-0 rounded-[10px] px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
+                          <span className={`hidden shrink-0 rounded-btn px-3.5 py-2 text-meta font-semibold sm:inline-block sm:min-w-24 sm:text-center ${urgent || t.level === "semaine" ? "bg-accent text-white" : "bg-surface-2 text-accent"}`}>{t.action}</span>
                           <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-muted sm:hidden" />
                         </Link>
                       </li>
@@ -125,7 +125,7 @@ export function PacksHome({ ctx, firstName, packs, hiddenNotice, todo, time, lon
           const n = todo.byModule[p.code] ?? 0;
           const body = (
             <>
-              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-4 w-4" /></span>
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1 truncate">{p.label}</span>
               {n > 0 && <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>{n}</span>}
             </>

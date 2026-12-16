@@ -17,7 +17,7 @@ export function Stat({ label, v, negative = false, hint }: { label: string; v: s
   return (
     <div className="rounded-2xl border border-border bg-surface-2/60 p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
-      <p className={cn("num mt-1.5 text-[22px] font-bold leading-none tracking-[-0.03em] text-fg", negative && "text-danger")}>{v}</p>
+      <p className={cn("num mt-1.5 text-h3 font-bold leading-none tracking-[-0.03em] text-fg", negative && "text-danger")}>{v}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );

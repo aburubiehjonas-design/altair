@@ -11,10 +11,11 @@ import { EstablishmentPicker } from "../ui";
 import { cancelLabVisitAction, recordLabVisitAction, saveLabContractAction, setLabResultAction } from "./actions";
 import { LabDocs } from "./lab-docs";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Prélèvements laboratoire" };
 const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const tone = (r: string) => (r === "conforme" ? "success" : r === "non_conforme" ? "danger" : "warning") as "success" | "danger" | "warning";
 
 /** Prélèvements laboratoire (v0.252) : passages, rapports et contrat, sur le modèle des nuisibles. */
@@ -38,11 +39,11 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
             {o.late && <Alert tone="danger" title={`Passage prévu vers le ${fr(o.nextDue)} : en retard`}>Appelez le laboratoire, puis notez le passage.</Alert>}
             {o.contractExpired && <Alert tone="danger" title={`Contrat échu le ${fr(c?.endsOn ?? null)}`}>Renouvelez-le ou enregistrez le nouveau contrat.</Alert>}
             <div className="grid grid-cols-3 gap-3">
-              <Card><p className="text-xs font-medium text-muted">Passages sur 12 mois</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-tight text-fg">{o.last12}{c?.visitsPerYear ? <span className="text-sm font-medium tracking-normal text-muted"> / {c.visitsPerYear} prévus</span> : null}</p></Card>
-              <Card><p className="text-xs font-medium text-muted">Non conformes</p><p className={`num mt-2 text-[26px] font-bold leading-none tracking-tight ${o.nonConform ? "text-danger" : "text-fg"}`}>{o.nonConform}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Passages sur 12 mois</p><p className="num mt-2 text-h2 font-bold leading-none tracking-tight text-fg">{o.last12}{c?.visitsPerYear ? <span className="text-sm font-medium tracking-normal text-muted"> / {c.visitsPerYear} prévus</span> : null}</p></Card>
+              <Card><p className="text-xs font-medium text-muted">Non conformes</p><p className={`num mt-2 text-h2 font-bold leading-none tracking-tight ${o.nonConform ? "text-danger" : "text-fg"}`}>{o.nonConform}</p></Card>
               <Card><p className="text-xs font-medium text-muted">Prochain passage</p><p className="num mt-2 text-lg font-bold tracking-tight text-fg">{o.nextDue ? fr(o.nextDue) : "Donnée manquante"}</p></Card>
             </div>
-            <h2 className="pt-2 text-[15px] font-semibold text-fg">Registre des passages (3 ans)</h2>
+            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (3 ans)</h2>
             {!o.visits.length ? <EmptyState title="Aucun passage enregistré">Notez le prochain passage du laboratoire avec le formulaire.</EmptyState> : o.visits.map((v) => (
               <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -98,7 +99,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
               {c && (
                 <ul className="mb-3 space-y-1 text-sm">
                   <li className="font-semibold">{c.providerName}</li>
-                  <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
+                  <li className="text-muted">{c.visitsPerYear ? `${pluriel(c.visitsPerYear, "passage")} par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
                   {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[formatPhone(c.contactPhone), c.contactEmail].filter(Boolean).join(" · ")}</li>}
                   <li className="pt-1"><span className="text-meta font-medium text-fg">Contrat signé</span>
                     {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <LabDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}

@@ -12,6 +12,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { applyAutoPlanningAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Planning proposé" };
 
@@ -42,7 +43,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
               <form method="get" action="/planning/proposition" className="flex items-center gap-2">
                 <input type="hidden" name="semaine" value={monday} />
                 <Select name="e" defaultValue={est.id} aria-label="Établissement" className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
-                <SubmitOnChange /><button type="submit" className="h-9 rounded-[10px] px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
+                <SubmitOnChange /><button type="submit" className="h-9 rounded-btn px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Afficher</button>
               </form>
             )}
             <Link href={`${base}&semaine=${addDays(monday, -7)}`} className={buttonClass("ghost", "sm") + " h-9"}>← Semaine précédente</Link>
@@ -83,7 +84,7 @@ export default async function PlanningProposalPage({ searchParams }: { searchPar
       </Card>
 
       <Card className="mt-6" data-auto-shifts>
-        <CardTitle hint={p.unassigned ? `${p.unassigned} shift(s) à pourvoir : personne de l'équipe n'est disponible dans les limites légales.` : "Chaque salarié reste dans les limites HCR (durée par jour, 48 h, 11 h de repos, 2 jours de repos)."}>
+        <CardTitle hint={p.unassigned ? `${pluriel(p.unassigned, "shift")} à pourvoir : personne de l'équipe n'est disponible dans les limites légales.` : "Chaque salarié reste dans les limites HCR (durée par jour, 48 h, 11 h de repos, 2 jours de repos)."}>
           Shifts proposés ({p.shifts.length})
         </CardTitle>
         {!p.shifts.length ? <p className="text-sm text-muted">Rien à ajouter : le planning de cette semaine couvre déjà le besoin prévu (ou aucun horaire habituel n&apos;est connu).</p> : (

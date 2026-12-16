@@ -131,7 +131,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
         <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
       </aside>
-      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-[#13213f]/40 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
+      <label htmlFor="nav-toggle" className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden" aria-hidden />
       <div className="flex min-w-0 flex-col">
         {/* Assistance de l'administrateur ALTAIR (connecté sur le compte du client) : toujours visible, « Quitter » ramène à la console. */}
         {s.assistance && (
@@ -175,7 +175,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {!storeApp && restaurants && <RestaurantSwitcher compact action={switchRestaurantAction} current={restaurants.current} groups={restaurants.groups} back={await requestPath()} />}
           {account}
         </header>
-        <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-[28px] lg:border-l lg:border-t lg:border-border">
+        <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-sheet lg:border-l lg:border-t lg:border-border">
           <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 lg:px-10 lg:py-9"><Suspense fallback={null}><KeepScroll /><ScrollRegions /></Suspense>{storeApp && <AppPushBridge />}<Breadcrumbs categories={categories} />{children}</main>
           {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />

@@ -6,6 +6,7 @@ import { haccpAllergens } from "@/lib/services/allergen-matrix";
 import { dishesToComplete } from "@/lib/haccp/allergens";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { TeamAllergens } from "./team-allergens";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Allergènes" };
 
@@ -29,10 +30,10 @@ export default async function HaccpAllergensPage() {
       ) : (
         <div className="space-y-5">
           {toComplete.length > 0 && (
-            <Alert tone="warning" title={`${toComplete.length} plat(s) à compléter`}>
+            <Alert tone="warning" title={`${pluriel(toComplete.length, "plat")} à compléter`}>
               <ul className="mt-1 space-y-0.5" data-allergens-missing>
                 {toComplete.slice(0, 8).map((d) => <li key={d.id}><strong>{d.name}</strong> : {d.undeclared.slice(0, 4).join(", ")}{d.undeclared.length > 4 ? "…" : ""}</li>)}
-                {toComplete.length > 8 && <li>et {toComplete.length - 8} autre(s).</li>}
+                {toComplete.length > 8 && <li>et {pluriel(toComplete.length - 8, "autre")}.</li>}
               </ul>
               <p className="mt-2">{canFix
                 ? <Link href="/menus/allergenes" className="font-semibold underline underline-offset-2">Compléter</Link>

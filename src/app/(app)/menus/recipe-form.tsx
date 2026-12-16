@@ -174,7 +174,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       </div>
 
       <section>
-        <h3 className="mb-3 text-[15px] font-semibold text-fg">Ingrédients et préparations (pour la recette entière)</h3>
+        <h3 className="mb-3 text-body font-semibold text-fg">Ingrédients et préparations (pour la recette entière)</h3>
         {!items.length && !allowedSubs.length ? <Alert tone="info" title="Aucun produit disponible">Créez d&apos;abord vos produits dans Stock, ou saisissez une facture d&apos;achat.</Alert> : (
           <div className="space-y-2">
             <div className="hidden grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] gap-2 px-0.5 text-xs font-semibold text-muted lg:grid" aria-hidden>
@@ -200,7 +200,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
                   </div>
                   <span className="num text-right text-sm">{cost ? formatEUR(cost) : cost === null ? <span className="text-xs text-warning">{issue ? "unité ?" : "prix ?"}</span> : "—"}</span>
                   <span className="num hidden text-right text-xs text-muted lg:block">{share ? pct(share) : ""}</span>
-                  <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center justify-self-end rounded-[10px] text-muted hover:bg-danger/8 hover:text-danger" aria-label={`Retirer l'ingrédient ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="grid h-9 w-9 place-items-center justify-self-end rounded-btn text-muted hover:bg-danger/8 hover:text-danger" aria-label={`Retirer l'ingrédient ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
                   {r.item && (issue || (content && l.unit !== r.item.unit)) && (
                     <UnitNote item={r.item} unit={l.unit} quantity={l.quantity} content={content} issue={issue} onContent={(c) => setContents((m) => ({ ...m, [r.item!.id]: c }))} />
                   )}
@@ -216,18 +216,18 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       </section>
 
       <section>
-        <h3 className="mb-3 text-[15px] font-semibold text-fg">Étapes de fabrication</h3>
+        <h3 className="mb-3 text-body font-semibold text-fg">Étapes de fabrication</h3>
         <ol className="space-y-2">
           {steps.map((st, i) => (
             <li key={i} className="flex items-start gap-2">
               <span className="num mt-2 w-6 shrink-0 text-right text-sm font-semibold text-accent">{i + 1}.</span>
               <textarea aria-label={`Étape ${i + 1}`} rows={2} value={st} onChange={(e) => setSteps((s) => s.map((x, j) => (j === i ? e.target.value : x)))}
-                className="min-h-10 w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" placeholder={i === 0 ? "Ex. Tailler les échalotes en ciselé." : ""} />
+                className="min-h-10 w-full rounded-btn border border-border px-3 py-2 text-sm text-fg" placeholder={i === 0 ? "Ex. Tailler les échalotes en ciselé." : ""} />
               <div className="flex shrink-0 flex-col">
                 <button type="button" aria-label={`Monter l'étape ${i + 1}`} onClick={() => moveStep(i, -1)} disabled={i === 0} className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5" /></button>
                 <button type="button" aria-label={`Descendre l'étape ${i + 1}`} onClick={() => moveStep(i, 1)} disabled={i === steps.length - 1} className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5" /></button>
               </div>
-              <button type="button" aria-label={`Supprimer l'étape ${i + 1}`} onClick={() => setSteps((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : [""]))} className="grid h-10 w-9 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-danger/8 hover:text-danger"><Trash2 className="h-4 w-4" /></button>
+              <button type="button" aria-label={`Supprimer l'étape ${i + 1}`} onClick={() => setSteps((s) => (s.length > 1 ? s.filter((_, j) => j !== i) : [""]))} className="grid h-10 w-9 shrink-0 place-items-center rounded-btn text-muted hover:bg-danger/8 hover:text-danger"><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
         </ol>
@@ -235,7 +235,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
       </section>
 
       <section>
-        <h3 className="mb-1 text-[15px] font-semibold text-fg">Allergènes</h3>
+        <h3 className="mb-1 text-body font-semibold text-fg">Allergènes</h3>
         <p className="mb-3 text-xs text-muted">Repris des fiches produits et des préparations. Cochez en plus ce qui vient de la cuisine (ex. friture commune, contamination possible).</p>
         <p className="mb-3 text-sm">
           {total.contains.length ? <>Contient : {total.contains.map((c) => <Badge key={c} tone="danger" className="mr-1">{allergenLabel(c)}</Badge>)}</> : <span className="text-muted">Aucun allergène déclaré.</span>}
@@ -261,7 +261,7 @@ export function RecipeForm({ items, subs, initial, defaultMarginPct, categories 
         </div>
       </section>
 
-      <div><Label htmlFor="r-method">Notes, dressage, conservation</Label><textarea id="r-method" rows={3} value={head.method} onChange={(e) => setHead({ ...head, method: e.target.value })} className="w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg" /></div>
+      <div><Label htmlFor="r-method">Notes, dressage, conservation</Label><textarea id="r-method" rows={3} value={head.method} onChange={(e) => setHead({ ...head, method: e.target.value })} className="w-full rounded-btn border border-border px-3 py-2 text-sm text-fg" /></div>
 
       <div className="z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -320,7 +320,7 @@ function UnitNote({ item, unit, quantity, content, issue, onContent }: {
   }
   if (!issue) return null;
   return (
-    <div className="col-span-2 rounded-[10px] bg-warning/8 px-3 py-2 text-xs text-fg lg:col-span-7" role="status">
+    <div className="col-span-2 rounded-btn bg-warning/8 px-3 py-2 text-xs text-fg lg:col-span-7" role="status">
       <p>{conversionIssueMessage(issue, item.name, item.unit, unit)}</p>
       {issue === "content" && (
         <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -8,6 +8,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, Card, Input, Label, Select } from "@/components/ui/primitives";
 import { saveSetMenuAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 type Line = { label: string; description: string; unitPriceTtc: string; vatRate: string };
 type Choice = { recipeId: string; supplementTtc: string };
@@ -20,7 +21,7 @@ export interface SetMenuFormValue {
   establishmentId: string; name: string; category: string; occasion: string; description: string; lines: Line[];
   minGuests: string; maxGuests: string; availableFrom: string; availableTo: string; recipeIds: string[]; active: boolean; courses: Course[];
 }
-const area = "min-h-32 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area = "min-h-32 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const VAT = ["10", "20", "5.5", "0"];
 const PRESETS: Line[] = [
   { label: "Menu entrée, plat, dessert", description: "", unitPriceTtc: "", vatRate: "10" },
@@ -63,7 +64,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       {id && <input type="hidden" name="id" value={id} />}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-4 text-[15px] font-semibold text-fg">Menu</h2>
+          <h2 className="mb-4 text-body font-semibold text-fg">Menu</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="m-name" required>Nom</Label><Input id="m-name" required maxLength={120} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Ex. Menu Saint-Valentin, Menu séminaire" /></div>
             <div><Label htmlFor="m-cat">Catégorie</Label>
@@ -81,12 +82,12 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
           </div>
         </Card>
         <Card className="min-w-0">
-          <h2 className="mb-4 text-[15px] font-semibold text-fg">Quand et pour qui</h2>
+          <h2 className="mb-4 text-body font-semibold text-fg">Quand et pour qui</h2>
           <div className="grid grid-cols-2 gap-3">
             <div><Label htmlFor="m-from" required={v.category === "evenement"}>Proposé du</Label><Input id="m-from" type="date" value={v.availableFrom} onChange={(e) => set("availableFrom", e.target.value)} /></div>
             <div><Label htmlFor="m-to" required={v.category === "evenement"}>au</Label><Input id="m-to" type="date" value={v.availableTo} onChange={(e) => set("availableTo", e.target.value)} /></div>
             {dated && (dated.from !== v.availableFrom || dated.to !== v.availableTo) && (
-              <button type="button" className="col-span-2 h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-left text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, availableFrom: dated.from, availableTo: dated.to }))}>
+              <button type="button" className="col-span-2 h-11 rounded-btn border border-dashed border-border-strong px-3 text-left text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, availableFrom: dated.from, availableTo: dated.to }))}>
                 Utiliser les dates de l&apos;occasion : {dated.from.split("-").reverse().join("/")}{dated.to !== dated.from ? ` au ${dated.to.split("-").reverse().join("/")}` : ""}</button>
             )}
             <p className="col-span-2 text-xs text-muted">Sans dates, le menu est proposé toute l&apos;année. Avec des dates, il s&apos;active et se termine tout seul.</p>
@@ -99,9 +100,9 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
 
       <Card className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[15px] font-semibold text-fg">Prix par personne <span className="text-sm font-normal text-muted">(lignes reprises dans le devis, TTC)</span></h2>
+          <h2 className="text-body font-semibold text-fg">Prix par personne <span className="text-sm font-normal text-muted">(lignes reprises dans le devis, TTC)</span></h2>
           <div className="flex flex-wrap gap-2">{PRESETS.map((p) => (
-            <button key={p.label} type="button" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs font-semibold lg:h-8"
+            <button key={p.label} type="button" className="h-11 rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs font-semibold lg:h-8"
               onClick={() => setV((o) => ({ ...o, lines: [...o.lines.filter((l) => l.label.trim() || l.unitPriceTtc.trim()), p].slice(0, 10) }))}>+ {p.label}</button>
           ))}</div>
         </div>
@@ -113,19 +114,19 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
               <div><Label htmlFor={`ml-${i}-vat`}>TVA</Label>
                 <Select id={`ml-${i}-vat`} value={l.vatRate} onChange={(e) => setLine(i, { vatRate: e.target.value })}>{VAT.map((r) => <option key={r} value={r}>{r.replace(".", ",")} %</option>)}</Select></div>
               <div className="flex items-end justify-end">
-                <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
+                <button type="button" aria-label="Supprimer la ligne" disabled={v.lines.length === 1} className="grid h-11 w-11 place-items-center rounded-btn border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 disabled:opacity-30 lg:h-9 lg:w-9" onClick={() => setV((o) => ({ ...o, lines: o.lines.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
               </div>
               <div className="col-span-3 sm:col-span-4"><Input aria-label="Détail de la ligne" maxLength={500} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} placeholder="Détail (facultatif), repris dans le devis" /></div>
             </div>
           </li>
         ))}</ul>
-        {v.lines.length < 10 && <button type="button" className="mt-3 h-11 rounded-[10px] border border-dashed border-border-strong px-4 text-sm font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>}
+        {v.lines.length < 10 && <button type="button" className="mt-3 h-11 rounded-btn border border-dashed border-border-strong px-4 text-sm font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-9" onClick={() => setV((o) => ({ ...o, lines: [...o.lines, { label: "", description: "", unitPriceTtc: "", vatRate: "10" }] }))}>+ Ajouter une ligne</button>}
         <p className="mt-3 text-sm">Prix par personne : <span className="num font-semibold" data-menu-per-person>{perPerson ? formatEUR(perPerson) : "—"}</span> TTC</p>
       </Card>
 
       {recipes.length > 0 && (
         <Card className="min-w-0" data-formula-courses>
-          <h2 className="mb-1 text-[15px] font-semibold text-fg">Composition et coût de la formule</h2>
+          <h2 className="mb-1 text-body font-semibold text-fg">Composition et coût de la formule</h2>
           <p className="mb-3 text-meta leading-snug text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
           <ol className="space-y-3">{v.courses.map((c, i) => {
             const code = COURSE_CODE[c.label.trim().toLowerCase()] ?? null;
@@ -138,7 +139,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
                   <div className="min-w-40 flex-1"><Label htmlFor={`mc-${i}`}>Étape</Label>
                     <Input id={`mc-${i}`} list="course-presets" maxLength={60} value={c.label} onChange={(e) => setCourse(i, { label: e.target.value })} placeholder="Entrée" /></div>
                   {cc?.min && cc.max && <span className="num pb-2 text-xs text-muted">{cc.min.equals(cc.max) ? formatEUR(cc.min) : <>{formatEUR(cc.min)} à {formatEUR(cc.max)}</>}</span>}
-                  <button type="button" aria-label={`Retirer l'étape ${c.label || i + 1}`} className="grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
+                  <button type="button" aria-label={`Retirer l'étape ${c.label || i + 1}`} className="grid h-11 w-11 place-items-center rounded-btn border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
                     onClick={() => setV((o) => ({ ...o, courses: o.courses.filter((_, j) => j !== i) }))}><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </div>
                 <ul className="space-y-2">{c.choices.map((x, k) => {
@@ -154,12 +155,12 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
                         <span className="mt-0.5 block text-xs text-muted">{x.recipeId ? (r?.cost ? `coût ${formatEUR(Money.of(r.cost))}` : "coût : Donnée manquante") : ""}</span></div>
                       <div><Label htmlFor={`mc-${i}-${k}-sup`}>Supplément TTC</Label>
                         <Input id={`mc-${i}-${k}-sup`} inputMode="decimal" value={x.supplementTtc} onChange={(e) => setChoice(i, k, { supplementTtc: e.target.value })} placeholder="0,00" /><span className="mt-0.5 block text-xs">&nbsp;</span></div>
-                      <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
+                      <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-btn border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
                         onClick={() => setCourse(i, { choices: c.choices.filter((_, j) => j !== k) })}><Trash2 className="h-4 w-4" aria-hidden /></button>
                     </li>
                   );
                 })}</ul>
-                {c.choices.length < MAX_CHOICES && <button type="button" className="mt-2 h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8"
+                {c.choices.length < MAX_CHOICES && <button type="button" className="mt-2 h-11 rounded-btn border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8"
                   onClick={() => setCourse(i, { choices: [...c.choices, { recipeId: "", supplementTtc: "" }] })}>+ {c.choices.length ? "Ajouter un plat au choix" : "Ajouter un plat"}</button>}
               </li>
             );
@@ -167,8 +168,8 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
           <datalist id="course-presets">{COURSE_PRESETS.map((p) => <option key={p} value={p} />)}</datalist>
           {v.courses.length < MAX_COURSES && (
             <div className="mt-3 flex flex-wrap gap-2">{COURSE_PRESETS.filter((p) => !v.courses.some((c) => c.label === p)).slice(0, 4).map((p) => (
-              <button key={p} type="button" className="h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: p, choices: [] }] }))}>+ {p}</button>
-            ))}<button type="button" className="h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: "", choices: [] }] }))}>+ Autre étape</button></div>
+              <button key={p} type="button" className="h-11 rounded-btn border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: p, choices: [] }] }))}>+ {p}</button>
+            ))}<button type="button" className="h-11 rounded-btn border border-dashed border-border-strong px-3 text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, courses: [...o.courses, { label: "", choices: [] }] }))}>+ Autre étape</button></div>
           )}
           {preview && (
             <dl className="mt-4 grid gap-x-6 gap-y-1 rounded-xl bg-surface-2/60 p-3 text-sm text-fg sm:grid-cols-2 sm:p-4" data-formula-preview>
@@ -179,14 +180,14 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
               <dd className="num text-right">{preview.marginMin && preview.marginMax && !preview.priceHt.isZero() ? (preview.marginMin.equals(preview.marginMax) ? formatEUR(preview.marginMin) : <>{formatEUR(preview.marginMin)} à {formatEUR(preview.marginMax)}</>) : "—"}</dd>
               <dt className="text-muted">Food cost</dt>
               <dd className="num text-right">{preview.foodCostWorstPct && !preview.priceHt.isZero() ? `${preview.foodCostBestPct && preview.foodCostBestPct !== preview.foodCostWorstPct ? `${preview.foodCostBestPct.replace(".", ",")} à ` : ""}${preview.foodCostWorstPct.replace(".", ",")} %` : "—"}</dd>
-              {preview.missing.length > 0 && <dd className="text-xs text-warning sm:col-span-2">{preview.missing.length} fiche(s) sans coût calculable (prix d&apos;achat manquant) : la fourchette reste « Donnée manquante ».</dd>}
+              {preview.missing.length > 0 && <dd className="text-xs text-warning sm:col-span-2">{pluriel(preview.missing.length, "fiche")} sans coût calculable (prix d&apos;achat manquant) : la fourchette reste « Donnée manquante ».</dd>}
             </dl>
           )}
         </Card>
       )}
 
       <div className="space-y-2">
-        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-[10px] bg-accent px-6 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
+        <button type="submit" disabled={pending} className="inline-flex h-11 items-center justify-center rounded-btn bg-accent px-6 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Enregistrement…" : id ? "Enregistrer le menu" : "Créer le menu"}</button>
         <div aria-live="polite">{state.status === "error" && state.message && <Alert tone="danger" title={state.message} />}</div>
       </div>
     </form>

@@ -15,6 +15,7 @@ import {
   addCandidateAction, createOpeningAction, deleteCandidateAction, hireCandidateAction, moveCandidateAction, openingStatusAction, purgeCandidatesAction, updateCandidateAction,
 } from "../developpement-actions";
 import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Recrutement" };
 const small = buttonClass("secondary", "sm");
@@ -44,19 +45,19 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
         description="Postes à pourvoir et candidats suivis par étape, jusqu'à l'embauche : la fiche salarié et le parcours d'intégration se créent en un clic." />
       <DevelopmentNav canManage={canManage} />
       {expired > 0 && (
-        <div className="mb-4"><Alert tone="warning" title={`${expired} candidature(s) non retenue(s) de plus de 2 ans`}>
+        <div className="mb-4"><Alert tone="warning" title={`${pluriel(expired, "candidature")} non retenue(s) de plus de 2 ans`}>
           Elles doivent être effacées, sauf accord du candidat pour les garder plus longtemps. {CANDIDATE_RETENTION_SOURCE}
           {canManage && <ActionForm action={purgeCandidatesAction} hidden={{ scope: scope.selection }} submit="Effacer ces candidatures" className="mt-2" buttonClass={small} confirm="Effacer définitivement ces candidatures ?" />}
         </Alert></div>
       )}
 
       <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-meta font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
+        <Card><p className="text-meta font-medium text-muted">Postes ouverts</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{openOpenings.length}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Candidats en cours</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{stats.open}</p>
           <p className="mt-1 text-xs text-muted">{CANDIDATE_STAGES.filter((x) => x.open && stats.byStage[x.code]).map((x) => `${stats.byStage[x.code]} ${x.label.toLowerCase()}`).join(" · ") || "Aucun"}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Embauches</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Embauches</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{stats.hired}</p></Card>
         <Card><p className="text-meta font-medium text-muted">Délai moyen d&apos;embauche</p>
-          <p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
+          <p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{stats.averageDaysToHire === null ? "Donnée manquante" : `${stats.averageDaysToHire} j`}</p>
           <p className="mt-1 text-xs text-muted">De la candidature à l&apos;embauche, candidats suivis dans ALTAIR.</p></Card>
       </section>
 
@@ -166,7 +167,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
                       <div>
                         <p className="font-medium">{o.title}</p>
                         <p className="text-xs text-muted">{o.team} · {contractKindLabel(o.contractKind)}{o.weeklyHours ? ` · ${String(Number(o.weeklyHours)).replace(".", ",")} h` : ""}{o.startWanted ? ` · dès le ${frDate(o.startWanted)}` : ""}{scope.establishments.length > 1 ? ` · ${o.establishmentName}` : ""}</p>
-                        <p className="text-xs"><Link href={qs({ poste: o.id, tous: "1" })} className="text-accent hover:underline">{o.candidates} candidat(s), {o.inProgress} en cours</Link></p>
+                        <p className="text-xs"><Link href={qs({ poste: o.id, tous: "1" })} className="text-accent hover:underline">{pluriel(o.candidates, "candidat")}, {o.inProgress} en cours</Link></p>
                       </div>
                       <Badge tone={o.status === "ouvert" ? "success" : "neutral"}>{OPENING_STATUSES.find((x) => x.code === o.status)?.label}</Badge>
                     </div>

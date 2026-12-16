@@ -3,6 +3,7 @@ import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { createRhShareAction, revokeRhShareAction, type RhShareState } from "./actions";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const idle: RhShareState = { status: "idle", message: null };
 
@@ -20,10 +21,10 @@ export function RhShareForm({ establishmentId, inspector, from, to, durations }:
       <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Lien valable">
         {durations.map((d) => (
           <button key={d.hours} type="button" role="radio" aria-checked={hours === d.hours} onClick={() => setHours(d.hours)}
-            className={`h-10 rounded-[10px] border text-sm font-medium ${hours === d.hours ? "border-accent bg-accent text-white" : "border-border bg-surface"}`}>{d.label}</button>
+            className={`h-10 rounded-btn border text-sm font-medium ${hours === d.hours ? "border-accent bg-accent text-white" : "border-border bg-surface"}`}>{d.label}</button>
         ))}
       </div>
-      <input name="label" maxLength={120} placeholder="Pour (facultatif)" aria-label="Pour (facultatif)" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm" />
+      <input name="label" maxLength={120} placeholder="Pour (facultatif)" aria-label="Pour (facultatif)" className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm" />
       <button type="submit" disabled={pending} className="h-12 w-full rounded-xl border border-accent bg-surface text-sm font-semibold text-accent hover:bg-accent-soft disabled:opacity-50">
         {pending ? "Création…" : "Créer le lien et le QR code"}
       </button>
@@ -49,7 +50,7 @@ export function RhShareForm({ establishmentId, inspector, from, to, durations }:
 export function RevokeRhShare({ establishmentId, id }: { establishmentId: string; id: string }) {
   const [s, action, pending] = useActionState(revokeRhShareAction, idle);
   return (
-    <form action={action} onSubmit={(e) => { if (!window.confirm("Couper ce lien ?")) e.preventDefault(); }}>
+    <form action={action} onSubmit={(e) => confirmSubmit(e, "Couper ce lien ?")}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="id" value={id} />
       <button type="submit" disabled={pending} className="inline-flex h-8 items-center rounded-lg border border-border bg-surface px-3 text-xs font-semibold hover:border-danger hover:text-danger">{pending ? "…" : "Couper"}</button>

@@ -12,6 +12,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
+import { pluriel } from "@/lib/format/pluriel";
 
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
@@ -88,7 +89,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   if (!r.ok) {
     if (r.reason === "expired") { await clearMfaCookie(); redirect("/login?expire=1"); }
     if (r.reason === "throttled") return { error: "Trop de tentatives depuis cette connexion. Réessayez dans 15 minutes." };
-    return { error: `Code incorrect. ${r.attemptsLeft} essai(s) restant(s).` };
+    return { error: `Code incorrect. ${pluriel(r.attemptsLeft, "essai restant")}.` };
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);

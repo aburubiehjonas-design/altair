@@ -12,6 +12,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tab
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Achats" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -70,7 +71,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           )}
         </Card>
         <Card>
-          <CardTitle hint={`${invoices.length} pièce(s) sur la période${dueSoon.length ? ` · ${dueSoon.length} avec échéance` : ""}`}>Factures et avoirs</CardTitle>
+          <CardTitle hint={`${pluriel(invoices.length, "pièce")} sur la période${dueSoon.length ? ` · ${dueSoon.length} avec échéance` : ""}`}>Factures et avoirs</CardTitle>
           {!invoices.length ? (
             <EmptyState title="Aucune facture saisie sur cette période" action={canManage ? <Link href={`/achats/factures/nouvelle?${qs}`} className={buttonClass("primary", "sm")}>Saisir la première</Link> : undefined}>Les factures fournisseurs saisies ici calculent votre coût matière réel.</EmptyState>
           ) : (

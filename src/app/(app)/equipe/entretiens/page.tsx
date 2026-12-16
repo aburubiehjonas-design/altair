@@ -9,6 +9,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select, b
 import { DevelopmentNav, fieldLabel, textareaClass } from "@/components/team/development-nav";
 import { loadScope } from "../../scope-data";
 import { cancelReviewAction, planReviewAction, recordReviewAction, shareReviewAction } from "../developpement-actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Entretiens" };
 
@@ -37,8 +38,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
       <PageHeader eyebrow="RH & Planning" title="Entretiens"
         description="Les dates des entretiens de parcours professionnel sont calculées pour chaque salarié depuis son embauche. Planifiez, écrivez le compte rendu, remettez-le au salarié dans son espace." />
       <DevelopmentNav canManage />
-      {board.late > 0 && <div className="mb-4"><Alert tone="danger" title={`${board.late} entretien(s) en retard et non planifié(s)`}>Planifiez-les ci-dessous ; un salarié peut demander l&apos;entretien à tout moment.</Alert></div>}
-      {board.soon > 0 && <div className="mb-4"><Alert tone="warning" title={`${board.soon} entretien(s) à faire dans les 60 jours`} /></div>}
+      {board.late > 0 && <div className="mb-4"><Alert tone="danger" title={`${pluriel(board.late, "entretien")} en retard et non planifié(s)`}>Planifiez-les ci-dessous ; un salarié peut demander l&apos;entretien à tout moment.</Alert></div>}
+      {board.soon > 0 && <div className="mb-4"><Alert tone="warning" title={`${pluriel(board.soon, "entretien")} à faire dans les 60 jours`} /></div>}
 
       {board.planned.length > 0 && (
         <Card className="mb-6">

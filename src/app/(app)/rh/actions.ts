@@ -11,6 +11,7 @@ import { monthLabel } from "@/lib/team/month-close";
 import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(permission: Permission, fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>, paths: string[]): Promise<FormState> {
@@ -83,6 +84,6 @@ export async function validateMatchingAction(_p: FormState, f: FormData): Promis
   return run("team.manage", async (ctx) => {
     const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
     if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
-    return `${r.validated} journée(s) validée(s) avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
+    return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
   }, ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"]);
 }

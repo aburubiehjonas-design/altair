@@ -13,7 +13,7 @@ import { archiveMediaAction, updateMediaAction } from "./actions";
 export const metadata: Metadata = { title: "Médiathèque" };
 const frDay = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Paris" });
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 export default async function MediathequePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");

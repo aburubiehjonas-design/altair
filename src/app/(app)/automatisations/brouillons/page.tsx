@@ -10,7 +10,7 @@ import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/com
 import { discardDraftAction } from "./actions";
 
 export const metadata: Metadata = { title: "Brouillons à valider" };
-const btn = "inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const btn = "inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const TABS = [["pending", "À valider"], ["validated", "Validés"], ["discarded", "Écartés"], ["expired", "Expirés"]] as const;
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import type { OpenRecallAlert } from "@/lib/services/product-recalls";
 import { cn } from "@/components/ui/cn";
+import { pluriel } from "@/lib/format/pluriel";
 
 const day = (d: Date) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
 
@@ -21,7 +22,7 @@ export function RecallBanner({ alerts, query, large }: { alerts: readonly OpenRe
       <div className="flex items-start gap-3">
         <ShieldAlert className={cn("shrink-0", large ? "h-8 w-8" : "h-6 w-6", sure ? "text-danger" : "text-warning")} aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className={cn("font-bold text-fg", large ? "text-lg" : "text-[15px]")}>{title}</p>
+          <p className={cn("font-bold text-fg", large ? "text-lg" : "text-body")}>{title}</p>
           <ul className="mt-1 space-y-0.5 text-sm text-fg">
             {alerts.slice(0, 3).map((a) => (
               <li key={a.actionId}>
@@ -30,10 +31,10 @@ export function RecallBanner({ alerts, query, large }: { alerts: readonly OpenRe
                 <span className="ml-2 text-xs text-muted">rappel du {day(a.publishedAt)}</span>
               </li>
             ))}
-            {alerts.length > 3 && <li className="text-xs text-muted">et {alerts.length - 3} autre(s)</li>}
+            {alerts.length > 3 && <li className="text-xs text-muted">et {pluriel(alerts.length - 3, "autre")}</li>}
           </ul>
           <Link href={`/haccp/rappels${query}`}
-            className={cn("mt-3 inline-flex items-center rounded-[10px] px-4 font-semibold shadow-xs touch-manipulation", large ? "h-12 text-base" : "h-11 text-sm", sure ? "bg-danger text-white hover:bg-danger/90" : "border border-warning bg-surface text-fg hover:bg-surface-2")}>
+            className={cn("mt-3 inline-flex items-center rounded-btn px-4 font-semibold shadow-xs touch-manipulation", large ? "h-12 text-base" : "h-11 text-sm", sure ? "bg-danger text-white hover:bg-danger/90" : "border border-warning bg-surface text-fg hover:bg-surface-2")}>
             Traiter
           </Link>
         </div>

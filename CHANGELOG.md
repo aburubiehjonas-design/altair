@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.515.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
+## [0.519.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
 
 ### Modifié (demande de Jonas, 16/12/2026 : « un beau visuel clair et net, pour bien se situer »)
 - **`/haccp/registres` refaite en cartes** : une icône par page, la phrase d'explication visible (avant : au survol seulement), trois parties de couleur douce (Registres vert HACCP, Dossier de contrôle bleu, Réglages gris) avec leur rôle en une ligne, 1 colonne au téléphone, 2 sur tablette, 3 à l'ordinateur.
@@ -9,6 +9,35 @@
 - **Pastilles d'état** tirées de la visite blanche (30 jours, mêmes règles, rien de recalculé : `src/lib/haccp/hub.ts`) : Urgent, À reprendre, Conseil, À jour seulement pour un registre réellement vérifié ; niveau estimé sur « Visite blanche ». La page s'affiche tout de suite, les pastilles arrivent juste après (Suspense).
 - **« Dernière ouverte »** : la dernière page ouverte depuis cette page est entourée, pour se resituer en revenant.
 - Aucune migration, aucun composant partagé modifié. Tests : `tests/unit/haccp-hub.test.ts`.
+
+## [0.518.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
+
+### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)
+- **UX-18 Jetons** : plus aucune taille de texte, aucun rayon ni aucune couleur hexadécimale écrits en dur dans les classes des écrans (405 fichiers) : échelle `text-body`/`lead`/`h3`/`h2`/`h1`/`display`/`hero`, rayons `rounded-btn`/`tile`/`panel`/`card`/`sheet`, palette d'état nommée (`ok`, `ko`, `wait`, `navy-*`, `sky`, `coal`…) avec les mêmes valeurs. Règle de lint qui refuse `text-[15px]`, `rounded-[10px]`, `bg-[#…]`.
+- **UX-19 Confirmation unique** : `askConfirm` / `confirmSubmit` / `confirmClick` (`src/components/ui/confirm-dialog.tsx`) remplacent la boîte du navigateur dans 18 écrans (suppressions, retraits, coupures de lien) ; « Annuler » a le focus, l'action est à droite ; `window.confirm` refusé par le lint.
+- **UX-20 Pluriels** : `pluriel(n, "alerte")` (`src/lib/format/pluriel.ts`) dans 177 fichiers d'écrans : « 4 alertes », « 1 ligne importée » au lieu de « alerte(s) ».
+- **UX-21 Icônes** : émojis 🍽 ✍ 📎 📌 ⚠ ✓ remplacés par les icônes lucide (repas, signature, pièce jointe, note, alerte, validé).
+- **UX-22 Accusé de réception** : quand le message d'une action est hors de l'écran, il s'affiche aussi en bas de l'écran 5 s (`showToast`, au-dessus de la barre du téléphone).
+- **UX-23 Filtres** : 29 filtres s'appliquent dès le choix (`SubmitOnChange`) ; le filtre de période propose « Ce mois · Mois dernier · 30 jours · Cette année ».
+- **UX-24 Dates** : la période choisie est écrite en toutes lettres à côté des champs date (« Du mar. 1 déc. au mar. 15 déc. 2026 »).
+- **UX-17** : `DESIGN_SYSTEM.md` réécrit depuis les jetons réels ; un test vérifie que chaque couleur citée existe dans `globals.css`.
+- Tests : `tests/unit/design-system-doc.test.ts` ; parcours e2e mis à jour (confirmation ALTAIR, pluriels, filtres sans bouton). Aucune migration. Décision : ADR-310. Limites : K-545.
+
+## [0.517.0] — 16/12/2026 — Achats : exporter ses fournisseurs vers un autre établissement
+
+### Ajouté (demande de Jonas du 16/12/2026 : « exporter les fournisseurs ou planning fournisseurs, au cas où un autre établissement du groupe ouvre un nouveau restaurant… bien sûr changer le numéro de client », « avec logo aussi et images »)
+- **Fournisseurs › Exporter** : un fichier `altair-fournisseurs-AAAA-MM-JJ.zip` avec les fournisseurs actifs du compte : fiche (contact, e-mails des commandes, adresse, SIRET), planning fournisseurs (jours de livraison, délai J+n, heure limite, franco en € ou en bouteilles/litres, cas particulier), frais de livraison, logos, produits et prix (mercuriale active, masqués compris), catégories de produits avec leur ordre, icône et image. Aussi `fournisseurs.xlsx` et `mercuriale.xlsx` lisibles dans Excel. Jamais les numéros client ni les fournisseurs archivés ou supprimés.
+- **Fournisseurs › Importer › « Depuis un autre établissement ALTAIR »** : déposer le .zip, relire (nouveaux / déjà présents, planning, nombre de prix), cocher, **saisir le numéro client de chaque fournisseur** pour l'établissement choisi, reprendre ou non la mercuriale, importer.
+- Règles : un fournisseur déjà présent (même nom) n'est jamais dupliqué ni écrasé (champs vides complétés, logo ajouté s'il n'en a pas) ; produit repris par nom et unité ; prix ajouté seulement s'il n'existe pas déjà chez ce fournisseur ; catégorie déjà réglée gardée. Un second import ne crée rien. Les photos des produits ne voyagent pas : ALTAIR les retrouve d'après le nom.
+- Fichier contrôlé à l'import (format, doublons, prix sans produit, images reconnues par leur contenu, 5 Mo au plus). Journal : `supplier.package_export`, `supplier.package_import`, puis une ligne par fiche, logo, produit, prix, catégorie et numéro client.
+- Aucune migration. Tests : `tests/unit/supplier-package.test.ts`, `tests/integration/supplier-package.test.ts`. Limites : K-544.
+
+## [0.512.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+
+### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
+- **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs, et « FAQ » quitte la barre du haut (elle reste dans le menu du téléphone et le pied de page) : sur le serveur de tests, le rendu des polices laissait encore « Démonstration… Pourquoi ALTAIR ? » toucher « Connexion » à 1280 px. Écart avant « Connexion » : 69 px. Tablette et téléphone (tiroir) inchangés.
+- Test : parcours e2e « Accès » vérifie à 1280, 1440, 1536 et 1920 px que le dernier lien du menu finit avant « Connexion ».
+- Aucune migration.
 
 ## [0.508.0] — 16/12/2026 — Plus de numéro de version en bas des pages
 

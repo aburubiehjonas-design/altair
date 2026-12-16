@@ -11,8 +11,8 @@ import { RhShell, pickEstablishment } from "../rh-shell";
 import { fillRhPostingsAction, markRhPostedAction, saveRhPostingAction } from "./actions";
 
 export const metadata: Metadata = { title: "RH · Affichage obligatoire" };
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 
 type Row = Awaited<ReturnType<typeof listPostings>>["postings"][number];
 

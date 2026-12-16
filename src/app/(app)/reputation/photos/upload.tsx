@@ -31,7 +31,7 @@ export function GooglePhotoUpload({ establishmentId }: { establishmentId: string
   }
   return (
     <div className="space-y-2">
-      <label className={`inline-flex h-11 cursor-pointer items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10 ${busy ? "pointer-events-none opacity-50" : ""}`}>
+      <label className={`inline-flex h-11 cursor-pointer items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10 ${busy ? "pointer-events-none opacity-50" : ""}`}>
         {busy ? "Envoi en cours…" : "Ajouter des photos"}
         <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={busy} onChange={(e) => { void send(e.target.files); e.target.value = ""; }} />
       </label>

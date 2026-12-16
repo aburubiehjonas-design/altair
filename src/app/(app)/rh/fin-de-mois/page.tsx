@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -14,13 +15,14 @@ import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { closeMonthAction, validateMatchingAction } from "../actions";
 import { matchingShifts } from "@/lib/services/emargement";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "RH · Fin de mois" };
 
 const TONE = {
-  rouge: { row: "bg-[#FCE9E9]", dot: "bg-[#C0262D]" },
-  orange: { row: "bg-[#FFF6E3]", dot: "bg-[#D9930D]" },
-  bleu: { row: "bg-[#EAF0FA]", dot: "bg-[#0C2D5E]" },
+  rouge: { row: "bg-ko-softer", dot: "bg-ko-bright" },
+  orange: { row: "bg-wait-soft-2", dot: "bg-wait" },
+  bleu: { row: "bg-navy-mist", dot: "bg-navy-2" },
 } as const;
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d).replace(" ", " à ");
 const fr = (d: string) => d.split("-").reverse().join("/");
@@ -60,15 +62,15 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
           <div><label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg/90">Mois</label><Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" /></div>
           <SubmitOnChange /><button type="submit" className={buttonClass("secondary", "md")}>Afficher</button>
         </form>
-        <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-[#FFF6E3] text-[#8A5A00]" : "bg-[#D9EEDD] text-[#1F6B3A]")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
+        <div className={cn("rounded-full px-4 py-2 text-sm font-semibold", !last ? "bg-surface-2 text-muted" : v.changes.length ? "bg-wait-soft-2 text-wait-ink" : "bg-ok-soft text-ok")} data-close-status={!last ? "a-envoyer" : v.changes.length ? "modifie" : "envoye"}>
           {!last ? `${monthLabel(month)} : pas encore envoyé`
-            : v.changes.length ? `Envoyé le ${when(last.sentAt)} · ${v.changes.length} correction(s) depuis`
+            : v.changes.length ? `Envoyé le ${when(last.sentAt)} · ${pluriel(v.changes.length, "correction")} depuis`
             : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
         </div>
       </div>
       {ready && toSend && (
-        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-[16px] bg-[#D9EEDD] px-5 py-4 text-[#1F4D2E]" data-month-ready>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#1F6B3A] text-xl font-bold text-white">✓</span>
+        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-month-ready>
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-xl font-bold text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-lg font-semibold">Le mois est prêt</p>
             <p className="text-sm">{v.rows.length} salarié{v.rows.length > 1 ? "s" : ""}, rien à corriger. Téléchargez l&apos;Excel, envoyez-le à la comptable, puis notez-le ici.</p>
@@ -84,18 +86,18 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
       <p className="mb-4 text-xs text-muted">Heures du lundi {fr(v.extras.from)} au dimanche {fr(v.extras.to)}.{v.extras.hourBank ? " Bande d'heures activée." : ""}</p>
 
       <section className="mb-6" aria-labelledby="fm-checks">
-        <h2 id="fm-checks" className="mb-2 text-[15px] font-semibold">1. À vérifier</h2>
+        <h2 id="fm-checks" className="mb-2 text-body font-semibold">1. À vérifier</h2>
         {matching.length > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-[12px] bg-[#D9EEDD] px-4 py-3 text-sm text-[#1F4D2E]" data-matching>
+          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok-ink" data-matching>
             <span className="min-w-0 flex-1"><b>{matching.length} journée{matching.length > 1 ? "s" : ""} pointée{matching.length > 1 ? "s" : ""} comme prévu</b> (à un quart d&apos;heure près). Les autres restent à regarder une par une.</span>
             <ActionForm action={validateMatchingAction} submit={`Tout valider (${matching.length})`} pending="Validation…" className="shrink-0"
               hidden={{ establishmentId: est.id, from: v.extras.from, to: v.extras.to }} />
           </div>
         )}
-        {!v.checks.length ? <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>Tout est complet.</p> : (
+        {!v.checks.length ? <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-checks-empty>Tout est complet.</p> : (
           <ul className="space-y-2" data-checks>
             {v.checks.map((c) => (
-              <li key={c.key} data-check={c.key} className={cn("flex items-center gap-3 rounded-[12px] px-4 py-3 text-sm", TONE[c.severity].row)}>
+              <li key={c.key} data-check={c.key} className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}>
                 <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
                 <span className="min-w-0 flex-1"><b>{c.title}</b> · {c.detail}</span>
                 <Link href={c.href} className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2">{c.action}</Link>
@@ -107,7 +109,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       <section className="mb-6" aria-labelledby="fm-vars">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="fm-vars" className="text-[15px] font-semibold">2. Variables du mois</h2>
+          <h2 id="fm-vars" className="text-body font-semibold">2. Variables du mois</h2>
           <div className="flex flex-wrap gap-2">
             <a href={`/rh/fin-de-mois/variables?${q}`} className={buttonClass("primary", "sm")} data-variables-xlsx>Télécharger pour la comptable (Excel)</a>
             <a href={`/planning/export-mois?e=${est.id}&mois=${month}`} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>Planning du mois (PDF)</a>
@@ -132,13 +134,13 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
       </section>
 
       <section className="mb-6" aria-labelledby="fm-send">
-        <h2 id="fm-send" className="mb-2 text-[15px] font-semibold">3. Envoi</h2>
+        <h2 id="fm-send" className="mb-2 text-body font-semibold">3. Envoi</h2>
         <Card>
           {v.sensitive && canSend ? (
             <>
               
               <ActionForm action={closeMonthAction} hidden={{ establishmentId: est.id, month }} submit={last ? "C'est renvoyé (version corrigée)" : "C'est envoyé à la comptable"}
-                confirm={red ? `Il reste ${red} point(s) rouge(s) au contrôle. Enregistrer l'envoi quand même ?` : undefined} />
+                confirm={red ? `Il reste ${pluriel(red, "point rouge")} au contrôle. Enregistrer l'envoi quand même ?` : undefined} />
             </>
           ) : <p className="text-sm text-muted">{v.sensitive ? "Lecture seule : l'envoi est fait par le restaurant." : "Réservé à la direction."}</p>}
         </Card>
@@ -146,8 +148,8 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       {last && (
         <section className="mb-6" aria-labelledby="fm-changes">
-          <h2 id="fm-changes" className="mb-2 text-[15px] font-semibold">4. Modifié depuis l&apos;envoi</h2>
-          {!v.changes.length ? <p className="rounded-[12px] border border-border bg-surface px-4 py-3 text-sm text-muted" data-changes-empty>Rien.</p> : (
+          <h2 id="fm-changes" className="mb-2 text-body font-semibold">4. Modifié depuis l&apos;envoi</h2>
+          {!v.changes.length ? <p className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted" data-changes-empty>Rien.</p> : (
             <Card className="!p-0">
               <div className="overflow-x-auto">
                 <table className={cn(tableClass, "text-xs")} data-changes>
@@ -167,7 +169,7 @@ export default async function RhMonthClosePage({ searchParams }: { searchParams:
 
       {v.versions.length > 0 && (
         <section aria-labelledby="fm-history">
-          <h2 id="fm-history" className="mb-2 text-[15px] font-semibold">Envois</h2>
+          <h2 id="fm-history" className="mb-2 text-body font-semibold">Envois</h2>
           <Card>
             <ul className="divide-y divide-border text-sm" data-versions>{v.versions.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-version={x.version}>

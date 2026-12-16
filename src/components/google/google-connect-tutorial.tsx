@@ -1,6 +1,6 @@
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 
-const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
+const primary = "inline-flex h-11 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10";
 
 /**
  * Tutoriel « Relier votre fiche Google » (v0.280, demande du porteur) : pas à pas pour le restaurant, affiché tant que le

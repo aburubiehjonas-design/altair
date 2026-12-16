@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BASE } from "../lib.mjs";
+import { BASE, pickFilter } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
@@ -33,7 +33,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     writeFileSync(file, csv);
     await p.setInputFiles("#file", file);
     await p.click("text=Vérifier et importer");
-    await p.getByText("1 ligne(s) importée(s)").waitFor();
+    await p.getByText("1 ligne importée").waitFor();
     await p.setInputFiles("#file", file);
     await p.click("text=Vérifier et importer");
     await p.getByText(/déjà été importé/).waitFor();
@@ -135,8 +135,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const vs = owner.page.locator("[data-budget-vs-actual]");
     await vs.getByText(/Budget et réalisé/).waitFor();
     assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
-    await owner.page.selectOption("#b-e", { label: "Brasserie Démo" });
-    await owner.page.getByRole("button", { name: "Afficher" }).click();
+    await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
     const month = new Date().toISOString().slice(0, 7);
     const box = owner.page.locator(`[data-budget-month="${month}"]`);
     await box.locator("input[name=foodCostPct]").fill("27,5");

@@ -71,7 +71,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
           {!rows.length ? <p className="text-sm text-muted">Aucun ingrédient.</p> : (
             <ul className="divide-y divide-border/60 print:divide-black/20">
               {rows.map(({ l, q, net, link }) => (
-                <li key={l.line.id} className="flex items-baseline justify-between gap-4 py-2 text-[15px]">
+                <li key={l.line.id} className="flex items-baseline justify-between gap-4 py-2 text-body">
                   <span className="flex items-baseline gap-2">
                     <span className="inline-block h-4 w-4 shrink-0 rounded border border-border-strong print:border-black" aria-hidden />
                     <span>{l.name}{l.kind === "recipe" && <> <Badge className="print:hidden">préparation</Badge>{link && <Link href={`/menus/${l.line.subRecipeId}/fabrication?portions=${link}`} className="ml-2 text-xs text-accent underline underline-offset-2 print:hidden">sa fiche</Link>}</>}</span>
@@ -87,7 +87,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
           <section className="mb-6">
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Étapes</h2>
             <ol className="space-y-2">{r.steps.map((st, i) => (
-              <li key={i} className="flex gap-3 text-[15px]"><span className="num w-6 shrink-0 text-right font-semibold text-accent print:text-black">{i + 1}.</span><span className="whitespace-pre-line">{st}</span></li>
+              <li key={i} className="flex gap-3 text-body"><span className="num w-6 shrink-0 text-right font-semibold text-accent print:text-black">{i + 1}.</span><span className="whitespace-pre-line">{st}</span></li>
             ))}</ol>
           </section>
         )}
@@ -95,7 +95,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
         <section className="mb-6">
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Allergènes</h2>
           {!allergens.contains.length && !allergens.traces.length ? <p className="text-sm">Aucun allergène déclaré.</p> : (
-            <div className="space-y-1 text-[15px]">
+            <div className="space-y-1 text-body">
               {allergens.contains.length > 0 && <p><strong>Contient :</strong> {allergens.contains.map(allergenLabel).join(", ")}</p>}
               {allergens.traces.length > 0 && <p><strong>Traces possibles :</strong> {allergens.traces.map(allergenLabel).join(", ")}</p>}
             </div>
@@ -105,7 +105,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
         {r.method && (
           <section>
             <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Notes, dressage, conservation</h2>
-            <p className="whitespace-pre-line text-[15px]">{r.method}</p>
+            <p className="whitespace-pre-line text-body">{r.method}</p>
           </section>
         )}
       </article>

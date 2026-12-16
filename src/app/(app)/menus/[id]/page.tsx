@@ -17,6 +17,7 @@ import { recipePhotos } from "@/lib/services/media";
 import { RecipePhoto } from "../recipe-photo";
 import { listRecipeCategories } from "@/lib/services/recipe-categories";
 import { effectiveRecipeCategory } from "@/lib/recipes/categories";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Fiche technique" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -150,7 +151,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
                 {versions.map((v, i) => (
                   <li key={v.id} className="flex flex-wrap items-baseline justify-between gap-2">
                     <span><span className="font-medium">Version {v.version}</span>{i === 0 && <Badge tone="success" className="ml-2">en vigueur</Badge>}</span>
-                    <span className="text-muted">{v.effectiveFrom ? `à partir du ${v.effectiveFrom.split("-").reverse().join("/")}` : "composition d'origine"} · {frDecimal(v.portions)} portion(s) · {v.lineCount} ingrédient(s){v.createdBy ? ` · ${v.createdBy}` : ""}</span>
+                    <span className="text-muted">{v.effectiveFrom ? `à partir du ${v.effectiveFrom.split("-").reverse().join("/")}` : "composition d'origine"} · {pluriel(frDecimal(v.portions), "portion")} · {pluriel(v.lineCount, "ingrédient")}{v.createdBy ? ` · ${v.createdBy}` : ""}</span>
                   </li>
                 ))}
               </ul>
@@ -160,7 +161,7 @@ export default async function RecipePage({ params, searchParams }: { params: Pro
             <Card>
               <CardTitle>Fabrication</CardTitle>
               {r.steps.length > 0 && <ol className="list-decimal space-y-1.5 pl-5 text-sm">{r.steps.map((st, i) => <li key={i} className="whitespace-pre-line">{st}</li>)}</ol>}
-              {r.method && <><h3 className="mt-5 mb-1.5 text-[15px] font-semibold text-fg">Notes</h3><p className="whitespace-pre-line text-sm text-muted">{r.method}</p></>}
+              {r.method && <><h3 className="mt-5 mb-1.5 text-body font-semibold text-fg">Notes</h3><p className="whitespace-pre-line text-sm text-muted">{r.method}</p></>}
             </Card>
           )}
         </div>
