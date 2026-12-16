@@ -47,5 +47,8 @@ adb shell svc wifi enable || true
 adb shell svc data enable || true
 
 adb logcat -d > "$OUT/logcat.txt"
-if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then echo "✗ plantage dans le journal"; grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40; exit 1; fi
+# Seuls les plantages du processus de l'application comptent (pas ceux de l'outil de lecture d'écran UiAutomation).
+if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then
+  echo "✗ plantage de l'application dans le journal"; grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40; exit 1
+fi
 echo "✓ aucun plantage"
