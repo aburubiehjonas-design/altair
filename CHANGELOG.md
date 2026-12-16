@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
+
+### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)
+- **Marketing › Groupes** (`/groupes`) : groupes à venir par mois (agence, groupe, formule, personnes et gratuités, état Option / Réservé / Annulé, pastilles « Nouveau » et « Modifié » jusqu'à l'ouverture, « À valider » sous 48 h). Fiche du groupe (`/groupes/[id]`) : personnes, gratuités, total TTC, fiche PDF du Club, historique ; menu, arrivées échelonnées, prix par personne et TVA prévus (lus dans la fiche PDF au lot suivant) ; tarif confidentiel (prix par personne, parts TVA 10/20 %, personnes facturées, divers, total annoncé et contrôle du calcul, fiche PDF d'origine) réservé à `reservations.manage`, historique des changements (champ, avant, après, motif du Club).
+- **Compte du Club** : identifiant et mot de passe saisis par le restaurant, chiffrés (AES-256-GCM, `integration_connections.secret_enc`), jamais réaffichés ; lecture seule toutes les 15 minutes (étape « groupes du Club » du planificateur, au nom de la personne qui a relié, reprise progressive après échec) ; « Lire maintenant », « Arrêter la lecture » (identifiant effacé, groupes gardés). La validation « OK » reste sur le site du Club.
+- **Planning RH** : badge « 44 midi · 12 soir » sous chaque jour (grille, vue jour, téléphone), détail au survol ; annulés non comptés (`groupCoversForPlanning`, `team.view`, aucun prix).
+- Format pivot et règles pures (`src/lib/groups/club.ts`) : montants du Club en décimal (« 1 428,00 € » et « 1,428.00 € »), dates (« 16-Dec-2026 », « MAJ le 15/12/26 »), différences entre deux lectures, couverts par jour. Tables `group_bookings`, `group_booking_changes` (migration 0245, RLS).
+- **Lecture du Club** (`src/lib/integrations/club-groupes.ts`) : le site du Club s'appuie sur son propre service de données (relevé le 16/12/2026 sur le compte de FCSOLEIL, porteur connecté) ; ALTAIR s'y connecte avec l'identifiant du restaurant, lit le planning et les annulations, puis la fiche PDF des groupes nouveaux ou mis à jour. Trois adresses seulement (liste fermée, testée) : jamais la validation « OK », le pointage ni les règlements. Lignes illisibles écartées avec leur motif. Registre : « Club des restaurants (groupes) », vérifié le 16/12/2026.
+- Tests : `tests/unit/groups-club.test.ts`, `tests/integration/group-bookings.test.ts`. Décision : ADR-310. Limites : K-544.
 ## [0.518.0] — 16/12/2026 — Expérience utilisateur, lot 3 : un design system verrouillé
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 3, dernier lot ; autorisation totale de Jonas pour les lots UX)

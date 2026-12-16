@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.519)** : Marketing › Groupes, les groupes du Club des restaurants dans ALTAIR (nouveaux, modifiés, annulés) et leurs couverts sous chaque jour du planning.
 **16/12/2026 (v0.517)** : Achats, exporter ses fournisseurs (fiches, planning, logos, produits, prix, catégories) et les importer dans un autre établissement en saisissant ses numéros client.
 **16/12/2026 (v0.494)** : RH, entretiens professionnels retirés (onglet, alertes), à la demande de Jonas ; données gardées.
 **16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.

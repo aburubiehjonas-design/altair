@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
+- [ ] Groupes du Club : brancher la lecture des vraies pages du Club (pages enregistrées par Jonas), puis dépôt d'une fiche PDF en secours.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
 - [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).
 - [x] Site public : « Connexion » brouillé en haut à droite sur grand écran (v0.512).
