@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { CalendarRange, Check, Minus, PackageSearch, Plus, RotateCcw, ShieldCheck, Sparkles, Thermometer, Timer, Truck } from "lucide-react";
 import { formatEuros } from "@/lib/site/savings";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Démonstration publique (v0.310) : un bac à sable qui reprend les gestes des vrais écrans d'ALTAIR avec des données
@@ -65,15 +66,15 @@ function HaccpDemo() {
   const pct = Math.round((done * 100) / total);
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-      <div className="lg:col-span-2 flex items-center gap-5 rounded-[22px] border border-border bg-surface p-5 shadow-xs">
+      <div className="lg:col-span-2 flex items-center gap-5 rounded-card border border-border bg-surface p-5 shadow-xs">
         <Ring pct={pct} />
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">HACCP du jour · Brasserie Démo</p>
-          <p className="mt-1 font-display text-xl font-bold tracking-[-0.02em]">{done === total ? "Tout est fait pour aujourd'hui." : `Il reste ${total - done} tâche(s) à faire aujourd'hui.`}</p>
-          <p className="text-sm text-muted">{done} faite(s) sur {total}</p>
+          <p className="mt-1 font-display text-xl font-bold tracking-[-0.02em]">{done === total ? "Tout est fait pour aujourd'hui." : `Il reste ${pluriel(total - done, "tâche")} à faire aujourd'hui.`}</p>
+          <p className="text-sm text-muted">{pluriel(done, "faite")} sur {total}</p>
         </div>
       </div>
-      <section aria-label="Relevés de température" className="rounded-[22px] border border-border bg-surface p-5 shadow-xs">
+      <section aria-label="Relevés de température" className="rounded-card border border-border bg-surface p-5 shadow-xs">
         <h3 className="flex items-center gap-2 font-display text-lg font-bold"><Thermometer className="h-5 w-5 text-danger" aria-hidden />Relevés de température</h3>
         <ul className="mt-4 space-y-3">
           {EQUIP.map((e) => {
@@ -98,7 +99,7 @@ function HaccpDemo() {
           })}
         </ul>
       </section>
-      <section aria-label="Plan de nettoyage" className="rounded-[22px] border border-border bg-surface p-5 shadow-xs">
+      <section aria-label="Plan de nettoyage" className="rounded-card border border-border bg-surface p-5 shadow-xs">
         <h3 className="flex items-center gap-2 font-display text-lg font-bold"><Sparkles className="h-5 w-5 text-success" aria-hidden />Plan de nettoyage</h3>
         <ul className="mt-4 space-y-2.5">
           {CLEAN.map((c, i) => (
@@ -145,7 +146,7 @@ function PlanningDemo() {
         <div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${published ? "bg-success/12 text-success" : "bg-surface-3 text-muted"}`}>{published ? "Publié" : "Brouillon"}</span><p className="text-sm text-muted">Touchez une case pour changer le shift.</p></div>
         <button type="button" onClick={() => setPublished(true)} className="h-10 rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent">Publier la semaine</button>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-[22px] border border-border bg-surface shadow-xs">
+      <div className="mt-4 overflow-x-auto rounded-card border border-border bg-surface shadow-xs">
         <table className="w-full min-w-[720px] border-collapse text-left text-sm">
           <thead><tr className="bg-surface-2"><th scope="col" className="p-3 font-semibold">Semaine type</th>{DAYS.map((d) => <th key={d} scope="col" className="p-3 text-center font-semibold">{d}</th>)}</tr></thead>
           <tbody>
@@ -163,7 +164,7 @@ function PlanningDemo() {
                     return (
                       <td key={d} className="p-1.5">
                         <button type="button" onClick={() => cycle(r, d)} aria-label={`${s.name}, ${DAYS[d]} : ${sh ? sh.label : "vide"}. Changer`}
-                          className={`h-[58px] w-full rounded-xl border px-2 text-left text-xs transition-all hover:-translate-y-0.5 ${!sh ? "border-dashed border-border text-muted" : sh.label === "Repos" ? "border-transparent bg-[#566079] text-white" : r === 0 ? "border-[#e9a66b] bg-[var(--mod-achats-soft)]" : "border-[#7cc3e6] bg-[#dff1fb]"}`}>
+                          className={`h-[58px] w-full rounded-xl border px-2 text-left text-xs transition-all hover:-translate-y-0.5 ${!sh ? "border-dashed border-border text-muted" : sh.label === "Repos" ? "border-transparent bg-muted text-white" : r === 0 ? "border-rust-light bg-[var(--mod-achats-soft)]" : "border-sky-3 bg-sky-soft"}`}>
                           {sh ? <><span className="block font-semibold">{sh.label}</span><span className="num block opacity-80">{sh.hours}</span></> : <span className="block text-center text-lg leading-none">+</span>}
                         </button>
                       </td>
@@ -197,7 +198,7 @@ function OrderDemo() {
   const pct = Math.min(100, Math.trunc((total * 100) / FRANCO));
   return (
     <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr] lg:items-start">
-      <section aria-label="Catalogue" className="rounded-[22px] border border-border bg-surface p-5 shadow-xs">
+      <section aria-label="Catalogue" className="rounded-card border border-border bg-surface p-5 shadow-xs">
         <h3 className="font-display text-lg font-bold">Grossiste fictif <span className="ml-1 text-sm font-normal text-muted">livre mardi, jeudi et samedi</span></h3>
         <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
           {PRODUCTS.map((p) => {
@@ -212,7 +213,7 @@ function OrderDemo() {
           })}
         </ul>
       </section>
-      <section aria-label="Votre panier" className="rounded-[22px] border border-border bg-surface p-5 shadow-xs" aria-live="polite">
+      <section aria-label="Votre panier" className="rounded-card border border-border bg-surface p-5 shadow-xs" aria-live="polite">
         <div className="flex items-center justify-between"><h3 className="font-display text-lg font-bold">Votre panier</h3><span className="num rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold">{count}</span></div>
         <div className="mt-4 flex items-baseline justify-between"><p className="text-sm text-muted">Total HT</p><p className="num font-display text-3xl font-extrabold tracking-[-0.03em]">{formatEuros(total, { decimals: true })}</p></div>
         <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: pct === 100 ? "var(--success)" : "var(--mod-achats)" }} /></div>
@@ -241,14 +242,14 @@ function ClockDemo() {
     <div>
       <div className="grid gap-3 sm:grid-cols-3">
         {[["Présents", present], ["Attendus aujourd'hui", CREW.length], ["Pointages du jour", Object.values(state).reduce((s, c) => s + (c.in ? 1 : 0) + (c.out ? 1 : 0), 0)]].map(([l, v]) => (
-          <div key={l as string} className="rounded-[22px] border border-border bg-surface p-5 shadow-xs"><p className="text-xs text-muted">{l}</p><p className="num mt-1 font-display text-3xl font-extrabold">{v}</p></div>
+          <div key={l as string} className="rounded-card border border-border bg-surface p-5 shadow-xs"><p className="text-xs text-muted">{l}</p><p className="num mt-1 font-display text-3xl font-extrabold">{v}</p></div>
         ))}
       </div>
       <ul className="mt-4 grid gap-3 md:grid-cols-3">
         {CREW.map((c) => {
           const st = state[c.name] ?? {};
           return (
-            <li key={c.name} className="rounded-[22px] border border-border bg-surface p-5 shadow-xs">
+            <li key={c.name} className="rounded-card border border-border bg-surface p-5 shadow-xs">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--mod-rh-soft)] font-display text-sm font-bold text-[var(--mod-rh)]">{c.name.split(" ").map((w) => w[0]).join("")}</span>
                 <div><p className="text-sm font-semibold">{c.name}</p><p className="num text-xs text-muted">{c.team} · prévu à {c.planned}</p></div>

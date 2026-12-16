@@ -10,6 +10,7 @@ import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
 import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction, saveWitnessSamplesAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
@@ -67,7 +68,7 @@ export default async function HaccpHoursPage({ searchParams }: { searchParams: P
                 <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure : avant</Label>
                 <Input id="defaultDueBy" name="defaultDueBy" type="time" step={300} defaultValue={fallback} className="h-12" />
                 <p className="mt-1 text-xs text-muted">
-                  {auto.length ? `${auto.length - autoOther.length} tâche(s) à cette heure.` : "Toutes les tâches ont leur heure."}
+                  {auto.length ? `${pluriel(auto.length - autoOther.length, "tâche")} à cette heure.` : "Toutes les tâches ont leur heure."}
                   {autoOther.length > 0 && ` Ouverture avant 11 h, fermeture avant 23 h 30 (${autoOther.length}).`}
                 </p>
               </div>

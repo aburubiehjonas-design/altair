@@ -3,6 +3,7 @@ import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { Money, formatEUR, fmtPayrollHours, type Amounts } from "@/lib/finance";
 import type { getPayrollTracking } from "@/lib/services/payroll-tracking";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Vue du suivi de la masse salariale (prévu / réel, ratio au CA, jour par jour, par poste, par équipe, par semaine),
@@ -24,7 +25,7 @@ export function PayrollTrackingView({ t, est, period, today, resultLink = true }
   return (
     <div data-section="payroll-tracking">
       {over > 0 && (
-        <Alert tone="warning" title={`${over} jour(s) au-dessus du seuil masse salariale / CA (${pct(t.threshold.value)})`}>
+        <Alert tone="warning" title={`${pluriel(over, "jour")} au-dessus du seuil masse salariale / CA (${pct(t.threshold.value)})`}>
           {t.daysOverThreshold.map((d) => frDate(d)).join(", ")}. Vérifiez l&apos;organisation des prochains services ; le réel est une estimation à valider par le cabinet de paie.
         </Alert>
       )}

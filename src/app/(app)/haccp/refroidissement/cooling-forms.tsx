@@ -12,8 +12,8 @@ const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
 const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
 const big = "h-12 text-base";
-const signBtn = "h-12 w-12 shrink-0 rounded-[10px] border border-border bg-surface-2 text-xl font-semibold text-fg";
-const tempInput = "h-12 w-full min-w-0 rounded-[10px] border bg-field px-3 text-base text-fg shadow-xs";
+const signBtn = "h-12 w-12 shrink-0 rounded-btn border border-border bg-surface-2 text-xl font-semibold text-fg";
+const tempInput = "h-12 w-full min-w-0 rounded-btn border bg-field px-3 text-base text-fg shadow-xs";
 const split = (temp: string) => ({ neg: temp.startsWith("-"), digits: temp.replace(/^-/, "") });
 const join = (neg: boolean, digits: string) => `${neg ? "-" : ""}${digits}`;
 const hm = (d: number) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
@@ -38,7 +38,7 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
       <datalist id="cr-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
       <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Méthode</legend>
         <div className="grid grid-cols-2 gap-2">{methods.map((k) => (
-          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
             <span className="block font-semibold">{k.name}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.hint}</span>
           </button>
         ))}</div>
@@ -133,7 +133,7 @@ export function MethodForm({ establishmentId, kinds, equipment, initial }: { est
         <div><Label htmlFor={`m-r-${p}`}>Rappel : une mesure toutes les (min)</Label><Input id={`m-r-${p}`} name="checkEveryMinutes" inputMode="numeric" defaultValue={initial?.checkEveryMinutes ? String(initial.checkEveryMinutes) : "30"} placeholder="Vide : pas de rappel" /></div>
       </div>
       <div><Label htmlFor={`m-s-${p}`}>Étapes (une par ligne, proposées en un toucher pendant la mesure)</Label>
-        <textarea id={`m-s-${p}`} name="steps" rows={3} maxLength={600} defaultValue={initial?.steps ?? (kind === "paliers" ? "Bain glacé\nPassage en cellule\nChambre froide" : "")} className="w-full rounded-[10px] border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs" /></div>
+        <textarea id={`m-s-${p}`} name="steps" rows={3} maxLength={600} defaultValue={initial?.steps ?? (kind === "paliers" ? "Bain glacé\nPassage en cellule\nChambre froide" : "")} className="w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs" /></div>
       <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
       <button type="submit" disabled={pending} className="h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{pending ? "…" : initial ? "Enregistrer" : "Ajouter la méthode"}</button>
     </form>

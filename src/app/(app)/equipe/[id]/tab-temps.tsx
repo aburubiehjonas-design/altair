@@ -1,6 +1,6 @@
 /** Onglet « Temps de travail et disponibilités » (v0.211) : heures travaillées par mois (planning, pointages, validations) et disponibilités habituelles. */
 import Link from "next/link";
-import { CalendarDays, FileText, Pencil, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, Check, FileText, Pencil, SlidersHorizontal } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { WEEKDAY_LABELS, getAvailability, hoursLabel, monthlyWorkedHours } from "@/lib/services/employee-file";
 import { monthLabel } from "@/lib/team/timesheet";
@@ -36,7 +36,7 @@ export async function TempsTab({ ctx, employeeId, canManage, archived, sp, contr
             {avail.map((d) => (
               <li key={d.weekday} className="flex items-center justify-between gap-3 px-2 py-3 text-sm">
                 <span>{WEEKDAY_LABELS[d.weekday - 1]}{d.note && <span className="block text-xs text-muted">{d.note}</span>}</span>
-                {d.status === "disponible" ? <Badge tone="success" className="px-3 py-1 text-meta">✓ Disponible</Badge>
+                {d.status === "disponible" ? <Badge tone="success" className="px-3 py-1 text-meta"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Disponible</Badge>
                   : d.status === "partiel" ? <Badge tone="info" className="px-3 py-1 text-meta">De {d.fromTime} à {d.toTime}</Badge>
                   : <Badge tone="danger" className="px-3 py-1 text-meta">Indisponible</Badge>}
               </li>

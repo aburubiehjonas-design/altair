@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -51,7 +52,7 @@ export default async function EstablishmentPage({ params }: { params: Promise<{ 
             return need.length ? (
               <div className="mt-3" data-contract-missing><Alert tone="warning" title={`Pour remplir les contrats, il manque : ${need.join(", ")}.`} />
                 <a href="#mentions-employeur" className="mt-2 inline-flex h-9 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white">Compléter les mentions employeur</a></div>
-            ) : <p className="mt-3 text-sm text-[#1F6B3A]" data-contract-ready>✓ Tout ce qu&apos;il faut pour remplir les contrats est renseigné.</p>;
+            ) : <p className="mt-3 text-sm text-ok" data-contract-ready><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Tout ce qu&apos;il faut pour remplir les contrats est renseigné.</p>;
           })()}
           {employer && <p className="mt-4 text-xs text-muted">Représentant légal, organismes sociaux, signature et tampon : <a href="#mentions-employeur" className="underline">plus bas sur cette page</a>.</p>}
           <p className="mt-2 text-xs"><Link href="/administration" className="underline">Retour à l&apos;administration</Link></p>

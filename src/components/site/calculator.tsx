@@ -51,20 +51,20 @@ export function SavingsCalculator() {
                   </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <p className="font-display text-[15px] font-semibold">{c.label}</p>
+                      <p className="font-display text-body font-semibold">{c.label}</p>
                       <p className={`num text-sm font-semibold ${ch.on ? "text-fg" : "text-muted line-through"}`}>{formatEuros(amount)} <span className="font-normal text-muted">/ mois</span></p>
                     </div>
                     {ch.on && (
                       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
                         <label className="sr-only" htmlFor={`ref-${c.id}`}>Référence de prix pour {c.label}</label>
-                        <select id={`ref-${c.id}`} value={ch.ref} onChange={(e) => set(c.id, { ref: e.target.value })} className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm">
+                        <select id={`ref-${c.id}`} value={ch.ref} onChange={(e) => set(c.id, { ref: e.target.value })} className="h-10 w-full rounded-btn border border-border bg-field px-3 text-sm">
                           {refs.map((r) => <option key={r.id} value={r.id}>{r.vendor} {r.offer} · {formatEuros(r.cents)} {UNIT_LABEL[r.unit]}</option>)}
                           <option value={CUSTOM}>Mon propre montant</option>
                         </select>
                         {ch.ref === CUSTOM && (
                           <div className="relative">
                             <label className="sr-only" htmlFor={`amt-${c.id}`}>Montant mensuel total en euros pour {c.label}</label>
-                            <input id={`amt-${c.id}`} inputMode="numeric" pattern="[0-9]*" placeholder="0" value={ch.customEuros} onChange={(e) => set(c.id, { customEuros: e.target.value.replace(/\D/g, "").slice(0, 6) })} className="num h-10 w-full rounded-[10px] border border-border bg-field pl-3 pr-16 text-right text-sm sm:w-36" />
+                            <input id={`amt-${c.id}`} inputMode="numeric" pattern="[0-9]*" placeholder="0" value={ch.customEuros} onChange={(e) => set(c.id, { customEuros: e.target.value.replace(/\D/g, "").slice(0, 6) })} className="num h-10 w-full rounded-btn border border-border bg-field pl-3 pr-16 text-right text-sm sm:w-36" />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">€ / mois</span>
                           </div>
                         )}
@@ -82,7 +82,7 @@ export function SavingsCalculator() {
         </ul>
       </div>
 
-      <div className="ink st-night rounded-[28px] p-6 shadow-float sm:p-8 lg:sticky lg:top-24" aria-live="polite">
+      <div className="ink st-night rounded-sheet p-6 shadow-float sm:p-8 lg:sticky lg:top-24" aria-live="polite">
         <div aria-hidden className="st-aurora" />
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/55">Vos abonnements aujourd&apos;hui</p>
         <p className="mt-3 font-display text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl"><CountUp value={euros(result.monthlyCents)} format="euros" duration={700} /><span className="ml-2 text-lg font-medium text-white/55">/ mois</span></p>

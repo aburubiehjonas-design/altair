@@ -22,7 +22,7 @@ function isActive(path: string, t: (typeof TABS)[number]) {
 export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "rail"; toSign: number; otherTools: string | null }) {
   const path = usePathname();
   const badge = (t: (typeof TABS)[number], cls: string) => t.href === "/mon-planning/documents" && toSign > 0
-    ? <span className={cn("rounded-full bg-[#de3a3a] px-1.5 text-xs font-bold leading-4 text-white", cls)} aria-label={`${toSign} à signer`}>{toSign}</span> : null;
+    ? <span className={cn("rounded-full bg-ko-vivid px-1.5 text-xs font-bold leading-4 text-white", cls)} aria-label={`${toSign} à signer`}>{toSign}</span> : null;
   if (variant === "bar") return (
       <nav aria-label="Application salarié" className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <ul className="mx-auto flex max-w-xl">
@@ -50,14 +50,14 @@ export function MyAppTabs({ variant, toSign, otherTools }: { variant: "bar" | "r
             return (
               <li key={t.href}>
                 <Link href={t.href} aria-current={active ? "page" : undefined}
-                  className={cn("flex h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-semibold", active ? "bg-accent-soft text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+                  className={cn("flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold", active ? "bg-accent-soft text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
                   <I className="h-[18px] w-[18px]" aria-hidden /><span className="flex-1">{t.label}</span>{badge(t, "")}
                 </Link>
               </li>
             );
           })}
           {otherTools && (
-            <li className="pt-3"><Link href={otherTools} className="flex h-11 items-center gap-3 rounded-[12px] px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-fg">
+            <li className="pt-3"><Link href={otherTools} className="flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-fg">
               <LayoutGrid className="h-[18px] w-[18px]" aria-hidden />Mes autres outils</Link></li>
           )}
         </ul>

@@ -9,7 +9,7 @@ import { inviteMemberAction, transferOwnershipAction, removeMemberAction, resend
 
 type Est = { id: string; name: string };
 type Member = { id: string; name: string; email: string; role: Role; all: boolean; establishments: Est[]; lastLoginAt: Date | null; pendingInviteUntil: Date | null; self: boolean; editable: boolean; customizable: boolean; permissionsAdded: string[]; permissionsRemoved: string[]; mfa: boolean; shared: boolean; hidden: boolean; moduleRoles: ModuleRoles | null };
-const small = "inline-flex h-10 items-center justify-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 const DOT: Record<string, string> = { success: "bg-success", info: "bg-info", warning: "bg-warning", danger: "bg-danger" };
@@ -34,7 +34,7 @@ function ModuleRolesField({ prefix, packs, roles, role, isOwner }: { prefix: str
               <p className="mb-2 ml-[18px] text-xs text-muted">{d.hint}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {MODULE_ROLE_LEVELS.map((l) => (
-                  <label key={l} htmlFor={`${prefix}-${d.code}-${l}`} className="flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+                  <label key={l} htmlFor={`${prefix}-${d.code}-${l}`} className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
                     <input type="radio" name={`mr_${d.code}`} value={l} defaultChecked={(roles[d.code] ?? "aucun") === l} id={`${prefix}-${d.code}-${l}`} className="sr-only" />
                     {MODULE_ROLE_LEVEL_LABEL[l]}
                   </label>
@@ -71,7 +71,7 @@ function RoleScope({ prefix, ests, packs, role = null, moduleRoles = {}, all = t
           <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="h-4 w-4 shrink-0" /> Tous (y compris les futurs)</label>
           <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!allChecked} className="h-4 w-4 shrink-0" /> Seulement :</label>
         </>)}
-        <div className="flex flex-wrap gap-2 pl-6">{ests.map((e) => <label key={e.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="h-4 w-4 shrink-0" />{e.name}</label>)}</div>
+        <div className="flex flex-wrap gap-2 pl-6">{ests.map((e) => <label key={e.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="h-4 w-4 shrink-0" />{e.name}</label>)}</div>
       </fieldset>
     </>
   );
@@ -83,7 +83,7 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
       <ul className="divide-y divide-border">{members.map((m) => (
         <li key={m.id} className="py-4 first:pt-0" data-member={m.email}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="text-[15px] font-semibold text-fg max-sm:w-full">{m.name}</span>{m.moduleRoles ? describeModuleRoles(m.moduleRoles).map((r) => <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">{r.label}</Badge>)
+            <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>{m.moduleRoles ? describeModuleRoles(m.moduleRoles).map((r) => <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">{r.label}</Badge>)
               : <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>}
             {m.self && <span className="text-xs text-muted">(vous)</span>}
             {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && <Badge tone="warning">accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}{m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}</Badge>}
@@ -93,17 +93,17 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
           </div>
           <p className="mt-1 text-meta leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
           {(m.customizable || m.editable) && <div className="mt-3 flex flex-wrap items-start gap-2 [&>*]:m-0 [&_button]:m-0">
-          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
+          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
           {/* v0.303 : suppression visible directement (avant : cachée dans « Modifier l'accès »). Jamais soi-même ni le propriétaire (editable). */}
-          {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-danger/25 bg-surface px-3 text-meta font-semibold text-danger shadow-xs hover:bg-danger/8"
+          {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-btn border border-danger/25 bg-surface px-3 text-meta font-semibold text-danger shadow-xs hover:bg-danger/8"
             confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`} />}
           {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
-          {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && <ActionForm action={transferOwnershipAction} hidden={{ id: m.id }} submit="Lui transférer la direction" pending="Transfert…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && <ActionForm action={transferOwnershipAction} hidden={{ id: m.id }} submit="Lui transférer la direction" pending="Transfert…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`} />}
           </div>}
           {m.editable && (
             <details className="mt-2">
-              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
               <div className="mt-3 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
                   <RoleScope prefix={`m-${m.id}`} ests={ests} packs={packs} role={m.role} moduleRoles={m.moduleRoles ?? {}} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />
@@ -119,7 +119,7 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
         </li>
       ))}</ul>
       <div className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
-        <p className="mb-3 text-[15px] font-semibold text-fg">Inviter un membre</p>
+        <p className="mb-3 text-body font-semibold text-fg">Inviter un membre</p>
         <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><Label htmlFor="inv-name" required>Nom</Label><Input id="inv-name" name="name" required autoComplete="off" /></div>

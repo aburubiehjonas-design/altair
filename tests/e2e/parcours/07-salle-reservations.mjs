@@ -1,6 +1,6 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
-import { BASE, PW } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Salle et réservations : plan de salle, agenda, réservation en ligne, plateformes, service. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -63,7 +63,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 1, `pas de défilement horizontal (${overflow} px)`);
     await p.getByRole("button", { name: "Enregistrer le plan" }).click();
-    await p.getByText("Plan enregistré : 2 table(s), 7 couvert(s).").waitFor();
+    await p.getByText("Plan enregistré : 2 tables, 7 couverts.").waitFor();
     await p.reload();
     await p.locator('g[data-label="T20"]').waitFor();
     assert.equal(await p.locator('g[data-item="wall"]').count(), 1);
@@ -258,14 +258,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await page.goto(BASE + "/reservations/plateformes");
     const tf = page.locator('[data-partner="thefork"]');
     await tf.getByRole("button", { name: "Relier TheFork" }).click();
-    await tf.getByText(/TheFork lu : 2 nouvelle\(s\)/).waitFor();
+    await tf.getByText(/TheFork lu : 2 nouvelles/).waitFor();
     await page.reload();
     await page.locator('[data-partner="thefork"]').getByText("Reliée").first().waitFor();
     await page.locator("[data-partner-imports]").getByText("Démonstration (fictif)").first().waitFor();
     const d = new Date(); d.setUTCDate(d.getUTCDate() + 5); const day = d.toISOString().slice(0, 10);
     await page.locator("#pf-file").setInputFiles({ name: "reservations.csv", mimeType: "text/csv", buffer: Buffer.from(`plateforme;reference;date;heure;couverts;nom\nopentable;OT-E2E-1;${day};20:00;2;Fichier E2E\n`) });
     await page.getByRole("button", { name: "Lire le fichier" }).click();
-    await page.locator("[data-partner-file]").getByText(/1 nouvelle\(s\)/).waitFor();
+    await page.locator("[data-partner-file]").getByText(/1 nouvelle\b/).waitFor();
     await page.locator("[data-partner-imports]").waitFor();
     await shot(page, "33d-plateformes");
     await ctx.close();
@@ -286,7 +286,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.getByRole("button", { name: /^Ajouter 1 — Couverts du client/ }).click(); // 1 → 2
     await p.fill("input[aria-label='Nom du client (facultatif)']", "Passage E2E");
     await p.getByRole("button", { name: "Installer à la table 3" }).click();
-    await p.getByText(/2 couvert\(s\) installé\(s\) table 3/).waitFor();
+    await p.getByText(/2 couverts installés table 3/).waitFor();
     await p.getByRole("button", { name: "Table 3 : Occupée" }).waitFor();
     await shot(p, "32-service-en-direct-telephone");
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -320,7 +320,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     // Doublon de démonstration : fusion dans la fiche de l'habituée, l'e-mail est repris.
     const dup = p.locator("[data-duplicates]");
     await dup.getByRole("link", { name: "C. Lefèvre (démo)" }).waitFor();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await dup.getByRole("button", { name: "Fusionner dans cette fiche" }).click();
     // La carte des doublons disparaît une fois la fusion faite (la page est recalculée).
     await dup.waitFor({ state: "detached" });

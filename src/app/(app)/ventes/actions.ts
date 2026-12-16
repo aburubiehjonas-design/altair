@@ -9,6 +9,7 @@ import { MAX_IMPORT_BYTES, type ImportIssue } from "@/lib/imports/sales-csv";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { ServerLinkError, setServerLink } from "@/lib/services/server-productivity";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type ImportState =
   | { status: "idle" }
@@ -54,7 +55,7 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
       if (!r.ok) {
         const sn = sniffCsv(content);
         const step = { headers: sn.headers, sample: sn.sample, rowCount: sn.rowCount, suggestion: mapping, fileName: file.name };
-        return { status: "mapping", message: `Import refusé : ${r.errors.length} erreur(s). Corrigez l'association ou le fichier ; aucune ligne n'a été enregistrée.`, errors: r.errors, warnings: r.warnings, mapping: step };
+        return { status: "mapping", message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Corrigez l'association ou le fichier ; aucune ligne n'a été enregistrée.`, errors: r.errors, warnings: r.warnings, mapping: step };
       }
       revalidatePath("/", "layout");
       return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name, format: r.format, payments: r.payments, profile: r.profile?.name ?? null };
@@ -64,7 +65,7 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
       return { status: "mapping", message: "Fichier d'un autre format : associez ses colonnes une seule fois. ALTAIR s'en souviendra pour les prochains imports de ce logiciel de caisse.", errors: [], warnings: [],
         mapping: { headers: r.headers, sample: r.sample, rowCount: r.rowCount, suggestion: r.suggestion, fileName: file.name } };
     }
-    if (!r.ok) return { status: "error", message: `Import refusé : ${r.errors.length} erreur(s). Aucune ligne n'a été enregistrée.${r.profile ? ` (profil « ${r.profile.name} »)` : ""}`, errors: r.errors, warnings: r.warnings };
+    if (!r.ok) return { status: "error", message: `Import refusé : ${pluriel(r.errors.length, "erreur")}. Aucune ligne n'a été enregistrée.${r.profile ? ` (profil « ${r.profile.name} »)` : ""}`, errors: r.errors, warnings: r.warnings };
     revalidatePath("/", "layout");
     return { status: "success", rows: r.rows, totals: r.totals, warnings: r.warnings, fileName: file.name, format: r.format, payments: r.payments, profile: r.profile?.name ?? null };
   } catch (e) {
@@ -79,7 +80,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await revertImport(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));
     revalidatePath("/", "layout");
-    return { status: "success", message: `Import annulé : ${r.removed.toLocaleString("fr-FR")} ligne(s) retirée(s) d'ALTAIR.` };
+    return { status: "success", message: `Import annulé : ${pluriel(r.removed.toLocaleString("fr-FR"), "ligne retirée")} d'ALTAIR.` };
   } catch (e) {
     if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);

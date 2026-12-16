@@ -17,6 +17,7 @@ import { Badge, Card, CardTitle, Input, Select, tableClass } from "@/components/
 import { RESTAURANT_STYLES } from "@/lib/affichage/rules";
 import { reactivateOrganizationAction, renameClientAction, setEstablishmentStyleAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Client · Administration ALTAIR" };
 export const dynamic = "force-dynamic";
@@ -43,10 +44,10 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg sm:text-[30px]">{c.name}</h1>
+            <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{c.name}</h1>
             {admin && <details className="group relative">
               <summary className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg" title="Renommer" aria-label="Renommer"><Pencil className="h-4 w-4" aria-hidden /></summary>
-              <div className="absolute left-0 top-10 z-10 w-72 rounded-[14px] border border-border bg-surface p-3 shadow-float">
+              <div className="absolute left-0 top-10 z-10 w-72 rounded-tile border border-border bg-surface p-3 shadow-float">
                 <ActionForm action={renameClientAction} hidden={{ organizationId: c.id }} submit="Renommer" pending="…">
                   <label htmlFor="pf-name" className="sr-only">Nouveau nom</label>
                   <Input id="pf-name" name="name" defaultValue={c.name} required minLength={2} maxLength={80} />
@@ -65,17 +66,17 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           {!c.suspendedAt && !protectedOrg && (
             <ActionForm action={startAssistanceAction} hidden={{ organizationId: c.id }} pending="Connexion…"
               submit={<><LogIn className="h-4 w-4" aria-hidden />Se connecter</>}
-              buttonClass="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
+              buttonClass="inline-flex h-10 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
           )}
           {!admin ? null : c.suspendedAt ? (
             <ActionForm action={reactivateOrganizationAction} hidden={{ organizationId: c.id }} submit="Réactiver" pending="…" confirm={`Réactiver « ${c.name} » ?`}
-              buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
+              buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
           ) : !protectedOrg && (
             <ActionForm action={suspendOrganizationAction} hidden={{ organizationId: c.id }} submit="Suspendre" pending="…" confirm={`Suspendre « ${c.name} » ? Plus personne ne pourra s'y connecter. Rien n'est supprimé.`}
-              buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
+              buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-border-strong" />
           )}
           {admin && !protectedOrg && (
-            <Link href={`/plateforme/${c.id}/supprimer`} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/8">
+            <Link href={`/plateforme/${c.id}/supprimer`} className="inline-flex h-10 items-center gap-2 rounded-btn border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/8">
               <Trash2 className="h-4 w-4" aria-hidden />Supprimer
             </Link>
           )}
@@ -83,7 +84,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardTitle hint={`${c.companies.length} société(s)${admin ? " · le type de restaurant choisit les fonds d'affiche reçus" : ""}`}>Établissements</CardTitle>
+          <CardTitle hint={`${pluriel(c.companies.length, "société")}${admin ? " · le type de restaurant choisit les fonds d'affiche reçus" : ""}`}>Établissements</CardTitle>
           {c.establishments.length === 0 ? <p className="text-sm text-muted">Aucun établissement.</p> : (
             <ul className="divide-y divide-border text-sm" data-etablissements>
               {c.establishments.map((e) => (

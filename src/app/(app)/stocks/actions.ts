@@ -13,6 +13,7 @@ import { ValuationError, setValuationMethod } from "@/lib/services/valuation";
 import { MediaError, setRecipePhoto } from "@/lib/services/media";
 import { RecipeCategoryError } from "@/lib/services/recipe-categories";
 import { ProductError, setProductZone } from "@/lib/services/products";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -41,10 +42,10 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     if (f.get("intent") === "validate") {
       const total = await validateInventory(s.ctx, id);
       revalidatePath("/stocks", "layout");
-      return { status: "success", message: `Inventaire validé : ${n} article(s), valeur ${total.toFixed().replace(".", ",")} € HT.` };
+      return { status: "success", message: `Inventaire validé : ${pluriel(n, "article")}, valeur ${total.toFixed().replace(".", ",")} € HT.` };
     }
     revalidatePath(`/stocks/inventaires/${id}`);
-    return { status: "success", message: `Brouillon enregistré : ${n} article(s) compté(s).` };
+    return { status: "success", message: `Brouillon enregistré : ${pluriel(n, "article compté")}.` };
   } catch (e) { return toError(e, "stocks"); }
 }
 

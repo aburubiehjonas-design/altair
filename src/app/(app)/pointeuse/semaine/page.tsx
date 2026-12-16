@@ -30,9 +30,9 @@ export default async function ClockWeekPage({ searchParams }: { searchParams: Pr
       {!est || !w ? <EmptyState title="Aucun établissement accessible" /> : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link href={q(addDays(monday, -7))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Semaine précédente</Link>
+            <Link href={q(addDays(monday, -7))} className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Semaine précédente</Link>
             <span className="px-2 font-semibold text-fg">Semaine du {dayLabel(monday)}</span>
-            <Link href={q(addDays(monday, 7))} className="inline-flex h-9 items-center rounded-[10px] border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Semaine suivante →</Link>
+            <Link href={q(addDays(monday, 7))} className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Semaine suivante →</Link>
           </div>
           {!w.rows.length ? <EmptyState title="Aucun shift ni pointage cette semaine" /> : (
             <Card className="min-w-0 overflow-x-auto p-0">

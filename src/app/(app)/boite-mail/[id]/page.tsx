@@ -6,6 +6,7 @@ import { MailboxError, getMailMessage } from "@/lib/services/mailbox";
 import { DOC_STATUSES, docKindLabel, mailCategoryLabel } from "@/lib/mail/classify";
 import { Money, formatEUR } from "@/lib/finance";
 import { Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "E-mail" };
 const when = (d: Date) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "short" }).format(d);
@@ -24,7 +25,7 @@ export default async function MailMessagePage({ params }: { params: Promise<{ id
           <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-relaxed" data-body>{m.bodyText ?? m.snippet ?? "Message sans texte."}</pre>
         </Card>
         <Card className="min-w-0">
-          <CardTitle hint={`${m.attachmentCount} pièce(s) jointe(s) dans l'e-mail`}>Pièces gardées dans ALTAIR</CardTitle>
+          <CardTitle hint={`${pluriel(m.attachmentCount, "pièce jointe")} dans l'e-mail`}>Pièces gardées dans ALTAIR</CardTitle>
           {!m.documents.length ? <p className="text-sm text-muted">Aucune facture, devis ou attestation en PDF ou photo dans cet e-mail.</p> : (
             <ul className="space-y-3">
               {m.documents.map((d) => (

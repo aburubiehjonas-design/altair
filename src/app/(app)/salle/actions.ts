@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FloorError, createRoom, duplicateRoom, saveLayout, setRoomArchived, deleteRoom, type LayoutInput } from "@/lib/services/floor-plan";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const meters = (s: string) => { const n = Number(s.replace(",", ".").trim()); return Number.isFinite(n) && s.trim() ? Math.round(n * 100) : NaN; };
@@ -32,7 +33,7 @@ export async function saveLayoutAction(roomId: string, layout: LayoutInput): Pro
   try {
     const r = await saveLayout(s.ctx, roomId, layout);
     revalidatePath("/salle", "layout");
-    return { status: "success", message: `Plan enregistré : ${r.tables} table(s), ${r.seats} couvert(s).`, version: r.room.version };
+    return { status: "success", message: `Plan enregistré : ${pluriel(r.tables, "table")}, ${pluriel(r.seats, "couvert")}.`, version: r.room.version };
   } catch (e) { return fail(e); }
 }
 

@@ -31,7 +31,7 @@ export function CanvaButton({ run, label, pending, className, internal = false }
   return (
     <span className="inline-flex flex-col gap-2">
       <button type="button" onClick={go} disabled={busy} data-canva-button={label}
-        className={cn("inline-flex h-11 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9", className)}>
+        className={cn("inline-flex h-11 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9", className)}>
         <Palette aria-hidden className="size-4" />{busy ? pending : label}
       </button>
       {error && <Alert tone="danger" title={error} />}

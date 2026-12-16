@@ -6,6 +6,7 @@ import { Minus, Plus, Search } from "lucide-react";
 import { RESERVATION_SOURCES, addDays, formatPhone } from "@/lib/reservations/rules";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { availabilityAction, customersAction, saveReservationAction, tablesAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 type Slot = { time: string; used: number; capacity: number | null; left: number | null; full: boolean; tables: "table" | "assembler" | "aucune" | null };
 type Svc = { id: string; name: string; closed: boolean; closedNote: string | null; serviceLeft: number | null; durationMinutes: number; slots: Slot[] };
@@ -98,25 +99,25 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   };
 
   const card = "rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs";
-  const step = "grid h-12 w-12 place-items-center rounded-[10px] border border-border bg-surface shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 lg:h-10 lg:w-10";
+  const step = "grid h-12 w-12 place-items-center rounded-btn border border-border bg-surface shadow-xs touch-manipulation hover:border-border-strong hover:bg-surface-2 lg:h-10 lg:w-10";
   return (
     <div className="max-w-2xl space-y-4">
       <section className={card} aria-labelledby="b-cov">
-        <h2 id="b-cov" className="mb-3 text-[15px] font-semibold text-fg">Couverts</h2>
+        <h2 id="b-cov" className="mb-3 text-body font-semibold text-fg">Couverts</h2>
         <div className="flex items-center gap-2">
           <button type="button" className={step} aria-label="Un couvert de moins" onClick={() => set("covers", Math.max(1, v.covers - 1))}><Minus className="h-5 w-5" /></button>
-          <input aria-label="Nombre de couverts" inputMode="numeric" value={v.covers} onChange={(e) => set("covers", Math.max(1, Math.min(500, Number(e.target.value.replace(/\D/g, "")) || 1)))} className="num h-12 w-16 rounded-[10px] border border-border text-center text-lg font-semibold text-fg lg:h-10" />
+          <input aria-label="Nombre de couverts" inputMode="numeric" value={v.covers} onChange={(e) => set("covers", Math.max(1, Math.min(500, Number(e.target.value.replace(/\D/g, "")) || 1)))} className="num h-12 w-16 rounded-btn border border-border text-center text-lg font-semibold text-fg lg:h-10" />
           <button type="button" className={step} aria-label="Un couvert de plus" onClick={() => set("covers", Math.min(500, v.covers + 1))}><Plus className="h-5 w-5" /></button>
           <div className="ml-2 flex flex-wrap gap-1.5">{[2, 4, 6, 8].map((n) => (
-            <button key={n} type="button" onClick={() => set("covers", n)} aria-pressed={v.covers === n} className={`num h-10 min-w-10 rounded-[10px] border px-2 text-sm font-semibold ${v.covers === n ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{n}</button>
+            <button key={n} type="button" onClick={() => set("covers", n)} aria-pressed={v.covers === n} className={`num h-10 min-w-10 rounded-btn border px-2 text-sm font-semibold ${v.covers === n ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{n}</button>
           ))}</div>
         </div>
       </section>
 
       <section className={card} aria-labelledby="b-date">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id="b-date" className="text-[15px] font-semibold text-fg">Date</h2>
-          <input type="date" aria-label="Autre date" value={v.day} min={addDays(today, -1)} onChange={(e) => e.target.value && set("day", e.target.value)} className="h-9 rounded-[10px] border border-border px-2 text-sm text-fg" />
+          <h2 id="b-date" className="text-body font-semibold text-fg">Date</h2>
+          <input type="date" aria-label="Autre date" value={v.day} min={addDays(today, -1)} onChange={(e) => e.target.value && set("day", e.target.value)} className="h-9 rounded-btn border border-border px-2 text-sm text-fg" />
         </div>
         <div ref={stripRef} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Choisir la date">
           {days.map((d) => (
@@ -131,14 +132,14 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
       </section>
 
       <section className={card} aria-labelledby="b-time">
-        <h2 id="b-time" className="mb-3 text-[15px] font-semibold text-fg">Service et heure</h2>
+        <h2 id="b-time" className="mb-3 text-body font-semibold text-fg">Service et heure</h2>
         {services === null ? <p className="text-sm text-muted">Chargement des créneaux…</p> : !services.length ? (
           <Alert tone="warning" title="Aucun service ouvert ce jour-là.">Réglez vos services dans « Horaires et capacité », ou saisissez une heure ci-dessous et cochez « Accepter quand même ».</Alert>
         ) : (
           <>
             <div className="mb-3 flex flex-wrap gap-2">{services.map((s) => (
               <button key={s.id} type="button" aria-pressed={v.serviceId === s.id} onClick={() => setV((x) => ({ ...x, serviceId: s.id, time: s.slots.some((sl) => sl.time === x.time) ? x.time : "" }))}
-                className={`min-h-11 rounded-[10px] border px-3 text-sm font-semibold ${v.serviceId === s.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"} ${s.closed ? "line-through opacity-60" : ""}`}>
+                className={`min-h-11 rounded-btn border px-3 text-sm font-semibold ${v.serviceId === s.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"} ${s.closed ? "line-through opacity-60" : ""}`}>
                 {s.name}{s.serviceLeft !== null && !s.closed ? <span className="ml-1.5 text-xs font-normal text-muted">{Math.max(0, s.serviceLeft)} pl.</span> : null}
               </button>
             ))}</div>
@@ -156,12 +157,12 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
         )}
         <div className="mt-3 flex items-center gap-2 text-xs text-muted">
           <label htmlFor="b-other">Autre heure</label>
-          <input id="b-other" type="time" value={v.time} onChange={(e) => set("time", e.target.value)} className="h-9 rounded-[10px] border border-border px-2 text-sm text-fg" />
+          <input id="b-other" type="time" value={v.time} onChange={(e) => set("time", e.target.value)} className="h-9 rounded-btn border border-border px-2 text-sm text-fg" />
         </div>
       </section>
 
       <section className={card} aria-labelledby="b-tab">
-        <h2 id="b-tab" className="mb-3 text-[15px] font-semibold text-fg">Table <span className="font-normal text-muted">(facultatif)</span></h2>
+        <h2 id="b-tab" className="mb-3 text-body font-semibold text-fg">Table <span className="font-normal text-muted">(facultatif)</span></h2>
         {!v.time ? <p className="text-sm text-muted">Choisissez d&apos;abord l&apos;heure.</p> : tables === null ? <p className="text-sm text-muted">Recherche des tables libres…</p> : !tables.length ? (
           <p className="text-sm text-muted">Aucune table : dessinez votre salle dans <Link className="text-accent underline" href="/salle">Plan de salle</Link>.</p>
         ) : (
@@ -173,18 +174,18 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
               const on = v.tableIds.includes(t.id);
               return (
                 <button key={t.id} type="button" aria-pressed={on} disabled={!t.free && !on} onClick={() => toggleTable(t.id)} title={t.free ? `${t.seats} places · ${t.room}` : "Déjà réservée sur ce créneau"}
-                  className={`min-h-11 min-w-14 rounded-[10px] border px-2 text-sm touch-manipulation ${on ? "border-accent bg-accent text-white shadow-accent" : t.free ? "border-border bg-surface hover:border-accent" : "border-border bg-surface-3 text-muted line-through"}`}>
+                  className={`min-h-11 min-w-14 rounded-btn border px-2 text-sm touch-manipulation ${on ? "border-accent bg-accent text-white shadow-accent" : t.free ? "border-border bg-surface hover:border-accent" : "border-border bg-surface-3 text-muted line-through"}`}>
                   <span className="font-semibold">{t.label}</span> <span className={`text-xs ${on ? "text-white/80" : "text-muted"}`}>{t.seats} pl.</span>
                 </button>
               );
             })}</div>
-            {v.tableIds.length > 0 && chosenSeats < v.covers && <p className="mt-2 text-xs text-warning">{chosenSeats} place(s) pour {v.covers} couverts : ajoutez une table ou une chaise.</p>}
+            {v.tableIds.length > 0 && chosenSeats < v.covers && <p className="mt-2 text-xs text-warning">{pluriel(chosenSeats, "place")} pour {v.covers} couverts : ajoutez une table ou une chaise.</p>}
           </>
         )}
       </section>
 
       <section className={card} aria-labelledby="b-cli">
-        <h2 id="b-cli" className="mb-3 text-[15px] font-semibold text-fg">Client</h2>
+        <h2 id="b-cli" className="mb-3 text-body font-semibold text-fg">Client</h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div><Label htmlFor="b-name" required>Nom</Label><Input id="b-name" value={v.name} maxLength={80} onChange={(e) => { set("name", e.target.value); searchCustomer(e.target.value); }} autoComplete="off" /></div>
           <div><Label htmlFor="b-first">Prénom</Label><Input id="b-first" value={v.firstName} maxLength={60} onChange={(e) => set("firstName", e.target.value)} autoComplete="off" /></div>
@@ -205,15 +206,15 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
       </section>
 
       <section className={card} aria-labelledby="b-more">
-        <h2 id="b-more" className="mb-3 text-[15px] font-semibold text-fg">Détails</h2>
+        <h2 id="b-more" className="mb-3 text-body font-semibold text-fg">Détails</h2>
         <fieldset className="mb-3"><legend className="mb-1.5 text-meta font-medium text-muted">Provenance</legend>
           <div className="flex flex-wrap gap-1.5">{RESERVATION_SOURCES.map((s) => (
-            <button key={s.code} type="button" aria-pressed={v.source === s.code} onClick={() => set("source", s.code)} className={`min-h-10 rounded-[10px] border px-2.5 text-xs font-medium ${v.source === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{s.label}</button>
+            <button key={s.code} type="button" aria-pressed={v.source === s.code} onClick={() => set("source", s.code)} className={`min-h-10 rounded-btn border px-2.5 text-xs font-medium ${v.source === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{s.label}</button>
           ))}</div>
         </fieldset>
         <fieldset className="mb-3"><legend className="mb-1.5 text-meta font-medium text-muted">Statut</legend>
           <div className="flex gap-1.5">{([["confirmee", "Confirmée"], ["en_attente", "À confirmer"]] as const).map(([c, l]) => (
-            <button key={c} type="button" aria-pressed={v.status === c} onClick={() => set("status", c)} className={`min-h-10 rounded-[10px] border px-3 text-xs font-medium ${v.status === c ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{l}</button>
+            <button key={c} type="button" aria-pressed={v.status === c} onClick={() => set("status", c)} className={`min-h-10 rounded-btn border px-3 text-xs font-medium ${v.status === c ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{l}</button>
           ))}</div>
         </fieldset>
         <div className="space-y-3">

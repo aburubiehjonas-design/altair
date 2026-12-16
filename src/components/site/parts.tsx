@@ -67,7 +67,7 @@ export function PageHero({ eyebrow, title, lead, children }: { eyebrow: string; 
 export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
   return (
     <section className="st-wrap py-20 sm:py-28">
-      <div className="ink st-night st-spot rounded-[36px] px-6 py-16 text-center shadow-float sm:px-12 sm:py-24" data-reveal="scale">
+      <div className="ink st-night st-spot rounded-4xl px-6 py-16 text-center shadow-float sm:px-12 sm:py-24" data-reveal="scale">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" />
         <h2 className="st-h2 mx-auto max-w-3xl">Le futur de la restauration <span className="st-grad">commence ici.</span></h2>
         <p className="st-lead mx-auto mt-5 max-w-xl">Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Sans carte bancaire, sans engagement, sans abonnement.</p>

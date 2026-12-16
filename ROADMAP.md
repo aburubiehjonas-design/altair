@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.517)** : Achats, exporter ses fournisseurs (fiches, planning, logos, produits, prix, catégories) et les importer dans un autre établissement en saisissant ses numéros client.
 **16/12/2026 (v0.494)** : RH, entretiens professionnels retirés (onglet, alertes), à la demande de Jonas ; données gardées.
 **16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
@@ -242,7 +243,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
-## Audit Réglages, lot 1 (v0.513)
+## Audit Réglages, lot 1 (v0.519)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.
 
 ## Site public : en-tête (v0.512)

@@ -9,12 +9,13 @@ import {
   addLibraryProductAction, createLibraryFolderAction, deleteLibraryFolderAction, deleteLibraryPhotosAction, moveLibraryPhotosAction,
   renameLibraryFolderAction, updateLibraryPhotoAction, type LibraryManageState,
 } from "./actions";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 export type ManagedPhoto = { id: string; name: string; folder: string; aliases: string[] };
 export type ManagedFolder = { folder: string; label: string; count: number };
 export type MissingRow = { name: string; restaurants: number; products: number };
 
-const small = "inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const iconBtn = "grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg";
 
 /** Fenêtre native (dialogue) : Échap, la croix ou un clic à côté ferment. */
@@ -162,7 +163,7 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
           <button type="button" className={buttonClass("primary", "sm")} disabled={pending} onClick={() => run(moveLibraryPhotosAction, withIds({ folder: moveTo }), () => setSelected(new Set()))} data-library-move>
             <FolderInput className="h-4 w-4" aria-hidden /> Déplacer
           </button>
-          <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { if (confirm(`Supprimer ${selected.size} photo${selected.size > 1 ? "s" : ""} de la photothèque ? Les restaurants gardent leurs propres photos.`)) run(deleteLibraryPhotosAction, withIds(), () => setSelected(new Set())); }} data-library-delete>
+          <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { void askConfirm(`Supprimer ${selected.size} photo${selected.size > 1 ? "s" : ""} de la photothèque ? Les restaurants gardent leurs propres photos.`).then((ok) => { if (ok) run(deleteLibraryPhotosAction, withIds(), () => setSelected(new Set())); }); }} data-library-delete>
             <Trash2 className="h-4 w-4" aria-hidden /> Supprimer
           </button>
           <button type="button" className={iconBtn} aria-label="Tout décocher" onClick={() => setSelected(new Set())}><X className="h-4 w-4" /></button>
@@ -180,7 +181,7 @@ export function LibraryManager({ photos, folders, missing }: { photos: ManagedPh
               <span className="mt-1 block text-xs font-normal text-muted">Séparés par des virgules. La photo va aussi sur ces produits.</span></label>
             <label className="block text-sm font-semibold">Catégorie<Select name="folder" defaultValue={open.photo.folder} className="mt-1"><FolderOptions folders={allFolders} /></Select></label>
             <div className="flex flex-wrap justify-between gap-2">
-              <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { if (confirm(`Supprimer « ${open.photo.name} » ?`)) { const fd = new FormData(); fd.append("ids", open.photo.id); run(deleteLibraryPhotosAction, fd); } }}><Trash2 className="h-4 w-4" aria-hidden /> Supprimer</button>
+              <button type="button" className={small + " text-danger"} disabled={pending} onClick={() => { const id = open.photo.id; void askConfirm(`Supprimer « ${open.photo.name} » ?`).then((ok) => { if (!ok) return; const fd = new FormData(); fd.append("ids", id); run(deleteLibraryPhotosAction, fd); }); }}><Trash2 className="h-4 w-4" aria-hidden /> Supprimer</button>
               <button className={buttonClass("primary", "sm")} disabled={pending}>{pending ? "…" : "Enregistrer"}</button>
             </div>
           </form>

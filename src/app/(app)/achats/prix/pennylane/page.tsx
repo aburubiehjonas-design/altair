@@ -8,6 +8,8 @@ import { formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { createItemAction, linkLabelAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Prix depuis Pennylane" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -42,7 +44,7 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
         <form className="mb-4 flex items-end gap-2">
           <div><label htmlFor="pp-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
             <Select id="pp-e" name="e" defaultValue={est ?? undefined} className="h-9 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-          <button className={buttonClass("secondary", "sm")}>Afficher</button>
+          <SubmitOnChange /><button className={buttonClass("secondary", "sm")}>Afficher</button>
         </form>
       )}
       {!review ? <EmptyState title="Aucun établissement">Créez un établissement et reliez Pennylane dans Connexions.</EmptyState> : !review.invoices ? (
@@ -52,7 +54,7 @@ export default async function PennylanePricesPage({ searchParams }: { searchPara
       ) : (
         <>
           <Card className="mb-6" data-pennylane-review>
-            <CardTitle hint={`${review.invoices} facture(s) lue(s) · ${review.linkedLines} ligne(s) reliée(s)`}>{review.toConfirm.length ? `${review.toConfirm.length} libellé(s) à confirmer` : "Tout est relié"}</CardTitle>
+            <CardTitle hint={`${pluriel(review.invoices, "facture lue")} · ${pluriel(review.linkedLines, "ligne reliée")}`}>{review.toConfirm.length ? `${pluriel(review.toConfirm.length, "libellé")} à confirmer` : "Tout est relié"}</CardTitle>
             {!review.toConfirm.length ? <p className="text-sm text-muted">Chaque ligne de produit des factures est reliée à un article (les frais, remises et consignes sont ignorés).</p> : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>

@@ -7,6 +7,7 @@ import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass }
 import { FigureCard } from "@/components/finance/figure";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Simulations" };
 
@@ -57,7 +58,7 @@ export default async function SimulationsPage({ searchParams }: { searchParams: 
               <option value="all">Tous les établissements</option>
               {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </Select>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         ) : undefined} />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}

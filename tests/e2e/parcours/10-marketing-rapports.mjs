@@ -1,6 +1,6 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
-import { BASE, PW } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Rapports et marketing : rapports, campagnes, fidélité, référencement, menus, assistant, thème. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs, owner }) {
@@ -31,7 +31,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await p.getByRole("button", { name: "Programmer l'envoi" }).click();
     await p.getByText("Envoi automatique enregistré.").waitFor();
     await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).waitFor();
-    p.once("dialog", (d) => void d.accept());
+    acceptNextConfirm(p);
     await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).getByRole("button", { name: "Supprimer" }).click();
     await p.locator("[data-schedule]", { hasText: "rapport.e2e@example.com" }).waitFor({ state: "detached" });
     await ctx.close();
@@ -63,7 +63,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await p.locator("[data-preview]", { hasText: "Bonjour Camille," }).waitFor();
     await p.locator("[data-preview]", { hasText: "Pour ne plus en recevoir" }).waitFor();
     await p.getByText("Organisation de démonstration : aucun e-mail n'est envoyé à des clients.").waitFor();
-    p.once("dialog", (d) => void d.accept());
+    acceptNextConfirm(p);
     await p.getByRole("button", { name: /^Envoyer à \d+ client/ }).click();
     await p.getByRole("alert").filter({ hasText: /démonstration/ }).last().waitFor();
     const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -96,7 +96,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await shot(p, "42-fidelite");
     const give = p.getByRole("button", { name: "Remettre" }).first();
     if (await give.count()) {
-      p.once("dialog", (d) => void d.accept());
+      acceptNextConfirm(p);
       await give.click();
       // La ligne se met à jour (le bouton disparaît quand il n'y a plus de récompense) : on vérifie le compteur des remises.
       await p.waitForFunction(() => Number(document.querySelector('[data-loyalty-total="Remises en 30 jours"]')?.textContent?.replace(/\D/g, "") ?? 0) >= 1, null, { timeout: 15000 });

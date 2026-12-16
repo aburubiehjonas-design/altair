@@ -56,13 +56,13 @@ export default async function ModulePage({ params }: Props) {
             <h2 className="st-h2 mt-4 !text-[clamp(1.9rem,4vw,3.2rem)]" data-reveal style={delay(80)}>{m.title}</h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <ul className="space-y-3 rounded-[26px] border border-border bg-surface-2/60 p-6" data-reveal="left">
+            <ul className="space-y-3 rounded-sheet border border-border bg-surface-2/60 p-6" data-reveal="left">
               <li className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Ce qui vous pèse</li>
-              {m.problems.map((p) => <li key={p} className="flex gap-3 text-[15px] leading-snug"><X className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />{p}</li>)}
+              {m.problems.map((p) => <li key={p} className="flex gap-3 text-body leading-snug"><X className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />{p}</li>)}
             </ul>
-            <ul className="space-y-3 rounded-[26px] p-6 text-white shadow-pop" style={{ background: m.color }} data-reveal="right">
+            <ul className="space-y-3 rounded-sheet p-6 text-white shadow-pop" style={{ background: m.color }} data-reveal="right">
               <li className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">Avec ALTAIR</li>
-              {m.benefits.map((b) => <li key={b} className="flex gap-3 text-[15px] font-medium leading-snug"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{b}</li>)}
+              {m.benefits.map((b) => <li key={b} className="flex gap-3 text-body font-medium leading-snug"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{b}</li>)}
             </ul>
           </div>
         </div>
@@ -92,7 +92,7 @@ export default async function ModulePage({ params }: Props) {
                 <p className="st-h3 mt-3 font-display">{s.alt}.</p>
               </div>
               <div className="relative" data-reveal="scale">
-                <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] opacity-70 blur-3xl" style={{ background: m.soft }} />
+                <div aria-hidden className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl" style={{ background: m.soft }} />
                 <Browser shot={s} />
               </div>
             </div>
@@ -107,9 +107,9 @@ export default async function ModulePage({ params }: Props) {
             <SectionHead eyebrow="Sur le terrain" title="Pensé pour les vraies journées d'une cuisine." />
             <ul className="mt-14 grid gap-4 sm:grid-cols-2">
               {m.moments.map((x, i) => (
-                <li key={x.title} className="rounded-[26px] border border-border bg-surface p-7 shadow-xs" data-reveal style={delay(i * 100)}>
+                <li key={x.title} className="rounded-sheet border border-border bg-surface p-7 shadow-xs" data-reveal style={delay(i * 100)}>
                   <h3 className="font-display text-xl font-bold text-fg">{x.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{x.text}</p>
+                  <p className="mt-2 text-body leading-relaxed text-muted">{x.text}</p>
                 </li>
               ))}
             </ul>
@@ -123,10 +123,10 @@ export default async function ModulePage({ params }: Props) {
           <SectionHead eyebrow="Au quotidien" title="Concrètement, dans votre restaurant." />
           <ol className="mt-14 grid gap-4 md:grid-cols-3">
             {m.useCases.map((u, i) => (
-              <li key={u.who} className="st-glass st-spot rounded-[26px] p-7" data-reveal style={delay(i * 120)}>
+              <li key={u.who} className="st-glass st-spot rounded-sheet p-7" data-reveal style={delay(i * 120)}>
                 <p className="font-display text-5xl font-extrabold text-white/20" aria-hidden>{i + 1}</p>
                 <h3 className="mt-3 font-display text-xl font-bold">{u.who}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-white/70">{u.text}</p>
+                <p className="mt-2 text-body leading-relaxed text-white/70">{u.text}</p>
               </li>
             ))}
           </ol>

@@ -2,8 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.513).
+- [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.519).
 - [ ] Audit Réglages lots 2 (menu Réglages en 6 entrées, pages courtes, un seul écran d'accès) et 3 (journal lisible, tests), chacun avec le feu vert de Jonas.
+- [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
+- [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).
 - [x] Site public : « Connexion » brouillé en haut à droite sur grand écran (v0.512).
 - [x] Expérience utilisateur lot 5 : recherche Ctrl K, raccourcis clavier, « Vos pages » et accueil trié selon l'heure (v0.496).
 - [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.495).

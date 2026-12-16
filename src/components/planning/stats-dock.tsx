@@ -15,6 +15,7 @@ import { cn } from "@/components/ui/cn";
 import { Money, formatEUR, type StripCell } from "@/lib/finance";
 import { fmtHours } from "@/lib/team/planning";
 import { saveDayBudgetValuesAction, savePlanningObjectivesAction } from "@/app/(app)/planning/strip-actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 /* ───────────── État ouvert / réduit / fermé, partagé entre le bouton de la barre et le panneau ───────────── */
 
@@ -39,7 +40,7 @@ export function StatsDockToggle({ title }: { title: string }) {
   const open = state !== "ferme";
   return (
     <button type="button" onClick={() => write(open ? "ferme" : "ouvert")} aria-expanded={open} aria-controls="planning-stats-dock" aria-label={title} title={title} data-stats-toggle
-      className={cn("inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
+      className={cn("inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
       <BarChart3 className="h-4 w-4" aria-hidden />{/* UX-38 (lot 4) : libellé court sur grand écran. */}<span className="hidden 2xl:inline" aria-hidden>Chiffres</span>
     </button>
   );
@@ -112,7 +113,7 @@ export function PlanningStatsDock(p: DockProps) {
 
   return (
     <section id="planning-stats-dock" aria-label={p.title} data-stats-dock={mode}
-      className="sticky bottom-0 z-20 mt-3 rounded-t-[14px] border border-border bg-surface shadow-[0_-8px_24px_-12px_rgb(15_23_42/0.25)] print:hidden">
+      className="sticky bottom-0 z-20 mt-3 rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-12px_rgb(15_23_42/0.25)] print:hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
         <div className="flex rounded-full bg-surface-3 p-0.5" role="tablist" aria-label="Prévu ou réel">
           <button type="button" role="tab" aria-selected={!reel} onClick={() => setMode("budget")} className={seg(!reel)} data-dock-mode="budget">Budget</button>
@@ -122,10 +123,10 @@ export function PlanningStatsDock(p: DockProps) {
         {state === "reduit" && <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />}
         <div className="ml-auto flex items-center gap-1">
           <button type="button" onClick={() => write(state === "reduit" ? "ouvert" : "reduit")} aria-label={state === "reduit" ? "Agrandir le panneau" : "Réduire le panneau"} title={state === "reduit" ? "Agrandir" : "Réduire"}
-            className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" data-dock-collapse>
+            className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg" data-dock-collapse>
             {state === "reduit" ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
-          <button type="button" onClick={() => write("ferme")} aria-label="Fermer le panneau" title="Fermer" className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => write("ferme")} aria-label="Fermer le panneau" title="Fermer" className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-4 w-4" /></button>
         </div>
       </div>
 
@@ -208,7 +209,7 @@ export function PlanningStatsDock(p: DockProps) {
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-3 py-1.5 text-xs text-muted">
             <span title={["Contrat de chaque salarié, heures au-delà du contrat majorées (temps partiel +10 % / +25 %, HCR +10 % / +20 % / +50 %), charges patronales du coefficient saisi : estimation à valider par l'expert-comptable, ce n'est pas la paie.", ...s.warnings].join("\n")}
-              className="cursor-help underline decoration-dotted underline-offset-2" data-strip-help>Estimation, pas la paie{s.warnings.length ? ` · ${s.warnings.length} donnée(s) à compléter` : ""}</span>
+              className="cursor-help underline decoration-dotted underline-offset-2" data-strip-help>Estimation, pas la paie{s.warnings.length ? ` · ${pluriel(s.warnings.length, "donnée")} à compléter` : ""}</span>
             <span><span className="text-success">●</span> objectif tenu · <span className="text-danger">●</span> objectif dépassé</span>
             {reel && p.realNote && <span>{p.realNote}</span>}
             <Link href={p.detailHref} className="ml-auto font-medium text-accent hover:underline">Heures et budget par salarié</Link>
@@ -224,7 +225,7 @@ function RowHead({ label, goal, children }: { label: string; goal?: ReactNode; c
   return (
     <th scope="row" className="px-3 py-1 text-left align-middle font-normal">
       <span className="flex items-center justify-between gap-1.5"><span className="truncate text-xs text-muted" title={label}>{label}</span>{goal}</span>
-      <span className="flex flex-wrap items-baseline gap-x-1.5 text-[14px] font-bold leading-tight">{children}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold leading-tight">{children}</span>
     </th>
   );
 }
@@ -243,7 +244,7 @@ function Flash({ v, children, className }: { v: string; children: ReactNode; cla
     const t = setTimeout(() => setOn(false), 1400);
     return () => clearTimeout(t);
   }, [v]);
-  return <span className={cn("num rounded px-0.5 transition-colors duration-700", on && "bg-[#FFE9A8]", className)} data-flash={on ? "1" : undefined}>{children}</span>;
+  return <span className={cn("num rounded px-0.5 transition-colors duration-700", on && "bg-wait-sun", className)} data-flash={on ? "1" : undefined}>{children}</span>;
 }
 
 function Summary({ c, reel, tone, hoursOk, prodOk, pctOk }: { c: Cell; reel: boolean; tone: (ok: boolean | null) => string; hoursOk: (c: Cell) => boolean | null; prodOk: (c: Cell) => boolean | null; pctOk: (c: Cell) => boolean | null }) {
@@ -281,7 +282,7 @@ function BudgetInput({ establishmentId, monday, dayInputs, date, cell }: DockPro
       <span className="sr-only">Ventes budgétées du {date}</span>
       <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
         inputMode="decimal" placeholder={auto || "Donnée manquante"} disabled={pending} data-budget-input={date}
-        className={cn("num h-7 w-full rounded-[8px] border border-border bg-surface pl-2 pr-6 text-center text-xs text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+        className={cn("num h-7 w-full rounded-lg border border-border bg-surface pl-2 pr-6 text-center text-xs text-fg placeholder:text-muted/80 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
       <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted">€</span>
       {err && <span className="mt-0.5 block text-xs text-danger" role="alert">{err}</span>}
     </label>
@@ -330,7 +331,7 @@ function GoalInput({ establishmentId, monday, weekNumber, field, label, suffix, 
         <span className="relative">
           <input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setV(saved); (e.target as HTMLInputElement).blur(); } }}
             inputMode="decimal" placeholder={example} disabled={pending} data-goal={field} aria-label={`${label} (${suffix})`}
-            className={cn("num h-6 w-[84px] rounded-[6px] border border-border bg-surface pl-1.5 pr-7 text-xs font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
+            className={cn("num h-6 w-[84px] rounded-md border border-border bg-surface pl-1.5 pr-7 text-xs font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none", pending && "opacity-60", err && "border-danger")} />
           <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs">{suffix}</span>
         </span>
       </label>

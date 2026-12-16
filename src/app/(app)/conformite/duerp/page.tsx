@@ -7,10 +7,12 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { archiveRiskAction, archiveUnitAction, loadTemplateAction, publishAction, saveRiskAction, saveUnitAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "DUERP" };
-const small = "inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
-const area = "w-full rounded-[10px] border border-border px-3 py-2 text-sm text-fg";
+const small = "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Risk = Awaited<ReturnType<typeof getDuerp>>["units"][number]["risks"][number];
@@ -51,14 +53,14 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="du-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="du-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-5"><Alert tone="warning" title="Modèle à valider par un professionnel">{DUERP_DISCLAIMER}</Alert></div>
       {!d ? <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState> : (
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-4" data-testid="duerp-counts">
             {[["Risques", d.counts.risks], ["À évaluer", d.counts.toEvaluate], ["Priorité élevée", d.counts.high], ["Actions ouvertes", d.counts.openActions]].map(([l, n]) => (
-              <Card key={String(l)}><p className="text-xs text-muted">{l}</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{n}</p></Card>
+              <Card key={String(l)}><p className="text-xs text-muted">{l}</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{n}</p></Card>
             ))}
           </div>
 
@@ -75,7 +77,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
 
           {d.units.map((u) => (
             <Card key={u.id} className="mb-5" data-unit={u.name}>
-              <CardTitle hint={[u.description, u.headcount !== null ? `${u.headcount} personne(s) exposée(s)` : null].filter(Boolean).join(" · ") || undefined}>{u.name}</CardTitle>
+              <CardTitle hint={[u.description, u.headcount !== null ? `${pluriel(u.headcount, "personne exposée")}` : null].filter(Boolean).join(" · ") || undefined}>{u.name}</CardTitle>
               {u.risks.length ? (
                 <ul className="divide-y divide-border">
                   {u.risks.map((r) => (
@@ -138,7 +140,7 @@ export default async function DuerpPage({ searchParams }: { searchParams: Promis
             {manage && d.counts.risks > 0 && (
               <ActionForm action={publishAction} hidden={{ establishmentId: d.establishment.id }} submit="Publier une nouvelle version" reset className="mb-4 rounded-xl border border-border bg-surface-2/60 p-4" buttonClass={small}>
                 <div><Label htmlFor="pub-note" required>Motif de cette version</Label><Input id="pub-note" name="note" maxLength={500} required placeholder="Création, mise à jour annuelle, accident, nouvel équipement…" /></div>
-                {d.counts.toEvaluate > 0 && <p className="text-xs text-warning">{d.counts.toEvaluate} risque(s) encore « à évaluer » : ils seront publiés tels quels.</p>}
+                {d.counts.toEvaluate > 0 && <p className="text-xs text-warning">{pluriel(d.counts.toEvaluate, "risque")} encore « à évaluer » : ils seront publiés tels quels.</p>}
               </ActionForm>
             )}
             {d.versions.length ? (

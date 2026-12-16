@@ -47,7 +47,7 @@ export async function RhShell({ ctx, est, ests, active, title, description, watc
   const groups = GROUPS.map((g) => ({ ...g, tabs: g.keys.map((k) => visible.find((t) => t.key === k)).filter((t): t is (typeof TABS)[number] => !!t) }))
     .map((g) => g.key === "masse" && !g.tabs.some((t) => t.key === "masse") ? { ...g, label: "Objectifs" } : g).filter((g) => g.tabs.length);
   const activeGroup = groups.find((g) => g.tabs.some((t) => t.key === active)) ?? groups[0]!;
-  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#C0262D] px-1.5 text-xs font-bold text-white" data-badge>{n}</span> : null);
+  const badge = (n: number | undefined) => (n ? <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-ko-bright px-1.5 text-xs font-bold text-white" data-badge>{n}</span> : null);
   return (
     <>
       <PageHeader eyebrow="RH & Planning" title={`RH · ${title}`} description={description}

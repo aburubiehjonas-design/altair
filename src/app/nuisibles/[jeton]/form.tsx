@@ -4,11 +4,11 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { signVisitAction, type TechState } from "./actions";
 
 type Pre = { technicianName: string | null; activity: string | null; pests: string[]; findings: string | null; actions: string | null; recommendations: string | null; products: string | null };
-const field = "w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg";
+const field = "w-full rounded-btn border border-border px-3 py-2 text-base text-fg";
 
 export function TechnicianForm({ token, pre, pests, activities }: { token: string; pre: Pre; pests: readonly { code: string; label: string }[]; activities: readonly { code: string; label: string }[] }) {
   const [s, action, pending] = useActionState(signVisitAction.bind(null, token), { status: "idle", message: null } as TechState);
-  if (s.status === "success") return <p className="rounded-[14px] border border-success/25 bg-success/8 px-4 py-3 text-sm font-semibold text-success" role="status">{s.message}</p>;
+  if (s.status === "success") return <p className="rounded-tile border border-success/25 bg-success/8 px-4 py-3 text-sm font-semibold text-success" role="status">{s.message}</p>;
   return (
     <form action={action} className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6">
       <div><label htmlFor="t-name" className="mb-1.5 block text-meta font-medium text-fg/90">Votre nom *</label><input id="t-name" name="technicianName" required maxLength={120} defaultValue={pre.technicianName ?? ""} className={field} /></div>

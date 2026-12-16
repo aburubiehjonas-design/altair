@@ -10,7 +10,7 @@ export interface SheetValues {
   checks: { cpf?: boolean; formation?: boolean; certification?: boolean; progression?: boolean };
 }
 
-const area = "mt-1 w-full rounded-[10px] border border-border bg-white px-3 py-2 text-sm text-fg";
+const area = "mt-1 w-full rounded-btn border border-border bg-white px-3 py-2 text-sm text-fg";
 
 /** Les 5 points de l'entretien (L6315-1), un mot par point, puis les deux signatures sur le même écran (tablette ou ordinateur). */
 const POINTS: { name: keyof Omit<SheetValues, "checks" | "employeeComment" | "summary">; title: string; hint: string }[] = [
@@ -38,7 +38,7 @@ export function SheetForm({ id, kind, values, employeeName, reviewerName }: { id
           <span>Salarié informé : CPF, abondements, conseil en évolution (CEP)</span></label>
       </div>
       {kind === "etat_des_lieux" && (
-        <fieldset className="rounded-[12px] border border-border p-3">
+        <fieldset className="rounded-xl border border-border p-3">
           <legend className="px-1 text-sm font-semibold">Sur les 8 dernières années</legend>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="formation" defaultChecked={!!values.checks.formation} /> Au moins une formation non obligatoire</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="certification" defaultChecked={!!values.checks.certification} /> Une certification (formation ou VAE)</label>
@@ -51,7 +51,7 @@ export function SheetForm({ id, kind, values, employeeName, reviewerName }: { id
       </label>
       <input type="hidden" name="summary" value={values.summary} />
 
-      <div className="grid gap-4 rounded-[14px] border border-border bg-surface-2/50 p-4 md:grid-cols-2">
+      <div className="grid gap-4 rounded-tile border border-border bg-surface-2/50 p-4 md:grid-cols-2">
         <SignaturePad name="employeeSignature" label={`Le salarié : ${employeeName}`} />
         <SignaturePad name="reviewerSignature" label={`Pour l'employeur : ${reviewerName}`} />
         <p className="text-xs text-muted md:col-span-2">Signée = rangée seule dans le dossier du salarié.</p>

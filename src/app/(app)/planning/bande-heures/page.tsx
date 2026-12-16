@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Bande d'heures" };
 
 const signed = (m: number) => (m === 0 ? "0h" : `${m > 0 ? "+" : "−"}${fmtHours(Math.abs(m))}`);
 /** Solde : vert à 0 (à moins d'une demi-heure près), orange positif, rouge négatif. */
-const pill = (m: number) => cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-bold num", Math.abs(m) < 30 ? "bg-[#D9EEDD] text-[#1F6B3A]" : m > 0 ? "bg-[#FBE3C8] text-[#8A3B00]" : "bg-[#F8D5D6] text-[#A3242A]");
-const diffCls = (m: number) => (m > 0 ? "text-[#9A4A12] font-semibold" : m < 0 ? "text-[#A3242A] font-semibold" : "text-muted");
+const pill = (m: number) => cn("inline-block rounded-full px-2.5 py-0.5 text-xs font-bold num", Math.abs(m) < 30 ? "bg-ok-soft text-ok" : m > 0 ? "bg-rust-soft text-rust-deep" : "bg-ko-soft text-ko");
+const diffCls = (m: number) => (m > 0 ? "text-rust font-semibold" : m < 0 ? "text-ko font-semibold" : "text-muted");
 /** Équivalent en journées de 8 h : « 1 j 1h30 », « 3h », vide à 0. */
 const inDays = (m: number) => {
   if (!m) return "";
@@ -44,7 +44,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
       <PageHeader eyebrow="RH & Planning" title="Bande d'heures" description={`Lissage annuel · compteurs remis à 0 au 1er janvier ${Number(today.slice(0, 4)) + 1}`} actions={back} />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_1fr]">
         <div className="space-y-4">
-          <form action={toggleHourBankAction} className="flex items-center gap-3 rounded-[14px] border border-border bg-surface p-3 shadow-xs" data-hour-bank-toggle>
+          <form action={toggleHourBankAction} className="flex items-center gap-3 rounded-tile border border-border bg-surface p-3 shadow-xs" data-hour-bank-toggle>
             <input type="hidden" name="establishmentId" value={est.id} />
             <input type="hidden" name="on" value={on ? "0" : "1"} />
             <button type="submit" disabled={!canManage} role="switch" aria-checked={on} aria-label={on ? "Désactiver la bande d'heures" : "Activer la bande d'heures"}
@@ -70,8 +70,8 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
               </table>
             )}
             {yearEnd && toPost.length > 0 && (
-              <div className="mt-4 rounded-[10px] border border-[#F3D9AE] bg-[#FFF6E8] p-3 text-sm text-[#7A4B00]" data-hour-bank-alert>
-                {toPost.map((e) => <p key={e.id}>{e.name} doit poser <b>{days(e.daysToPost)}</b> (journées de 8 h, solde {signed(e.balance)}) de <span className="rounded bg-[#DCE6F5] px-1 text-xs font-bold text-[#0C3974]">RB</span> récupération bande d&apos;heures avant le 1er janvier.</p>)}
+              <div className="mt-4 rounded-btn border border-wait-line bg-wait-soft p-3 text-sm text-wait-deep" data-hour-bank-alert>
+                {toPost.map((e) => <p key={e.id}>{e.name} doit poser <b>{days(e.daysToPost)}</b> (journées de 8 h, solde {signed(e.balance)}) de <span className="rounded bg-navy-tint px-1 text-xs font-bold text-accent">RB</span> récupération bande d&apos;heures avant le 1er janvier.</p>)}
               </div>
             )}
           </Card>
@@ -79,7 +79,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
         <Card>
           {!sel ? <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p> : (
             <div data-hour-bank-detail>
-              <h2 className="text-[15px] font-semibold">{sel.name}{sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}</h2>
+              <h2 className="text-body font-semibold">{sel.name}{sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}</h2>
               <p className="mb-3 text-sm text-muted">Compteur semaine par semaine ; les semaines à venir suivent le planning prévu.</p>
               {!sel.weeks.length ? <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p> : (
                 <table className={tableClass}>
@@ -87,7 +87,7 @@ export default async function HourBankPage({ searchParams }: { searchParams: Pro
                   <tbody>{sel.weeks.map((w) => (
                     <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
                       <td className="whitespace-nowrap">{w.label} <span className="text-xs text-muted">{w.monday.slice(8)}/{w.monday.slice(5, 7)}</span>
-                        {w.rbDays > 0 && <span className="ml-1.5 rounded bg-[#DCE6F5] px-1 text-xs font-bold text-[#0C3974]">RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}</span>}</td>
+                        {w.rbDays > 0 && <span className="ml-1.5 rounded bg-navy-tint px-1 text-xs font-bold text-accent">RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}</span>}</td>
                       <td><div className="flex gap-1" data-week-days>{w.days.map((d, i) => (
                         <span key={d.date} title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`} className={cn("w-11 rounded-md border border-border px-1 py-0.5 text-center text-xs leading-tight", d.absence && "bg-surface-2")}>
                           <span className="block text-xs text-muted">{WEEKDAYS[i]}</span><span className="num block font-semibold">{d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}</span>

@@ -82,7 +82,7 @@ export default async function VisiteBlanchePage({ searchParams }: { searchParams
                       <p className="mt-1">{g.todo}</p>
                       <p className="mt-1 text-xs text-muted">{g.why}</p>
                     </details>
-                    <Link href={g.href} className="mt-3 inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong">
+                    <Link href={g.href} className="mt-3 inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong">
                       {g.cta}<ArrowRight className="h-4 w-4" aria-hidden />
                     </Link>
                   </li>
@@ -109,7 +109,7 @@ export default async function VisiteBlanchePage({ searchParams }: { searchParams
                 {advice.map((g) => (
                   <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="font-medium">{g.title}</span>
-                    <Link href={g.href} className="inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{g.cta}</Link>
+                    <Link href={g.href} className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">{g.cta}</Link>
                   </li>
                 ))}
               </ul>

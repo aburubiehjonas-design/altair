@@ -15,11 +15,12 @@ import { customerLoyalty } from "@/lib/services/loyalty";
 import { MAX_ADJUSTMENT, loyaltySummary } from "@/lib/loyalty/rules";
 import { CustomerFields } from "../customer-fields";
 import { RowHistory } from "@/components/ui/row-history";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Fiche client" };
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${iso}T12:00:00Z`));
-const btn = "inline-flex h-12 items-center justify-center rounded-[10px] px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
+const btn = "inline-flex h-12 items-center justify-center rounded-btn px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("customers.view");
@@ -63,8 +64,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         </div> : undefined} />
       <RowHistory ctx={s.ctx} entityType="customer" entityId={id} className="-mt-3 mb-4" />
       {sp.ok === "1" && <div className="mb-4"><Alert tone="success" title="Fiche créée." /></div>}
-      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
-      {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${st.next.covers} couvert(s).`} /></div>}
+      {c.allergies && <div className="mb-4 flex items-start gap-2 rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-semibold text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Allergies : {c.allergies}</div>}
+      {st.next && <div className="mb-4"><Alert tone="info" title={`Prochaine réservation : ${fmt(st.next.day, { weekday: "long", day: "numeric", month: "long" })} à ${st.next.time.replace(":", " h ")}, ${pluriel(st.next.covers, "couvert")}.`} /></div>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {tiles.map(([k, v]) => <div key={k} className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-xs"><p className="text-xs font-medium text-muted">{k}</p><p className="num mt-1.5 text-xl font-bold leading-tight tracking-[-0.025em] text-fg">{v}</p></div>)}
@@ -87,7 +88,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             )}
           </Card>
           <Card>
-            <h2 className="mb-2 text-[15px] font-semibold text-fg">Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span></h2>
+            <h2 className="mb-2 text-body font-semibold text-fg">Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span></h2>
             {g.history.length ? <ul className="divide-y divide-border">{g.history.map((h) => (
               <li key={h.id}><Link href={`/reservations/${h.id}`} className="flex flex-wrap items-center gap-2 py-2.5 text-sm hover:text-accent">
                 <span className="w-40 text-muted first-letter:uppercase">{fmt(h.day, { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {h.time}</span>
@@ -103,7 +104,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         <div className="space-y-4">
           {loyalty.map((l) => (
             <Card key={l.program.id} data-loyalty-card={l.establishment}>
-              <h2 className="mb-1 text-[15px] font-semibold text-fg">Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}</h2>
+              <h2 className="mb-1 text-body font-semibold text-fg">Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}</h2>
               <p className="mb-2 text-xs text-muted">{l.program.visitsPerReward} visites = {l.program.rewardLabel}{l.program.active ? "" : " · programme en pause"}</p>
               <div className="mb-2 h-2 overflow-hidden rounded-full bg-surface-3"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((l.state.progress * 100) / l.program.visitsPerReward)}%` }} /></div>
               <p className="mb-3 text-sm" data-loyalty-summary>{loyaltySummary(l.state, l.program.visitsPerReward)}</p>
@@ -131,7 +132,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             </Card>
           ))}
           <Card>
-            <h2 className="mb-1 text-[15px] font-semibold text-fg">Consentements marketing</h2>
+            <h2 className="mb-1 text-body font-semibold text-fg">Consentements marketing</h2>
             <p className="mb-3 text-xs text-muted">Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification, annulation).</p>
             <p className="mb-3 text-sm">
               E-mail : <b>{c.consentEmail ? "accepté" : "non"}</b> · SMS : <b>{c.consentSms ? "accepté" : "non"}</b> · WhatsApp : <b>{c.consentWhatsapp ? "accepté" : "non"}</b>
@@ -143,7 +144,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentSms" value="1" defaultChecked={c.consentSms} className="h-5 w-5" />Accepte les SMS</label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentWhatsapp" value="1" defaultChecked={c.consentWhatsapp} className="h-5 w-5" />Accepte WhatsApp</label>
                 <div><Label htmlFor="c-src">Comment l&apos;accord a été donné</Label>
-                  <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9">
+                  <select id="c-src" name="source" defaultValue={c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""} className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9">
                     <option value="">—</option>{CONSENT_SOURCES.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
                   </select></div>
               </ActionForm>
@@ -151,7 +152,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </Card>
           {canManage && dups.length > 0 && (
             <Card data-duplicates>
-              <h2 className="mb-1 text-[15px] font-semibold text-fg">Doublons possibles</h2>
+              <h2 className="mb-1 text-body font-semibold text-fg">Doublons possibles</h2>
               <p className="mb-3 text-xs text-muted">Même nom de famille. Si c&apos;est le même client, fusionnez : réservations, devis et demandes passent sur cette fiche, les champs vides sont complétés et les allergies conservées. Irréversible.</p>
               <ul className="space-y-3">{dups.map((d) => (
                 <li key={d.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
@@ -165,7 +166,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           )}
           {canManage && (
             <Card>
-              <h2 className="mb-1 text-[15px] font-semibold text-fg">Effacer les données (RGPD)</h2>
+              <h2 className="mb-1 text-body font-semibold text-fg">Effacer les données (RGPD)</h2>
               <p className="mb-3 text-xs text-muted">À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la fiche et de ses réservations. Les réservations restent dans les chiffres, sans nom. Irréversible.</p>
               <ActionForm action={anonymizeAction} hidden={{ id: c.id }} submit="Anonymiser la fiche" buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`} confirm="Anonymiser définitivement cette fiche client ?">
                 <div><Label htmlFor="c-confirm" required>Tapez ANONYMISER pour confirmer</Label><Input id="c-confirm" name="confirm" required autoComplete="off" /></div>

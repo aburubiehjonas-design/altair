@@ -9,6 +9,7 @@ import { DeleteCompanyForm } from "./form";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/structure-deletion-rights";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Supprimer une société" };
 
@@ -39,13 +40,13 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
         description="La suppression est définitive : la société, ses établissements et toutes leurs données sont effacés, rien ne pourra être récupéré ensuite." />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card data-deletion-preview>
-          <CardTitle hint={`${p.total} élément(s) au total`}>Ce qui sera effacé</CardTitle>
+          <CardTitle hint={`${pluriel(p.total, "élément")} au total`}>Ce qui sera effacé</CardTitle>
           <ul className="space-y-3 text-sm">
             <li data-deletion-company>
               <p className="font-medium">Société « {p.company.legalName} »{p.company.siren ? <span className="text-muted"> · SIREN {p.company.siren}</span> : null}</p>
             </li>
             <li data-deletion-establishments={p.establishments.length}>
-              <p className="font-medium">{p.establishments.length === 0 ? "Aucun établissement rattaché" : `${p.establishments.length} établissement(s)`}</p>
+              <p className="font-medium">{p.establishments.length === 0 ? "Aucun établissement rattaché" : `${pluriel(p.establishments.length, "établissement")}`}</p>
               {p.establishments.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-8 text-xs text-muted">{p.establishments.map((e) => <li key={e.id}>{e.name}</li>)}</ul>}
             </li>
             {p.holdings.length > 0 && (
@@ -66,7 +67,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           <p className="mt-3 text-xs text-muted">
             Les photos et documents enregistrés pour ces établissements sont effacés avec eux, ainsi que les connexions (Pennylane…) et leurs clés.
             {p.accessesRemoved > 0 ? ` ${p.accessesRemoved} accès de membres à ces établissements seront retirés ; les comptes restent actifs.` : " Les comptes des membres restent actifs."}
-            {p.membersLosingAllAccess > 0 ? ` ${p.membersLosingAllAccess} membre(s) n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.` : ""}
+            {p.membersLosingAllAccess > 0 ? ` ${pluriel(p.membersLosingAllAccess, "membre")} n'auront plus accès à aucun établissement : pensez à leur en attribuer un autre ou à les retirer.` : ""}
             {" "}Le journal d&apos;audit est conservé.
           </p>
         </Card>

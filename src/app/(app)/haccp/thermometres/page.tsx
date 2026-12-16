@@ -12,6 +12,7 @@ import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 import { AddThermometerForm, CheckButton, RetireButton } from "./thermo-forms";
 import { cancelThermometerCheckAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Thermomètres" };
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
@@ -56,7 +57,7 @@ export default async function ThermometersPage({ searchParams }: { searchParams:
                     <p className="mt-0.5 text-xs text-muted">{thermometerKindLabel(t.kind)}</p>
                     <p className="mt-2 text-sm">
                       {t.status === "non_fiable" ? <span className="font-semibold text-danger">Ne pas utiliser : revérifier.</span>
-                        : t.last ? <>Vérifié le {fmtDateTime(t.last.at)} · <strong>{fmt(t.last.measured)}</strong><br /><span className="text-muted">{t.daysLeft !== null && t.daysLeft < 0 ? `En retard de ${-t.daysLeft} jour(s)` : `Prochaine : ${frDay(t.dueOn!)}`}</span></>
+                        : t.last ? <>Vérifié le {fmtDateTime(t.last.at)} · <strong>{fmt(t.last.measured)}</strong><br /><span className="text-muted">{t.daysLeft !== null && t.daysLeft < 0 ? `En retard de ${pluriel(-t.daysLeft, "jour")}` : `Prochaine : ${frDay(t.dueOn!)}`}</span></>
                         : <span className="font-semibold text-danger">Jamais vérifié</span>}
                     </p>
                   </div>

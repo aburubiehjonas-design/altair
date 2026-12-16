@@ -75,14 +75,14 @@ export function PushActivate() {
       {state === "app-old" && <p className="text-muted">Cette version de l&apos;application ne reçoit pas encore de notifications : elles arrivent avec la prochaine mise à jour sur l&apos;App Store et Google Play.</p>}
       {state === "native" && (
         <button type="button" disabled={pending} onClick={() => start(async () => { setMsg(null); try { setMsg(await activateNativePush()); } catch { setMsg("Activation impossible sur ce téléphone."); } })}
-          className="inline-flex h-9 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
+          className="inline-flex h-9 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
           {pending ? "Activation…" : "Activer sur ce téléphone"}
         </button>
       )}
       {state === "unsupported" && <p className="text-muted">Ce navigateur ne reçoit pas de notifications push. Sur iPhone, ajoutez d&apos;abord ALTAIR à l&apos;écran d&apos;accueil (Partager › Sur l&apos;écran d&apos;accueil), puis ouvrez-le depuis l&apos;icône.</p>}
       {state === "denied" && <p className="text-muted">Les notifications sont bloquées pour ALTAIR dans ce navigateur : autorisez-les dans les réglages du site, puis rechargez la page.</p>}
       {(state === "ready" || state === "on") && (
-        <button type="button" onClick={activate} disabled={pending} className="inline-flex h-9 items-center justify-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
+        <button type="button" onClick={activate} disabled={pending} className="inline-flex h-9 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none">
           {pending ? "Activation…" : state === "on" ? "Réenregistrer cet appareil" : "Activer sur cet appareil"}
         </button>
       )}

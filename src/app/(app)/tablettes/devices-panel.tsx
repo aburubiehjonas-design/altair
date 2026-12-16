@@ -17,7 +17,7 @@ const online = (d: Date | null, now: Date) => !!d && now.getTime() - d.getTime()
 export async function DevicesPanel({ ctx, mode, establishmentId, placeholder }: { ctx: AccessContext; mode: TabletMode; establishmentId: string; placeholder: string }) {
   const now = new Date();
   const devices = (await listTablets(ctx, now)).filter((t) => t.mode === mode && t.establishmentId === establishmentId);
-  const btn = "h-9 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
+  const btn = "h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
   return (
     <>
       <div className="max-w-xl">
@@ -25,7 +25,7 @@ export async function DevicesPanel({ ctx, mode, establishmentId, placeholder }: 
           <CardTitle>Ajouter un appareil</CardTitle>
           <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code d'appairage">
             <label className="block text-meta font-medium text-fg/90">Nom
-              <input name="name" required maxLength={60} placeholder={placeholder} className="mt-1.5 h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm font-normal text-fg shadow-xs placeholder:text-muted" />
+              <input name="name" required maxLength={60} placeholder={placeholder} className="mt-1.5 h-10 w-full rounded-btn border border-border bg-field px-3 text-sm font-normal text-fg shadow-xs placeholder:text-muted" />
             </label>
           </PairingForm>
         </Card>

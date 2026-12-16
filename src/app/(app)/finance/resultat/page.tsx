@@ -12,6 +12,7 @@ import { SalesBreakdownCard } from "@/components/finance/sales-breakdown";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { resultDoubleCountAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Résultat opérationnel estimé" };
 
@@ -111,13 +112,13 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
                     ? <>Heures et montants non communiqués : moins de deux salariés ont des heures valorisées, ils révéleraient un salaire individuel (droit « Équipe » requis).</>
                     : <>Heures retenues : {fmtPayrollHours(d.hours.validated)} validées, {fmtPayrollHours(d.hours.clock)} pointées, {fmtPayrollHours(d.hours.planning)} au planning publié.</>}
                   {d.draftMinutes > 0 && <span className="block text-xs">{fmtPayrollHours(d.draftMinutes)} planifiées dans une semaine non publiée : non comptées.</span>}
-                  {d.pendingClock > 0 && <span className="block text-xs text-warning">{d.pendingClock} pointage(s) à valider ignoré(s).</span>}
-                  {d.missingRate.length > 0 && <span className="block text-xs text-warning">Sans taux horaire (Donnée manquante) : {canTeam ? d.missingRate.map((m) => `${empName.get(m.employeeId) ?? "Salarié"} (${fmtPayrollHours(m.minutes)})`).join(", ") : `${d.missingRate.length} salarié(s)`}.</span>}
+                  {d.pendingClock > 0 && <span className="block text-xs text-warning">{pluriel(d.pendingClock, "pointage")} à valider ignoré(s).</span>}
+                  {d.missingRate.length > 0 && <span className="block text-xs text-warning">Sans taux horaire (Donnée manquante) : {canTeam ? d.missingRate.map((m) => `${empName.get(m.employeeId) ?? "Salarié"} (${fmtPayrollHours(m.minutes)})`).join(", ") : `${pluriel(d.missingRate.length, "salarié")}`}.</span>}
                   {d.coefficient.value !== null
                     ? <span className="block text-xs">Coefficient de charges patronales : {d.coefficient.value.replace(".", ",")} % — à valider par l&apos;expert-comptable{d.chargeRate?.sourceNote ? ` (${d.chargeRate.sourceNote})` : ""}.</span>
                     : <span className="block text-xs text-warning">Coefficient de charges patronales : Donnée manquante — à renseigner{canPayrollSettings && <> dans <Link className="text-accent hover:underline" href={`/finance/masse-salariale?e=${d.establishmentId}`}>Finance › Masse salariale</Link></>}.</span>}
                   {d.overtime.complementary + d.overtime.ot10 + d.overtime.ot20 + d.overtime.ot50 > 0 && <span className="block text-xs">Heures majorées (valorisées) : {[d.overtime.comp10 && `${fmtPayrollHours(d.overtime.comp10)} complémentaires à +10 %`, d.overtime.comp25 && `${fmtPayrollHours(d.overtime.comp25)} complémentaires à +25 %`, d.overtime.ot10 && `${fmtPayrollHours(d.overtime.ot10)} à +10 %`, d.overtime.ot20 && `${fmtPayrollHours(d.overtime.ot20)} à +20 %`, d.overtime.ot50 && `${fmtPayrollHours(d.overtime.ot50)} à +50 %`].filter(Boolean).join(", ")}.</span>}
-                  {d.replacedDays.length > 0 && <span className="block text-xs">{d.replacedDays.length} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.</span>}
+                  {d.replacedDays.length > 0 && <span className="block text-xs">{pluriel(d.replacedDays.length, "jour remplacé")} par une charge « salaires et cotisations » saisie.</span>}
                 </li>
               ))}
             </ul>
@@ -237,7 +238,7 @@ export default async function ResultPage({ searchParams }: { searchParams: Promi
 
       {sales && (
         <section className="mt-8 space-y-4" aria-label="Ventes">
-          <h2 className="flex flex-wrap items-center justify-between gap-2 text-[17px] font-bold text-fg">Ventes
+          <h2 className="flex flex-wrap items-center justify-between gap-2 text-lead font-bold text-fg">Ventes
             <Link href={`/ventes/analyse?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`} className={buttonClass("secondary", "sm")}>Ventes détaillées (produits, heures, serveurs, tickets)</Link></h2>
           <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <FigureCard figure={sales.tickets} />

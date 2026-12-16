@@ -12,7 +12,7 @@ import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "..
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-const primary = "inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
+const primary = "inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const check = "flex min-w-0 items-center gap-2 text-sm [&>input]:shrink-0";
 
 export default async function GooglePostSettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/primitives";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { fmtMinutes } from "@/lib/team/clock";
+import { pluriel } from "@/lib/format/pluriel";
 
 const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" | "neutral" | "danger"> = {
   real_validated: "success",
@@ -67,7 +68,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
         <h3 className="text-meta font-medium leading-snug text-muted">{figure.label}</h3>
         {figure.isDemo && <Badge tone="demo" title="Donnée de démonstration fictive">DÉMO</Badge>}
       </div>
-      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-[17px] leading-7 text-muted" : "text-[28px] leading-none", compact && "max-sm:text-[19px]", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
+      <p className={cn("num mt-2 font-bold tracking-[-0.035em]", figure.value === null ? "text-lead leading-7 text-muted" : "text-h1 leading-none", compact && "max-sm:text-lg", figure.value === null ? "" : negative ? "text-danger" : "text-fg")} data-value>
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
         {share && share.value !== null && <span className={cn("ml-2 align-middle text-meta font-semibold tracking-normal text-muted", compact && "max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:text-xs")} data-share>{share.value.replace(".", ",")} % du {shareBase}</span>}
       </p>
@@ -90,7 +91,7 @@ export function FigureCard({ figure, emphasis = false, previous, previous2, lowe
             <dt className="font-semibold text-fg/80">Dernier import</dt><dd>{fmtDate(figure.lastSyncAt)}</dd>
             <dt className="font-semibold text-fg/80">Calculé le</dt><dd>{fmtDate(figure.computedAt)}</dd>
             <dt className="font-semibold text-fg/80">Validation</dt><dd>{figure.validation === "validated" ? "Validé" : figure.validation === "not_validated" ? "Non validé" : "Sans objet"}</dd>
-            <dt className="font-semibold text-fg/80">Justificatifs</dt><dd>{figure.evidence.length ? `${figure.evidence.length} pièce(s)` : "aucun"}</dd>
+            <dt className="font-semibold text-fg/80">Justificatifs</dt><dd>{figure.evidence.length ? `${pluriel(figure.evidence.length, "pièce")}` : "aucun"}</dd>
           </dl>
         </details>
       </div>
@@ -103,7 +104,7 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
   return (
     <article className="flex flex-col rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/50 p-5">
       <h3 className="text-meta font-medium text-muted">{label}</h3>
-      <p className="mt-2 text-[28px] font-bold leading-none text-muted">—</p>
+      <p className="mt-2 text-h1 font-bold leading-none text-muted">—</p>
       <div className="mt-3"><StatusBadge status="missing" /></div>
       <p className="mt-2 text-xs leading-snug text-muted">{reason}{href && <> · <a className="font-medium text-accent hover:underline" href={href}>Voir</a></>}</p>
     </article>

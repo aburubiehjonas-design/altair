@@ -30,7 +30,7 @@ export default async function EcosystemPage() {
               <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-navy mt-8">Découvrir {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
             </div>
             <div className="relative" data-reveal="scale">
-              <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] opacity-70 blur-3xl" style={{ background: m.soft }} />
+              <div aria-hidden className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl" style={{ background: m.soft }} />
               <Browser shot={m.shots.desktop} eager={i === 0} />
             </div>
           </section>
@@ -43,7 +43,7 @@ export default async function EcosystemPage() {
           <SectionHead eyebrow="Comment ils se parlent" title="Un module en appelle un autre." />
           <ol className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
             {[["Achats → HACCP", "Une commande validée devient une livraison attendue. À l'arrivée du camion, le contrôle à réception est déjà prêt sur la tablette."], ["Planning → Pointeuse", "Les shifts publiés deviennent les heures attendues de la borne. L'émargement montre les écarts sans rien recopier."], ["Administration → tout", "Vos sociétés, vos établissements et vos membres sont créés une fois. Chaque module les retrouve, avec les droits que vous avez donnés."]].map(([t, d], i) => (
-              <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 120)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-3 text-[15px] leading-relaxed text-muted">{d}</p></li>
+              <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 120)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-3 text-body leading-relaxed text-muted">{d}</p></li>
             ))}
           </ol>
         </div>
@@ -54,7 +54,7 @@ export default async function EcosystemPage() {
         <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
-              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
+              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-panel shadow-pop" />
               <p className="mt-4 font-display text-base font-bold">{a.name}</p><p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
             </li>
           ))}

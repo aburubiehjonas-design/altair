@@ -17,10 +17,10 @@ const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const pill = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold";
 function StateBadge({ st, reason }: { st: SignatureState; reason: string | null }) {
-  if (reason) return <span className={cn(pill, "bg-[#F8D5D6] text-[#A3242A]")}>{reason}</span>;
-  if (st.status === "signe") return <span className={cn(pill, "bg-[#D9EEDD] text-[#1F6B3A]")} title={st.signedAt ? `Signé le ${at(st.signedAt)}` : undefined}>{st.via === "mois" ? "déjà signé (mois)" : "déjà signé"}</span>;
-  if (st.status === "a_resigner") return <span className={cn(pill, "bg-[#F8D5D6] text-[#A3242A]")} title="Planning modifié après la signature">à re-signer</span>;
-  if (st.status === "envoye") return <span className={cn(pill, "bg-[#FBE7C6] text-[#8A5A00]")} title={st.sentAt ? `Envoyé le ${at(st.sentAt)}` : undefined}>à signer · envoyé</span>;
+  if (reason) return <span className={cn(pill, "bg-ko-soft text-ko")}>{reason}</span>;
+  if (st.status === "signe") return <span className={cn(pill, "bg-ok-soft text-ok")} title={st.signedAt ? `Signé le ${at(st.signedAt)}` : undefined}>{st.via === "mois" ? "déjà signé (mois)" : "déjà signé"}</span>;
+  if (st.status === "a_resigner") return <span className={cn(pill, "bg-ko-soft text-ko")} title="Planning modifié après la signature">à re-signer</span>;
+  if (st.status === "envoye") return <span className={cn(pill, "bg-wait-tint text-wait-ink")} title={st.sentAt ? `Envoyé le ${at(st.sentAt)}` : undefined}>à signer · envoyé</span>;
   return <span className={cn(pill, "bg-surface-3 text-muted")}>nouveau</span>;
 }
 
@@ -45,7 +45,7 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
   if (!options.some((o) => o.start === start)) options.push({ start, label });
   options.sort((a, b) => b.start.localeCompare(a.start));
   const q = (p: string, d?: string) => `/planning/signatures?e=${est.id}&periode=${p}${d ? `&debut=${d}` : ""}`;
-  const toggle = (on: boolean) => cn("flex-1 rounded-[12px] border px-3 py-2.5 text-center", on ? "border-2 border-accent bg-accent/5 font-semibold text-fg" : "border-border bg-surface text-fg hover:bg-surface-2");
+  const toggle = (on: boolean) => cn("flex-1 rounded-xl border px-3 py-2.5 text-center", on ? "border-2 border-accent bg-accent/5 font-semibold text-fg" : "border-border bg-surface text-fg hover:bg-surface-2");
   const auto = await signatureAutoSetting(s.ctx, est.id);
   const checkable = candidates.filter((c) => c.canSign && c.state.status !== "signe");
   return (
@@ -68,8 +68,8 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
       {!candidates.length ? <EmptyState title="Personne au planning sur cette période">Choisissez une autre {period === "semaine" ? "semaine" : "période"}.</EmptyState> : (
         <ActionForm key={period + start} action={sendForSignatureAction} hidden={{ establishmentId: est.id, periode: period, debut: start }}
           submit={checkable.length ? "Envoyer à signer aux salariés cochés" : "Tout le monde a signé"} pending="Envoi…" className="space-y-4"
-          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
-          <ul className="divide-y divide-border rounded-[12px] border border-border bg-surface" data-signature-candidates>
+          buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">
+          <ul className="divide-y divide-border rounded-xl border border-border bg-surface" data-signature-candidates>
             {candidates.map((c) => {
               const can = c.canSign && c.state.status !== "signe";
               return (
@@ -85,11 +85,11 @@ export default async function SendSignaturePage({ searchParams }: { searchParams
           </ul>
         </ActionForm>
       )}
-      <section className="mt-6 rounded-[14px] border border-border bg-surface p-4" data-signature-auto>
+      <section className="mt-6 rounded-tile border border-border bg-surface p-4" data-signature-auto>
         <p className="text-sm font-semibold text-fg">Envoi automatique</p>
         <p className="mb-3 text-xs text-muted">Chaque salarié qui a travaillé reçoit l&apos;e-mail sans que vous ayez à cliquer. Ceux qui ont déjà signé ne sont pas relancés.</p>
         <ActionForm action={setSignatureAutoAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" pending="Enregistrement…" className="space-y-3"
-          buttonClass="inline-flex h-10 items-center justify-center rounded-[12px] border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2">
+          buttonClass="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:bg-surface-2">
           <div className="space-y-2 text-sm">
             {([["aucun", "Non, j'envoie à la main", null], ["semaine", "Chaque semaine", "le lundi à 9 h, la semaine passée"], ["mois", "Une fois par mois", "le 1er à 9 h, le mois passé"]] as const).map(([v, l, h]) => (
               <label key={v} className="flex cursor-pointer items-center gap-2">

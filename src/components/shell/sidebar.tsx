@@ -5,6 +5,7 @@ import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, categoryOfPath, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
 import { SubPagesList, useSubPageLevels } from "./sub-pages";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench };
 
@@ -18,9 +19,9 @@ export const toneStyle = (code: CategoryTone) => ({ "--tone": `var(--mod-${code}
 
 /** Ligne du menu (outils sous le logo et pages de la catégorie) : même dessin partout. */
 export const navRow = (active: boolean) =>
-  `nav-item group relative flex min-h-10 items-center gap-3 rounded-xl px-2 py-1 font-display text-[14px] ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-fg/80 hover:bg-surface/70 hover:text-fg"}`;
+  `nav-item group relative flex min-h-10 items-center gap-3 rounded-xl px-2 py-1 font-display text-sm ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-fg/80 hover:bg-surface/70 hover:text-fg"}`;
 /** Pastille du pictogramme : teinte de la catégorie. */
-export const iconTile = "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--tone-soft)] text-[var(--tone)]";
+export const iconTile = "grid h-8 w-8 shrink-0 place-items-center rounded-btn bg-[var(--tone-soft)] text-[var(--tone)]";
 const pill = "nav-extra grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white";
 
 /**
@@ -82,7 +83,7 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
                       <span className={iconTile}><NavIcon name={e.icon} /></span>
                       <span className={`nav-label flex-1 truncate ${e.phase ? "text-muted" : ""}`}>{e.label}</span>
                       {e.phase && <span className="nav-extra text-xs font-medium text-muted" title={`Prévu en phase ${e.phase}`}>P{e.phase}</span>}
-                      {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
+                      {draftBadge && <span className={pill} aria-label={`${pluriel(drafts, "brouillon")} à valider`} title={`${pluriel(drafts, "brouillon")} à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
                     </Link>
                     {active && <SubPagesList path={activePath} statics={e.children} parentLabel={e.label} />}
                   </li>

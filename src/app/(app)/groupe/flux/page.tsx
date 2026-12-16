@@ -12,6 +12,8 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { GroupNav } from "@/components/shell/group-nav";
 import { addFlowAction, cancelFlowAction, resolveSuggestionAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Flux entre sociétés" };
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
@@ -39,7 +41,7 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
           <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Période">
             <div><label htmlFor="ic-from" className={label}>Du</label><Input id="ic-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" /></div>
             <div><label htmlFor="ic-to" className={label}>Au</label><Input id="ic-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" /></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
           </form>
         } />
       {nav}
@@ -73,10 +75,10 @@ export default async function IntercompanyPage({ searchParams }: { searchParams:
           )}
 
           <section aria-label="Montants à éliminer" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-xs text-muted">{e.count} opération(s), montants HT.</p></Card>
-            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-xs text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
-            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{eur(e.internalDividends)}</p><p className="mt-1 text-xs text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
-            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-2 text-[26px] font-bold leading-none tracking-[-0.035em]">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-xs text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
+            <Card><p className="text-xs text-muted">Flux de la période</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{o.total === null ? "Aucun" : eur(o.total)}</p><p className="mt-1 text-xs text-muted">{pluriel(e.count, "opération")}, montants HT.</p></Card>
+            <Card><p className="text-xs text-muted">Chiffre d&apos;affaires et charges internes</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{eur(e.internalRevenueAndCharges)}</p><p className="mt-1 text-xs text-muted">À retirer des deux côtés : s&apos;annulent dans le résultat d&apos;ensemble.</p></Card>
+            <Card><p className="text-xs text-muted">Dividendes internes</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{eur(e.internalDividends)}</p><p className="mt-1 text-xs text-muted">Effet sur la somme des résultats : {eur(e.resultImpact)}.</p></Card>
+            <Card><p className="text-xs text-muted">Encours prêts et comptes courants</p><p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{o.balances.length ? eur(Money.sum(o.balances.map((b) => Money.of(b.amount))).toFixed()) : "Aucun"}</p><p className="mt-1 text-xs text-muted">Au {frDate(period.to)}, d&apos;après les flux enregistrés.</p></Card>
           </section>
           <Alert tone="info" title="À valider par l'expert-comptable">{o.note} Les conventions entre sociétés (trésorerie, prestations, bail) doivent exister par écrit ; notez leur référence sur chaque flux.</Alert>
 

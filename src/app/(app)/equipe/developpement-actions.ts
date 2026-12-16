@@ -15,6 +15,7 @@ import { reviewReportPdf } from "@/lib/team/review-pdf";
 import { resolveEstablishmentScope } from "@/lib/services/scope";
 import type { CandidateStage, ReviewKind } from "@/lib/team/development";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Ctx = Awaited<ReturnType<typeof requirePage>>["ctx"];
@@ -76,13 +77,13 @@ export async function purgeCandidatesAction(_p: FormState, f: FormData) {
   return run(async (ctx) => {
     const ids = await resolveEstablishmentScope(ctx, str(f, "scope") || "all");
     const n = await purgeExpiredCandidates(ctx, ids);
-    return n ? `${n} candidature(s) de plus de 2 ans effacée(s).` : "Aucune candidature à effacer.";
+    return n ? `${pluriel(n, "candidature")} de plus de 2 ans effacée(s).` : "Aucune candidature à effacer.";
   }, ["/equipe/recrutement"]);
 }
 
 /* Intégration */
 export async function startOnboardingAction(_p: FormState, f: FormData) {
-  return run(async (ctx) => { const n = await startOnboarding(ctx, str(f, "employeeId"), str(f, "startDate")); return n ? `Parcours démarré : ${n} étape(s).` : "Rien à ajouter : toutes les étapes sont déjà dans le parcours."; },
+  return run(async (ctx) => { const n = await startOnboarding(ctx, str(f, "employeeId"), str(f, "startDate")); return n ? `Parcours démarré : ${pluriel(n, "étape")}.` : "Rien à ajouter : toutes les étapes sont déjà dans le parcours."; },
     ["/equipe/integration"]);
 }
 export async function onboardingItemAction(_p: FormState, f: FormData) {
@@ -96,7 +97,7 @@ export async function archiveStepAction(_p: FormState, f: FormData) {
   return run(async (ctx) => { await archiveOnboardingStep(ctx, str(f, "id")); return "Étape retirée du modèle."; }, ["/equipe/integration"]);
 }
 export async function saveDefaultStepsAction(_p: FormState, _f: FormData) {
-  return run(async (ctx) => `${await saveDefaultSteps(ctx)} étape(s) enregistrée(s) : vous pouvez maintenant les modifier.`, ["/equipe/integration"]);
+  return run(async (ctx) => `${pluriel(await saveDefaultSteps(ctx), "étape enregistrée")} : vous pouvez maintenant les modifier.`, ["/equipe/integration"]);
 }
 
 /* Formations */
@@ -148,7 +149,7 @@ export async function cancelReviewAction(_p: FormState, f: FormData) {
 
 /* Compétences */
 export async function installSkillsAction(_p: FormState, _f: FormData) {
-  return run(async (ctx) => `${await installDefaultSkills(ctx)} compétence(s) ajoutée(s).`, ["/equipe/competences"]);
+  return run(async (ctx) => `${pluriel(await installDefaultSkills(ctx), "compétence ajoutée")}.`, ["/equipe/competences"]);
 }
 export async function addSkillAction(_p: FormState, f: FormData) {
   return run(async (ctx) => { await addSkill(ctx, { name: str(f, "name"), team: str(f, "team") }); return "Compétence ajoutée."; }, ["/equipe/competences"]);

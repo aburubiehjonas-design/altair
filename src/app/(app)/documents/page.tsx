@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileText, Plus } from "lucide-react";
+import { Check, FileText, Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
@@ -12,6 +12,7 @@ import { CHECKLIST_DISCLAIMER, SLOT_STATE_LABEL, SLOT_STATE_TONE } from "@/lib/b
 import { checklistBoard } from "@/lib/services/document-checklist";
 import { SlotDrop } from "./slot-drop";
 import { loadScope } from "../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Documents et échéances" };
 const TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
@@ -38,10 +39,10 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Documents" title="Documents et échéances" description="Assurances, bail, licences, contrôles réglementaires, contrats : tout est rangé, et ALTAIR vous prévient avant chaque échéance."
-        actions={manage ? <Link href="/documents/nouveau" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Ajouter un document</Link> : undefined} />
-      {list.hidden > 0 && <p className="mb-3 text-xs text-muted" data-hidden-docs>{list.hidden} document(s) à accès restreint non affiché(s) (banque, impôts…) : réservés à la direction et au comptable.</p>}
+        actions={manage ? <Link href="/documents/nouveau" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Ajouter un document</Link> : undefined} />
+      {list.hidden > 0 && <p className="mb-3 text-xs text-muted" data-hidden-docs>{pluriel(list.hidden, "document")} à accès restreint non affiché(s) (banque, impôts…) : réservés à la direction et au comptable.</p>}
       {!archived && (list.counts.expired > 0 || list.counts.soon > 0) && (
-        <div className="mb-4"><Alert tone={list.counts.expired ? "danger" : "warning"} title={[list.counts.expired ? `${list.counts.expired} échéance(s) dépassée(s)` : null, list.counts.soon ? `${list.counts.soon} échéance(s) proche(s)` : null].filter(Boolean).join(" · ")}>
+        <div className="mb-4"><Alert tone={list.counts.expired ? "danger" : "warning"} title={[list.counts.expired ? `${pluriel(list.counts.expired, "échéance dépassée")}` : null, list.counts.soon ? `${pluriel(list.counts.soon, "échéance proche")}` : null].filter(Boolean).join(" · ")}>
           Renouvelez le document (nouvelle échéance et nouveau fichier) depuis sa fiche : l&apos;ancienne version reste dans l&apos;historique.
         </Alert></div>
       )}
@@ -49,13 +50,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <section className="mb-8" data-testid="pieces">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-[17px] font-bold text-fg">Pièces de l&apos;établissement{scope.establishments.length > 1 ? ` · ${board.establishment.name}` : ""}</h2>
+              <h2 className="text-lead font-bold text-fg">Pièces de l&apos;établissement{scope.establishments.length > 1 ? ` · ${board.establishment.name}` : ""}</h2>
               <p className="text-sm text-muted">Déposez chaque fichier sur sa ligne : il est rangé, son échéance est lue quand elle est écrite dans le PDF, et il apparaît dans Conformité.</p>
             </div>
             <div className="min-w-48 text-right">
               <p className="text-sm font-semibold" data-testid="pieces-count">{board.counts.fourni} / {board.counts.total} pièces fournies</p>
               <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden><div className="h-full rounded-full bg-accent" style={{ width: `${board.counts.total ? Math.round((board.counts.fourni * 100) / board.counts.total) : 0}%` }} /></div>
-              {(board.counts.echu > 0 || board.counts.bientot > 0) && <p className="mt-1 text-xs text-warning">{[board.counts.echu ? `${board.counts.echu} échue(s)` : null, board.counts.bientot ? `${board.counts.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</p>}
+              {(board.counts.echu > 0 || board.counts.bientot > 0) && <p className="mt-1 text-xs text-warning">{[board.counts.echu ? `${pluriel(board.counts.echu, "échue")}` : null, board.counts.bientot ? `${board.counts.bientot} à renouveler bientôt` : null].filter(Boolean).join(" · ")}</p>}
             </div>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -69,7 +70,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                       <p className="text-xs text-muted">{doc ? <>{doc.expiresOn ? `Échéance le ${fr(doc.expiresOn)}` : "Sans échéance"} · <Link href={`/documents/${doc.id}`} className="text-accent hover:underline">Voir ou corriger</Link></> : slot.hint}</p>
                       <span className="mt-1 inline-flex"><Badge tone={SLOT_STATE_TONE[state]}>{SLOT_STATE_LABEL[state]}</Badge></span>
                     </div>
-                    {slot.generated ? <Link href={slot.generated.href} className="inline-flex h-11 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 sm:h-9">{slot.generated.label}</Link>
+                    {slot.generated ? <Link href={slot.generated.href} className="inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 sm:h-9">{slot.generated.label}</Link>
                       : !readable ? <span className="text-xs text-muted">Réservé à la direction et au comptable</span>
                       : manage ? <SlotDrop establishmentId={board.establishment.id} slot={slot.code} label={slot.label} filled={!!doc} /> : null}
                   </li>
@@ -82,17 +83,17 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
       ) : scope.establishments.length > 1 && (
         <Card className="mb-6" data-testid="pieces-choose">
           <form method="get" className="flex flex-wrap items-end gap-3">
-            <div className="min-w-0 flex-1"><h2 className="text-[15px] font-semibold text-fg">Pièces de l&apos;établissement</h2><p className="text-xs text-muted">Choisissez un établissement pour voir sa liste de pièces à déposer.</p></div>
+            <div className="min-w-0 flex-1"><h2 className="text-body font-semibold text-fg">Pièces de l&apos;établissement</h2><p className="text-xs text-muted">Choisissez un établissement pour voir sa liste de pièces à déposer.</p></div>
             <Select name="e" aria-label="Établissement" className="h-10 w-auto min-w-48">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
             <button className={buttonClass("secondary", "md")}>Afficher</button>
           </form>
         </Card>
       ))}
-      <h2 className="mb-3 text-[17px] font-bold text-fg">Tous les documents</h2>
+      <h2 className="mb-3 text-lead font-bold text-fg">Tous les documents</h2>
       <nav aria-label="Catégories" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
         <Link href={link({ c: null })} className={pill(!cat)}>Toutes</Link>
         {DOC_CATEGORIES.map((c) => <Link key={c.code} href={link({ c: c.code })} className={pill(cat === c.code)}>{c.label}</Link>)}
-        <Link href={link({ archives: archived ? null : "1" })} className={`${pill(archived)} ml-auto`}>{archived ? "✓ " : ""}Archives</Link>
+        <Link href={link({ archives: archived ? null : "1" })} className={`${pill(archived)} ml-auto`}>{archived && <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />}Archives</Link>
       </nav>
       {list.rows.length === 0 ? (
         <EmptyState title={archived ? "Aucun document archivé" : cat ? "Aucun document dans cette catégorie" : "Aucun document pour l'instant"} action={manage && !archived ? <Link href={`/documents/nouveau${cat ? `?c=${cat}` : ""}`} className="text-sm text-accent hover:underline">Ajouter un document</Link> : undefined}>
@@ -128,7 +129,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           <form method="get" action="/documents/export" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="e" value={scope.selection} />
             <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-              <h2 className="text-[15px] font-semibold text-fg">Exporter le coffre (ZIP)</h2>
+              <h2 className="text-body font-semibold text-fg">Exporter le coffre (ZIP)</h2>
               <p className="text-xs text-muted">Les documents que vous pouvez consulter{scope.selection === "all" ? ", tous établissements" : ""}, rangés par établissement et catégorie, avec un index. L&apos;export est enregistré dans le journal.</p>
               <div className="mt-2 flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2"><input type="checkbox" name="archives" value="1" /> Inclure les archives</label>

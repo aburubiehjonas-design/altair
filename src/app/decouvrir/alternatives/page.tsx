@@ -30,7 +30,7 @@ export default async function AlternativesPage() {
             const m = moduleBySlug(a.module)!;
             return (
               <li key={a.slug}>
-                <Link href={alternativePath(a.slug)} className="group block h-full rounded-[26px] border border-border bg-surface p-7 shadow-xs hover:shadow-pop">
+                <Link href={alternativePath(a.slug)} className="group block h-full rounded-sheet border border-border bg-surface p-7 shadow-xs hover:shadow-pop">
                   <span className="text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: m.color }}>{m.name}</span>
                   <span className="mt-2 flex items-center justify-between font-display text-xl font-bold tracking-[-0.02em] text-fg">{a.label}<ArrowRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-1" aria-hidden /></span>
                   <span className="mt-2 block text-sm leading-relaxed text-muted">{a.whatItIs}</span>

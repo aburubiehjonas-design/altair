@@ -1,3 +1,4 @@
+import { Paperclip } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -5,6 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listInbox, listMailAccounts } from "@/lib/services/mailbox";
 import { MAIL_CATEGORIES, mailCategoryLabel } from "@/lib/mail/classify";
 import { Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Boîte mail" };
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
@@ -30,10 +32,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       ) : (
         <Card>
           <form method="get" action="/boite-mail" className="mb-4 flex flex-wrap items-end gap-2">
-            {accounts.length > 1 && <label className="text-xs text-muted">Boîte<select name="boite" defaultValue={accountId ?? ""} className="mt-1 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs"><option value="">Toutes</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}</select></label>}
-            <label className="text-xs text-muted">Type<select name="c" defaultValue={category ?? ""} className="mt-1 block h-10 rounded-[10px] border border-border px-3 text-sm text-fg shadow-xs"><option value="">Tous</option>{MAIL_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
-            <button type="submit" className="h-10 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Filtrer</button>
-            <span className="ml-auto text-xs text-muted">{inbox.total} e-mail(s) · {inbox.unread} non lu(s) dans ALTAIR</span>
+            {accounts.length > 1 && <label className="text-xs text-muted">Boîte<select name="boite" defaultValue={accountId ?? ""} className="mt-1 block h-10 rounded-btn border border-border px-3 text-sm text-fg shadow-xs"><option value="">Toutes</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}</select></label>}
+            <label className="text-xs text-muted">Type<select name="c" defaultValue={category ?? ""} className="mt-1 block h-10 rounded-btn border border-border px-3 text-sm text-fg shadow-xs"><option value="">Tous</option>{MAIL_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></label>
+            <button type="submit" className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2">Filtrer</button>
+            <span className="ml-auto text-xs text-muted">{pluriel(inbox.total, "e-mail")} · {inbox.unread} non lu(s) dans ALTAIR</span>
           </form>
           {!inbox.rows.length ? <p className="text-sm text-muted">Aucun e-mail pour ce filtre. La première lecture couvre les 30 derniers jours, puis toutes les 30 minutes.</p> : (
             <ul className="divide-y divide-border/60" data-inbox>
@@ -44,7 +46,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                     <span className="min-w-0 flex-1 truncate text-sm"><span className={m.readAt ? "" : "font-semibold"}>{m.subject ?? "(sans objet)"}</span> <span className="text-muted">— {m.snippet}</span></span>
                     <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
                       {m.category !== "autre" && <Badge tone={TONE[m.category]}>{mailCategoryLabel(m.category)}</Badge>}
-                      {m.attachmentCount > 0 && <span title="Pièces jointes">📎 {m.attachmentCount}</span>}
+                      {m.attachmentCount > 0 && <span title="Pièces jointes"><Paperclip aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {m.attachmentCount}</span>}
                       {accounts.length > 1 && <span className="hidden lg:inline">{m.mailbox}</span>}
                       <span className="num">{when(m.receivedAt)}</span>
                     </span>
@@ -56,7 +58,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           {inbox.pages > 1 && (
             <nav aria-label="Pages" className="mt-4 flex flex-wrap gap-1">
               {Array.from({ length: inbox.pages }, (_, i) => i + 1).map((p) => (
-                <Link key={p} href={qs(p)} aria-current={p === inbox.page ? "page" : undefined} className={`rounded-[10px] border px-3 py-1 text-sm ${p === inbox.page ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{p}</Link>
+                <Link key={p} href={qs(p)} aria-current={p === inbox.page ? "page" : undefined} className={`rounded-btn border px-3 py-1 text-sm ${p === inbox.page ? "border-accent bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-muted hover:border-border-strong hover:text-fg"}`}>{p}</Link>
               ))}
             </nav>
           )}

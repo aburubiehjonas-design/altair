@@ -35,7 +35,7 @@ export function StackCompare() {
   const result = computeSavings({ restaurants: 1, employees, lines: rows.map(({ c, ref }) => ({ category: c.id, cents: ref.cents, unit: ref.unit })) });
   return (
     <div className="grid items-stretch gap-6 lg:grid-cols-[1.15fr_1fr]">
-      <div className="rounded-[32px] border border-border bg-surface-2/60 p-5 sm:p-8">
+      <div className="rounded-4xl border border-border bg-surface-2/60 p-5 sm:p-8">
         <p className="font-display text-lg font-bold">Des abonnements séparés</p>
         <p className="mt-1 text-sm text-muted">Prix public le plus bas relevé pour chaque besoin, pour un établissement de {employees} salariés.</p>
         <ul className="mt-6 space-y-2.5">
@@ -52,7 +52,7 @@ export function StackCompare() {
         </div>
         <p className="mt-4 text-xs leading-relaxed text-muted">Prix publics relevés le {PRICES_CHECKED_LABEL}, hors options, matériel et remises ; chaque logiciel fait aussi des choses qu&apos;ALTAIR ne fait pas. <Link href="/decouvrir/comparateur" className="font-medium text-accent underline-offset-2 hover:underline">Sources et détail</Link></p>
       </div>
-      <div className="ink st-night st-spot flex flex-col justify-between rounded-[32px] p-7 shadow-float sm:p-10" data-reveal="right">
+      <div className="ink st-night st-spot flex flex-col justify-between rounded-4xl p-7 shadow-float sm:p-10" data-reveal="right">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" />
         <div className="flex items-center gap-3"><AltairMark className="h-11 w-11" title="" /><p className="font-display text-xl font-semibold">ALTAIR</p></div>
         <div className="py-10">
@@ -129,8 +129,8 @@ export function ControlCenter() {
       </svg>
       {/* Téléphone : le même schéma, en liste lisible. */}
       <div className="sm:hidden">
-        <div className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30 bg-[#0c3974]"><span aria-hidden className="st-pulse absolute inset-0 rounded-full border border-[#9cc8ff]" /><AltairMark className="h-12 w-12" title="ALTAIR" /></div>
-        <div aria-hidden className="mx-auto h-8 w-px bg-gradient-to-b from-[#9cc8ff] to-transparent" />
+        <div className="relative mx-auto grid h-24 w-24 place-items-center rounded-full border border-white/30 bg-accent"><span aria-hidden className="st-pulse absolute inset-0 rounded-full border border-sky-light" /><AltairMark className="h-12 w-12" title="ALTAIR" /></div>
+        <div aria-hidden className="mx-auto h-8 w-px bg-gradient-to-b from-sky-light to-transparent" />
         <ul className="grid grid-cols-2 gap-2.5 text-left">
           {nodes.map((n, i) => (
             <li key={n.n} className="st-glass rounded-2xl p-3.5">
@@ -148,11 +148,11 @@ export function ControlCenter() {
 /** Questions fréquentes : <details> natifs (clavier et lecteurs d'écran sans script). */
 export function FaqList({ items }: { items: { q: string; a: string }[] }) {
   return (
-    <div className="mx-auto max-w-3xl divide-y divide-border rounded-[28px] border border-border bg-surface shadow-xs">
+    <div className="mx-auto max-w-3xl divide-y divide-border rounded-sheet border border-border bg-surface shadow-xs">
       {items.map((f) => (
         <details key={f.q} className="group px-6 py-1 sm:px-8">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-display text-lg font-semibold tracking-[-0.01em] [&::-webkit-details-marker]:hidden">{f.q}<ChevronDown className="h-5 w-5 shrink-0 text-muted transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
-          <p className="pb-6 text-[15px] leading-relaxed text-muted">{f.a}</p>
+          <p className="pb-6 text-body leading-relaxed text-muted">{f.a}</p>
         </details>
       ))}
     </div>

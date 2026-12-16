@@ -12,6 +12,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { BigLink, EstablishmentPicker, fmtDateTime } from "../haccp/ui";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Maintenance" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
@@ -64,7 +65,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             )}
           </Card>
           <Card className="min-w-0">
-            <CardTitle hint={cost && cost.totalHt !== null ? `Coût des interventions sur 12 mois : ${formatEUR(Money.of(cost.totalHt))} HT (${cost.priced} chiffrée(s) sur ${cost.count})` : "Coût sur 12 mois : donnée manquante"}>Registre des équipements</CardTitle>
+            <CardTitle hint={cost && cost.totalHt !== null ? `Coût des interventions sur 12 mois : ${formatEUR(Money.of(cost.totalHt))} HT (${pluriel(cost.priced, "chiffrée")} sur ${cost.count})` : "Coût sur 12 mois : donnée manquante"}>Registre des équipements</CardTitle>
             {!reg.length ? <EmptyState title="Aucun équipement" action={canManage ? <Link href={`/haccp/equipements${q}`} className="text-sm text-accent hover:underline">Ajouter les équipements</Link> : undefined}>Les équipements se créent dans HACCP › Équipements (frigos, four, lave-vaisselle, hotte…).</EmptyState> : (
               <div className="overflow-x-auto">
                 <table className={tableClass + " [&_th]:whitespace-nowrap"}>

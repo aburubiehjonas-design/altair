@@ -32,7 +32,7 @@ export default async function SupplierNoticesPage() {
     <>
       <PageHeader eyebrow="Finance › À payer" title="Fournisseurs prévenus"
         description="Quand une facture fournisseur est payée, dans Pennylane ou directement depuis la banque, ALTAIR envoie un e-mail au fournisseur avec la ou les factures réglées. Une seule fois par facture."
-        actions={<Link href="/finance/a-payer" className="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Retour à « À payer »</Link>} />
+        actions={<Link href="/finance/a-payer" className="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Retour à « À payer »</Link>} />
 
       <Card className="mb-6" data-section="notice-switch">
         <CardTitle hint={settings.enabled && settings.enabledAt ? `Activé le ${settings.enabledAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. Les factures déjà payées à ce moment n'ont reçu aucun e-mail.` : "Éteint : aucun e-mail n'est envoyé aux fournisseurs."}
@@ -40,8 +40,8 @@ export default async function SupplierNoticesPage() {
             <form action={toggleNoticesAction}>
               <input type="hidden" name="enabled" value={settings.enabled ? "0" : "1"} />
               <button type="submit" className={settings.enabled
-                ? "inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
-                : "inline-flex h-9 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"}>
+                ? "inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                : "inline-flex h-9 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"}>
                 {settings.enabled ? "Arrêter les e-mails" : "Prévenir mes fournisseurs"}
               </button>
             </form>

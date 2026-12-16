@@ -12,6 +12,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select, b
 import { DevelopmentNav, fieldLabel, textareaClass } from "@/components/team/development-nav";
 import { loadScope } from "../../scope-data";
 import { addTrainingAction, cancelTrainingAction, completeTrainingAction } from "../developpement-actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Formations" };
 const TONE: Record<TrainingState, "success" | "warning" | "danger" | "neutral" | "info"> = {
@@ -41,15 +42,15 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
         description="Qui a suivi quelle formation, quand la renouveler, et les attestations rangées dans le dossier de chaque salarié. Le registre de conformité reprend cette liste." />
       <DevelopmentNav canManage={canManage} />
       {(summary.expired > 0 || summary.soon > 0) && (
-        <div className="mb-4"><Alert tone={summary.expired ? "danger" : "warning"} title={`${summary.expired} formation(s) expirée(s), ${summary.soon} à renouveler dans les 60 jours`}>
+        <div className="mb-4"><Alert tone={summary.expired ? "danger" : "warning"} title={`${pluriel(summary.expired, "formation expirée")}, ${summary.soon} à renouveler dans les 60 jours`}>
           Planifiez le recyclage ci-dessous (statut « Prévue ») : l&apos;alerte disparaît quand la nouvelle session est faite.
         </Alert></div>
       )}
       <section aria-label="Indicateurs" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><p className="text-meta font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Heures de formation</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Coût saisi</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-[26px] font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-xs text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Formations réalisées</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{summary.done}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Heures de formation</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{summary.hours === null ? "Donnée manquante" : `${summary.hours.replace(".", ",")} h`}</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Coût saisi</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{costs.length ? formatEUR(Money.sum(costs)) : "Donnée manquante"}</p><p className="mt-1 text-xs text-muted">Montants saisis, hors prise en charge OPCO.</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Formés à l&apos;hygiène</p><p className="num mt-2 text-h2 font-bold leading-tight tracking-[-0.035em] text-fg">{staff.filter((x) => hygieneDone.has(x.employee.id)).length} / {staff.length}</p><p className="mt-1 text-xs text-muted">Au moins une personne formée par établissement (décret 2011-731).</p></Card>
       </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_22rem]">
@@ -113,7 +114,7 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
                   <div><label htmlFor="t-cost" className={fieldLabel}>Coût HT (€)</label><Input id="t-cost" name="cost" inputMode="decimal" className="h-9 w-full" /></div>
                 </div>
                 <div><label htmlFor="t-fund" className={fieldLabel}>Financement</label><Input id="t-fund" name="fundedBy" placeholder="OPCO AKTO, entreprise, CPF…" className="h-9 w-full" /></div>
-                <div><label htmlFor="t-file" className={fieldLabel}>Attestation (PDF ou photo, 5 Mo)</label><input id="t-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm text-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-[10px] file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg" /></div>
+                <div><label htmlFor="t-file" className={fieldLabel}>Attestation (PDF ou photo, 5 Mo)</label><input id="t-file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm text-muted file:mr-3 file:h-9 file:cursor-pointer file:rounded-btn file:border file:border-solid file:border-border file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-fg" /></div>
                 <textarea name="notes" rows={2} placeholder="Remarques" aria-label="Remarques" className={textareaClass} />
               </ActionForm>
             )}

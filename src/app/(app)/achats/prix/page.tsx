@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureInline } from "@/components/finance/figure";
 import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des prix" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -23,15 +24,15 @@ export default async function PricesPage() {
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Historique des prix"
         description={<>Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil {fmtThreshold(threshold)} %, <Link href="/achats/reglages" className="underline">réglable</Link>). L&apos;impact annuel est une estimation de gestion, pas un résultat comptable.</>}
-        actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Prix depuis Pennylane</Link><Link href={isCentralPurchasing(s.user) ? "/achats" : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Achats" : "Mercuriales"}</Link></div>} />
+        actions={<div className="flex items-center gap-3"><Link href="/achats/prix/pennylane" className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Prix depuis Pennylane</Link><Link href={isCentralPurchasing(s.user) ? "/achats" : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Achats" : "Mercuriales"}</Link></div>} />
       {rising.length > 0 && (
         <Card className="mb-6 border-danger/25">
-          <CardTitle hint={hint} action={<Link href="/achats/prix/hausses" className="text-sm font-semibold text-accent hover:underline">Impact et négociation →</Link>}>{rising.length} article(s) en hausse</CardTitle>
-          <ul className="flex flex-wrap gap-2">{rising.map((r) => <li key={r.item.id}><Link href={`/achats/prix/${r.item.id}`} className="inline-flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-sm shadow-xs hover:border-border-strong hover:bg-surface-2">{r.item.name} <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></Link></li>)}</ul>
+          <CardTitle hint={hint} action={<Link href="/achats/prix/hausses" className="text-sm font-semibold text-accent hover:underline">Impact et négociation →</Link>}>{pluriel(rising.length, "article")} en hausse</CardTitle>
+          <ul className="flex flex-wrap gap-2">{rising.map((r) => <li key={r.item.id}><Link href={`/achats/prix/${r.item.id}`} className="inline-flex items-center gap-2 rounded-btn border border-border bg-surface px-3 py-1.5 text-sm shadow-xs hover:border-border-strong hover:bg-surface-2">{r.item.name} <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} /></Link></li>)}</ul>
         </Card>
       )}
       <Card>
-        <CardTitle hint={`${items.length} article(s) suivi(s)`}>Articles</CardTitle>
+        <CardTitle hint={`${pluriel(items.length, "article suivi")}`}>Articles</CardTitle>
         {!items.length ? <EmptyState title="Aucun prix relevé">Chaque ligne de facture saisie avec « Suivi prix » coché alimente cet historique.</EmptyState> : (
           <div className="overflow-x-auto">
             <table className={tableClass}>

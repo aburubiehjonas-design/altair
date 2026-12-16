@@ -9,6 +9,7 @@ import { listAccounts, listTransactions } from "@/lib/services/bank";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CategorySelect } from "./category-select";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Opérations bancaires" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
@@ -28,11 +29,11 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     listTransactions(s.ctx, { establishmentId: est.id, accountId: f.a || null, category: f.c || null, q: f.q, from: f.from || null, to: f.to || null, page }),
   ]);
   const qs = (o: Record<string, string>) => `/banque/operations?${new URLSearchParams({ e: est.id, ...Object.fromEntries(Object.entries({ ...f, ...o }).filter(([, v]) => v)) })}`;
-  const field = "h-11 rounded-[10px] border border-border px-3 text-sm text-fg lg:h-9";
+  const field = "h-11 rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
   return (
     <>
       <PageHeader eyebrow="Finance" title="Opérations"
-        description={`${list.total} opération(s) · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`} />
+        description={`${pluriel(list.total, "opération")} · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`} />
       <form method="get" action="/banque/operations" className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
         <input type="hidden" name="e" value={est.id} />
         <label className="text-xs text-muted">Compte<select name="a" defaultValue={f.a} className={`${field} mt-1 block w-full`}><option value="">Tous</option>{accounts.map((a) => <option key={a.account.id} value={a.account.id}>{a.account.name}</option>)}</select></label>
@@ -40,7 +41,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <label className="text-xs text-muted">Du<input type="date" name="from" defaultValue={f.from} className={`${field} mt-1 block w-full`} /></label>
         <label className="text-xs text-muted">Au<input type="date" name="to" defaultValue={f.to} className={`${field} mt-1 block w-full`} /></label>
         <label className="col-span-2 text-xs text-muted sm:col-span-1">Libellé<input name="q" defaultValue={f.q} placeholder="Ex. URSSAF" className={`${field} mt-1 block w-full`} /></label>
-        <button type="submit" className="col-span-2 h-11 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-9">Filtrer</button>
+        <button type="submit" className="col-span-2 h-11 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-9">Filtrer</button>
       </form>
       {list.rows.length === 0 ? <EmptyState title="Aucune opération">Importez un relevé de votre banque (CSV ou OFX) pour voir vos opérations.</EmptyState> : (
         <Card className="p-0">
@@ -63,9 +64,9 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       )}
       {list.pages > 1 && (
         <nav aria-label="Pages" className="mt-4 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={qs({ p: String(page - 1) })} className="rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Précédente</Link>}
+          {page > 1 && <Link href={qs({ p: String(page - 1) })} className="rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Précédente</Link>}
           <span className="text-muted">Page {page} sur {list.pages}</span>
-          {page < list.pages && <Link href={qs({ p: String(page + 1) })} className="rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Suivante</Link>}
+          {page < list.pages && <Link href={qs({ p: String(page + 1) })} className="rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 py-2">Suivante</Link>}
         </nav>
       )}
     </>

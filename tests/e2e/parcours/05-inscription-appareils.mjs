@@ -331,10 +331,10 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     await p.getByLabel("Température Congélateur (démo)").fill("19");
     assert.equal(await p.getByLabel("Température Congélateur (démo)").inputValue(), "−19");
     await p.click("button:has-text('Enregistrer les relevés')");
-    assert.equal(await p.getByText("relevé(s) enregistré(s)").count(), 0, "bloqué tant que l'action corrective manque");
+    assert.equal(await p.getByText(/relevés? enregistrés?/).count(), 0, "bloqué tant que l'action corrective manque");
     await p.getByLabel("Action corrective Frigo cuisine (démo)").fill("Porte mal fermée : refermée, contrôle refait 30 min après");
     await p.click("button:has-text('Enregistrer les relevés')");
-    await p.getByText("2 relevé(s) enregistré(s), dont 1 hors plage : action corrective ouverte et responsables prévenus.").waitFor();
+    await p.getByText("2 relevés enregistrés, dont 1 hors plage : action corrective ouverte et responsables prévenus.").waitFor();
     const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `relevés : pas de défilement horizontal (${scrollW}px)`);
     await shot(p, "40-haccp-releves-mobile");

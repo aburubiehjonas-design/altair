@@ -73,7 +73,7 @@ export default async function ServersPage({ searchParams }: { searchParams: Prom
                           <Badge tone={tone}>{label}</Badge>
                           {canManage && (
                             <ActionForm action={setServerLinkAction} hidden={{ establishmentId: r.establishmentId, serverLabel: r.serverLabel }} submit="Enregistrer" pending="…" className="mt-1.5 flex flex-wrap items-center gap-1.5 space-y-0"
-                              buttonClass="h-8 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
+                              buttonClass="h-8 rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                               <Select name="employeeId" aria-label={`Salarié pour ${r.serverLabel}`} defaultValue={r.source === "manual" ? (r.employeeId ?? "aucun") : "auto"} className="h-8 w-auto min-w-36 max-w-52 text-xs">
                                 <option value="auto">Automatique{r.source === "auto" && r.employeeName ? ` (${r.employeeName})` : ""}</option>
                                 {d.employees.filter((e) => e.establishmentId === r.establishmentId).map((e) => (

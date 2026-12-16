@@ -29,16 +29,16 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="ALTAIR Commercial" title="Devis" description="Privatisations, repas de groupe, séminaires : devis en PDF, envoyés par e-mail, acceptés en ligne par le client."
-        actions={manage ? <Link href="/devis/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau devis</Link> : undefined} />
+        actions={manage ? <Link href="/devis/nouveau" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouveau devis</Link> : undefined} />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card><p className="text-meta font-medium text-muted">En attente de réponse</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{eur(list.stats.pending)}</p><p className="mt-2 text-xs text-muted">{list.stats.pendingCount} devis envoyé(s), TTC</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Acceptés ce mois-ci</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-success">{eur(list.stats.accepted)}</p><p className="mt-2 text-xs text-muted">{list.stats.acceptedCount} devis, TTC</p></Card>
-        <Card><p className="text-meta font-medium text-muted">Acomptes à recevoir</p><p className="num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{list.stats.depositsDue}</p><p className="mt-2 text-xs text-muted">devis accepté(s) sans acompte noté</p></Card>
+        <Card><p className="text-meta font-medium text-muted">En attente de réponse</p><p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{eur(list.stats.pending)}</p><p className="mt-2 text-xs text-muted">{list.stats.pendingCount} devis envoyé(s), TTC</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Acceptés ce mois-ci</p><p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-success">{eur(list.stats.accepted)}</p><p className="mt-2 text-xs text-muted">{list.stats.acceptedCount} devis, TTC</p></Card>
+        <Card><p className="text-meta font-medium text-muted">Acomptes à recevoir</p><p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{list.stats.depositsDue}</p><p className="mt-2 text-xs text-muted">devis accepté(s) sans acompte noté</p></Card>
       </div>
       <form method="get" action="/devis" className="mb-4 flex gap-2">
         <input type="hidden" name="f" value={filter} />
-        <input name="q" defaultValue={q} placeholder="Client, numéro ou objet…" aria-label="Rechercher un devis" className="h-11 min-w-0 flex-1 rounded-[10px] border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
-        <button type="submit" className="h-11 rounded-[10px] border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
+        <input name="q" defaultValue={q} placeholder="Client, numéro ou objet…" aria-label="Rechercher un devis" className="h-11 min-w-0 flex-1 rounded-btn border border-border px-3 text-base text-fg lg:h-10 lg:text-sm sm:max-w-sm" />
+        <button type="submit" className="h-11 rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm font-semibold lg:h-10">Rechercher</button>
       </form>
       <nav aria-label="Filtres" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {QUOTE_FILTERS.map((f) => <Link key={f} href={link({ f })} aria-current={f === filter ? "page" : undefined} className={pill(f === filter)}>{LABEL[f]}</Link>)}

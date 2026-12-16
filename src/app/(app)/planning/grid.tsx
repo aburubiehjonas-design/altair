@@ -13,13 +13,14 @@ import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, MoveRight, Plus, Trash2, X } from "lucide-react";
+import { Check, Copy, MoveRight, Plus, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
 import {
   dropTemplateDnd, moveAbsenceDnd, moveShiftDnd, quickCreateShifts, quickDeleteShift, quickDeleteShifts, quickRemoveAbsences, quickSaveShift, quickSetAbsence, quickValidateShift, type DndResult,
 } from "./actions";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -64,14 +65,14 @@ export function SelectionBar() {
   const { pending, run } = useRun();
   if (!g.canManage) return null;
   if (!g.selecting) return (
-    <button type="button" onClick={() => g.setSelecting(true)} data-select-shifts className="h-9 rounded-[10px] border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2">Sélectionner</button>
+    <button type="button" onClick={() => g.setSelecting(true)} data-select-shifts className="h-9 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2">Sélectionner</button>
   );
   const n = g.selected.size;
   return (
-    <div className="flex items-center gap-2 rounded-[10px] border border-accent/40 bg-accent-soft px-2 py-1 text-meta" data-selection-bar>
+    <div className="flex items-center gap-2 rounded-btn border border-accent/40 bg-accent-soft px-2 py-1 text-meta" data-selection-bar>
       <span className="font-medium text-accent">{n} shift{n > 1 ? "s" : ""} coché{n > 1 ? "s" : ""}</span>
       <button type="button" disabled={!n || pending} className={cn(btn, "bg-danger text-white hover:opacity-90")}
-        onClick={() => { if (window.confirm(`Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont supprimés aussi (trace au journal).`)) run(quickDeleteShifts([...g.selected]), (r) => { if (r.ok) g.setSelecting(false); }); }}>
+        onClick={() => { void askConfirm(`Supprimer ${n} shift${n > 1 ? "s" : ""} ? Les shifts déjà validés sont supprimés aussi (trace au journal).`).then((ok) => { if (ok) run(quickDeleteShifts([...g.selected]), (r) => { if (r.ok) g.setSelecting(false); }); }); }}>
         Supprimer
       </button>
       <button type="button" onClick={() => g.setSelecting(false)} className={btnGhost}>Annuler</button>
@@ -93,7 +94,7 @@ export function PlanningToast() {
   }, []);
   if (!msg) return null;
   return (
-    <p role="status" data-planning-toast className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", msg.ok ? "border-success/30 text-success" : "border-danger/30 text-danger")}>
+    <p role="status" data-planning-toast className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", msg.ok ? "border-success/30 text-success" : "border-danger/30 text-danger")}>
       {msg.message}
     </p>
   );
@@ -142,7 +143,7 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
   }, [anchor, onClose]);
   return createPortal(
     <div ref={ref} role="dialog" aria-label={label} data-planning-popover
-      className="fixed z-50 w-[300px] rounded-[14px] border border-border bg-surface p-3 text-meta text-fg shadow-pop"
+      className="fixed z-50 w-[300px] rounded-tile border border-border bg-surface p-3 text-meta text-fg shadow-pop"
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-semibold">{label}</p>
@@ -156,9 +157,9 @@ function Popover({ anchor, onClose, children, label }: { anchor: HTMLElement; on
 
 /** Jour de Paris (AAAA-MM-JJ), côté navigateur : le serveur refait le contrôle. */
 const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const field = "h-8 w-full rounded-[8px] border border-border bg-surface px-2 text-meta text-fg focus:border-accent focus:outline-none";
+const field = "h-8 w-full rounded-lg border border-border bg-surface px-2 text-meta text-fg focus:border-accent focus:outline-none";
 const small = "mb-0.5 block text-xs font-medium text-muted";
-const btn = "h-8 rounded-[8px] px-3 text-xs font-semibold disabled:opacity-50";
+const btn = "h-8 rounded-lg px-3 text-xs font-semibold disabled:opacity-50";
 const btnPrimary = cn(btn, "bg-accent text-white hover:bg-accent-strong");
 const btnGhost = cn(btn, "border border-border bg-surface text-fg hover:bg-surface-2");
 
@@ -298,7 +299,7 @@ function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }
       <aside role="dialog" aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"} className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop">
         <header className="flex items-start justify-between gap-3 px-5 pt-5">
           <div>
-            <h2 className="font-display text-[20px] font-semibold text-fg">{tab === "shift" ? "Créer un shift" : "Créer une absence"}</h2>
+            <h2 className="font-display text-xl font-semibold text-fg">{tab === "shift" ? "Créer un shift" : "Créer une absence"}</h2>
             {g.publishLabel && <span className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">{g.publishLabel}</span>}
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-5 w-5" /></button>
@@ -356,7 +357,7 @@ function MultiPick({ id, options, value, onChange, placeholder }: { id: string; 
         {sel.length ? sel.map((o) => <span key={o.value} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-xs">{o.label}</span>) : <span className="text-muted">{placeholder}</span>}
       </button>
       {open && (
-        <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-[10px] border border-border bg-surface p-1 shadow-pop">
+        <div className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-btn border border-border bg-surface p-1 shadow-pop">
           {options.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher" className={cn(field, "mb-1")} />}
           {shown.map((o) => (
             <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-meta hover:bg-surface-2">
@@ -406,7 +407,7 @@ function NewShiftForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }) 
           <MultiPick id="ns-who" options={people} value={who} onChange={setWho} placeholder={`Non assigné (${cell.team})`} /></div>
         <div><label htmlFor="ns-days" className={lbl}>Répéter ce shift sur plusieurs jours {count(dates.length)}</label>
           <MultiPick id="ns-days" options={g.days.map((d) => ({ value: d.date, label: longDate(d.date) }))} value={dates} onChange={(v) => setDates([...v].sort())} placeholder="Choisir les jours" /></div>
-        <div className="space-y-4 rounded-[14px] border border-border p-4">
+        <div className="space-y-4 rounded-tile border border-border p-4">
           <div><label htmlFor="ns-tpl" className={lbl}>Étiquette</label>
             <select id="ns-tpl" value={tpl} onChange={(e) => pick(e.target.value)} className={cn(field, "h-9")}>
               <option value="">{tpls.length ? "Horaire type (facultatif)" : "Aucun horaire type"}</option>
@@ -494,7 +495,7 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
           <div className="mb-1 flex items-center justify-between"><span id="na-kind-l" className="text-meta font-medium text-fg">Type d&apos;absence</span><span className="text-meta text-fg/80">{longDate(cell.date, true)}</span></div>
           <button type="button" aria-labelledby="na-kind-l" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn(field, "h-9 text-left", !label && "text-muted")} data-absence-kind>{label ?? "Sélectionnez un type d'absence"}</button>
           {open && (
-            <div className="mt-1 rounded-[12px] border border-border bg-surface p-2 shadow-pop">
+            <div className="mt-1 rounded-xl border border-border bg-surface p-2 shadow-pop">
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Rechercher un type d'absence" className={cn(field, "mb-2 h-9")} />
               <div className="max-h-72 overflow-y-auto">
                 {frequent.length > 0 && <><p className="px-3 py-1 text-xs text-muted">Absences les plus utilisées</p><ul>{frequent.map(item)}</ul></>}
@@ -637,7 +638,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
           <div className="flex flex-wrap items-center gap-2 text-xs" data-shift-meals>
             <label className="flex cursor-pointer items-center gap-1.5 font-medium text-fg">
               <input type="checkbox" checked={meals > 0} onChange={(e) => setMeals(e.target.checked ? 1 : 0)} className="h-4 w-4 accent-[var(--accent)]" />
-              🍽️ Repas sur place compris
+              <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Repas sur place compris
             </label>
             {meals > 0 && <>
             <button type="button" aria-label="Un repas de moins" disabled={meals <= 1} onClick={() => setMeals((m) => Math.max(1, m - 1))} className="h-7 w-7 rounded-full border border-border disabled:opacity-40">−</button>
@@ -649,7 +650,7 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
             <button type="submit" disabled={pending} className={btnPrimary}>Enregistrer</button>
             {canValidate && <button type="button" disabled={pending} data-quick-validate title="Valide le shift tel qu'il est (heures réelles = ces horaires), comme dans « Plus d'options »"
               onClick={() => run(quickValidateShift({ id: shift.id, establishmentId: g.establishmentId, employeeId: shift.employeeId, team: shift.team, date: shift.date, ...v, meals: String(meals), changed }), done)}
-              className={cn(btn, "bg-success text-white hover:opacity-90")}>✓ Valider le shift</button>}
+              className={cn(btn, "bg-success text-white hover:opacity-90")}><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Valider le shift</button>}
             <button type="button" disabled={pending} onClick={() => run(quickDeleteShift(shift.id), done)} className={cn(btnGhost, "text-danger")}>Supprimer</button>
             <Link href={g.moreHref(`shift=${shift.id}`)} scroll={false} onClick={onClose} className="ml-auto text-xs text-accent hover:underline">Plus d&apos;options</Link>
           </div>
@@ -769,7 +770,7 @@ export function EmployeeSearch() {
   return (
     <>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un collaborateur" aria-label="Rechercher un collaborateur"
-        className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-[10px] border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none" />
+        className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none" />
       {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}
     </>
   );
@@ -780,7 +781,7 @@ export function EstablishmentSelect({ options, value, hrefFor }: { options: { id
   const router = useRouter();
   return (
     <select aria-label="Établissement" value={value} onChange={(e) => router.push(hrefFor[e.target.value]!)}
-      className="h-9 max-w-[220px] rounded-[10px] border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none">
+      className="h-9 max-w-[220px] rounded-btn border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none">
       {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
   );
@@ -796,10 +797,10 @@ export function MoreMenu({ children }: { children: ReactNode }) {
   }, []);
   return (
     <details ref={ref} className="relative" data-more-menu>
-      <summary aria-label="Autres actions" title="Autres actions" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+      <summary aria-label="Autres actions" title="Autres actions" className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="text-base leading-none">⋯</span>
       </summary>
-      <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]") && ref.current) ref.current.open = false; }} className="absolute right-0 z-30 mt-1 w-64 space-y-0.5 rounded-[12px] border border-border bg-surface p-1.5 text-meta shadow-pop">{children}</div>
+      <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a[href]") && ref.current) ref.current.open = false; }} className="absolute right-0 z-30 mt-1 w-64 space-y-0.5 rounded-xl border border-border bg-surface p-1.5 text-meta shadow-pop">{children}</div>
     </details>
   );
 }
@@ -819,7 +820,7 @@ export function WeekPicker({ label, value, base, vue }: { label: string; value: 
     <span className="relative inline-flex max-sm:flex-1" data-week-picker>
       <button type="button" title="Choisir une date" aria-label={`Semaine affichée : ${label}. Choisir une autre date`}
         onClick={() => { const i = ref.current; if (!i) return; try { i.showPicker(); } catch { i.focus(); } }}
-        className="num flex h-9 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2 max-sm:w-full">
+        className="num flex h-9 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2 max-sm:w-full">
         {label}
       </button>
       <input ref={ref} type="date" defaultValue={value} aria-label="Aller à la date" tabIndex={-1} onChange={(e) => go(e.target.value)}

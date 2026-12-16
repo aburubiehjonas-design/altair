@@ -10,6 +10,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, Select, buttonCl
 import { ActionForm } from "@/components/ui/action-form";
 import { loadScope } from "../../scope-data";
 import { decideMatchAction, setCategorySpreadAction, setCategoryTargetAction, undoMatchAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Catégories Pennylane" };
 
@@ -36,12 +37,12 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
         <>
           {(o.unsorted.length > 0 || toSort.length > 0) && (
             <div className="mb-4">
-              <Alert tone="warning" title={`${o.unsorted.length} facture(s) non comptée(s) dans le résultat : ${formatEUR(Money.of(o.unsortedHt))} HT sur 12 mois`}>
+              <Alert tone="warning" title={`${pluriel(o.unsorted.length, "facture")} non comptée(s) dans le résultat : ${formatEUR(Money.of(o.unsortedHt))} HT sur 12 mois`}>
                 <p className="text-xs">Factures « Non catégorisé » ou dont la catégorie n&apos;a pas encore de poste ALTAIR. Catégorisez-les dans Pennylane (elles seront relues à la prochaine synchronisation) ou rangez la catégorie ci-dessous. Tant que ce n&apos;est pas fait, le bénéfice est surestimé d&apos;autant.</p>
               </Alert>
             </div>
           )}
-          {o.notRead > 0 && <p className="mb-4 text-xs text-muted">{o.notRead} facture(s) dont les catégories ne sont pas encore lues : elles le seront aux prochaines synchronisations.</p>}
+          {o.notRead > 0 && <p className="mb-4 text-xs text-muted">{pluriel(o.notRead, "facture")} dont les catégories ne sont pas encore lues : elles le seront aux prochaines synchronisations.</p>}
 
           <Card data-section="pennylane-categories">
             <CardTitle hint={`Montants HT des factures fournisseurs et montants des opérations bancaires depuis le ${frDate(o.since)}. « Automatique » : rangée d'après le nom de la catégorie.`}>Correspondance des catégories</CardTitle>
@@ -53,8 +54,8 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                     {o.rows.map((r) => (
                       <tr key={r.key} data-category={r.key}>
                         <td>{r.label}</td>
-                        <td className="num text-right">{r.invoices ? <>{formatEUR(Money.of(r.invoicesHt))}<span className="block text-xs text-muted">{r.invoices} facture(s)</span></> : "—"}</td>
-                        <td className="num text-right">{r.transactions ? <>{formatEUR(Money.of(r.transactionsAmount))}<span className="block text-xs text-muted">{r.transactions} opération(s)</span></> : "—"}</td>
+                        <td className="num text-right">{r.invoices ? <>{formatEUR(Money.of(r.invoicesHt))}<span className="block text-xs text-muted">{pluriel(r.invoices, "facture")}</span></> : "—"}</td>
+                        <td className="num text-right">{r.transactions ? <>{formatEUR(Money.of(r.transactionsAmount))}<span className="block text-xs text-muted">{pluriel(r.transactions, "opération")}</span></> : "—"}</td>
                         <td>
                           {r.uncategorized ? <Badge tone="warning">Non catégorisé : à catégoriser dans Pennylane</Badge>
                             : r.target === null ? <Badge tone="warning">À ranger</Badge>
@@ -62,7 +63,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                         </td>
                         <td>
                           {canEdit && !r.uncategorized && r.target !== null && r.target !== "food" && r.target !== "beverage" && r.target !== "payroll" && r.target !== "ignore" ? (
-                            <ActionForm action={setCategorySpreadAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
+                            <ActionForm action={setCategorySpreadAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
                               <Select name="months" aria-label={`Étalement des factures ${r.label}`} defaultValue={String(r.spread)} className="h-8 text-xs">
                                 {SPREAD_MONTHS.map((m) => <option key={m} value={m}>{spreadLabel(m)}</option>)}
                               </Select>
@@ -72,7 +73,7 @@ export default async function PennylaneCategoriesPage({ searchParams }: { search
                         {canEdit && (
                           <td>
                             {!r.uncategorized && (
-                              <ActionForm action={setCategoryTargetAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
+                              <ActionForm action={setCategoryTargetAction} hidden={{ label: r.label }} submit="OK" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-2.5 text-xs">
                                 <Select name="target" aria-label={`Poste ALTAIR pour ${r.label}`} defaultValue={r.origin === "manual" ? (r.target ?? "none") : "auto"} className="h-8 text-xs">
                                   <option value="auto">Automatique{r.suggested ? ` (${targetLabel(r.suggested)})` : " (aucun poste trouvé)"}</option>
                                   {CATEGORY_TARGETS.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}

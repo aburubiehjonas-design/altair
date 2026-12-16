@@ -99,7 +99,7 @@ export function TimelineBar({ id, href, start, end, from, to, label, className, 
       {validated && <ValidatedMark className="pointer-events-none ml-1" />}
       {canEdit && <span aria-hidden data-edge="start" onPointerDown={(ev) => onDown("start", ev)} className="absolute inset-y-0 left-0 w-2 cursor-ew-resize rounded-l-md bg-fg/10 hover:bg-fg/25" />}
       {canEdit && <span aria-hidden data-edge="end" onPointerDown={(ev) => onDown("end", ev)} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize rounded-r-md bg-fg/10 hover:bg-fg/25" />}
-      {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-[14px] border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop">{msg.message}</span>}
+      {msg && !msg.ok && <span role="status" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-tile border border-danger/25 bg-surface px-4 py-3 text-xs font-medium text-danger shadow-pop">{msg.message}</span>}
     </div>
   );
 }

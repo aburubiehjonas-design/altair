@@ -7,7 +7,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setRecipePhotoAction } from "./photo-actions";
 
-const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Photo du plat : prise au téléphone, réduite avant l'envoi, rangée dans la médiathèque. */
 export function RecipePhoto({ recipeId, name, photoUrl, canManage }: { recipeId: string; name: string; photoUrl: string | null; canManage: boolean }) {

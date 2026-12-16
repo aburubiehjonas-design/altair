@@ -40,7 +40,7 @@ export function ModuleExplorer() {
           <Link href={`/decouvrir/modules/${m.slug}`} className="st-link mt-7">Découvrir {m.name}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </div>
         <div className="relative">
-          <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] opacity-70 blur-3xl" style={{ background: m.soft }} />
+          <div aria-hidden className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl" style={{ background: m.soft }} />
           <figure className="st-browser">
             <div className="st-browser-bar" aria-hidden><i /><i /><i /><span>altair</span></div>
             {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
@@ -84,7 +84,7 @@ export function RoleExplorer({ compact = false }: { compact?: boolean }) {
             return (
               <li key={k} className="flex gap-4">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: mod.soft, color: mod.color }}><SiteIcon name={mod.icon} className="h-5 w-5" /></span>
-                <div><p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: mod.color }}>{mod.name}</p><p className="mt-0.5 text-[15px] leading-relaxed">{d.text}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: mod.color }}>{mod.name}</p><p className="mt-0.5 text-body leading-relaxed">{d.text}</p></div>
               </li>
             );
           })}

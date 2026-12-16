@@ -41,7 +41,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
     <>
       <ModuleHeader title="Commander">{scope.establishments.length > 1 ? (
           <AutoForm className="flex items-center gap-2" label="Établissement">
-            <Select name="e" defaultValue={est} className="h-10 max-w-[9.5rem] truncate text-[14px] sm:max-w-none" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
+            <Select name="e" defaultValue={est} className="h-10 max-w-[9.5rem] truncate text-sm sm:max-w-none" aria-label="Établissement">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
           </AutoForm>
         ) : null}</ModuleHeader>
       {!cat.items.length ? (

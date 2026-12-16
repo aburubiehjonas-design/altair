@@ -60,16 +60,16 @@ export default async function RhAdvancesPage({ searchParams }: { searchParams: P
                   <td className="num text-right">{fmtAmount(d.amount)}</td>
                   <td className="num">{frShort(d.createdAt.toISOString().slice(0, 10))}</td>
                   <td data-status>
-                    {d.status === "demande" ? <span className="font-semibold text-[#B86E00]">À traiter</span>
-                      : d.status === "refuse" ? <span><span className="font-semibold text-[#A3242A]">Refusé</span>{d.decisionNote && <span className="text-muted"> ({d.decisionNote})</span>}</span>
-                      : d.paidOn ? <span className="font-semibold text-[#1F6B3A]">Accepté · versé le {frShort(d.paidOn)}</span>
-                      : <span className="font-semibold text-[#1F6B3A]">Accepté<span className="font-normal text-muted"> · à verser</span></span>}
+                    {d.status === "demande" ? <span className="font-semibold text-wait-mid">À traiter</span>
+                      : d.status === "refuse" ? <span><span className="font-semibold text-ko">Refusé</span>{d.decisionNote && <span className="text-muted"> ({d.decisionNote})</span>}</span>
+                      : d.paidOn ? <span className="font-semibold text-ok">Accepté · versé le {frShort(d.paidOn)}</span>
+                      : <span className="font-semibold text-ok">Accepté<span className="font-normal text-muted"> · à verser</span></span>}
                   </td>
                   <td className="text-right">
                     {d.status === "demande" ? (
                       <div className="flex flex-col items-end gap-1.5">
-                        <ActionForm action={decideAdvanceRhAction} hidden={{ id: d.id, accept: "1" }} submit="Accepter" buttonClass={`${btn} bg-[#1F7A43] text-white`} />
-                        <ActionForm action={decideAdvanceRhAction} hidden={{ id: d.id, accept: "0" }} submit="Refuser" buttonClass={`${btn} border border-[#E7B9BB] text-[#A3242A]`} className="flex items-center gap-1.5">
+                        <ActionForm action={decideAdvanceRhAction} hidden={{ id: d.id, accept: "1" }} submit="Accepter" buttonClass={`${btn} bg-ok-2 text-white`} />
+                        <ActionForm action={decideAdvanceRhAction} hidden={{ id: d.id, accept: "0" }} submit="Refuser" buttonClass={`${btn} border border-ko-line text-ko`} className="flex items-center gap-1.5">
                           <Input name="note" maxLength={200} placeholder="Motif (facultatif)" className="h-8 w-36 text-xs" aria-label="Motif du refus" />
                         </ActionForm>
                       </div>

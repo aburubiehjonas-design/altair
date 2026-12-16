@@ -119,7 +119,7 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
     const qs = q.toString();
     return `/achats/controle${qs ? `?${qs}` : ""}`;
   };
-  const kpi = "num mt-2.5 text-[26px] font-bold leading-none tracking-[-0.035em]";
+  const kpi = "num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em]";
   return (
     <>
       <PageHeader eyebrow="ALTAIR Achats" title="Contrôle des commandes"
@@ -134,7 +134,7 @@ export default async function OrderControlPage({ searchParams }: { searchParams:
 
       {pending.length > 0 && (
         <Card className="mb-6">
-          <h2 className="mb-3 text-[15px] font-semibold">Avoirs à relancer</h2>
+          <h2 className="mb-3 text-body font-semibold">Avoirs à relancer</h2>
           <ul className="divide-y divide-border">
             {pending.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-pending-credit>

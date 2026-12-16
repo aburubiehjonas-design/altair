@@ -103,7 +103,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
   };
 
   const big = "h-14 w-full rounded-xl border border-border bg-field px-4 text-base text-fg shadow-xs focus:border-accent focus:outline-none";
-  const label = "mb-2 block text-[15px] font-semibold text-fg";
+  const label = "mb-2 block text-body font-semibold text-fg";
   const req = <span className="text-danger" aria-hidden> *</span>;
 
   const stepper = (t: Temp, set: (t: Temp) => void, start: number, id: string, aria: string, invalid: boolean) => (
@@ -130,7 +130,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
       <fieldset><legend className={label}>Décision{req}</legend>
         <div className="grid grid-cols-2 gap-2">{[["accepte_reserve", "Accepter avec réserves"], ["refuse", "Refuser la livraison"]].map(([v, l]) => (
           <button key={v} type="button" aria-pressed={decision === v} onClick={() => setDecision(v!)}
-            className={`min-h-14 rounded-xl border-2 px-2 text-[15px] font-semibold ${decision === v ? (v === "refuse" ? "border-danger bg-danger/10 text-danger" : "border-warning bg-warning/10 text-warning") : "border-border bg-surface text-fg"}`}>{l}</button>
+            className={`min-h-14 rounded-xl border-2 px-2 text-body font-semibold ${decision === v ? (v === "refuse" ? "border-danger bg-danger/10 text-danger" : "border-warning bg-warning/10 text-warning") : "border-border bg-surface text-fg"}`}>{l}</button>
         ))}</div>
       </fieldset>
     </section>
@@ -163,7 +163,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
 
         <div>
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <label htmlFor="rc-sup" className="text-[15px] font-semibold text-fg">Fournisseur{req}</label>
+            <label htmlFor="rc-sup" className="text-body font-semibold text-fg">Fournisseur{req}</label>
             <span className="flex gap-3 text-sm font-semibold">
               <button type="button" className="text-accent" onClick={() => setSupplier("__nouveau")}>Ajouter</button>
               {canManageSuppliers && supplier && !supplier.startsWith("nom:") && supplier !== "__nouveau" && <Link href={`/fournisseurs/${supplier}`} target="_blank" className="text-accent">Modifier</Link>}
@@ -224,18 +224,18 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
               <section key={f.code} className={`rounded-2xl border bg-surface p-4 shadow-xs ${hot ? "border-danger" : "border-border"}`} data-reception-temp={f.code}>
                 <div className="mb-3 flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">{f.code === "surgele" ? <Snowflake className="h-5 w-5" aria-hidden /> : f.code === "frais" ? <Milk className="h-5 w-5" aria-hidden /> : <Ellipsis className="h-5 w-5" aria-hidden />}</span>
-                  <div><label htmlFor={`rc-t-${f.code}`} className="text-[15px] font-semibold text-fg">{f.label}{f.required ? req : <span className="font-normal text-muted"> (facultatif)</span>}</label>
+                  <div><label htmlFor={`rc-t-${f.code}`} className="text-body font-semibold text-fg">{f.label}{f.required ? req : <span className="font-normal text-muted"> (facultatif)</span>}</label>
                     <p className="text-xs text-muted">{f.max ? `Maximum ${fmt(f.max)}` : "Sans seuil"}</p></div>
                 </div>
                 {stepper(temps[f.code], (t) => setTemps((x) => ({ ...x, [f.code]: t })), f.start, `rc-t-${f.code}`, f.label, hot)}
                 {hot ? <p className="mt-2 text-sm font-semibold text-danger">Trop chaud : livraison non conforme.</p>
-                  : tenths(temps[f.code]) !== null && f.max ? <p className="mt-2 text-sm font-semibold text-success">✓ Conforme</p> : null}
+                  : tenths(temps[f.code]) !== null && f.max ? <p className="mt-2 text-sm font-semibold text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Conforme</p> : null}
               </section>
             );
           })}
 
           <section className="space-y-3">
-            <h2 className="text-[15px] font-semibold text-fg">Contrôles complémentaires <span className="font-normal text-muted">(facultatif)</span></h2>
+            <h2 className="text-body font-semibold text-fg">Contrôles complémentaires <span className="font-normal text-muted">(facultatif)</span></h2>
             {extras.map((e) => {
               const max = maxOf(e.category);
               const hot = over(e.t, max);
@@ -262,7 +262,7 @@ export function ReceptionForm({ establishmentId, suppliers, otherSuppliers, cate
               );
             })}
             <button type="button" onClick={() => { setExtras((xs) => [...xs, { key: nextKey, label: "", category: "frais_global", t: { neg: false, digits: "" }, dlc: null, lotNumber: null, packagingOk: true, labelOk: true, itemId: null }]); setNextKey(nextKey + 1); }}
-              className="flex h-14 w-full items-center justify-between rounded-2xl border-2 border-dashed border-border-strong bg-surface pl-4 pr-2 text-[15px] font-semibold text-accent">
+              className="flex h-14 w-full items-center justify-between rounded-2xl border-2 border-dashed border-border-strong bg-surface pl-4 pr-2 text-body font-semibold text-accent">
               Ajouter un contrôle de température<span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white"><Plus className="h-5 w-5" aria-hidden /></span>
             </button>
           </section>
