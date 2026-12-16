@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.517.0",
+    date: "2026-12-16",
+    title: "Achats : reprendre ses fournisseurs dans un nouveau restaurant",
+    highlights: [
+      { text: "Fournisseurs › Exporter : un fichier avec vos fournisseurs, leur planning (jours de livraison, heure limite, franco), leurs logos, vos produits, vos prix et vos catégories avec leurs images.", href: "/fournisseurs" },
+      { text: "Dans le nouveau restaurant : Fournisseurs › Importer › « Depuis un autre établissement ALTAIR ». Vous saisissez seulement votre numéro client chez chaque fournisseur.", href: "/fournisseurs/importer" },
+    ],
+  },
+  {
     version: "0.512.0",
     date: "2026-12-16",
     title: "Site public : « Connexion » de nouveau lisible",
