@@ -5,12 +5,16 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { recallOverview, strengthOfTitle, type RecallRow } from "@/lib/services/product-recalls";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
 import { closeCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
 import { EstablishmentPicker, fmtDateTime } from "../ui";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
+
+/** Rappels récents : 5 par page, les plus récents d'abord (v0.506, demande du porteur du 16/12/2026). */
+const RECALLS_PER_PAGE = 5;
 
 const day = (d: Date) => new Date(d).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", year: "numeric" });
 
@@ -87,6 +91,18 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
   const data = est ? await recallOverview(s.ctx, est.id, { search: q }) : null;
   const open = data?.mine.filter((r) => !r.action?.closedAt) ?? [];
   const closed = data?.mine.filter((r) => r.action?.closedAt) ?? [];
+  const recentCount = data?.recent.length ?? 0;
+  const pages = Math.max(1, Math.ceil(recentCount / RECALLS_PER_PAGE));
+  const askedPage = Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10);
+  const page = Number.isFinite(askedPage) ? Math.min(Math.max(askedPage, 1), pages) : 1;
+  const pageRows = data?.recent.slice((page - 1) * RECALLS_PER_PAGE, page * RECALLS_PER_PAGE) ?? [];
+  const pageHref = (n: number) => {
+    const u = new URLSearchParams();
+    if (est) u.set("e", est.id);
+    if (q) u.set("q", q);
+    if (n > 1) u.set("page", String(n));
+    return `/haccp/rappels?${u.toString()}#rappels-recents`;
+  };
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Rappels de produits"
@@ -101,9 +117,14 @@ export default async function RecallsPage({ searchParams }: { searchParams: Prom
                 {data.state?.lastSuccessAt ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.` : "La veille démarre au premier passage du matin : Donnée manquante pour l'instant."}
               </EmptyState>
             ) : [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)}
-            <h2 className="pt-2 text-[15px] font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
+            <h2 id="rappels-recents" className="scroll-mt-4 pt-2 text-[15px] font-semibold text-fg">{data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} ({data.recent.length})</h2>
             {!data.recent.length ? <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>{data.search ? "Aucune fiche récente ne correspond à cette recherche." : "Donnée manquante : la première lecture a lieu au premier passage du matin."}</EmptyState>
-              : data.recent.map((r) => <RecallCard key={r.id} r={r} canRecord={false} />)}
+              : (
+                <>
+                  {pageRows.map((r) => <RecallCard key={r.id} r={r} canRecord={false} />)}
+                  <Pager page={page} pages={pages} href={pageHref} label="Pages des rappels alimentaires" />
+                </>
+              )}
           </div>
           <div className="space-y-4 xl:self-start">
             <Card>

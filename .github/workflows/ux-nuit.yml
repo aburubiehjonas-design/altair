@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: altair
           POSTGRES_PASSWORD: ci_only_password
@@ -54,7 +54,7 @@ jobs:
       # la limite par défaut (64 par connexion) ne suffit plus depuis ~212 migrations (« out of shared memory », v0.400).
       - name: Postgres, plus de verrous par transaction
         run: |
-          PG=$(docker ps -q --filter ancestor=public.ecr.aws/docker/library/postgres:16-alpine)
+          PG=$(docker ps -q --filter ancestor=mirror.gcr.io/library/postgres:16-alpine)
           docker exec "$PG" psql -U altair -d postgres -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
           docker restart "$PG"
           for i in $(seq 1 30); do docker exec "$PG" pg_isready -U altair && exit 0; sleep 1; done; exit 1

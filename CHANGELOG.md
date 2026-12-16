@@ -1,10 +1,17 @@
 # Journal des modifications
 
-## [0.501.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+## [0.507.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
 
 ### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
 - **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs, et « FAQ » quitte la barre du haut (elle reste dans le menu du téléphone et le pied de page) : sur le serveur de tests, le rendu des polices laissait encore « Démonstration… Pourquoi ALTAIR ? » toucher « Connexion » à 1280 px. Écart avant « Connexion » : 69 px. Tablette et téléphone (tiroir) inchangés.
 - Test : parcours e2e « Accès » vérifie à 1280, 1440, 1536 et 1920 px que le dernier lien du menu finit avant « Connexion ».
+- Aucune migration.
+
+## [0.506.0] — 16/12/2026 — HACCP Rappels : rappels alimentaires 5 par page
+
+### Modifié (demande de Jonas, 16/12/2026)
+- **`/haccp/rappels`** : la liste « Rappels alimentaires des 30 derniers jours » s'affiche par pages de 5, les plus récents d'abord, avec « ← Précédent · 1 / 12 · Suivant → » (composant `Pager`, comme Commander). La page suivante garde l'établissement et la recherche (`?page=`), et revient directement sur la liste (ancre `#rappels-recents`). Le bloc « Pour vous » n'est pas paginé.
+- **CI** : l'image PostgreSQL des tests vient du miroir `mirror.gcr.io` (Docker Hub refusait les téléchargements, erreur 429, sur toutes les branches le 16/12/2026).
 - Aucune migration.
 
 ## [0.499.0] — 16/12/2026 — Applications des stores : écran blanc après la connexion corrigé, page Assistance

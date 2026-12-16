@@ -17,11 +17,19 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.501.0",
+    version: "0.507.0",
     date: "2026-12-16",
     title: "Site public : « Connexion » de nouveau lisible",
     highlights: [
       { text: "Sur les grands écrans, le lien « Connexion » en haut à droite du site ne se superpose plus au menu.", href: "/decouvrir" },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {
