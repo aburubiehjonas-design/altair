@@ -81,7 +81,7 @@ export default async function PurchasingHome({ searchParams }: { searchParams: P
     <div className="space-y-6" data-purchasing-home>
       <header>
         <p className="text-[15px] text-muted">{today()}</p>
-        <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight">Bonjour.</h1>
+        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]">Bonjour.</h1>
       </header>
       {start && (
         <section aria-label="Démarrer" className="rounded-2xl border border-accent/40 bg-accent-soft p-4" data-purchasing-start>

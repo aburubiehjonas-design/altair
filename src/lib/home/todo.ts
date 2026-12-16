@@ -37,6 +37,37 @@ export interface TodoTask {
   minutes: number;
   href: string;
   action: string;
+  /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
+  place?: string;
+}
+
+/**
+ * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
+ * seule ligne : « Brasserie Démo, Café Démo (2) », durées additionnées, échéance la plus proche, lien du premier.
+ */
+export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
+  const groups = new Map<string, TodoTask[]>();
+  const out: (TodoTask | string)[] = [];
+  for (const t of tasks) {
+    if (!t.place) { out.push(t); continue; }
+    const k = `${t.module}|${t.level}|${t.title}`;
+    if (!groups.has(k)) { groups.set(k, []); out.push(k); }
+    groups.get(k)!.push(t);
+  }
+  return out.map((x) => {
+    if (typeof x !== "string") return x;
+    const list = groups.get(x)!;
+    if (list.length === 1) return list[0]!;
+    const counts = new Map<string, number>();
+    for (const t of list) counts.set(t.place!, (counts.get(t.place!) ?? 0) + 1);
+    const first = list[0]!;
+    return {
+      ...first, key: `${first.key}-groupe`, place: undefined,
+      detail: [...counts].map(([name, n]) => (n > 1 ? `${name} (${n})` : name)).join(", "),
+      date: list.map((t) => t.date).filter((d): d is string => !!d).sort()[0] ?? null,
+      minutes: list.reduce((n, t) => n + t.minutes, 0),
+    };
+  });
 }
 
 const LEVEL_RANK: Record<TodoLevel, number> = { urgent: 0, semaine: 1, temps: 2 };
