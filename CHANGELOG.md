@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.509.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
+## [0.515.0] — 16/12/2026 — « Tout le HACCP » clair et visuel
 
 ### Modifié (demande de Jonas, 16/12/2026 : « un beau visuel clair et net, pour bien se situer »)
 - **`/haccp/registres` refaite en cartes** : une icône par page, la phrase d'explication visible (avant : au survol seulement), trois parties de couleur douce (Registres vert HACCP, Dossier de contrôle bleu, Réglages gris) avec leur rôle en une ligne, 1 colonne au téléphone, 2 sur tablette, 3 à l'ordinateur.

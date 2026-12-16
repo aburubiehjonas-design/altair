@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.509.0",
+    version: "0.515.0",
     date: "2026-12-16",
     title: "« Tout le HACCP » plus clair",
     highlights: [
