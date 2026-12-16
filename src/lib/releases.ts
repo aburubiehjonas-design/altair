@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
+    ],
+  },
+  {
     version: "0.499.0",
     date: "2026-12-16",
     title: "Applications : plus d'écran blanc après la connexion",
