@@ -848,3 +848,10 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
+## ADR-307 — Garde de nuit de la base : cloisonnement, délai des requêtes, croissance des tables (v0.497, 16/12/2026)
+- Contexte : lot 6 sur 6 du chantier Base de données (« sécuriser la base »). Le cloisonnement des restaurants (RLS, ADR-180) n'était vérifié que par les tests, avant chaque mise à jour : une modification faite à la main sur le serveur serait passée inaperçue.
+- Contrôle lu dans le catalogue PostgreSQL (pg_class, pg_policies, pg_roles), sans lire aucune donnée : sécurité par ligne active, politique `tenant_isolation` intacte, aucune politique supplémentaire, rôle `altair_tenant` sans contournement. Les 4 tables partagées restent la seule exception, listée dans `RLS_EXEMPT` et SECURITY.md.
+- Alerte : l'étape du planificateur échoue, ce qui met en échec le signal de vie extérieur déjà en place (TECH-003) : un e-mail part sans nouveau service. La supervision affiche la panne.
+- Croissance : une mesure par table et par jour (`db_table_stats`, 400 jours) ; seuils 1 Go en 7 jours ou × 3 au-delà de 100 Mo, avertissement seulement.
+- Délai des requêtes : la limite de l'application (ALTAIR_DB_STATEMENT_TIMEOUT_MS) reste entre 1 s et 2 min ; les pages Base de données lisent avec 5 s.
+

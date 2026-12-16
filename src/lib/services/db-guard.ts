@@ -1,0 +1,142 @@
+/**
+ * Garde de la base (lot 6 du chantier Base de données, v0.497, ADR-307), une fois par nuit à partir de 4 h :
+ *
+ * 1. Cloisonnement des restaurants : chaque table qui porte `organization_id` (sauf les 4 tables partagées, documentées) a la
+ *    sécurité par ligne active, la politique `tenant_isolation` qui filtre sur `altair_current_org()` pour le rôle
+ *    `altair_tenant`, et aucune autre politique qui pourrait ouvrir l'accès. Le rôle `altair_tenant` n'est ni super-utilisateur
+ *    ni autorisé à contourner le cloisonnement.
+ * 2. Délai des requêtes : la limite de l'application (ALTAIR_DB_STATEMENT_TIMEOUT_MS, 30 s par défaut, 2 min au plus).
+ * 3. Taille et croissance : une mesure par table et par jour (`db_table_stats`) ; une table qui grossit anormalement est signalée.
+ *
+ * Un problème de cloisonnement fait échouer l'étape du planificateur : le signal de vie extérieur (Healthchecks.io) passe en
+ * échec et prévient le porteur par e-mail, la supervision de la plateforme l'affiche. La croissance n'est qu'un avertissement.
+ */
+import { desc, sql } from "drizzle-orm";
+import { db as defaultDb, poolLimits, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { RLS_EXEMPT, assertDbAdmin } from "@/lib/services/db-explorer";
+import type { Check } from "@/lib/services/supervision";
+
+export const DB_GUARD_HOUR = 4;
+const DAY_MS = 86_400_000;
+/** Croissance signalée : plus de 1 Go en 7 jours, ou taille multipliée par 3 en 7 jours au-delà de 100 Mo. */
+export const GROWTH_ALERT_BYTES = 1024 ** 3;
+export const GROWTH_FACTOR = 3;
+export const GROWTH_MIN_BYTES = 100 * 1024 ** 2;
+/** Mesures quotidiennes gardées 400 jours (une année de comparaison). */
+export const STATS_KEEP_DAYS = 400;
+
+const rows = async <T>(dbx: DB, q: ReturnType<typeof sql>) => (await dbx.execute(q)).rows as T[];
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Problèmes de cloisonnement, lus dans le catalogue PostgreSQL (aucune donnée lue). */
+export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> {
+  const exempt = Object.keys(RLS_EXEMPT);
+  const out: string[] = [];
+  const tables = await rows<{ t: string; rls: boolean }>(dbx, sql`
+    SELECT c.relname AS t, c.relrowsecurity AS rls FROM pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)`);
+  const policies = await rows<{ t: string; name: string; permissive: string; roles: string[] | string; qual: string | null; wcheck: string | null; cmd: string }>(dbx, sql`
+    SELECT tablename AS t, policyname AS name, permissive, roles::text[] AS roles, qual, with_check AS wcheck, cmd FROM pg_policies WHERE schemaname = 'public'`);
+  for (const t of tables) {
+    if (exempt.includes(t.t)) continue;
+    if (!t.rls) { out.push(`${t.t} : cloisonnement désactivé`); continue; }
+    const mine = policies.filter((p) => p.t === t.t);
+    const iso = mine.find((p) => p.name === "tenant_isolation");
+    const roles = Array.isArray(iso?.roles) ? iso.roles : String(iso?.roles ?? "").replace(/[{}]/g, "").split(",");
+    if (!iso) out.push(`${t.t} : politique tenant_isolation absente`);
+    else if (!/altair_current_org\(\)/.test(iso.qual ?? "") || !/altair_current_org\(\)/.test(iso.wcheck ?? "") || roles.join(",") !== "altair_tenant" || iso.cmd !== "ALL" || iso.permissive !== "PERMISSIVE")
+      out.push(`${t.t} : politique tenant_isolation modifiée`);
+    for (const p of mine) if (p.name !== "tenant_isolation") out.push(`${t.t} : politique supplémentaire « ${p.name} »`);
+  }
+  const [role] = await rows<{ super: boolean; bypass: boolean }>(dbx, sql`SELECT rolsuper AS super, rolbypassrls AS bypass FROM pg_roles WHERE rolname = 'altair_tenant'`);
+  if (!role) out.push("rôle altair_tenant absent");
+  else if (role.super || role.bypass) out.push("rôle altair_tenant autorisé à contourner le cloisonnement");
+  const [fn] = await rows<{ n: number }>(dbx, sql`SELECT count(*)::int AS n FROM pg_proc WHERE proname = 'altair_current_org' AND pronamespace = 'public'::regnamespace`);
+  if (!fn?.n) out.push("fonction altair_current_org absente");
+  return out;
+}
+
+/** Croissance anormale sur 7 jours, d'après les mesures quotidiennes. */
+export function growthWarnings(today: { t: string; bytes: number }[], weekAgo: Map<string, number>): string[] {
+  const out: string[] = [];
+  for (const t of today) {
+    const before = weekAgo.get(t.t);
+    if (before === undefined) continue;
+    const delta = t.bytes - before;
+    if (delta >= GROWTH_ALERT_BYTES) out.push(`${t.t} : +${Math.round(delta / 1024 ** 2)} Mo en 7 jours`);
+    else if (t.bytes >= GROWTH_MIN_BYTES && before > 0 && t.bytes >= before * GROWTH_FACTOR) out.push(`${t.t} : taille × ${Math.floor(t.bytes / before)} en 7 jours`);
+  }
+  return out;
+}
+
+/** Contrôle de la nuit (planificateur). Lève une erreur si le cloisonnement est abîmé, après avoir enregistré le contrôle. */
+export async function runDbGuard(now = new Date(), opts: { hour?: number; force?: boolean } = {}, dbx: DB = defaultDb, env: Record<string, string | undefined> = process.env) {
+  if (!opts.force && (opts.hour ?? DB_GUARD_HOUR) < DB_GUARD_HOUR) return null;
+  return withoutTenant(async () => {
+    const G = schema.dbGuardRuns;
+    if (!opts.force) {
+      const [last] = await dbx.select({ at: G.checkedAt }).from(G).orderBy(desc(G.checkedAt)).limit(1);
+      if (last && now.getTime() - last.at.getTime() < 20 * 3_600_000) return null;
+    }
+    const t0 = Date.now();
+    const problems = await isolationProblems(dbx);
+    const warnings: string[] = [];
+    const timeout = poolLimits(env).statement_timeout;
+    if (!(timeout >= 1000 && timeout <= 120_000)) warnings.push(`délai des requêtes hors bornes (${timeout} ms)`);
+    const sizes = await rows<{ t: string; bytes: string; rows: string }>(dbx, sql`
+      SELECT c.relname AS t, pg_total_relation_size(c.oid)::bigint AS bytes, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows
+      FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname ~ '^[a-z][a-z0-9_]{0,62}$'`);
+    const day = isoDay(now);
+    const S = schema.dbTableStats;
+    for (let i = 0; i < sizes.length; i += 200) {
+      await dbx.insert(S).values(sizes.slice(i, i + 200).map((s) => ({ day, tableName: s.t, bytes: Number(s.bytes), rows: Number(s.rows) })))
+        .onConflictDoUpdate({ target: [S.day, S.tableName], set: { bytes: sql`excluded.bytes`, rows: sql`excluded.rows` } });
+    }
+    const weekDay = isoDay(new Date(now.getTime() - 7 * DAY_MS));
+    const before = await rows<{ t: string; bytes: string }>(dbx, sql`
+      SELECT DISTINCT ON (table_name) table_name AS t, bytes FROM db_table_stats WHERE day <= ${weekDay}::date ORDER BY table_name, day DESC`);
+    warnings.push(...growthWarnings(sizes.map((s) => ({ t: s.t, bytes: Number(s.bytes) })), new Map(before.map((b) => [b.t, Number(b.bytes)]))));
+    await dbx.execute(sql`DELETE FROM db_table_stats WHERE day < ${isoDay(new Date(now.getTime() - STATS_KEEP_DAYS * DAY_MS))}::date`);
+    const bytes = sizes.reduce((a, s) => a + Number(s.bytes), 0);
+    await dbx.insert(G).values({ checkedAt: now, ok: problems.length === 0, problems, warnings, tables: sizes.length, bytes, durationMs: Date.now() - t0 });
+    if (problems.length) throw new Error(`Garde de la base : ${problems.length} problème(s) de cloisonnement : ${problems.slice(0, 5).join(" ; ")}`);
+    return { problems, warnings, tables: sizes.length };
+  });
+}
+
+/** Ligne de la supervision de la plateforme : dernier contrôle de la nuit. */
+export async function dbGuardCheck(dbx: DB = defaultDb, now: Date = new Date()): Promise<Check> {
+  const label = "Cloisonnement et croissance de la base";
+  try {
+    const [last] = await withoutTenant(async () => dbx.select().from(schema.dbGuardRuns).orderBy(desc(schema.dbGuardRuns.checkedAt)).limit(1));
+    if (!last) return { code: "garde_base", label, status: "inconnu", detail: "Pas encore contrôlé (chaque nuit à partir de 4 h)." };
+    const old = now.getTime() - last.checkedAt.getTime() > 2 * DAY_MS;
+    if (!last.ok) return { code: "garde_base", label, status: "panne", detail: last.problems.slice(0, 3).join(" ; ") };
+    if (old) return { code: "garde_base", label, status: "attention", detail: "Dernier contrôle il y a plus de 2 jours." };
+    if (last.warnings.length) return { code: "garde_base", label, status: "attention", detail: last.warnings.slice(0, 3).join(" ; ") };
+    return { code: "garde_base", label, status: "ok", detail: `Cloisonnement intact sur toutes les tables, ${last.tables} tables mesurées.` };
+  } catch {
+    return { code: "garde_base", label, status: "inconnu", detail: "Contrôle illisible." };
+  }
+}
+
+/** Page Santé : derniers contrôles et plus fortes croissances sur 7 et 30 jours. */
+export async function dbGuardOverview(userId: string, dbx: DB = defaultDb) {
+  await assertDbAdmin(userId, dbx);
+  return withoutTenant(async () => {
+    const runs = await dbx.select().from(schema.dbGuardRuns).orderBy(desc(schema.dbGuardRuns.checkedAt)).limit(7);
+    const latest = await rows<{ day: string }>(dbx, sql`SELECT max(day)::text AS day FROM db_table_stats`);
+    const last = latest[0]?.day ?? null;
+    const growth = last ? await rows<{ t: string; bytes: string; w: string | null; m: string | null }>(dbx, sql`
+      SELECT s.table_name AS t, s.bytes,
+        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 7 ORDER BY x.day DESC LIMIT 1) AS w,
+        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 30 ORDER BY x.day DESC LIMIT 1) AS m
+      FROM db_table_stats s WHERE s.day = ${last}::date`) : [];
+    const top = growth.map((g) => ({ table: g.t, bytes: Number(g.bytes), week: g.w === null ? null : Number(g.bytes) - Number(g.w), month: g.m === null ? null : Number(g.bytes) - Number(g.m) }))
+      .sort((a, b) => (b.week ?? -1) - (a.week ?? -1) || b.bytes - a.bytes).slice(0, 10);
+    return { runs, top, statsDay: last };
+  });
+}

@@ -38,6 +38,7 @@ import { runMarketingCalendar } from "@/lib/services/marketing-calendar";
 import { runMailboxSyncs } from "@/lib/services/mailbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/supervision";
+import { runDbGuard } from "@/lib/services/db-guard";
 import { pool } from "@/lib/db/pool";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import { generateAutoPosts, refreshSocialStats, renderPendingImages, runSocialPublisher } from "@/lib/services/social";
@@ -183,6 +184,9 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     } },
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
     { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
+    // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, une fois par nuit (à partir de 4 h).
+    // Un cloisonnement abîmé fait échouer l'étape : le signal de vie extérieur passe en échec et prévient le porteur.
+    { name: "garde de la base", run: async () => { const gd = await runDbGuard(now, { hour: parisHour(now) }); if (gd) info(`garde de la base : ${gd.tables} table(s), ${gd.warnings.length} avertissement(s)`); } },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
     { name: "durées de conservation", run: async () => { const rt = await runRetention(now, { hour: parisHour(now) }); if (rt.notified || rt.applied || rt.technical) info(`durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`); } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },

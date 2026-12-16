@@ -22,6 +22,7 @@ import { db as defaultDb, pool, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { assertPlatformAdmin } from "./platform";
+import { dbGuardCheck } from "./db-guard";
 
 export type CheckStatus = "ok" | "attention" | "panne" | "inconnu";
 export interface Check { code: string; label: string; status: CheckStatus; detail: string }
@@ -146,6 +147,8 @@ export async function systemChecks(adminUserId: string, now: Date = new Date(), 
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);
     checks.push(size);
+    // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, contrôlés chaque nuit.
+    checks.push(await dbGuardCheck(dbx, now));
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({ code: "exterieur", label: "Surveillance extérieure", status: hb ? "ok" : "attention",

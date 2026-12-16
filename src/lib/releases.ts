@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.497.0",
+    date: "2026-12-16",
+    title: "La base de données surveillée chaque nuit",
+    highlights: [
+      { text: "Chaque nuit, ALTAIR vérifie que les données de chaque restaurant restent cloisonnées ; au moindre écart, une alerte part par e-mail.", href: "/plateforme/base-de-donnees/sante" },
+      { text: "La taille de chaque table est mesurée chaque jour : une croissance anormale est signalée dans l'administration." },
+    ],
+  },
+  {
     version: "0.494.0",
     date: "2026-12-16",
     title: "RH : plus d'entretiens",
