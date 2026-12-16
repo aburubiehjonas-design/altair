@@ -66,6 +66,13 @@ export const NOTICE_REPEAT_DAYS = 7;
 /** Hors organisation, sans préavis (traces techniques) : appareils connus 12 mois après la dernière utilisation, essais de connexion 24 h. */
 export const DEVICE_MONTHS = 12;
 export const THROTTLE_HOURS = 24;
+/**
+ * Adresse IP du journal « qui a fait quoi » : effacée 1 an après l'action (choix du porteur du 16/12/2026, v0.498).
+ * Le reste de la ligne est gardé : le journal est une preuve. La durée est aussi inscrite en base (garde de `audit_log`).
+ */
+export const AUDIT_IP_MONTHS = 12;
+/** Lignes traitées au plus par nuit (le reste passe la nuit suivante). */
+export const AUDIT_IP_BATCH = 20_000;
 
 export const ruleOf = (key: string) => RETENTION_RULES.find((r) => r.key === key) ?? null;
 export const durationLabel = (months: number) => (months % 12 === 0 ? `${months / 12} an${months >= 24 ? "s" : ""}` : `${months} mois`);

@@ -8,12 +8,12 @@
  *    (`retention_holds`) n'est jamais touchée ;
  * 3. chaque passage qui efface est inscrit au journal (règle, nombre, identifiants), jamais les données elles-mêmes.
  * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
- * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais touché.
+ * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais effacé : seule son adresse IP part après 1 an (`altair_audit_erase_ips`, v0.498).
  */
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { DEVICE_MONTHS, NOTICE_DAYS, NOTICE_REPEAT_DAYS, NOTICE_WINDOW_DAYS, RETENTION_RULES, THROTTLE_HOURS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
+import { AUDIT_IP_BATCH, DEVICE_MONTHS, NOTICE_DAYS, NOTICE_REPEAT_DAYS, NOTICE_WINDOW_DAYS, RETENTION_RULES, THROTTLE_HOURS, durationLabel, ruleOf, type RetentionRuleKey } from "@/lib/privacy/retention";
 import { writeAudit } from "./audit";
 import { dispatchNotification, membersWith } from "./notification-center";
 
@@ -155,7 +155,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
 
 /** Passe de la nuit (à partir de 2 h), une fois par jour et par organisation. Ne lève jamais. */
 export async function runRetention(now = new Date(), opts: { hour?: number; force?: boolean } = {}, dbx: DB = defaultDb) {
-  const out = { organizations: 0, notified: 0, applied: 0, technical: 0 };
+  const out = { organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0 };
   if (!opts.force && (opts.hour ?? 2) < 2) return out;
   const S = schema.retentionStates;
   const orgs = await dbx.select({ id: schema.organizations.id }).from(schema.organizations).where(and(eq(schema.organizations.isDemo, false),
@@ -173,6 +173,12 @@ export async function runRetention(now = new Date(), opts: { hour?: number; forc
     const thr = await dbx.execute(sql`DELETE FROM auth_throttle WHERE created_at < ${new Date(now.getTime() - THROTTLE_HOURS * 3600_000).toISOString()}`);
     out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0);
   } catch (e) { console.error("[conservation] traces techniques", e); }
+  // Adresse IP du journal « qui a fait quoi » après 1 an (AUDIT_IP_MONTHS, durée tenue par la base) ; le reste de la ligne reste.
+  try {
+    const r = await dbx.execute<{ erased: number; skipped: number }>(sql`SELECT erased, skipped FROM altair_audit_erase_ips(${AUDIT_IP_BATCH})`);
+    out.auditIps = Number(r.rows[0]?.erased ?? 0);
+    if (Number(r.rows[0]?.skipped ?? 0) > 0) console.error(`[conservation] ${r.rows[0]?.skipped} ligne(s) du journal non intactes : IP gardée`);
+  } catch (e) { console.error("[conservation] IP du journal", e); }
   return out;
 }
 

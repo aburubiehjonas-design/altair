@@ -86,3 +86,7 @@ memberships 1─n membership_establishments n─1 establishments   (périmètre 
 - `db_guard_runs` : un contrôle de nuit (ok, problèmes de cloisonnement, avertissements, tables, octets, durée). Table de la plateforme.
 - `db_table_stats` : taille et lignes de chaque table, une mesure par jour, gardées 400 jours ; (jour, table) unique.
 
+
+## Journal : adresse IP effacée après 1 an (v0.498, ADR-309, migration 0244)
+- `audit_log.ip_erased_at`, `audit_log.content_hash` : posés par `altair_audit_erase_ips` (passe de nuit des durées de conservation) ; seule modification acceptée par la garde `altair_audit_log_guard`.
+- `altair_audit_verify` contrôle `content_hash` sur les lignes dont l'IP est effacée, `row_hash` sur les autres.

@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.498.0] — 16/12/2026 — Journal « qui a fait quoi » : adresse IP effacée après 1 an
+
+### Modifié (choix de Jonas par carte, 16/12/2026 : « Ne plus la garder après 1 an »)
+- **Adresse IP du journal d'audit effacée 1 an après l'action**, chaque nuit avec les durées de conservation (20 000 lignes au plus par nuit). Le reste de la ligne (qui, quoi, quand, avant/après, navigateur) est gardé comme preuve.
+- **Le journal reste inviolable** : la seule modification permise en base est « IP → vide » sur une ligne de plus d'un an, intacte, toutes les autres colonnes inchangées (garde `altair_audit_log_guard`, durée inscrite en base). L'empreinte de la ligne sans l'IP (`content_hash`) est calculée avant l'effacement ; la vérification de nuit du journal la contrôle, le chaînage des lignes ne change pas.
+- **Durées de conservation** (Administration › Mes données) : la règle est écrite sur la page.
+- Migration 0244 (`audit_log.ip_erased_at`, `audit_log.content_hash`, fonctions `altair_audit_erase_ips` et `altair_audit_verify`). Tests : `tests/integration/journal-ip.test.ts`. Décision : ADR-309. Limites : K-542.
+
 ## [0.497.0] — 16/12/2026 — Base de données, lot 6 : renforts de sécurité
 
 ### Ajouté (chantier Base de données, lot 6 sur 6, dernier lot)

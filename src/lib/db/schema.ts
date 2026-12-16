@@ -573,6 +573,13 @@ export const auditLog = pgTable("audit_log", {
   after: jsonb("after"),
   ip: text("ip"),
   /**
+   * Adresse IP effacée après 1 an (choix du porteur du 16/12/2026, v0.498) : la seule modification permise sur le journal,
+   * par `altair_audit_erase_ips` en base. `contentHash` = empreinte de la ligne sans l'IP, calculée juste avant
+   * l'effacement sur une ligne vérifiée intacte : la vérification du journal la contrôle à la place de `rowHash`.
+   */
+  ipErasedAt: timestamp("ip_erased_at", { withTimezone: true }),
+  contentHash: text("content_hash"),
+  /**
    * Contexte de l'événement (TRA-003), posé par `writeAudit` : établissement concerné (sans clé étrangère : le journal
    * survit à la suppression d'un établissement et n'est jamais modifié), motif saisi, canal (« web », « systeme »…) et
    * navigateur de la personne. Les lignes antérieures les ont vides (empreintes inchangées).

@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { HOLDABLE, retentionOverview, upcomingRecords } from "@/lib/services/retention";
-import { NOTICE_DAYS, durationLabel } from "@/lib/privacy/retention";
+import { AUDIT_IP_MONTHS, NOTICE_DAYS, durationLabel } from "@/lib/privacy/retention";
 import { holdRecordAction, releaseHoldAction } from "./actions";
 
 export const metadata: Metadata = { title: "Durées de conservation" };
@@ -25,7 +25,7 @@ export default async function RetentionPage() {
         description={`Chaque donnée personnelle est gardée le temps prévu, puis effacée ou anonymisée chaque nuit. Vous êtes prévenu ${NOTICE_DAYS} jours avant au moins, et vous pouvez garder une fiche en écrivant pourquoi.`}
         actions={<Link href="/administration#mes-donnees" className={buttonClass("secondary", "sm")}>Retour</Link>} />
       <div className="mb-4"><Alert tone="info" title="Durées tirées des référentiels de la CNIL et du Code du travail.">
-        La CNIL précise que ses référentiels ne sont pas obligatoires : faites-les confirmer par votre conseil (DPO, juriste). Le journal d&apos;audit, Pennylane et Cashpad ne sont jamais touchés.
+        La CNIL précise que ses référentiels ne sont pas obligatoires : faites-les confirmer par votre conseil (DPO, juriste). Le journal « qui a fait quoi » est gardé comme preuve : seule l&apos;adresse IP y est effacée après {durationLabel(AUDIT_IP_MONTHS)}. Pennylane et Cashpad ne sont jamais touchés.
       </Alert></div>
       <div className="grid gap-4">
         {o.rules.map((r) => (
