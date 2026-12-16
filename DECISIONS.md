@@ -749,7 +749,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Historique par fiche : lu dans `audit_log` par (organisation, type, identifiant) avec un index dédié ; pas de table d'historique en double. Mêmes droits et cloisonnement que l'écran du journal. Les sous-objets (contrat d'un salarié, ligne d'une commande) gardent leur propre historique.
 - Contrôle de nuit : `altair_audit_verify` (existant) + comparaison de la fin de chaîne au contrôle précédent (numéro et empreinte complète gardés dans `audit_chain_checks`), seule façon de voir une suppression des dernières lignes. Une fois par 20 h par organisation, à partir de 3 h ; l'alerte passe par le centre de notifications, sujet « Sécurité du compte » (toujours dans ALTAIR).
 
-## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.503, 15/12/2026)
+## ADR-310 — Groupes du Club des restaurants : lecture du compte du restaurant, sans e-mail (v0.514, 15/12/2026)
 
 **Contexte.** Le Club des restaurants apporte des groupes et les publie sur un site de planning (compte du restaurant : planning, journal des annulations, fiches à valider sous 48 h, fiche PDF par groupe). Aucune API ni export publiés (vérifié le 15/12/2026), robots.txt du site refusant les robots d'indexation. Le porteur refuse la voie e-mail et ne veut rien changer pour le Club.
 

@@ -17,12 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.503.0",
+    version: "0.514.0",
     date: "2026-12-16",
     title: "Les groupes du Club arrivent dans ALTAIR",
     highlights: [
-      { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés) avec le menu, les personnes, les créneaux d'arrivée et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
+      { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés, à valider) avec les personnes, le service, la fiche PDF du Club et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },
       { text: "Planning : sous chaque jour, le nombre de personnes réservées en groupe, midi et soir. Un groupe annulé disparaît tout seul.", href: "/planning" },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {
