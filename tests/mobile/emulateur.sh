@@ -16,7 +16,10 @@ attendre() { # attendre <motif> <secondes> <nom>
     sleep 3
   done
   adb exec-out screencap -p > "$OUT/$3.png" || true
-  echo "✗ $3 : « $1 » introuvable à l'écran (capture et arbre dans l'artefact)"; return 1
+  echo "✗ $3 : « $1 » introuvable à l'écran (capture et arbre dans l'artefact). Textes affichés :"
+  grep -oE '(text|content-desc)="[^"]+"' "$OUT/$3.xml" | head -30 || true
+  adb shell dumpsys connectivity | grep -iE "airplane|NetworkAgentInfo" | head -5 || true
+  return 1
 }
 demarrer() { adb shell am force-stop "$PKG"; adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 
@@ -29,10 +32,14 @@ attendre "mot de passe" 90 "ouverture-en-ligne"
 adb shell pidof "$PKG" >/dev/null && echo "✓ application lancée"
 
 adb shell cmd connectivity airplane-mode enable
-sleep 3
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+sleep 5
 demarrer
 attendre "Pas de connexion internet|se reconnecte à ALTAIR" 60 "hors-ligne"
 adb shell cmd connectivity airplane-mode disable
+adb shell svc wifi enable || true
+adb shell svc data enable || true
 
 adb logcat -d > "$OUT/logcat.txt"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then echo "✗ plantage dans le journal"; grep -A20 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -40; exit 1; fi
