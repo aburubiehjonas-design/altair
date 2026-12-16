@@ -52,7 +52,9 @@ export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
               {m.label}<ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open === m.id ? "rotate-180" : ""}`} aria-hidden />
             </button>
           ))}
-          {[PAGES.demonstration, PAGES.securite, PAGES.pourquoi, PAGES.faq].map((p) => (
+          {/* « FAQ » n'est plus dans la barre (v0.501) : avec elle, le menu tenait à 22 px de « Connexion » et le passait dessous
+              selon le rendu des polices. Elle reste dans le tiroir et le pied de page. */}
+          {[PAGES.demonstration, PAGES.securite, PAGES.pourquoi].map((p) => (
             <Link key={p.href} href={p.href} onMouseEnter={hoverClose} aria-current={pathname === p.href ? "page" : undefined} className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white">{p.label}</Link>
           ))}
         </nav>
