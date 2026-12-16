@@ -3,7 +3,7 @@ import { searchRank } from "@/lib/purchasing/product-search";
 import { LiveSearchInput } from "@/components/purchasing/live-search";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Phone, Plus, Search, Upload } from "lucide-react";
+import { Download, Phone, Plus, Search, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSupplierFamilies, listSuppliers } from "@/lib/services/purchases";
@@ -83,6 +83,11 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow="ALTAIR Achats" title="Fournisseurs"
         actions={canManage ? (
           <div className="flex flex-wrap items-center gap-2">
+            {all.some((x) => !x.archivedAt && !x.deletedAt) && (
+              // v0.504 : un fichier .zip à importer dans un autre établissement (nouveau restaurant du groupe).
+              <a href="/fournisseurs/exporter" download data-suppliers-export title="Fiches, planning, logos, produits et prix, pour un autre établissement"
+                className={buttonClass("secondary", "sm") + " h-10"}><Download className="h-4 w-4" /> Exporter</a>
+            )}
             <Link href="/fournisseurs/importer" data-suppliers-import className={buttonClass("secondary", "sm") + " h-10"}><Upload className="h-4 w-4" /> Importer</Link>
             <Link href="/fournisseurs?nouveau=1#nouveau" className={buttonClass("primary", "sm") + " h-10"}><Plus className="h-4 w-4" /> Nouveau fournisseur</Link>
           </div>
