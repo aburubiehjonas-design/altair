@@ -45,7 +45,8 @@ Le seed affiche une seule fois le mot de passe des comptes de démonstration (ou
 | `pnpm lint:dead` | knip : fichiers, exports et dépendances inutilisés |
 | `pnpm test` | tests unitaires + intégration (base `altair_test` réinitialisée) |
 | `pnpm build` | build de production (`.next/standalone`) |
-| `pnpm test:e2e` | parcours de bout en bout sur un serveur lancé (`DEMO_PASSWORD=…`) |
+| `pnpm test:coverage` | mêmes tests avec la couverture (`coverage/`) |
+| `pnpm test:e2e` | parcours de bout en bout sur un serveur lancé (`DEMO_PASSWORD=…`) ; un module : `E2E_ONLY=06-haccp` |
 | `pnpm db:generate` | nouvelle migration après une modification de `src/lib/db/schema.ts` |
 | `pnpm code:map` | carte du code (`code-map.json`) affichée dans Admin ALTAIR › Développeurs |
 

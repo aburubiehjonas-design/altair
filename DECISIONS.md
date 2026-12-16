@@ -804,3 +804,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
+## ADR-303 — Parcours e2e rangés par module plutôt que réécrits pour Playwright Test ; couverture fusionnée et plancher (v0.488, 16/12/2026)
+- Contexte : audit du code lot 6 (C-19, C-20, C-23, C-24).
+- Les 94 scénarios forment une histoire suivie (un fournisseur ou un salarié créé plus tôt est réutilisé plus loin) : les passer au lanceur Playwright Test aurait exigé de rendre chacun indépendant, soit une réécriture complète à risque. Choix : un fichier par module (`tests/e2e/parcours/NN-module.mjs`, fonction `parcours`), un état partagé explicite (`state`), un lanceur qui donne le bilan par module, le JUnit et la relance ciblée (`E2E_ONLY`, dépendances dans `NEEDS`). Les scénarios et leur ordre sont inchangés (vérifié : mêmes 94 noms).
+- Couverture : chaque morceau de la CI écrit un « blob » Vitest, le travail « couverture » les fusionne (`vitest --merge-reports --coverage`) et vérifie les planchers (un point sous la valeur mesurée). Les seuils de Vitest ne sont pas utilisés : ils s'appliqueraient à chaque morceau, qui ne voit qu'un quart des tests.
+- Émulateur : deux applications (HACCP, POINTEUSE) sur Android 14, contre le site en ligne en lecture (page de connexion) ; pas d'iPhone (simulateur macOS dix fois plus coûteux en minutes de CI, même code partagé).
+

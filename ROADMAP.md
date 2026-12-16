@@ -1,5 +1,6 @@
 # Feuille de route
 
+**16/12/2026 (v0.488)** : audit du code lot 6 : parcours de bout en bout rangés par module, couverture des tests mesurée à chaque mise à jour, applications HACCP et POINTEUSE lancées dans un émulateur.
 **15/12/2026 (v0.485)** : audit du code lot 5 sur 6 : accueil du développeur (README, architecture, guide de contribution, documentation rangée) et module Admin ALTAIR › Développeurs (carte du code, note de qualité 78/100).
 **15/12/2026 (v0.483)** : audit du code lot 3 sur 6 : écrans React sans alerte (règles bloquantes), pages d'erreur par module, journal serveur en JSON, plus de base lue depuis un écran.
 **15/12/2026 (v0.477)** : WhatsApp, envoi automatique payant chez Meta retiré ; annonces gratuites depuis l'application WhatsApp Business.

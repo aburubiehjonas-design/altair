@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.485.0",
+  "version": "0.488.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -25,7 +25,8 @@
     "db:disable-2fa": "tsx scripts/disable-2fa.ts",
     "test:a11y": "node tests/e2e/a11y.mjs",
     "lint:dead": "knip --no-progress",
-    "code:map": "tsx scripts/code-map.ts"
+    "code:map": "tsx scripts/code-map.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -63,6 +64,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "@vitest/coverage-v8": "5.1.0",
     "axe-core": "4.10.3",
     "dotenv": "^17",
     "drizzle-kit": "0.31.11",

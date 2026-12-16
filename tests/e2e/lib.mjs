@@ -1,0 +1,58 @@
+/**
+ * Outils communs aux parcours de bout en bout (tests/e2e/parcours/*.mjs), lancés par tests/e2e/smoke.mjs.
+ */
+import assert from "node:assert/strict";
+import pg from "pg";
+
+export const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+export const PW = process.env.DEMO_PASSWORD;
+export const SHOTS = process.env.SCREENSHOTS;
+
+/** Établissement « Brasserie Démo » sur une page HACCP (le choix s'applique sans bouton depuis H-05) : ouvert par l'adresse. */
+export async function pickBrasserie(p) {
+  if (!(await p.locator("#h-e").count())) return;
+  const v = await p.locator("#h-e option", { hasText: "Brasserie Démo" }).getAttribute("value");
+  const u = new URL(p.url());
+  if (u.searchParams.get("e") === v) return;
+  u.searchParams.set("e", v);
+  await p.goto(u.toString());
+}
+
+// v0.233 : Fournisseurs, Mercuriales et Meilleur prix sont réservés à la centrale d'achat ALTAIR
+// (super-administrateur ou responsable des achats). Les comptes de démonstration qui créent
+// fournisseurs et tarifs dans ce parcours reçoivent donc le rôle « responsable des achats ».
+export async function setCentralPurchasing(on) {
+  const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await sql.connect();
+  try {
+    await sql.query("UPDATE users SET platform_purchasing = $1 WHERE email IN ('demo.direction@altair.local', 'demo.gerant@altair.local')", [on]);
+  } finally { await sql.end(); }
+}
+
+
+/** Cases d'accès salarié cochées exactement (une case décochée pendant l'hydratation pouvait revenir cochée sur la CI). */
+export async function setAccessParts(p, wanted) {
+  // v0.337 : cases par module ; seules les cases affichées sont vérifiées (l'ancien « Espace salarié » n'est plus proposé).
+  // On attend les cases (le clic sur l'onglet « Planification et accès » n'a peut-être pas fini de charger la page).
+  await p.locator("input[name=parts][value=haccp]").first().waitFor();
+  await p.waitForLoadState("networkidle");
+  const all = await p.locator("input[name=parts]").evaluateAll((els) => els.map((e) => e.value));
+  const ok = async () => { for (const v of all) if ((await p.locator(`input[name=parts][value=${v}]`).isChecked()) !== wanted.includes(v)) return false; return true; };
+  for (let i = 0; i < 5 && !(await ok()); i++) {
+    for (const v of all) { const box = p.locator(`input[name=parts][value=${v}]`); if (wanted.includes(v)) await box.check(); else await box.uncheck(); }
+    await p.waitForTimeout(200);
+  }
+  assert.equal(await ok(), true, `cases d'accès ${wanted.join("+")}`);
+}
+
+/** Modules qui réutilisent des données créées par un module précédent (le fournisseur E2E, le salarié E2E). */
+const NEEDS = { "05-inscription-appareils": ["03-achats-stocks"], "13-service-rh-mobile": ["04-equipe-planning"] };
+
+/** Modules à lancer pour `E2E_ONLY` (nom, préfixe ou morceau de nom, séparés par des virgules), dépendances comprises. */
+export function selectModules(all, only) {
+  if (!only) return all;
+  const wanted = only.split(",").map((s) => s.trim()).filter(Boolean);
+  const picked = new Set(all.filter((m) => wanted.some((w) => m === w || m.startsWith(w) || m.includes(w))));
+  for (const m of [...picked]) for (const dep of NEEDS[m] ?? []) picked.add(dep);
+  return all.filter((m) => picked.has(m));
+}
