@@ -3,7 +3,7 @@ import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 
 type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe"
   | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis" | "groupes" | "phototheque" | "developpeurs"
-  | "bdd" | "bdd-sources" | "bdd-journal" | "bdd-sante";
+  | "bdd" | "bdd-sources" | "bdd-journal" | "bdd-sante" | "bdd-cube";
 type Group = "clients" | "haccp" | "rh" | "achats" | "marketing" | "site" | "equipe" | "developpeurs" | "bdd";
 
 /** Pages de chaque groupe : [onglet, lien, libellé, réservé au super-administrateur]. */
@@ -17,7 +17,8 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string, boolean?
   { key: "equipe", label: "Équipe", pages: [["equipe", "/plateforme/equipe", "Équipe", true]] },
   { key: "developpeurs", label: "Développeurs", pages: [["developpeurs", "/plateforme/developpeurs", "Développeurs", true]] },
   { key: "bdd", label: "Base de données", pages: [["bdd", "/plateforme/base-de-donnees", "Vue d'ensemble", true], ["bdd-sources", "/plateforme/base-de-donnees/sources", "Sources", true],
-    ["bdd-journal", "/plateforme/base-de-donnees/qui-a-fait-quoi", "Qui a fait quoi", true], ["bdd-sante", "/plateforme/base-de-donnees/sante", "Santé", true]] },
+    ["bdd-journal", "/plateforme/base-de-donnees/qui-a-fait-quoi", "Qui a fait quoi", true], ["bdd-cube", "/plateforme/base-de-donnees/cube", "Cube", true],
+    ["bdd-sante", "/plateforme/base-de-donnees/sante", "Santé", true]] },
 ];
 
 /**
