@@ -65,3 +65,15 @@ export function acceptNextConfirm(page) {
   page.once("dialog", (d) => void d.accept().catch(() => {}));
   page.locator("dialog[data-confirm-dialog] [data-confirm-ok]").click({ timeout: 20000 }).catch(() => {});
 }
+
+/**
+ * Choisit une valeur dans un filtre qui s'applique tout seul (SubmitOnChange, lot 3 UX) et attend la nouvelle adresse.
+ * Si le choix est fait avant l'hydratation de la page (écouteur pas encore posé), on envoie le formulaire nous-mêmes.
+ */
+export async function pickFilter(page, selector, option, urlPattern) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.selectOption(selector, option);
+  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
+  await page.waitForURL(urlPattern);
+}

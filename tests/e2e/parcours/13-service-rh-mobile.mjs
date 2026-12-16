@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { PDFDocument } from "pdf-lib";
-import { BASE, PW, pickBrasserie, acceptNextConfirm } from "../lib.mjs";
+import { BASE, PW, pickBrasserie, acceptNextConfirm, pickFilter } from "../lib.mjs";
 
 /** Parcours e2e › Service, RH et mobile : service du jour, rôles, groupe, congés, application salarié, notifications, registres, 320 px. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs, state }) {
@@ -63,7 +63,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByRole("button", { name: "Clore l'incident" }).click();
     await p.locator("li", { hasText: "Plateau de verres cassé en salle (e2e)" }).getByText("Verres recommandés", { exact: false }).waitFor();
     await p.goto(BASE + "/rapports/fermeture");
-    if (await p.locator("#f-e").count()) { await p.selectOption("#f-e", { label: "Brasserie Démo" }); await p.waitForURL(/e=/); }
+    if (await p.locator("#f-e").count()) await pickFilter(p, "#f-e", { label: "Brasserie Démo" }, /e=/);
     await p.getByText("Service : caisse et registres").first().waitFor();
     await p.getByText("Plateau de verres cassé en salle (e2e)").waitFor();
     const flashLink = p.getByRole("link", { name: "Aperçu du Flash" });
