@@ -860,7 +860,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
-## ADR-310 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.505, 16/12/2026)
+## ADR-310 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.513, 16/12/2026)
 - Contexte : Jonas (16/12/2026) : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images, ce n'est pas son rôle » ; il veut à la place un endroit pour ranger ses menus, affiches et visuels d'événement finis pour les réimprimer. Règle : ne jamais réintroduire Ma carte, Affichage, le Calendrier marketing ni la liaison Canva.
 - Choix : code supprimé (pas masqué) ; tables supprimées par la migration 0245 (choix de Jonas par carte : « Supprimer les tables »), après recopie des PDF d'origine de Ma carte et des derniers PDF Canva dans `marketing_files`. Anciennes adresses redirigées vers `/mes-fichiers`.
 - Mes fichiers : fichiers gardés dans la base (comme les autres fichiers, ADR-282), jamais modifiés ; PDF, JPEG, PNG, WebP reconnus par leur signature ; 25 Mo au plus envoyés en morceaux (limite des actions serveur et du proxy) ; retrait = `archived_at` (rien n'est effacé par l'utilisateur).

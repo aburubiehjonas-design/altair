@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.505.0",
+    version: "0.513.0",
     date: "2026-12-16",
     title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",
     highlights: [
