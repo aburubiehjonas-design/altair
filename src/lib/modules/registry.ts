@@ -3,7 +3,7 @@
  * Le statut affiché dans l'interface provient exclusivement de ce registre :
  * un module « not_developed » n'expose aucun bouton fonctionnel (page d'information /modules/[slug]).
  *
- * Les 7 statuts du cahier des charges (ALTAIR_MASTER_PLAN.md, « Suivi du développement » ; définitions dans ALTAIR_PROGRESS.md).
+ * Les 7 statuts du cahier des charges (docs/produit/ALTAIR_MASTER_PLAN.md, « Suivi du développement » ; définitions dans docs/suivi/ALTAIR_PROGRESS.md).
  * Correspondance avec les 4 anciens statuts (v0.80) : operational → production, partial → in_development,
  * not_started → not_developed, blocked → awaiting_api.
  */
@@ -106,7 +106,7 @@ export const MODULE_STATUS_LABEL: Record<ModuleStatus, string> = {
   production: "Opérationnelle en production",
 };
 
-/** Sens de chaque statut, repris d'ALTAIR_PROGRESS.md (affiché sur /modules). */
+/** Sens de chaque statut, repris d'docs/suivi/ALTAIR_PROGRESS.md (affiché sur /modules). */
 export const MODULE_STATUS_HELP: Record<ModuleStatus, string> = {
   not_developed: "Rien n'existe encore : page d'information seulement, aucune action.",
   in_development: "Partielle : utilisable, ce qui manque est indiqué dans la description.",

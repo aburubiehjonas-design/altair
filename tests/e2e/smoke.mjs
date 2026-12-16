@@ -3088,6 +3088,9 @@ await step("console de la plateforme : introuvable (404) pour un compte qui n'en
   // Base Achats commune retirée (v0.337) : introuvable pour tous.
   await p.goto(BASE + "/plateforme/achats");
   await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
+  // v0.485 : Admin ALTAIR › Développeurs, super-administrateur seulement.
+  await p.goto(BASE + "/plateforme/developpeurs");
+  await p.getByRole("heading", { name: "Page introuvable" }).waitFor();
   // v0.337 : le restaurant gère lui-même Fournisseurs et Mercuriales.
   await p.goto(BASE + "/fournisseurs");
   await p.getByRole("heading", { name: "Fournisseurs" }).first().waitFor();

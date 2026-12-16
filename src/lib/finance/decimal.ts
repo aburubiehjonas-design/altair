@@ -4,7 +4,7 @@
  * On ne modifie jamais la configuration globale de decimal.js : on clone un
  * constructeur dédié avec une précision intermédiaire élevée (40 chiffres
  * significatifs) afin qu'aucun arrondi n'intervienne avant l'arrondi final
- * explicite (voir FINANCIAL_RULES.md §2).
+ * explicite (voir docs/regles/FINANCIAL_RULES.md §2).
  */
 import DecimalBase from "decimal.js";
 

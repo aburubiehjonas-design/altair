@@ -4,7 +4,7 @@
  * Règles (CLAUDE.md, ADR-092) :
  * - ALTAIR n'invente ni droit, ni délai, ni sanction, ni référence juridique. Ces rubriques restent « à documenter par un
  *   professionnel » tant qu'aucune fiche n'est validée ; la description de chaque organisme est indicative.
- * - « Pièces susceptibles d'être demandées » : listes reprises du cahier des charges du porteur (ALTAIR_MASTER_PLAN.md §15.3 à
+ * - « Pièces susceptibles d'être demandées » : listes reprises du cahier des charges du porteur (docs/produit/ALTAIR_MASTER_PLAN.md §15.3 à
  *   §15.13), présentées comme des pistes à valider, jamais comme une liste officielle ou exhaustive.
  * - Le dossier n'emporte que les rubriques liées à l'organisme choisi (catégories de documents, données HACCP, registre) :
  *   c'est la consultation « limitée » demandée au §15.2, pour ne pas remettre tout le coffre à un contrôleur.

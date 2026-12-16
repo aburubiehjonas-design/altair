@@ -1,5 +1,5 @@
 # ALTAIR — pile de production pour un VPS unique.
-# Usage sur le serveur (dossier /opt/altair) : voir DEPLOYMENT.md.
+# Usage sur le serveur (dossier /opt/altair) : voir docs/exploitation/DEPLOYMENT.md.
 # Les secrets viennent de /opt/altair/.env (jamais versionné).
 name: altair
 

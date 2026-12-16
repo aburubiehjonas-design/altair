@@ -5,7 +5,7 @@ import type { Period } from "./data-status";
 import type { ExpenseCategory, ExpenseInput } from "./operating-result";
 
 /**
- * Charges fixes récurrentes (règle FIN-ALLOC-003, FINANCIAL_RULES.md §6 bis).
+ * Charges fixes récurrentes (règle FIN-ALLOC-003, docs/regles/FINANCIAL_RULES.md §6 bis).
  * Une charge récurrente est saisie une fois : montant HT PAR ÉCHÉANCE, date de première échéance,
  * fréquence (mensuelle, trimestrielle, annuelle) et date de fin facultative.
  * Elle est déroulée en échéances ; chaque échéance couvre [début, veille de l'échéance suivante]

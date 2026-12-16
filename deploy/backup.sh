@@ -8,7 +8,7 @@
 #   - chiffrement hybride AVANT l'envoi : clé AES-256 aléatoire par sauvegarde, elle-même chiffrée (RSA-OAEP) avec la clé
 #     publique backup-public.pem. La clé privée n'est PAS sur le serveur : un vol du stockage ou du serveur ne livre rien ;
 #   - le fichier .env (clé de chiffrement des secrets d'ALTAIR, mots de passe) part aussi, chiffré de la même façon :
-#     un serveur perdu se reconstruit entièrement (RUNBOOK.md, « Reprise après sinistre ») ;
+#     un serveur perdu se reconstruit entièrement (docs/exploitation/RUNBOOK.md, « Reprise après sinistre ») ;
 #   - envoi par rclone (image Docker officielle, version figée) vers tout stockage compatible S3 ; 30 jours gardés là-bas.
 # Signal de vie facultatif : BACKUP_HEARTBEAT_URL (ex. Healthchecks.io), appelé en cas de succès, /fail en cas d'échec.
 set -euo pipefail

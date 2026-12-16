@@ -1,5 +1,5 @@
 /**
- * Bénéfice estimé avant et après impôt, par heure, jour, semaine et mois (FINANCIAL_RULES.md §7 sexies, FIN-PROFIT-001 à 004).
+ * Bénéfice estimé avant et après impôt, par heure, jour, semaine et mois (docs/regles/FINANCIAL_RULES.md §7 sexies, FIN-PROFIT-001 à 004).
  * Moteur pur et déterministe : aucun accès en base, aucun flottant, arrondi au centime sur les montants affichés seulement.
  *
  * - FIN-PROFIT-001 : bénéfice avant impôt estimé = résultat opérationnel estimé de la tranche (CA HT − coût des marchandises

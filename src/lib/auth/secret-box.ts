@@ -7,7 +7,7 @@
  * Cette version ÉCRIT ENCORE v1 (retour arrière : l'image précédente ne lit que v1) ; v2 s'écrit avec
  * ALTAIR_SECRET_FORMAT=v2, et deviendra le format par défaut quand le retour arrière vers une image v1 ne sera plus utile. Pour changer de clé : la nouvelle dans ALTAIR_ENCRYPTION_KEY, l'ancienne dans
  * ALTAIR_ENCRYPTION_KEYS_OLD (liste séparée par des virgules), puis `scripts/rotate-encryption-key.ts` rechiffre tout
- * avec la nouvelle ; l'ancienne peut ensuite être retirée (RUNBOOK.md, « Changer la clé de chiffrement »).
+ * avec la nouvelle ; l'ancienne peut ensuite être retirée (docs/exploitation/RUNBOOK.md, « Changer la clé de chiffrement »).
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 

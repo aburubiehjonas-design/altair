@@ -2,8 +2,8 @@ import Link from "next/link";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 
 type Tab = "clients" | "commandes" | "avoirs" | "fiches" | "inventaires" | "site" | "achats" | "affichage" | "contrats" | "equipe"
-  | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis" | "groupes" | "phototheque";
-type Group = "clients" | "haccp" | "rh" | "achats" | "marketing" | "site" | "equipe";
+  | "haccp" | "releves" | "actions" | "plannings" | "salaries" | "pointages" | "marketing" | "avis" | "groupes" | "phototheque" | "developpeurs";
+type Group = "clients" | "haccp" | "rh" | "achats" | "marketing" | "site" | "equipe" | "developpeurs";
 
 /** Pages de chaque groupe : [onglet, lien, libellé, réservé au super-administrateur]. */
 const GROUPS: { key: Group; label: string; pages: [Tab, string, string, boolean?][] }[] = [
@@ -14,19 +14,20 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string, boolean?
   { key: "marketing", label: "Marketing", pages: [["marketing", "/plateforme/marketing", "Vue d'ensemble"], ["avis", "/plateforme/marketing/avis", "Avis"], ["affichage", "/plateforme/affichage", "Fonds d'affiche", true]] },
   { key: "site", label: "Site", pages: [["site", "/plateforme/site", "Site", true]] },
   { key: "equipe", label: "Équipe", pages: [["equipe", "/plateforme/equipe", "Équipe", true]] },
+  { key: "developpeurs", label: "Développeurs", pages: [["developpeurs", "/plateforme/developpeurs", "Développeurs", true]] },
 ];
 
 /**
  * Onglets de l'espace administrateur ALTAIR, rangés par module (v0.330) : Clients · HACCP · RH & Planning · Achats · Marketing
- * · Site · Équipe, puis les pages du module ouvert. Chaque module montre la totalité des comptes clients, en lecture.
- * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module) et les modules de ses pôles ; Site, Équipe et
+ * · Site · Équipe · Développeurs, puis les pages du module ouvert. Chaque module montre la totalité des comptes clients, en lecture.
+ * Super-administrateur : tous. Membre d'un pôle : Clients (ceux de son module) et les modules de ses pôles ; Site, Équipe, Développeurs et
  * Fonds d'affiche restent au super-administrateur. `poles` (prioritaire) ou, pour les pages plus anciennes, `achats`/`rh`.
  */
 export function PlatformTabs({ active, admin = true, achats = true, rh = false, poles }: { active: Tab; admin?: boolean; achats?: boolean; rh?: boolean; poles?: readonly string[] }) {
   const has = (g: Group) => {
     if (admin) return true;
     if (g === "clients") return true;
-    if (g === "site" || g === "equipe") return false;
+    if (g === "site" || g === "equipe" || g === "developpeurs") return false;
     return poles ? poles.includes(g) : (g === "achats" && achats) || (g === "rh" && rh);
   };
   const groups = GROUPS.filter((g) => has(g.key)).map((g) => ({ ...g, pages: g.pages.filter((p) => admin || !p[3]) })).filter((g) => g.pages.length);

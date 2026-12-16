@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.485.0",
+    date: "2026-12-15",
+    title: "Un accueil pour les développeurs dans l'administration ALTAIR",
+    highlights: [
+      { text: "Administration ALTAIR › Développeurs : par où commencer, la note de qualité du code, la carte du code et toute la documentation, mesurées sur la version en ligne.", href: "/plateforme/developpeurs" },
+      { text: "Documentation du projet remise à jour et rangée : un développeur qui arrive sait quoi lire et comment livrer." },
+    ],
+  },
+  {
     version: "0.483.0",
     date: "2026-12-15",
     title: "Écrans plus stables, erreurs mieux contenues",
