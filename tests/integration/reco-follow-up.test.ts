@@ -92,7 +92,9 @@ describe("Suivi des recommandations (ignorées, traitées)", () => {
     expect(r.items.some((x) => x.id === ID)).toBe(false);
     expect(r.treated.map((x) => [x.id, x.follow.status])).toEqual([[ID, "applied"]]);
     // Plus de 30 jours après la décision, elle revient si elle est toujours justifiée par les ventes.
-    const later = await listRecommendations(A.ctx, [est], "2027-01-15");
+    // La décision est datée de l'horloge réelle : « plus tard » se compte depuis aujourd'hui (le 16/12/2026, une date fixe au 15/01/2027
+    // tombait à 30 jours pile et faisait échouer le test).
+    const later = await listRecommendations(A.ctx, [est], new Date(Date.now() + 31 * 86_400_000).toISOString().slice(0, 10));
     expect(later.treated).toHaveLength(0);
   });
 });
