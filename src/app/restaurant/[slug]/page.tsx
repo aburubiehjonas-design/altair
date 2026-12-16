@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CalendarCheck, MapPin, Phone, UtensilsCrossed } from "lucide-react";
@@ -55,7 +56,7 @@ export default async function RestaurantPage({ params }: Props) {
     <main className="mx-auto min-h-dvh w-full max-w-3xl px-4 pb-12 pt-8 sm:px-6" data-restaurant-page>
       <script type="application/ld+json" data-jsonld dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
       <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{[r.cuisines.join(" · "), r.priceRange, r.city].filter(Boolean).join(" · ") || "Restaurant"}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{[r.cuisines.join(" · "), r.priceRange, r.city].filter(Boolean).join(" · ") || "Restaurant"}</p>
         <h1 className="mt-1 text-[30px] font-bold leading-tight tracking-[-0.02em] text-fg">{r.name}</h1>
         {r.description && <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-fg">{r.description}</p>}
         <div className="mt-5 flex flex-wrap gap-2">
@@ -95,8 +96,7 @@ export default async function RestaurantPage({ params }: Props) {
           </div>
           <div className="space-y-4">{card.pages.map((pg) => (
             <div key={pg.n} className="relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" style={{ aspectRatio: `${pg.w} / ${pg.h}` }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/carte/${r.menu!.token}/page/${pg.n}?v=${v}`} alt={`${r.name}, ${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading="lazy" />
+              <Img src={`/carte/${r.menu!.token}/page/${pg.n}?v=${v}`} alt={`${r.name}, ${card.title}, page ${pg.n}`} className="absolute inset-0 h-full w-full" loading="lazy" />
             </div>
           ))}</div>
           {menuLines.length > 0 && (
@@ -108,7 +108,7 @@ export default async function RestaurantPage({ params }: Props) {
         </section>
       )}
 
-      <p className="mt-10 flex items-center gap-2 text-[11px] text-muted"><AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.</p>
+      <p className="mt-10 flex items-center gap-2 text-xs text-muted"><AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.</p>
     </main>
   );
 }

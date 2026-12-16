@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,8 +50,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
           <CardTitle>Panne</CardTitle>
           <p className="mb-2 flex flex-wrap gap-2"><Badge tone={issue.severity === "bloquant" ? "danger" : issue.severity === "genant" ? "warning" : "neutral"}>{issueSeverityLabel(issue.severity)}</Badge><Badge tone={issue.status === "resolu" ? "success" : "neutral"}>{issueStatusLabel(issue.status)}</Badge></p>
           {issue.description && <p className="mb-3 whitespace-pre-line text-sm">{issue.description}</p>}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
+          {issue.hasPhoto && <a href={`/maintenance/photo/${issue.id}`} target="_blank" rel="noopener"><Img src={`/maintenance/photo/${issue.id}`} alt="Photo de la panne" className="mb-3 max-h-72 rounded-xl border border-border" /></a>}
           {issue.status === "resolu" && <p className="text-sm text-success">Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}</p>}
           {canManage && <div className="mt-4"><IssueStatusForm id={issue.id} status={issue.status} /></div>}
           <p className="mt-4 text-sm"><Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">Fiche de l&apos;équipement</Link></p>
@@ -96,11 +96,11 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             <>
               <p className="mb-3 text-sm text-muted">{validated ? "Pas encore de facture. Elle se rattache automatiquement dès qu'elle arrive dans Pennylane (même réparateur, montant à 10 % près du devis validé)." : "Pas de facture. Une fois le devis validé, la facture Pennylane du réparateur se rattache automatiquement."}</p>
               {suggestions.length > 0 && <div className="mb-4" data-suggestions>
-                <p className="mb-1.5 text-[13px] font-medium text-fg/90">Factures Pennylane qui pourraient correspondre</p>
+                <p className="mb-1.5 text-meta font-medium text-fg/90">Factures Pennylane qui pourraient correspondre</p>
                 <ul className="divide-y divide-border text-sm">{suggestions.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="min-w-0"><span className="font-medium">{x.thirdParty ?? "?"}</span> <span className="num">{amounts(x.amountHt, x.amountTtc)}</span>{x.number && <span className="text-xs text-muted"> · n° {x.number}</span>}
-                      <span className="block text-[11px] text-muted">{x.reason}</span></span>
+                      <span className="block text-xs text-muted">{x.reason}</span></span>
                     <PickPennylaneInvoice issueId={issue.id} recordId={x.id} label={`${x.thirdParty ?? ""} ${x.number ?? ""}`} />
                   </li>
                 ))}</ul>

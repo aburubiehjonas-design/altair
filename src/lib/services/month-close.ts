@@ -43,8 +43,6 @@ function movements(own: readonly Contract[], first: string, last: string) {
   return out;
 }
 
-export type MonthCloseView = Awaited<ReturnType<typeof monthCloseView>>;
-
 /** Page Fin de mois : variables, contrôles, versions envoyées et corrections depuis le dernier envoi. */
 export async function monthCloseView(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
   assertPayrollRead(ctx);

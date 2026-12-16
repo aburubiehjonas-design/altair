@@ -33,7 +33,7 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
     <>
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
-        <div><label htmlFor="r-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+        <div><label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label><Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
         <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
       </form>
       {r.warnings.map((w) => <Alert key={w} tone="info" title={w} />)}
@@ -48,8 +48,8 @@ export default async function RotationPage({ searchParams }: { searchParams: Pro
         <CardTitle hint="Seuil vide = aucune alerte de surstock (aucun seuil n'est inventé). Un seuil propre à un produit se règle dans Seuils de stock.">Réglages de l&apos;établissement</CardTitle>
         {canManage ? (
           <ActionForm action={saveRotationAction} hidden={{ establishmentId: est }} submit="Enregistrer les réglages" className="flex flex-wrap items-end gap-3 space-y-0">
-            <div><label htmlFor="r-over" className="mb-1.5 block text-[13px] font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
-            <div><label htmlFor="r-look" className="mb-1.5 block text-[13px] font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
+            <div><label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg/90">Seuil de surstock (jours de couverture)</label><input id="r-over" name="overstockDays" defaultValue={r.settings.overstockDays ?? ""} inputMode="numeric" placeholder="Aucun" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
+            <div><label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg/90">Fenêtre de consommation (jours)</label><input id="r-look" name="lookbackDays" defaultValue={r.settings.lookbackDays} inputMode="numeric" className="h-10 w-full rounded-[10px] border border-border bg-field px-3 text-sm text-fg shadow-xs placeholder:text-muted sm:w-56" /></div>
           </ActionForm>
         ) : (
           <p className="text-sm text-muted">Seuil de surstock : {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · fenêtre : {r.settings.lookbackDays} jours.</p>

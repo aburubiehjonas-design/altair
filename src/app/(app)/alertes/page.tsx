@@ -58,8 +58,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
         description="Ce qui demande votre attention aujourd'hui, calculé à partir de vos factures, mercuriales, stocks, commandes et fiches techniques."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="a-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="a-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       {!alerts.length ? (

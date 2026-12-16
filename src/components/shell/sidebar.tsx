@@ -4,6 +4,7 @@ import { Circle, type LucideIcon, Bell, BookOpen, Camera, ThumbsUp, Boxes, Brief
 import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
+import { SubPagesList, useSubPageLevels } from "./sub-pages";
 
 export const NAV_ICONS: Record<string, LucideIcon> = { Bell, BookOpen, Camera, ThumbsUp, Boxes, Briefcase, CalendarCheck, CalendarDays, CalendarRange, ChefHat, ClipboardCheck, Contact, FileBarChart, FileMinus, FileSignature, FolderOpen, Landmark, LayoutDashboard, LayoutGrid, LineChart, ListChecks, Mail, Megaphone, Network, PackageSearch, Percent, Palette, Plug, Printer, Receipt, Search, Settings, Share2, ShieldCheck, ShoppingCart, Sparkles, Star, Smartphone, Store, Target, Thermometer, Timer, Trash2, TriangleAlert, Image, TrendingUp, Truck, UserRound, Users, Wallet, Workflow, Wrench };
 
@@ -20,7 +21,7 @@ export const navRow = (active: boolean) =>
   `nav-item group relative flex min-h-10 items-center gap-3 rounded-xl px-2 py-1 font-display text-[14px] ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-fg/80 hover:bg-surface/70 hover:text-fg"}`;
 /** Pastille du pictogramme : teinte de la catégorie. */
 export const iconTile = "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--tone-soft)] text-[var(--tone)]";
-const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-white";
+const pill = "nav-extra grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white";
 
 /**
  * Colonne de gauche (design v4) : le logo, juste dessous les outils (organisation, recherche, idée, notifications,
@@ -30,7 +31,11 @@ const pill = "nav-extra grid h-4 min-w-4 place-items-center rounded-full bg-acce
  */
 export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: { activePath: string; categories: readonly NavCategory[]; tools?: ReactNode; account?: ReactNode; drafts?: number }) {
   const current = activeEntry(activePath, categories);
-  const activeCat = current?.category ?? categories[0]?.code;
+  // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
+  const home = activePath === "/";
+  const activeCat = home ? null : current?.category ?? categories[0]?.code;
+  // Sous-pages ouvertes sous l'entrée active : c'est la sous-page qui porte « page courante ».
+  const dynamicSub = useSubPageLevels().some((l) => l.items.length > 1);
   return (
     <nav aria-label="Navigation principale" className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[72px]">
@@ -41,9 +46,28 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
       {tools && <div className="nav-tools space-y-0.5 px-3 pb-3">{tools}</div>}
       <div className="mx-4 border-t border-border" />
       <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-6 pt-3">
+        <Link href="/" aria-current={home ? "page" : undefined} className={`${navRow(home)} mb-3`} data-nav-home>
+          <span className={`${iconTile} bg-surface-2 text-fg`}><NavIcon name="LayoutDashboard" /></span>
+          <span className="nav-label flex-1 truncate">Accueil</span>
+        </Link>
+        {home && categories.length > 1 && (
+          <div className="nav-group mb-4 hidden lg:block" data-nav-modules>
+            <p className="nav-group-title px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">Mes modules</p>
+            <ul className="space-y-0.5">
+              {categories.map((c) => (
+                <li key={c.code} style={toneStyle(c.code)}>
+                  <Link href={c.href} title={c.label} className={navRow(false)}>
+                    <span className={iconTile}><NavIcon name={c.icon} /></span>
+                    <span className="nav-label flex-1 truncate">{c.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {categories.map((c) => (
           <div key={c.code} data-nav-category={c.code} style={toneStyle(c.code)} className={`nav-group mb-4 ${c.code === activeCat ? "" : "lg:hidden"}`}>
-            <p className="nav-group-title flex items-center gap-2 px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <p className="nav-group-title flex items-center gap-2 px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--tone)]" />{c.label}
             </p>
             <ul className="space-y-0.5">
@@ -53,13 +77,14 @@ export function Sidebar({ activePath, categories, tools, account, drafts = 0 }: 
                 const draftBadge = e.slug === "automatisations" && drafts > 0;
                 return (
                   <li key={e.href}>
-                    {heading && <p className={`nav-label px-2 pb-1 text-[11px] font-semibold text-muted ${i ? "pt-3" : "pt-0.5"}`} data-nav-section>{e.section}</p>}
-                    <Link href={draftBadge ? "/automatisations/brouillons" : e.href} aria-current={active ? "page" : undefined} title={e.label} className={navRow(active)}>
+                    {heading && <p className={`nav-label px-2 pb-1 text-xs font-semibold text-muted ${i ? "pt-3" : "pt-0.5"}`} data-nav-section>{e.section}</p>}
+                    <Link href={draftBadge ? "/automatisations/brouillons" : e.href} aria-current={active ? (dynamicSub || (e.children?.length ?? 0) > 1 ? "true" : "page") : undefined} title={e.label} className={navRow(active)}>
                       <span className={iconTile}><NavIcon name={e.icon} /></span>
                       <span className={`nav-label flex-1 truncate ${e.phase ? "text-muted" : ""}`}>{e.label}</span>
-                      {e.phase && <span className="nav-extra text-[10px] font-medium text-muted" title={`Prévu en phase ${e.phase}`}>P{e.phase}</span>}
+                      {e.phase && <span className="nav-extra text-xs font-medium text-muted" title={`Prévu en phase ${e.phase}`}>P{e.phase}</span>}
                       {draftBadge && <span className={pill} aria-label={`${drafts} brouillon(s) à valider`} title={`${drafts} brouillon(s) à valider`}>{drafts > 99 ? "99+" : drafts}</span>}
                     </Link>
+                    {active && <SubPagesList path={activePath} statics={e.children} parentLabel={e.label} />}
                   </li>
                 );
               })}

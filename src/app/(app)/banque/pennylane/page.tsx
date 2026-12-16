@@ -86,7 +86,7 @@ export default async function PennylanePage({ searchParams }: { searchParams: Pr
               </ActionForm>
               <ol className="mt-4 list-decimal space-y-1 pl-5 text-xs text-muted">
                 <li>Dans Pennylane : Paramètres › Connectivité › Développeurs › « Générer un jeton d&apos;API » (abonnement Essentiel ou plus, accès administrateur).</li>
-                <li>Choisissez « API V2 » et cochez ces cases : <span className="mt-1 flex flex-wrap gap-1">{TOKEN_SCOPES.map((x) => <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg">{x}</code>)}</span> Tout est en lecture, sauf les factures fournisseurs : ALTAIR peut les contester ou les marquer payées, seulement quand vous cliquez. Durée : 12 mois conseillé.</li>
+                <li>Choisissez « API V2 » et cochez ces cases : <span className="mt-1 flex flex-wrap gap-1">{TOKEN_SCOPES.map((x) => <code key={x} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg">{x}</code>)}</span> Tout est en lecture, sauf les factures fournisseurs : ALTAIR peut les contester ou les marquer payées, seulement quand vous cliquez. Durée : 12 mois conseillé.</li>
                 <li>Collez le jeton ici. Il est chiffré et ne s&apos;affiche plus jamais. Ne l&apos;envoyez à personne, ni par message ni par e-mail.</li>
               </ol>
               {(o.settings.hasToken || o.counts.suppliers + o.counts.customers + o.counts.transactions > 0) && (

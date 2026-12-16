@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "ALTAIR Connect" };
 const AVAIL_TONE: Record<Availability, "success" | "warning" | "danger" | "neutral"> = { verified: "success", to_verify: "warning", access_required: "neutral", unavailable: "danger" };
 const OUTCOME_TONE: Record<SyncOutcome, "success" | "warning" | "danger"> = { success: "success", partial: "warning", error: "danger" };
 const when = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
-const smallBase = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-[13px]";
+const smallBase = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);

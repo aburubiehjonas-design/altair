@@ -1,12 +1,195 @@
 # Journal des modifications
 
-## [0.466.0] — 15/12/2026 — RH : plus d'entretiens
+## [0.494.0] — 16/12/2026 — RH : plus d'entretiens
 
 ### Retiré (Jonas, 15/12/2026 : « Entretiens tu peux enlever ces des choses inutile et pas obligatoire »)
 - Onglet RH › Contrôle › Entretiens retiré ; `/rh/entretiens` renvoie au suivi RH (`src/app/(app)/rh/entretiens/layout.tsx`). Code, services et entretiens déjà saisis gardés.
 - Plus d'alerte « Entretien professionnel » dans RH › À surveiller ni dans « À faire » de l'accueil (`watchItems`, `src/lib/team/rh.ts`).
 - Type de document « Compte rendu d'entretien » retiré de la liste d'ajout de la fiche salarié (les documents déjà classés gardent leur libellé).
 - Rappel donné au porteur : l'entretien de parcours professionnel reste une obligation de l'employeur (C. trav. L6315-1, loi 2025-989) ; la décision de ne plus le suivre dans ALTAIR est la sienne.
+
+## [0.493.0] — 16/12/2026 — Base de données, lot 5 : cube de données
+
+### Ajouté (chantier Base de données, lot 5 sur 6)
+- **Admin ALTAIR › Base de données › Cube** (`/plateforme/base-de-donnees/cube`, super-administrateur seulement) : croise deux dimensions au choix sur un sujet, toutes organisations, sur 1 à 24 mois, avec filtre par client.
+  - **Activité (journal)** : client, restaurant, mois, jour de la semaine, domaine, action, type de fiche, canal, rôle ; écritures ou personnes.
+  - **Achats commandés** : client, restaurant, mois, jour, fournisseur, statut ; montant HT en € ou nombre de commandes (annulées exclues).
+  - **Relevés HACCP** : client, restaurant, mois, jour, équipement, conforme, sonde ou à la main ; relevés ou non conformes.
+  - **Heures planifiées** : client, restaurant, mois, jour, équipe ; heures (pause déduite) ou shifts.
+- Totaux de ligne, de colonne et général calculés par PostgreSQL (GROUPING SETS), au centime près ; écran limité à 300 × 24, **export Excel** complet (journalisé, `platform.db_cube_export`).
+- Lecture seule (transaction READ ONLY), aucune donnée personnelle (ni salarié, ni client du restaurant), organisations de démonstration exclues.
+- Tests : `tests/integration/db-cube.test.ts`. Aucune migration. Décision : ADR-306. Limites : K-538.
+
+## [0.492.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
+
+### Ajouté (demande de Jonas du 16/12/2026 : « ça envoie un mail au fournisseur que la facture a été payée », ALTAIR complète Pennylane)
+- **Finance › À payer › Fournisseurs prévenus** (`/finance/a-payer/fournisseurs-prevenus`) : interrupteur général (éteint par défaut, droit `pennylane.write`), exemple de l'e-mail, liste des fournisseurs avec l'adresse utilisée (e-mail de la fiche Achats, sinon celui des commandes) et « Exclure / Inclure », journal des 200 dernières factures payées vues avec l'état de l'e-mail.
+- **Détection** (`src/lib/services/supplier-payment-notices.ts`, étape du planificateur « avis de paiement fournisseurs » juste après la lecture de Pennylane) : facture Pennylane passée « payée » (dans Pennylane ou virement rapproché) ; virement sortant lu dans les transactions Pennylane qui règle exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, après la date de facture, sans ambiguïté) ; établissement sans Pennylane : facture d'achat ALTAIR marquée payée (relevé importé ou à la main).
+- **Garde-fous** : une ligne par facture (index unique), donc jamais deux e-mails ; factures d'un même fournisseur regroupées dans un e-mail ; à l'activation et pour chaque nouvel établissement, l'historique est rangé « Payée avant l'activation » sans e-mail ; facture de plus de 180 jours jamais prévenue ; même numéro déjà prévenu par une autre source ignoré ; fournisseur inconnu, exclu ou sans e-mail : rien ne part, la raison est au journal. L'e-mail part de la boîte du restaurant, sinon de la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR », quotas existants).
+- Tables `supplier_payment_notice_settings` et `supplier_payment_notices`, colonne `suppliers.payment_notice_enabled` (migration 0241, RLS).
+- Tests : `tests/integration/avis-paiement-fournisseurs.test.ts`, `tests/unit/avis-paiement.test.ts` (transport « log » : aucun e-mail réel). Décision : ADR-305. Limites : K-537.
+
+## [0.491.0] — 16/12/2026 — Base de données, lot 4 : module Base de données dans l'Admin ALTAIR
+
+### Ajouté (chantier Base de données, lot 4 sur 6 ; « Garder ma base, lancer les 6 lots », Jonas, 15/12/2026)
+- **Admin ALTAIR › Base de données** (`/plateforme/base-de-donnees`, super-administrateur seulement, 404 sinon) :
+  - **Vue d'ensemble** : taille de la base, tables, liens, colonnes personnelles ; **carte** en 8 domaines (Comptes et sécurité, Structure, RH et planning, HACCP et hygiène, Achats et stocks, Finance et ventes, Clients et marketing, Outils) avec leurs plus grosses tables et les liens entre domaines ; liste des tables filtrable (domaine, nom, données personnelles) et triable.
+  - **Fiche d'une table** : colonnes (type, obligatoire, lien, donnée personnelle ou secret), tables qui en dépendent, index et contrôles, déclencheurs, aperçu des 20 dernières lignes, derniers événements du journal.
+  - **Sources** : connecteurs par logiciel (clients, connectés, erreurs, dernière lecture) et canaux d'écriture des 30 derniers jours.
+  - **Qui a fait quoi** : journal de toutes les organisations, filtre par client et par action, état des chaînes contrôlées chaque nuit.
+  - **Santé** : les règles du test `db-regles` mesurées en direct sur la base en ligne (index, flottants, argent, fuseau, dates, cloisonnement, domaines), journal intact, conservation appliquée ; dernières fiches ouvertes.
+- **Lecture seule garantie par PostgreSQL** : chaque lecture est une transaction `READ ONLY` (toute écriture refusée par la base), 5 s au plus.
+- **Données personnelles jamais lues** : pour une colonne personnelle ou secrète, la base ne renvoie que « rempli ou vide » (catalogue `src/lib/platform/db-catalog.ts`, 284 colonnes personnelles et 45 secrètes repérées).
+- **Chaque fiche ouverte est inscrite au journal** de la plateforme (`platform.db_view`, une fois par heure et par table).
+- Tests : `tests/integration/db-explorer.test.ts`, `tests/unit/db-catalog.test.ts`. Aucune migration. Décision : ADR-304. Limites : K-536.
+
+## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
+
+### Ajouté (chantier Base de données, lot 3 sur 6 ; durées validées par Jonas le 16/12/2026 : « Oui, ces durées »)
+- **Durées de conservation appliquées chaque nuit** (à partir de 2 h, une fois par 20 h par organisation) : 13 règles (`src/lib/privacy/retention.ts`). Ancien salarié 5 ans après la sortie puis anonymisé (fichiers et signatures effacés) ; IBAN et n° de sécurité sociale effacés 6 ans après la sortie ; pointages 3 ans ; signatures de planning et du règlement 5 ans ; candidats 2 ans ; clients 3 ans sans visite puis anonymisés ; prospects 3 ans ; devis acceptés 10 ans puis anonymisés, autres devis 3 ans ; réservations 3 ans puis anonymisées ; liste d'attente 3 mois ; destinataires marketing et envois WhatsApp 3 ans ; téléchargements 1 an. Appareils connus 12 mois et limites de connexion 24 h nettoyés.
+- **Préavis de 30 jours** : rien n'est effacé sans que les membres qui gèrent la vie privée aient été prévenus au moins 30 jours avant (centre de notifications, sujet « Sécurité du compte », rappel chaque semaine ou si le nombre augmente).
+- **Administration › Mes données › Durées de conservation** (`/administration/donnees/conservation`) : chaque règle, sa durée, sa source, ce qui part bientôt, le dernier passage ; « Garder cette fiche » avec une raison (litige, contrôle) et « Ne plus garder ».
+- Chaque application, chaque fiche gardée ou relâchée est écrite au journal (nombre et identifiants, jamais de donnée personnelle). Le journal lui-même n'est jamais touché.
+- Tables `retention_holds` et `retention_states`, colonne `employees.anonymized_at` (migration 0240, RLS).
+- Tests : `tests/integration/retention.test.ts`. Décision : ADR-302. Limites : K-534.
+
+## [0.488.0] — 16/12/2026 — Audit du code, lot 6 : tests et applications
+
+### Modifié (audit du code du 15/12/2026, C-19, C-20, C-23, C-24)
+- **C-19 Parcours de bout en bout par module** : le script unique de 3 893 lignes devient 13 fichiers dans `tests/e2e/parcours/` (accès, pilotage, achats et stocks, équipe et planning, appareils, HACCP, salle et réservations, banque, commercial, marketing, droits, studio et conformité, service et RH), les mêmes 94 scénarios dans le même ordre. `tests/e2e/smoke.mjs` les lance, affiche un bilan par module, écrit un tableau par module dans la page du run de la CI et un rapport JUnit (`E2E_JUNIT`). Relance ciblée : `E2E_ONLY=06-haccp pnpm test:e2e` (les modules dont il dépend sont ajoutés tout seuls). Outils communs dans `tests/e2e/lib.mjs`.
+- **C-20 Couverture des tests** : mesurée à chaque CI (`@vitest/coverage-v8`) sur les 4 morceaux puis fusionnée par un travail « couverture » ; résumé dans la page du run et plancher vérifié (`scripts/coverage-floor.mjs`) : un recul bloque la mise en ligne. Première mesure en CI (16/12) : lignes 63,78 %, instructions 61,06 %, fonctions 54,31 %, branches 47,87 % ; planchers fixés 1 à 2 points en dessous (62 / 60 / 53 / 46). En local : `pnpm test:coverage`. 8 services sans test direct sont maintenant testés (`tests/integration/services-sans-test.test.ts`) : garde des mois clos, articles connus, rôle centrale d'achat, compte technique des appareils HACCP, changement de société, mots-clés des réponses aux avis, photo de preuve, accueil « À faire ».
+- **C-23 Applications dans l'émulateur** : les applications HACCP et POINTEUSE sont installées et lancées dans un émulateur Android à chaque changement des applications et chaque lundi : ouverture d'ALTAIR sur le module (page de connexion du site), page « Pas de connexion » en mode avion, aucun plantage (`tests/mobile/emulateur.sh`, travail « Émulateur Android » de `mobile.yml`).
+- **C-24 Notifications Apple** : le correctif de la PR #449 (paramètre `limit` refusé par App Store Connect) est repris dans `mobile/scripts/apple-register.mjs`.
+- Admin ALTAIR › Développeurs : nouvelle évaluation de la note après le lot 6.
+- Décision : ADR-303. Limites : K-535.
+
+## [0.485.0] — 15/12/2026 — Audit du code, lot 5 : accueil du développeur
+
+### Ajouté (audit du code du 15/12/2026, C-03, C-04, C-16, demande de Jonas du 15/12 : « accueil du développeur à intégrer pour admin aussi comme module »)
+- **Admin ALTAIR › Développeurs** (`/plateforme/developpeurs`, super-administrateur seulement, 404 sinon) : « Par où commencer » (README, Architecture, Contribuer, règles), note de qualité du code par axe (audit 67/100 → 78/100 après les lots 1, 2, 3 et 5), mesures du code de la version en ligne (fichiers, lignes, pages, services, cas de test, migrations, `any`, exceptions de lint sans raison, gros fichiers), carte du code par bloc avec son rôle, taille de chaque module, plus gros services, liste de tous les documents avec lien vers le dépôt.
+- **Carte du code** : `pnpm code:map` (`scripts/code-map.ts`, `src/lib/platform/code-map-build.ts`) mesure le dépôt ; lancée dans le Dockerfile après le build, jamais commitée (`code-map.json`). Absente : la page affiche « Donnée manquante ».
+- **CONTRIBUTING.md** : branche, règles d'écriture, vérifications, fichiers à mettre à jour à chaque version, suivi du déploiement.
+
+### Modifié
+- **C-03 README** réécrit : ce que fait ALTAIR aujourd'hui, démarrage, commandes, où trouver quoi (il décrivait encore la « Phase 0 + 1 » et la double authentification).
+- **ARCHITECTURE.md** à jour : schéma des couches, carte des dossiers, versions, flux d'une requête, RLS et journal.
+- **C-16 Documentation rangée** : 28 documents à la racine → 16 ; produit, règles, exploitation et historique dans `docs/` (`docs/README.md`), liens corrigés partout (un test vérifie chaque lien relatif).
+- **C-04 AGENTS.md** : plus d'« accord permanent » de mise en ligne pour Codex ; la règle est la même pour tous les agents (accord du porteur pour chaque lot, depuis le 2 décembre).
+- Tests : `tests/unit/developer-docs.test.ts`. Décision : ADR-301. Limites : K-533.
+
+## [0.483.0] — 15/12/2026 — Audit du code, lot 3 : écrans React propres
+
+### Modifié (audit du code du 15/12/2026, C-06, C-12, C-14, C-15, C-25)
+- **C-06 Écrans React** : les 127 avertissements ESLint corrigés (état recopié dans un effet, refs lues à l'affichage, heure lue au rendu, dépendances manquantes). Règles React et Next.js remises en **erreur**, `pnpm lint` à `--max-warnings 0`. Outils partagés dans `src/lib/react/` : `useChanged` (remise à zéro quand une valeur change), `useStored`/`writeStored` (réglages gardés sur l'appareil, mis à jour dans tous les onglets), `useClientValue`/`useNowSecond` (valeurs du navigateur sans second rendu), `useUrlToken` (jeton des liens reçus par e-mail), `useLatest`, `useLoadedImage`, `useRevokeDropped`, `downloadFile`. 7 effets de synchronisation externe (envois hors ligne, panier partagé, lecture d'étiquette) gardés avec leur raison écrite sur la ligne.
+- **C-15 Images** : une seule balise `Img` (`src/components/ui/img.tsx`) documente pourquoi ALTAIR n'utilise pas l'optimiseur d'images (images privées, aperçus locaux, captures déjà en WebP) ; liens internes en `Link`, modèles CSV en `download`.
+- **C-12** : plus aucun écran ne lit ni n'écrit la base directement : opération bancaire (`getBankTransaction`), sondes (`sensorsDemoMode`), changement de société (`moveSessionToOrganization`, membre vérifié en base). Liste d'exceptions du test d'architecture vide.
+- **C-25 Erreurs** : page d'erreur par module (HACCP, Achats, Planning, Équipe, Pointeuse, Finance, Banque, Stocks, Fiches techniques, Réservations, RH, Admin ALTAIR, Marketing, Affichage, Ma carte) avec « Réessayer » et « Retour au module », et dernier filet `global-error.tsx`.
+- **C-14 Journal** : en production, chaque message du serveur est une ligne JSON (`t`, `level`, `scope` tiré de « [module] », `msg`, `err`) ; `src/lib/log.ts`, branché au démarrage.
+
+### Corrigé
+- Plan de salle, Ma carte, borne de pointage : plus d'écriture de référence pendant l'affichage (`useLatest`). Ma carte : l'indicateur « modifications non enregistrées » suit un état, plus une référence.
+- Décision : ADR-299. Limites : K-531.
+## [0.482.0] — 15/12/2026 — Expérience utilisateur, lot 2c : un seul choix du restaurant, fil d'Ariane, sommaire de l'administration
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », dernière étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-10 Un seul choix du restaurant** : le bouton « Restaurant » des applications est aussi dans l'en-tête du site (ordinateur et tablette). L'en-tête montre le restaurant de la page ouverte ; un restaurant choisi avec le sélecteur d'une page devient le choix retenu par tous les modules (`src/proxy.ts`, `establishmentFromQuery`, « choix=1 »), un simple lien ne change rien ; quand l'en-tête montre un restaurant précis, le choix répété dans la page disparaît. Au téléphone, le choix fait dans une page suit d'un module à l'autre. Le choix n'est lu que s'il s'agit d'un établissement accessible au compte (inchangé).
+- **UX-09 Fil d'Ariane** : sur une page de détail (une commande, un salarié, un fournisseur ouverts…), « Module › Page › Sous-page » au-dessus du titre, tiré de la navigation (`Breadcrumbs`) ; au téléphone, « ‹ page parente » en 44 px.
+- **UX-08 Administration** : la page commence par un sommaire de 6 cartes (Sociétés, Établissements, Membres et accès, Journal d'audit, Mes données, Mon compte) ; « Mon compte » passe en bas de la page (il est aussi dans le menu de la pastille).
+- Tests : `tests/unit/choix-restaurant.test.ts`. Décision : ADR-298. Limites : K-530.
+
+## [0.480.0] — 15/12/2026 — Expérience utilisateur, lot 2b : les pages du module dans la colonne de gauche
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », deuxième étape ; autorisation totale de Jonas pour les lots UX)
+- **UX-01 Plus d'onglets dans la page** : à l'ordinateur, les pages d'un module (HACCP, Pointeuse, RH, Inventaire, Fournisseurs et prix, Suivi, Recettes, Mon argent, Trésorerie, Google, Instagram, Facebook…) s'affichent dans la colonne de gauche, sous l'entrée ouverte (`SubPagesList`, `src/components/shell/sub-pages.tsx`). Les onglets ne restent dans la page que si la colonne est repliée en icônes. Au téléphone et sur tablette en portrait, un seul bouton « Page ▾ » ouvre la liste des pages du module (`SubNav`). RH : les 5 groupes puis leurs pages dans la colonne, toutes les pages RH dans le bouton du téléphone.
+- **7 entrées au plus par module** : Marketing passe de 12 à 7 (« Clients et newsletter », « Réseaux sociaux » avec Instagram, Facebook, WhatsApp ; Référencement rangé dans Google), Achats regroupe « Réglages » et « Tablettes et téléphones », Finance range Pennylane dans Trésorerie (`groupEntries`, `src/lib/shell/categories.ts`).
+- **UX-06 Filtres en pastilles** : « Toutes 12 · À recevoir 4… » (Réceptions, Commandes, Inventaires, Pertes, Fournisseurs, Mercuriales, Meilleur prix), filtres des factures, des avis Google et des clients : une seule forme, des pastilles avec leur nombre (`FilterChips`), distinctes des pages.
+- **UX-07 Doublons** : Trésorerie et Pennylane n'apparaissent plus à la fois à gauche et en onglets ; Référencement n'a plus deux entrées.
+- Aucune adresse ne change, aucun droit ne change : la liste vient toujours de `navigationFor`.
+- Tests : `tests/unit/une-seule-navigation.test.ts`. Décision : ADR-297. Limites : K-529.
+
+## [0.479.0] — 15/12/2026 — Expérience utilisateur, lot 2a : une seule navigation (en-tête et barre du bas)
+
+### Modifié (audit UX/UI du 15/12/2026, lot 2 « Une seule navigation », première étape ; autorisation totale de Jonas)
+- **UX-04 Accueil dans le menu** : « Accueil » en tête des catégories (ordinateur) et du menu (téléphone) ; sur l'accueil, la colonne de gauche liste « Mes modules » au lieu des pages HACCP.
+- **UX-03 Module en cours ▾** : au téléphone et sur tablette en portrait, la bande de catégories qui défilait (« ning », « nats ») est remplacée par un bouton au nom du module, qui ouvre la liste des modules (lignes de 56 px).
+- **UX-02 Une barre du bas par module** : HACCP (Aujourd'hui, Relevés, Livraisons, Nettoyage) et Marketing (ses 4 premières pages) ont leur barre, comme RH, Achats et Finance ; une fonction de terrain dont la barre contient déjà HACCP (cuisine) garde la sienne. Le dernier onglet s'appelle « Plus » partout et ouvre le menu ; dans Achats, l'onglet central s'appelle « Achats » et « Plus » est ajouté. Largeur des onglets selon leur libellé (plus de « Comma… »).
+- **UX-29 Menu du compte** : la pastille aux initiales ouvre « Mon compte », « Aide » et « Se déconnecter » en toutes lettres ; l'icône de déconnexion collée à la pastille disparaît de l'en-tête (au téléphone, la déconnexion reste aussi en bas du menu).
+- Décision : ADR-296. Limites : K-528.
+
+## [0.477.0] — 15/12/2026 — WhatsApp : annonces gratuites seulement
+
+### Retiré (Jonas, 15/12/2026 : « je veux que le META gratuit des 500 messages par mois max », « du coup enlève les messages promotionnels »)
+- Marketing › WhatsApp : l'envoi automatique par l'API Cloud de Meta (payant à chaque message promotionnel) est retiré : connexion du compte Meta, choix du modèle, plafond mensuel, derniers envois, action d'envoi, étape « WhatsApp » du planificateur, `src/lib/whatsapp/cloud.ts`. ALTAIR n'envoie plus rien sur WhatsApp.
+- Restent : l'annonce préparée (aussi depuis un événement du calendrier) ouverte dans l'application WhatsApp Business, le bouton « Écrire sur WhatsApp » de la page de réservation, et le nombre de clients d'accord.
+- Données gardées : tables `whatsapp_settings` et `whatsapp_sends` inchangées (aucune migration), export RGPD et effacement du client inchangés. ADR-293, K-523.
+- Tests : `tests/unit/whatsapp-rules.test.ts`, `tests/integration/reservations-google-whatsapp.test.ts`.
+## [0.476.0] — 15/12/2026 — Vitesse lot 2 : des pages qui ne ralentissent pas avec l'historique
+
+### Amélioré (test de charge 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas, carte « Les 4 lots, un par un »)
+- Planning : compteurs d'heures depuis le 1er janvier et moyenne sur 12 semaines calculés en un passage par salarié (et non un parcours de toute l'année par salarié et par semaine), seules les colonnes utiles lues (`cumulativeBalances`, `src/lib/services/planning.ts`). Page à vide 650 → 250 ms.
+- Commandes : 100 plus récentes par défaut, « Voir toutes les commandes » ou une recherche les affiche toutes (`listOrders` accepte `limit`) ; page 4,6 Mo → 0,4 Mo. Formateurs de dates créés une fois.
+- Réceptions : une commande jamais réceptionnée depuis plus de 60 jours quitte la page et est comptée, avec un lien vers Commandes « À recevoir » (`STALE_DAYS`, `receptionsByDate`).
+- Accueil Achats : plus de lecture de tout l'historique des commandes (compteurs par statut).
+- Stock en continu (Commander, Stocks) : entrées totalisées par produit dans la base (`purchaseMovementTotals`) au lieu de relire toutes les lignes reçues.
+- Derniers prix (Commander, accueil) : un seul prix par produit et par source (`DISTINCT ON`, `lastPrices`).
+- Bénéfice, Mon argent : masse salariale lue une seule fois par page (`payrollCostInputs` mis en cache le temps de la requête), colonnes utiles seulement.
+- Mesure en plein service (220 appareils) : clic médian 1,9 s → 0,12 s, clics > 2 s 49 % → 5 %, 0 erreur. Sans migration. Test ajouté dans `tests/integration/achats-module.test.ts`.
+
+## [0.475.0] — 15/12/2026 — Expérience utilisateur, lot 1 : lisible et touchable
+
+### Modifié (audit UX/UI du 15/12/2026, 63/100 ; Jonas : « Les 5 lots, un par un », puis autorisation totale de mise en ligne)
+- **UX-11 Plus rien sous 12 px** : 685 tailles écrites en dur (9, 10, 11, 12 px) passent à `text-xs` (12 px), 519 `text-[13px]` au nouveau jeton `text-meta` (13 px). Sur ordinateur, le zoom de densité ne réduit plus les petits textes : `text-xs`, `text-meta` et `text-sm` s'affichent à 12, 12,5 et 13 px réels (`globals.css`). Pastilles de nombre agrandies (20 px). Libellés des graphiques (banque, chiffre d'affaires, refroidissement, avis) à 12.
+- **UX-12 / UX-13 Au doigt** (`@media (pointer: coarse)`, téléphone et tablette quelle que soit la largeur, iPad paysage compris) : boutons 48 px (petits 44), champs 48 px, tout bouton, lien-bouton, liste, onglet et repli au moins 44 × 44 px, cases à cocher 24 px, liens texte isolés (« ← Retour ») avec une zone de 44 px sans changer la mise en page. Souris inchangée ; une grille dense peut s'exclure (`data-dense`).
+- **UX-14 Zoom rendu au site** (accord de Jonas du 15/12, revient sur le 07/12) : pincement possible dans le navigateur ; toujours bloqué sur les tablettes appairées et dans les applications des stores (`generateViewport`, `src/app/layout.tsx`).
+- **UX-16** : la pastille « ? » (`Hint`) fait 24 px avec une zone de toucher de 44 px ; le planning explique ses compteurs (planifiées | réalisées | écart, Bande/Cpt, RC, ⚠) par une pastille « ? » et des libellés lus par les lecteurs d'écran.
+- **UX-15 Accessibilité** : tableaux qui défilent atteignables au clavier (`ScrollRegions`, seulement s'ils débordent), photo du bon de réception nommée, bouton Fournisseurs et Imprimante nommés, contraste « majeur » de la visite blanche, des affichages non applicables et de la carte de chaleur des ventes, liste de définitions de la masse salariale, liens soulignés dans l'aide des applications, cibles des permissions et du commentaire de relevé.
+
+### Ajouté
+- **UX-36 Contrôle automatique** : `pnpm test:a11y` échoue aussi sur un texte affiché sous 12 px et, au téléphone, sur une cible sous 24 px ; règles WCAG 2.2 AA et `meta-viewport` réactivées ; 16 pages de plus à l'ordinateur, 6 au téléphone. Contrôle complet chaque nuit (`.github/workflows/ux-nuit.yml`, `A11Y_FULL=1` : toutes les pages atteintes par les liens, ordinateur et téléphone), sans mise en ligne.
+- Mesures avant/après sur 253 pages : texte sous 12 px affichés 31,2 % → 0,5 % (ordinateur), 22,3 % → 0,2 % (téléphone), le reste dans des miniatures d'affiches (SVG) ; cibles sous 44 px au téléphone 75,6 % → 6,3 % ; 0 débordement horizontal avant comme après. Décision : ADR-291. Limites : K-525.
+## [0.473.0] — 15/12/2026 — Achats : lecture des bons de livraison, unités et fûts en litres
+
+### Corrigé (Jonas, 15/12/2026 : « il lit mal le bon, il différencie pas les unités de mesure » ; « 90 litres pour 3 fûts » ; priorité absolue)
+- Lecture du bon (`src/lib/ocr/delivery-note-text.ts`) : unité collée ou non au nombre (« 90L », « 3 fûts », « 2 sacs », « 500 g »), nouvelles unités (fût, BIB, caisse, pack, sac, seau, bidon, boîte, barquette, plateau, filet, lot, sachet), contenance gardée dans le libellé (« FUT BIERE 30L », « FARINE 25KG », « COCA 6X1,5L »).
+- Conversion vers l'unité de stock (`toStock`, `src/lib/finance/document-match.ts`) : g→kg, cl→L ; colis, carton, fût, sac… × le conditionnement ; à défaut × la contenance du libellé ; L ou kg ÷ la contenance d'un produit compté au fût ; sans unité écrite, 3 lu pour 90 L attendus en fûts de 30 L = 3 fûts. Poids ↔ volume jamais deviné.
+- Contrôle : la quantité lue sur le bon s'affiche sous la quantité convertie.
+- « Retirer ce bon de livraison » sur la commande (photo ratée, mauvais document), inscrit au journal.
+
+### Ajouté
+- « Compter en L » (ou en kg) sur la fiche d'un produit compté au fût, au BIB, au sac… dont la contenance est connue : unité de stock L, conditionnement « Fût » de 30 L, offres et commandes pas encore reçues converties au même montant (`src/lib/services/product-content-unit.ts`). Une offre déjà au colis de 30 n'est pas multipliée deux fois. Inventaires et réceptions passés inchangés.
+- Tests : `tests/unit/bon-unites.test.ts`, `tests/integration/futs-en-litres.test.ts`. Sans migration.
+
+## [0.472.0] — 15/12/2026 — Achats : plus de rappels « à commander »
+
+### Retiré (Jonas, 15/12/2026 : « tout ce qui est lié à commandes ça sert à rien, on sait ce qu'on doit commander et quand »)
+- Accueil « À faire » : plus de tâche « Commander <fournisseur> » (`src/lib/services/home-todo.ts`).
+- Accueil Achats « À faire maintenant » : plus de « Commander <fournisseur> » ni de bouton « Comme d'habitude » ; restent les livraisons du jour et en retard.
+- Notification du matin « fournisseurs à commander aujourd'hui » : retirée du planificateur (la catégorie garde les commandes récurrentes).
+- Restent : « Recevoir <fournisseur> », avoirs à relancer, hausses de prix, commandes à valider ; « D'habitude » dans Commander.
+- Aucune migration.
+## [0.471.0] — 15/12/2026 — Audit du code, lot 2 : grand ménage
+
+### Corrigé
+- **Redirections internes** : les retours de connexion Google, Meta, Canva et Gmail, le bouton « Réserver » de Google et la sortie du proxy construisaient l'adresse depuis la requête, ce qui donnait `http://0.0.0.0:3000/…` sur le serveur autonome. Nouveau `redirectTo` (`src/lib/http/redirect.ts`) : adresse relative ; un test empêche le retour de l'ancien motif.
+- **C-21 SQL** : les dates et identifiants d'organisation passent en paramètres dans l'export d'organisation et le partage contrôleur HACCP (plus de valeur interpolée dans `sql.raw`).
+
+### Modifié
+- **C-05 Serveur allégé** : 551 → 268 Mo (traçage limité aux fichiers réellement servis, `turbopackIgnore` sur les chemins lus à l'exécution), 0 avertissement de traçage au build.
+
+### Ajouté
+- **C-07 Code mort contrôlé** : knip (`knip.json`, `pnpm lint:dead`) en CI après ESLint.
+
+### Retiré
+- 5 fichiers inutilisés (`bulk-access.tsx`, `header-buttons.tsx`, `pulse.tsx`, `getting-started.tsx`, `tests/e2e/zz-home.mjs`), plus de 150 fonctions et actions serveur jamais appelées, environ 130 exports inutiles.
+- Avertissements ESLint plafonnés à 127. Décision : ADR-292. Limites : K-522.
+## [0.468.0] — 15/12/2026 — Vitesse lot 1 : Finance rapide avec 20 restaurants
+
+### Modifié (test de charge du 15/12/2026, 20 restaurants × 20 salariés, base vieillie de 12 mois ; Jonas : « Les 4 lots, un par un »)
+- **Contrôle des commandes, Factures, À payer** : les lignes attendues (lignes, alias, références) et le dernier bon de livraison de toutes les commandes du tableau sont lus en 4 requêtes groupées (`prefetchExpected`, `prefetchLatestScans`) au lieu de 4 requêtes par commande (jusqu'à ~1 200 requêtes par page avec 300 commandes). Mesuré sur la base de 12 mois : Factures 1 s → 0,25 s au repos ; en plein service, À payer 30 s → 3,8 s et Factures 45 s → 5,8 s (95 % des clics).
+- **À payer** : 50 factures par échéance, « Voir les N factures » pour le reste ; seul le statut brut Pennylane est lu (plus la pièce entière). Page 2,2 Mo → 0,45 Mo.
+- **Bénéfice** : les deux années de comparaison se calculent en même temps.
+- Outils du test de charge par rôle dans `loadtest/` (`seed-20.ts`, `load-20.mjs`, `vieillir-12-mois.py`), base locale uniquement.
+- Limites : K-520.
 
 ## [0.463.0] — 15/12/2026 — Audit du code, lot 1 : filets de sécurité
 

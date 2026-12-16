@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { saveServiceAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -15,7 +16,8 @@ export function ServiceForm({ establishmentId, initial }: { establishmentId: str
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [active, setActive] = useState(initial.active);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setDays([1, 2, 3, 4, 5, 6, 7]); } }, [s, initial.id]);
+  if (useChanged(s) && s.status === "success" && !initial.id) { setDays([1, 2, 3, 4, 5, 6, 7]); }
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); } }, [s, initial.id]);
   const p = initial.id ?? "new";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">

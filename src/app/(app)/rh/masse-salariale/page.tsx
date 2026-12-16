@@ -88,8 +88,8 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
         </nav>
         <form method="get" action="/rh/masse-salariale" className="flex flex-wrap items-end gap-2" aria-label="Choisir la période">
           <input type="hidden" name="e" value={est.id} />
-          <div><label htmlFor="rms-du" className="mb-1 block text-[11px] text-muted">Du</label><Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-[13px]" /></div>
-          <div><label htmlFor="rms-au" className="mb-1 block text-[11px] text-muted">Au</label><Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-[13px]" /></div>
+          <div><label htmlFor="rms-du" className="mb-1 block text-xs text-muted">Du</label><Input id="rms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" /></div>
+          <div><label htmlFor="rms-au" className="mb-1 block text-xs text-muted">Au</label><Input id="rms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" /></div>
           <SubmitOnChange /><button type="submit" className="h-9 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2">Afficher</button>
         </form>
       </div>
@@ -126,7 +126,7 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
 
             <Card data-section="rh-payroll-booked">
               <CardTitle hint="Les bulletins font foi.">Bulletins et estimation</CardTitle>
-              {!data.canBooked ? <p className="text-sm text-muted">Non visible avec votre rôle.</p> : (
+              {!data.canBooked ? <p className="text-sm text-muted">Non visible avec votre rôle.</p> : (<>
                 <dl className="space-y-3 text-sm">
                   <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Paie déclarée (bulletins)</dt><dd className="num font-semibold">{data.bookedN?.value ? eur(data.bookedN.value) : <span className="text-muted">Donnée manquante</span>}</dd></div>
                   <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Estimation ALTAIR (heures réelles chargées)</dt><dd className="num font-semibold">{eur(data.current.actualLoaded.value)}</dd></div>
@@ -136,13 +136,13 @@ export default async function RhPayrollPage({ searchParams }: { searchParams: Pr
                       <dd className="num font-semibold">{signed(data.gap.amount, eur(data.gap.amount))}{data.gap.pct !== null && <span className="ml-1 text-xs font-normal text-muted">({signed(data.gap.pct, pctTxt(data.gap.pct))})</span>}</dd>
                     </div>
                   )}
-                  <p className="text-xs text-muted">
+                </dl>
+                <p className="mt-3 text-xs text-muted">
                     {data.bookedN?.value
                       ? data.gap ? "Écart habituel : congés payés, absences, primes, mutuelle." : "Écart affiché à la fin de la période."
                       : "Ajoutez le bulletin du mois en charge « salaires et cotisations »."}
-                  </p>
-                </dl>
-              )}
+                </p>
+              </>)}
             </Card>
           </div>
 

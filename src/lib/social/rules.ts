@@ -33,7 +33,6 @@ export const SOCIAL_STATUSES = {
   annule: { label: "Annulée", tone: "neutral" },
 } as const;
 export type SocialStatus = keyof typeof SOCIAL_STATUSES;
-export const statusLabel = (s: string) => (SOCIAL_STATUSES as Record<string, { label: string }>)[s]?.label ?? s;
 /** Statuts encore modifiables (date, légende, réseaux, annulation). */
 export const EDITABLE_STATUSES: readonly SocialStatus[] = ["a_valider", "planifie", "echec"];
 
@@ -175,7 +174,6 @@ export const STAT_METRICS = [
   { code: "shares", label: "Partages" },
   { code: "saved", label: "Enregistrements" },
 ] as const;
-export type StatMetric = (typeof STAT_METRICS)[number]["code"];
 
 type StatRow = { stats: Record<string, Record<string, string>>; statsAt: Date | null; publishedAt: Date | null; networks: string[]; id: string };
 

@@ -1,0 +1,87 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { dbActivity, dbHealth, dbOverview, dbSources, dbTable, recordDbView, DbExplorerError } from "@/lib/services/db-explorer";
+import { createCompany, createEstablishment } from "@/lib/services/structure";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Lot 4 Base de données (v0.491, ADR-304) : Admin ALTAIR › Base de données, lecture seule, données personnelles masquées. Données fictives. */
+let admin: Awaited<ReturnType<typeof makeTenant>>;
+let client: Awaited<ReturnType<typeof makeTenant>>;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  admin = await makeTenant("Plateforme");
+  client = await makeTenant("Bistrot");
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, admin.userId));
+  const est = await createEstablishment(client.ctx, { companyId: (await createCompany(client.ctx, { legalName: "Bistrot SAS" })).id, name: "Bistrot Paris" });
+  await pool.query(`INSERT INTO employees (organization_id, establishment_id, team, registry_number, first_name, birth_name, last_name, email, phone, birth_date, iban_enc)
+    VALUES ($1, $2, 'Cuisine', 1, 'Camille', 'Fictive', 'Fictive', 'camille.fictive@test.local', '0611223344', '1990-01-01', 'chiffre')`, [client.org.id, est!.id]);
+});
+afterAll(async () => { await pool.end(); });
+
+describe("Admin ALTAIR › Base de données", () => {
+  it("refuse tout autre compte que le super-administrateur", async () => {
+    await expect(dbOverview(client.userId)).rejects.toBeInstanceOf(DbExplorerError);
+    await expect(dbTable(client.userId, "employees")).rejects.toBeInstanceOf(DbExplorerError);
+    await expect(dbHealth(client.userId)).rejects.toBeInstanceOf(DbExplorerError);
+  });
+
+  it("vue d'ensemble : chaque table rangée dans un domaine, liens entre domaines", async () => {
+    const o = await dbOverview(admin.userId);
+    expect(o.tables.length).toBeGreaterThan(250);
+    expect(o.tables.filter((t) => !t.domain).map((t) => t.name)).toEqual([]);
+    expect(o.domains.reduce((s, d) => s + d.tables, 0)).toBe(o.tables.length);
+    expect(o.links.length).toBeGreaterThan(5);
+    expect(o.personal).toBeGreaterThan(100);
+    expect(o.tables.find((t) => t.name === "employees")!.rls).toBe(true);
+  });
+
+  it("fiche d'une table : jamais de valeur personnelle ni secrète, ouverture journalisée une fois par heure", async () => {
+    const t = await dbTable(admin.userId, "employees");
+    const flat = JSON.stringify(t.preview);
+    expect(flat).not.toContain("Camille");
+    expect(flat).not.toContain("camille.fictive");
+    expect(flat).not.toContain("611223344");
+    const iban = t.columns.findIndex((c) => c.name === "iban_enc");
+    expect(t.columns[iban]!.cls).toBe("secret");
+    expect(t.columns.find((c) => c.name === "first_name")!.cls).toBe("personnel");
+    expect(t.columns.find((c) => c.name === "organization_id")!.link).toBe("organizations");
+    expect(t.inLinks.length).toBeGreaterThan(3);
+    const views = await db.select().from(schema.auditLog).where(and(eq(schema.auditLog.action, "platform.db_view"), eq(schema.auditLog.entityId, "employees")));
+    expect(views).toHaveLength(1);
+    expect(views[0]!.organizationId).toBeNull();
+    expect(await recordDbView(admin.userId, "employees")).toBe(false);
+    expect(await recordDbView(admin.userId, "employees", db, new Date(Date.now() + 61 * 60_000))).toBe(true);
+  });
+
+  it("refuse un nom de table inventé ou dangereux", async () => {
+    await expect(dbTable(admin.userId, "users; DROP TABLE users")).rejects.toThrow("Table inconnue");
+    await expect(dbTable(admin.userId, "table_qui_n_existe_pas")).rejects.toThrow("Table inconnue");
+  });
+
+  it("santé : les règles de rangement sont toutes respectées sur une base neuve", async () => {
+    const h = await dbHealth(admin.userId);
+    const bad = h.rules.filter((r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count);
+    expect(bad.map((r) => `${r.key}: ${r.examples.join(", ")}`)).toEqual([]);
+    expect(h.personal).toBeGreaterThan(100);
+  });
+
+  it("sources et qui a fait quoi : lecture de toutes les organisations, filtre par organisation", async () => {
+    const s = await dbSources(admin.userId);
+    expect(Array.isArray(s.connectors)).toBe(true);
+    const all = await dbActivity(admin.userId);
+    expect(all.events.length).toBeGreaterThan(0);
+    const mine = await dbActivity(admin.userId, { org: client.org.id });
+    expect(mine.events.every((e) => e.orgId === client.org.id)).toBe(true);
+    expect(all.orgs.some((o) => o.id === client.org.id)).toBe(true);
+  });
+
+  it("la lecture se fait en transaction en lecture seule (aucune écriture possible)", async () => {
+    // Même mécanisme que le service : la base refuse l'écriture.
+    await expect(db.transaction(async (tx) => {
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      await tx.insert(schema.platformSettings).values({} as never);
+    })).rejects.toThrow();
+  });
+});

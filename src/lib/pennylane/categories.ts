@@ -1,5 +1,5 @@
 /**
- * Catégories Pennylane → postes ALTAIR (v0.139, FINANCIAL_RULES.md §22, FIN-PENNY-001 à 003). Fonctions pures.
+ * Catégories Pennylane → postes ALTAIR (v0.139, docs/regles/FINANCIAL_RULES.md §22, FIN-PENNY-001 à 003). Fonctions pures.
  *
  * Documentation lue le 01/12/2026 (pennylane.readme.io, API v2) :
  * - GET /supplier_invoices/{id}/categories et GET /transactions/{id}/categories → `items` : `id`, `label`, `weight`
@@ -92,8 +92,6 @@ export function supplierInvoiceHt(raw: Record<string, unknown>): string | null {
   return total && tax ? total.sub(tax).toFixed() : null;
 }
 
-export interface MappingRow { key: string; target: CategoryTarget | null }
-
 export interface CategorizedPart { target: CategoryTarget; amountHt: Money; label: string }
 export interface UncategorizedPart { amountHt: Money; label: string; reason: "uncategorized" | "unmapped" | "no_category" }
 
@@ -165,7 +163,6 @@ export interface AltairPurchaseDoc {
 }
 
 export const SPREAD_MONTHS = [1, 3, 6, 12] as const;
-export type SpreadMonths = (typeof SPREAD_MONTHS)[number];
 export const spreadLabel = (m: number) => (m === 1 ? "Mois de la facture" : m === 3 ? "Trimestre (3 mois)" : m === 6 ? "Semestre (6 mois)" : "Année (12 mois)");
 
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
@@ -219,16 +216,6 @@ export function signedSupplierHt(raw: Record<string, unknown>, ht: string): stri
 }
 
 type InvRef = { establishmentId: string; date: string; number: string | null; thirdParty: string | null };
-
-/**
- * Rapprochement pièce à pièce (FIN-001) : la facture Pennylane est la même pièce qu'une facture d'achat ALTAIR du même
- * établissement si le numéro correspond (avec le même fournisseur ou le même total HT), ou, sans numéro commun, si le
- * fournisseur et le total HT (signé : un avoir n'est jamais la jumelle d'une facture) sont identiques à 3 jours près.
- * Jamais un rapprochement « par poste » : une facture ALTAIR n'écarte jamais d'autres factures Pennylane.
- */
-export function matchAltairPurchase(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]): AltairPurchaseDoc | null {
-  return matchByNumber(inv, ht, docs) ?? matchByAmount(inv, ht, docs);
-}
 function matchByNumber(inv: InvRef, ht: string, docs: readonly AltairPurchaseDoc[]) {
   const ref = normRef(inv.number);
   return ref.length < 3 ? null : docs.find((d) => d.establishmentId === inv.establishmentId && normRef(d.number) === ref && (sameSupplier(d.supplier, inv.thirdParty) || sameAmount(d.totalHt, ht))) ?? null;

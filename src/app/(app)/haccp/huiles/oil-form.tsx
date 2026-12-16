@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +18,8 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
   const [temp, setTemp] = useState("");
   const [polar, setPolar] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") { setTemp(""); setPolar(""); ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); setPolar(""); }
+  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
   const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
   const big = "h-12 text-base";
   return (
@@ -25,12 +27,12 @@ export function OilForm({ establishmentId, fryers, kinds, polarMax, tempMax }: {
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="equipmentId" value={fryer} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Friteuse</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Friteuse</legend>
         <div className="grid grid-cols-2 gap-2">{fryers.map((f) => (
           <button key={f.id} type="button" aria-pressed={fryer === f.id} onClick={() => setFryer(f.id)} className={`h-12 rounded-[10px] border text-sm font-medium ${fryer === f.id ? "border-accent bg-accent-soft" : "border-border"}`}>{f.name}</button>
         ))}</div>
       </fieldset>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Type</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Type</legend>
         <div className="grid grid-cols-3 gap-2">{kinds.map((k) => (
           <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-12 rounded-[10px] border px-2 text-xs font-medium ${kind === k.code ? "border-accent bg-accent-soft" : "border-border"}`}>{k.label.split(" (")[0]}</button>
         ))}</div>

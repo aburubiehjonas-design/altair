@@ -1,0 +1,311 @@
+/**
+ * Admin ALTAIR › Base de données (lot 4 du chantier Base de données, v0.491, ADR-304).
+ *
+ * Super-administrateur seulement. Toutes les lectures passent par `readOnly` : transaction PostgreSQL en LECTURE SEULE
+ * (`SET TRANSACTION READ ONLY`, toute écriture est refusée par la base elle-même), délai de 5 s, hors isolation
+ * (`withoutTenant` : la plateforme regarde toutes les organisations, volontairement). Les colonnes personnelles et secrètes
+ * ne sont jamais lues : l'aperçu ne demande à la base que « rempli / vide » pour elles. Chaque ouverture d'une fiche de
+ * table est inscrite au journal de la plateforme (`platform.db_view`, une fois par heure et par table).
+ */
+import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { isPlatformAdmin } from "@/lib/services/platform";
+import { writeAudit } from "@/lib/services/audit";
+import {
+  DB_DOMAINS, MONEY_COLUMN, NOT_EUROS, NO_DATE_OK, SAFE_TABLE, classifyColumn, domainOf, previewCell, type ColumnClass, type DomainKey,
+} from "@/lib/platform/db-catalog";
+
+export class DbExplorerError extends Error {}
+
+/** Garde : super-administrateur actif de la plateforme, relu en base à chaque appel. */
+export async function assertDbAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<void> {
+  if (!(await isPlatformAdmin(userId, dbx))) throw new DbExplorerError("Réservé au super-administrateur ALTAIR.");
+}
+
+type Conn = Parameters<Parameters<DB["transaction"]>[0]>[0];
+/** Lecture seule garantie par PostgreSQL, toutes organisations (console de la plateforme). */
+export async function readOnly<T>(dbx: DB, fn: (tx: Conn) => Promise<T>): Promise<T> {
+  return withoutTenant(() => dbx.transaction(async (tx) => {
+    await tx.execute(sql`SET TRANSACTION READ ONLY`);
+    await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
+    return fn(tx);
+  }));
+}
+const rows = async <T>(tx: Conn, q: SQL) => (await tx.execute(q)).rows as T[];
+
+export type TableRow = {
+  name: string; domain: DomainKey | null; rows: number; bytes: number; columns: number; rls: boolean; tenant: boolean;
+  personal: number; secret: number; writes: number;
+};
+
+type RawTable = { t: string; rows: string; bytes: string; rls: boolean; tenant: boolean; writes: string };
+type RawCol = { t: string; c: string; ty: string };
+
+async function tablesAndColumns(tx: Conn) {
+  const tables = await rows<RawTable>(tx, sql`
+    SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+      c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
+      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant
+    FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_\\_%'
+    ORDER BY c.relname`);
+  const cols = await rows<RawCol>(tx, sql`SELECT table_name AS t, column_name AS c, data_type AS ty FROM information_schema.columns WHERE table_schema = 'public'`);
+  return { tables, cols };
+}
+
+function summarize(tables: RawTable[], cols: RawCol[]): TableRow[] {
+  const byTable = new Map<string, Record<ColumnClass, number>>();
+  for (const c of cols) {
+    const k = byTable.get(c.t) ?? { normal: 0, personnel: 0, secret: 0 };
+    k[classifyColumn(c.t, c.c, c.ty)]++;
+    byTable.set(c.t, k);
+  }
+  return tables.map((t) => {
+    const k = byTable.get(t.t) ?? { normal: 0, personnel: 0, secret: 0 };
+    return { name: t.t, domain: domainOf(t.t), rows: Number(t.rows), bytes: Number(t.bytes), columns: k.normal + k.personnel + k.secret,
+      rls: t.rls, tenant: t.tenant, personal: k.personnel, secret: k.secret, writes: Number(t.writes) };
+  });
+}
+
+/** Vue d'ensemble : taille, domaines, liens entre domaines, liste des tables. */
+export async function dbOverview(userId: string, dbx: DB = defaultDb) {
+  await assertDbAdmin(userId, dbx);
+  return readOnly(dbx, async (tx) => {
+    const { tables, cols } = await tablesAndColumns(tx);
+    const list = summarize(tables, cols);
+    const [size] = await rows<{ bytes: string; version: string }>(tx, sql`SELECT pg_database_size(current_database())::bigint AS bytes, current_setting('server_version') AS version`);
+    const fks = await rows<{ src: string; dst: string }>(tx, sql`
+      SELECT cl.relname AS src, cf.relname AS dst FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
+      WHERE k.contype = 'f' AND k.connamespace = 'public'::regnamespace`);
+    const domains = DB_DOMAINS.map((d) => {
+      const mine = list.filter((t) => t.domain === d.key);
+      return { key: d.key, label: d.label, hint: d.hint, tables: mine.length, rows: mine.reduce((s, t) => s + t.rows, 0),
+        bytes: mine.reduce((s, t) => s + t.bytes, 0), personal: mine.reduce((s, t) => s + t.personal, 0),
+        biggest: [...mine].sort((a, b) => b.bytes - a.bytes).slice(0, 5).map((t) => t.name) };
+    });
+    const links = new Map<string, number>();
+    for (const f of fks) {
+      const a = domainOf(f.src); const b = domainOf(f.dst);
+      if (!a || !b || a === b) continue;
+      const key = [a, b].sort().join("|");
+      links.set(key, (links.get(key) ?? 0) + 1);
+    }
+    return {
+      bytes: Number(size?.bytes ?? 0), version: size?.version ?? null, tables: list, domains,
+      relations: fks.length,
+      links: [...links.entries()].map(([k, n]) => { const [a, b] = k.split("|") as [DomainKey, DomainKey]; return { a, b, n }; }).sort((x, y) => y.n - x.n),
+      personal: list.reduce((s, t) => s + t.personal, 0), secret: list.reduce((s, t) => s + t.secret, 0),
+    };
+  });
+}
+
+/** Types d'entrées du journal pour une table (« employees » → « employee »). */
+export function auditTypesFor(table: string): string[] {
+  const one = table.endsWith("ies") ? `${table.slice(0, -3)}y` : table.endsWith("ses") ? table.slice(0, -2) : table.endsWith("s") ? table.slice(0, -1) : table;
+  return [...new Set([table, one])];
+}
+
+/** Fiche d'une table : colonnes, liens, index, contrôles, aperçu masqué, derniers événements. Ouverture journalisée. */
+export async function dbTable(userId: string, table: string, dbx: DB = defaultDb, now: Date = new Date()) {
+  await assertDbAdmin(userId, dbx);
+  if (!SAFE_TABLE.test(table)) throw new DbExplorerError("Table inconnue.");
+  const data = await readOnly(dbx, async (tx) => {
+    const [t] = await rows<RawTable & { hasCreated: boolean }>(tx, sql`
+      SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+        c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
+        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
+        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'created_at' AND NOT a.attisdropped) AS "hasCreated"
+      FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname = ${table}`);
+    if (!t) return null;
+    const columns = await rows<{ c: string; ty: string; udt: string; nullable: string; def: string | null; len: number | null; prec: number | null; scale: number | null }>(tx, sql`
+      SELECT column_name AS c, data_type AS ty, udt_name AS udt, is_nullable AS nullable, column_default AS def,
+        character_maximum_length AS len, numeric_precision AS prec, numeric_scale AS scale
+      FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table} ORDER BY ordinal_position`);
+    const outLinks = await rows<{ col: string; dst: string; rule: string }>(tx, sql`
+      SELECT a.attname AS col, cf.relname AS dst, k.confdeltype AS rule FROM pg_constraint k
+      JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
+      JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+      WHERE k.contype = 'f' AND cl.relname = ${table} AND k.connamespace = 'public'::regnamespace ORDER BY a.attname`);
+    const inLinks = await rows<{ src: string; col: string }>(tx, sql`
+      SELECT cl.relname AS src, a.attname AS col FROM pg_constraint k
+      JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
+      JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+      WHERE k.contype = 'f' AND cf.relname = ${table} AND k.connamespace = 'public'::regnamespace ORDER BY cl.relname, a.attname`);
+    const indexes = await rows<{ name: string; def: string }>(tx, sql`SELECT indexname AS name, indexdef AS def FROM pg_indexes WHERE schemaname = 'public' AND tablename = ${table} ORDER BY indexname`);
+    const checks = await rows<{ name: string; def: string }>(tx, sql`
+      SELECT k.conname AS name, pg_get_constraintdef(k.oid) AS def FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid
+      WHERE k.contype IN ('c', 'u') AND cl.relname = ${table} AND k.connamespace = 'public'::regnamespace ORDER BY k.conname`);
+    const triggers = await rows<{ name: string }>(tx, sql`
+      SELECT tg.tgname AS name FROM pg_trigger tg JOIN pg_class cl ON cl.oid = tg.tgrelid
+      WHERE NOT tg.tgisinternal AND cl.relname = ${table} AND cl.relnamespace = 'public'::regnamespace ORDER BY tg.tgname`);
+
+    // Aperçu : les valeurs personnelles et secrètes ne quittent jamais la base (seulement « rempli ou vide »).
+    const cls = columns.map((c) => ({ ...c, cls: classifyColumn(table, c.c, c.ty) }));
+    const pick = cls.map((c) => {
+      const id = sql.identifier(c.c);
+      if (c.cls !== "normal") return sql`(${id} IS NOT NULL) AS ${id}`;
+      if (c.ty === "bytea") return sql`octet_length(${id}) AS ${id}`;
+      if (["text", "character varying", "jsonb", "json", "ARRAY", "USER-DEFINED"].includes(c.ty)) return sql`left(${id}::text, 120) AS ${id}`;
+      return id;
+    });
+    const order = t.hasCreated ? sql` ORDER BY created_at DESC NULLS LAST` : sql``;
+    const preview = pick.length
+      ? await rows<Record<string, unknown>>(tx, sql`SELECT ${sql.join(pick, sql`, `)} FROM ${sql.identifier(table)}${order} LIMIT 20`)
+      : [];
+    const types = auditTypesFor(table);
+    const events = await rows<{ action: string; entityId: string | null; at: Date; who: string | null; org: string | null; source: string | null }>(tx, sql`
+      SELECT l.action, l.entity_id AS "entityId", l.created_at AS at, u.display_name AS who, o.name AS org, l.source
+      FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
+      WHERE l.entity_type IN (${sql.join(types.map((x) => sql`${x}`), sql`, `)}) ORDER BY l.created_at DESC LIMIT 15`);
+    return {
+      name: table, domain: domainOf(table), rows: Number(t.rows), bytes: Number(t.bytes), rls: t.rls, tenant: t.tenant, writes: Number(t.writes),
+      columns: cls.map((c) => ({
+        name: c.c, type: c.ty === "USER-DEFINED" ? c.udt : c.ty === "numeric" && c.prec ? `numeric(${c.prec},${c.scale ?? 0})` : c.len ? `${c.ty}(${c.len})` : c.ty,
+        required: c.nullable === "NO", hasDefault: !!c.def, cls: c.cls, link: outLinks.find((l) => l.col === c.c)?.dst ?? null,
+      })),
+      outLinks, inLinks, indexes, checks, triggers: triggers.map((x) => x.name),
+      preview: preview.map((r) => cls.map((c) => {
+        const v = r[c.c];
+        if (c.cls === "secret") return v ? "[secret]" : "—";
+        if (c.cls === "personnel") return v ? "••••" : "—";
+        if (c.ty === "bytea") return v == null ? "—" : `[binaire ${v} o]`;
+        return previewCell(table, c.c, v, c.ty);
+      })),
+      events,
+    };
+  });
+  if (!data) throw new DbExplorerError("Table inconnue.");
+  await recordDbView(userId, table, dbx, now);
+  return data;
+}
+
+export const DB_VIEW_DEDUP_MINUTES = 60;
+/** Trace l'ouverture d'une fiche de table (journal de la plateforme), une fois par heure et par table. */
+export async function recordDbView(userId: string, table: string, dbx: DB = defaultDb, now: Date = new Date()): Promise<boolean> {
+  await assertDbAdmin(userId, dbx);
+  const since = new Date(now.getTime() - DB_VIEW_DEDUP_MINUTES * 60_000);
+  return withoutTenant(async () => {
+    const [recent] = await dbx.select({ id: schema.auditLog.id }).from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "platform.db_view"), eq(schema.auditLog.entityId, table), eq(schema.auditLog.userId, userId), gt(schema.auditLog.createdAt, since)))
+      .limit(1);
+    if (recent) return false;
+    await writeAudit(dbx, { organizationId: null, userId, action: "platform.db_view", entityType: "db_table", entityId: table });
+    return true;
+  });
+}
+
+/** Sources : connecteurs par fournisseur, dernières lectures, canaux d'écriture des 30 derniers jours. */
+export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date = new Date()) {
+  await assertDbAdmin(userId, dbx);
+  const since = new Date(now.getTime() - 30 * 86_400_000);
+  return readOnly(dbx, async (tx) => {
+    const connectors = await rows<{ provider: string; total: number; connected: number; errors: number; lastSync: Date | null; orgs: number }>(tx, sql`
+      SELECT provider, count(*)::int AS total, count(*) FILTER (WHERE status = 'connected')::int AS connected,
+        count(*) FILTER (WHERE status = 'error' OR last_error IS NOT NULL)::int AS errors, max(last_sync_at) AS "lastSync",
+        count(DISTINCT organization_id)::int AS orgs
+      FROM integration_connections GROUP BY provider ORDER BY provider`);
+    const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(tx, sql`
+      SELECT DISTINCT ON (provider) provider, outcome, finished_at AS "finishedAt" FROM integration_sync_runs ORDER BY provider, finished_at DESC`);
+    const channels = await rows<{ source: string | null; n: number; orgs: number }>(tx, sql`
+      SELECT source, count(*)::int AS n, count(DISTINCT organization_id)::int AS orgs FROM audit_log WHERE created_at > ${since.toISOString()}::timestamptz
+      GROUP BY source ORDER BY n DESC`);
+    const tablets = await rows<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM tablet_devices WHERE revoked_at IS NULL`);
+    return { connectors: connectors.map((c) => ({ ...c, last: runs.find((r) => r.provider === c.provider) ?? null })), channels, tablets: tablets[0]?.n ?? 0 };
+  });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
+export async function dbActivity(userId: string, filter: { org?: string; q?: string; limit?: number } = {}, dbx: DB = defaultDb) {
+  await assertDbAdmin(userId, dbx);
+  const limit = Math.min(Math.max(filter.limit ?? 100, 1), 300);
+  const conds: SQL[] = [];
+  if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
+  const q = (filter.q ?? "").trim().slice(0, 60);
+  if (q) conds.push(sql`(l.action ILIKE ${`%${q}%`} OR l.entity_type ILIKE ${`%${q}%`})`);
+  const where = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
+  return readOnly(dbx, async (tx) => {
+    const events = await rows<{ id: string; action: string; entityType: string; entityId: string | null; at: Date; who: string | null; org: string | null; orgId: string | null; source: string | null; changed: string[] | null }>(tx, sql`
+      SELECT l.id, l.action, l.entity_type AS "entityType", l.entity_id AS "entityId", l.created_at AS at, u.display_name AS who,
+        o.name AS org, l.organization_id AS "orgId", l.source,
+        (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
+      FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
+      ${where} ORDER BY l.created_at DESC LIMIT ${limit}`);
+    const orgs = await rows<{ id: string; name: string }>(tx, sql`SELECT id, name FROM organizations WHERE is_demo = false ORDER BY name LIMIT 500`);
+    const chains = await rows<{ org: string | null; ok: boolean; at: Date }>(tx, sql`
+      SELECT DISTINCT ON (c.organization_id) o.name AS org, c.ok, c.checked_at AS at FROM audit_chain_checks c LEFT JOIN organizations o ON o.id = c.organization_id
+      ORDER BY c.organization_id, c.checked_at DESC`);
+    return { events, orgs, chains: { total: chains.length, failed: chains.filter((c) => !c.ok).length, last: chains.reduce<Date | null>((m, c) => !m || c.at > m ? c.at : m, null) } };
+  });
+}
+
+/** Tables d'organisation volontairement hors isolation (migration 0121) : toujours filtrées par les services. */
+export const RLS_EXEMPT: Record<string, string> = {
+  memberships: "liste des organisations d'un compte (changement d'organisation)",
+  sessions: "organisation active de la session",
+  audit_log: "événements sans organisation (connexion) ; journal en ajout seul",
+  account_invites: "liens d'invitation, invalidés d'une organisation à l'autre",
+};
+
+export type HealthRule = { key: string; label: string; why: string; count: number; examples: string[]; tone: "ok" | "warning" | "danger" | "info" };
+
+/** Santé et homogénéité : les règles du test `db-regles`, mesurées en direct sur la base en ligne. */
+export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = new Date()) {
+  await assertDbAdmin(userId, dbx);
+  return readOnly(dbx, async (tx) => {
+    const list = async (q: SQL) => (await rows<{ x: string }>(tx, q)).map((r) => r.x);
+    const fkNoIndex = await list(sql`
+      SELECT c.conrelid::regclass::text || '.' || c.conname AS x FROM pg_constraint c
+      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace
+        AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid
+          AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] <@ c.conkey)`);
+    const floats = await list(sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns WHERE table_schema = 'public' AND data_type IN ('real', 'double precision')`);
+    const money = (await list(sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns
+      WHERE table_schema = 'public' AND data_type = 'numeric' AND column_name ~ ${MONEY_COLUMN} AND numeric_precision IS DISTINCT FROM 19`)).filter((c) => !NOT_EUROS.includes(c));
+    const noTz = await list(sql`SELECT table_name || '.' || column_name AS x FROM information_schema.columns WHERE table_schema = 'public' AND data_type = 'timestamp without time zone'`);
+    const noDate = (await list(sql`
+      SELECT c.relname AS x FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname NOT LIKE '\\_\\_%'
+        AND NOT EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'timestamptz'::regtype)`)).filter((t) => !NO_DATE_OK.includes(t));
+    const noRls = (await list(sql`
+      SELECT c.relname AS x FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relrowsecurity
+        AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)`)).filter((t) => !RLS_EXEMPT[t]);
+    const { tables, cols } = await tablesAndColumns(tx);
+    const unclassified = tables.map((t) => t.t).filter((t) => !domainOf(t));
+    const chains = await rows<{ ok: boolean; at: Date; org: string | null }>(tx, sql`
+      SELECT DISTINCT ON (c.organization_id) c.ok, c.checked_at AS at, o.name AS org FROM audit_chain_checks c LEFT JOIN organizations o ON o.id = c.organization_id
+      ORDER BY c.organization_id, c.checked_at DESC`);
+    const retention = await rows<{ last: Date | null; applied: number }>(tx, sql`SELECT max(last_run_at) AS last, coalesce(sum(last_applied), 0)::int AS applied FROM retention_states`);
+    const personal = cols.filter((c) => classifyColumn(c.t, c.c, c.ty) === "personnel").length;
+    const secret = cols.filter((c) => classifyColumn(c.t, c.c, c.ty) === "secret").length;
+    const ex = (a: string[]) => a.slice(0, 8);
+    const rule = (key: string, label: string, why: string, items: string[], bad: "warning" | "danger" = "warning"): HealthRule =>
+      ({ key, label, why, count: items.length, examples: ex(items), tone: items.length ? bad : "ok" });
+    const failed = chains.filter((c) => !c.ok);
+    const lastRun = retention[0]?.last ? new Date(retention[0].last) : null;
+    const rules: HealthRule[] = [
+      rule("index", "Chaque lien entre tables a son index", "Sans index, suivre un lien relit toute la table.", fkNoIndex),
+      rule("float", "Aucun nombre à virgule flottante", "L'argent et les quantités restent exacts au centime.", floats, "danger"),
+      rule("argent", "L'argent au même format (19 chiffres)", "Mêmes règles d'arrondi partout.", money),
+      rule("fuseau", "Toutes les dates avec fuseau horaire", "Aucune heure décalée entre l'été et l'hiver.", noTz),
+      rule("date", "Chaque table dit quand une ligne est née", "Base de toute durée de conservation.", noDate),
+      rule("rls", "Chaque table d'un restaurant est cloisonnée", `Isolation dans la base (sauf ${Object.keys(RLS_EXEMPT).length} tables partagées, toujours filtrées).`, noRls, "danger"),
+      rule("domaine", "Chaque table est rangée dans un domaine", "La carte de la base reste complète.", unclassified),
+      { key: "chaine", label: "Journal « qui a fait quoi » intact", why: "Contrôlé chaque nuit, organisation par organisation.", count: failed.length,
+        examples: failed.slice(0, 8).map((c) => c.org ?? "Plateforme"), tone: !chains.length ? "info" : failed.length ? "danger" : "ok" },
+      { key: "conservation", label: "Durées de conservation appliquées", why: "Passage de nuit (préavis 30 jours).", count: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? 0 : 1,
+        examples: lastRun ? [`dernier passage ${lastRun.toISOString().slice(0, 16).replace("T", " ")} UTC`] : ["aucun passage enregistré"],
+        tone: lastRun && now.getTime() - lastRun.getTime() < 2 * 86_400_000 ? "ok" : "warning" },
+    ];
+    return { rules, personal, secret, chains: { total: chains.length, failed: failed.length } };
+  });
+}
+
+/** Dernières ouvertures de fiches de table (pour la page Santé : qui a regardé quoi). */
+export async function dbViews(userId: string, dbx: DB = defaultDb) {
+  await assertDbAdmin(userId, dbx);
+  return withoutTenant(async () => dbx.select({ table: schema.auditLog.entityId, at: schema.auditLog.createdAt, who: schema.users.displayName })
+    .from(schema.auditLog).leftJoin(schema.users, eq(schema.users.id, schema.auditLog.userId))
+    .where(eq(schema.auditLog.action, "platform.db_view")).orderBy(desc(schema.auditLog.createdAt)).limit(20));
+}

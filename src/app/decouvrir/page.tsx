@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, Calculator, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
@@ -25,13 +26,13 @@ export default async function SiteHome() {
   return (
     <>
       {/* Introduction : le logo, une onde, puis le site. */}
-      <div className="st-intro" aria-hidden><span className="st-intro-ring" /><img src="/brand/altair-mark.svg" alt="" width={120} height={111} className="h-28 w-28" /></div>
+      <div className="st-intro" aria-hidden><span className="st-intro-ring" /><Img src="/brand/altair-mark.svg" alt="" width={120} height={111} className="h-28 w-28" /></div>
 
       {/* 1. Accroche */}
       <section className="ink st-night pb-10 pt-28 sm:pt-32">
         <div aria-hidden className="st-aurora" /><div aria-hidden className="st-stars" /><div aria-hidden className="st-gridlines" />
         <div className="st-wrap text-center">
-          <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium text-white/85" data-reveal><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#ff8f8a]" />Le système d&apos;exploitation de la restauration</p>
+          <p className="st-glass mx-auto inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-meta font-medium text-white/85" data-reveal><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#ff8f8a]" />Le système d&apos;exploitation de la restauration</p>
           <h1 className="st-display mx-auto mt-7 max-w-6xl uppercase" data-reveal style={delay(100)}>
             Tout votre restaurant.<br />Un seul système.<br /><span className="st-grad">0&nbsp;€. À vie.</span>
           </h1>
@@ -109,9 +110,9 @@ export default async function SiteHome() {
         <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {APPS.map((a, i) => (
             <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
-              <img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
+              <Img src={a.icon} alt="" width={76} height={76} loading="lazy" className="mx-auto h-[76px] w-[76px] rounded-[20px] shadow-pop" />
               <p className="mt-4 font-display text-base font-bold">{a.name}</p>
-              <p className="mt-1 text-[13px] leading-snug text-muted">{a.text}</p>
+              <p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
             </li>
           ))}
         </ul>

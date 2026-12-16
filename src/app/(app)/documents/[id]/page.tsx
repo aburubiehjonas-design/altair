@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,7 @@ import { DocFields } from "../fields";
 export const metadata: Metadata = { title: "Document" };
 const TONE = { expired: "danger", soon: "warning", ok: "success", none: "neutral" } as const;
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
-const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-[13px]";
+const small = "h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("documents.view");
@@ -59,7 +60,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </dl>
           {d.fileName ? (
             <div className="space-y-2">
-              {isImage && <img src={`/documents/${d.id}/fichier`} alt={d.title} className="max-h-96 rounded-xl border border-border object-contain" />}
+              {isImage && <Img src={`/documents/${d.id}/fichier`} alt={d.title} className="max-h-96 rounded-xl border border-border object-contain" />}
               <div className="flex flex-wrap gap-2">
                 <a href={`/documents/${d.id}/fichier`} target="_blank" rel="noopener" className={`${small} inline-flex items-center gap-1.5`}><FileDown className="h-4 w-4" aria-hidden />Ouvrir {d.fileName}</a>
                 <a href={`/documents/${d.id}/fichier?dl=1`} className={`${small} inline-flex items-center`}>Télécharger</a>

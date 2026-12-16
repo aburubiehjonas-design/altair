@@ -13,10 +13,12 @@ import { labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
 export interface TextNoteLine { label: string; reference: string | null; quantity: string | null; unit: string | null; unitPriceHt: string | null; lineHt: string | null }
 export interface TextNote { supplierName: string | null; number: string | null; date: string | null; lines: TextNoteLine[] }
 
-/** Nombre écrit à la française : « 12 », « 12,5 », « 1 234,50 », « 1.234,50 », « 12.50 ». */
-const NUM = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?![\w])/g;
-const UNIT_WORDS = new Set(["kg", "kgs", "kilo", "kilos", "g", "gr", "l", "lt", "litre", "litres", "cl", "ml", "pce", "pces", "pc", "pcs", "piece", "pieces", "u", "un", "unite", "unites",
-  "colis", "carton", "cartons", "ct", "crt", "bt", "btl", "bouteille", "bouteilles", "botte", "bottes", "sac", "sacs", "barq", "barquette", "plateau", "fut"]);
+const MEASURE_WORDS = new Set(["kg", "kgs", "kilo", "kilos", "g", "gr", "grammes", "l", "lt", "ltr", "litre", "litres", "cl", "ml"]);
+const UNIT_WORDS = new Set([...MEASURE_WORDS, "pce", "pces", "pc", "pcs", "piece", "pieces", "u", "un", "unite", "unites",
+  "colis", "carton", "cartons", "ct", "crt", "bt", "btl", "bouteille", "bouteilles", "botte", "bottes", "sac", "sacs", "barq", "barquette", "barquettes", "plateau", "plateaux",
+  "fut", "futs", "bib", "caisse", "caisses", "cs", "pack", "packs", "seau", "seaux", "bidon", "bidons", "boite", "boites", "bte", "filet", "filets", "lot", "lots", "sachet", "sachets"]);
+/** Nombre, éventuellement suivi d'un « % » (fait partie du nom) ou d'un mot d'unité, collé ou non (« 90L », « 3 fûts »). */
+const NUM_UNIT = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,4})?|\d+(?:[.,]\d{1,4})?)(?:\s?([a-zA-Zéèêûô]{1,10})\b|(\s?%))?(?![\d])/g;
 const SKIP = /\b(total|sous[- ]?total|tva|t\.v\.a|ttc|net a payer|montant net|base ht|remise globale|acompte|page \d|frais de port|port|consigne|escompte|reglement|echeance|iban|siret|siren|rcs|capital|telephone|tel|fax|email|e-mail|www|http|livre a|adresse|client|code client|signature)\b/;
 const HEADER = /\b(designation|libelle|article)\b.*\b(qte|quantite|qty)\b/;
 
@@ -50,32 +52,35 @@ export function parseProductLine(raw: string): TextNoteLine | null {
   // Code en capitales sans chiffre lu (OCR : « LAIOOL » pour « LAI001 ») : référence seulement s'il précède un mot en minuscules.
   const capsRef = ref && /^[A-Z]{4,}$/.test(ref[1]!) && /^[A-Za-zÀ-ÿ]+[a-zà-ÿ]/.test(rest.slice(ref[0].length)) && /[a-zà-ÿ]/.test(rest.slice(ref[0].length, ref[0].length + 3));
   if (ref && ((/\d/.test(ref[1]!) && (/^\d{8,14}$/.test(ref[1]!) || /[A-Z]/i.test(ref[1]!))) || capsRef)) { reference = ref[1]!; rest = rest.slice(ref[0].length); }
-  // Premier nombre qui n'appartient pas au libellé (« 82% », « 35 % » font partie du nom du produit).
-  const firstNum = (() => { for (const m of rest.matchAll(/(?<![\w,.])\d+(?:[.,]\d+)?(\s?%)?/g)) if (!m[1]) return m.index ?? -1; return -1; })();
-  if (firstNum <= 0) return null;
-  const label = rest.slice(0, firstNum).replace(/[-:;*•.]+$/, "").trim();
-  if (!/[a-zà-ÿ]{3}/i.test(label)) return null;
-  const tail = rest.slice(firstNum);
-  const nums: { raw: string; v: D; end: number }[] = [];
-  for (const m of tail.matchAll(NUM)) { const v = toDec(m[1]!); if (v !== null) nums.push({ raw: m[1]!, v, end: (m.index ?? 0) + m[0].length }); }
-  if (!nums.length) return null;
-  // Unité : premier mot après un nombre qui ressemble à une unité (« 5 kg », « 12 pce », « 2 colis »).
-  let unit: string | null = null, unitAfter = -1;
-  for (let i = 0; i < nums.length && unit === null; i++) {
-    const w = tail.slice(nums[i]!.end).match(/^\s*([a-zA-Zé]{1,10})\b/);
-    if (w && UNIT_WORDS.has(normalizeLabel(w[1]!))) { unit = w[1]!; unitAfter = i; }
+  // Nombres de la ligne (« 82% », « 35 % » font partie du nom), chacun avec l'unité écrite juste après (« 5 kg », « 90L », « 3 fûts »).
+  const nums: { raw: string; v: D; start: number; unit: string | null; glued: boolean; measure: boolean }[] = [];
+  for (const m of rest.matchAll(NUM_UNIT)) {
+    if (m[3]) continue;
+    const v = toDec(m[1]!);
+    if (v === null) continue;
+    const w = m[2] ? normalizeLabel(m[2]) : "";
+    const unit = w && UNIT_WORDS.has(w) ? m[2]! : null;
+    nums.push({ raw: m[1]!, v, start: m.index ?? 0, unit, glued: !!unit && !/^\s/.test(rest.slice((m.index ?? 0) + m[1]!.length)), measure: !!unit && MEASURE_WORDS.has(w) });
   }
-  let q: string | null = null, pu: string | null = null, total: string | null = null;
+  if (!nums.length || nums[0]!.start <= 0) return null;
+  let q: string | null = null, pu: string | null = null, total: string | null = null, qi = -1;
   // Triplet cohérent q × p = m (le plus à droite d'abord : les montants sont en fin de ligne).
   outer: for (let k = nums.length - 1; k >= 2; k--) for (let j = k - 1; j >= 1; j--) for (let i = j - 1; i >= 0; i--) {
-    if (nums[i]!.v.gt(0) && near(nums[i]!.v.times(nums[j]!.v), nums[k]!.v)) { q = nums[i]!.raw; pu = nums[j]!.raw; total = nums[k]!.raw; break outer; }
+    if (nums[i]!.v.gt(0) && near(nums[i]!.v.times(nums[j]!.v), nums[k]!.v)) { qi = i; q = nums[i]!.raw; pu = nums[j]!.raw; total = nums[k]!.raw; break outer; }
   }
-  if (q === null) {
-    const qi = unitAfter >= 0 ? unitAfter : 0;
+  if (qi < 0) {
+    // Sans prix cohérents : la quantité est le premier nombre suivi d'une unité de comptage ou de colis ; une contenance collée
+    // au nom (« Lait 1L », « Fût 30L », « Farine 25KG ») suivie d'un autre nombre fait partie du libellé.
+    qi = nums.findIndex((n) => n.unit && !n.measure);
+    if (qi < 0) qi = nums.length > 1 && nums[0]!.glued && nums[0]!.measure ? 1 : 0;
     q = nums[qi]!.raw;
     const last = nums[nums.length - 1]!;
     if (nums.length - 1 > qi && hasCents(last.raw)) total = last.raw;
   }
+  // Le libellé va jusqu'à la quantité : il garde la contenance écrite dans le nom (« FUT BIERE 30L », « COCA 6X1,5L »).
+  const label = rest.slice(0, nums[qi]!.start).replace(/(?:[-:;*•.]+|\s[x×])\s*$/i, "").trim();
+  if (!/[a-zà-ÿ]{3}/i.test(label)) return null;
+  const unit = nums[qi]!.unit;
   const s = (v: string | null) => (v === null ? null : toDec(v)!.toString());
   return { label: label.slice(0, 300), reference, quantity: s(q), unit, unitPriceHt: s(pu), lineHt: s(total) };
 }

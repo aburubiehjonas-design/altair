@@ -24,7 +24,7 @@ import { labelSimilarity } from "@/lib/finance/document-match";
 import { readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
 import type { ReadDocument } from "@/lib/maintenance/invoice-text";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
-import { classifyAttachment, classifyMessage, keepAttachment, senderLabel, type MailCategory } from "@/lib/mail/classify";
+import { classifyAttachment, classifyMessage, keepAttachment, senderLabel } from "@/lib/mail/classify";
 import {
   GMAIL_SCOPE, GmailError, defaultGmailFetcher, fromB64Url, getAttachment, getMessage, listMessageIds, parseGmailMessage, type GmailFetcher,
 } from "@/lib/mail/gmail-api";
@@ -440,11 +440,6 @@ export async function listMailDocuments(ctx: AccessContext, f: { status?: string
   return rows.filter((r) => !r.establishmentId || ctx.establishmentIds === null || ctx.establishmentIds.includes(r.establishmentId));
 }
 
-/** Nombre de pièces à vérifier (menu, accueil). */
-export async function mailToReview(ctx: AccessContext, dbx: DB = defaultDb) {
-  return (await listMailDocuments(ctx, { status: "a_verifier" }, dbx)).length;
-}
-
 async function loadDoc(ctx: AccessContext, id: string, dbx: DB | Tx) {
   if (!isUuid(id)) throw new MailboxError("Pièce introuvable.");
   const [d] = await dbx.select({ doc: Dc, accountId: M.accountId, fromName: M.fromName, fromEmail: M.fromEmail }).from(Dc).innerJoin(M, eq(M.id, Dc.messageId))
@@ -542,4 +537,4 @@ export async function issuesAwaitingInvoice(ctx: AccessContext, dbx: DB = defaul
   return [];
 }
 
-export type { MailCategory };
+;

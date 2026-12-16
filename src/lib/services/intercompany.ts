@@ -11,7 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
-import { ELIMINATION_NOTE, FLOW_KINDS, eliminations, internalBalances, isFlowKind, matchCompany, totalOf, type CompanyRef, type FlowKind } from "@/lib/group/intercompany";
+import { ELIMINATION_NOTE, eliminations, internalBalances, isFlowKind, matchCompany, totalOf, type CompanyRef, type FlowKind } from "@/lib/group/intercompany";
 import { writeAudit } from "./audit";
 
 export class IntercompanyError extends Error {}
@@ -171,4 +171,4 @@ export async function resolveSuggestion(ctx: AccessContext, input: { source: "fa
   });
 }
 
-export { FLOW_KINDS };
+;

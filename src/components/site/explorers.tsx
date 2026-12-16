@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
@@ -44,7 +45,7 @@ export function ModuleExplorer() {
             <div className="st-browser-bar" aria-hidden><i /><i /><i /><span>altair</span></div>
             {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
             <div className="relative aspect-[16/10]">
-              {MODULES.map((mod, k) => <img key={mod.slug} src={mod.shots.desktop.src} alt={k === i ? mod.shots.desktop.alt : ""} aria-hidden={k !== i} width={1600} height={1000} loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${k === i ? "opacity-100" : "opacity-0"}`} />)}
+              {MODULES.map((mod, k) => <Img key={mod.slug} src={mod.shots.desktop.src} alt={k === i ? mod.shots.desktop.alt : ""} aria-hidden={k !== i} width={1600} height={1000} loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-700 ${k === i ? "opacity-100" : "opacity-0"}`} />)}
             </div>
           </figure>
         </div>

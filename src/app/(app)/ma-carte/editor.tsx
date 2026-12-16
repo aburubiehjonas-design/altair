@@ -1,5 +1,8 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useLatest } from "@/lib/react/use-latest";
+import { downloadFile } from "@/lib/react/download";
 import {
   Ban, Bold, CalendarDays, CircleAlert, CircleCheck, CircleHelp, Copy, ExternalLink, FileDown, Globe, History, Italic, Maximize2, MessageSquare, Minus, Move, Plus, Printer, QrCode, Redo2,
   RotateCcw, Save, ShieldCheck, Square, Trash2, TrendingUp, Type, Undo2, ZoomIn, ZoomOut,
@@ -95,8 +98,9 @@ export function CardEditor(p: CardEditorProps) {
   const pageEls = useRef(new Map<number, HTMLDivElement>());
   const zoomBox = useRef<HTMLDivElement>(null);
   const snap = (e: CardEdits, l: CardLayout) => JSON.stringify({ e: cleanEdits(p.items, e), l: cleanLayout(p.items, l) });
-  const saved = useRef(JSON.stringify({ c: snap(p.edits, p.layout), t: p.title, s: p.season }));
-  const dirty = JSON.stringify({ c: snap(edits, layout), t: title, s: season }) !== saved.current;
+  // Dernière version enregistrée : sert à savoir s'il reste des changements à enregistrer.
+  const [saved, setSaved] = useState(() => JSON.stringify({ c: snap(p.edits, p.layout), t: p.title, s: p.season }));
+  const dirty = JSON.stringify({ c: snap(edits, layout), t: title, s: season }) !== saved;
   const pageH = useMemo(() => Object.fromEntries(p.pages.map((pg) => [pg.n, pg.h])), [p.pages]);
   const every = useMemo(() => allItems(p.items, layout), [p.items, layout]);
   const byPage = useMemo(() => {
@@ -154,8 +158,7 @@ export function CardEditor(p: CardEditorProps) {
     if (!sel || !p.canManage || active) return false;
     remember(); setLayout((l) => moveIn(l, sel, ddx, ddy)); return true;
   };
-  const keys = useRef({ undo, redo, nudge, deselect: () => setSel(null) });
-  keys.current = { undo, redo, nudge, deselect: () => setSel(null) };
+  const keys = useLatest({ undo, redo, nudge, deselect: () => setSel(null) });
 
   /* ───── Éditeur libre (v0.335) ───── */
   const selItem = sel?.kind === "item" ? every.find((i) => i.id === sel.id) ?? null : null;
@@ -309,7 +312,7 @@ export function CardEditor(p: CardEditorProps) {
     window.addEventListener("keydown", onArrow);
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keydown", onArrow); };
-  }, [p.canManage]);
+  }, [p.canManage, keys]);
   useEffect(() => {
     // Ctrl + molette (ou pincement sur un pavé tactile) : zoom de la carte.
     const el = zoomBox.current;
@@ -338,7 +341,7 @@ export function CardEditor(p: CardEditorProps) {
     const clean = cleanEdits(p.items, edits);
     const lay = cleanLayout(p.items, layout);
     const r = await saveMenuCardAction(p.id, { edits: clean, layout: lay, title, season });
-    if (r.status === "success") { saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season }); setEdits(clean); setLayout(lay); }
+    if (r.status === "success") { setSaved(JSON.stringify({ c: snap(clean, lay), t: title, s: season })); setEdits(clean); setLayout(lay); }
     setMsg({ tone: r.status === "success" ? "success" : "danger", text: r.message ?? "" });
   });
   const sections = useMemo(() => priceSections(p.items, { edits, layout }), [p.items, edits, layout]);
@@ -378,9 +381,9 @@ export function CardEditor(p: CardEditorProps) {
       const lay = cleanLayout(p.items, layout);
       const r = await saveMenuCardAction(p.id, { edits: clean, layout: lay, title, season });
       if (r.status !== "success") { setMsg({ tone: "danger", text: r.message ?? "" }); return; }
-      saved.current = JSON.stringify({ c: snap(clean, lay), t: title, s: season });
+      setSaved(JSON.stringify({ c: snap(clean, lay), t: title, s: season }));
     }
-    window.location.href = `/ma-carte/${p.id}/pdf`;
+    downloadFile(`/ma-carte/${p.id}/pdf`);
   });
 
   return (
@@ -411,8 +414,7 @@ export function CardEditor(p: CardEditorProps) {
           <div key={pg.n} ref={(el) => { if (el) pageEls.current.set(pg.n, el); else pageEls.current.delete(pg.n); }}
             className="relative w-full overflow-hidden rounded-md border border-border bg-white shadow-sm" style={{ containerType: "inline-size", aspectRatio: `${pg.w} / ${pg.h}` }} data-card-page={pg.n}
             onPointerDown={(e) => { if ((e.target as HTMLElement).tagName === "IMG") setSel(null); }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/ma-carte/${p.id}/page/${pg.n}`} alt={`Page ${pg.n} de la carte d'origine`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
+            <Img src={`/ma-carte/${p.id}/page/${pg.n}`} alt={`Page ${pg.n} de la carte d'origine`} className="absolute inset-0 h-full w-full select-none" draggable={false} />
             {ops.masks.filter((m) => m.page === pg.n).map((m, k) => (
               <span key={`m${k}`} aria-hidden className="absolute" style={{ left: pct(m.x, pg.w), top: pct(m.y, pg.h), width: pct(m.w, pg.w), height: pct(m.h, pg.h), background: m.color }} />
             ))}
@@ -463,7 +465,7 @@ export function CardEditor(p: CardEditorProps) {
             {soldBoxes.filter((b) => b.page === pg.n).map((b) => (
               <span key={`so${b.id}`} aria-hidden className="pointer-events-none absolute" data-card-sold-out-mark style={{ left: pct(b.x, pg.w), top: pct(b.y, pg.h), width: pct(b.w, pg.w), height: pct(b.h, pg.h) }}>
                 <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-danger" />
-                <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap rounded-full bg-danger px-1.5 text-[10px] font-bold uppercase leading-4 text-white">Épuisé</span>
+                <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap rounded-full bg-danger px-1.5 text-xs font-bold uppercase leading-4 text-white">Épuisé</span>
               </span>
             ))}
             {pg.rotate % 360 !== 0 && <p className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-xs text-muted">Page tournée : ses textes ne sont pas modifiables.</p>}
@@ -537,9 +539,9 @@ export function CardEditor(p: CardEditorProps) {
         <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-[12px] border border-border bg-surface-2 p-1" role="tablist" aria-label="Outils de la carte" data-card-tabs>
           {TABS.filter((t) => p.canManage || t.k === "mentions" || t.k === "historique").map((t) => (
             <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} data-card-tab={t.k}
-              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 py-1.5 text-[11px] font-semibold ${tab === t.k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>
+              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>
               <t.icon className="size-4" aria-hidden /><span className="max-w-full truncate">{t.label}</span>
-              {t.k === "mentions" && mentionCount.missing > 0 && <span className="absolute right-1 top-1 rounded-full bg-danger px-1.5 text-[10px] leading-4 text-white" data-card-mentions-missing>{mentionCount.missing}</span>}
+              {t.k === "mentions" && mentionCount.missing > 0 && <span className="absolute right-1 top-1 rounded-full bg-danger px-1.5 text-xs leading-4 text-white" data-card-mentions-missing>{mentionCount.missing}</span>}
               {t.k === "en-ligne" && online && <span className="absolute right-2 top-1.5 size-2 rounded-full bg-success" aria-label="en ligne" />}
             </button>
           ))}
@@ -561,21 +563,21 @@ export function CardEditor(p: CardEditorProps) {
               <div ref={chatEnd} />
             </div>
             <div className="space-y-2 border-t border-border px-4 py-3">
-              <div className="flex flex-wrap gap-1.5">{CHAT_EXAMPLES.map((ex) => <button key={ex} type="button" className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted hover:text-fg" onClick={() => setAsk(ex.replace(/…/g, "").replace(/\s+/g, " ").trim() + " ")}>{ex}</button>)}</div>
+              <div className="flex flex-wrap gap-1.5">{CHAT_EXAMPLES.map((ex) => <button key={ex} type="button" className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-fg" onClick={() => setAsk(ex.replace(/…/g, "").replace(/\s+/g, " ").trim() + " ")}>{ex}</button>)}</div>
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(ask); }}>
                 <label htmlFor="carte-msg" className="sr-only">Votre modification</label>
                 <input id="carte-msg" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ex. Enlève le tartare de saumon" maxLength={400} autoComplete="off"
                   className="h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 text-sm lg:h-10" />
                 <button type="submit" className={primary} disabled={!ask.trim()}>Envoyer</button>
               </form>
-              <p className="text-[11px] text-muted">Surligné à l&apos;écran seulement (jamais dans le PDF) : bleu = modifié, vert = ajouté.</p>
+              <p className="text-xs text-muted">Surligné à l&apos;écran seulement (jamais dans le PDF) : bleu = modifié, vert = ajouté.</p>
             </div>
           </div>
         )}
         {tab === "dates" && p.canManage && (
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs" data-card-dates>
             <p className="flex items-center gap-1.5 text-sm font-semibold"><CalendarDays className="size-4" aria-hidden />Dates
-              {p.isToday && <span className="ml-auto rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success" data-card-today>Aujourd&apos;hui</span>}
+              {p.isToday && <span className="ml-auto rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success" data-card-today>Aujourd&apos;hui</span>}
             </p>
             <p className="text-xs text-muted" data-card-schedule>{schedule ? scheduleLabel(schedule) : "Toute l'année"}</p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -592,7 +594,7 @@ export function CardEditor(p: CardEditorProps) {
               <button type="button" className={primary} onClick={() => saveDates({ from, to, yearly })} disabled={busy || !from || !to} data-card-dates-save>OK</button>
               {schedule && <button type="button" className={small} onClick={() => saveDates({})} disabled={busy} data-card-dates-clear>Toute l&apos;année</button>}
             </div>
-            <p className="text-[11px] text-muted">Le QR des tables et Google montrent tout seuls la carte du jour.</p>
+            <p className="text-xs text-muted">Le QR des tables et Google montrent tout seuls la carte du jour.</p>
           </div>
         )}
         {tab === "mentions" && (
@@ -607,17 +609,17 @@ export function CardEditor(p: CardEditorProps) {
                   <p className="flex items-center gap-2 text-sm font-semibold">
                     {m.status === "ok" ? <CircleCheck className="size-4 text-success" aria-hidden /> : m.status === "manque" ? <CircleAlert className="size-4 text-danger" aria-hidden /> : <CircleHelp className="size-4 text-warning" aria-hidden />}
                     <span className="min-w-0 flex-1">{m.label}</span>
-                    <span className={`text-[11px] font-semibold ${m.status === "ok" ? "text-success" : m.status === "manque" ? "text-danger" : "text-warning"}`}>{m.status === "ok" ? "Présente" : m.status === "manque" ? "Manquante" : "À vérifier"}</span>
+                    <span className={`text-xs font-semibold ${m.status === "ok" ? "text-success" : m.status === "manque" ? "text-danger" : "text-warning"}`}>{m.status === "ok" ? "Présente" : m.status === "manque" ? "Manquante" : "À vérifier"}</span>
                   </p>
                   {m.status !== "ok" && <p className="mt-1 text-xs text-muted">{m.hint}</p>}
-                  {m.examples && m.status !== "ok" && <p className="mt-1 truncate text-[11px] text-muted">Ex. : {m.examples.join(" · ")}</p>}
+                  {m.examples && m.status !== "ok" && <p className="mt-1 truncate text-xs text-muted">Ex. : {m.examples.join(" · ")}</p>}
                   {m.add && m.status !== "ok" && p.canManage && (
                     <button type="button" className="mt-2 inline-flex w-full items-start gap-1.5 rounded-[10px] border border-accent/40 bg-accent-soft px-3 py-2 text-left text-xs font-semibold text-accent hover:border-accent" onClick={() => addMention(m.add!)} data-card-mention-add={m.code}><Plus className="mt-px size-3.5 shrink-0" aria-hidden /><span>Ajouter « {m.add} »</span></button>
                   )}
                 </li>
               ))}
             </ul>
-            <p className="text-[11px] text-muted">Une mention ajoutée se place en bas de la dernière page : déplacez-la si besoin, puis enregistrez.</p>
+            <p className="text-xs text-muted">Une mention ajoutée se place en bas de la dernière page : déplacez-la si besoin, puis enregistrez.</p>
           </div>
         )}
         {tab === "en-ligne" && p.canManage && (
@@ -644,7 +646,7 @@ export function CardEditor(p: CardEditorProps) {
                   <a className={small} href={`/ma-carte/${p.id}/qr`} data-card-qr-pdf><Printer className="size-4" aria-hidden />QR à imprimer</a>
                   <button type="button" className={`${small} text-danger`} onClick={() => goOnline(false)} disabled={busy}>Retirer</button>
                 </div>
-                <p className="text-[11px] text-muted">Le QR code ne remplace pas la carte imprimée : gardez-en au moins une à disposition (règle DGCCRF). Retirer puis remettre en ligne change le QR code.</p>
+                <p className="text-xs text-muted">Le QR code ne remplace pas la carte imprimée : gardez-en au moins une à disposition (règle DGCCRF). Retirer puis remettre en ligne change le QR code.</p>
                 <div className="border-t border-border pt-3" data-card-sold-out-list>
                   <p className="text-sm font-semibold">Épuisé aujourd&apos;hui</p>
                   {soldOut.length === 0

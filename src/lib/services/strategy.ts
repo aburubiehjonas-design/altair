@@ -5,7 +5,7 @@
 import { and, desc, eq, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { addDays, simulateHire, simulateProfitGoal, simulateSecondSite, type HireInput, type SecondSiteInput, type StrategyBase } from "@/lib/finance";
+import { addDays, type StrategyBase } from "@/lib/finance";
 import { getOperatingResult } from "./reporting";
 import { getOrganization } from "./structure";
 import { requireEstablishment } from "./scope";
@@ -40,9 +40,4 @@ export async function strategyBase(ctx: AccessContext, establishmentIds: string[
     chargesByCategory: r.chargesByCategory.map((c) => ({ category: c.category, amountHt: c.amountHt })), employerChargePct: pct,
     lastSyncAt: r.revenueHt.lastSyncAt, isDemo: org?.isDemo ?? false,
   };
-}
-
-export async function strategySimulations(ctx: AccessContext, establishmentIds: string[], today: string, input: { hire?: HireInput; site?: SecondSiteInput; goal?: string | null }, dbx: DB = defaultDb) {
-  const base = await strategyBase(ctx, establishmentIds, today, dbx);
-  return { base, hire: simulateHire(base, input.hire ?? {}), site: simulateSecondSite(base, input.site ?? {}), goal: simulateProfitGoal(base, input.goal ?? null) };
 }

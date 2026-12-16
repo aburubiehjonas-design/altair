@@ -4,7 +4,7 @@
  * Droits : lecture « mail.view », modèles et envoi « mail.manage » ; un brouillon n'est visible que si la boîte l'est
  * (même règle que la réception). Écritures auditées ; jamais d'envoi depuis une organisation de démonstration.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, count } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -133,13 +133,6 @@ export async function listReplyDrafts(ctx: AccessContext, status: "a_valider" | 
   return dbx.select({ d: R, fromName: M.fromName, fromEmail: M.fromEmail, originalSubject: M.subject, snippet: M.snippet, receivedAt: M.receivedAt, category: M.category, template: T.name, mailbox: A.email })
     .from(R).innerJoin(M, eq(M.id, R.messageId)).innerJoin(A, eq(A.id, R.accountId)).leftJoin(T, eq(T.id, R.templateId))
     .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.accountId, ids), eq(R.status, status))).orderBy(desc(M.receivedAt)).limit(100);
-}
-
-export async function countReplyDrafts(ctx: AccessContext, dbx: DB = defaultDb) {
-  const ids = await visibleAccountIds(ctx, dbx);
-  if (!ids.length) return 0;
-  const [r] = await dbx.select({ n: count() }).from(R).where(and(eq(R.organizationId, ctx.organizationId), inArray(R.accountId, ids), eq(R.status, "a_valider")));
-  return r?.n ?? 0;
 }
 
 async function loadDraft(ctx: AccessContext, id: string, dbx: DB) {

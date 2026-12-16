@@ -16,3 +16,7 @@ playwright-report/
 # Modèle de détourage (téléchargé par scripts/fetch-cutout-model.sh, jamais commité)
 models/
 public/vendor/
+
+# Carte du code (pnpm code:map, produite au build de l'image)
+code-map.json
+.vitest-reports/

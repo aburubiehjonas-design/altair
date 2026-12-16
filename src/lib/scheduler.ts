@@ -1,7 +1,7 @@
 import { runDueSchedules } from "@/lib/services/reports";
-import { deliverWhatsappPending } from "@/lib/services/whatsapp";
 import { purgeOldTracePhotos } from "@/lib/services/haccp-trace";
 import { deliverAllPending } from "@/lib/services/mail";
+import { runSupplierPaymentNotices } from "@/lib/services/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/notification-center";
@@ -9,7 +9,6 @@ import { runAllAutomations } from "@/lib/services/automations";
 import { runChallengeClosing } from "@/lib/services/challenges";
 import { expireStaleDrafts } from "@/lib/services/automation-drafts";
 import { runReservationReminders } from "@/lib/services/reservations";
-import { runOrderReminders } from "@/lib/services/order-planning";
 import { runPlanningSignatureAuto } from "@/lib/services/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/order-templates";
 import { runWeeklyPurchasingDigest } from "@/lib/services/establishment-comparison";
@@ -28,6 +27,7 @@ import { runContextSync } from "@/lib/services/context-data";
 import { runWeatherSync } from "@/lib/services/weather";
 import { runRecallWatch } from "@/lib/services/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/audit-chain";
+import { runRetention } from "@/lib/services/retention";
 import { runPestReminders } from "@/lib/services/pest-control";
 import { runSignatureReminders } from "@/lib/services/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team";
@@ -163,7 +163,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     { name: "alertes de planning modifié", run: async () => { const pn = await runPlanningNotices(now); if (pn.notified) info(`planning modifié : ${pn.notified} salarié(s) prévenu(s)`); } },
     // Audit RH R-18 : un quart d'heure après le début d'un shift publié sans pointage, rappel au salarié et aux responsables.
     { name: "oublis de pointage", run: async () => { const mc = await runMissedClockAlerts(now); if (mc.sent) info(`oublis de pointage : ${mc.sent} rappel(s), ${mc.establishments} établissement(s)`); } },
-    { name: "commandes du jour", run: async () => { const orr = await runOrderReminders(now); if (orr.sent) info(`rappels « commandes du jour » : ${orr.sent}`); } },
+    // Rappel du matin « fournisseurs à commander » retiré (Jonas 15/12/2026) : le restaurant sait quoi commander et quand.
     // Commandes récurrentes (V2 §6) : brouillons préparés les jours choisis, jamais envoyés sans relecture.
     { name: "commandes récurrentes", run: async () => { const ot = await runOrderTemplates(now); if (ot.prepared) info(`commandes récurrentes préparées : ${ot.prepared}`); } },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
@@ -183,10 +183,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     } },
     // Journal d'audit (v0.462) : chaîne de chaque organisation recalculée une fois par nuit (à partir de 3 h), alerte si abîmée.
     { name: "contrôle du journal", run: async () => { const ac = await runAuditChainChecks(now, { hour: parisHour(now) }); if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`); } },
+    // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
+    { name: "durées de conservation", run: async () => { const rt = await runRetention(now, { hour: parisHour(now) }); if (rt.notified || rt.applied || rt.technical) info(`durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`); } },
     { name: "nuisibles", run: async () => { const pc = await runPestReminders(now); if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`); } },
     // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
     { name: "boîtes mail", module: "gmail", run: async () => { const mb = await runMailboxSyncs(now); if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`); } },
     { name: "synchronisations automatiques", run: async () => { const sy = await runAutoSyncs(now); if (sy.ok || sy.failed) info(`synchronisations automatiques : ${sy.ok} réussie(s), ${sy.failed} en échec`); } },
+    // Avis de paiement (v0.492) : juste après la lecture de Pennylane, le fournisseur dont la facture vient d'être payée est prévenu une fois.
+    { name: "avis de paiement fournisseurs", run: async () => { const pn = await runSupplierPaymentNotices(now); if (pn.emails) info(`avis de paiement : ${pn.emails} e-mail(s) pour ${pn.invoices} facture(s)`); } },
     // Réseaux sociaux : publications automatiques, images, publication (accès Meta vérifié seulement), statistiques.
     { name: "réseaux sociaux", module: "instagram", run: async () => {
       const sg = await generateAutoPosts(now);
@@ -205,7 +209,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.
     { name: "résumé haccp du lundi", run: async () => { const wh = await runWeeklyHaccpDigest(now, publicAppUrl()); if (wh.organizations) info(`résumé haccp du lundi : ${wh.recipients} destinataire(s), ${wh.organizations} organisation(s)`); } },
     { name: "file d'e-mails", run: async () => { const m = await deliverAllPending(); if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`); } },
-    { name: "WhatsApp", module: "whatsapp", run: async () => { const wa = await deliverWhatsappPending({}, undefined, undefined, now); if (wa.sent || wa.failed) info(`WhatsApp : ${wa.sent} message(s) envoyé(s), ${wa.failed} en échec`); } },
     { name: "notifications push", run: async () => { const pp = await deliverPendingPush(undefined, now); if (pp.sent || pp.failed) info(`notifications push envoyées : ${pp.sent}, en échec : ${pp.failed}`); } },
     // Photos d'étiquettes HACCP gardées 6 mois (v0.410) : seule l'image part, le texte de traçabilité reste.
     { name: "photos d'étiquettes de plus de 6 mois", run: async () => { const tp = await purgeOldTracePhotos(now); if (tp) info(`photos d'étiquettes de plus de 6 mois effacées : ${tp}`); } },

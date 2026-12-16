@@ -64,7 +64,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <dt className="mt-2 text-muted">Échéance</dt><dd className="num mt-2 text-right">{inv.dueDate ? day(inv.dueDate) : "—"}</dd>
               <dt className="mt-2 text-muted">Paiement</dt><dd className="mt-2 text-right">{inv.paidAt ? `Payée le ${day(inv.paidAt)}` : "À payer"}</dd>
             </dl>
-            <p className="mt-3 text-[11px] text-muted">HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du taux.</p>
+            <p className="mt-3 text-xs text-muted">HT de ligne = quantité × prix unitaire, arrondi au centime ; TVA calculée par taux sur le total HT du taux.</p>
             {inv.notes && <p className="mt-3 text-sm">{inv.notes}</p>}
           </Card>
           {!credit && !inv.cancelledAt && (requests.length > 0 || hasPermission(s.ctx, "purchases.manage")) && (

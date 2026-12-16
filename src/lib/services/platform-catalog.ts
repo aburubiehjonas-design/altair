@@ -25,7 +25,7 @@ import { readCatalogueFiles } from "@/lib/imports/supplier-file";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PlatformAccessError, PlatformActionError } from "./platform";
 import { CATALOG_CATEGORIES, assertCatalogManager, platformPurchasingRole, subscriberIds, uniqueViolation, type Meta, type Tx } from "./platform-catalog-common";
-import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setSupplierForAccountUnscoped, setAccountOfferPriceUnscoped, supplierAccountsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, seedOrganizationSuppliers, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
+import { SHARED_SUPPLIER_FIELDS, addItemsToOrganization, addSuppliersAndOffers, listOrganizationSuppliersUnscoped, setOrganizationSuppliersUnscoped, createCatalogSupplierUnscoped, deleteCatalogOfferUnscoped, deleteCatalogSupplierUnscoped, listCatalogSuppliersUnscoped, saveCatalogOfferUnscoped, setCatalogOfferRestaurantsUnscoped, offerHiddenRestaurantsUnscoped, setOfferHiddenRestaurantsUnscoped, supplierHiddenRestaurantsUnscoped, setSupplierHiddenRestaurantsUnscoped, setSupplierForAccountUnscoped, setAccountOfferPriceUnscoped, supplierAccountsUnscoped, setCatalogSupplierHiddenUnscoped, updateCatalogSupplierUnscoped, archiveOffersOfItem, catalogSupplierSchema, mergeSupplier, propagateOfferDelete, propagateOfferUpdate, propagateSupplierUpdate, sameField, supplierValuesOf, type POffer, type PSupplier, type SupplierValues } from "./platform-catalog-suppliers";
 import { todayParis } from "./platform-catalog-common";
 import { PURCHASE_UNITS } from "./purchases";
 import { itemHasHistory } from "./price-import";
@@ -35,7 +35,7 @@ import { writeAudit } from "./audit";
 const T = () => schema.platformCatalogItems;
 const CATEGORIES = CATALOG_CATEGORIES;
 export { platformPurchasingRole };
-export type { CatalogOfferInput, CatalogSupplierInput } from "./platform-catalog-suppliers";
+export type {  CatalogSupplierInput } from "./platform-catalog-suppliers";
 export { NET_UNITS, PACK_CHOICES } from "./platform-catalog-suppliers";
 
 const packSize = z.union([z.string(), z.number()]).optional().nullable()
@@ -66,14 +66,6 @@ export async function listCatalogUnscoped(userId: string, dbx: DB = defaultDb) {
 }
 
 const addToOrganization = addItemsToOrganization;
-
-/** Copie de départ (inscription avec Achats, ou Achats ajouté) : produits visibles, puis fournisseurs visibles et leurs prix (v0.227). */
-export async function seedOrganizationCatalog(tx: Tx, organizationId: string, userId: string | null): Promise<number> {
-  const items = await tx.select().from(T()).where(and(isNull(T().archivedAt), isNull(T().hiddenAt)));
-  const added = items.length ? await addToOrganization(tx, organizationId, items, userId) : 0;
-  await seedOrganizationSuppliers(tx, organizationId, userId);
-  return added;
-}
 
 const same = (a: Values, b: Values) => a.name === b.name && a.unit === b.unit && (a.family ?? null) === (b.family ?? null)
   && (a.packLabel ?? null) === (b.packLabel ?? null) && (a.packSize === null ? b.packSize === null : b.packSize !== null && new D(a.packSize).eq(b.packSize));
@@ -247,11 +239,6 @@ function readFiles(files: { name: string; bytes: Uint8Array }[]): ReadFiles {
 }
 const itemName = (n: string) => n.trim().slice(0, 120);
 const itemKey = (name: string, unit: string) => `${itemName(name).toLowerCase()}|${unit}`;
-
-/** Produits lus dans les fichiers déposés : un par nom + unité, colis le plus fréquent, famille du fichier sinon devinée. */
-export function catalogFromFiles(files: { name: string; bytes: Uint8Array }[]): Values[] {
-  return itemsFromArticles(readFiles(files).articles);
-}
 function itemsFromArticles(articles: ReadFiles["articles"]): Values[] {
   const byKey = new Map<string, { v: Values; packs: Map<string, number> }>();
   for (const a of articles) {

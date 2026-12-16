@@ -7,12 +7,13 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LOSS_REASONS, getProduct, productMovements, productVocabulary, stockLevels } from "@/lib/services/products";
 import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchases";
-import { EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { D, EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker, LossForm, ProductForm, SettingsForm } from "../../product-forms";
-import { archiveProductAction } from "../../product-actions";
+import { archiveProductAction, convertContentUnitAction } from "../../product-actions";
+import { contentUnitPlan } from "@/lib/services/product-content-unit";
 import { itemDisplayPhotos } from "@/lib/services/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
 import { ProductPhoto } from "./product-photo";
@@ -60,6 +61,20 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <Link href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"} className="text-sm text-muted hover:text-fg">← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}</Link>
         </div>} />
       {sp.cree === "1" && <div className="mb-4"><Alert tone="success" title="Produit créé." /></div>}
+      {sp.contenance === "1" && <div className="mb-4" data-content-unit-done><Alert tone="success" title={`Compté en ${item.unit} : 1 ${item.packLabel ?? "colis"} = ${formatQuantity(item.packSize ?? "1")} ${item.unit}.`}>Les commandes pas encore reçues sont converties. Les inventaires et réceptions passés gardent leur nombre.</Alert></div>}
+      {sp.contenance === "erreur" && <div className="mb-4"><Alert tone="danger" title="Conversion impossible : indiquez d'abord la contenance (ex. 1 fût = 30 L)." /></div>}
+      {(() => {
+        // « Compter en litres » (Jonas, 15/12/2026 : « il fallait mettre 90 litres pour 3 fûts »).
+        const plan = canManage ? contentUnitPlan(item) : null;
+        if (!plan) return null;
+        const f = formatQuantity(plan.factor);
+        return (
+          <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-accent/40 bg-accent-soft p-4 sm:flex-row sm:items-center" data-content-unit>
+            <p className="min-w-0 flex-1 text-sm"><span className="font-semibold">Compter en {plan.to === "L" ? "litres" : "kilos"} ?</span> 1 {plan.from} = {f} {plan.to} : 3 {plan.from}s commandés deviennent {formatQuantity(new D(plan.factor).times(3).toString())} {plan.to} en stock et à la réception.</p>
+            <form action={convertContentUnitAction}><input type="hidden" name="id" value={id} /><Button type="submit" className="w-full sm:w-auto">Compter en {plan.to}</Button></form>
+          </div>
+        );
+      })()}
       {/* v0.357 : fiche complète, ouverte depuis Mercuriales (Produits et Références fournisseurs) ; tout se modifie ici. */}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.6fr]">
         <Card>

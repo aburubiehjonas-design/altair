@@ -37,7 +37,7 @@ export function SalesBreakdownCard({ title, breakdown, firstColumn, bars = false
               ))}
             </tbody>
           </table>
-          {cov.warnings.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-muted">{cov.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+          {cov.warnings.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs text-muted">{cov.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
         </div>
       )}
     </Card>

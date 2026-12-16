@@ -48,7 +48,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-fg">{fr(v.visitOn)}{v.technicianName ? ` · ${v.technicianName}` : ""}</p>
-                    <p className="text-[11px] text-muted">noté par {v.recordedByName}</p>
+                    <p className="text-xs text-muted">noté par {v.recordedByName}</p>
                   </div>
                   {v.cancelledAt ? <Badge>annulé</Badge> : <Badge tone={tone(v.result)}>{labResultLabel(v.result)}</Badge>}
                 </div>
@@ -56,16 +56,16 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                 {v.resultNote && <p className="mt-1 text-sm text-muted"><span className="font-medium text-fg">Résultat :</span> {v.resultNote}</p>}
                 {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
                   <div className="mt-3">
-                    <p className="text-[13px] font-medium text-fg">Rapport du passage</p>
+                    <p className="text-meta font-medium text-fg">Rapport du passage</p>
                     <LabDocs kind="rapport" targetId={v.id} docs={v.documents} canEdit={canRecord && !v.cancelledAt} addLabel={v.documents.length ? "Ajouter" : "Joindre le rapport"} />
                   </div>
                 )}
-                {v.cancelledAt && <p className="mt-2 text-[11px] text-muted">Annulé : {v.cancelReason}</p>}
+                {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé : {v.cancelReason}</p>}
                 {!v.cancelledAt && (canRecord || canManage) && (
                   <div className="mt-3 flex flex-wrap items-start gap-3">
                     {canRecord && (
                       <details>
-                        <summary className="cursor-pointer text-[13px] font-medium text-accent">{v.result === "en_attente" ? "Noter le résultat" : "Modifier le résultat"}</summary>
+                        <summary className="cursor-pointer text-meta font-medium text-accent">{v.result === "en_attente" ? "Noter le résultat" : "Modifier le résultat"}</summary>
                         <ActionForm action={setLabResultAction} hidden={{ id: v.id }} submit="Enregistrer le résultat" className="mt-2 space-y-2">
                           <Select name="result" defaultValue={v.result} aria-label="Résultat">{LAB_RESULTS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
                           <textarea name="resultNote" maxLength={2000} rows={2} className={area} defaultValue={v.resultNote ?? ""} aria-label="Commentaire du résultat" placeholder="Ex. listeria absente, flore totale conforme" />
@@ -89,7 +89,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                   </div>
                   <div><Label htmlFor="lv-tech">Technicien</Label><Input id="lv-tech" name="technicianName" maxLength={120} /></div>
                   <div><Label htmlFor="lv-s">Prélèvements</Label><textarea id="lv-s" name="samples" maxLength={2000} rows={2} className={area} placeholder="Ex. blanquette, surface plan de travail, eau" /></div>
-                  <div><Label htmlFor="lv-doc">Rapport ou dossier du passage (photo ou PDF)</Label><Input id="lv-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /><p className="mt-1 text-[11px] text-muted">Facultatif, 5 Mo en tout ; vous pourrez l&apos;ajouter quand le rapport arrive.</p></div>
+                  <div><Label htmlFor="lv-doc">Rapport ou dossier du passage (photo ou PDF)</Label><Input id="lv-doc" name="doc" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="h-auto py-2" /><p className="mt-1 text-xs text-muted">Facultatif, 5 Mo en tout ; vous pourrez l&apos;ajouter quand le rapport arrive.</p></div>
                 </ActionForm>
               </Card>
             )}
@@ -100,14 +100,14 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                   <li className="font-semibold">{c.providerName}</li>
                   <li className="text-muted">{c.visitsPerYear ? `${c.visitsPerYear} passage(s) par an` : "Fréquence : Donnée manquante"}{c.startsOn ? ` · du ${fr(c.startsOn)}` : ""}{c.endsOn ? ` au ${fr(c.endsOn)}` : ""}</li>
                   {(c.contactPhone || c.contactEmail) && <li className="text-muted">{[formatPhone(c.contactPhone), c.contactEmail].filter(Boolean).join(" · ")}</li>}
-                  <li className="pt-1"><span className="text-[13px] font-medium text-fg">Contrat signé</span>
+                  <li className="pt-1"><span className="text-meta font-medium text-fg">Contrat signé</span>
                     {!c.documents.length && !canManage ? <span className="text-muted"> : Donnée manquante</span> : <LabDocs kind="contrat" targetId={c.id} docs={c.documents} canEdit={canManage} addLabel={c.documents.length ? "Ajouter" : "Déposer le contrat"} />}
                   </li>
                 </ul>
               )}
               {canManage ? (
                 <details open={!c}>
-                  <summary className="cursor-pointer text-[13px] font-medium text-muted hover:text-fg">{c ? "Modifier le contrat" : "Ajouter le contrat"}</summary>
+                  <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">{c ? "Modifier le contrat" : "Ajouter le contrat"}</summary>
                   <ActionForm action={saveLabContractAction} hidden={{ establishmentId: est.id, id: c?.id ?? "" }} submit="Enregistrer le contrat" className="mt-2">
                     <div><Label htmlFor="lc-name" required>Laboratoire</Label><Input id="lc-name" name="providerName" required maxLength={160} defaultValue={c?.providerName ?? ""} /></div>
                     <div className="grid grid-cols-2 gap-2">

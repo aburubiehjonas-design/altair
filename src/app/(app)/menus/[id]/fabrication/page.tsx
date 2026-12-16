@@ -61,7 +61,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
 
       <article className="rounded-[var(--radius-card)] border border-border bg-surface p-6 print:border-0 print:bg-white print:p-0 print:text-black">
         <header className="mb-5 border-b border-border pb-3 print:border-black/30">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent print:text-black">Fiche de fabrication · {course}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent print:text-black">Fiche de fabrication · {course}</p>
           <h1 className="text-2xl font-semibold">{r.name}</h1>
           <p className="mt-1 text-sm text-muted print:text-black">Pour <strong className="text-fg print:text-black">{frDecimal(wanted.toString())} portion{wanted.gt(1) ? "s" : ""}</strong>{!factor.eq(1) && ` (recette de base × ${formatQuantity(factor.toDecimalPlaces(3, D.ROUND_HALF_UP))})`}{r.yieldQuantity && ` · rendement ${kitchenQty(new D(r.yieldQuantity).times(factor), r.yieldUnit!)}`}</p>
         </header>
@@ -76,7 +76,7 @@ export default async function ProductionSheetPage({ params, searchParams }: { pa
                     <span className="inline-block h-4 w-4 shrink-0 rounded border border-border-strong print:border-black" aria-hidden />
                     <span>{l.name}{l.kind === "recipe" && <> <Badge className="print:hidden">préparation</Badge>{link && <Link href={`/menus/${l.line.subRecipeId}/fabrication?portions=${link}`} className="ml-2 text-xs text-accent underline underline-offset-2 print:hidden">sa fiche</Link>}</>}</span>
                   </span>
-                  <span className="num whitespace-nowrap text-right font-semibold">{kitchenQty(q, l.line.unit)}{net && <span className="block text-[11px] font-normal text-muted print:text-black">brut · net {kitchenQty(net, l.line.unit)} (perte {frDecimal(l.line.wastePct!)} %)</span>}</span>
+                  <span className="num whitespace-nowrap text-right font-semibold">{kitchenQty(q, l.line.unit)}{net && <span className="block text-xs font-normal text-muted print:text-black">brut · net {kitchenQty(net, l.line.unit)} (perte {frDecimal(l.line.wastePct!)} %)</span>}</span>
                 </li>
               ))}
             </ul>

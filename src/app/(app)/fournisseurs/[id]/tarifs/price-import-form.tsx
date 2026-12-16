@@ -63,7 +63,7 @@ export function PriceImportForm({ supplierId, today, thresholdPct, alertsLink = 
           </fieldset>
         )}
         <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <legend className="mb-1 text-[11px] text-muted">Les prix du fichier sont</legend>
+          <legend className="mb-1 text-xs text-muted">Les prix du fichier sont</legend>
           <label className="flex items-center gap-2"><input type="radio" name="basis" value="unit" defaultChecked className="h-4 w-4 accent-[var(--accent)]" /> par unité de stock (kg, L, pièce…)</label>
           <label className="flex items-center gap-2"><input type="radio" name="basis" value="pack" className="h-4 w-4 accent-[var(--accent)]" /> par colis (divisés par le contenu du colis)</label>
         </fieldset>
@@ -178,9 +178,9 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
                 <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
                   <td>{ok ? <input type="checkbox" aria-label={`Appliquer ${x.itemName}`} checked={checked.has(x.line)} onChange={() => toggle(x.line)} className="h-4 w-4 accent-[var(--accent)]" />
                     : x.proposal ? <input type="checkbox" aria-label={`Créer ${x.proposal.name}`} checked={creating.has(x.line)} onChange={() => toggleCreate(x.line)} className="h-4 w-4 accent-[var(--accent)]" data-price-create /> : null}</td>
-                  <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-[11px] text-muted">{x.ref}</span>}<span className="block text-[11px] text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
-                  <td>{x.itemName ? <>{x.itemName}<span className="block text-[11px] text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></>
-                    : x.proposal ? <><span className="font-medium text-accent">Nouveau produit</span><span className="block text-[11px] text-muted">{[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}</span></> : "—"}</td>
+                  <td><span className="font-medium">{x.name ?? x.ref}</span>{x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}<span className="block text-xs text-muted">ligne {x.line} · {x.rawPrice || "sans prix"}</span></td>
+                  <td>{x.itemName ? <>{x.itemName}<span className="block text-xs text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span></>
+                    : x.proposal ? <><span className="font-medium text-accent">Nouveau produit</span><span className="block text-xs text-muted">{[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}</span></> : "—"}</td>
                   <td className="num text-right">{x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}</td>
                   <td className="num text-right font-medium">{x.proposal ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}` : x.newPrice ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}` : "—"}</td>
                   <td className={cn("num text-right", x.status === "hausse_forte" && "font-semibold text-danger", x.status === "baisse" && "text-success")}>
@@ -193,7 +193,7 @@ function Preview({ supplierId, baseSupplierId, state, thresholdPct, alertsLink }
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-muted">Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis relancez l&apos;import. Les factures restent la référence pour la valeur du stock.</p>
+      <p className="text-xs text-muted">Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis relancez l&apos;import. Les factures restent la référence pour la valeur du stock.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={p || (!selected.length && !toCreate.length)} data-price-apply>{toCreate.length ? `Enregistrer : ${selected.length} prix et ${toCreate.length} nouveau${toCreate.length > 1 ? "x" : ""} produit${toCreate.length > 1 ? "s" : ""}` : `Appliquer ${selected.length} prix`}</Button>
         {r.status === "error" && <Alert tone="danger" title={r.message!} />}

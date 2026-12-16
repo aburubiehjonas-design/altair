@@ -24,7 +24,7 @@ function ModuleRolesField({ prefix, packs, roles, role, isOwner }: { prefix: str
   return (
     <div className="space-y-3" data-module-roles>
       <fieldset>
-        <legend className="text-[13px] font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
+        <legend className="text-meta font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
         <p className="mb-2 text-xs text-muted">La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.</p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[460px] border-separate border-spacing-y-1.5 text-sm">
@@ -62,14 +62,14 @@ function RoleScope({ prefix, ests, packs, role = null, moduleRoles = {}, all = t
     <>
       <ModuleRolesField prefix={prefix} packs={packs} roles={moduleRoles} role={role === "module" ? null : role} isOwner={isOwner} />
       <fieldset className="space-y-2 text-sm">
-        <legend className="mb-1.5 text-[13px] font-medium text-fg/90">Établissements</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg/90">Établissements</legend>
         {restricted ? (
           <><input type="hidden" name="scope" value="restreint" /><p className="text-xs text-muted">Vous ne pouvez donner accès qu&apos;aux établissements de votre périmètre :</p></>
         ) : (<>
           <label className="flex items-center gap-2"><input type="radio" name="scope" value="tous" defaultChecked={allChecked} className="h-4 w-4 shrink-0" /> Tous (y compris les futurs)</label>
           <label className="flex items-center gap-2"><input type="radio" name="scope" value="restreint" defaultChecked={!allChecked} className="h-4 w-4 shrink-0" /> Seulement :</label>
         </>)}
-        <div className="flex flex-wrap gap-2 pl-6">{ests.map((e) => <label key={e.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-medium shadow-xs hover:border-border-strong"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="h-4 w-4 shrink-0" />{e.name}</label>)}</div>
+        <div className="flex flex-wrap gap-2 pl-6">{ests.map((e) => <label key={e.id} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:border-border-strong"><input type="checkbox" name="establishmentIds" value={e.id} defaultChecked={selected.includes(e.id)} className="h-4 w-4 shrink-0" />{e.name}</label>)}</div>
       </fieldset>
     </>
   );
@@ -89,19 +89,19 @@ export function MembersCard({ members, ests, packs, isOwner, restricted }: { mem
               : null}
             {!m.hidden && !m.lastLoginAt && (m.pendingInviteUntil ? <Badge tone="warning">invitation en attente</Badge> : <Badge tone="neutral">jamais connecté</Badge>)}
           </div>
-          <p className="mt-1 text-[13px] leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
+          <p className="mt-1 text-meta leading-snug text-muted">{m.email} · {m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}{m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}</p>
           {(m.customizable || m.editable) && <div className="mt-3 flex flex-wrap items-start gap-2 [&>*]:m-0 [&_button]:m-0">
-          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
+          {m.customizable && <Link href={`/administration/membres/${m.id}`} className="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2" data-custom-access>Ajouter ou retirer des accès</Link>}
           {/* v0.303 : suppression visible directement (avant : cachée dans « Modifier l'accès »). Jamais soi-même ni le propriétaire (editable). */}
-          {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-danger/25 bg-surface px-3 text-[13px] font-semibold text-danger shadow-xs hover:bg-danger/8"
+          {m.editable && <ActionForm action={removeMemberAction} hidden={{ id: m.id }} submit="Supprimer le membre" pending="Suppression…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-danger/25 bg-surface px-3 text-meta font-semibold text-danger shadow-xs hover:bg-danger/8"
             confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`} />}
           {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
-          {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && <ActionForm action={transferOwnershipAction} hidden={{ id: m.id }} submit="Lui transférer la direction" pending="Transfert…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && <ActionForm action={transferOwnershipAction} hidden={{ id: m.id }} submit="Lui transférer la direction" pending="Transfert…" className="space-y-0" buttonClass="inline-flex h-8 items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`} />}
           </div>}
           {m.editable && (
             <details className="mt-2">
-              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">Modifier l&apos;accès</summary>
               <div className="mt-3 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5">
                 <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer" buttonClass={small}>
                   <RoleScope prefix={`m-${m.id}`} ests={ests} packs={packs} role={m.role} moduleRoles={m.moduleRoles ?? {}} all={m.all} selected={m.establishments.map((e) => e.id)} isOwner={isOwner} restricted={restricted} />

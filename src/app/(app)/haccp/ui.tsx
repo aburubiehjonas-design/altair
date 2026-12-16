@@ -11,7 +11,7 @@ const FRESH_CLASS: Record<Freshness, string> = {
   missing: "bg-surface-3 text-muted",
 };
 export function FreshBadge({ f }: { f: Freshness }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4 ${FRESH_CLASS[f]}`}>{FRESHNESS_LABEL[f]}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold leading-4 ${FRESH_CLASS[f]}`}>{FRESHNESS_LABEL[f]}</span>;
 }
 
 /** Choix de l'établissement, affiché seulement s'il y en a plusieurs ; il s'applique dès qu'on le change (H-05). */

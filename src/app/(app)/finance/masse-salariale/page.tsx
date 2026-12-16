@@ -39,12 +39,12 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
         description="Prévu (planning) et réel (heures validées, sinon pointées) × taux horaire brut du contrat × (1 + coefficient de charges patronales), comparés au chiffre d'affaires importé. Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane."
         actions={
           <form method="get" action="/finance/masse-salariale" className="flex flex-wrap items-end gap-2" aria-label="Choisir l'établissement et la période">
-            <div><label htmlFor="ms-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="ms-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]">
+            <div><label htmlFor="ms-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="ms-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
-            <div><label htmlFor="ms-du" className="mb-1 block text-[11px] text-muted">Du</label><Input id="ms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-[13px]" /></div>
-            <div><label htmlFor="ms-au" className="mb-1 block text-[11px] text-muted">Au</label><Input id="ms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-[13px]" /></div>
+            <div><label htmlFor="ms-du" className="mb-1 block text-xs text-muted">Du</label><Input id="ms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" /></div>
+            <div><label htmlFor="ms-au" className="mb-1 block text-xs text-muted">Au</label><Input id="ms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" /></div>
             <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />

@@ -71,7 +71,7 @@ export function OfferFields({ prefix, unit, units, suppliers, itemName, initial 
           <input type="hidden" name="contentUnit" value={unit} />
         </>
       )}
-      <p className="text-[13px] text-muted" data-offer-preview>
+      <p className="text-meta text-muted" data-offer-preview>
         {preview ?? (n ? "" : `Sans conditionnement, le produit se commande à l'unité (${unitWord}).`)}
         {preview && <> · c&apos;est ce prix qui part dans le panier et le bon de commande.</>}
       </p>

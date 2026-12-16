@@ -46,7 +46,7 @@ export function ExpenseForm({ establishments, defaults }: { establishments: { id
         <div className="sm:col-span-2">
           <Label htmlFor="x-rec" required>Récurrence</Label>
           <Select id="x-rec" name="recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>{RECURRENCES.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</Select>
-          {recurring && <p className="mt-1 text-[11px] text-muted">Saisie une fois : le montant est celui de chaque échéance, réparti ensuite au prorata des jours sur la période analysée.</p>}
+          {recurring && <p className="mt-1 text-xs text-muted">Saisie une fois : le montant est celui de chaque échéance, réparti ensuite au prorata des jours sur la période analysée.</p>}
           <FieldError id="x-rec-err" message={err("recurrence")} />
         </div>
         <div>

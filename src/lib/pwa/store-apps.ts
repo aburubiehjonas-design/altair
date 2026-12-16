@@ -35,9 +35,6 @@ export const STORE_APPS: readonly StoreAppDef[] = data.apps;
 /** Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. */
 export const STORE_COMMON_PATHS: readonly string[] = data.common;
 
-/** Marque ajoutée au user-agent par l'application native. */
-export const STORE_UA_MARK = "AltairApp";
-
 /** Application des stores qui fait la requête (d'après le user-agent), sinon null. */
 export function storeAppFromUserAgent(ua: string | null | undefined): StoreAppDef | null {
   const m = /\bAltairApp\/([a-z-]+)/.exec(ua ?? "");

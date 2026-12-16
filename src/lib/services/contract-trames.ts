@@ -21,7 +21,7 @@ let builtIn: Map<string, { trameTitle: string; fileName: string; bytes: Uint8Arr
 export function builtInTrames() {
   if (builtIn) return builtIn;
   const map = new Map<string, { trameTitle: string; fileName: string; bytes: Uint8Array }>();
-  const dir = path.join(process.cwd(), "trames", "cdi");
+  const dir = path.join(/* turbopackIgnore: true */ process.cwd(), "trames", "cdi");
   let names: string[] = [];
   try { names = readdirSync(dir).filter((n) => /\.docx$/i.test(n)).sort(); } catch { names = []; }
   for (const name of names) {

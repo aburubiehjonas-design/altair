@@ -35,8 +35,8 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
         description="Qui sait tenir quel poste, de « en formation » à « référent ». Les postes tenus par moins de deux personnes autonomes sont signalés : une absence suffit à les bloquer." />
       <DevelopmentNav canManage={canManage} />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer">
-        {scope.establishments.length > 1 && <div><label htmlFor="k-e" className={fieldLabel}>Établissement</label><Select id="k-e" name="e" defaultValue={scope.selection} className="h-9 text-[13px]"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
-        <div><label htmlFor="k-t" className={fieldLabel}>Équipe</label><Select id="k-t" name="equipe" defaultValue={team ?? ""} className="h-9 text-[13px]"><option value="">Toutes</option>{teams.map((t) => <option key={t}>{t}</option>)}</Select></div>
+        {scope.establishments.length > 1 && <div><label htmlFor="k-e" className={fieldLabel}>Établissement</label><Select id="k-e" name="e" defaultValue={scope.selection} className="h-9 text-meta"><option value="all">Tous</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
+        <div><label htmlFor="k-t" className={fieldLabel}>Équipe</label><Select id="k-t" name="equipe" defaultValue={team ?? ""} className="h-9 text-meta"><option value="">Toutes</option>{teams.map((t) => <option key={t}>{t}</option>)}</Select></div>
         <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
 
@@ -57,7 +57,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                     <tbody>
                       {m.employees.map((e) => (
                         <tr key={e.id}>
-                          <td><Link href={`/equipe/${e.id}`} className="font-medium hover:text-accent">{e.name}</Link><p className="text-[11px] text-muted">{e.position ?? e.team}</p></td>
+                          <td><Link href={`/equipe/${e.id}`} className="font-medium hover:text-accent">{e.name}</Link><p className="text-xs text-muted">{e.position ?? e.team}</p></td>
                           {m.skills.map((k) => {
                             if (!m.relevant(k.id, e.team)) return <td key={k.id} className="text-center text-muted">·</td>;
                             const lv = m.level(e.id, k.id);
@@ -70,7 +70,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                                       <option value="">—</option>{SKILL_LEVELS.map((l) => <option key={l.level} value={l.level}>{l.short} {l.label}</option>)}
                                     </select>
                                   </>
-                                ) : lv === null ? <span className="text-muted">—</span> : <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${CELL[lv]}`} title={skillLevelLabel(lv)}>{SKILL_LEVELS[lv]!.short}</span>}
+                                ) : lv === null ? <span className="text-muted">—</span> : <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${CELL[lv]}`} title={skillLevelLabel(lv)}>{SKILL_LEVELS[lv]!.short}</span>}
                               </td>
                             );
                           })}
@@ -85,7 +85,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                 </div>
               </GridWrapper>
             )}
-            <p className="mt-3 text-[11px] text-muted">Seuil de fragilité : moins de {MIN_COVERAGE} personnes au niveau « {skillLevelLabel(AUTONOMOUS_LEVEL)} » ou plus. Les évaluations sont datées et tracées.</p>
+            <p className="mt-3 text-xs text-muted">Seuil de fragilité : moins de {MIN_COVERAGE} personnes au niveau « {skillLevelLabel(AUTONOMOUS_LEVEL)} » ou plus. Les évaluations sont datées et tracées.</p>
           </Card>
           {canManage && (
             <Card className="mt-6 max-w-2xl">
@@ -93,7 +93,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
               <ul className="mb-3 divide-y divide-border/60 text-sm">
                 {m.skills.map((k) => (
                   <li key={k.id} className="flex items-center justify-between gap-2 py-1.5">
-                    <span>{k.name} {k.team && <span className="text-[11px] text-muted">· {k.team}</span>}</span>
+                    <span>{k.name} {k.team && <span className="text-xs text-muted">· {k.team}</span>}</span>
                     <ActionForm action={archiveSkillAction} hidden={{ id: k.id }} submit="Retirer" buttonClass={buttonClass("ghost", "sm")} className="space-y-0" />
                   </li>
                 ))}

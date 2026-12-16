@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { addTracePhotosAction, removeTracePhotoAction } from "../actions";
 import type { FormState } from "@/components/ui/action-form";
@@ -35,8 +36,7 @@ export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerStat
       {picker.photos.length > 0 && (
         <ul className="flex flex-wrap gap-2">{picker.photos.map((p, i) => (
           <li key={p.url} className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
+            <Img src={p.url} alt={`Photo ${i + 1}`} className="h-24 w-24 rounded-xl border border-border object-cover" />
             <button type="button" onClick={() => picker.remove(i)} aria-label={`Retirer la photo ${i + 1}`} className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation"><span className="grid h-8 w-8 place-items-center rounded-full border border-border bg-surface text-lg leading-none text-danger shadow-xs" aria-hidden>×</span></button>
           </li>
         ))}</ul>
@@ -47,7 +47,7 @@ export function PhotoPicker({ picker, busy, onFiles }: { picker: PhotoPickerStat
           <label htmlFor="tr-gallery" className={`${tile} h-20`}><span className="text-2xl leading-none" aria-hidden>＋</span><span className="text-sm font-semibold">Choisir dans la galerie</span></label>
         </div>
       )}
-      <p className="text-[11px] text-muted">{picker.photos.length ? `${picker.photos.length} photo(s) prête(s). ` : ""}Jusqu&apos;à {MAX_PER_SEND} photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.</p>
+      <p className="text-xs text-muted">{picker.photos.length ? `${picker.photos.length} photo(s) prête(s). ` : ""}Jusqu&apos;à {MAX_PER_SEND} photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.</p>
     </div>
   );
 }
@@ -79,8 +79,7 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
         {photoIds.map((p, i) => (
           <li key={p} className="relative">
             <a href={`/haccp/tracabilite/photo/${p}`} target="_blank" rel="noopener">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/haccp/tracabilite/photo/${p}`} alt={`${label} : photo ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />
+              <Img src={`/haccp/tracabilite/photo/${p}`} alt={`${label} : photo ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />
             </a>
             {canEdit && (
               <form action={remove} onSubmit={(e) => { if (!confirm("Retirer cette photo ? Elle ne s'affichera plus mais reste gardée dans l'historique HACCP.")) e.preventDefault(); }}>
@@ -90,12 +89,12 @@ export function TracePhotos({ id, photoIds, label, canEdit }: { id: string; phot
             )}
           </li>
         ))}
-        {!photoIds.length && !canEdit && <li className="grid h-16 w-16 place-items-center rounded-[10px] border border-dashed border-border-strong text-[11px] leading-tight text-muted">sans photo</li>}
+        {!photoIds.length && !canEdit && <li className="grid h-16 w-16 place-items-center rounded-[10px] border border-dashed border-border-strong text-xs leading-tight text-muted">sans photo</li>}
         {canEdit && (
           <li>
             <form ref={form}>
               <input ref={input} id={`add-${id}`} type="file" accept="image/*" multiple className="sr-only" onChange={(e) => void send(e.target.files)} />
-              <label htmlFor={`add-${id}`} aria-label={`Ajouter des photos à ${label}`} className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft text-[11px] font-semibold leading-tight text-accent touch-manipulation">
+              <label htmlFor={`add-${id}`} aria-label={`Ajouter des photos à ${label}`} className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-accent/50 bg-accent-soft text-xs font-semibold leading-tight text-accent touch-manipulation">
                 <span className="text-xl leading-none" aria-hidden>＋</span>{busy || adding ? "Envoi…" : "Photo"}
               </label>
             </form>

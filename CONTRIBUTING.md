@@ -1,0 +1,60 @@
+# Contribuer à ALTAIR
+
+Ce guide dit comment une modification va d'une idée à la production. Les règles de fond (argent, multi-organisation,
+journal, secrets) sont dans [CLAUDE.md](CLAUDE.md) : elles s'appliquent à tout le monde, humain ou agent.
+
+## 1. Une branche, une pull request
+
+- Une branche par tâche, partie de `main` à jour. Pull request ouverte en brouillon, décrite en français :
+  ce qui change, ce qui a été vérifié, ce qui reste à décider.
+- **Une fusion sur `main` met en ligne** (la CI construit l'image et déploie). Rien n'est fusionné sans l'accord du
+  porteur du projet pour ce lot précis.
+- Commits en français, à l'impératif ou au nom du lot (« Achats lot 2 : … »). Auteur : adresse `noreply` GitHub,
+  jamais une adresse personnelle (dépôt public).
+
+## 2. Écrire le code
+
+- Un écran lit et écrit par un service (`src/lib/services/`), jamais par `db` directement.
+- Un service commence par `assertPermission`, filtre `organization_id`, vérifie l'établissement (`requireEstablishment`)
+  et appelle `writeAudit` pour chaque écriture.
+- Montants : `Money` / `toDecimal` (`src/lib/finance`). Une donnée absente s'affiche « Donnée manquante », jamais 0.
+- React : pas d'effet qui recopie un état dans un autre ; utilisez les hooks de `src/lib/react/`. Images : `Img`
+  (`src/components/ui/img.tsx`). Une exception de lint porte toujours sa raison :
+  `// eslint-disable-next-line règle -- pourquoi`.
+- Base : modifier `src/lib/db/schema.ts`, puis `pnpm db:generate`. Une table avec `organization_id` termine sa
+  migration par `SELECT altair_enable_tenant_rls();`. Un numéro de migration renuméroté reçoit un `when` croissant
+  dans `drizzle/meta/_journal.json`, sinon la production l'ignore.
+- Données réelles (clients, salariés, tarifs) : jamais dans le dépôt. Secrets : uniquement `.env.local`.
+
+## 3. Vérifier avant de pousser
+
+```bash
+pnpm typecheck && pnpm lint && pnpm lint:dead
+pnpm test                      # unitaires + intégration
+pnpm build                     # puis pnpm start et pnpm test:e2e pour un changement d'écran
+```
+
+La CI refait tout : tests en 4 parts avec la couverture (fusionnée, plancher dans `scripts/coverage-floor.mjs`),
+contrôles (typage, lint, code mort, failles des dépendances, build), parcours e2e et accessibilité. Une pull request ne
+se fusionne que toute verte. Les parcours e2e sont rangés par module (`tests/e2e/parcours/`) : pour en relancer un,
+`E2E_ONLY=06-haccp pnpm test:e2e`. Un changement des applications des stores (`mobile/`) les compile et lance HACCP et
+POINTEUSE dans un émulateur Android (`mobile.yml`).
+
+## 4. Chaque version
+
+Le numéro de version est attribué au moment de la fusion (plusieurs lots avancent en parallèle) ; il ne descend jamais.
+Une nouvelle version met à jour, dans le même commit :
+
+| Fichier | Quoi |
+|---|---|
+| `package.json` | `version` |
+| `CHANGELOG.md` | Entrée `[x.y.z]` détaillée |
+| `src/lib/releases.ts` | Note en langage simple pour la page « Nouveautés » (un test vérifie qu'elle correspond) |
+| `DECISIONS.md` | Un ADR si un choix technique est fait |
+| `KNOWN_ISSUES.md` | Les limites qui restent (identifiants K-…) |
+| `ROADMAP.md`, `TASKS.md` | L'avancement |
+
+## 5. Après la fusion
+
+Suivre le déploiement jusqu'au contrôle de santé (« CI et déploiement » sur `main`). Si la nouvelle image ne répond
+pas, l'ancienne reste en ligne. Procédures d'incident : [docs/exploitation/RUNBOOK.md](docs/exploitation/RUNBOOK.md).

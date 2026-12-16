@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
@@ -24,17 +25,18 @@ export function StartForm({ establishmentId, kinds, products }: { establishmentI
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") { setTemp(""); ref.current?.reset(); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); }
+  useEffect(() => { if (s.status === "success") { ref.current?.reset(); } }, [s]);
   const def = kinds.find((k) => k.code === kind)!;
   const out = temp !== "" && !Number.isNaN(num(temp)) && ((kind === "coeur_chaud" && num(temp) < 63) || (kind === "coeur_froid" && num(temp) > 3));
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Contrôle</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
         <div className="grid grid-cols-2 gap-2">{kinds.map((k) => (
-          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-[13px] leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-[11px] leading-snug text-muted">{k.rule}</span>
+          <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold">{k.label}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
           </button>
         ))}</div>
       </fieldset>

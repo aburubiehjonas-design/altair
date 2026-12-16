@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { archiveCoolingMethodAction, coolingMeasureAction, saveCoolingMethodAction, startCoolingAction } from "./actions";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
@@ -26,7 +27,7 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success") setTemp(""); }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); }
   const m = methods.find((x) => x.id === methodId);
   const low = temp !== "" && !Number.isNaN(num(temp)) && num(temp) < 63;
   return (
@@ -35,10 +36,10 @@ export function StartCoolingForm({ establishmentId, methods, products }: { estab
       <input type="hidden" name="methodId" value={methodId} />
       <div><Label htmlFor="cr-p" required>Produit</Label><Input id="cr-p" name="productLabel" required maxLength={160} list="cr-products" className={big} placeholder="Ex. blanquette de veau" /></div>
       <datalist id="cr-products">{products.map((p) => <option key={p} value={p} />)}</datalist>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg">Méthode</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg">Méthode</legend>
         <div className="grid grid-cols-2 gap-2">{methods.map((k) => (
-          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-[13px] leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-            <span className="block font-semibold">{k.name}</span><span className="mt-0.5 block text-[11px] leading-snug text-muted">{k.hint}</span>
+          <button key={k.id} type="button" aria-pressed={methodId === k.id} onClick={() => setMethodId(k.id)} className={`flex min-h-16 flex-col items-start justify-start rounded-[10px] border px-3 py-2.5 text-left text-meta leading-snug text-fg touch-manipulation ${methodId === k.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
+            <span className="block font-semibold">{k.name}</span><span className="mt-0.5 block text-xs leading-snug text-muted">{k.hint}</span>
           </button>
         ))}</div>
       </fieldset>
@@ -68,7 +69,7 @@ export function MeasureForm({ id, establishmentId, startAt, lastAt, exitAt, targ
   const [note, setNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20_000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (s.status === "success") { setTemp(""); setNote(""); } }, [s]);
+  if (useChanged(s) && s.status === "success") { setTemp(""); setNote(""); }
   const start = Date.parse(startAt);
   const elapsed = Math.max(0, Math.round((now - start) / 60_000));
   const target = num(targetTemp);

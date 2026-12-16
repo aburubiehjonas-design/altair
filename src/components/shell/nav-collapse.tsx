@@ -1,11 +1,13 @@
 "use client";
 import { ChevronsLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useClientValue } from "@/lib/react/use-client-value";
 
 /** Replie le menu latéral en rail d'icônes (ordinateur) pour laisser toute la largeur au contenu ; le choix est mémorisé sur l'appareil. */
 export function NavCollapse() {
-  const [rail, setRail] = useState(false);
-  useEffect(() => setRail(document.documentElement.dataset.nav === "rail"), []);
+  const initial = useClientValue(() => document.documentElement.dataset.nav === "rail", false);
+  const [chosen, setRail] = useState<boolean | null>(null);
+  const rail = chosen ?? initial;
   const toggle = () => {
     const next = !rail;
     if (next) document.documentElement.dataset.nav = "rail"; else delete document.documentElement.dataset.nav;

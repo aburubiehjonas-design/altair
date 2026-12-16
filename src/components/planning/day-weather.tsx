@@ -30,12 +30,12 @@ export function DayWeatherBadge({ w, station, className, date }: { w: DayWeather
   if (!max && !min && !w.icon) return null;
   const I = w.icon ? ICONS[w.icon] : null;
   return (
-    <span className={cn("num inline-flex items-center gap-1 text-[12px] font-normal leading-none", w.kind === "prevision" && "opacity-80", className)}
+    <span className={cn("num inline-flex items-center gap-1 text-xs font-normal leading-none", w.kind === "prevision" && "opacity-80", className)}
       title={weatherTitle(w, station)} data-day-weather={date} data-weather-kind={w.kind}>
       {I && <I.C className={cn("h-4 w-4 shrink-0", I.cls)} aria-label={I.label} />}
       {max && <span className="font-semibold text-fg">{max}</span>}
       {min && <span className="text-muted">{min}</span>}
-      {rain && <span className="text-[11px] text-[#2F6DB5]">{rain}</span>}
+      {rain && <span className="text-xs text-[#2F6DB5]">{rain}</span>}
     </span>
   );
 }

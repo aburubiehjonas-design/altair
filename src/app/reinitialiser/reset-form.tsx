@@ -1,22 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
+import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { resetAction, resetInfoAction, type ResetState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function ResetForm() {
-  const [token, setToken] = useState("");
-  const [info, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
+  const urlToken = useUrlToken();
+  const token = urlToken ?? "";
+  const [loaded, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
+  const info = urlToken === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (m?.[1]) {
-      const t = decodeURIComponent(m[1]);
-      setToken(t);
-      history.replaceState(null, "", window.location.pathname);
-      void resetInfoAction(t).then(setInfo);
-    } else setInfo(null);
-  }, []);
+    if (!token) return;
+    hideUrlToken();
+    void resetInfoAction(token).then(setInfo);
+  }, [token]);
   const [state, action, pending] = useActionState<ResetState, FormData>(resetAction, { error: null });
   if (info === undefined) return <p role="status" className="text-sm text-muted">Vérification du lien…</p>;
   if (!info) return <p role="alert" className="text-sm text-muted">Ce lien n&apos;est plus valable (déjà utilisé ou expiré). <Link href="/mot-de-passe-oublie" className="text-accent hover:underline">Refaire une demande</Link></p>;

@@ -68,7 +68,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
             <div className="sm:col-span-2"><Label htmlFor="m-name" required>Nom</Label><Input id="m-name" required maxLength={120} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Ex. Menu Saint-Valentin, Menu séminaire" /></div>
             <div><Label htmlFor="m-cat">Catégorie</Label>
               <Select id="m-cat" value={v.category} onChange={(e) => set("category", e.target.value)}>{MENU_CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</Select>
-              <p className="mt-1 text-[11px] text-muted">{MENU_CATEGORIES.find((c) => c.code === v.category)?.hint}</p></div>
+              <p className="mt-1 text-xs text-muted">{MENU_CATEGORIES.find((c) => c.code === v.category)?.hint}</p></div>
             {establishments.length > 1 && <div><Label htmlFor="m-est">Établissement</Label>
               <Select id="m-est" value={v.establishmentId} onChange={(e) => set("establishmentId", e.target.value)}>{establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>}
             <div><Label htmlFor="m-occ">Occasion</Label>
@@ -89,7 +89,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
               <button type="button" className="col-span-2 h-11 rounded-[10px] border border-dashed border-border-strong px-3 text-left text-xs font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-accent lg:h-8" onClick={() => setV((o) => ({ ...o, availableFrom: dated.from, availableTo: dated.to }))}>
                 Utiliser les dates de l&apos;occasion : {dated.from.split("-").reverse().join("/")}{dated.to !== dated.from ? ` au ${dated.to.split("-").reverse().join("/")}` : ""}</button>
             )}
-            <p className="col-span-2 text-[11px] text-muted">Sans dates, le menu est proposé toute l&apos;année. Avec des dates, il s&apos;active et se termine tout seul.</p>
+            <p className="col-span-2 text-xs text-muted">Sans dates, le menu est proposé toute l&apos;année. Avec des dates, il s&apos;active et se termine tout seul.</p>
             <div><Label htmlFor="m-min">Convives minimum</Label><Input id="m-min" type="number" inputMode="numeric" min={1} value={v.minGuests} onChange={(e) => set("minGuests", e.target.value)} /></div>
             <div><Label htmlFor="m-max">Convives maximum</Label><Input id="m-max" type="number" inputMode="numeric" min={1} value={v.maxGuests} onChange={(e) => set("maxGuests", e.target.value)} /></div>
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={v.active} onChange={(e) => set("active", e.target.checked)} />Menu actif (proposé aux demandes de groupe)</label>
@@ -126,7 +126,7 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
       {recipes.length > 0 && (
         <Card className="min-w-0" data-formula-courses>
           <h2 className="mb-1 text-[15px] font-semibold text-fg">Composition et coût de la formule</h2>
-          <p className="mb-3 text-[13px] leading-snug text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
+          <p className="mb-3 text-meta leading-snug text-muted">Une étape par moment du repas (entrée, plat, dessert…). Mettez plusieurs plats dans une étape quand le client choisit, avec un supplément si un plat coûte plus cher : ALTAIR calcule le coût du choix le moins cher au plus cher, et la marge de chaque cas.</p>
           <ol className="space-y-3">{v.courses.map((c, i) => {
             const code = COURSE_CODE[c.label.trim().toLowerCase()] ?? null;
             const first = code ? recipes.filter((r) => r.course === code) : [];
@@ -151,9 +151,9 @@ export function SetMenuForm({ id, initial, establishments, recipes, today }: {
                           {first.length > 0 && <optgroup label={c.label}>{first.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</optgroup>}
                           <optgroup label={first.length ? "Autres fiches" : "Fiches techniques"}>{others.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</optgroup>
                         </Select>
-                        <span className="mt-0.5 block text-[11px] text-muted">{x.recipeId ? (r?.cost ? `coût ${formatEUR(Money.of(r.cost))}` : "coût : Donnée manquante") : ""}</span></div>
+                        <span className="mt-0.5 block text-xs text-muted">{x.recipeId ? (r?.cost ? `coût ${formatEUR(Money.of(r.cost))}` : "coût : Donnée manquante") : ""}</span></div>
                       <div><Label htmlFor={`mc-${i}-${k}-sup`}>Supplément TTC</Label>
-                        <Input id={`mc-${i}-${k}-sup`} inputMode="decimal" value={x.supplementTtc} onChange={(e) => setChoice(i, k, { supplementTtc: e.target.value })} placeholder="0,00" /><span className="mt-0.5 block text-[11px]">&nbsp;</span></div>
+                        <Input id={`mc-${i}-${k}-sup`} inputMode="decimal" value={x.supplementTtc} onChange={(e) => setChoice(i, k, { supplementTtc: e.target.value })} placeholder="0,00" /><span className="mt-0.5 block text-xs">&nbsp;</span></div>
                       <button type="button" aria-label="Retirer ce plat" className="mb-5 grid h-11 w-11 place-items-center rounded-[10px] border border-border bg-surface text-danger shadow-xs hover:border-danger/40 hover:bg-danger/8 lg:h-9 lg:w-9"
                         onClick={() => setCourse(i, { choices: c.choices.filter((_, j) => j !== k) })}><Trash2 className="h-4 w-4" aria-hidden /></button>
                     </li>

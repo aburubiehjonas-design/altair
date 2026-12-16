@@ -79,7 +79,7 @@ export default async function CleaningPlanPage({ searchParams }: { searchParams:
                         <li key={t.id} className={`flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 ${t.archivedAt ? "opacity-50" : ""}`}>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">{t.name}{t.archivedAt && <Badge className="ml-2">retiré</Badge>}</p>
-                            <p className="text-[11px] text-muted">{cleaningFrequencyLabel(t.frequency)}{t.method ? ` · ${t.method}` : ""}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}</p>
+                            <p className="text-xs text-muted">{cleaningFrequencyLabel(t.frequency)}{t.method ? ` · ${t.method}` : ""}{t.dueBy ? ` · avant ${t.dueBy.replace(":", " h ")}` : ""}</p>
                           </div>
                           {!zone.archivedAt && <Controls kind="task" id={t.id} name={t.name} archived={!!t.archivedAt} first={ti <= 0} last={ti === live.length - 1} editHref={`${base}&poste=${t.id}`} />}
                         </li>

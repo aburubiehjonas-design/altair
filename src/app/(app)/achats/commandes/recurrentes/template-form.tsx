@@ -33,20 +33,20 @@ export function TemplateForm({ id, establishments, suppliers, items, initial }: 
         <div><Label htmlFor="t-est" required>Établissement</Label><Select id="t-est" value={head.establishmentId} onChange={(e) => setHead({ ...head, establishmentId: e.target.value })}>{establishments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
       </div>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-medium text-fg/90">Préparer le brouillon automatiquement le</legend>
+        <legend className="mb-2 text-meta font-medium text-fg/90">Préparer le brouillon automatiquement le</legend>
         <div className="flex flex-wrap gap-2">{WEEKDAYS.map((d) => {
           const on = days.includes(d.n);
           return <button key={d.n} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== d.n) : [...x, d.n].sort()))}
             className={`h-11 min-w-14 rounded-[10px] border px-3 text-sm font-semibold ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`}>{d.short}</button>;
         })}</div>
-        <p className="mt-1 text-[11px] text-muted">Aucun jour coché : la liste sert de modèle, préparée seulement quand vous cliquez « Préparer maintenant ».</p>
+        <p className="mt-1 text-xs text-muted">Aucun jour coché : la liste sert de modèle, préparée seulement quand vous cliquez « Préparer maintenant ».</p>
       </fieldset>
       <ul className="divide-y divide-border/60 rounded-xl border border-border">
         {lines.map((l, i) => {
           const it = byId.get(l.itemId);
           return (
             <li key={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-              <div className="min-w-0 flex-1"><p className="font-medium">{it?.name ?? "Produit archivé"}</p><p className="text-[11px] text-muted">{it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-medium">{it?.name ?? "Produit archivé"}</p><p className="text-xs text-muted">{it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}</p></div>
               <Stepper label={`Quantité ${it?.name ?? ""}`} value={l.amount} onChange={(v) => setLines((x) => x.map((y, k) => (k === i ? { ...y, amount: v } : y)))} invalid={!isNum(l.amount) || undefined} />
               <Button type="button" variant="ghost" size="sm" onClick={() => setLines((x) => x.filter((_, k) => k !== i))}>Retirer</Button>
             </li>

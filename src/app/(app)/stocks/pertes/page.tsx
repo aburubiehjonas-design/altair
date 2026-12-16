@@ -61,7 +61,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
       {!rows.length ? <EmptyState title="Aucune déclaration.">Les pertes (casse, DLC dépassée, repas du personnel, offert…) apparaissent ici ; chacune sort du stock et est valorisée au dernier prix connu.</EmptyState> : (
         <div className="overflow-x-auto rounded-3xl border border-border bg-surface shadow-xs" data-loss-list>
           <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+            <thead><tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
               <th className="px-5 py-3">Produit</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Motif</th><th className="px-3 py-3 text-right">Quantité</th><th className="px-3 py-3 text-right">Valeur HT</th><th className="px-3 py-3" />
             </tr></thead>
             <tbody>
@@ -71,7 +71,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
                     <span className="min-w-0"><Link href={`/stocks/produits/${loss.itemId}?e=${loss.establishmentId}`} className="font-semibold hover:text-accent">{name}</Link>
                       <span className="block text-xs text-muted">{[establishmentName, loss.comment].filter(Boolean).join(" · ")}</span></span></span></td>
                   <td className="num px-3 py-3">{day(loss.lossDate)}</td>
-                  <td className="px-3 py-3"><Badge tone="neutral">{reasonLabel(loss.reason)}</Badge>{loss.cancelledAt && <p className="mt-1 text-[11px]"><Badge>annulée</Badge> {loss.cancelReason}</p>}</td>
+                  <td className="px-3 py-3"><Badge tone="neutral">{reasonLabel(loss.reason)}</Badge>{loss.cancelledAt && <p className="mt-1 text-xs"><Badge>annulée</Badge> {loss.cancelReason}</p>}</td>
                   <td className="num px-3 py-3 text-right">{formatQuantity(loss.quantity)} {unit}</td>
                   <td className="num px-3 py-3 text-right font-semibold">{loss.value ? formatEUR(Money.of(loss.value)) : <span className="text-xs font-normal text-muted">Donnée manquante</span>}</td>
                   <td className="px-3 py-3 text-right">{canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}</td>

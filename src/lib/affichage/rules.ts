@@ -45,7 +45,6 @@ export const SOCIAL_FORMATS = [
   { code: "facebook_evenement", label: "Facebook · couverture d'événement (1920 × 1005 px)", w: 1920, h: 1005 },
   { code: "google", label: "Google · actualité de la fiche (1200 × 900 px)", w: 1200, h: 900 },
 ] as const;
-export type SocialFormatCode = (typeof SOCIAL_FORMATS)[number]["code"];
 export const socialByCode = (code: string) => SOCIAL_FORMATS.find((s) => s.code === code);
 /** Format de réseau correspondant à une taille libre en pixels, s'il y en a un. */
 export const socialFormat = (c: CustomSize | null | undefined) => (c && c.unit === "px" ? SOCIAL_FORMATS.find((s) => s.w === c.w && s.h === c.h) : undefined);

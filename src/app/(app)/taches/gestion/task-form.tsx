@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { saveTaskAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,7 +18,8 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
   const [freq, setFreq] = useState(initial.frequency);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); setFreq("daily"); setDays([]); } }, [s, initial.id]);
+  if (useChanged(s) && s.status === "success" && !initial.id) { setFreq("daily"); setDays([]); }
+  useEffect(() => { if (s.status === "success" && !initial.id) { ref.current?.reset(); } }, [s, initial.id]);
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -25,7 +27,7 @@ export function TaskForm({ establishmentId, initial, frequencies, categories, we
       <input type="hidden" name="frequency" value={freq} />
       {days.map((d) => <input key={d} type="hidden" name="weekday" value={d} />)}
       <div><Label htmlFor="t-title" required>Tâche</Label><Input id="t-title" name="title" required maxLength={120} defaultValue={initial.title} placeholder="Ex. Commande boucher, sortir les poubelles" /></div>
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">Quand</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">Quand</legend>
         <div className="grid grid-cols-2 gap-2">{frequencies.map((f) => (
           <button key={f.code} type="button" aria-pressed={freq === f.code} onClick={() => setFreq(f.code)} className={`min-h-11 rounded-[10px] border px-2 text-xs font-semibold text-fg ${freq === f.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{f.label}</button>
         ))}</div>

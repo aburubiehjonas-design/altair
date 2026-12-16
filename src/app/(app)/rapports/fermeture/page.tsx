@@ -50,13 +50,13 @@ export default async function ClosingReportPage({ searchParams }: { searchParams
 
       <form method="get" action="/rapports/fermeture" className="mb-3 flex flex-wrap items-end gap-2" aria-label="Choisir la journée et l'établissement">
         {many && <div>
-          <label htmlFor="f-e" className="mb-1.5 block text-[13px] font-medium text-fg/90">Établissement</label>
-          <Select id="f-e" name="e" defaultValue={q.establishmentId ?? ""} className="h-11 min-w-48 text-[13px] lg:h-9">
+          <label htmlFor="f-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
+          <Select id="f-e" name="e" defaultValue={q.establishmentId ?? ""} className="h-11 min-w-48 text-meta lg:h-9">
             {q.scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Select>
         </div>}
         {!many && q.establishmentId && <input type="hidden" name="e" value={q.establishmentId} />}
-        <div><label htmlFor="f-jour" className="mb-1.5 block text-[13px] font-medium text-fg/90">Journée</label><Input id="f-jour" type="date" name="jour" defaultValue={q.day} max={q.today} className="h-11 text-[13px] lg:h-9" required /></div>
+        <div><label htmlFor="f-jour" className="mb-1.5 block text-meta font-medium text-fg/90">Journée</label><Input id="f-jour" type="date" name="jour" defaultValue={q.day} max={q.today} className="h-11 text-meta lg:h-9" required /></div>
         <button type="submit" className={small}>Afficher</button>
         <Link href={nav(addDaysIso(q.day, -1))} className={`${small} inline-flex items-center`} data-closing-prev>Veille</Link>
         {q.day < q.today && <Link href={nav(addDaysIso(q.day, 1))} className={`${small} inline-flex items-center`} data-closing-next>Jour suivant</Link>}

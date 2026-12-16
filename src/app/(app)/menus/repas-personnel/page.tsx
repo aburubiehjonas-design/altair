@@ -78,8 +78,8 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
                         <tbody>{recap.people.map((x) => (
                           <tr key={x.key}>
                             <td>{x.name}</td>
-                            <td className="num text-right">{x.meals}{x.offered ? <span className="text-[11px] text-muted"> ({x.offered} off.)</span> : null}</td>
-                            <td className="num text-right">{formatEUR(x.cost)}{x.costUnknown ? <span className="block text-[11px] text-warning">{x.costUnknown} sans prix</span> : null}</td>
+                            <td className="num text-right">{x.meals}{x.offered ? <span className="text-xs text-muted"> ({x.offered} off.)</span> : null}</td>
+                            <td className="num text-right">{formatEUR(x.cost)}{x.costUnknown ? <span className="block text-xs text-warning">{x.costUnknown} sans prix</span> : null}</td>
                             <td className="num text-right">{formatEUR(x.paid)}</td>
                             <td className="num text-right">{x.employeeId ? (x.unvalued === x.meals ? <span className="text-warning">Donnée manquante</span> : formatEUR(x.benefit)) : "—"}</td>
                             <td className="num text-right">{x.shiftMeals === null ? "—" : x.shiftMeals !== x.meals ? <Badge tone="warning" title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés">{x.shiftMeals}</Badge> : x.shiftMeals}</td>
@@ -101,7 +101,7 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
                       <div className="min-w-0 flex-1">
                         <p><span className="font-medium text-fg">{r.employeeId ? `${r.firstName} ${r.lastName}` : `${r.beneficiaryName} (hors équipe)`}</span> · {r.recipeId ? <Link href={`/menus/${r.recipeId}`} className="text-accent hover:underline">{r.dishLabel}</Link> : r.dishLabel}</p>
                         <p className="text-xs text-muted">{frDay(r.mealDate)}{r.service ? ` · ${r.service}` : ""} · {mealPricingLabel(r.pricing)} · payé {eur(r.amountPaid)} · coût {eur(r.totalCost)} · {r.by}{r.comment ? ` · ${r.comment}` : ""}</p>
-                        {r.cancelledAt && <p className="text-[11px] text-danger">Annulé : {r.cancelReason}</p>}
+                        {r.cancelledAt && <p className="text-xs text-danger">Annulé : {r.cancelReason}</p>}
                       </div>
                       {canRecord && !r.cancelledAt && <CancelForm id={r.id} action={cancelStaffMealAction} />}
                     </li>
@@ -119,7 +119,7 @@ export default async function StaffMealsPage({ searchParams }: { searchParams: P
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0 rounded-xl bg-surface-2/60 p-4">
-      <p className="text-[13px] font-medium text-muted">{label}</p>
+      <p className="text-meta font-medium text-muted">{label}</p>
       <p className="num mt-2 text-[22px] font-bold leading-none tracking-tight text-fg">{value}</p>
       {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>

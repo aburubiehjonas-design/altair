@@ -40,7 +40,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
                   <span className="shrink-0 text-xs text-muted">{r.tables} table(s) · {r.seats} couv.</span>
                 </div>
                 <FloorCanvas width={r.room.widthCm} height={r.room.heightCm} items={toCanvas(r.items)} className="block h-auto w-full rounded-xl" title={`Aperçu : ${r.room.name}`} />
-                <p className="mt-3 text-[13px] font-medium text-accent group-hover:underline">{canManage ? "Ouvrir et modifier" : "Ouvrir"}</p>
+                <p className="mt-3 text-meta font-medium text-accent group-hover:underline">{canManage ? "Ouvrir et modifier" : "Ouvrir"}</p>
               </Link>
             ))}
           </div>

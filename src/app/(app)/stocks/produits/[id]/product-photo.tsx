@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
@@ -6,7 +7,7 @@ import { IDLE } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setItemPhotoAction } from "./photo-actions";
 
-const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+const small = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Photo du produit : automatique par défaut, ou celle du restaurant (prise au téléphone, réduite avant l'envoi). */
 export function ProductPhoto({ itemId, name, src, own, canManage }: { itemId: string; name: string; src: string; own: boolean; canManage: boolean }) {
@@ -27,8 +28,7 @@ export function ProductPhoto({ itemId, name, src, own, canManage }: { itemId: st
   return (
     <div data-product-photo>
       <div className="grid aspect-square w-full max-w-56 place-items-center overflow-hidden rounded-2xl border border-border bg-surface-2/60">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={`Photo : ${name}`} className={photo ? "h-full w-full object-cover" : "h-1/2 w-1/2 object-contain"} />
+        <Img src={src} alt={`Photo : ${name}`} className={photo ? "h-full w-full object-cover" : "h-1/2 w-1/2 object-contain"} />
       </div>
       <p className="mt-2 text-xs text-muted">{own ? "Photo déposée par le restaurant." : src.startsWith("/produits/phototheque/") ? "Photo de la photothèque ALTAIR, choisie d'après le nom." : "Photo trouvée automatiquement d'après le nom."}</p>
       {canManage && (

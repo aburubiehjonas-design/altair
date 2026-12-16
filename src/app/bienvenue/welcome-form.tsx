@@ -1,21 +1,20 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
+import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { acceptInviteAction, inviteInfoAction, type WelcomeState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function WelcomeForm() {
-  const [token, setToken] = useState("");
-  const [info, setInfo] = useState<{ name: string; email: string; organization: string } | null | undefined>(undefined);
+  const urlToken = useUrlToken();
+  const token = urlToken ?? "";
+  const [loaded, setInfo] = useState<{ name: string; email: string; organization: string } | null | undefined>(undefined);
+  const info = urlToken === null ? null : loaded;
   useEffect(() => {
-    const m = /(?:^#|&)jeton=([^&]+)/.exec(window.location.hash);
-    if (m?.[1]) {
-      const t = decodeURIComponent(m[1]);
-      setToken(t);
-      history.replaceState(null, "", window.location.pathname);
-      void inviteInfoAction(t).then(setInfo);
-    } else setInfo(null);
-  }, []);
+    if (!token) return;
+    hideUrlToken();
+    void inviteInfoAction(token).then(setInfo);
+  }, [token]);
   const [state, action, pending] = useActionState<WelcomeState, FormData>(acceptInviteAction, { error: null });
   if (info === undefined) return <p role="status" className="text-sm text-muted">Vérification du lien…</p>;
   if (!info) return <p role="alert" className="text-sm text-muted">Ce lien n&apos;est plus valable (déjà utilisé ou expiré). Demandez-en un nouveau à votre responsable.</p>;

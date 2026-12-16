@@ -125,15 +125,15 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
           {week.map((d) => (
             <section key={d.day} className={`min-w-0 rounded-2xl border bg-surface p-3 shadow-xs ${d.day === today ? "border-accent" : "border-border"}`} aria-label={fmt(d.day, { weekday: "long", day: "numeric", month: "long" })}>
               <Link href={link({ d: d.day, v: "jour" })} className="mb-2 block text-center hover:text-accent">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{fmt(d.day, { weekday: "short" }).replace(".", "")}</span>
+                <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted">{fmt(d.day, { weekday: "short" }).replace(".", "")}</span>
                 <span className="num block text-xl font-bold leading-tight tracking-[-0.02em]">{fmt(d.day, { day: "numeric" })}</span>
-                <span className="block text-[11px] text-muted">{d.count} rés. · {d.covers} couv.</span>
+                <span className="block text-xs text-muted">{d.count} rés. · {d.covers} couv.</span>
               </Link>
-              {d.services.length === 0 && <p className="text-center text-[11px] text-muted">Fermé</p>}
+              {d.services.length === 0 && <p className="text-center text-xs text-muted">Fermé</p>}
               {d.services.map((b) => (
                 <div key={b.service.id} className="mt-2">
-                  <p className="text-[11px] font-semibold text-muted">{b.service.name}{b.closed ? " · fermé" : ""}</p>
-                  {b.reservations.length === 0 ? <p className="text-[11px] text-muted">—</p> : (
+                  <p className="text-xs font-semibold text-muted">{b.service.name}{b.closed ? " · fermé" : ""}</p>
+                  {b.reservations.length === 0 ? <p className="text-xs text-muted">—</p> : (
                     <ul className="space-y-1">{b.reservations.map((r) => (
                       <li key={r.id}><Link href={`/reservations/${r.id}`} className={`block rounded-lg bg-surface-2 px-2 py-1 text-xs hover:bg-surface-3 ${r.status === "annulee" || r.status === "no_show" ? "line-through opacity-60" : ""}`}>
                         <span className="font-semibold num">{r.time}</span> {r.name} · {r.covers}

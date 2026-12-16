@@ -149,16 +149,6 @@ export async function setTabletPhoto(ctx: AccessContext, id: string, on: boolean
   });
 }
 
-/** Signature au doigt à chaque pointage (borne seulement). */
-export async function setTabletSignature(ctx: AccessContext, id: string, on: boolean, dbx: DB = defaultDb) {
-  const d = await loadOwned(ctx, id, dbx);
-  if (d.mode !== "pointeuse") throw new TabletError("La signature au pointage concerne seulement la borne de pointage.");
-  await dbx.transaction(async (tx) => {
-    await tx.update(schema.tabletDevices).set({ signatureOnPunch: on }).where(eq(schema.tabletDevices.id, d.id));
-    await writeAudit(tx, { organizationId: ctx.organizationId, userId: ctx.userId, action: "tablet.signature", entityType: "tablet_device", entityId: d.id, after: { signatureOnPunch: on } });
-  });
-}
-
 /** Tablettes des établissements accessibles, pour les types que la personne gère. */
 export async function listTablets(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
   const modes = TABLET_MODES.filter((m) => hasPermission(ctx, TABLET_MANAGE_PERMISSION[m]));

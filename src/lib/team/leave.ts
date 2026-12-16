@@ -37,7 +37,6 @@ export const ADJUSTMENT_COUNTERS = [
   { code: "cp_n", label: "CP N (jours)" },
   { code: "rc", label: "Repos compensateur (heures)" },
 ] as const;
-export type AdjustmentCounter = (typeof ADJUSTMENT_COUNTERS)[number]["code"];
 
 export interface LeaveContract { kind: string; startDate: string; endDate: string | null; weeklyHours: string | null }
 export interface LeaveAbsence { date: string; kind: string; part: string }

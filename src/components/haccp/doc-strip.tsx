@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormState } from "@/components/ui/action-form";
@@ -51,8 +52,7 @@ export function DocStrip({ kind, targetId, docs, canEdit, addLabel, label, hrefB
             <a href={`${hrefBase}/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
               {d.mime === "application/pdf"
                 ? <span className="grid h-16 w-16 place-items-center rounded-[10px] border border-border bg-surface-2 text-xs font-semibold text-danger">PDF</span>
-                // eslint-disable-next-line @next/next/no-img-element
-                : <img src={`${hrefBase}/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />}
+                : <Img src={`${hrefBase}/${d.id}`} alt={`${label} ${i + 1}`} loading="lazy" className="h-16 w-16 rounded-[10px] border border-border object-cover" />}
             </a>
             {canEdit && (
               <form action={remove} onSubmit={(e) => { if (!confirm("Retirer ce document ? Il ne s'affichera plus mais reste gardé dans l'historique.")) e.preventDefault(); }}>

@@ -1,6 +1,8 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useChanged } from "@/lib/react/use-changed";
 import { commentAction, deleteFeedbackAction, mergeAction, similarAction, statusAction, submitFeedbackAction, testerAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -17,10 +19,10 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
   kinds: readonly Opt[]; modules: { slug: string; label: string }[]; pagePath: string | null; defaultModule: string | null; defaultKind: string; statusLabels: Record<string, string>;
 }) {
   const [s, dispatch, pending] = useActionState(submitFeedbackAction, idle);
-  const keptSubmit = useKeptSubmit(s, (fd) => submit(fd));
   const [kind, setKind] = useState(defaultKind);
   const [title, setTitle] = useState("");
-  const [similar, setSimilar] = useState<Similar[]>([]);
+  const [found, setSimilar] = useState<Similar[]>([]);
+  const similar = title.trim().length < 6 ? [] : found;
   const [, startSearch] = useTransition();
   const [shot, setShot] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -28,19 +30,20 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    if (title.trim().length < 6) { setSimilar([]); return; }
+    if (title.trim().length < 6) return;
     timer.current = setTimeout(() => startSearch(async () => setSimilar(await similarAction(title))), 400);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [title]);
 
   const onFile = async (f?: File) => { if (!f) return; const b = await shrinkPhoto(f); setShot(b); setPreview((p) => { if (p) URL.revokeObjectURL(p); return URL.createObjectURL(b); }); };
   const submit = (fd: FormData) => { fd.delete("screenshotInput"); if (shot) fd.set("screenshot", shot, "capture.jpg"); dispatch(fd); };
+  const keptSubmit = useKeptSubmit(s, submit);
 
   return (
     <form action={submit} onSubmit={keptSubmit} className="space-y-4">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
-      <fieldset className="min-w-0"><legend className="mb-1.5 text-[13px] font-medium text-fg/90">C&apos;est…</legend>
+      <fieldset className="min-w-0"><legend className="mb-1.5 text-meta font-medium text-fg/90">C&apos;est…</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{kinds.map((k) => (
           <button key={k.code} type="button" aria-pressed={kind === k.code} onClick={() => setKind(k.code)} className={`min-h-14 rounded-xl border px-3 py-2 text-left ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
             <span className="block text-sm font-semibold text-fg">{k.label}</span><span className="block text-xs text-muted">{k.hint}</span>
@@ -74,8 +77,7 @@ export function SubmitForm({ kinds, modules, pagePath, defaultModule, defaultKin
       </div>
       <div>
         <input id="fb-shot" name="screenshotInput" type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview ? <div className="flex items-center gap-3"><img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
+        {preview ? <div className="flex items-center gap-3"><Img src={preview} alt="Capture jointe" className="h-20 w-20 rounded-xl border border-border object-cover" /><label htmlFor="fb-shot" className="cursor-pointer text-sm text-accent">Changer la capture</label><button type="button" className="text-sm text-muted hover:text-danger" onClick={() => { setShot(null); setPreview(null); }}>Retirer</button></div>
           : <label htmlFor="fb-shot" className="flex h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-2/60 px-3 text-center text-sm font-medium text-muted hover:border-accent hover:text-fg touch-manipulation">Joindre une capture d&apos;écran ou une photo (facultatif)</label>}
         {kind === "probleme" && <p className="mt-1.5 text-xs text-muted">Un problème n&apos;est visible que par vous et la direction.</p>}
       </div>
@@ -109,7 +111,7 @@ export function StatusForm({ id, status, statuses, version }: { id: string; stat
   const [st, setSt] = useState(status);
   // Après l'envoi, React remet le formulaire à zéro : on recale le statut affiché sur celui enregistré.
   const [round, setRound] = useState(0);
-  useEffect(() => { if (s.status === "idle") return; if (s.status === "success") setSt(status); setRound((r) => r + 1); }, [s, status]);
+  if (useChanged(s) && s.status !== "idle") { if (s.status === "success") setSt(status); setRound((r) => r + 1); }
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="id" value={id} />

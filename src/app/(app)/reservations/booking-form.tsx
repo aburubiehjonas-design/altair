@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Search } from "lucide-react";
 import { RESERVATION_SOURCES, addDays, formatPhone } from "@/lib/reservations/rules";
@@ -23,8 +24,9 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   const router = useRouter();
   const [v, setV] = useState(initial);
   const set = <K extends keyof BookingInitial>(k: K, val: BookingInitial[K]) => setV((x) => ({ ...x, [k]: val }));
-  const [services, setServices] = useState<Svc[] | null>(null);
-  const [tables, setTables] = useState<Table[] | null>(null);
+  // Créneaux et tables chargés pour une date / un nombre de couverts précis : rien n'est montré tant que la réponse ne correspond pas au choix en cours.
+  const [loadedServices, setLoadedServices] = useState<{ key: string; list: Svc[] } | null>(null);
+  const [loadedTables, setTables] = useState<Table[] | null>(null);
   const [suggested, setSuggested] = useState<string | null>(null);
   const [force, setForce] = useState(false);
   const [sendEmail, setSendEmail] = useState(false);
@@ -33,16 +35,19 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
   const [matches, setMatches] = useState<Customer[]>([]);
   const days = useMemo(() => Array.from({ length: 62 }, (_, i) => addDays(today, i)), [today]);
   const stripRef = useRef<HTMLDivElement>(null);
+  const servicesKey = `${v.day}|${v.covers}`;
+  const services = loadedServices?.key === servicesKey ? loadedServices.list : null;
   const svc = services?.find((s) => s.id === v.serviceId) ?? null;
+  const tables = v.time && svc ? loadedTables : null;
 
   // Créneaux du jour choisi (recalculés quand la date ou le nombre de couverts change).
   useEffect(() => {
     let live = true;
-    setServices(null);
+    const key = `${v.day}|${v.covers}`;
     void availabilityAction(establishmentId, v.day, v.covers, reservationId).then((r) => {
       if (!live) return;
-      if (!r.ok) { setMsg({ tone: "danger", text: r.message ?? "Erreur" }); setServices([]); return; }
-      setServices(r.services);
+      if (!r.ok) { setMsg({ tone: "danger", text: r.message ?? "Erreur" }); setLoadedServices({ key, list: [] }); return; }
+      setLoadedServices({ key, list: r.services });
       // Garde le service si l'heure y tombe encore, sinon le premier service ouvert.
       setV((x) => {
         const keep = r.services.find((s) => s.id === x.serviceId && s.slots.some((sl) => sl.time === x.time));
@@ -55,7 +60,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
 
   // Tables libres sur le créneau choisi.
   useEffect(() => {
-    if (!v.time || !svc) { setTables(null); return; }
+    if (!v.time || !svc) return;
     let live = true;
     const bounds = firstSlots?.[svc.id];
     void tablesAction(establishmentId, v.day, v.time, svc.durationMinutes, v.covers, reservationId, bounds?.firstTime, bounds?.lastTime).then((r) => {
@@ -117,9 +122,9 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
           {days.map((d) => (
             <button key={d} type="button" aria-pressed={v.day === d} onClick={() => set("day", d)} aria-label={fmtDay(d, { weekday: "long", day: "numeric", month: "long" })}
               className={`flex h-[4.5rem] w-14 shrink-0 flex-col items-center justify-center rounded-xl border text-center touch-manipulation ${v.day === d ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>
-              <span className="text-[11px] font-medium uppercase text-muted">{d === today ? "Auj." : fmtDay(d, { weekday: "short" }).replace(".", "")}</span>
+              <span className="text-xs font-medium uppercase text-muted">{d === today ? "Auj." : fmtDay(d, { weekday: "short" }).replace(".", "")}</span>
               <span className="num text-lg font-bold leading-tight">{fmtDay(d, { day: "numeric" })}</span>
-              <span className="text-[11px] text-muted">{fmtDay(d, { month: "short" }).replace(".", "")}</span>
+              <span className="text-xs text-muted">{fmtDay(d, { month: "short" }).replace(".", "")}</span>
             </button>
           ))}
         </div>
@@ -142,9 +147,9 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
               <button key={sl.time} type="button" aria-pressed={v.time === sl.time} onClick={() => set("time", sl.time)}
                 className={`flex min-h-14 flex-col items-center justify-center rounded-xl border touch-manipulation ${v.time === sl.time ? "border-accent bg-accent-soft" : sl.full ? "border-border bg-surface-2 text-muted" : "border-border bg-surface hover:border-accent"}`}>
                 <span className="font-semibold num">{sl.time}</span>
-                <span className={`text-[11px] ${sl.full ? "text-danger" : "text-success"}`}>{sl.left === null ? `${sl.used} réservé${sl.used > 1 ? "s" : ""}` : sl.full ? "Complet" : `${sl.left} pl.`}</span>
-                {!sl.full && sl.tables === "aucune" && <span className="text-[11px] text-danger" data-slot-tables="aucune">Aucune table libre</span>}
-                {!sl.full && sl.tables === "assembler" && <span className="text-[11px] text-warning" data-slot-tables="assembler">Tables à rapprocher</span>}
+                <span className={`text-xs ${sl.full ? "text-danger" : "text-success"}`}>{sl.left === null ? `${sl.used} réservé${sl.used > 1 ? "s" : ""}` : sl.full ? "Complet" : `${sl.left} pl.`}</span>
+                {!sl.full && sl.tables === "aucune" && <span className="text-xs text-danger" data-slot-tables="aucune">Aucune table libre</span>}
+                {!sl.full && sl.tables === "assembler" && <span className="text-xs text-warning" data-slot-tables="assembler">Tables à rapprocher</span>}
               </button>
             ))}</div>}
           </>
@@ -158,7 +163,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
       <section className={card} aria-labelledby="b-tab">
         <h2 id="b-tab" className="mb-3 text-[15px] font-semibold text-fg">Table <span className="font-normal text-muted">(facultatif)</span></h2>
         {!v.time ? <p className="text-sm text-muted">Choisissez d&apos;abord l&apos;heure.</p> : tables === null ? <p className="text-sm text-muted">Recherche des tables libres…</p> : !tables.length ? (
-          <p className="text-sm text-muted">Aucune table : dessinez votre salle dans <a className="text-accent underline" href="/salle">Plan de salle</a>.</p>
+          <p className="text-sm text-muted">Aucune table : dessinez votre salle dans <Link className="text-accent underline" href="/salle">Plan de salle</Link>.</p>
         ) : (
           <>
             {suggested && !v.tableIds.length && (() => { const s = tables.find((t) => t.id === suggested)!; return (
@@ -169,7 +174,7 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
               return (
                 <button key={t.id} type="button" aria-pressed={on} disabled={!t.free && !on} onClick={() => toggleTable(t.id)} title={t.free ? `${t.seats} places · ${t.room}` : "Déjà réservée sur ce créneau"}
                   className={`min-h-11 min-w-14 rounded-[10px] border px-2 text-sm touch-manipulation ${on ? "border-accent bg-accent text-white shadow-accent" : t.free ? "border-border bg-surface hover:border-accent" : "border-border bg-surface-3 text-muted line-through"}`}>
-                  <span className="font-semibold">{t.label}</span> <span className={`text-[11px] ${on ? "text-white/80" : "text-muted"}`}>{t.seats} pl.</span>
+                  <span className="font-semibold">{t.label}</span> <span className={`text-xs ${on ? "text-white/80" : "text-muted"}`}>{t.seats} pl.</span>
                 </button>
               );
             })}</div>
@@ -201,12 +206,12 @@ export function BookingForm({ establishmentId, today, mailActive, initial, reser
 
       <section className={card} aria-labelledby="b-more">
         <h2 id="b-more" className="mb-3 text-[15px] font-semibold text-fg">Détails</h2>
-        <fieldset className="mb-3"><legend className="mb-1.5 text-[13px] font-medium text-muted">Provenance</legend>
+        <fieldset className="mb-3"><legend className="mb-1.5 text-meta font-medium text-muted">Provenance</legend>
           <div className="flex flex-wrap gap-1.5">{RESERVATION_SOURCES.map((s) => (
             <button key={s.code} type="button" aria-pressed={v.source === s.code} onClick={() => set("source", s.code)} className={`min-h-10 rounded-[10px] border px-2.5 text-xs font-medium ${v.source === s.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{s.label}</button>
           ))}</div>
         </fieldset>
-        <fieldset className="mb-3"><legend className="mb-1.5 text-[13px] font-medium text-muted">Statut</legend>
+        <fieldset className="mb-3"><legend className="mb-1.5 text-meta font-medium text-muted">Statut</legend>
           <div className="flex gap-1.5">{([["confirmee", "Confirmée"], ["en_attente", "À confirmer"]] as const).map(([c, l]) => (
             <button key={c} type="button" aria-pressed={v.status === c} onClick={() => set("status", c)} className={`min-h-10 rounded-[10px] border px-3 text-xs font-medium ${v.status === c ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}>{l}</button>
           ))}</div>

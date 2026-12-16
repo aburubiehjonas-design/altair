@@ -38,7 +38,7 @@ function PermitTypeSelect({ id, value, onChange, invalid }: { id: string; value:
 
   return (
     <div ref={box} className="relative" data-permit-type>
-      <button type="button" id={id} aria-haspopup="listbox" aria-expanded={open} aria-invalid={invalid}
+      <button type="button" id={id} role="combobox" aria-haspopup="listbox" aria-controls={listId} aria-expanded={open} aria-invalid={invalid}
         onClick={() => { setOpen((o) => !o); setActive(0); }}
         className={cn("flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-2 text-left text-sm transition-colors",
           invalid ? "border-danger" : "border-border hover:border-border-strong", open && "border-accent ring-2 ring-accent/15")}>
@@ -75,7 +75,7 @@ function Row({ label, htmlFor, children, hint }: { label: string; htmlFor: strin
     <div className="grid gap-1.5 border-b border-border/70 py-3 last:border-b-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:items-center sm:gap-4">
       <div>
         <Label htmlFor={htmlFor}>{label}</Label>
-        {hint && <p className="text-[11px] text-muted">{hint}</p>}
+        {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </div>

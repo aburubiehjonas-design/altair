@@ -35,7 +35,7 @@ export default async function MailSettingsPage() {
     <>
       <PageHeader eyebrow="RH & Planning" title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
-        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
+        actions={<Link href="/equipe" className="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour à l&apos;équipe</Link>} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardTitle hint={m.verifiedAt ? `Dernier test réussi : ${when(m.verifiedAt)}` : undefined}>Boîte d&apos;envoi Gmail <Badge tone={st.tone} className="ml-2">{st.label}</Badge></CardTitle>
@@ -77,7 +77,7 @@ export default async function MailSettingsPage() {
             <li><strong>Absences</strong> : vous recevez chaque demande ; le salarié reçoit votre réponse.</li>
             <li><strong>Signature électronique</strong> : le salarié reçoit le document à signer, puis un code à usage unique ; vous recevez tous les deux l&apos;exemplaire signé avec son certificat.</li>
           </ul>
-          <p className="mt-3 text-[11px] text-muted">Les e-mails ne contiennent ni numéro de sécurité sociale, ni IBAN, ni salaire. Gmail limite l&apos;envoi à environ 500 e-mails par jour.</p>
+          <p className="mt-3 text-xs text-muted">Les e-mails ne contiennent ni numéro de sécurité sociale, ni IBAN, ni salaire. Gmail limite l&apos;envoi à environ 500 e-mails par jour.</p>
         </Card>
       </div>
 

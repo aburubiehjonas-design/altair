@@ -14,7 +14,7 @@ export default function SignerPage() {
           <h1 className="mt-3 text-base font-semibold tracking-[0.3em] text-fg">SIGNATURE ÉLECTRONIQUE</h1>
         </div>
         <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-pop backdrop-blur"><SignerFlow /></div>
-        <p className="mt-4 text-center text-[11px] text-muted">Signature électronique simple : lien personnel et code à usage unique envoyés à votre adresse e-mail. Chaque étape est horodatée.</p>
+        <p className="mt-4 text-center text-xs text-muted">Signature électronique simple : lien personnel et code à usage unique envoyés à votre adresse e-mail. Chaque étape est horodatée.</p>
       </div>
     </main>
   );

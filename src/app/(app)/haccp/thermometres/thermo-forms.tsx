@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Thermometer, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -7,7 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import type { FormState } from "@/components/ui/action-form";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import { ICE_BATH_STEPS, THERMOMETER_KINDS, THERMO_ACTIONS, THERMO_TOLERANCE } from "@/lib/haccp/thermometers";
-import { readLastPreparer, saveLastPreparer } from "../etiquettes/printer";
+import { saveLastPreparer, useLastPreparer } from "../etiquettes/printer";
 import { addThermometerAction, checkThermometerAction, retireThermometerAction, type ThermoCheckState } from "./actions";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
@@ -47,10 +47,11 @@ function CheckSheet({ thermometer, preparers, me, onClose }: { thermometer: { id
   const [s, dispatch, pending] = useActionState(checkThermometerAction, idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
-  const [preparer, setPreparer] = useState("");
+  const lastPreparer = useLastPreparer(preparers);
+  const [pickedPreparer, setPreparer] = useState<string | null>(null);
+  const preparer = pickedPreparer ?? lastPreparer;
   const [all, setAll] = useState(false);
   const [action, setAction] = useState("");
-  useEffect(() => { const last = readLastPreparer(); if (last && preparers.some((p) => p.name === last)) setPreparer(last); }, [preparers]);
   const bad = outOfRange(neg, digits);
   const listed = all ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
@@ -78,7 +79,7 @@ function CheckSheet({ thermometer, preparers, me, onClose }: { thermometer: { id
       </div>
       <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 py-4">
         <ol className="space-y-1.5 rounded-2xl bg-sky-500/[0.07] p-4 text-sm">
-          {ICE_BATH_STEPS.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-[11px] font-bold text-white">{i + 1}</span>{t}</li>)}
+          {ICE_BATH_STEPS.map((t, i) => <li key={i} className="flex gap-2"><span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i + 1}</span>{t}</li>)}
         </ol>
         <div>
           <label htmlFor="thermo-value" className="mb-2 block text-sm font-semibold">Valeur lue</label>
@@ -144,12 +145,12 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
 /** Retirer un thermomètre de la liste (cassé, perdu) : ses vérifications restent au registre. */
 export function RetireButton({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(retireThermometerAction, { status: "idle", message: null } as FormState);
-  if (s.status === "success") return <p className="text-[11px] text-success">{s.message}</p>;
+  if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
     <form action={a} onSubmit={(e) => { if (!confirm(`Retirer « ${name} » de la liste ?`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={p} className="text-[12px] text-muted underline-offset-2 hover:text-danger hover:underline">Retirer</button>
-      {s.status === "error" && <span className="ml-2 text-[11px] text-danger">{s.message}</span>}
+      <button type="submit" disabled={p} className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline">Retirer</button>
+      {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}
     </form>
   );
 }

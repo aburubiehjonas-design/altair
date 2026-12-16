@@ -1,4 +1,5 @@
 "use client";
+import { Img } from "@/components/ui/img";
 import { useState } from "react";
 
 /** Illustration de secours quand une photo ne s'affiche pas (fichier livré avec ALTAIR, jamais cassé). */
@@ -15,8 +16,7 @@ export function ProductThumb({ src: wanted, size = "md", fallback = FALLBACK }: 
   const pad = cutout ? (size === "sm" ? "p-0.5" : "p-1") : photo ? "" : size === "sm" ? "p-1.5" : size === "lg" ? "p-[18%]" : size === "xl" ? "p-3.5" : size === "row" ? "p-2.5 sm:p-3.5" : "p-2.5";
   return (
     <span className={`grid shrink-0 place-items-center overflow-hidden border border-border ${cutout ? "bg-white" : "bg-surface-2/60"} ${size === "lg" ? "border-0" : ""} ${box} ${pad}`} aria-hidden>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" className={`h-full w-full ${photo && !cutout ? "object-cover" : "object-contain"}`} loading="lazy" decoding="async" onError={() => { if (src !== fallback) setFailed(wanted); }} />
+      <Img src={src} alt="" className={`h-full w-full ${photo && !cutout ? "object-cover" : "object-contain"}`} loading="lazy" decoding="async" onError={() => { if (src !== fallback) setFailed(wanted); }} />
     </span>
   );
 }

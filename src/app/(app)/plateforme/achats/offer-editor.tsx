@@ -42,7 +42,7 @@ export function OfferEditor({ o, title, clients, account = null }: { o: CatalogO
         </div>
         {account ? (
           <p className="num text-right font-semibold" data-offer-account-price>{price(o.accountPriceHt ?? o.priceHt)} € HT
-            <span className="block text-[11px] font-normal text-muted">{o.accountPriceHt ? `propre à ${account.name} · base ${price(o.priceHt)} €` : "prix de la base"}</span></p>
+            <span className="block text-xs font-normal text-muted">{o.accountPriceHt ? `propre à ${account.name} · base ${price(o.priceHt)} €` : "prix de la base"}</span></p>
         ) : <p className="num font-semibold">{price(o.priceHt)} € HT</p>}
         <ActionForm action={deleteCatalogOfferAction} submit="Retirer" hidden={{ id: o.id }} confirm={`Retirer le prix de « ${title} » ?`} buttonClass="text-xs font-medium text-danger hover:underline" className="space-y-0" />
       </div>

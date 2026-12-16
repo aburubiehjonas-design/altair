@@ -22,7 +22,7 @@ const setIfEmpty = (id: string, v: string | null | undefined) => {
   return true;
 };
 
-const Auto = () => <span className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-[10px] font-semibold text-success" data-auto-tag>auto</span>;
+const Auto = () => <span className="ml-1.5 rounded-full bg-success/12 px-1.5 py-px align-middle text-xs font-semibold text-success" data-auto-tag>auto</span>;
 
 /**
  * Inscription d'un restaurant (v0.348, demande du porteur du 12/12/2026) : le SIRET d'abord, puis la fiche se remplit toute seule
@@ -80,7 +80,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
       <Input id={id} name={id} maxLength={max} {...extra}
         className={auto.has(id) ? "border-success/50 bg-success/6" : undefined}
         onInput={() => auto.has(id) && setAuto((s) => { const n = new Set(s); n.delete(id); return n; })} />
-      {help && <p className="mt-1 text-[11px] text-muted">{help}</p>}
+      {help && <p className="mt-1 text-xs text-muted">{help}</p>}
     </div>
   );
   const legend = (n: number, t: string) => <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">{n} · {t}</legend>;

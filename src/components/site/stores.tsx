@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import { ArrowUpRight, Smartphone, TabletSmartphone } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -23,7 +24,7 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
   if (live && store.badge) {
     return (
       <Link href={href} className="inline-block" data-store={store.id}>
-        <img src={store.badge} alt={`Disponible sur ${store.name}`} height={48} className="h-12 w-auto" />
+        <Img src={store.badge} alt={`Disponible sur ${store.name}`} height={48} className="h-12 w-auto" />
       </Link>
     );
   }
@@ -33,7 +34,7 @@ function StoreBadge({ store, tone }: { store: StoreListing; tone: "light" | "dar
     <>
       <Icon className="h-6 w-6 shrink-0" aria-hidden />
       <span className="text-left leading-tight">
-        <span className="block text-[11px] font-medium opacity-75">{live ? "Disponible sur" : "Bientôt sur"}</span>
+        <span className="block text-xs font-medium opacity-75">{live ? "Disponible sur" : "Bientôt sur"}</span>
         <span className="block font-display text-[17px] font-bold tracking-[-0.01em]">{store.name}</span>
       </span>
       <span className="st-soon ml-1">{store.devices}</span>
@@ -67,7 +68,7 @@ export function StoreAppsPanel() {
         {STORE_APPS.map((a) => (
           <li key={a.code} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl border border-border px-4 py-3">
             <span className="inline-flex items-center gap-3 font-medium">
-              <img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[11px] shadow-pop" />ALTAIR {a.shortName}
+              <Img src={storeAppIcon(a.code)} alt="" width={40} height={40} loading="lazy" className="h-10 w-10 shrink-0 rounded-[11px] shadow-pop" />ALTAIR {a.shortName}
             </span>
             <span className="flex flex-wrap gap-2">
               {STORES.map((s) => s.appUrl

@@ -1,5 +1,10 @@
 # Test de charge LOCAL (jamais en production)
-18 restaurants fictifs (`is_demo = true`), 20 salariés chacun.
-1. `loadtest/fresh-db.sh` (base locale neuve) puis `N=18 C=6 npx tsx loadtest/seed-18.ts`
-2. `pnpm build`, copier `.next/static` et `public` dans `.next/standalone`, puis `loadtest/start-app.sh` (appli sur 1 cœur)
-3. `node loadtest/load.mjs <durée_s> <rythme> <copies>` et `npx tsx loadtest/trace-writer.ts <durée_s> <rythme> <copies>`
+Restaurants fictifs (`is_demo = true`), 20 salariés chacun, un compte par rôle (directeur, chef de cuisine, responsable de salle, salariés « Mon espace »).
+1. `loadtest/fresh-db.sh` (base locale neuve) puis `N=20 C=5 ALTAIR_PENNYLANE_TRANSPORT=mock npx tsx loadtest/seed-20.ts` (~7 min)
+2. `pnpm build`, copier `.next/static` et `public` dans `.next/standalone`, `scripts/cluster-server.cjs` en `.next/standalone/cluster.cjs`,
+   puis `CPU=0,1 ENTRY=cluster.cjs ALTAIR_APP_WORKERS=2 ALTAIR_APP_WORKER_HEAP_MB=512 loadtest/start-app.sh` (comme le serveur)
+3. Identifiants des actions : `.next/server/server-reference-manifest.json` → `loadtest/actions.json` (kioskPunchAction, submitRoundAction, saveSharedCartAction, submitCartAction, quickSaveShift, requestMyAbsenceAction)
+4. `node loadtest/load-20.mjs <durée_s> <rythme> <salariés_actifs_par_restaurant> [vague]`
+5. Base d'un an : `python3 -I loadtest/vieillir-12-mois.py <tables>` (voir l'en-tête du script), puis relancer l'étape 4.
+Anciens outils du test 18 restaurants (13/12) : `seed-18.ts`, `load.mjs`, `trace-writer.ts`.
+Rapport du 15/12 : 20 restaurants, 400 salariés (dossier du projet altair-charge/rapport-20-restaurants.md).

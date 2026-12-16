@@ -99,7 +99,6 @@ export const signupSchema = z.object({
   contactPhone: z.string().optional().nullable().transform((v) => (v ?? "").trim() || null)
     .refine((v) => v === null || /^\+?[\d\s.()-]{6,25}$/.test(v), "Téléphone de la société invalide."),
 });
-export type SignupInput = z.input<typeof signupSchema>;
 
 export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" | "config" };
 

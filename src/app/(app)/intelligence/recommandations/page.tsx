@@ -38,8 +38,8 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
         description="Ce qu'ALTAIR propose d'améliorer, calculé à partir de vos achats, ventes, fiches techniques et objectifs. Aucune IA externe n'est nécessaire, et rien n'est modifié sans vous."
         actions={scope.establishments.length > 1 ? (
           <form method="get" className="flex items-end gap-2">
-            <div><label htmlFor="r-e" className="mb-1 block text-[11px] text-muted">Établissement</label>
-              <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-[13px]"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
+            <div><label htmlFor="r-e" className="mb-1 block text-xs text-muted">Établissement</label>
+              <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
             <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
 
@@ -103,9 +103,9 @@ export default async function RecommendationsPage({ searchParams }: { searchPara
                         <details className="mt-2 text-xs" data-reco-ignore>
                           <summary className="cursor-pointer text-muted hover:text-fg">Ignorer cette recommandation</summary>
                           <ActionForm action={dismissRecoAction} hidden={{ reco: x.id, title: x.title }} submit="Ignorer" pending="Enregistrement…" className="mt-2 flex flex-wrap items-end gap-2 space-y-0" buttonClass={buttonClass("secondary", "sm")}>
-                            <div className="min-w-56 flex-1"><label htmlFor={`ig-r-${x.id}`} className="mb-1 block text-[11px] text-muted">Raison (visible par l&apos;équipe)</label>
+                            <div className="min-w-56 flex-1"><label htmlFor={`ig-r-${x.id}`} className="mb-1 block text-xs text-muted">Raison (visible par l&apos;équipe)</label>
                               <Input id={`ig-r-${x.id}`} name="reason" required minLength={3} maxLength={500} placeholder="Ex. prix négocié en direct, plat de saison" className="h-8 text-xs" /></div>
-                            <div><label htmlFor={`ig-d-${x.id}`} className="mb-1 block text-[11px] text-muted">Pendant</label>
+                            <div><label htmlFor={`ig-d-${x.id}`} className="mb-1 block text-xs text-muted">Pendant</label>
                               <Select id={`ig-d-${x.id}`} name="days" defaultValue="30" className="h-8 text-xs">{DISMISS_DAYS.map((d) => <option key={d} value={d}>{d} jours</option>)}</Select></div>
                           </ActionForm>
                         </details>

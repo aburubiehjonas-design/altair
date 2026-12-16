@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera, ChevronLeft, ChevronRight, FileDown, PenLine } from "lucide-react";
@@ -102,10 +103,10 @@ export default async function RhPresencePage({ searchParams }: { searchParams: P
 function SignatureCell({ sig }: { sig: PresenceSignature }) {
   return (
     <div className="flex flex-col items-start gap-0.5" data-presence-signature={sig.status}>
-      {sig.png && sig.status === "signe" && <img src={pngUrl(sig.png)} alt="Signature du salarié" className="h-7 w-auto max-w-[80px] object-contain" />}
+      {sig.png && sig.status === "signe" && <Img src={pngUrl(sig.png)} alt="Signature du salarié" className="h-7 w-auto max-w-[80px] object-contain" />}
       <div className="leading-tight">
         <p className={cn("text-xs font-semibold", SIGN_TONE(sig.status))}>{sig.label}</p>
-        {(sig.signedAt || sig.detail) && <p className="text-[11px] text-muted">{[sig.signedAt ? `le ${stamp(sig.signedAt)}` : "", sig.status === "partiel" ? sig.detail : ""].filter(Boolean).join(" · ")}</p>}
+        {(sig.signedAt || sig.detail) && <p className="text-xs text-muted">{[sig.signedAt ? `le ${stamp(sig.signedAt)}` : "", sig.status === "partiel" ? sig.detail : ""].filter(Boolean).join(" · ")}</p>}
       </div>
     </div>
   );
@@ -115,12 +116,12 @@ function SignatureCell({ sig }: { sig: PresenceSignature }) {
 function MonthCell({ d }: { d: PresenceDay }) {
   if (d.absences.length && !d.planned.length && !d.punches.length) {
     const g = gridStyle(d.absences[0]!.kind === "repos_hebdo" ? "rest" : d.absences[0]!.kind);
-    return <span className="block rounded px-0.5 py-1 text-center text-[10px] font-bold" style={{ background: g.bg, color: g.fg }} title={d.absences.map((a) => absenceLabel(a.kind)).join(", ")}>{g.code}</span>;
+    return <span className="block rounded px-0.5 py-1 text-center text-xs font-bold" style={{ background: g.bg, color: g.fg }} title={d.absences.map((a) => absenceLabel(a.kind)).join(", ")}>{g.code}</span>;
   }
   if (d.proof === "aucun") return null;
   const text = d.workedMin != null ? fmtHours(d.workedMin) : fmtHours(d.plannedMin);
   return (
-    <span className="relative block py-1 text-center text-[10px]" title={PROOF_LABELS[d.proof]}>
+    <span className="relative block py-1 text-center text-xs" title={PROOF_LABELS[d.proof]}>
       <span className={cn(d.workedMin != null ? "font-semibold text-fg" : "text-muted", d.proof === "absent" && "line-through")}>{text}</span>
       {PROOF_DOT[d.proof] && <span className={cn("absolute right-0 top-0 h-1.5 w-1.5 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}
     </span>
@@ -134,7 +135,7 @@ function MonthTable({ rows, dates, today, dayHref, weekHref }: { rows: PresenceR
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm" data-presence-month>
           <thead>
-            <tr className="bg-surface-2/70 text-[11px] text-muted">
+            <tr className="bg-surface-2/70 text-xs text-muted">
               <th className="sticky left-0 z-10 bg-surface-2 px-3 py-1 text-left font-semibold">Semaine</th>
               <th colSpan={2} className="border-l border-border" />
               {mondays.map((m) => {
@@ -142,7 +143,7 @@ function MonthTable({ rows, dates, today, dayHref, weekHref }: { rows: PresenceR
                 return <th key={m} colSpan={n} className="border-l border-border px-1 py-1 font-semibold"><Link href={weekHref(m)} className="hover:text-accent hover:underline">du {m.slice(8, 10)}/{m.slice(5, 7)}</Link></th>;
               })}
             </tr>
-            <tr className="text-[11px] text-muted">
+            <tr className="text-xs text-muted">
               <th className="sticky left-0 z-10 min-w-[8.5rem] border-b border-border bg-surface px-3 py-1.5 text-left font-semibold">Salarié</th>
               <th className="border-b border-l border-border px-2 text-right font-semibold" title="Heures réalisées, heures prévues, jours émargés (photo + signature) sur jours de présence">Réalisé</th>
               <th className="min-w-[9rem] border-b border-border px-2 text-left font-semibold">Signature du planning</th>
@@ -158,12 +159,12 @@ function MonthTable({ rows, dates, today, dayHref, weekHref }: { rows: PresenceR
               <tr key={r.employee.id} className="border-b border-border/70" data-presence-row={r.employee.name}>
                 <td className="sticky left-0 z-10 border-b border-border/70 bg-surface px-3 py-1.5">
                   <Link href={`/equipe/${r.employee.id}`} className="font-medium hover:underline">{r.employee.name}</Link>
-                  <p className="text-[11px] text-muted">{r.employee.team}</p>
+                  <p className="text-xs text-muted">{r.employee.team}</p>
                 </td>
                 <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
                   <p className="font-semibold">{fmtHours(r.workedMin)}</p>
-                  <p className="text-[11px] text-muted">prévu {fmtHours(r.plannedMin)}</p>
-                  <p className={cn("text-[11px]", r.daysMissing ? "font-semibold text-[#C0262D]" : "text-muted")} title={r.daysMissing ? `${r.daysMissing} jour(s) prévu(s) sans pointage` : undefined}>émargé {r.daysEmarged}/{r.daysPresent} j</p>
+                  <p className="text-xs text-muted">prévu {fmtHours(r.plannedMin)}</p>
+                  <p className={cn("text-xs", r.daysMissing ? "font-semibold text-[#C0262D]" : "text-muted")} title={r.daysMissing ? `${r.daysMissing} jour(s) prévu(s) sans pointage` : undefined}>émargé {r.daysEmarged}/{r.daysPresent} j</p>
                 </td>
                 <td className="border-b border-border/70 px-2 py-1"><SignatureCell sig={r.signature} /></td>
                 {r.days.map((d) => <td key={d.date} className={cn("border-b border-l border-border/70 px-0.5", (wd(d.date) === 0 || wd(d.date) === 6) && "bg-surface-2/40")}><MonthCell d={d} /></td>)}
@@ -204,7 +205,7 @@ function WeekTable({ rows, dates, dayHref, proof }: { rows: PresenceRow[]; dates
             {rows.map((r) => (
               <tr key={r.employee.id} data-presence-row={r.employee.name}>
                 <td className="sticky left-0 z-10 border-b border-border/70 bg-surface px-3 py-2 align-top">
-                  <p className="font-medium">{r.employee.name}</p><p className="text-[11px] text-muted">{r.employee.team}</p>
+                  <p className="font-medium">{r.employee.name}</p><p className="text-xs text-muted">{r.employee.team}</p>
                 </td>
                 <td className="num border-b border-l border-border/70 px-2 py-2 text-right align-top text-xs font-semibold">{fmtHours(r.workedMin)}<p className="font-normal text-muted">prévu {fmtHours(r.plannedMin)}</p></td>
                 <td className="border-b border-border/70 px-2 py-2 align-top"><SignatureCell sig={r.signature} /></td>
@@ -237,10 +238,10 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
     return (
       <div className="flex items-center gap-2">
         <span className="num font-semibold">{p.time}</span>
-        {proof && p.photo && <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/photo/${p.id}`} alt="Photo au pointage" className="h-10 w-10 rounded-md border border-border object-cover" loading="lazy" /></a>}
-        {proof && p.signature && <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener"><img src={`/pointeuse/signature/${p.id}`} alt="Signature au pointage" className="h-10 w-20 rounded-md border border-border bg-white object-contain" loading="lazy" /></a>}
+        {proof && p.photo && <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener"><Img src={`/pointeuse/photo/${p.id}`} alt="Photo au pointage" className="h-10 w-10 rounded-md border border-border object-cover" loading="lazy" /></a>}
+        {proof && p.signature && <a href={`/pointeuse/signature/${p.id}`} target="_blank" rel="noopener"><Img src={`/pointeuse/signature/${p.id}`} alt="Signature au pointage" className="h-10 w-20 rounded-md border border-border bg-white object-contain" loading="lazy" /></a>}
         {!proof && (p.photo || p.signature) && <ProofIcons p={p} proof={false} />}
-        {p.source !== "borne" && <span className="text-[11px] text-muted">({SOURCE[p.source] ?? p.source})</span>}
+        {p.source !== "borne" && <span className="text-xs text-muted">({SOURCE[p.source] ?? p.source})</span>}
       </div>
     );
   };
@@ -253,12 +254,12 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
           const d = r.days[0]!;
           return (
             <tr key={r.employee.id} data-presence-row={r.employee.name}>
-              <td><p className="font-medium">{r.employee.name}</p><p className="text-[11px] text-muted">{r.employee.team}</p></td>
+              <td><p className="font-medium">{r.employee.name}</p><p className="text-xs text-muted">{r.employee.team}</p></td>
               <td className="text-xs">{d.planned.length ? d.planned.map((x) => `${x.start}–${x.end}`).join(" / ") : d.absences.map((a) => absenceLabel(a.kind)).join(", ") || "—"}</td>
               <td>{thumb(d.arrival)}</td>
               <td>{thumb(d.departure)}</td>
               <td className="num text-right text-xs">{d.breakMin != null ? `${d.breakMin} min` : "—"}</td>
-              <td className="num text-right font-semibold">{d.workedMin != null ? fmtHours(d.workedMin) : "—"}{d.validated && <p className="text-[11px] font-normal text-muted">validé</p>}</td>
+              <td className="num text-right font-semibold">{d.workedMin != null ? fmtHours(d.workedMin) : "—"}{d.validated && <p className="text-xs font-normal text-muted">validé</p>}</td>
               <td className="text-xs"><span className={cn("inline-flex items-center gap-1.5 font-semibold", d.proof === "emarge" ? "text-[#1F6B3A]" : d.proof === "manquant" || d.proof === "absent" ? "text-[#C0262D]" : "text-fg")}>{PROOF_DOT[d.proof] && <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}{PROOF_LABELS[d.proof]}</span></td>
               <td><SignatureCell sig={r.signature} /></td>
             </tr>
