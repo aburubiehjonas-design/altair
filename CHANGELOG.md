@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.496.0] — 16/12/2026 — Expérience utilisateur, lot 5 : plus vite pour les pros
+
+### Ajouté (audit UX/UI du 15/12/2026, lot 5 ; autorisation totale de Jonas pour les lots UX, recherche acceptée le 15/12)
+- **UX-05 Recherche discrète** : une loupe dans l'en-tête (ordinateur et tablette) et **Ctrl K** (⌘ K sur Mac) ou **/** ouvrent une fenêtre qui cherche les pages du menu, puis salariés, fournisseurs, produits, fiches techniques… avec les mêmes droits que `/recherche` (action serveur `quickSearchAction`) ; flèches, Entrée, Échap ; « Tous les résultats » mène à `/recherche`. Aucun résultat ne mène à une page masquée ni, pour un restaurant, aux écrans de la centrale d'achat (`openSearchGroups`, aussi appliqué à `/recherche`). Rien pour un salarié, une tablette ou une application des stores.
+- **UX-33 Raccourcis clavier** (facultatifs, inactifs pendant la saisie) : N = le bouton « Nouveau… » de la page, G puis G/H/R/A/F/M = Accueil, HACCP, RH & Planning, Achats, Finance, Marketing, ? = aide des raccourcis.
+- **UX-34 « Vos pages »** : sur l'accueil, sous « À faire », les 4 dernières pages du menu ouvertes (gardées sur l'appareil, par personne, sans réglage ; une page dont le droit a été retiré disparaît).
+- **UX-35 Accueil selon l'heure** : à niveau égal, les tâches utiles au moment passent devant (avant 11 h réceptions et relevés ; 11-15 h et 18-23 h HACCP et équipe ; sinon équipe et finance). La règle est écrite sous le titre (« Trié pour le service du midi : HACCP et équipe d'abord ») ; « Urgent » reste en tête, aucune tâche masquée.
+- Tests : `tests/unit/plus-vite.test.ts`, `tests/unit/home-todo.test.ts` (ordre selon l'heure). Aucune migration. Décision : ADR-307. Limites : K-540.
+
 ## [0.495.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
 
 ### Modifié (audit UX/UI du 15/12/2026, lot 4 ; autorisation totale de Jonas pour les lots UX)

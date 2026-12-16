@@ -10,7 +10,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import type { PackCode } from "@/lib/modules/packs";
 import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
-import { fromHaccpNow, fromWatchItem, groupAcrossPlaces, plural, rankTodos, type TodoModule, type TodoTask } from "@/lib/home/todo";
+import { dayMoment, fromHaccpNow, fromWatchItem, groupAcrossPlaces, parisHourOf, plural, rankTodos, type DayMoment, type TodoModule, type TodoTask } from "@/lib/home/todo";
 import { listEstablishments } from "./structure";
 import { rhWatch } from "./rh-overview";
 import { monthAlreadySent } from "./month-close";
@@ -28,7 +28,7 @@ async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promis
   try { return await fn(); } catch (e) { console.error(`[accueil-a-faire] ${label}`, e); return fallback; }
 }
 
-export interface HomeTodo { tasks: TodoTask[]; byModule: Record<TodoModule, number>; today: string }
+export interface HomeTodo { tasks: TodoTask[]; byModule: Record<TodoModule, number>; today: string; moment: DayMoment }
 
 export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], now: Date = new Date()): Promise<HomeTodo> {
   const today = todayParis(now);
@@ -116,8 +116,9 @@ export async function homeTodo(ctx: AccessContext, packs: readonly PackCode[], n
   }
 
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
-  const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat()));
+  const moment = dayMoment(parisHourOf(now));
+  const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
   const byModule: Record<TodoModule, number> = { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 };
   for (const t of tasks) byModule[t.module] += 1;
-  return { tasks, byModule, today };
+  return { tasks, byModule, today, moment };
 }

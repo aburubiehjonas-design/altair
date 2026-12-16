@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.496.0",
+    date: "2026-12-16",
+    title: "Plus vite à l'ordinateur",
+    highlights: [
+      { text: "Recherche : la loupe en haut à droite, ou Ctrl K, trouve une page, un salarié, un fournisseur, un produit ou une fiche." },
+      { text: "Raccourcis clavier facultatifs : N pour « Nouveau », G puis R pour RH & Planning, G puis A pour Achats… ; ? les affiche tous." },
+      { text: "Accueil : « Vos pages » rassemble les 4 dernières pages ouvertes, et les tâches sont rangées selon le moment de la journée (la règle est écrite sous le titre).", href: "/" },
+    ],
+  },
+  {
     version: "0.495.0",
     date: "2026-12-16",
     title: "Plus simple au téléphone",
