@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.507.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
+## [0.512.0] — 16/12/2026 — Site public : « Connexion » en haut à droite de nouveau lisible
 
 ### Corrigé (signalé par Jonas, 16/12/2026, capture sur ordinateur Windows)
 - **« Connexion » brouillé en haut à droite du site public** (`/` et `/decouvrir`) : à partir de 1536 px de large, les marges « 2xl » du menu (`src/components/site/header.tsx`) l'élargissaient de 54 px alors que la colonne du site reste à 1240 px ; le lien « FAQ » s'affichait sous « Connexion ». Le menu garde maintenant les mêmes marges à toutes les largeurs, et « FAQ » quitte la barre du haut (elle reste dans le menu du téléphone et le pied de page) : sur le serveur de tests, le rendu des polices laissait encore « Démonstration… Pourquoi ALTAIR ? » toucher « Connexion » à 1280 px. Écart avant « Connexion » : 69 px. Tablette et téléphone (tiroir) inchangés.

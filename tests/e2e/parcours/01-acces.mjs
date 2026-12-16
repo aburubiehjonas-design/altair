@@ -3,7 +3,7 @@ import { BASE, PW } from "../lib.mjs";
 
 /** Parcours e2e › Accès : connexion, icône de module, mot de passe. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
-  await step("site public : le menu du haut ne passe pas sous « Connexion » (v0.507)", async () => {
+  await step("site public : le menu du haut ne passe pas sous « Connexion » (v0.512)", async () => {
     // Bug v0.499 : à partir de 1536 px, les marges « 2xl » élargissaient le menu au-delà de la colonne de 1240 px et
     // « FAQ » s'affichait sous « Connexion ». Le dernier lien du menu doit finir avant le début des boutons de droite.
     for (const width of [1280, 1440, 1536, 1920]) {
