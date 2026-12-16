@@ -39,8 +39,8 @@ export function StatsDockToggle({ title }: { title: string }) {
   const open = state !== "ferme";
   return (
     <button type="button" onClick={() => write(open ? "ferme" : "ouvert")} aria-expanded={open} aria-controls="planning-stats-dock" aria-label={title} title={title} data-stats-toggle
-      className={cn("grid h-9 w-9 place-items-center rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
-      <BarChart3 className="h-4 w-4" />
+      className={cn("inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2", open && "border-accent bg-accent-soft text-accent")}>
+      <BarChart3 className="h-4 w-4" aria-hidden />{/* UX-38 (lot 4) : libellé court sur grand écran. */}<span className="hidden 2xl:inline" aria-hidden>Chiffres</span>
     </button>
   );
 }

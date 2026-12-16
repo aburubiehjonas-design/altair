@@ -807,6 +807,11 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Racine du dépôt : documents de travail quotidiens seulement (16 au plus, un test l'impose). `docs/produit`, `docs/regles`, `docs/exploitation`, `docs/suivi` pour le reste ; liens relatifs vérifiés par un test.
 - AGENTS.md : une seule règle de mise en ligne pour tous les agents (accord du porteur pour chaque lot).
 
+## ADR-300 — Écrans de terrain au téléphone : cartes, filtres repliés, tâches regroupées (v0.495, 16/12/2026)
+- Contexte : audit UX v0.462, lot 4 (UX-25, 27, 28, 30, 31, 32, 38).
+- Une liste de gestion au téléphone = cartes (`md:hidden`) à côté du tableau d'ordinateur (`max-md:hidden`), même données, même lien ; filtres derrière un bouton « Filtres · n » ; action principale flottante au-dessus de `--tabbar-h`.
+- Accueil : `groupAcrossPlaces` regroupe après tri les tâches portant `place` (établissement) par module, niveau et titre ; seules les tâches par établissement (RH, fin de mois, HACCP) le portent.
+- Alertes du planning : rappel visible, jamais bloquant (règle du porteur du 08/12/2026).
 ## ADR-303 — Parcours e2e rangés par module plutôt que réécrits pour Playwright Test ; couverture fusionnée et plancher (v0.488, 16/12/2026)
 - Contexte : audit du code lot 6 (C-19, C-20, C-23, C-24).
 - Les 94 scénarios forment une histoire suivie (un fournisseur ou un salarié créé plus tôt est réutilisé plus loin) : les passer au lanceur Playwright Test aurait exigé de rendre chacun indépendant, soit une réécriture complète à risque. Choix : un fichier par module (`tests/e2e/parcours/NN-module.mjs`, fonction `parcours`), un état partagé explicite (`state`), un lanceur qui donne le bilan par module, le JUnit et la relance ciblée (`E2E_ONLY`, dépendances dans `NEEDS`). Les scénarios et leur ordre sont inchangés (vérifié : mêmes 94 noms).

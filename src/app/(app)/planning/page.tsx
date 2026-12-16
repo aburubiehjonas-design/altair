@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { AlertTriangle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, PenLine, Printer, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/planning-signatures";
@@ -214,7 +214,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           {vue === "semaine" && <SelectionBar />}
           <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />
           <a href={`/planning/pdf?e=${est.id}&semaine=${monday}${eq}`} target="_blank" rel="noopener" aria-label="Imprimer" title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`} data-print
-            className="hidden h-9 w-9 place-items-center sm:grid rounded-[10px] border border-border bg-surface text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" /></a>
+            className="hidden h-9 min-w-9 items-center justify-center gap-1.5 px-2 sm:inline-flex rounded-[10px] border border-border bg-surface text-meta font-semibold text-fg shadow-xs hover:bg-surface-2"><Printer className="h-4 w-4" aria-hidden /><span className="hidden 2xl:inline">Imprimer</span></a>
           <MoreMenu>
             <form action="/planning/export-mois" method="get" target="_blank" className="mb-1 space-y-1.5 border-b border-border px-2.5 pb-2 pt-1" data-month-export>
               <input type="hidden" name="e" value={est.id} />
@@ -242,7 +242,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           </MoreMenu>
-          {canManage && <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="hidden h-9 items-center sm:inline-flex gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden" data-send-signature>✍️ Envoyer à signer</Link>}
+          {/* UX-31 (lot 4) : les alertes de la semaine à côté de « Publier », pas seulement sous la grille (rappel, jamais bloquant). */}
+          {w.alerts.length > 0 && <a href="#alertes" className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-danger/25 bg-danger/8 px-3 text-meta font-semibold text-danger hover:bg-danger/12 print:hidden" data-week-alerts title="Voir les alertes de la semaine (repos, durées…) : elles ne bloquent pas la publication">
+            <AlertTriangle className="h-4 w-4" aria-hidden />{w.alerts.length}<span className="max-sm:sr-only"> alerte{w.alerts.length > 1 ? "s" : ""}</span></a>}
+          {canManage && <Link href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`} className="hidden h-9 items-center sm:inline-flex gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden" data-send-signature><PenLine className="h-4 w-4" aria-hidden />Envoyer à signer</Link>}
           {canManage && <WeekActions c={c} week={monday} published={w.status !== "brouillon"} />}
         </div>
       </div>
@@ -341,7 +344,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`} />
 
       {w.alerts.length > 0 && (
-        <section id="alertes" className="mt-5 rounded-[14px] border border-border bg-surface p-4">
+        <section id="alertes" className="mt-5 scroll-mt-24 rounded-[14px] border border-border bg-surface p-4">
           <h2 className="mb-2 text-meta font-semibold text-fg">Alertes de la semaine</h2>
           <ul className="space-y-1 text-meta">
             {w.alerts.map((a, i) => {

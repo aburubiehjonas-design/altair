@@ -12,6 +12,18 @@
 - **SECURITY.md** : les 4 tables partagées hors cloisonnement et pourquoi, délai des requêtes, garde de nuit.
 - Migration 0243 (`db_guard_runs`, `db_table_stats`, tables de la plateforme). Tests : `tests/integration/db-guard.test.ts`. Décision : ADR-307. Limites : K-540.
 
+## [0.495.0] — 16/12/2026 — Expérience utilisateur, lot 4 : écrans de terrain au téléphone
+
+### Modifié (audit UX/UI du 15/12/2026, lot 4 ; autorisation totale de Jonas pour les lots UX)
+- **UX-25 Équipe au téléphone** : la recherche puis un bouton « Filtres · n » (les 5 listes s'ouvrent dessous), une carte par salarié (initiales, nom, établissement et équipe, accès, invitation), « Ajouter » flottant au-dessus de la barre du bas ; Registre et Importer sous la liste. Tableau inchangé à l'ordinateur.
+- **UX-31 Alertes du planning** : « ⚠ 4 alertes » à côté de « Publier la semaine », vers la liste des alertes (rappel, jamais bloquant : le porteur planifie librement).
+- **UX-38 Boutons du planning** : « Envoyer à signer » avec un pictogramme au lieu de l'émoji ; « Chiffres » et « Imprimer » écrits en toutes lettres sur grand écran.
+- **UX-28 Accueil** : la même tâche dans plusieurs restaurants tient sur une ligne (« Brasserie Démo (2), Café Démo »), durées additionnées, échéance la plus proche (`groupAcrossPlaces`).
+- **UX-30 Mon argent** : bénéfice et chiffre d'affaires en grand, les autres chiffres en cartes compactes ; « Liquide » devient « Boissons (coût) ». Calculs inchangés.
+- **UX-32 Accueil Achats** : « Bonjour. » en 28 px au téléphone.
+- **UX-27 Opérations bancaires** : 50 opérations par page au lieu de 100.
+- Déjà en place, vérifié : le planning au téléphone s'ouvre sur la vue Jour (RH-005) ; « Démarrer » disparaît après la première commande.
+- Tests : `tests/unit/home-todo.test.ts` (regroupement). Décision : ADR-300. Limites : K-532.
 ## [0.494.0] — 16/12/2026 — RH : plus d'entretiens
 
 ### Retiré (Jonas, 15/12/2026 : « Entretiens tu peux enlever ces des choses inutile et pas obligatoire »)
