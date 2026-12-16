@@ -819,3 +819,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Pointages et téléchargements sont en ajout seul : la purge passe par `altair.purge_organization` dans la transaction, comme la suppression d'organisation.
 - Le journal (`audit_log`) n'est jamais purgé : c'est la preuve de qui a fait quoi ; il ne garde que des identifiants.
 
+## ADR-304 — Admin ALTAIR › Base de données : lecture seule par la base, données personnelles jamais lues (v0.491, 16/12/2026)
+- Contexte : lot 4 sur 6 du chantier Base de données (Jonas : voir les tables, d'où viennent les données, qui a fait quoi, une base homogène et sûre).
+- Accès : super-administrateur actif seulement (`assertDbAdmin`, relu en base), 404 pour tout autre compte ; jamais ouvert aux pôles de l'équipe ALTAIR.
+- Lecture seule : transaction `SET TRANSACTION READ ONLY` + `statement_timeout` 5 s, hors isolation (`withoutTenant`, la plateforme regarde toutes les organisations). Choisi plutôt qu'un rôle PostgreSQL séparé : même garantie (la base refuse toute écriture), aucun rôle à créer sur le serveur, rien à faire contourner au cloisonnement.
+- Données personnelles : catalogue par nom et type de colonne (`db-catalog.ts`), large par prudence. Pour une colonne personnelle ou secrète la requête ne demande que `IS NOT NULL` : la valeur ne quitte jamais la base. Textes coupés, fichiers remplacés par leur taille.
+- Nom de table : accepté seulement s'il existe dans le catalogue PostgreSQL et respecte `^[a-z][a-z0-9_]{0,62}$`, cité par `sql.identifier`.
+- Journal : ouverture d'une fiche de table = `platform.db_view` (chaîne de la plateforme), une fois par heure et par table.
+- Santé : les règles du test `db-regles` (exceptions partagées depuis `db-catalog.ts`) mesurées en direct ; la carte reste complète car un test impose un domaine pour chaque table.
+- Pas de migration.
+

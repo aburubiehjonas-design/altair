@@ -1,0 +1,11 @@
+/** Mises en forme partagées des pages Admin ALTAIR › Base de données. */
+const nf = new Intl.NumberFormat("fr-FR");
+export const num = (n: number) => nf.format(n);
+export function bytes(n: number): string {
+  if (n < 1024) return `${n} o`;
+  const units = ["Ko", "Mo", "Go", "To"];
+  let v = n / 1024; let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v.toLocaleString("fr-FR", { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+}
+export const READ_ONLY_NOTE = "Lecture seule (la base refuse toute écriture depuis ces pages) · données personnelles jamais affichées · chaque fiche ouverte est inscrite au journal.";
