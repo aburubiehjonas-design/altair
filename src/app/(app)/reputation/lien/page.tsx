@@ -36,7 +36,7 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
         {manage && (
           <Card>
             <CardTitle>Réglages</CardTitle>
-            <ActionForm action={settingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+            <ActionForm action={settingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer" buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
               {cfg.googleReviewUrl ? (
                 <div data-google-review-url><p className="text-sm font-medium">Lien pour laisser un avis</p>
                   <p className="mt-1 break-all text-sm">{cfg.googleReviewUrl}</p>
@@ -71,13 +71,13 @@ export default async function ReviewLinkPage({ searchParams }: { searchParams: P
           {manage && (
             <div className="flex flex-wrap items-center gap-2" data-card-logo>
               <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id }} submit={rc.logo === "carte" ? "Remplacer le logo" : "Ajouter le logo"} className="flex flex-wrap items-center gap-2"
-                buttonClass="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
+                buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-2">
                 <label htmlFor="card-logo" className="sr-only">Logo (PNG, JPEG ou WebP, 2 Mo au plus)</label>
                 <Input id="card-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="max-w-[240px]" />
               </ActionForm>
               {rc.logo === "carte" && (
                 <ActionForm action={cardLogoAction} hidden={{ establishmentId: est.id, remove: "1" }} submit="Retirer le logo"
-                  buttonClass="inline-flex h-10 items-center rounded-[10px] px-3 text-sm text-muted hover:text-fg">{null}</ActionForm>
+                  buttonClass="inline-flex h-10 items-center rounded-btn px-3 text-sm text-muted hover:text-fg">{null}</ActionForm>
               )}
             </div>
           )}

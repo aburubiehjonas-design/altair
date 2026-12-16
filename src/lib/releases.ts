@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.518.0",
+    date: "2026-12-16",
+    title: "Un site plus homogène",
+    highlights: [
+      { text: "Les suppressions demandent confirmation dans une seule et même fenêtre ALTAIR, au lieu de la boîte du navigateur." },
+      { text: "Les textes disent « 4 alertes » ou « 1 ligne importée » au lieu de « alerte(s) »." },
+      { text: "Les filtres s'appliquent dès que vous choisissez, sans bouton « Afficher » ; la période propose « Ce mois », « Mois dernier », « 30 jours », « Cette année » et s'écrit en toutes lettres." },
+      { text: "Quand un enregistrement se fait en bas d'une longue page, la confirmation apparaît aussi en bas de l'écran." },
+    ],
+  },
+  {
     version: "0.517.0",
     date: "2026-12-16",
     title: "Achats : reprendre ses fournisseurs dans un nouveau restaurant",

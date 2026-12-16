@@ -1,6 +1,6 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
-import { BASE, PW } from "../lib.mjs";
+import { BASE, PW, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › Banque et connexions : trésorerie, Pennylane, centre des connexions, comptes à relier. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs, owner }) {
@@ -24,16 +24,16 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.getByRole("button", { name: "Importer le relevé" }).click();
     };
     await upload();
-    await p.getByText("2 opération(s) ajoutée(s).").waitFor();
+    await p.getByText("2 opérations ajoutées.").waitFor();
     await upload();
-    await p.getByText("0 opération(s) ajoutée(s), 2 déjà présente(s) ignorée(s).").waitFor();
+    await p.getByText("0 opération ajoutée, 2 déjà présentes ignorées.").waitFor();
     // v0.151 : liste des relevés importés ; suppression du relevé vide (doublon), le premier reste.
     await p.reload();
-    const empty = p.locator("[data-bank-import='releve-e2e.csv']").filter({ hasText: "0 opération(s)" });
+    const empty = p.locator("[data-bank-import='releve-e2e.csv']").filter({ hasText: "0 opération" });
     await empty.waitFor();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await empty.getByRole("button", { name: "Supprimer ce relevé" }).click();
-    await p.getByText("Relevé supprimé : 0 opération(s) retirée(s).").waitFor();
+    await p.getByText("Relevé supprimé : 0 opération retirée.").waitFor();
     await p.goto(BASE + "/banque/operations?q=E2E");
     await p.getByText("PRLV ASSURANCE E2E").waitFor();
     const row = p.locator("li", { hasText: "PRLV ASSURANCE E2E" });
@@ -88,9 +88,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await p.waitForURL(/h=90/);
     await shot(p, "35b-tresorerie");
     await p.goto(BASE + "/banque/pennylane");
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
-    await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièce\(s\)/).waitFor();
+    await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièces? lues?/).waitFor();
     await p.getByText("Déconnecté", { exact: true }).waitFor();
   });
 
@@ -119,9 +119,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     await row.getByRole("button", { name: "Synchroniser maintenant" }).click();
     await p.getByText(/Synchronisation terminée/).waitFor();
     await shot(p, "35b-connect-pennylane");
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();
-    await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ donnée\(s\) lue\(s\) effacée\(s\), \d+ ligne\(s\) d'historique effacée\(s\)/).waitFor();
+    await p.getByText(/Pennylane déconnecté\. Accès effacé, \d+ données? lues? effacées?, \d+ lignes? d'historique effacées?/).waitFor();
     assert.equal(await p.locator('li[data-health="healthy"]').count(), 0);
   });
 

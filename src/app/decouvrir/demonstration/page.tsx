@@ -16,7 +16,7 @@ export default async function DemoPage() {
           <SectionHead eyebrow="Et dans le vrai ALTAIR" title="La démonstration montre le geste. Votre compte fait le reste." />
           <ul className="mx-auto mt-12 grid max-w-5xl gap-4 md:grid-cols-3">
             {[["Vos vrais équipements", "Vos frigos, vos zones de nettoyage, vos fournisseurs et vos produits remplacent les exemples."], ["Vos tablettes", "La tablette de la cuisine s'ouvre sur votre HACCP, celle de l'entrée sur votre pointeuse."], ["Votre équipe", "Chacun reçoit son accès et ne voit que ce qui le concerne."]].map(([t, d], i) => (
-              <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 110)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-2 text-[15px] leading-relaxed text-muted">{d}</p></li>
+              <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 110)}><h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3><p className="mt-2 text-body leading-relaxed text-muted">{d}</p></li>
             ))}
           </ul>
         </div>

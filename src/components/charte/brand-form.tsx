@@ -15,9 +15,9 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import type { FormState } from "@/components/ui/action-form";
 
 const idle: FormState = { status: "idle", message: null };
-const primaryBtn = "inline-flex h-11 items-center rounded-[10px] bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
-const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
-const swatch = "h-11 w-14 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-[10px] border border-border bg-surface p-1 shadow-xs hover:border-border-strong lg:h-10 [&::-moz-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0";
+const primaryBtn = "inline-flex h-11 items-center rounded-btn bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
+const swatch = "h-11 w-14 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-btn border border-border bg-surface p-1 shadow-xs hover:border-border-strong lg:h-10 [&::-moz-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-0";
 
 export type BrandFormValue = {
   displayName: string | null; handle: string | null; contact: string | null;

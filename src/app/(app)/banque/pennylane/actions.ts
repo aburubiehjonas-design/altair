@@ -9,6 +9,7 @@ import { diagnosePennylane } from "@/lib/services/pennylane-diagnostic";
 import { summarize } from "@/lib/pennylane/diagnostic";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -56,7 +57,7 @@ export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormSt
     const d = await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());
     refresh();
     const x = summarize(d);
-    return { status: x.blocking ? "error" : "success", message: `${x.ok} donnée(s) sur ${x.total} reçue(s).` };
+    return { status: x.blocking ? "error" : "success", message: `${pluriel(x.ok, "donnée")} sur ${pluriel(x.total, "reçue")}.` };
   } catch (e) { return fail(e); }
 }
 

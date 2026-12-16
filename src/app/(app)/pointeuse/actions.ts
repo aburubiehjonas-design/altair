@@ -12,6 +12,7 @@ import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { parseCoordinate } from "@/lib/team/geofence";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Perm = "clock.kiosk" | "clock.manage";
@@ -47,7 +48,7 @@ export async function approveEventAction(_p: FormState, f: FormData): Promise<Fo
 export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "apply", async (ctx) => {
     const r = await applyToPlanning(ctx, str(f, "establishmentId"), str(f, "day"));
-    const head = r.applied ? `${r.applied} shift(s) validé(s) avec les heures pointées.` : "Aucun shift reporté.";
+    const head = r.applied ? `${pluriel(r.applied, "shift validé")} avec les heures pointées.` : "Aucun shift reporté.";
     return r.skipped.length ? `${head} À valider à la main : ${r.skipped.slice(0, 5).join(" ; ")}${r.skipped.length > 5 ? "…" : ""}` : head;
   });
 }
@@ -143,7 +144,7 @@ export async function validateEmargementAction(items: EmargementItem[]): Promise
     const r = await validateEmargement(s.ctx, Array.isArray(items) ? items.slice(0, 200) : []);
     revalidatePath("/pointeuse", "layout");
     revalidatePath("/planning");
-    const head = r.validated ? `${r.validated} shift(s) validé(s) : la paie prendra ces heures réelles.` : "Aucun shift validé.";
+    const head = r.validated ? `${pluriel(r.validated, "shift validé")} : la paie prendra ces heures réelles.` : "Aucun shift validé.";
     return { ok: !r.errors.length, message: r.errors.length ? `${head} À reprendre : ${[...new Set(r.errors)].slice(0, 3).join(" · ")}` : head };
   } catch (e) { return { ok: false, message: e instanceof EmargementError ? e.message : errorMessage(e, "emargement") }; }
 }

@@ -15,12 +15,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ jeton: 
     <main className="mx-auto min-h-dvh w-full max-w-xl px-4 py-8">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Vérification d&apos;un dossier HACCP</p>
       {!seal ? (
-        <div className="mt-4 rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
+        <div className="mt-4 rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
           Numéro de vérification inconnu. Ce document n&apos;a pas été édité par ALTAIR, ou le numéro a été mal recopié.
         </div>
       ) : (
         <>
-          <h1 className="mt-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{seal.establishmentName}</h1>
+          <h1 className="mt-2 text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{seal.establishmentName}</h1>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-[var(--radius-card)] border border-border bg-surface p-5 text-sm text-fg shadow-xs sm:p-6">
             <dt className="text-muted">Document</dt><dd>{seal.kind === "pms" ? "Plan de maîtrise sanitaire" : "Dossier HACCP"}</dd>
             {seal.kind !== "pms" && <><dt className="text-muted">Période</dt><dd>du {fr(seal.periodFrom)} au {fr(seal.periodTo)}</dd></>}

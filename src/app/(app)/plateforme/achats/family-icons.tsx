@@ -25,7 +25,7 @@ function Row({ f, icons }: { f: Fam; icons: readonly string[] }) {
         <p className="text-xs text-muted">{f.count} produit{f.count > 1 ? "s" : ""}{f.chosen ? "" : " · icône automatique"}</p>
       </div>
       {f.chosen && <button type="button" disabled={pending} onClick={() => submit("")} aria-label={`Icône automatique pour ${f.family}`} title="Revenir à l'icône automatique"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-surface-2 hover:text-fg"><RotateCcw className="h-4 w-4" /></button>}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg"><RotateCcw className="h-4 w-4" /></button>}
       {state.status === "error" && state.message && <p role="alert" className="text-xs text-danger">{state.message}</p>}
     </li>
   );

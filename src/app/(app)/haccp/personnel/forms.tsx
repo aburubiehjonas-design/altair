@@ -11,7 +11,7 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
 import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
 
-const big = "inline-flex h-12 items-center justify-center rounded-[12px] bg-accent px-5 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 touch-manipulation";
+const big = "inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 touch-manipulation";
 
 /** Attestation : on la photographie (réduite dans le navigateur) ou on choisit un PDF. */
 export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: { establishmentId: string; staff: { id: string; name: string }[]; today: string; defaultEmployeeId?: string }) {
@@ -92,7 +92,7 @@ export function ProofForm({ establishmentId, staff, today, defaultEmployeeId }: 
 export function RenewalForm({ establishmentId, trainingId, validUntil, min }: { establishmentId: string; trainingId: string; validUntil: string | null; min: string }) {
   return (
     <ActionForm action={setHygieneRenewalAction} hidden={{ establishmentId, trainingId }} submit="OK" className="flex flex-wrap items-end gap-2 space-y-0"
-      buttonClass="inline-flex h-9 items-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2">
+      buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2">
       <Input name="validUntil" type="date" min={min} defaultValue={validUntil ?? ""} aria-label="Date du rappel de recyclage (vide : aucun)" className="h-9 w-40" />
     </ActionForm>
   );

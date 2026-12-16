@@ -10,7 +10,7 @@ import { signWithMySignatureAction } from "../actions";
 import { MySignatureForm } from "./my-signature-form";
 
 export const metadata = { title: "Ma signature" };
-const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
+const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /**
@@ -26,7 +26,7 @@ export default async function MySignaturePage() {
   return (
     <>
       <Link href="/mon-planning/moi" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"><ChevronLeft className="h-4 w-4" aria-hidden />Moi</Link>
-      <h1 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Ma signature</h1>
+      <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Ma signature</h1>
       <p className="mb-4 text-sm text-muted">Tracée une fois, elle sert au planning et à tous vos documents (contrats, avenants…).</p>
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card} data-ma-signature>
@@ -43,7 +43,7 @@ export default async function MySignaturePage() {
                   {onFile ? (
                     <ActionForm action={signWithMySignatureAction} hidden={{ id: x.id }} submit="Je signe avec ma signature" pending="Signature…"
                       confirm={`Signer « ${x.title} » avec votre signature enregistrée ?`}
-                      buttonClass="inline-flex h-11 w-full items-center justify-center rounded-[12px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
+                      buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50" />
                   ) : <p className="text-xs text-muted">Tracez d&apos;abord votre signature à gauche.</p>}
                 </li>
               ))}

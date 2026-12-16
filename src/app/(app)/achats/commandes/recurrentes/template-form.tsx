@@ -37,7 +37,7 @@ export function TemplateForm({ id, establishments, suppliers, items, initial }: 
         <div className="flex flex-wrap gap-2">{WEEKDAYS.map((d) => {
           const on = days.includes(d.n);
           return <button key={d.n} type="button" aria-pressed={on} onClick={() => setDays((x) => (on ? x.filter((y) => y !== d.n) : [...x, d.n].sort()))}
-            className={`h-11 min-w-14 rounded-[10px] border px-3 text-sm font-semibold ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`}>{d.short}</button>;
+            className={`h-11 min-w-14 rounded-btn border px-3 text-sm font-semibold ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-border-strong"}`}>{d.short}</button>;
         })}</div>
         <p className="mt-1 text-xs text-muted">Aucun jour coché : la liste sert de modèle, préparée seulement quand vous cliquez « Préparer maintenant ».</p>
       </fieldset>

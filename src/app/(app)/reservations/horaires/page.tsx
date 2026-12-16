@@ -18,6 +18,7 @@ import { onlineSettingsAction } from "../actions";
 import { getBookingChannels } from "@/lib/services/booking-channels";
 import { BookingButtonCard } from "./booking-button";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Horaires et capacité" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -47,10 +48,10 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
       <PageHeader eyebrow="ALTAIR Réservations" title="Horaires et capacité"
         description="Vos services, les jours d'ouverture, le nombre de couverts acceptés et les fermetures exceptionnelles."
         actions={<EstablishmentPicker action="/reservations/horaires" establishments={scope.establishments} selected={est.id} />} />
-      {tables.length > 0 && <div className="mb-4 max-w-3xl"><Alert tone="info" title={`Votre plan de salle compte ${tables.length} table(s) et ${seats} place(s) assises.`}>Servez-vous-en pour fixer les couverts par service (en comptant la rotation des tables).</Alert></div>}
+      {tables.length > 0 && <div className="mb-4 max-w-3xl"><Alert tone="info" title={`Votre plan de salle compte ${pluriel(tables.length, "table")} et ${pluriel(seats, "place")} assises.`}>Servez-vous-en pour fixer les couverts par service (en comptant la rotation des tables).</Alert></div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Services</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Services</h2>
           {!services.length && (canEdit
             ? <Card><p className="mb-3 text-sm text-muted">Commencez avec un service du midi (12 h–14 h) et du soir (19 h–22 h) tous les jours, puis ajustez.</p>
                 <ActionForm action={defaultServicesAction} hidden={{ establishmentId: est.id }} submit="Créer Midi et Soir" /></Card>
@@ -62,11 +63,11 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
                 : <p className="text-sm"><b>{x.name}</b> · {x.weekdays.map((d) => DAY[d]).join(" ")} · {x.firstTime}–{x.lastTime} · {x.serviceCapacity ?? "sans limite"} couv.</p>}
             </Card>
           ))}
-          {canEdit && services.length > 0 && <Card><h3 className="mb-3 text-[15px] font-semibold text-fg">Ajouter un service</h3>
+          {canEdit && services.length > 0 && <Card><h3 className="mb-3 text-body font-semibold text-fg">Ajouter un service</h3>
             <ServiceForm establishmentId={est.id} initial={{ name: "", weekdays: [1, 2, 3, 4, 5, 6, 7], firstTime: "", lastTime: "", slotMinutes: 30, slotCapacity: "", serviceCapacity: "", durationMinutes: 120, active: true }} /></Card>}
         </div>
         <div className="min-w-0 space-y-4">
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Exceptions du calendrier</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Exceptions du calendrier</h2>
           {canEdit && services.length > 0 && <Card>
             <ActionForm action={addExceptionAction} hidden={{ establishmentId: est.id }} submit="Ajouter" reset>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -82,11 +83,11 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
             {exceptions.length ? <ul className="divide-y divide-border">{exceptions.map(({ x, service }) => (
               <li key={x.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span><span className="first-letter:uppercase">{fmt(x.day)}</span> · {service ?? "toute la journée"} · {x.closed ? <b className="text-warning">fermé</b> : <b>{x.serviceCapacity} couverts</b>}{x.note ? ` · ${x.note}` : ""}</span>
-                {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />}
+                {canEdit && <ActionForm action={removeExceptionAction} hidden={{ id: x.id }} submit="Retirer" className="space-y-1" buttonClass="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" />}
               </li>
             ))}</ul> : <p className="text-sm text-muted">Aucune exception à venir.</p>}
           </Card>
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Rappel la veille</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Rappel la veille</h2>
           <Card data-reminder>
             <p className="mb-3 text-sm text-muted">Un e-mail part la veille à chaque client dont la réservation est confirmée et qui a laissé son e-mail. Il l&apos;invite à prévenir s&apos;il ne vient pas : moins de tables vides.</p>
             {!reminder.mailReady && <div className="mb-3"><Alert tone="warning" title="Aucune boîte d'envoi configurée">Le rappel ne partira qu&apos;une fois la boîte Gmail réglée dans Équipe › E-mails et signature.</Alert></div>}
@@ -98,7 +99,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm">{reminder.reminderEmail ? `Activé, à partir de ${reminder.reminderHour} h.` : "Désactivé."}</p>}
           </Card>
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Annulation par le client</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Annulation par le client</h2>
           <Card data-self-cancel>
             <p className="mb-3 text-sm leading-relaxed text-muted">Les e-mails de confirmation, d&apos;accusé de réception et de rappel contiennent un lien personnel : le client voit sa réservation et l&apos;annule en un clic. Les tables se libèrent, vous êtes prévenu dans la cloche et la place est proposée à la liste d&apos;attente.</p>
             {!reminder.linkReady && <div className="mb-3"><Alert tone="warning" title="Adresse publique du site non configurée">Le lien n&apos;apparaît dans les e-mails qu&apos;une fois l&apos;adresse du site connue du serveur (APP_URL).</Alert></div>}
@@ -110,7 +111,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm text-fg">{reminder.selfCancelEnabled ? `Activée, jusqu'à ${reminder.selfCancelMinutes / 60} h avant.` : "Désactivée : le client appelle le restaurant."}</p>}
           </Card>
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Réservation en ligne</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Réservation en ligne</h2>
           <Card data-online>
             <p className="mb-3 text-sm text-muted">Une page à mettre sur votre site, Google, Instagram ou un QR code : vos clients voient les heures libres (selon vos services, capacités et tables) et réservent eux-mêmes. Rien n&apos;est ouvert tant que vous ne l&apos;activez pas.</p>
             {online.enabled && publicUrl && (
@@ -137,7 +138,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
               </ActionForm>
             ) : <p className="text-sm">{online.enabled ? "Ouverte." : "Fermée."}</p>}
           </Card>
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Bouton « Réserver » (Instagram, Google, site)</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Bouton « Réserver » (Instagram, Google, site)</h2>
           <BookingButtonCard data={channels} establishmentId={est.id} origin={origin} canEdit={canEdit} />
         </div>
       </div>

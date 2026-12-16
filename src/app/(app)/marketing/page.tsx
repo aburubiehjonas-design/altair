@@ -8,6 +8,7 @@ import { listCampaigns, segmentCounts } from "@/lib/services/marketing";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Newsletter" };
 const stamp = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -24,18 +25,18 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader eyebrow="ALTAIR Marketing" title="Newsletter" description="Écrivez à vos clients qui ont donné leur accord : menu de saison, soirée, événement, anniversaire. Chaque e-mail contient un lien de désabonnement. Gmail envoie environ 500 e-mails par jour."
-        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvel envoi</Link> : undefined} />
+        actions={manage ? <Link href="/marketing/nouvelle" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"><Plus className="h-4 w-4" aria-hidden />Nouvel envoi</Link> : undefined} />
       {counts && (
         <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg" data-consenting>{counts.accord}</p></Card>
-          <Card><p className="text-xs text-muted">À faire revenir</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.inactifs}</p><p className="text-xs text-muted">pas venus depuis 90 jours</p></Card>
-          <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
-          <Card><p className="text-xs text-muted">Habitués</p><p className="num mb-1 mt-2 text-[26px] font-bold leading-none tracking-[-0.035em] text-fg">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
+          <Card><p className="text-xs text-muted">Clients d&apos;accord pour l&apos;e-mail</p><p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg" data-consenting>{counts.accord}</p></Card>
+          <Card><p className="text-xs text-muted">À faire revenir</p><p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{counts.inactifs}</p><p className="text-xs text-muted">pas venus depuis 90 jours</p></Card>
+          <Card><p className="text-xs text-muted">Anniversaires à venir</p><p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{counts.anniversaire}</p><p className="text-xs text-muted">30 prochains jours</p></Card>
+          <Card><p className="text-xs text-muted">Habitués</p><p className="num mb-1 mt-2 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{counts.habitues}</p><p className="text-xs text-muted">3 visites et plus</p></Card>
         </div>
       )}
       {manage && counts && suggestCampaigns(counts).length > 0 && (
         <Card className="mb-4" data-suggestions>
-          <h2 className="mb-1 text-[15px] font-semibold text-fg">Campagnes suggérées aujourd&apos;hui</h2>
+          <h2 className="mb-1 text-body font-semibold text-fg">Campagnes suggérées aujourd&apos;hui</h2>
           <p className="mb-3 text-xs text-muted">Calculées automatiquement sur vos réservations, la fidélité et les anniversaires. Le message est pré-rempli : relisez-le, rien ne part sans vous.</p>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestCampaigns(counts).map(({ template: t, count }) => (
             <li key={t.code}><Link href={`/marketing/nouvelle?modele=${t.code}${scope.selection !== "all" ? `&e=${scope.selection}` : ""}`} className="lift flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm" data-suggestion={t.code}>
@@ -57,8 +58,8 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                 <Megaphone className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block font-medium">{c.title}</span>
-                  <span className="block text-xs text-muted">{segmentLabel(c.segment)}{scope.selection === "all" ? ` · ${c.establishment}` : ""}{c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${c.recipientsCount} client(s)` : ""}</span>
-                  {c.results && <span className="block text-xs">{c.results.bookings} réservation(s) en {RESULT_DAYS} jours · {c.results.unsubscribed} désabonnement(s)</span>}
+                  <span className="block text-xs text-muted">{segmentLabel(c.segment)}{scope.selection === "all" ? ` · ${c.establishment}` : ""}{c.sentAt ? ` · envoyée le ${stamp(c.sentAt)} à ${pluriel(c.recipientsCount, "client")}` : ""}</span>
+                  {c.results && <span className="block text-xs">{pluriel(c.results.bookings, "réservation")} en {RESULT_DAYS} jours · {pluriel(c.results.unsubscribed, "désabonnement")}</span>}
                 </span>
                 <Badge tone={c.status === "envoyee" ? "success" : "neutral"}>{c.status === "envoyee" ? "Envoyée" : "Brouillon"}</Badge>
               </Link>

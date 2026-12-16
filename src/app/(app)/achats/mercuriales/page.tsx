@@ -151,12 +151,12 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
           {/* v0.419 : bouton nommé « Catégories », visible même avec une seule catégorie (ou aucune) et pour qui gère les achats. */}
           {canEditCategories && (
             <Link href="/achats/mercuriales/categories" title="Ajouter, déplacer, renommer, supprimer les catégories, changer leur icône ou image" data-edit-categories
-              className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[14px] font-semibold text-fg hover:border-accent"><Pencil className="h-4 w-4 text-muted" aria-hidden />Catégories</Link>
+              className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"><Pencil className="h-4 w-4 text-muted" aria-hidden />Catégories</Link>
           )}
           {[{ key: null as string | null, label: "Toutes", count: view === "produits" ? new Set(matching.map((r) => r.offer.itemId)).size : matching.length },
             ...families.map((f) => ({ key: f as string | null, label: f, count: famCount.get(f)!.size }))].map((c) => (
             <Link key={c.label} href={link({ famille: c.key })} aria-current={famille === c.key ? "page" : undefined}
-              className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-[14px] font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
+              className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full border pr-3.5 text-sm font-semibold", c.key && c.key !== "Autres" ? "pl-1.5" : "pl-4", famille === c.key ? "border-accent bg-accent text-white" : "border-border bg-surface")}>
               {c.key && c.key !== "Autres" && <ProductThumb src={familyVisual(c.key, familySettings, familyIcons)} size="sm" />}{c.label}
               <span className={cn("num rounded-full px-2 py-0.5 text-xs", famille === c.key ? "bg-white/90 text-accent" : "bg-surface-2 text-muted")}>{c.count}</span>
             </Link>
@@ -209,7 +209,7 @@ export default async function MercurialesPage({ searchParams }: { searchParams: 
         <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-3 py-6" data-mercuriale-pages>
           {current > 1 ? <Link href={link({ page: current - 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</Link>
             : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled><ArrowLeft className="h-5 w-5" aria-hidden />Précédent</span>}
-          <span className="num min-w-20 text-center text-[15px] font-semibold" aria-current="page">{current} / {pages}</span>
+          <span className="num min-w-20 text-center text-body font-semibold" aria-current="page">{current} / {pages}</span>
           <ShowAllLink all={{ href: link({ page: "tout" }), active: false, pagedHref: link({}) }} />
           {current < pages ? <Link href={link({ page: current + 1 })} className={buttonClass("secondary", "md") + " h-12 gap-1.5"}>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></Link>
             : <span className={buttonClass("secondary", "md") + " pointer-events-none h-12 gap-1.5 opacity-40"} aria-disabled>Suivant<ArrowRight className="h-5 w-5" aria-hidden /></span>}

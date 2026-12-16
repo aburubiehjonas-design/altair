@@ -8,6 +8,8 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rentabilité de la carte" };
 
@@ -54,12 +56,12 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
         description="Popularité × marge unitaire de chaque produit vendu, par type de plat : Étoiles, Chevaux de labour, Énigmes et Poids morts. Estimation de gestion, pas un résultat comptable." />
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Période et périmètre">
         <div><label htmlFor="m-e" className="mb-1.5 block text-meta font-medium text-fg/90">Établissement</label>
-          <select id="m-e" name="e" defaultValue={scope.selection} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg">
+          <select id="m-e" name="e" defaultValue={scope.selection} className="h-9 rounded-btn border border-border px-3 text-meta text-fg">
             {scope.establishments.length > 1 && <option value="all">Tous</option>}{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select></div>
-        <div><label htmlFor="m-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="m-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
-        <div><label htmlFor="m-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="m-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-[10px] border border-border px-3 text-meta text-fg" /></div>
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <div><label htmlFor="m-from" className="mb-1.5 block text-meta font-medium text-fg/90">Du</label><input id="m-from" type="date" name="from" defaultValue={period.from} className="h-9 rounded-btn border border-border px-3 text-meta text-fg" /></div>
+        <div><label htmlFor="m-to" className="mb-1.5 block text-meta font-medium text-fg/90">Au</label><input id="m-to" type="date" name="to" defaultValue={period.to} className="h-9 rounded-btn border border-border px-3 text-meta text-fg" /></div>
+        <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
       </form>
       <div className="mb-6 grid gap-4 sm:grid-cols-3"><FigureCard figure={m.coverage} /></div>
 
@@ -73,7 +75,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
         const figs = m.groupFigures.find((f) => f.group === g.group)!;
         return (
           <section key={g.group} className="mb-8" data-group={g.group}>
-            <h2 className="mb-4 text-[17px] font-bold tracking-[-0.01em] text-fg">{g.label}</h2>
+            <h2 className="mb-4 text-lead font-bold tracking-[-0.01em] text-fg">{g.label}</h2>
             {g.popularityThreshold === null && <Alert tone="warning" title="Groupe non classable : moins de 2 produits classables (coût connu, ventes nettes positives)." />}
             <div className="mb-4 grid gap-4 sm:grid-cols-3">
               <FigureCard figure={figs.popularity} /><FigureCard figure={figs.margin} /><FigureCard figure={figs.count} />
@@ -84,7 +86,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
                   const xs = g.items.filter((i) => i.quadrant === q.code);
                   return (
                     <Card key={q.code} data-quadrant={q.code}>
-                      <div className="flex items-center justify-between"><h3 className="text-[15px] font-semibold text-fg">{q.plural}</h3><Badge tone={QUADRANT_TONE[q.code]}>{xs.length}</Badge></div>
+                      <div className="flex items-center justify-between"><h3 className="text-body font-semibold text-fg">{q.plural}</h3><Badge tone={QUADRANT_TONE[q.code]}>{xs.length}</Badge></div>
                       <p className="mt-1 text-xs text-muted">{q.popular ? "Populaire" : "Peu populaire"} · marge {q.highMargin ? "haute" : "basse"} · {q.advice}</p>
                       <p className="mt-2 text-sm">{xs.length ? xs.map((i) => i.label).join(", ") : <span className="text-muted">Aucun produit</span>}</p>
                     </Card>
@@ -112,7 +114,7 @@ export default async function MenuEngineeringPage({ searchParams }: { searchPara
                 </tbody>
               </table>
             </div>
-            {g.marginThreshold && <p className="mt-2 text-xs text-muted">Marge unitaire moyenne pondérée du groupe : {formatEUR(g.marginThreshold)} HT · {g.n} produit(s) classable(s).</p>}
+            {g.marginThreshold && <p className="mt-2 text-xs text-muted">Marge unitaire moyenne pondérée du groupe : {formatEUR(g.marginThreshold)} HT · {pluriel(g.n, "produit classable")}.</p>}
           </section>
         );
       })}

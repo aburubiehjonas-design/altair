@@ -8,6 +8,7 @@ import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PlatformTabs } from "../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Administration ALTAIR · Base de données" };
 export const dynamic = "force-dynamic";
@@ -83,7 +84,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
             </label>
             <label className="flex h-10 items-center gap-2 text-sm text-fg"><input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles</label>
             <button className={buttonClass("secondary", "sm")} type="submit">Filtrer</button>
-            <span className="ml-auto text-meta text-muted">{num(list.length)} table(s)</span>
+            <span className="ml-auto text-meta text-muted">{pluriel(num(list.length), "table")}</span>
           </form>
           <div className="overflow-x-auto">
             <table className={tableClass}>

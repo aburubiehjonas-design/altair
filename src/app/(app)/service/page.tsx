@@ -9,6 +9,7 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/c
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "../haccp/ui";
 import { DoneButton } from "../taches/done-button";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon service" };
 
@@ -38,7 +39,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
           <nav aria-label="Raccourcis du service" className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {can("logbook.use") && <Link href={`/service/liaison?e=${est.id}`} className="relative lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <BookOpen className="h-5 w-5 text-accent" aria-hidden />Cahier de liaison
-              {!!d.logbookUnread && <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white" aria-label={`${d.logbookUnread} message(s) non lu(s)`}>{d.logbookUnread}</span>}
+              {!!d.logbookUnread && <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white" aria-label={`${pluriel(d.logbookUnread, "message")} non lu(s)`}>{d.logbookUnread}</span>}
             </Link>}
             {can("cash.count") && <Link href={`/service/caisse?e=${est.id}`} className="lift flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-center text-sm font-semibold text-fg shadow-xs touch-manipulation">
               <Coins className="h-5 w-5 text-accent" aria-hidden />Comptage de caisse
@@ -91,7 +92,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
           {d.cleaning && d.cleaning.length > 0 && (
             <Card className="min-w-0">
               <CardTitle hint="plan de nettoyage HACCP">Nettoyages dus aujourd&apos;hui</CardTitle>
-              <p className="text-sm">{d.cleaning.length} poste(s) à nettoyer : {d.cleaning.slice(0, 6).map((c) => c.task.name).join(", ")}{d.cleaning.length > 6 ? "…" : ""}</p>
+              <p className="text-sm">{pluriel(d.cleaning.length, "poste")} à nettoyer : {d.cleaning.slice(0, 6).map((c) => c.task.name).join(", ")}{d.cleaning.length > 6 ? "…" : ""}</p>
               <Link href={`/haccp/nettoyage?e=${est.id}`} className="mt-2 inline-block text-sm text-accent hover:underline">Cocher les nettoyages</Link>
             </Card>
           )}
@@ -103,7 +104,7 @@ export default async function MyServicePage({ searchParams }: { searchParams: Pr
                 <li key={`${r.employeeId}-${i}`}><span className="font-medium">{r.name}</span> <span className="text-muted">· {r.team} · {r.startTime}–{r.endTime}</span></li>
               ))}</ul>
             )}
-            {d.openIncidents !== null && d.openIncidents > 0 && <p className="mt-3 text-sm"><Link href={`/service/incidents?e=${est.id}`} className="text-accent hover:underline">{d.openIncidents} incident(s) ouvert(s)</Link></p>}
+            {d.openIncidents !== null && d.openIncidents > 0 && <p className="mt-3 text-sm"><Link href={`/service/incidents?e=${est.id}`} className="text-accent hover:underline">{pluriel(d.openIncidents, "incident ouvert")}</Link></p>}
           </Card>
         </div>
       )}

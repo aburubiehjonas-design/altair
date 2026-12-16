@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { layoutVisual, parseContent, type Brand, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint } from "@/lib/studio/paint";
 import { attachImageAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export type PendingImage = { id: string; format: "carre" | "portrait" | "facebook" | "story"; template: StudioTemplate; content: unknown; brand: Brand; photoUrl: string | null; logoUrl: string | null };
 
@@ -49,7 +50,7 @@ export function ImageRenderer({ items }: { items: PendingImage[] }) {
   if (!items.length) return null;
   return (
     <p className="mb-3 text-xs text-muted" aria-live="polite" data-image-renderer>
-      Préparation des images : {state.done} sur {items.length}{state.errors.length ? ` · ${state.errors.length} erreur(s) : ${state.errors[0]}` : ""}
+      Préparation des images : {state.done} sur {items.length}{state.errors.length ? ` · ${pluriel(state.errors.length, "erreur")} : ${state.errors[0]}` : ""}
     </p>
   );
 }

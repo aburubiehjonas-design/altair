@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/finance/figure";
 import { CancelInvoiceForm } from "./cancel-form";
 import { CREDIT_STATUS_LABELS, creditRequestsFor, type CreditStatus } from "@/lib/services/credit-requests";
 import { buttonClass } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Facture d'achat" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -35,7 +36,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       </div>
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <Card>
-          <CardTitle hint={`${lines.length} ligne(s)`}>Lignes</CardTitle>
+          <CardTitle hint={`${pluriel(lines.length, "ligne")}`}>Lignes</CardTitle>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead><tr><th>Désignation</th><th className="text-right">Qté</th><th className="text-right">PU HT</th><th className="text-right">TVA</th><th className="text-right">Total HT</th></tr></thead>

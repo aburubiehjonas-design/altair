@@ -32,7 +32,7 @@ export default async function CanvaCardPage({ params, searchParams }: { params: 
             {!d.menuCardId && (
               <ActionForm action={archiveCanvaDesignAction} hidden={{ id: d.id, back: "/ma-carte" }} submit="Retirer de la liste" pending="…" className="space-y-0"
                 confirm="Retirer cette création de la liste ? Elle reste dans votre compte Canva."
-                buttonClass="inline-flex h-11 items-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
+                buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9" />
             )}
           </div>
         )}

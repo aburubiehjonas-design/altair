@@ -8,6 +8,7 @@ import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
 import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/emargement";
 import { reopenEmargementAction, validateEmargementAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 type Draft = { mode: "hours" | "noshow" | "empty"; start: string; end: string; pause: string; meal: boolean };
 const STATUS_CLASS: Record<EmargementStatus, string> = {
@@ -64,10 +65,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2/60 px-4 py-3">
-        <p className="text-sm text-muted">{chosen.length ? `${chosen.length} shift(s) sélectionné(s)` : "0 shift sélectionné"}{blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}</p>
+        <p className="text-sm text-muted">{chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}{blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}</p>
         {msg && <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>{msg.text}</p>}
         <button type="button" onClick={validate} disabled={!canValidate || pending || !chosen.length || blocked.length === chosen.length}
-          className="ml-auto h-10 rounded-[10px] bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-40">{pending ? "Validation…" : "Valider"}</button>
+          className="ml-auto h-10 rounded-btn bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-40">{pending ? "Validation…" : "Valider"}</button>
       </div>
 
       <div className="min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
@@ -122,7 +123,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 font-medium">{minutes !== null && minutes !== undefined ? dur(minutes) : "-"}</td>
                 <td className="px-3 py-3"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>{EMARGEMENT_STATUS_LABEL[r.status]}</span></td>
-                <td className="px-3 py-3"><button type="button" onClick={() => setOpen(r)} className="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button></td>
+                <td className="px-3 py-3"><button type="button" onClick={() => setOpen(r)} className="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Voir</button></td>
               </tr>
             );
           })}</tbody>
@@ -130,7 +131,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d1a1b]/45 p-4" role="dialog" aria-modal="true" aria-labelledby="em-title" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-coal/45 p-4" role="dialog" aria-modal="true" aria-labelledby="em-title" onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}>
           <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div><h2 id="em-title" className="text-lg font-semibold">{open.employee.name}</h2>
@@ -152,9 +153,9 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
             {open.mealTaken && <p className="mt-3 flex items-center gap-2 text-sm text-muted"><UtensilsCrossed className="h-4 w-4" aria-hidden />Repas déclaré pris sur place au départ.</p>}
             {canValidate && open.shiftId && (open.status === "valide" || open.status === "absent_valide") && (
               <ActionForm action={reopenEmargementAction} hidden={{ shiftId: open.shiftId }} submit="Rouvrir ce shift" className="mt-4 space-y-2"
-                buttonClass="h-9 rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
+                buttonClass="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                 <label className="block text-sm font-medium text-fg" htmlFor="reopen-reason">Motif (obligatoire, gardé au journal)</label>
-                <input id="reopen-reason" name="reason" required minLength={5} maxLength={500} className="h-9 w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-fg" />
+                <input id="reopen-reason" name="reason" required minLength={5} maxLength={500} className="h-9 w-full rounded-btn border border-border bg-surface px-3 text-sm text-fg" />
               </ActionForm>
             )}
             <p className="mt-4 text-xs text-muted">Corriger ou annuler un pointage : page <a href="/pointeuse" className="text-accent hover:underline">Aujourd&apos;hui</a> (motif obligatoire, reste visible).</p>

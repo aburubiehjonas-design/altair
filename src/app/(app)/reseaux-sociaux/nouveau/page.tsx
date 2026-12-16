@@ -12,7 +12,7 @@ import { loadScope } from "../../scope-data";
 import { scheduleAction } from "../actions";
 
 export const metadata: Metadata = { title: "Programmer une publication" };
-const area = "min-h-48 w-full rounded-[10px] border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const area = "min-h-48 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
 
 export default async function NewPostPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.manage");

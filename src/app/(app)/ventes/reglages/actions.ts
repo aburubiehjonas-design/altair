@@ -6,6 +6,7 @@ import type { FormState } from "@/components/ui/action-form";
 import {
   SalesSettingsError, archiveFamily, createSuggestedFamilies, deleteFamilyRule, deleteServicePeriod, saveFamily, saveServicePeriod, setFamilyRule,
 } from "@/lib/services/sales-settings";
+import { pluriel } from "@/lib/format/pluriel";
 
 async function run(label: string, fn: () => Promise<string>): Promise<FormState> {
   try {
@@ -39,7 +40,7 @@ export async function archiveFamilyAction(_p: FormState, f: FormData): Promise<F
 
 export async function suggestedFamiliesAction(_p: FormState): Promise<FormState> {
   const s = await requirePage("sales.import");
-  return run("familles proposées", async () => `${await createSuggestedFamilies(s.ctx)} famille(s) créée(s). Aucune correspondance n'a été ajoutée.`);
+  return run("familles proposées", async () => `${pluriel(await createSuggestedFamilies(s.ctx), "famille créée")}. Aucune correspondance n'a été ajoutée.`);
 }
 
 export async function setRuleAction(_p: FormState, f: FormData): Promise<FormState> {

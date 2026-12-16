@@ -66,7 +66,7 @@ export default async function PurchaseDashboardPage({ searchParams }: { searchPa
         <FigureCard figure={d.year} previous={d.yearLastYear} previousLabel="N-1" lowerIsBetter />
         <Link href="/achats/receptions" className="lift flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs" data-pending-orders>
           <span className="flex items-center gap-2 text-meta font-medium text-muted"><Truck className="h-4 w-4" aria-hidden />En commande, pas encore reçu</span>
-          <span className="num mt-2 text-[28px] font-bold leading-none tracking-[-0.035em]">{formatEUR(d.pending.ht)}</span>
+          <span className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">{formatEUR(d.pending.ht)}</span>
           <span className="mt-3 text-xs text-muted">{d.pending.count ? `${d.pending.count} commande${d.pending.count > 1 ? "s" : ""} envoyée${d.pending.count > 1 ? "s" : ""}, montant commandé HT (livraison comprise)` : "Aucune commande en attente de livraison"}</span>
           <span className="mt-auto pt-4 text-xs font-medium text-accent">Voir les réceptions</span>
         </Link>

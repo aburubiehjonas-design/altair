@@ -36,7 +36,7 @@ export function CardFace({ card, side, qrUrl, logoUrl, className }: { card: Revi
   );
 }
 
-const btn = "inline-flex h-10 items-center gap-1.5 rounded-[10px] border px-3 text-sm font-medium transition-colors disabled:opacity-50";
+const btn = "inline-flex h-10 items-center gap-1.5 rounded-btn border px-3 text-sm font-medium transition-colors disabled:opacity-50";
 
 export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl, canManage }: {
   establishmentId: string; initial: ReviewCard; defaults: CardDefaults; qrUrl: string | null; logoUrl: string | null; canManage: boolean;
@@ -98,7 +98,7 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
               {(["w", "h"] as const).map((k) => (
                 <label key={k} className="flex flex-col gap-1">
                   <span className="text-muted">{k === "w" ? "Largeur (mm)" : "Hauteur (mm)"}</span>
-                  <input type="number" min={CARD_MIN_MM} max={CARD_MAX_MM} defaultValue={size[k]} className="h-10 w-28 rounded-[10px] border border-border bg-surface px-3"
+                  <input type="number" min={CARD_MIN_MM} max={CARD_MAX_MM} defaultValue={size[k]} className="h-10 w-28 rounded-btn border border-border bg-surface px-3"
                     onBlur={(e) => { const v = Number(e.target.value); if (v >= CARD_MIN_MM && v <= CARD_MAX_MM) save({ ...card, custom: { ...size, [k]: v } }); }} />
                 </label>
               ))}
@@ -107,7 +107,7 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
           <div className="flex flex-wrap justify-center gap-6">
             {(["recto", ...(verso ? ["verso"] : [])] as CardSide[]).map((side) => (
               <figure key={side} className="flex flex-col items-center gap-2">
-                <div className="overflow-hidden rounded-[6px] shadow-md ring-1 ring-border" style={{ width: size.w * scale, height: size.h * scale }}>
+                <div className="overflow-hidden rounded-md shadow-md ring-1 ring-border" style={{ width: size.w * scale, height: size.h * scale }}>
                   <CardFace card={card} side={side} qrUrl={qrUrl} logoUrl={card.logo ? logoUrl : null} className="block h-full w-full" />
                 </div>
                 <figcaption className="text-xs text-muted">{side === "recto" ? "Recto" : "Verso"}</figcaption>
@@ -127,7 +127,7 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
           </div>
           <p className="text-xs text-muted">Planche : pour l&apos;imprimante du bureau, recto verso bord long. Sans planche : une carte par page, avec fond perdu et traits de coupe pour un imprimeur.</p>
           <a href={pdfHref} aria-disabled={saving} onClick={(e) => { if (saving) e.preventDefault(); }}
-            className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong" data-card-pdf>
+            className="inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong" data-card-pdf>
             <Download size={16} aria-hidden /> Télécharger pour imprimer (PDF)
           </a>
         </section>
@@ -142,10 +142,10 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
           <div ref={list} className="flex max-h-[460px] min-h-[200px] flex-col gap-3 overflow-y-auto px-5 py-4 text-sm leading-relaxed" aria-live="polite">
             {msgs.length === 0 && <p className="text-muted">Écrivez ce que vous voulez changer : couleurs, textes, infos du verso, taille du QR code, police, format.</p>}
             {msgs.map((m, i) => (
-              <div key={i} className={m.from === "moi" ? "max-w-[85%] self-end rounded-[14px] rounded-br-[4px] bg-accent px-3.5 py-2.5 text-white" : "max-w-[92%] rounded-[14px] rounded-bl-[4px] bg-surface-2 px-3.5 py-2.5"}>
+              <div key={i} className={m.from === "moi" ? "max-w-[85%] self-end rounded-tile rounded-br-sm bg-accent px-3.5 py-2.5 text-white" : "max-w-[92%] rounded-tile rounded-bl-sm bg-surface-2 px-3.5 py-2.5"}>
                 {m.text}
                 {m.undo && (
-                  <button type="button" onClick={() => undo(i, m.undo!)} className="ml-2 inline-flex h-8 items-center gap-1 rounded-[8px] border border-border bg-surface px-2 text-xs font-medium align-middle">
+                  <button type="button" onClick={() => undo(i, m.undo!)} className="ml-2 inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2 text-xs font-medium align-middle">
                     <Undo2 size={13} aria-hidden /> Annuler
                   </button>
                 )}
@@ -161,8 +161,8 @@ export function CardEditor({ establishmentId, initial, defaults, qrUrl, logoUrl,
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               <label htmlFor="card-msg" className="sr-only">Votre modification</label>
               <input id="card-msg" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Écrivez votre modification…" autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 text-sm" />
-              <button type="submit" className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white"><Send size={15} aria-hidden /> Envoyer</button>
+                className="h-11 min-w-0 flex-1 rounded-btn border border-border bg-surface px-3 text-sm" />
+              <button type="submit" className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white"><Send size={15} aria-hidden /> Envoyer</button>
             </form>
           </div>
         </section>

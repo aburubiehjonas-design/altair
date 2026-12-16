@@ -7,6 +7,7 @@ import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Chiffres du comptable" };
 
@@ -103,7 +104,7 @@ export default async function AccountantPage({ searchParams }: { searchParams: P
               {v.compare.filter((c) => c.diff !== null && !Money.of(c.diff).isZero()).slice(0, 2).map((c) => (
                 <p key={c.key} className="mt-2 text-sm" data-gap={c.key}>{c.label} : ALTAIR compte {eur((Money.of(c.diff!).isNegative() ? Money.of(c.diff!).negate() : Money.of(c.diff!)).toFixed())} de {Money.of(c.diff!).isNegative() ? "moins" : "plus"} que le comptable.</p>
               ))}
-              {v.notLinked > 0 && <p className="mt-2 text-xs text-muted">{v.notLinked} établissement(s) sans Pennylane laissé(s) hors de la comparaison.</p>}
+              {v.notLinked > 0 && <p className="mt-2 text-xs text-muted">{pluriel(v.notLinked, "établissement")} sans Pennylane laissé(s) hors de la comparaison.</p>}
               <p className="mt-3 text-xs"><Link className="font-medium text-accent hover:underline" href={`/finance/mon-argent?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}>Voir le détail dans Mon argent</Link></p>
             </Card>
           </div>

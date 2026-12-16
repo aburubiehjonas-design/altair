@@ -48,7 +48,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <div key={sv} className="mb-2"><p className="mb-1 text-xs text-muted">{sv}</p>
               <div className="flex flex-wrap gap-2">{times.filter((t) => t.service === sv).map((t) => (
                 <button key={t.time} type="button" onClick={() => setTime(t.time)} aria-pressed={time === t.time} data-time={t.time}
-                  className={`num h-11 min-w-16 rounded-[10px] border px-3 text-sm font-semibold ${time === t.time ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface shadow-xs hover:border-accent"}`}>{t.time.replace(":", " h ")}</button>
+                  className={`num h-11 min-w-16 rounded-btn border px-3 text-sm font-semibold ${time === t.time ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface shadow-xs hover:border-accent"}`}>{t.time.replace(":", " h ")}</button>
               ))}</div></div>
           ))}
       </fieldset>
@@ -67,7 +67,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />Par WhatsApp</label>
           </fieldset>
           <p className="text-xs text-muted">Vos coordonnées servent à gérer cette réservation avec {info.restaurant}. Les nouvelles ne vous sont envoyées que si vous cochez une case ; vous pouvez arrêter à tout moment (lien dans chaque e-mail, ou en le demandant au restaurant).</p>
-          {state.status === "error" && <p role="alert" className="rounded-[14px] border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
+          {state.status === "error" && <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">{state.message}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? "Envoi…" : info.autoConfirm ? `Réserver pour ${covers} à ${time.replace(":", " h ")}` : `Demander une table pour ${covers} à ${time.replace(":", " h ")}`}</Button>
         </div>
       )}

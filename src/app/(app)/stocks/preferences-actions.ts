@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { TheoreticalStockError, saveStockPreferences } from "@/lib/services/theoretical-stock";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Préférences de stock d'un établissement : base des états (K-118) et/ou préavis de péremption. */
 export async function saveStockPreferencesAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -16,7 +17,7 @@ export async function saveStockPreferencesAction(_p: FormState, f: FormData): Pr
     revalidatePath("/stocks", "layout");
     revalidatePath("/alertes");
     if (f.has("levelBasis")) return { status: "success", message: r.levelBasis === "theorique" ? "Enregistré : les états et les quantités à commander suivent le stock théorique quand il est calculable." : "Enregistré : les états et les quantités à commander suivent le stock compté." };
-    return { status: "success", message: r.expiryAlertDays === 0 ? "Enregistré : alerte le jour de la date limite." : `Enregistré : alerte ${r.expiryAlertDays} jour(s) avant la date limite.` };
+    return { status: "success", message: r.expiryAlertDays === 0 ? "Enregistré : alerte le jour de la date limite." : `Enregistré : alerte ${pluriel(r.expiryAlertDays, "jour")} avant la date limite.` };
   } catch (e) {
     if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[stocks/preferences]", e);

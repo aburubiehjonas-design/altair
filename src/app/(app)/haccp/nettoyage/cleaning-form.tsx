@@ -10,6 +10,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
 import { isOffline, keepOffline } from "../offline-sync";
+import { pluriel } from "@/lib/format/pluriel";
 
 const idle: FormState = { status: "idle", message: null };
 export type CleaningZoneView = { id: string; name: string; tasks: { id: string; name: string; method: string | null; frequency: string; due: boolean; late?: boolean; dueBy?: string | null; last: string | null }[] };
@@ -44,7 +45,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     if (isOffline()) {
       const a = cleaningFromForm(fd, () => crypto.randomUUID(), new Date());
       if (!a) return;
-      setOfflineMsg(keepOffline(a) ? `Pas de réseau : ${a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0} poste(s) gardé(s) sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.` : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
+      setOfflineMsg(keepOffline(a) ? `Pas de réseau : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil${shots.size ? " (sans les photos)" : ""}, envoi au retour du réseau.` : "Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
       setChecked(new Set()); setComment("");
       return;
     }
@@ -58,7 +59,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {[...checked].map((id) => <input key={id} type="hidden" name="taskId" value={id} />)}
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted">{due ? `${due} poste(s) à faire` : "Tout est à jour."}</p>
+        <p className="text-sm text-muted">{due ? `${pluriel(due, "poste")} à faire` : "Tout est à jour."}</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Afficher tous les postes</label>
       </div>
       {zones.map((z) => {
@@ -105,7 +106,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite">{offlineMsg ? <Alert tone="warning" title={offlineMsg} /> : s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>
         <button type="submit" disabled={pending || !checked.size} className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card">
-          {pending ? "Enregistrement…" : checked.size ? `Valider ${checked.size} poste(s) nettoyé(s)` : "Cochez les postes nettoyés"}
+          {pending ? "Enregistrement…" : checked.size ? `Valider ${pluriel(checked.size, "poste nettoyé")}` : "Cochez les postes nettoyés"}
         </button>
       </div>
     </form>

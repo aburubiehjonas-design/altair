@@ -6,6 +6,7 @@ import { POSTER_TEMPLATES } from "@/lib/affichage/rules";
 import { Alert, Label, Select } from "@/components/ui/primitives";
 import { addBackgroundAction } from "../actions";
 import { AudienceFields, type EstablishmentOption } from "./audience";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Réduit une image trop lourde (au-delà de 4,8 Mo) à 5 000 px en JPEG : reste nette pour une affiche A3 à 300 points par pouce. */
 async function fit(file: File): Promise<File> {
@@ -46,7 +47,7 @@ export function BackgroundUploader({ establishments }: { establishments: Establi
       if (!r.ok && i === 0 && /Choisissez au moins|Destinataires|Événement/.test(r.message)) break;
     }
     setBusy(null);
-    setMsg(errors.length ? { tone: "danger", text: `${ok} fond(s) ajouté(s). ${errors.slice(0, 3).join(" · ")}` } : { tone: "success", text: `${ok} fond(s) ajouté(s).` });
+    setMsg(errors.length ? { tone: "danger", text: `${pluriel(ok, "fond ajouté")}. ${errors.slice(0, 3).join(" · ")}` } : { tone: "success", text: `${pluriel(ok, "fond ajouté")}.` });
     if (ok) { form.current?.reset(); router.refresh(); }
   }
   return (
@@ -58,13 +59,13 @@ export function BackgroundUploader({ establishments }: { establishments: Establi
             {POSTER_TEMPLATES.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
           </Select></div>
         <div><Label htmlFor="bg-images">Images (JPEG, PNG ou WebP, plusieurs à la fois)</Label>
-          <label className="flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-border-strong bg-surface text-sm font-semibold hover:bg-surface-2">
+          <label className="flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-btn border border-dashed border-border-strong bg-surface text-sm font-semibold hover:bg-surface-2">
             <ImagePlus size={16} aria-hidden /> Choisir les images
             <input id="bg-images" name="images" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" />
           </label></div>
       </div>
       <AudienceFields establishments={establishments} idPrefix="new" />
-      <button type="submit" disabled={!!busy} className="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{busy ?? "Ajouter les fonds"}</button>
+      <button type="submit" disabled={!!busy} className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{busy ?? "Ajouter les fonds"}</button>
       {msg && <Alert tone={msg.tone} title={msg.text} />}
       <p className="text-xs text-muted">Conseil : 3 500 × 5 000 pixels environ pour une affiche A3 nette. Laissez de la place pour les textes ; un voile de couleur réglable par le restaurant les rend lisibles.</p>
     </form>

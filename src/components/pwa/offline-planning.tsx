@@ -16,7 +16,7 @@ export function OfflinePlanning() {
   }, []);
   if (!offline) return null;
   return (
-    <p role="status" data-offline-banner className="mb-4 rounded-[12px] bg-[#FFF6E3] px-4 py-2.5 text-sm font-medium text-[#8A5A00]">
+    <p role="status" data-offline-banner className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink">
       Hors connexion : vous voyez le dernier planning enregistré sur ce téléphone.
     </p>
   );

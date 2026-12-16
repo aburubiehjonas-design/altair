@@ -4,6 +4,7 @@ import { addContractAction, correctContractAction, archiveEmployeeAction, delete
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -96,7 +97,7 @@ export function DeleteEmployeeForm({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(deleteEmployeeAction, init);
   return (
     <form action={a} className="space-y-2" data-delete-employee
-      onSubmit={(e) => { if (!window.confirm(`Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`)) e.preventDefault(); }}>
+      onSubmit={(e) => confirmSubmit(e, `Supprimer définitivement la fiche de ${name} ? Ses shifts et absences planifiés seront aussi supprimés.`)}>
       <input type="hidden" name="id" value={id} />
       <Button type="submit" size="sm" variant="danger" disabled={p}>{p ? "Suppression…" : "Supprimer la fiche"}</Button>
       <Msg s={s} />

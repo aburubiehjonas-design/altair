@@ -11,6 +11,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } fro
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
 import { ProofForm, RenewalForm, SignRulesForm } from "./forms";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
 
@@ -60,14 +61,14 @@ export default async function HaccpPersonnelPage({ searchParams }: { searchParam
                   <p className="flex flex-wrap items-center gap-2 text-lg font-semibold leading-snug" data-obligation="remplie">
                     Formation hygiène <Badge tone="success">Obligation remplie</Badge>
                   </p>
-                  <p className="text-sm text-muted">1 personne formée suffit. {st.trained} formée(s) sur {st.staff}.</p>
+                  <p className="text-sm text-muted">1 personne formée suffit. {pluriel(st.trained, "formée")} sur {st.staff}.</p>
                 </>
               ) : (
                 <p className="text-lg font-semibold leading-snug" data-obligation="manquante">
                   {st.staff === 0 ? "Aucun salarié enregistré dans cet établissement." : "Personne n'est formé à l'hygiène (1 personne minimum)."}
                 </p>
               )}
-              <p className="text-sm text-muted">Règles signées : {st.signed}/{st.staff}{st.withoutProof ? ` · ${st.withoutProof} attestation(s) à photographier` : ""}</p>
+              <p className="text-sm text-muted">Règles signées : {st.signed}/{st.staff}{st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}</p>
             </div>
           </section>
 

@@ -46,7 +46,7 @@ export function PayrollSettings({ est, versions, bonuses, people, canEdit, canBo
                         <tr key={b.id} data-bonus={b.label}>
                           <td>{frDate(b.date)}</td><td>{b.firstName} {b.lastName}</td><td>{b.label}</td><td className="num text-right">{eur(b.amountGross)}</td>
                           <td>
-                            <ActionForm action={deletePayrollBonusAction} hidden={{ id: b.id }} submit="Supprimer" confirm="Supprimer cette prime ?" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
+                            <ActionForm action={deletePayrollBonusAction} hidden={{ id: b.id }} submit="Supprimer" confirm="Supprimer cette prime ?" className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
                               <Input name="reason" required minLength={3} placeholder="Motif" aria-label="Motif de suppression" className="h-8 w-32 text-xs" />
                             </ActionForm>
                           </td>
@@ -89,7 +89,7 @@ export function PayrollSettings({ est, versions, bonuses, people, canEdit, canBo
                         <td className="text-xs text-muted">{v.author}</td>
                         {canEdit && (
                           <td>
-                            <ActionForm action={deletePayrollParametersAction} hidden={{ id: v.id }} submit="Supprimer" confirm="Supprimer cette version ? Les calculs des périodes concernées changeront." className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
+                            <ActionForm action={deletePayrollParametersAction} hidden={{ id: v.id }} submit="Supprimer" confirm="Supprimer cette version ? Les calculs des périodes concernées changeront." className="flex items-center gap-2 space-y-0" buttonClass="h-8 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-2.5 text-xs">
                               <Input name="reason" required minLength={3} placeholder="Motif" aria-label="Motif de suppression" className="h-8 w-32 text-xs" />
                             </ActionForm>
                           </td>

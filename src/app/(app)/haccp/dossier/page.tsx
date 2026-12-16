@@ -15,7 +15,7 @@ export default async function DossierPage({ searchParams }: { searchParams: Prom
   const today = todayParis();
   const estId = scope.selection ?? scope.establishments[0]?.id ?? null;
   const sealed = estId ? await listSealedExports(s.ctx, estId) : [];
-  const input = "h-12 w-full rounded-[10px] border border-border px-3 text-base text-fg";
+  const input = "h-12 w-full rounded-btn border border-border px-3 text-base text-fg";
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Dossier HACCP"

@@ -3,6 +3,8 @@ import { cookies, headers } from "next/headers";
 import { Inter, Outfit } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
 import { NoZoom } from "@/components/shell/no-zoom";
+import { ConfirmHost } from "@/components/ui/confirm-dialog";
+import { ToastHost } from "@/components/ui/toast";
 import "./globals.css";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
@@ -41,6 +43,7 @@ export async function generateViewport(): Promise<Viewport> {
   return (await zoomLocked()) ? { ...base, maximumScale: 1, userScalable: false } : base;
 }
 
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).
   const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -50,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}>{locked && <NoZoom />}{children}</body>
+      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}>{locked && <NoZoom />}{children}<ConfirmHost /><ToastHost /></body>
     </html>
   );
 }

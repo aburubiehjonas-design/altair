@@ -20,7 +20,7 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
     <div className="max-w-2xl">
       <PageHeader eyebrow="ALTAIR HACCP" title={t ? `Modifier « ${t.name} »` : "Nouvelle liste de contrôle"}
         description="Un point de contrôle par ligne. Les listes de contrôle déjà remplies gardent leurs points d'origine."
-        actions={est && <Link href={`/haccp/checklists?e=${est.id}`} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour</Link>} />
+        actions={est && <Link href={`/haccp/checklists?e=${est.id}`} className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Retour</Link>} />
       {!est ? <EmptyState title="Aucun établissement accessible" /> : (
         <Card>
           <ActionForm action={saveChecklistTemplateAction} hidden={{ establishmentId: est.id, ...(t ? { id: t.id } : {}) }} submit={t ? "Enregistrer" : "Créer la liste de contrôle"}>
@@ -33,7 +33,7 @@ export default async function ChecklistTemplatePage({ searchParams }: { searchPa
             <div>
               <Label htmlFor="cl-items" required>Points de contrôle (un par ligne)</Label>
               <textarea id="cl-items" name="items" required rows={12} defaultValue={t?.items.map((x, i) => (t.photoItems?.includes(i) ? `${x} [photo]` : x)).join("\n") ?? ""} placeholder={"Mains lavées, tenue propre\nTempératures relevées\nAlarme activée [photo]"}
-                className="w-full rounded-[10px] border border-border bg-field p-3 text-sm text-fg shadow-xs placeholder:text-muted" />
+                className="w-full rounded-btn border border-border bg-field p-3 text-sm text-fg shadow-xs placeholder:text-muted" />
               <p className="mt-1 text-xs text-muted">Ajoutez « [photo] » à la fin d&apos;un point pour exiger une photo de preuve (prise avec le téléphone au moment du contrôle).</p>
             </div>
           </ActionForm>

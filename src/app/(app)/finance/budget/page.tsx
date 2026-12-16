@@ -10,6 +10,8 @@ import { StatusBadge, formatFigure } from "@/components/finance/figure";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { applyHistoryAction, saveBudgetAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Budget mensuel" };
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
@@ -67,18 +69,18 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
                 {scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </Select></div>
             <div><label htmlFor="b-m" className="mb-1 block text-xs text-muted">Mois</label><Input id="b-m" name="m" type="month" defaultValue={month} className="h-9 text-meta" /></div>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {scope.error && <div className="mb-4"><Alert tone="warning" title={scope.error} /></div>}
 
       <Card className="max-sm:[&>header]:flex-col" data-budget-vs-actual>
-        <CardTitle hint={b.current ? `Mois en cours : ${b.elapsed} jour(s) sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.` : "Mois complet."}
-          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-[10px] border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
+        <CardTitle hint={b.current ? `Mois en cours : ${pluriel(b.elapsed, "jour")} sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.` : "Mois complet."}
+          action={<span className="flex shrink-0 flex-wrap gap-2 text-sm"><Link href={q(shift(month, -1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">← Mois précédent</Link><Link href={q(shift(month, 1))} className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Mois suivant →</Link></span>}>
           Budget et réalisé — {monthLabel(month)}
         </CardTitle>
         {!b.complete && (
-          <div className="mb-3"><Alert tone="info" title={b.budgeted === 0 ? "Aucun objectif saisi pour ce mois." : `Objectifs saisis pour ${b.budgeted} établissement(s) sur ${b.establishments} : le cumul n'est pas comparable.`}>
+          <div className="mb-3"><Alert tone="info" title={b.budgeted === 0 ? "Aucun objectif saisi pour ce mois." : `Objectifs saisis pour ${pluriel(b.budgeted, "établissement")} sur ${b.establishments} : le cumul n'est pas comparable.`}>
             {canEdit ? "Saisissez les objectifs ci-dessous" : "La direction peut les saisir"}{scope.selection === "all" && scope.establishments.length > 1 ? " (choisissez un établissement)." : "."}
           </Alert></div>
         )}
@@ -114,7 +116,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
             <div><label htmlFor="h-b" className="mb-1 block text-xs text-muted">Comparer à</label>
               <Select id="h-b" name="hb" defaultValue={hb} className="h-9 min-w-56 text-meta">{BUDGET_BASES.map((x) => <option key={x} value={x}>{BUDGET_BASIS_LABEL[x]}</option>)}</Select></div>
             <div><label htmlFor="h-g" className="mb-1 block text-xs text-muted">Évolution visée (%)</label><Input id="h-g" name="hg" inputMode="decimal" defaultValue={hg} placeholder="ex. 5 ou -3" className="h-9 w-32 text-meta" /></div>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Calculer</button>
+            <button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Calculer</button>
           </form>
           {previewError && <div className="mt-3"><Alert tone="warning" title={previewError} /></div>}
           {preview && (
@@ -142,7 +144,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
               )}
               <details className="rounded-xl border border-border bg-surface-2/60 px-4 py-3" data-history-days>
                 <summary className="cursor-pointer text-sm font-medium">Objectif jour par jour ({preview.daysTotalHt ? `total ${eur(preview.daysTotalHt)}` : "Donnée manquante"}) — même jour de la semaine il y a 364 jours, {signed(preview.growthPct)} %</summary>
-                {preview.daysWithoutBase > 0 && <p className="mt-2 text-xs text-muted">{preview.daysWithoutBase} jour(s) sans vente l&apos;an dernier : Donnée manquante.</p>}
+                {preview.daysWithoutBase > 0 && <p className="mt-2 text-xs text-muted">{pluriel(preview.daysWithoutBase, "jour")} sans vente l&apos;an dernier : Donnée manquante.</p>}
                 <div className="mt-2 overflow-x-auto">
                   <table className={tableClass}>
                     <thead><tr><th>Jour</th><th>Comparé au</th><th className="text-right">CA HT l&apos;an dernier</th><th className="text-right">Objectif CA HT</th></tr></thead>
@@ -191,7 +193,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
         </Card>
       ) : (
         <Card className="mt-6"><CardTitle>Objectifs par établissement</CardTitle>
-          <ul className="flex flex-wrap gap-2 text-sm">{scope.establishments.map((e) => <li key={e.id}><Link href={`/finance/budget?m=${month}&e=${e.id}`} className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4">{e.name}</Link></li>)}</ul>
+          <ul className="flex flex-wrap gap-2 text-sm">{scope.establishments.map((e) => <li key={e.id}><Link href={`/finance/budget?m=${month}&e=${e.id}`} className="inline-flex h-10 items-center rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4">{e.name}</Link></li>)}</ul>
         </Card>
       )}
     </>

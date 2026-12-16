@@ -61,9 +61,9 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
         <div className="space-y-6">
           <Promesses />
           <div className="flex flex-wrap gap-2">
-            <a href={`/haccp/temperatures/export?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Download className="h-4 w-4" aria-hidden />Exporter les relevés (CSV)</a>
-            <Link href={`/haccp/dossier?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Dossier HACCP en PDF</Link>
-            <Link href="/notifications/preferences" className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><BellRing className="h-4 w-4" aria-hidden />Choisir où recevoir les alertes</Link>
+            <a href={`/haccp/temperatures/export?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><Download className="h-4 w-4" aria-hidden />Exporter les relevés (CSV)</a>
+            <Link href={`/haccp/dossier?e=${est.id}`} className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">Dossier HACCP en PDF</Link>
+            <Link href="/notifications/preferences" className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"><BellRing className="h-4 w-4" aria-hidden />Choisir où recevoir les alertes</Link>
           </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
             ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h ouvre une action corrective.
@@ -85,12 +85,12 @@ export default async function SensorsPage({ searchParams }: { searchParams: Prom
                           {canManage && (
                             <td className="space-y-2 text-right">
                               {!x.archivedAt && demo && (
-                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
+                                <ActionForm action={simulateSensorAction} hidden={{ id: x.id }} submit="Envoyer une mesure de démonstration" buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2">
                                   <Input name="temperature" aria-label="Température de démonstration" placeholder="ex. 3,5" className="h-8 w-24 text-xs" />
                                 </ActionForm>
                               )}
-                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-[10px] border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
-                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-[10px] px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg" />
+                              {!x.archivedAt && <ActionForm action={rotateSensorAction} hidden={{ id: x.id }} submit="Nouveau jeton" confirm="L'ancien jeton cessera de fonctionner. Continuer ?" buttonClass="h-8 rounded-btn border border-border bg-surface px-2 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2" />}
+                              <ActionForm action={archiveSensorAction} hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }} submit={x.archivedAt ? "Réactiver" : "Archiver"} buttonClass="h-8 rounded-btn px-2 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg" />
                             </td>
                           )}
                         </tr>

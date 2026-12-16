@@ -8,6 +8,7 @@ import { hrComplianceRows } from "@/lib/services/compliance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Suivi RH de conformité" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -27,7 +28,7 @@ export default async function ConformiteRhPage({ searchParams }: { searchParams:
           <form method="get" className="flex items-end gap-2">
             <div><label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">Établissement</label>
               <Select id="r-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta"><option value="all">Tous les établissements</option>{scope.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select></div>
-            <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+            <SubmitOnChange /><button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
           </form>) : undefined} />
       <div className="mb-4"><Alert tone="info" title="États calculés à partir des dates saisies dans ALTAIR.">
         Aucun délai légal n&apos;est indiqué tant que l&apos;obligation n&apos;est pas validée par un professionnel. Le rappel « proche » ({HR_REMINDER_DAYS} jours) est un rappel ALTAIR, pas un délai légal.

@@ -1,7 +1,7 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { BASE, PW, pickBrasserie, setAccessParts } from "../lib.mjs";
+import { BASE, PW, pickBrasserie, setAccessParts, acceptNextConfirm } from "../lib.mjs";
 
 /** Parcours e2e › HACCP : nettoyage, étiquettes, sondes, tablette, compte Cuisine. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, owner }) {
@@ -15,8 +15,8 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.goto(BASE + "/haccp/nettoyage"); await pick();
     await p.click("button:has-text('Plans de travail et planches')");
     await p.locator("button:has-text('Sols')").first().click();
-    await p.click("button:has-text('Valider 2 poste(s) nettoyé(s)')");
-    await p.getByText("2 poste(s) nettoyé(s) enregistré(s).").waitFor();
+    await p.click("button:has-text('Valider 2 postes nettoyés')");
+    await p.getByText("2 postes nettoyés enregistrés.").waitFor();
     await shot(p, "42-haccp-nettoyage-mobile");
     await p.goto(BASE + "/haccp/checklists"); await pick();
     await p.locator("a:has-text('Remplir')").first().click();
@@ -52,14 +52,14 @@ export default async function parcours({ browser, step, shot, owner }) {
     // Le champ photo n'a d'effet qu'une fois la page hydratée : on attend qu'elle soit au repos, et on réessaie une fois.
     await p.waitForLoadState("networkidle");
     await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
-    if (!(await p.getByText(/photo\(s\) prête/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+    if (!(await p.getByText(/photos? prêtes?/).waitFor({ timeout: 5000 }).then(() => true, () => false))) {
       await p.setInputFiles("#tr-photo", []);
       await p.setInputFiles("#tr-photo", { name: "etiquette.png", mimeType: "image/png", buffer: png });
     }
-    await p.getByText(/1 photo\(s\) prête/).waitFor();
+    await p.getByText(/1 photo prête/).waitFor();
     // Plusieurs photos par étiquette (v0.249) : une deuxième depuis la galerie.
     await p.setInputFiles("#tr-gallery", { name: "etiquette-2.png", mimeType: "image/png", buffer: png });
-    await p.getByText(/2 photo\(s\) prête/).waitFor();
+    await p.getByText(/2 photos prêtes/).waitFor();
     await p.click("button:has-text('Utilisé en production')");
     await p.fill("#tr-p", "Lardons fumés (e2e)");
     await p.fill("#tr-l", "E2E-LOT-42");
@@ -75,7 +75,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await photos.locator("img").nth(1).waitFor();
     await photos.locator('input[type="file"]').setInputFiles({ name: "etiquette-3.png", mimeType: "image/png", buffer: png });
     await photos.locator("img").nth(2).waitFor();
-    p.once("dialog", (d) => d.accept());
+    acceptNextConfirm(p);
     await photos.getByRole("button", { name: /Retirer la photo 1/ }).click();
     await p.waitForFunction(() => document.querySelectorAll("[data-trace-photos] img").length === 2);
     await p.getByText("Lardons fumés (e2e)").waitFor();
@@ -229,7 +229,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await m.goto(BASE + "/taches");
     const row = m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" });
     await row.getByRole("button", { name: /Marquer .* comme fait/ }).click();
-    await m.locator("li", { hasText: "✓ Vérifier les DLC de la chambre froide (démo)" }).waitFor();
+    await m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" }).waitFor();
     await shot(m, "47-cuisine-taches-mobile");
     await m.goto(BASE + "/maintenance/panne");
     await m.click("button:has-text('Lave-vaisselle (démo)')");

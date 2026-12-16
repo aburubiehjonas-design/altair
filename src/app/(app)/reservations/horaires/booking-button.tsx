@@ -4,6 +4,7 @@ import type { getBookingChannels } from "@/lib/services/booking-channels";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, Select } from "@/components/ui/primitives";
 import { bookingChannelsAction } from "../actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 type Data = Awaited<ReturnType<typeof getBookingChannels>>;
 const URL_FIELD = { thefork: "theforkUrl", opentable: "opentableUrl", zenchef: "zenchefUrl" } as const;
@@ -29,8 +30,8 @@ export function BookingButtonCard({ data, establishmentId, origin, canEdit }: { 
                 : <Badge tone="danger">Aucun canal disponible</Badge>}
             </div>
             {link(p.code) && <input readOnly value={link(p.code)!} aria-label={`Lien à coller (${p.label})`} data-button-link={p.code}
-              className="mt-2 h-8 w-full rounded-[10px] border border-border px-3 font-mono text-xs text-fg" />}
-            <p className="mt-1 text-xs text-muted">{p.howTo} · {clicksOf(p.code)} clic(s) en 30 jours</p>
+              className="mt-2 h-8 w-full rounded-btn border border-border px-3 font-mono text-xs text-fg" />}
+            <p className="mt-1 text-xs text-muted">{p.howTo} · {pluriel(clicksOf(p.code), "clic")} en 30 jours</p>
           </li>
         ))}
       </ul>

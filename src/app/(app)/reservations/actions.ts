@@ -15,6 +15,7 @@ import {
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { parisInstant, suggestTables, timeInService, toMinutes, type ReservationStatus } from "@/lib/reservations/rules";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -122,7 +123,7 @@ export async function walkInAction(input: { establishmentId: string; tableIds: s
   try { r = await seatWalkIn(s.ctx, input); } catch (e) { return { ok: false, message: fail(e).message ?? "Erreur." }; }
   revalidatePath("/reservations", "layout");
   const until = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(r.reservation.endsAt).replace(":", " h ");
-  return { ok: true, message: `${r.reservation.covers} couvert(s) installé(s) table ${r.tables.join(" + ")}${r.shortened ? ` · table à libérer à ${until}` : ""}.` };
+  return { ok: true, message: `${pluriel(r.reservation.covers, "couvert installé")} table ${r.tables.join(" + ")}${r.shortened ? ` · table à libérer à ${until}` : ""}.` };
 }
 
 export async function assignAction(id: string, tableIds: string[]): Promise<LiveResult> {
@@ -184,7 +185,7 @@ export async function partnerConnectionAction(_p: FormState, f: FormData): Promi
     }
     const r = op === "sync" && isBookingPartner(partner) ? await syncPartner(s.ctx, est, partner) : await connectPartner(s.ctx, est, partner);
     revalidatePath("/reservations", "layout");
-    return { status: "success", message: `${partnerLabel(partner)} lu : ${r.created} nouvelle(s), ${r.updated} modifiée(s), ${r.cancelled} annulée(s), ${r.unchanged} inchangée(s)${r.skipped ? `, ${r.skipped} non reprise(s)` : ""}.` };
+    return { status: "success", message: `${partnerLabel(partner)} lu : ${pluriel(r.created, "nouvelle")}, ${pluriel(r.updated, "modifiée")}, ${pluriel(r.cancelled, "annulée")}, ${pluriel(r.unchanged, "inchangée")}${r.skipped ? `, ${pluriel(r.skipped, "non reprise", "non reprises")}` : ""}.` };
   } catch (e) {
     if (e instanceof PartnerBookingError) return { status: "error", message: e.message };
     return fail(e);
@@ -202,10 +203,10 @@ export async function partnerFileAction(_p: PartnerFileState, f: FormData): Prom
   if (!/\.(csv|txt)$/i.test(file.name)) return { status: "error", message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).", issues: [] };
   try {
     const r = await importPartnerFile(s.ctx, str(f, "establishmentId"), await file.text());
-    if (!r.ok) return { status: "error", message: `Fichier refusé : ${r.errors.length} erreur(s). Rien n'a été importé.`, issues: r.errors.slice(0, 30) };
+    if (!r.ok) return { status: "error", message: `Fichier refusé : ${pluriel(r.errors.length, "erreur")}. Rien n'a été importé.`, issues: r.errors.slice(0, 30) };
     revalidatePath("/reservations", "layout");
     const t = r.summaries.reduce((a, x) => ({ c: a.c + x.created, u: a.u + x.updated, x: a.x + x.cancelled, n: a.n + x.unchanged, k: a.k + x.skipped }), { c: 0, u: 0, x: 0, n: 0, k: 0 });
-    return { status: "success", message: `Fichier lu : ${t.c} nouvelle(s), ${t.u} modifiée(s), ${t.x} annulée(s), ${t.n} inchangée(s)${t.k ? `, ${t.k} non reprise(s)` : ""}.`,
+    return { status: "success", message: `Fichier lu : ${pluriel(t.c, "nouvelle")}, ${pluriel(t.u, "modifiée")}, ${pluriel(t.x, "annulée")}, ${pluriel(t.n, "inchangée")}${t.k ? `, ${pluriel(t.k, "non reprise", "non reprises")}` : ""}.`,
       issues: r.summaries.flatMap((x) => x.notes.map((n) => ({ line: 0, column: n.ref, message: n.reason }))).slice(0, 30) };
   } catch (e) {
     const st = fail(e);

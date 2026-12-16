@@ -23,7 +23,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{v.restaurant}</h1>
+              <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{v.restaurant}</h1>
               {v.address && <p className="mt-1 text-sm text-muted">{v.address}</p>}
               <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted">Votre réservation</p>
             </div>

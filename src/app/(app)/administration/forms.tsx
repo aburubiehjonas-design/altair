@@ -8,6 +8,7 @@ import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/ident
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { formatPhone } from "@/lib/contact";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: AdminState = { status: "idle", message: null };
 function Result({ s }: { s: AdminState }) {
@@ -116,7 +117,7 @@ export function DeleteHoldingButton({ id, label }: { id: string; label: string }
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} className="inline" data-delete-holding={label}
-      onSubmit={(e) => { if (!window.confirm(`Retirer la participation : ${label} ?`)) { e.preventDefault(); return; } aSubmit(e); }}>
+      onSubmit={(e) => confirmSubmit(e, `Retirer la participation : ${label} ?`, aSubmit)}>
       <input type="hidden" name="holdingId" value={id} />
       <button type="submit" disabled={p} className="ml-1.5 inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold text-danger hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50">{p ? "Retrait…" : "Retirer"}</button>
       {s.status === "error" && <Result s={s} />}

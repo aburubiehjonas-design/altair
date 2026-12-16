@@ -55,8 +55,8 @@ export function PackageImport() {
           {r.skipped.length ? ` Non repris : ${r.skipped.join(", ")}.` : ""}
         </Alert>
         <div className="flex flex-wrap gap-2">
-          <Link href="/fournisseurs" className="inline-flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-white">Voir mes fournisseurs</Link>
-          <Link href="/fournisseurs?vue=planning" className="inline-flex h-10 items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold">Le planning</Link>
+          <Link href="/fournisseurs" className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white">Voir mes fournisseurs</Link>
+          <Link href="/fournisseurs?vue=planning" className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold">Le planning</Link>
         </div>
       </div>
     );
@@ -96,7 +96,7 @@ export function PackageImport() {
               <label className="flex flex-wrap items-center gap-2 text-sm" data-package-establishment>
                 <Building2 className="h-4 w-4 text-muted" aria-hidden />
                 <span className="font-medium">Numéros client de l&apos;établissement</span>
-                <select value={est} onChange={(e) => setEst(e.target.value)} className="h-10 rounded-[10px] border border-border bg-surface px-3 text-sm">
+                <select value={est} onChange={(e) => setEst(e.target.value)} className="h-10 rounded-btn border border-border bg-surface px-3 text-sm">
                   {p.establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
               </label>
@@ -123,7 +123,7 @@ export function PackageImport() {
                       <td className="px-3 py-2 text-right tabular-nums">{s.offers}</td>
                       <td className="px-3 py-2">
                         <input type="text" maxLength={60} value={refs[s.key] ?? ""} disabled={skip.has(s.key)} onChange={(e) => setRefs((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                          aria-label={`Numéro client chez ${s.name}`} placeholder="À saisir" className="h-9 w-40 rounded-[10px] border border-border bg-surface px-2.5 text-sm disabled:opacity-50" data-package-ref />
+                          aria-label={`Numéro client chez ${s.name}`} placeholder="À saisir" className="h-9 w-40 rounded-btn border border-border bg-surface px-2.5 text-sm disabled:opacity-50" data-package-ref />
                       </td>
                     </tr>
                   ))}

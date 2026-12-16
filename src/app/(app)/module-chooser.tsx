@@ -29,10 +29,10 @@ export function ModuleChooser({ firstName, summary }: { firstName: string; summa
             const I = PACK_ICON[p.code];
             return (
               <label key={p.code} data-choose-pack={p.code} style={{ "--tone": `var(--mod-${p.code})`, "--tone-soft": `var(--mod-${p.code}-soft)` } as React.CSSProperties}
-                className="relative flex cursor-pointer flex-col rounded-[18px] border-2 border-border bg-surface p-5 shadow-xs hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft/40">
+                className="relative flex cursor-pointer flex-col rounded-2xl border-2 border-border bg-surface p-5 shadow-xs hover:border-border-strong has-[:checked]:border-accent has-[:checked]:bg-accent-soft/40">
                 <input type="checkbox" name="packs" value={p.code} className="absolute right-4 top-4 h-5 w-5 accent-[var(--accent)]" />
-                <span aria-hidden className="mb-3 grid h-11 w-11 place-items-center rounded-[12px] bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
-                <span className="mb-1 pr-6 text-[17px] font-bold tracking-[-0.02em] text-fg">{p.label}</span>
+                <span aria-hidden className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-[var(--tone-soft)] text-[var(--tone)]"><I className="h-5 w-5" /></span>
+                <span className="mb-1 pr-6 text-lead font-bold tracking-[-0.02em] text-fg">{p.label}</span>
                 <span className="text-sm leading-snug text-muted">{p.pitch}</span>
               </label>
             );

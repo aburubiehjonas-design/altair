@@ -37,13 +37,13 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
       description="Fixés une fois, ils restent valables toutes les semaines suivantes tant que vous ne les changez pas. Le panneau du bas du planning les affiche en vert (tenu) ou en rouge (dépassé).">
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,36rem)_1fr]">
         <Card>
-          <h2 className="mb-3 text-[15px] font-semibold">Objectifs de la semaine</h2>
+          <h2 className="mb-3 text-body font-semibold">Objectifs de la semaine</h2>
           <ActionForm action={saveObjectivesFormAction} hidden={{ establishmentId: est.id }} submit="Enregistrer les objectifs">
             <fieldset className="space-y-1.5" data-period-choice>
               <legend className="text-sm font-medium">Suivre les objectifs</legend>
               <div className="flex gap-2">
                 {(["semaine", "mois"] as const).map((v) => (
-                  <label key={v} className="flex flex-1 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                  <label key={v} className="flex flex-1 cursor-pointer items-center gap-2 rounded-btn border border-border px-3 py-2 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
                     <input type="radio" name="objectivePeriod" value={v} defaultChecked={current.objectivePeriod === v} disabled={!canManage} />
                     {v === "semaine" ? "À la semaine" : "Au mois"}
                   </label>
@@ -66,7 +66,7 @@ export default async function RhObjectivesPage({ searchParams }: { searchParams:
           {!canManage && <p className="mt-2 text-xs text-muted">Lecture seule : seuls les responsables du planning modifient les objectifs.</p>}
         </Card>
         <Card>
-          <h2 className="mb-3 text-[15px] font-semibold">Historique</h2>
+          <h2 className="mb-3 text-body font-semibold">Historique</h2>
           {!history.length ? <p className="text-sm text-muted">Aucun objectif fixé pour {est.name}.</p> : (
             <div className="overflow-x-auto">
               <table className={tableClass} data-objectives-history>

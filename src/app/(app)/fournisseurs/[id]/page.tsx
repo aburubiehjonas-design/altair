@@ -26,6 +26,7 @@ import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/centra
 import { supplierAccounts } from "@/lib/services/platform-catalog";
 import { formatPhone } from "@/lib/contact";
 import { RowHistory } from "@/components/ui/row-history";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -75,7 +76,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         : sup.archivedAt && <div className="mb-4"><Alert tone="info" title="Fournisseur archivé">Il n&apos;est plus proposé à la saisie ; son historique reste consultable.</Alert></div>}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Card>
-          <CardTitle hint={`${invoices.length} pièce(s) · ${formatEUR(total)} HT au total`}>Factures et avoirs</CardTitle>
+          <CardTitle hint={`${pluriel(invoices.length, "pièce")} · ${formatEUR(total)} HT au total`}>Factures et avoirs</CardTitle>
           {!invoices.length ? <EmptyState title="Aucune facture saisie pour ce fournisseur" /> : (
             <div className="overflow-x-auto">
               <table className={tableClass}>

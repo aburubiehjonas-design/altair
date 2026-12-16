@@ -11,7 +11,7 @@ import { loadScope } from "../../scope-data";
 import { Stars } from "../ui";
 
 export const metadata: Metadata = { title: "Règles de réponses" };
-const area = "min-h-24 w-full rounded-[10px] border border-border px-3 py-2 text-base text-fg lg:text-sm";
+const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const EXAMPLE: Record<string, string> = {
   "5": "Merci beaucoup {prenom} pour ces 5 étoiles ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
   "4": "Merci {prenom} pour votre avis ! Nous serons ravis de vous accueillir à nouveau à {etablissement}.",
@@ -52,7 +52,7 @@ export default async function ReplyRulesPage({ searchParams }: { searchParams: P
       {auto.pausedReason && <div className="mb-4"><Alert tone="warning" title={`Automatique en pause : ${auto.pausedReason}`} /></div>}
       {manage ? (
         <ActionForm action={saveReplyRulesAction} hidden={{ establishmentId: est.id, autoWas: autoOn ? "on" : "" }} submit="Valider"
-          buttonClass="inline-flex h-11 items-center rounded-[10px] bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
+          buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-6 text-sm font-semibold text-white disabled:opacity-50 lg:h-10">
           <Card>
             <CardTitle hint="{prenom} est remplacé par le prénom du client, {etablissement} par le nom du restaurant. Laissé vide : ALTAIR écrit la réponse lui-même.">Vos réponses par note</CardTitle>
             <ul className="space-y-4">{LEVEL_KEYS.map((k) => (

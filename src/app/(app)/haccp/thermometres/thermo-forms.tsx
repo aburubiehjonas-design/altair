@@ -9,6 +9,7 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import { ICE_BATH_STEPS, THERMOMETER_KINDS, THERMO_ACTIONS, THERMO_TOLERANCE } from "@/lib/haccp/thermometers";
 import { saveLastPreparer, useLastPreparer } from "../etiquettes/printer";
 import { addThermometerAction, checkThermometerAction, retireThermometerAction, type ThermoCheckState } from "./actions";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
 export interface Preparer { id: string; name: string; today: boolean }
@@ -136,7 +137,7 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
       <div><Label htmlFor="th-kind">Type</Label>
         <Select id="th-kind" name="kind" defaultValue="sonde" className="h-11">{THERMOMETER_KINDS.map((k) => <option key={k.code} value={k.code}>{k.label}</option>)}</Select>
       </div>
-      <button type="submit" disabled={p} className="h-11 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{p ? "…" : "Ajouter"}</button>
+      <button type="submit" disabled={p} className="h-11 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50">{p ? "…" : "Ajouter"}</button>
       {s.message && <p className={`w-full text-xs ${s.status === "success" ? "text-success" : "text-danger"}`} role={s.status === "error" ? "alert" : undefined}>{s.message}</p>}
     </form>
   );
@@ -147,7 +148,7 @@ export function RetireButton({ id, name }: { id: string; name: string }) {
   const [s, a, p] = useActionState(retireThermometerAction, { status: "idle", message: null } as FormState);
   if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
-    <form action={a} onSubmit={(e) => { if (!confirm(`Retirer « ${name} » de la liste ?`)) e.preventDefault(); }}>
+    <form action={a} onSubmit={(e) => confirmSubmit(e, `Retirer « ${name} » de la liste ?`)}>
       <input type="hidden" name="id" value={id} />
       <button type="submit" disabled={p} className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline">Retirer</button>
       {s.status === "error" && <span className="ml-2 text-xs text-danger">{s.message}</span>}

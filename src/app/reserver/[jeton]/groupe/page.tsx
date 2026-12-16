@@ -19,7 +19,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
+              <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               <p className="mt-2 text-sm">Groupe, privatisation, séminaire ou fête</p>
               <p className="mt-1 text-xs text-muted">Décrivez votre projet : le restaurant vous recontacte avec une proposition. Rien n&apos;est réservé ni payé à ce stade.</p>
             </div>

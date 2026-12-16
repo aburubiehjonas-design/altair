@@ -19,6 +19,7 @@ import { canSellOut, soldOutBoxes } from "@/lib/carte/sold-out";
 import { PRESETS, scheduleLabel, type CardSchedule } from "@/lib/carte/schedule";
 import { changePrices, priceSections, type PriceHistoryEntry } from "@/lib/carte/prices";
 import { saveMenuCardAction, setMenuCardOnlineAction, setMenuCardScheduleAction, setMenuCardSoldOutAction } from "./actions";
+import { askConfirm } from "@/components/ui/confirm-dialog";
 
 type Page = { n: number; w: number; h: number; rotate: number };
 export type CardEditorProps = {
@@ -57,8 +58,8 @@ function moveIn(base: CardLayout, sel: NonNullable<Sel>, ddx: number, ddy: numbe
   return { ...base, moves: { ...base.moves, [sel.id]: r2((base.moves[sel.id] ?? 0) + ddy) }, dx: { ...(base.dx ?? {}), [sel.id]: r2((base.dx?.[sel.id] ?? 0) + ddx) } };
 }
 
-const small = "inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const primary = "inline-flex h-11 items-center justify-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 lg:h-10";
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 /** Taille en unité de conteneur : la page s'affiche à la largeur disponible, les textes suivent. */
 const cq = (pt: number, pageW: number) => `${(pt / pageW) * 100}cqw`;
@@ -233,8 +234,8 @@ export function CardEditor(p: CardEditorProps) {
     setSel({ kind: "item", id: it.id });
     setMsg({ tone: "info", text: "Mention ajoutée en bas de la dernière page. Vérifiez puis enregistrez." });
   };
-  const goOnline = (on: boolean) => {
-    if (!on && !window.confirm("Retirer la carte en ligne ? Les QR codes déjà imprimés ne marcheront plus.")) return;
+  const goOnline = async (on: boolean) => {
+    if (!on && !(await askConfirm("Retirer la carte en ligne ? Les QR codes déjà imprimés ne marcheront plus."))) return;
     startBusy(async () => {
       const r = await setMenuCardOnlineAction(p.id, on);
       if (!r.ok) { setMsg({ tone: "danger", text: r.message }); return; }
@@ -429,7 +430,7 @@ export function CardEditor(p: CardEditorProps) {
             })}
             {ops.texts.filter((t) => t.page === pg.n).map((t) => (
               <span key={`t${t.id}`} aria-hidden data-card-drawn={t.state}
-                className={`pointer-events-none absolute whitespace-nowrap rounded-[2px] ${t.state === "added" ? "bg-success/15 ring-1 ring-success/50" : t.state === "edited" ? "bg-accent/10 ring-1 ring-accent/40" : ""}`}
+                className={`pointer-events-none absolute whitespace-nowrap rounded-xs ${t.state === "added" ? "bg-success/15 ring-1 ring-success/50" : t.state === "edited" ? "bg-accent/10 ring-1 ring-accent/40" : ""}`}
                 style={{ left: cq(t.x, pg.w), top: cq(t.y - t.size * 0.86, pg.w), color: t.color, ...cssFont(t.font, p.fontStacks), fontSize: cq(t.size, pg.w), lineHeight: 1 }}>
                 {t.text}
               </span>
@@ -458,7 +459,7 @@ export function CardEditor(p: CardEditorProps) {
                 <button key={it.id} type="button" disabled={!p.canManage} title={p.canManage ? (on ? "Glisser pour déplacer, cliquer pour changer le texte" : "Choisir ce texte") : undefined} data-card-item={cur.text}
                   onPointerDown={(e) => startDrag(e, { kind: "item", id: it.id }, pg.n)} onPointerMove={onDrag} onPointerUp={() => endDrag(it)} onPointerCancel={() => { drag.current = null; }}
                   onDoubleClick={() => open(it)}
-                  className={`absolute block rounded-[2px] bg-transparent p-0 ${p.canManage ? (on ? "cursor-move outline outline-2 outline-offset-1 outline-accent" : "cursor-pointer hover:outline hover:outline-2 hover:outline-accent/60") : "cursor-default"}`}
+                  className={`absolute block rounded-xs bg-transparent p-0 ${p.canManage ? (on ? "cursor-move outline outline-2 outline-offset-1 outline-accent" : "cursor-pointer hover:outline hover:outline-2 hover:outline-accent/60") : "cursor-default"}`}
                   style={{ left: pct(box.x, pg.w), top: pct(box.y, pg.h), width: pct(box.w, pg.w), height: pct(box.h, pg.h), touchAction: on ? "none" : undefined }} />
               );
             })}
@@ -536,10 +537,10 @@ export function CardEditor(p: CardEditorProps) {
             </div>
           </div>
         )}
-        <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-[12px] border border-border bg-surface-2 p-1" role="tablist" aria-label="Outils de la carte" data-card-tabs>
+        <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-xl border border-border bg-surface-2 p-1" role="tablist" aria-label="Outils de la carte" data-card-tabs>
           {TABS.filter((t) => p.canManage || t.k === "mentions" || t.k === "historique").map((t) => (
             <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} data-card-tab={t.k}
-              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>
+              className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-surface text-fg shadow-xs" : "text-muted hover:text-fg"}`}>
               <t.icon className="size-4" aria-hidden /><span className="max-w-full truncate">{t.label}</span>
               {t.k === "mentions" && mentionCount.missing > 0 && <span className="absolute right-1 top-1 rounded-full bg-danger px-1.5 text-xs leading-4 text-white" data-card-mentions-missing>{mentionCount.missing}</span>}
               {t.k === "en-ligne" && online && <span className="absolute right-2 top-1.5 size-2 rounded-full bg-success" aria-label="en ligne" />}
@@ -567,7 +568,7 @@ export function CardEditor(p: CardEditorProps) {
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(ask); }}>
                 <label htmlFor="carte-msg" className="sr-only">Votre modification</label>
                 <input id="carte-msg" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Ex. Enlève le tartare de saumon" maxLength={400} autoComplete="off"
-                  className="h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 text-sm lg:h-10" />
+                  className="h-11 min-w-0 flex-1 rounded-btn border border-border bg-surface px-3 text-sm lg:h-10" />
                 <button type="submit" className={primary} disabled={!ask.trim()}>Envoyer</button>
               </form>
               <p className="text-xs text-muted">Surligné à l&apos;écran seulement (jamais dans le PDF) : bleu = modifié, vert = ajouté.</p>
@@ -582,7 +583,7 @@ export function CardEditor(p: CardEditorProps) {
             <p className="text-xs text-muted" data-card-schedule>{schedule ? scheduleLabel(schedule) : "Toute l'année"}</p>
             <div className="grid grid-cols-3 gap-1.5">
               {PRESETS.map((pr) => (
-                <button key={pr.key} type="button" className="h-10 rounded-[10px] border border-border bg-surface text-xs font-semibold hover:border-accent hover:bg-accent-soft disabled:opacity-50" onClick={() => saveDates({ preset: pr.key })} disabled={busy} data-card-preset={pr.key}>{pr.label}</button>
+                <button key={pr.key} type="button" className="h-10 rounded-btn border border-border bg-surface text-xs font-semibold hover:border-accent hover:bg-accent-soft disabled:opacity-50" onClick={() => saveDates({ preset: pr.key })} disabled={busy} data-card-preset={pr.key}>{pr.label}</button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -605,7 +606,7 @@ export function CardEditor(p: CardEditorProps) {
             </div>
             <ul className="space-y-2">
               {mentions.map((m) => (
-                <li key={m.code} className="rounded-[10px] border border-border p-3" data-card-mention={m.code} data-status={m.status}>
+                <li key={m.code} className="rounded-btn border border-border p-3" data-card-mention={m.code} data-status={m.status}>
                   <p className="flex items-center gap-2 text-sm font-semibold">
                     {m.status === "ok" ? <CircleCheck className="size-4 text-success" aria-hidden /> : m.status === "manque" ? <CircleAlert className="size-4 text-danger" aria-hidden /> : <CircleHelp className="size-4 text-warning" aria-hidden />}
                     <span className="min-w-0 flex-1">{m.label}</span>
@@ -614,7 +615,7 @@ export function CardEditor(p: CardEditorProps) {
                   {m.status !== "ok" && <p className="mt-1 text-xs text-muted">{m.hint}</p>}
                   {m.examples && m.status !== "ok" && <p className="mt-1 truncate text-xs text-muted">Ex. : {m.examples.join(" · ")}</p>}
                   {m.add && m.status !== "ok" && p.canManage && (
-                    <button type="button" className="mt-2 inline-flex w-full items-start gap-1.5 rounded-[10px] border border-accent/40 bg-accent-soft px-3 py-2 text-left text-xs font-semibold text-accent hover:border-accent" onClick={() => addMention(m.add!)} data-card-mention-add={m.code}><Plus className="mt-px size-3.5 shrink-0" aria-hidden /><span>Ajouter « {m.add} »</span></button>
+                    <button type="button" className="mt-2 inline-flex w-full items-start gap-1.5 rounded-btn border border-accent/40 bg-accent-soft px-3 py-2 text-left text-xs font-semibold text-accent hover:border-accent" onClick={() => addMention(m.add!)} data-card-mention-add={m.code}><Plus className="mt-px size-3.5 shrink-0" aria-hidden /><span>Ajouter « {m.add} »</span></button>
                   )}
                 </li>
               ))}
@@ -637,7 +638,7 @@ export function CardEditor(p: CardEditorProps) {
                     <path d={qr.d} fill="#000" />
                   </svg>
                 )}
-                <div className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-2 px-3 py-2">
+                <div className="flex items-center gap-2 rounded-btn border border-border bg-surface-2 px-3 py-2">
                   <span className="min-w-0 flex-1 truncate text-xs" data-card-public-url>{online}</span>
                   <button type="button" className="shrink-0 text-xs font-semibold text-accent" onClick={() => { void navigator.clipboard?.writeText(online); setMsg({ tone: "success", text: "Adresse copiée." }); }}>Copier</button>
                 </div>
@@ -676,7 +677,7 @@ export function CardEditor(p: CardEditorProps) {
             <div role="radiogroup" aria-label="Changer les prix" className="flex gap-1.5">
               {([["pct", "En %"], ["eur", "En €"]] as const).map(([k, l]) => (
                 <button key={k} type="button" role="radio" aria-checked={unit === k} onClick={() => { setUnit(k); setPercent(k === "eur" ? "1" : "3"); }}
-                  className={`h-9 flex-1 rounded-[10px] border text-xs font-semibold ${unit === k ? "border-accent bg-accent-soft" : "border-border bg-surface hover:bg-surface-2"}`}>{l}</button>
+                  className={`h-9 flex-1 rounded-btn border text-xs font-semibold ${unit === k ? "border-accent bg-accent-soft" : "border-border bg-surface hover:bg-surface-2"}`}>{l}</button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-2">

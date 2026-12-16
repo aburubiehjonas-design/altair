@@ -1,10 +1,13 @@
 "use client";
+import { UtensilsCrossed } from "lucide-react";
 import { useActionState } from "react";
 import { addFromTemplateAction, bulkDeleteAction, deleteShiftAction, deleteTemplateAction, duplicateWeekAction, saveTemplateAction, toggleFavoriteAbsenceAction, publishWeekAction, removeAbsenceAction, saveDayNoteAction, saveShiftAction, setAbsenceAction, setBudgetAction, unvalidateShiftAction, validateDayAction, validateShiftAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ABSENCE_KINDS, ABSENCE_PARTS, SHIFT_COLORS, SHIFT_TAGS, templateHours } from "@/lib/team/planning";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { pluriel } from "@/lib/format/pluriel";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => <div aria-live="polite">{s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}</div>;
@@ -119,7 +122,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
         <Hidden c={c} /><input type="hidden" name="week" value={week} /><input type="hidden" name="publish" value="1" />
         <Button type="submit" size="sm" disabled={pp} className="h-9">{published ? "Republier" : <><span className="sm:hidden">Publier</span><span className="hidden sm:inline">Publier la semaine</span></>}</Button>
       </form>
-      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-[12px] border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
+      {ps.message && <p role="status" className={cn("fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop", ps.status === "success" ? "border-success/30 text-success" : "border-danger/30 text-danger")}>{ps.message}</p>}
     </div>
   );
 }
@@ -158,7 +161,7 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <input name="text" defaultValue={text} maxLength={500} placeholder="+ note" aria-label={`Note du ${date.split("-").reverse().join("/")}`}
-        className="h-7 w-full min-w-0 rounded-[8px] border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none" />
+        className="h-7 w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 text-xs text-fg placeholder:text-muted/60 hover:border-border focus:border-accent focus:bg-surface focus:outline-none" />
       <button type="submit" disabled={p} className="rounded px-1 text-xs text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100" aria-label="Enregistrer la note">OK</button>
       {s.status === "error" && <span role="status" className="text-xs text-danger">{s.message}</span>}
     </form>
@@ -172,7 +175,7 @@ export function ValidationForm({ c, shift }: { c: Ctx; shift: { id: string; date
   const uaSubmit = useKeptSubmit(us, ua);
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <h3 className="text-[15px] font-semibold text-fg">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
+      <h3 className="text-body font-semibold text-fg">{shift.validated ? "Shift validé" : "Valider les heures réelles"}</h3>
       <form action={a} onSubmit={aSubmit} className="space-y-3">
         <Hidden c={c} /><input type="hidden" name="id" value={shift.id} /><input type="hidden" name="date" value={shift.date} />
         <div className="grid gap-3 sm:grid-cols-4">
@@ -205,7 +208,7 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
       <Hidden c={c} /><input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
         <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs"><option value="0">0 repas</option><option value="1">1 repas</option><option value="2">2 repas</option></Select>
-        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-xs">Valider {pending} shift(s)</Button>
+        <Button type="submit" size="sm" variant="secondary" disabled={p} className="h-7 px-2 text-xs">Valider {pluriel(pending, "shift")}</Button>
       </div>
       {s.message && <p className={s.status === "success" ? "text-xs text-success" : "text-xs text-danger"}>{s.message}</p>}
     </form>
@@ -234,9 +237,9 @@ export function ColorPicker({ name, value }: { name: string; value: string | nul
     <fieldset className="sm:col-span-3">
       <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
       <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0"><input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe</label>
         {SHIFT_COLORS.map((c) => (
-          <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
+          <label key={c.key} className={`flex h-9 cursor-pointer items-center gap-2 rounded-btn border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}><input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}</label>
         ))}
       </div>
     </fieldset>
@@ -271,7 +274,7 @@ export function BulkDeleteForm({ c, employees, days }: { c: Ctx; employees: { id
   const aSubmit = useKeptSubmit(s, a);
   const teams = [...new Set(employees.map((e) => e.team))];
   return (
-    <form action={a} onSubmit={(e) => { if (!window.confirm("Supprimer les shifts sélectionnés ? Les shifts déjà validés sont supprimés aussi (trace au journal).")) { e.preventDefault(); return; } aSubmit(e); }} className="space-y-3" data-bulk-delete>
+    <form action={a} onSubmit={(e) => confirmSubmit(e, "Supprimer les shifts sélectionnés ? Les shifts déjà validés sont supprimés aussi (trace au journal).", aSubmit)} className="space-y-3" data-bulk-delete>
       <Hidden c={c} />
       <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
         <fieldset className="space-y-2 text-sm">
@@ -325,7 +328,7 @@ export function TemplateForm({ c, teams, template }: { c: Ctx; teams: string[]; 
       {/* v0.318 : repas pris sur place compris (avantage en nature), reporté sur chaque shift posé avec ce modèle. */}
       <label className="flex cursor-pointer items-center gap-2 text-sm" data-template-meal>
         <input type="checkbox" name="meals" value="1" defaultChecked={(template?.meals ?? 0) > 0} className="h-4 w-4 accent-[var(--accent)]" />
-        🍽️ Repas sur place compris <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
+        <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Repas sur place compris <span className="text-xs text-muted">(avantage en nature, repris dans l&apos;export du mois)</span>
       </label>
       <datalist id="sh-tags">{SHIFT_TAGS.map((t) => <option key={t} value={t} />)}</datalist>
       <Button type="submit" size="sm" disabled={p}>{template ? "Enregistrer" : "Ajouter le shift prédéfini"}</Button>
@@ -343,7 +346,7 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
       <Hidden c={c} /><input type="hidden" name="kind" value={kind} /><input type="hidden" name="on" value={on ? "0" : "1"} />
       <button type="submit" disabled={p} aria-pressed={on} title={on ? "Retirer des favoris" : "Mettre en favori"}
         className={cn("flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50", on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2")}>
-        <span aria-hidden className="text-[15px] leading-none">{on ? "★" : "☆"}</span>{label}
+        <span aria-hidden className="text-body leading-none">{on ? "★" : "☆"}</span>{label}
       </button>
       {s.status === "error" && <p className="text-xs text-danger">{s.message}</p>}
     </form>

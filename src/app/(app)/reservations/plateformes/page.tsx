@@ -10,6 +10,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { partnerConnectionAction } from "../actions";
 import { PartnerFileForm } from "./file-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Plateformes de réservation" };
 const ORIGIN = { api: "Connecteur", fichier: "Fichier (secours)", demo: "Démonstration (fictif)" } as const;
@@ -31,7 +32,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
       {ov.demoTransport && <div className="mb-4 max-w-3xl"><Alert tone="demo" title="Mode démonstration : les plateformes renvoient des réservations fictives (références « DEMO »)." /></div>}
       <div className="max-w-3xl">
         <div className="min-w-0 space-y-4">
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Réservations reçues des plateformes</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Réservations reçues des plateformes</h2>
           <Card data-partners>
             <p className="mb-3 text-sm text-muted">
               Une fois reliée, chaque plateforme est lue toutes les 15 minutes : nouvelles réservations, modifications et annulations arrivent dans l&apos;agenda,
@@ -46,7 +47,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                       : p.unavailable ? <Badge tone="neutral">API non confirmée</Badge> : <Badge tone="neutral">Non reliée</Badge>}
                   </div>
                   <p className="mt-1 text-xs text-muted">
-                    {p.upcoming} réservation(s) à venir ({p.upcomingCovers} couverts){p.lastSyncAt ? ` · dernière lecture ${dt(p.lastSyncAt)}` : ""}
+                    {pluriel(p.upcoming, "réservation")} à venir ({p.upcomingCovers} couverts){p.lastSyncAt ? ` · dernière lecture ${dt(p.lastSyncAt)}` : ""}
                   </p>
                   {p.lastError && <p className="mt-1 text-xs text-danger">{p.lastError}</p>}
                   {!p.connected && p.unavailable && <p className="mt-1 text-xs">{p.unavailable} En attendant : fichier de secours ci-dessous, ou page de réservation ALTAIR derrière vos boutons « Réserver » (tout y arrive seul).</p>}
@@ -54,7 +55,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
                     <div className="mt-2 flex flex-wrap gap-2">
                       <ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "sync" }} submit="Lire maintenant" pending="Lecture…" />
                       <ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "disconnect" }} submit="Arrêter la lecture"
-                        buttonClass="inline-flex h-9 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" confirm={`Arrêter la lecture de ${p.label} ? Les réservations déjà reçues restent dans l'agenda.`} />
+                        buttonClass="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-50" confirm={`Arrêter la lecture de ${p.label} ? Les réservations déjà reçues restent dans l'agenda.`} />
                     </div>
                   ) : !p.unavailable && (
                     <div className="mt-2"><ActionForm action={partnerConnectionAction} hidden={{ establishmentId: est.id, partner: p.code, op: "connect" }} submit={`Relier ${p.label}`} pending="Connexion…" /></div>
@@ -65,7 +66,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
           </Card>
           {canManage && (
             <>
-              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Secours : fichier de réservations</h2>
+              <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Secours : fichier de réservations</h2>
               <Card>
                 <p className="mb-3 text-sm text-muted">
                   À n&apos;utiliser que tant qu&apos;une plateforme ne peut pas être reliée. Format pivot ALTAIR (les exports natifs de TheFork, OpenTable et Google n&apos;ont pas été vérifiés) :
@@ -76,7 +77,7 @@ export default async function PlatformsPage({ searchParams }: { searchParams: Pr
               </Card>
             </>
           )}
-          <h2 className="text-[17px] font-bold tracking-[-0.02em] text-fg">Historique des lectures</h2>
+          <h2 className="text-lead font-bold tracking-[-0.02em] text-fg">Historique des lectures</h2>
           <Card>
             {!ov.imports.length ? <p className="text-sm text-muted">Aucune lecture pour l&apos;instant.</p> : (
               <div className="overflow-x-auto"><table className={tableClass} data-partner-imports>

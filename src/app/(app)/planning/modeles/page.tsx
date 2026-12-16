@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listShiftTemplates, planningFavoriteAbsences, suggestShiftTemplates } from "@/lib/services/planning";
@@ -11,6 +12,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { DeleteTemplateButton, FavoriteAbsenceToggle, TemplateForm } from "../editors";
 import { SuggestionButton } from "./suggestion";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Horaires types" };
 
@@ -31,16 +33,16 @@ export default async function ShiftTemplatesPage({ searchParams }: { searchParam
         actions={<Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">← Retour au planning</Link>} />
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardTitle hint={`${templates.length} shift(s) prédéfini(s)`}>Vos shifts prédéfinis</CardTitle>
+          <CardTitle hint={`${pluriel(templates.length, "shift prédéfini")}`}>Vos shifts prédéfinis</CardTitle>
           {!templates.length ? <p className="text-sm text-muted">Aucun pour l&apos;instant.</p> : (
             <ul className="divide-y divide-border" data-templates>
               {templates.map((t) => (
                 <li key={t.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn("rounded-lg border px-2 py-1 text-xs font-semibold", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}>{t.name}</span>
-                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">coupure</span>}{t.meals > 0 && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted" data-template-meal-badge>🍽️ repas compris</span>}
+                    <span className="num text-sm">{templateHours(t)}</span>{t.resumeStart && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted">coupure</span>}{t.meals > 0 && <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted" data-template-meal-badge><UtensilsCrossed aria-hidden className="inline h-3.5 w-3.5 -mt-0.5" /> repas compris</span>}
                     <span className="text-xs text-muted">{t.breakMinutes ? `pause ${t.breakMinutes} min · ` : ""}{fmtHours(templateMinutes(t))} · {t.team ?? "toutes équipes"}</span>
-                    {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-[10px] px-3 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
+                    {canManage && <span className="ml-auto flex items-center gap-1"><Link href={`/planning/modeles?e=${est.id}&modifier=${t.id}`} className="inline-flex h-8 items-center justify-center rounded-btn px-3 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg">Modifier</Link><DeleteTemplateButton c={c} id={t.id} /></span>}
                   </div>
                   {canManage && editId === t.id && <div className="mt-3 rounded-xl border border-border bg-surface-2/60 p-4"><TemplateForm c={c} teams={teams} template={t} /></div>}
                 </li>

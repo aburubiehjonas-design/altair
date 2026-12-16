@@ -20,7 +20,7 @@ export function EstablishmentSelect({ action, establishments, selected }: { acti
           {establishments.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
       </label>
-      <noscript><button type="submit" className="ml-2 h-11 rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold">Afficher</button></noscript>
+      <noscript><button type="submit" className="ml-2 h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold">Afficher</button></noscript>
     </form>
   );
 }

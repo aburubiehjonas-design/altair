@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AutoPlanningError, applyAutoPlanning } from "@/lib/services/auto-planning";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -17,7 +18,7 @@ export async function applyAutoPlanningAction(_p: FormState, f: FormData): Promi
     revalidatePath("/planning/proposition");
     return {
       status: "success",
-      message: `${r.created} shift(s) ajouté(s) au planning en brouillon${r.unassigned ? `, dont ${r.unassigned} à pourvoir` : ""}. Relisez puis publiez depuis le planning.`,
+      message: `${pluriel(r.created, "shift ajouté")} au planning en brouillon${r.unassigned ? `, dont ${r.unassigned} à pourvoir` : ""}. Relisez puis publiez depuis le planning.`,
       link: null,
     };
   } catch (e) {

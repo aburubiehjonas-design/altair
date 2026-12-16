@@ -12,6 +12,7 @@ import { PayrollSettings } from "@/components/finance/payroll-settings";
 import { todayParis } from "@/lib/web/scope";
 import { payrollPeriod } from "@/lib/web/payroll-period";
 import { loadScope } from "../../scope-data";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Masse salariale" };
 
@@ -45,7 +46,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
               </Select></div>
             <div><label htmlFor="ms-du" className="mb-1 block text-xs text-muted">Du</label><Input id="ms-du" name="from" type="date" defaultValue={period.from} className="h-9 text-meta" /></div>
             <div><label htmlFor="ms-au" className="mb-1 block text-xs text-muted">Au</label><Input id="ms-au" name="to" type="date" defaultValue={period.to} className="h-9 text-meta" /></div>
-            <button type="submit" className="h-9 rounded-[10px] border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
+            <SubmitOnChange /><button type="submit" className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm">Afficher</button>
           </form>
         } />
       {!est ? <Alert tone="info" title="Aucun établissement accessible." /> : (

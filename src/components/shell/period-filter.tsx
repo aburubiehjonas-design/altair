@@ -1,6 +1,14 @@
+import Link from "next/link";
 import { Select, Input, buttonClass } from "@/components/ui/primitives";
+import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { periodChips, periodInWords } from "@/lib/format/periode";
+import { todayParis } from "@/lib/web/scope";
 
-/** Filtre GET (établissement + période) partagé par les pages d'analyse. Sans JavaScript requis. */
+/**
+ * Filtre GET (établissement + période) partagé par les pages d'analyse. Lot 3 UX : s'applique dès qu'on change un choix
+ * (UX-23, « Appliquer » ne reste que sans JavaScript), pastilles de période en un geste et période écrite en toutes
+ * lettres (UX-24 : l'affichage des champs date dépend du navigateur).
+ */
 export function ScopeFilter({ establishments, selected, from, to, allowAll = true, action, hidden, compare }: {
   establishments: { id: string; name: string }[]; selected: string; from: string; to: string; allowAll?: boolean; action: string;
   /** Paramètres conservés quand on change de période (ex. module ou recherche affichés). */
@@ -8,8 +16,14 @@ export function ScopeFilter({ establishments, selected, from, to, allowAll = tru
   /** Choix « Comparer avec » dans le même filtre que les dates (v0.445, demande du porteur). */
   compare?: { name: string; value: string; options: { code: string; label: string }[] };
 }) {
+  const chipHref = (f: string, t: string) => {
+    const q = new URLSearchParams({ ...(hidden ?? {}), e: selected, from: f, to: t, ...(compare ? { [compare.name]: compare.value } : {}) });
+    return `${action}?${q}`;
+  };
+  const words = periodInWords(from, to);
   return (
     <form method="get" action={action} className="flex flex-wrap items-end gap-2" aria-label="Filtrer la période et l'établissement">
+      <SubmitOnChange />
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div>
         <label htmlFor="f-e" className="mb-1 block text-xs text-muted">Établissement</label>
@@ -35,6 +49,14 @@ export function ScopeFilter({ establishments, selected, from, to, allowAll = tru
         </div>
       )}
       <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>Appliquer</button>
+      <div className="flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
+        {periodChips(todayParis()).map((c) => {
+          const on = c.from === from && c.to === to;
+          return <Link key={c.code} href={chipHref(c.from, c.to)} aria-current={on ? "true" : undefined}
+            className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium pointer-coarse:min-h-11 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}>{c.label}</Link>;
+        })}
+        {words && <span className="ml-1 text-xs text-muted" data-period-words>{words.charAt(0).toUpperCase() + words.slice(1)}</span>}
+      </div>
     </form>
   );
 }

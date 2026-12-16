@@ -13,6 +13,7 @@ import { sosFile } from "@/lib/services/compliance-sos";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "S.O.S. contrôle" };
 const ninetyDaysBefore = (today: string) => new Date(Date.parse(`${today}T00:00:00Z`) - 89 * 86_400_000).toISOString().slice(0, 10);
@@ -69,7 +70,7 @@ export default async function SosInspectorPage({ params, searchParams }: { param
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardTitle hint={`${f.documents.length} document(s) en cours`}>Documents disponibles dans ALTAIR</CardTitle>
+          <CardTitle hint={`${pluriel(f.documents.length, "document")} en cours`}>Documents disponibles dans ALTAIR</CardTitle>
           {f.documents.length ? (
             <ul className="divide-y divide-border text-sm">
               {f.documents.map((d) => (

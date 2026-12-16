@@ -32,7 +32,7 @@ export default async function ReservePage({ params, searchParams }: { params: Pr
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
+              <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg">{info.restaurant}</h1>
               {info.address && <p className="mt-1 text-sm text-muted">{info.address}</p>}
               <p className="mt-2 text-sm">Réserver une table</p>
               {info.message && <p className="mt-3 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-sm">{info.message}</p>}

@@ -11,8 +11,8 @@ import { cn } from "@/components/ui/cn";
 import { signedHours } from "./format";
 
 export const metadata = { title: "Mes heures" };
-const card = "rounded-[16px] border border-border bg-surface px-4 py-4 shadow-xs";
-const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
+const navBtn = "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const diffTone = (m: number) => (m > 0 ? "text-accent" : m < 0 ? "text-danger" : "text-muted");
 
 /**
@@ -30,7 +30,7 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
   const current = month === today.slice(0, 7);
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
+      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mes heures</h1>
       <div className="mb-4 flex items-center gap-2">
         <Link href={`/mon-planning/heures?mois=${shiftMonth(month, -1)}`} className={navBtn} aria-label="Mois précédent"><ChevronLeft className="h-4 w-4" /></Link>
         <div className="min-w-0 flex-1 text-center">
@@ -46,13 +46,13 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
           {m.total === 0 && m.unpublished > 0 && m.contractMonth !== null ? (
             <div data-my-month-pending>
               <p className="text-xs font-medium text-muted">Prévu au contrat ce mois-ci</p>
-              <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.contractMonth)}</p>
+              <p className="num mt-1 text-h1 font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.contractMonth)}</p>
               <p className="mt-1 text-xs text-muted">Vos heures s&apos;affichent ici dès que votre responsable publie le planning de la semaine.</p>
             </div>
           ) : (
             <>
               <p className="text-xs font-medium text-muted">Heures du mois</p>
-              <p className="num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.total)}</p>
+              <p className="num mt-1 text-h1 font-bold leading-none tracking-[-0.03em] text-fg">{fmtHours(m.total)}</p>
             </>
           )}
           <dl className="mt-3 divide-y divide-border text-sm">
@@ -85,7 +85,7 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
           {bank && (
             <section className={card} data-my-bank>
               <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>
-              <p className={cn("num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em]", bank.balance < 0 ? "text-danger" : "text-fg")}>{signedHours(bank.balance)}</p>
+              <p className={cn("num mt-1 text-h1 font-bold leading-none tracking-[-0.03em]", bank.balance < 0 ? "text-danger" : "text-fg")}>{signedHours(bank.balance)}</p>
               {bank.balance !== 0 && (() => { const d = asBankDays(bank.balance); return <p className="mt-1 text-xs text-muted">Soit {d.days ? `${d.days} jour${d.days > 1 ? "s" : ""} de 8 h${d.minutes ? ` et ${fmtHours(d.minutes)}` : ""}` : fmtHours(d.minutes)} {bank.balance > 0 ? "à récupérer" : "à rattraper"}.</p>; })()}
               {bank.daysToPost > 0 && hourBankYearEndAlert(today) && <div className="mt-3"><Alert tone="warning" title="À ramener à 0 avant le 1er janvier" /></div>}
               {bank.weeks.length > 0 && (
@@ -108,7 +108,7 @@ export default async function MyHoursPage({ searchParams }: { searchParams: Prom
               {leave.cp.eligible && (
                 <>
                   <p className="text-xs font-medium text-muted">Congés payés disponibles</p>
-                  <p className={cn("num mt-1 text-[28px] font-bold leading-none tracking-[-0.03em]", isNegative(leave.cp.total) ? "text-danger" : "text-fg")}>{fmtDays(leave.cp.total)}</p>
+                  <p className={cn("num mt-1 text-h1 font-bold leading-none tracking-[-0.03em]", isNegative(leave.cp.total) ? "text-danger" : "text-fg")}>{fmtDays(leave.cp.total)}</p>
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5"><dt>Solde N-1</dt><dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd></div>
                     <div className="flex justify-between py-1.5"><dt>Solde N (en cours)</dt><dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd></div>

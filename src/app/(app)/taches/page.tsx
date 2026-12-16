@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -10,6 +11,7 @@ import { CancelForm } from "../haccp/cancel-form";
 import { EstablishmentPicker, fmtTime } from "../haccp/ui";
 import { cancelCompletionAction } from "./actions";
 import { DoneButton } from "./done-button";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Tâches du jour" };
 
@@ -32,9 +34,9 @@ export default async function TasksTodayPage({ searchParams }: { searchParams: P
         </EmptyState>
       ) : (
         <div className="max-w-3xl space-y-6">
-          {d.late > 0 ? <Alert tone="danger" title={`${d.late} tâche(s) en retard`} /> : todo.length === 0 ? <Alert tone="success" title="Toutes les tâches du jour sont faites." /> : null}
+          {d.late > 0 ? <Alert tone="danger" title={`${pluriel(d.late, "tâche")} en retard`} /> : todo.length === 0 ? <Alert tone="success" title="Toutes les tâches du jour sont faites." /> : null}
           {todo.length > 0 && <Card className="min-w-0">
-            <h2 className="mb-4 text-[15px] font-semibold leading-snug text-fg">À faire ({todo.length})</h2>
+            <h2 className="mb-4 text-body font-semibold leading-snug text-fg">À faire ({todo.length})</h2>
             <ul className="space-y-3">{todo.map(({ task: t, assignee, late, mine }) => (
               <li key={t.id} className={`flex items-start gap-3 rounded-xl border p-4 ${late ? "border-danger/30 bg-danger/8" : "border-border bg-surface-2/60"}`}>
                 <div className="min-w-0 flex-1">
@@ -49,11 +51,11 @@ export default async function TasksTodayPage({ searchParams }: { searchParams: P
             ))}</ul>
           </Card>}
           {done.length > 0 && <Card className="min-w-0">
-            <h2 className="mb-4 text-[15px] font-semibold leading-snug text-fg">Faites ({done.length})</h2>
+            <h2 className="mb-4 text-body font-semibold leading-snug text-fg">Faites ({done.length})</h2>
             <ul className="divide-y divide-border">{done.map(({ task: t, completion: c }) => (
               <li key={t.id} className="flex items-start gap-3 py-3 text-sm">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-success">✓ {t.title}</p>
+                  <p className="font-medium text-success"><Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {t.title}</p>
                   <p className="text-xs text-muted">{fmtTime(c!.doneAt)} · {c!.by}{c!.comment && ` · ${c!.comment}`} · {describeTaskRule(t, t.dueTime)}{c!.hasPhoto && <> · <a href={`/taches/photo/${c!.id}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">photo</a></>}</p>
                 </div>
                 {canManage && <CancelForm id={c!.id} action={cancelCompletionAction} />}

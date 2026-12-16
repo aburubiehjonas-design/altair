@@ -20,8 +20,8 @@ import { confirmAction, googleButtonAction, openPageAction, servicesAction } fro
 export const metadata: Metadata = { title: "Réservations Google" };
 const DAY = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const dayTitle = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T12:00:00Z`));
-const small = "inline-flex h-11 items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
-const H2 = ({ n, children }: { n?: number; children: React.ReactNode }) => <h2 className="mb-2 text-[17px] font-bold tracking-[-0.02em] text-fg">{n ? `${n}. ` : ""}{children}</h2>;
+const small = "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const H2 = ({ n, children }: { n?: number; children: React.ReactNode }) => <h2 className="mb-2 text-lead font-bold tracking-[-0.02em] text-fg">{n ? `${n}. ` : ""}{children}</h2>;
 
 export default async function ReservationsGooglePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await requirePage("marketing.view");
@@ -48,11 +48,11 @@ export default async function ReservationsGooglePage({ searchParams }: { searchP
         actions={<EstablishmentPicker action="/reservations-google" establishments={scope.establishments} selected={est.id} />} />
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Card><p className="text-xs text-muted">Couverts réservés</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg" data-covers-total>{covers}</p><p className="text-xs text-muted">{UPCOMING_DAYS} prochains jours</p></Card>
-        <Card><p className="text-xs text-muted">Venues de Google</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg">{upcoming.fromGoogle}</p><p className="text-xs text-muted">réservations à venir</p></Card>
-        <Card><p className="text-xs text-muted">À confirmer</p><p className="num mt-2 text-[26px] font-bold leading-none text-fg">{upcoming.pending}</p></Card>
+        <Card><p className="text-xs text-muted">Couverts réservés</p><p className="num mt-2 text-h2 font-bold leading-none text-fg" data-covers-total>{covers}</p><p className="text-xs text-muted">{UPCOMING_DAYS} prochains jours</p></Card>
+        <Card><p className="text-xs text-muted">Venues de Google</p><p className="num mt-2 text-h2 font-bold leading-none text-fg">{upcoming.fromGoogle}</p><p className="text-xs text-muted">réservations à venir</p></Card>
+        <Card><p className="text-xs text-muted">À confirmer</p><p className="num mt-2 text-h2 font-bold leading-none text-fg">{upcoming.pending}</p></Card>
         <Card><p className="text-xs text-muted">Clients d&apos;accord</p>
-          {clients ? <><p className="num mt-2 text-[26px] font-bold leading-none text-fg">{clients.email} · {clients.whatsapp}</p><p className="text-xs text-muted">e-mail · WhatsApp</p></> : <p className="mt-2 text-sm text-muted">Donnée manquante</p>}</Card>
+          {clients ? <><p className="num mt-2 text-h2 font-bold leading-none text-fg">{clients.email} · {clients.whatsapp}</p><p className="text-xs text-muted">e-mail · WhatsApp</p></> : <p className="mt-2 text-sm text-muted">Donnée manquante</p>}</Card>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

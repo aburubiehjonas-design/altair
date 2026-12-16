@@ -40,7 +40,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           par compte reste la première proposée. PLANNING et MARKETING : compte seulement. */}
       {storeAppPairingMode(storeApp) && (
         <div className="mt-6 border-t border-border pt-5" data-store-pairing>
-          <Link href="/tablette" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[15px] font-semibold text-fg shadow-xs hover:border-border-strong">
+          <Link href="/tablette" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-body font-semibold text-fg shadow-xs hover:border-border-strong">
             <QrCode className="h-5 w-5 shrink-0" aria-hidden />Appairer avec un QR code ou un code
           </Link>
           <p className="mt-2 text-center text-xs text-muted">Appareil partagé du restaurant, sans compte personnel.</p>
