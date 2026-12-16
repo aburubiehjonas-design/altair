@@ -860,7 +860,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
-## ADR-310 — Design system verrouillé : jetons nommés, lint, confirmation et accusé de réception uniques (v0.516, 16/12/2026)
+## ADR-310 — Design system verrouillé : jetons nommés, lint, confirmation et accusé de réception uniques (v0.518, 16/12/2026)
 - Contexte : audit UX v0.462, lot 3 (UX-17 à 24), fait avant le lot 4 « rangement » du chantier code (choix du coordinateur, 16/12).
 - Jetons : les valeurs écrites en dur sont remplacées par des jetons de MÊMES valeurs (palette d'état nommée, rayons btn/tile/panel/sheet, échelle de texte) ; quelques écarts ≤ 2 px fusionnés (9→8, 11→10, 18→16, 28→26 px de rayon ; 19→18, 38→36, 44→46 px de texte). Les jetons d'échelle n'ont pas de hauteur de ligne : la ligne hérite comme avant. Lint `no-restricted-syntax` sur les littéraux des fichiers .tsx de src.
 - Confirmation : un hôte unique (`ConfirmHost`) dans la mise en page racine ; `confirmSubmit` bloque l'envoi, demande, puis renvoie le formulaire avec le même bouton (`requestSubmit`) ; l'« annuler pendant 10 s » proposé par l'audit n'est pas fait (il faudrait retarder les actions serveur).

@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.516).
+- [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
+- [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).
 - [x] Site public : « Connexion » brouillé en haut à droite sur grand écran (v0.512).
 - [x] Expérience utilisateur lot 5 : recherche Ctrl K, raccourcis clavier, « Vos pages » et accueil trié selon l'heure (v0.496).
 - [x] Expérience utilisateur lot 4 : Équipe en cartes au téléphone, alertes du planning à côté de « Publier », tâches de l'accueil regroupées, Mon argent hiérarchisé, opérations bancaires par 50 (v0.495).

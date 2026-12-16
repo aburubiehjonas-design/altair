@@ -1,6 +1,6 @@
 # Design system ALTAIR — v4 « Aigle tricolore »
 
-Référence unique, réécrite au lot 3 de l'audit UX (v0.516, 16/12/2026) à partir des jetons réels de `src/app/globals.css`. Un test (`tests/unit/design-system-doc.test.ts`) vérifie que chaque couleur citée ici existe dans `globals.css`. À tenir à jour à chaque lot.
+Référence unique, réécrite au lot 3 de l'audit UX (v0.518, 16/12/2026) à partir des jetons réels de `src/app/globals.css`. Un test (`tests/unit/design-system-doc.test.ts`) vérifie que chaque couleur citée ici existe dans `globals.css`. À tenir à jour à chaque lot.
 
 Direction artistique (porteur, 05/12/2026) : minimaliste, simple et épuré, aux couleurs du logo ALTAIR. Un seul thème, **clair**, quel que soit le réglage de l'appareil (porteur, 01/12/2026). On reprend la clarté des références montrées, jamais leur nom, logo, illustrations ni palette.
 
@@ -49,7 +49,7 @@ Sur ordinateur, `text-xs`, `text-meta` et `text-sm` restent à 12 / 12,5 / 13 px
 - Ombres : `shadow-xs` (repos), `shadow-card`, `shadow-pop` (survol, menus), `shadow-float` (fenêtres, tiroir), `shadow-accent` (bouton principal).
 - Espacements : grille de 4 px ; 16 px entre cartes ; 32 px entre sections.
 
-**Règle de lint (v0.516)** : dans `src/**/*.tsx`, `text-[15px]`, `rounded-[10px]` et `bg-[#1F6B3A]` sont refusés (`pnpm lint`) ; ajouter un jeton dans `globals.css` si aucun ne convient.
+**Règle de lint (v0.518)** : dans `src/**/*.tsx`, `text-[15px]`, `rounded-[10px]` et `bg-[#1F6B3A]` sont refusés (`pnpm lint`) ; ajouter un jeton dans `globals.css` si aucun ne convient.
 
 ## Composants (`src/components/ui`, `src/components/shell`)
 - `Button` / `buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px, 48 et 44 px au doigt), `Card` / `CardTitle`, `Badge`, `Input`, `Select`, `Label`, `Alert`, `EmptyState`, `PageHeader`, `tableClass`.

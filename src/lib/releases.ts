@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.516.0",
+    version: "0.518.0",
     date: "2026-12-16",
     title: "Un site plus homogène",
     highlights: [
@@ -25,6 +25,15 @@ export const RELEASES = [
       { text: "Les textes disent « 4 alertes » ou « 1 ligne importée » au lieu de « alerte(s) »." },
       { text: "Les filtres s'appliquent dès que vous choisissez, sans bouton « Afficher » ; la période propose « Ce mois », « Mois dernier », « 30 jours », « Cette année » et s'écrit en toutes lettres." },
       { text: "Quand un enregistrement se fait en bas d'une longue page, la confirmation apparaît aussi en bas de l'écran." },
+    ],
+  },
+  {
+    version: "0.517.0",
+    date: "2026-12-16",
+    title: "Achats : reprendre ses fournisseurs dans un nouveau restaurant",
+    highlights: [
+      { text: "Fournisseurs › Exporter : un fichier avec vos fournisseurs, leur planning (jours de livraison, heure limite, franco), leurs logos, vos produits, vos prix et vos catégories avec leurs images.", href: "/fournisseurs" },
+      { text: "Dans le nouveau restaurant : Fournisseurs › Importer › « Depuis un autre établissement ALTAIR ». Vous saisissez seulement votre numéro client chez chaque fournisseur.", href: "/fournisseurs/importer" },
     ],
   },
   {
