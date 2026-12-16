@@ -77,3 +77,12 @@ export async function pickFilter(page, selector, option, urlPattern) {
   await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
   await page.waitForURL(urlPattern);
 }
+
+/** Même chose pour un champ date d'un filtre automatique. */
+export async function fillFilter(page, selector, value, urlPattern) {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.fill(selector, value);
+  if (await page.waitForURL(urlPattern, { timeout: 8000 }).then(() => true, () => false)) return;
+  await page.locator(selector).evaluate((el) => el.form?.requestSubmit());
+  await page.waitForURL(urlPattern);
+}

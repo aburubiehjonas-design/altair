@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
-import { BASE, acceptNextConfirm } from "../lib.mjs";
+import { BASE, acceptNextConfirm, pickFilter, fillFilter } from "../lib.mjs";
 
 /** Parcours e2e › Studio et conformité : charte, réseaux sociaux, conformité, masse salariale, ventes, DUERP, affichages, contrôleur. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, loginAs }) {
@@ -163,11 +163,9 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/ventes/analyse");
-    await g.page.selectOption("#d-e", { label: "Café Démo" });
-    await g.page.waitForURL(/[?&]e=/, { timeout: 8000 }).catch(() => {}); // rien ne change si Café Démo était déjà choisi
+    await pickFilter(g.page, "#d-e", { label: "Café Démo" }, /[?&]e=/);
     const from = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
-    await g.page.fill("#d-from", from); // les filtres s'appliquent dès qu'on les change (lot 3 UX)
-    await g.page.waitForURL(new RegExp("from=" + from));
+    await fillFilter(g.page, "#d-from", from, new RegExp("from=" + from)); // les filtres s'appliquent dès qu'on les change (lot 3 UX)
     await g.page.locator("[data-section=products] [data-product='Formule midi']").waitFor();
     await g.page.locator("[data-section=heatmap] td[data-cell]").first().waitFor();
     await g.page.locator("[data-section=services]").getByText("Midi", { exact: true }).first().waitFor();
@@ -181,8 +179,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await shot(g.page, "76-serveurs-productivite");
     await g.page.goBack();
     await g.page.locator("[data-section=servers]").waitFor();
-    await g.page.selectOption("#d-service", { label: "Soir" });
-    await g.page.waitForURL(/service=Soir/);
+    await pickFilter(g.page, "#d-service", { label: "Soir" }, /service=Soir/);
     assert.equal(await g.page.locator("[data-section=products] [data-product='Formule midi']").count(), 0, "filtre service appliqué");
     await g.page.locator("a", { hasText: "Tickets" }).first().click();
     await g.page.waitForURL(/\/ventes\/tickets\?/);
