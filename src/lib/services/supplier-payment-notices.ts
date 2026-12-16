@@ -1,5 +1,5 @@
 /**
- * Avis de paiement aux fournisseurs (v0.490, Jonas 16/12/2026) : quand une facture fournisseur est payée, le fournisseur
+ * Avis de paiement aux fournisseurs (v0.492, Jonas 16/12/2026) : quand une facture fournisseur est payée, le fournisseur
  * reçoit un e-mail qui dit quelle(s) facture(s) ont été réglées (numéro, date, montant, date du paiement).
  *
  * ALTAIR complète Pennylane, il ne le remplace pas. Trois façons de voir qu'une facture est payée :

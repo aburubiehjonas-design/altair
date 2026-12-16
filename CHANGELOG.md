@@ -1,13 +1,27 @@
 # Journal des modifications
 
-## [0.490.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
+## [0.492.0] — 16/12/2026 — Fournisseurs prévenus quand leur facture est payée
 
 ### Ajouté (demande de Jonas du 16/12/2026 : « ça envoie un mail au fournisseur que la facture a été payée », ALTAIR complète Pennylane)
 - **Finance › À payer › Fournisseurs prévenus** (`/finance/a-payer/fournisseurs-prevenus`) : interrupteur général (éteint par défaut, droit `pennylane.write`), exemple de l'e-mail, liste des fournisseurs avec l'adresse utilisée (e-mail de la fiche Achats, sinon celui des commandes) et « Exclure / Inclure », journal des 200 dernières factures payées vues avec l'état de l'e-mail.
 - **Détection** (`src/lib/services/supplier-payment-notices.ts`, étape du planificateur « avis de paiement fournisseurs » juste après la lecture de Pennylane) : facture Pennylane passée « payée » (dans Pennylane ou virement rapproché) ; virement sortant lu dans les transactions Pennylane qui règle exactement une facture encore à payer (montant au centime, nom du fournisseur dans le libellé, après la date de facture, sans ambiguïté) ; établissement sans Pennylane : facture d'achat ALTAIR marquée payée (relevé importé ou à la main).
 - **Garde-fous** : une ligne par facture (index unique), donc jamais deux e-mails ; factures d'un même fournisseur regroupées dans un e-mail ; à l'activation et pour chaque nouvel établissement, l'historique est rangé « Payée avant l'activation » sans e-mail ; facture de plus de 180 jours jamais prévenue ; même numéro déjà prévenu par une autre source ignoré ; fournisseur inconnu, exclu ou sans e-mail : rien ne part, la raison est au journal. L'e-mail part de la boîte du restaurant, sinon de la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR », quotas existants).
 - Tables `supplier_payment_notice_settings` et `supplier_payment_notices`, colonne `suppliers.payment_notice_enabled` (migration 0241, RLS).
-- Tests : `tests/integration/avis-paiement-fournisseurs.test.ts`, `tests/unit/avis-paiement.test.ts` (transport « log » : aucun e-mail réel). Décision : ADR-304. Limites : K-536.
+- Tests : `tests/integration/avis-paiement-fournisseurs.test.ts`, `tests/unit/avis-paiement.test.ts` (transport « log » : aucun e-mail réel). Décision : ADR-305. Limites : K-537.
+
+## [0.491.0] — 16/12/2026 — Base de données, lot 4 : module Base de données dans l'Admin ALTAIR
+
+### Ajouté (chantier Base de données, lot 4 sur 6 ; « Garder ma base, lancer les 6 lots », Jonas, 15/12/2026)
+- **Admin ALTAIR › Base de données** (`/plateforme/base-de-donnees`, super-administrateur seulement, 404 sinon) :
+  - **Vue d'ensemble** : taille de la base, tables, liens, colonnes personnelles ; **carte** en 8 domaines (Comptes et sécurité, Structure, RH et planning, HACCP et hygiène, Achats et stocks, Finance et ventes, Clients et marketing, Outils) avec leurs plus grosses tables et les liens entre domaines ; liste des tables filtrable (domaine, nom, données personnelles) et triable.
+  - **Fiche d'une table** : colonnes (type, obligatoire, lien, donnée personnelle ou secret), tables qui en dépendent, index et contrôles, déclencheurs, aperçu des 20 dernières lignes, derniers événements du journal.
+  - **Sources** : connecteurs par logiciel (clients, connectés, erreurs, dernière lecture) et canaux d'écriture des 30 derniers jours.
+  - **Qui a fait quoi** : journal de toutes les organisations, filtre par client et par action, état des chaînes contrôlées chaque nuit.
+  - **Santé** : les règles du test `db-regles` mesurées en direct sur la base en ligne (index, flottants, argent, fuseau, dates, cloisonnement, domaines), journal intact, conservation appliquée ; dernières fiches ouvertes.
+- **Lecture seule garantie par PostgreSQL** : chaque lecture est une transaction `READ ONLY` (toute écriture refusée par la base), 5 s au plus.
+- **Données personnelles jamais lues** : pour une colonne personnelle ou secrète, la base ne renvoie que « rempli ou vide » (catalogue `src/lib/platform/db-catalog.ts`, 284 colonnes personnelles et 45 secrètes repérées).
+- **Chaque fiche ouverte est inscrite au journal** de la plateforme (`platform.db_view`, une fois par heure et par table).
+- Tests : `tests/integration/db-explorer.test.ts`, `tests/unit/db-catalog.test.ts`. Aucune migration. Décision : ADR-304. Limites : K-536.
 
 ## [0.489.0] — 16/12/2026 — Base de données, lot 3 : durées de conservation (RGPD)
 

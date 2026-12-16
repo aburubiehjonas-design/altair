@@ -15,6 +15,7 @@
 **14/12/2026 (v0.450)** : audit Achats lot 2, commander « comme d'habitude » sans réglage, un panier pour tout le restaurant, panier, inventaire et réception sans réseau, scan sur iPhone et iPad.
 **14/12/2026 (v0.448)** : accueil « À faire » par priorité (Urgent, Cette semaine, Quand vous avez le temps), temps estimé par tâche, « J'ai 15 min / 30 min / 1 h », Mes modules en tuiles.
 **14/12/2026 (v0.447)** : Marketing, bouton « Réserver une table » de la fiche Google vers ALTAIR, accords e-mail et WhatsApp cochés en réservant, Newsletter, WhatsApp (annonce sans frais ou envoi automatique plafonné).
+**16/12/2026 (v0.491)** : base de données lot 4 sur 6 : Admin ALTAIR › Base de données, carte, tables, sources, qui a fait quoi et santé, en lecture seule.
 **16/12/2026 (v0.489)** : base de données lot 3 sur 6 : durées de conservation appliquées chaque nuit, préavis de 30 jours, fiches gardées avec une raison.
 **15/12/2026 (v0.462)** : base de données lot 2 sur 6 : qui a fait quoi sur chaque fiche, journal partout, contrôle du journal chaque nuit.
 **15/12/2026 (v0.461)** : base de données lot 1 sur 6 : listes fermées, unités et heures rangées, e-mail/téléphone/SIRET sous une seule forme, 286 index de liens, argent au même format.
@@ -236,8 +237,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
-## Fournisseurs prévenus du paiement (v0.490)
-Finance › À payer › Fournisseurs prévenus : e-mail automatique au fournisseur quand sa facture est payée (Pennylane ou virement bancaire lu via Pennylane), une fois par facture, interrupteur général et par fournisseur, journal. Suite : essai réel avec le jeton Pennylane (K-536).
+## Fournisseurs prévenus du paiement (v0.492)
+Finance › À payer › Fournisseurs prévenus : e-mail automatique au fournisseur quand sa facture est payée (Pennylane ou virement bancaire lu via Pennylane), une fois par facture, interrupteur général et par fournisseur, journal. Suite : essai réel avec le jeton Pennylane (K-537).
 
 ## Instagram et Facebook (v0.449)
 Marketing › Instagram et Facebook sous Google : connexion en un clic, photo / carrousel / story depuis la photothèque, publication automatique des photos, page Facebook modifiable, statistiques. Suite : première connexion réelle de la page de Jonas, puis vérification d'entreprise et examen Meta pour ouvrir aux autres restaurants (avec son accord).

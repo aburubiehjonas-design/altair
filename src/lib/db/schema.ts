@@ -722,7 +722,7 @@ export const suppliers = pgTable("suppliers", {
   deliveryFeePercent: numeric("delivery_fee_percent", { precision: 7, scale: 4 }),
   deliveryFeeTiers: jsonb("delivery_fee_tiers").$type<{ from: string; fee: string }[]>(),
   /**
-   * Avis de paiement (v0.490, Jonas 16/12/2026) : le fournisseur reçoit un e-mail quand sa facture est payée. Coché par défaut ;
+   * Avis de paiement (v0.492, Jonas 16/12/2026) : le fournisseur reçoit un e-mail quand sa facture est payée. Coché par défaut ;
    * décoché, ce fournisseur n'est jamais prévenu (l'interrupteur général du restaurant reste prioritaire).
    */
   paymentNoticeEnabled: boolean("payment_notice_enabled").notNull().default(true),
@@ -3873,7 +3873,7 @@ export const pennylaneRecords = pgTable("pennylane_records", {
 ]);
 
 /**
- * Avis de paiement aux fournisseurs (v0.490, Jonas 16/12/2026) : interrupteur général du restaurant. Éteint par défaut
+ * Avis de paiement aux fournisseurs (v0.492, Jonas 16/12/2026) : interrupteur général du restaurant. Éteint par défaut
  * (e-mails réels envoyés à l'extérieur). `baselineEstablishments` : établissements dont les factures déjà payées au moment
  * de l'activation ont été rangées « avant l'activation », sans e-mail (aucune avalanche d'e-mails sur l'historique).
  */
