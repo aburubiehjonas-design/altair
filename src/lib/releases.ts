@@ -17,15 +17,39 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.509.0",
+    version: "0.513.0",
     date: "2026-12-16",
     title: "Réglages plus clairs et plus sûrs",
     highlights: [
       { text: "Un gérant qui n'a accès qu'à un restaurant ne voit plus que sa société dans Administration, plus les autres sociétés ni les parts du groupe.", href: "/administration" },
       { text: "Sur tablette, le menu « Module ▾ » remplace la bande du haut : Réglages ne se cache plus derrière le choix du restaurant." },
       { text: "Sur téléphone, les rôles d'un membre se choisissent avec 3 gros boutons par module (Aucun, Lecture seule, Lecture et modification)." },
-      { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Notifications ; Mon compte et Notifications sont rangés dans Réglages." },
+      { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Alertes ; Mon compte et vos alertes sont rangés dans Réglages." },
       { text: "Les droits et les notifications ne montrent plus que vos modules ouverts : plus de boîte à idées, de plan de salle ou de SMS simulés.", href: "/notifications/preferences" },
+    ],
+  },
+  {
+    version: "0.512.0",
+    date: "2026-12-16",
+    title: "Site public : « Connexion » de nouveau lisible",
+    highlights: [
+      { text: "Sur les grands écrans, le lien « Connexion » en haut à droite du site ne se superpose plus au menu.", href: "/decouvrir" },
+    ],
+  },
+  {
+    version: "0.508.0",
+    date: "2026-12-16",
+    title: "Plus de numéro de version en bas des pages",
+    highlights: [
+      { text: "Le numéro de version n'apparaît plus en bas des pages, ni dans le logiciel, ni sur le site, ni dans les applications." },
+    ],
+  },
+  {
+    version: "0.506.0",
+    date: "2026-12-16",
+    title: "HACCP : rappels alimentaires 5 par page",
+    highlights: [
+      { text: "Les rappels alimentaires des 30 derniers jours s'affichent 5 par 5, les plus récents d'abord, avec Précédent et Suivant.", href: "/haccp/rappels" },
     ],
   },
   {
