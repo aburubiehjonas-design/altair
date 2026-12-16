@@ -2,7 +2,7 @@
 # Lancement réel d'une application des stores dans l'émulateur Android (lot 6 de l'audit du code, v0.488).
 # Usage (CI, émulateur démarré) : tests/mobile/emulateur.sh <code> <apk>
 # 1. L'application s'installe, démarre et ouvre ALTAIR sur son module (page de connexion du site en ligne).
-# 2. Hors ligne (mode avion), elle affiche sa page « Pas de connexion » au lieu d'une erreur du navigateur.
+# 2. Hors ligne (mode avion), elle affiche sa page de secours « Pas de connexion » au lieu d'une erreur du navigateur.
 # 3. Aucun plantage (FATAL EXCEPTION) dans le journal du téléphone.
 set -euo pipefail
 CODE="$1"; APK="$2"; PKG="fr.ajm.altair.$CODE"
@@ -36,7 +36,9 @@ adb shell svc wifi disable || true
 adb shell svc data disable || true
 sleep 5
 demarrer
-attendre "Pas de connexion internet|se reconnecte à ALTAIR" 60 "hors-ligne"
+# Page de l'application (jamais l'erreur du navigateur). Dans l'émulateur, le WebView se croit parfois encore en ligne en
+# mode avion : la page affiche alors « ALTAIR ne répond pas », qui est aussi sa page de secours.
+attendre "Pas de connexion internet|ALTAIR ne répond pas|se reconnecte à ALTAIR" 60 "hors-ligne"
 adb shell cmd connectivity airplane-mode disable
 adb shell svc wifi enable || true
 adb shell svc data enable || true
