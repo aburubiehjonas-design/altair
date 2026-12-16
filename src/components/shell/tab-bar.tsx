@@ -55,7 +55,7 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/administration": { label: "Réglages", icon: Settings },
   "/administration/journal": { label: "Journal", icon: History },
   "/profil": { label: "Mon compte", icon: UserRound },
-  "/notifications/preferences": { label: "Notifications", icon: Bell },
+  "/notifications/preferences": { label: "Alertes", icon: Bell },
 };
 
 /**
