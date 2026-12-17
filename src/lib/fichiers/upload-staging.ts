@@ -1,5 +1,5 @@
 /**
- * Mes fichiers (v0.520) : dépôt d'un fichier lourd en plusieurs morceaux (repris de l'ancien dépôt de Ma carte, v0.278).
+ * Mes fichiers (v0.521) : dépôt d'un fichier lourd en plusieurs morceaux (repris de l'ancien dépôt de Ma carte, v0.278).
  * Une action serveur accepte 5 Mo au plus et le proxy du site 6 Mo : le navigateur envoie donc le fichier en morceaux de
  * 3 Mo, rangés ici dans le dossier temporaire du serveur au nom de l'utilisateur et de l'organisation, puis réassemblés
  * une seule fois. Un dépôt abandonné est effacé au bout d'une heure. Serveur seulement.

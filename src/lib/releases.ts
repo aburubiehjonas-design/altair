@@ -17,8 +17,8 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.520.0",
-    date: "2026-12-16",
+    version: "0.521.0",
+    date: "2026-12-17",
     title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",
     highlights: [
       { text: "Nouveau : Marketing › Mes fichiers. Déposez vos menus, affiches et visuels d'événement finis (PDF ou image, faits sur Canva ou ailleurs) : ils restent rangés au même endroit, prêts à être rouverts, imprimés ou téléchargés.", href: "/mes-fichiers" },
@@ -26,6 +26,18 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.520.0",
+    date: "2026-12-17",
+    title: "« Tout le HACCP » plus clair",
+    highlights: [
+      { text: "Chaque page HACCP a maintenant son icône et sa phrase d'explication, rangée en trois parties de couleur : Registres, Dossier de contrôle, Réglages.", href: "/haccp/registres" },
+      { text: "Une recherche trouve une page par un mot du métier (« friteuse » ouvre Huiles), et des boutons n'affichent qu'une partie ou seulement ce qui est à reprendre." },
+      { text: "Des pastilles disent où vous en êtes (À jour, À reprendre, Urgent), d'après la visite blanche des 30 derniers jours." },
+    ],
+  },
+  {
+    version: "0.519.0",
+    date: "2026-12-16",
     title: "Les groupes du Club arrivent dans ALTAIR",
     highlights: [
       { text: "Marketing › Groupes : les groupes du Club des restaurants (nouveaux, modifiés, annulés, à valider) avec les personnes, le service, la fiche PDF du Club et l'historique des changements. Le tarif reste réservé à la direction.", href: "/groupes" },

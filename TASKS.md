@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.520). Ne jamais les réintroduire.
+- [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.521). Ne jamais les réintroduire.
+- [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
 - [ ] Groupes du Club : brancher la lecture des vraies pages du Club (pages enregistrées par Jonas), puis dépôt d'une fiche PDF en secours.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).

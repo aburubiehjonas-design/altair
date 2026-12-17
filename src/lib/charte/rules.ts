@@ -1,5 +1,5 @@
 /**
- * Charte du restaurant (Studio) : couleurs, police et logo enregistrés une fois. Depuis la v0.520 (retrait d'Affichage,
+ * Charte du restaurant (Studio) : couleurs, police et logo enregistrés une fois. Depuis la v0.521 (retrait d'Affichage,
  * de Ma carte et du Calendrier marketing à la demande du porteur), seule la police par défaut reste calculée ici.
  * Fonctions pures, sans base de données.
  */

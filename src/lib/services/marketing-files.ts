@@ -1,5 +1,5 @@
 /**
- * Mes fichiers (Marketing, v0.520) : menus, affiches et visuels d'événement finis, rangés par établissement pour être
+ * Mes fichiers (Marketing, v0.521) : menus, affiches et visuels d'événement finis, rangés par établissement pour être
  * retrouvés et réimprimés. Rien n'est modifiable : on dépose (PDF ou image), on renomme, on ouvre, on télécharge, on retire.
  * Droits : `marketing.view` (voir, ouvrir, télécharger), `marketing.manage` (déposer, renommer, retirer) ; établissement
  * vérifié ; chaque écriture auditée. Un fichier retiré reste en base (`archived_at`) mais n'est plus montré.

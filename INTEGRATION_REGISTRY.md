@@ -72,7 +72,7 @@ Services techniques d'ALTAIR (pas des connecteurs de restaurant, absents de `/co
 **v0.430 (14/12/2026)** : pages retrouvées par la fiche Google : Business Information v1 `GET locations/{id}/attributes` (uriValues) et Place Actions v1 `GET https://mybusinessplaceactions.googleapis.com/v1/locations/{id}/placeActionLinks` (providerType MERCHANT ou AGGREGATOR_3P), documentation relue le 14/12/2026 (developers.google.com/my-business/reference/placeactions/rest/v1/locations.placeActionLinks, …/businessinformation/rest/v1/Attributes) ; appel réel non encore observé (Place Actions à activer dans le projet Google). Tripadvisor Content API relue le 14/12/2026 (FAQ : 5 000 appels gratuits/mois, carte bancaire ; Master Terms : interdiction d'afficher le contenu à côté d'autres contenus d'avis) : non utilisée. Uber Eats et Deliveroo retirés de la page.
 Vérifié le 13/12/2026 (recherches web, documentation éditeurs) : Tripadvisor Content API = lecture/affichage seulement, pas de réponse du propriétaire ; TheFork = pas d'API publique (intégrations réservées à des partenaires choisis) ; Yelp Fusion payant et interdit de solliciter des avis ; Uber Eats, Deliveroo = API partenaires. **Aucun appel, aucune lecture de page** : note et nombre d'avis recopiés par le restaurant, bouton vers l'espace pro (adresses dans `src/lib/reputation/platforms.ts`). Avis TheFork laissés seulement après une réservation TheFork (règle annoncée par TheFork, non relue dans un document officiel ce jour) : jamais proposé par le QR code.
 
-## Canva (retiré en v0.520, 16/12/2026)
+## Canva (retiré en v0.521, 16/12/2026)
 Liaison Canva supprimée avec Ma carte et Affichage (demande du porteur : ALTAIR n'est pas un logiciel de création). Les fichiers faits sur Canva se déposent dans Marketing › Mes fichiers. Aucun appel à Canva.
 
 ## Référencement : catalogue des sites (v0.153, 01/12/2026)
@@ -142,7 +142,7 @@ Vérifié le 2026-12-08 sur la documentation officielle (aucun appel réel ; acc
 
 Relevés par la synchronisation des avis au plus toutes les 12 heures (`insights` dans la connexion de l'établissement) ; une erreur est gardée dans `insightsError` et affichée, sans bloquer les avis. Sans accès : « Donnée manquante » (K-384). Même compte Google relié, même droit `business.manage`.
 
-### Google Business Profile : menu de la fiche (retiré en v0.520)
+### Google Business Profile : menu de la fiche (retiré en v0.521)
 
 L'envoi du menu de Ma carte à la fiche Google (`updateFoodMenus`) est retiré avec Ma carte (16/12/2026). Aucun appel de menu.
 
