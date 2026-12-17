@@ -13,11 +13,13 @@ import {
   clientDeletionPreview,
   deleteClient,
   endAssistance,
+  assistanceHistory,
   getPlatformClient,
   renameClient,
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -120,6 +122,41 @@ describe("assistance : se connecter sur le compte d'un client", () => {
     const own = await createSession(R.userId, META);
     expect(await endAssistance(own.token, META)).toBeNull();
     expect(await getSession(own.token)).not.toBeNull();
+  });
+
+  it("motif facultatif au journal, historique sur la fiche avec durée, compte et motif (AD-12, AD-14)", async () => {
+    const s = await startAssistance(A.userId, R.org.id, {
+      ...META,
+      reason: "  Le restaurant a appelé\npour le planning  ",
+    });
+    await endAssistance(s.token, META);
+    // Une assistance fermée par l'expiration (sans « Quitter ») : durée inconnue.
+    await startAssistance(A.userId, R.org.id, META);
+    const h = await assistanceHistory(A.userId, R.org.id);
+    expect(h[0]).toMatchObject({ minutes: null, reason: null, accountName: expect.any(String) });
+    const withReason = h.find((v) => v.reason);
+    // Journal en ajout seul : la durée exacte est testée sur les règles pures ; ici, fermée par « Quitter » = au moins 1 min.
+    expect(withReason).toMatchObject({ reason: "Le restaurant a appelé pour le planning", minutes: 1 });
+    await expect(assistanceHistory(R.userId, R.org.id)).rejects.toBeInstanceOf(PlatformAccessError);
+  });
+
+  it("fiche et liste : villes, SIRET, coordonnées et groupe d'établissements (AD-10, AD-11)", async () => {
+    const co = await createCompany(R.ctx, { legalName: "Bistrot SAS" });
+    const est = await createEstablishment(R.ctx, { companyId: co.id, name: "Bistrot Lyon", city: "Lyon" });
+    await db
+      .update(schema.establishments)
+      .set({ siret: "12345678900012", contactPhone: "+33612345678" })
+      .where(eq(schema.establishments.id, est.id));
+    const [g] = await db.insert(schema.establishmentGroups).values({ name: "Groupe Rhône" }).returning();
+    await db.insert(schema.establishmentGroupEstablishments).values({ groupId: g!.id, establishmentId: est.id });
+    const c = await getPlatformClient(A.userId, R.org.id);
+    expect(c.establishments[0]).toMatchObject({
+      siret: "12345678900012",
+      contactPhone: "+33612345678",
+      groups: [{ id: g!.id, name: "Groupe Rhône" }],
+    });
+    const row = (await listPlatformOrganizations(A.userId)).find((o) => o.id === R.org.id)!;
+    expect(row).toMatchObject({ establishments: 1, cities: ["Lyon"], groups: ["Groupe Rhône"] });
   });
 
   it("refusée sur un client suspendu, sur un administrateur ALTAIR, et sans propriétaire actif", async () => {

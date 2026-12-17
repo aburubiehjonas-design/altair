@@ -168,10 +168,12 @@ export const currentSession = cache(async () => {
   const s = token ? await getSession(token) : null;
   if (!s) return null;
   // Session d'assistance (/plateforme) : valable seulement si son auteur est toujours administrateur ALTAIR.
-  let assistance: { adminId: string; adminName: string; access: PlatformAccess } | null = null;
+  // `expiresAt` : fin de la session d'assistance (2 h), affichée dans le bandeau (audit admin AD-13).
+  let assistance: { adminId: string; adminName: string; access: PlatformAccess; expiresAt: Date } | null = null;
   if (s.session.impersonatorUserId) {
-    assistance = await assistanceAdmin(s.session.impersonatorUserId);
-    if (!assistance) return null;
+    const a = await assistanceAdmin(s.session.impersonatorUserId);
+    if (!a) return null;
+    assistance = { ...a, expiresAt: s.session.expiresAt };
     markAssistanceRequest();
   }
   const orgs = await listUserOrganizations(s.user.id);
@@ -227,7 +229,7 @@ async function tabletAsSession() {
     ctx: t.ctx as AccessContext | null,
     org,
     tablet: t,
-    assistance: null as { adminId: string; adminName: string; access: PlatformAccess } | null,
+    assistance: null as { adminId: string; adminName: string; access: PlatformAccess; expiresAt: Date } | null,
   };
 }
 
