@@ -32,6 +32,7 @@ import { KeepScroll } from "@/components/shell/keep-scroll";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
 import { listEstablishments } from "@/lib/services/account/structure";
 import {
   ESTABLISHMENT_COOKIE,
@@ -375,6 +376,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <ScrollRegions />
             </Suspense>
             {storeApp && <AppPushBridge />}
+            {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             <Breadcrumbs categories={categories} />
             {children}
           </main>
