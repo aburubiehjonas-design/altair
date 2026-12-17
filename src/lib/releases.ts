@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.549.0",
+    date: "2026-12-17",
+    title: "Serveur et applis : plus solides",
+    highlights: [
+      { text: "La relance automatique du serveur fonctionne vraiment, et un retour arrière remet tout." },
+      { text: "La borne de pointage et les tablettes gardent l'écran allumé." },
+      { text: "Le HACCP s'ouvre plus vite : il ne relit plus tout l'historique." },
+      { text: "Les copies des e-mails envoyés sont effacées au bout de 12 mois." },
+    ],
+  },
+  {
     version: "0.546.0",
     date: "2026-12-17",
     title: "HACCP : plus de fausses alertes",
