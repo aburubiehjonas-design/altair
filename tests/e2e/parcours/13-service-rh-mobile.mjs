@@ -256,7 +256,7 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
       await m.waitForURL(/\/moi\/pointer$/);
       const spot = m.locator("[data-phone-spot]").first();
       await spot.getByText(/zone de 150 m/).waitFor();
-      const button = spot.locator("[data-phone-punch] button").first();
+      const button = spot.locator("[data-phone-punch] > button").first(); // pas « Effacer » de la signature
       const kind = (await button.textContent())?.trim();
       // v0.542 (RH-08) : signature au doigt avant de pointer.
       await signPad(m, "Signez pour pointer", spot);
