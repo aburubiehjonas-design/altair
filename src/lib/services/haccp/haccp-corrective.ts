@@ -191,10 +191,11 @@ export { openFromSettings };
  * le jour est ouvert seulement s'il porte un créneau. Sans aucun planning, tous les jours sont réputés ouverts.
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
-  // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les jours de fermeture habituels ; sinon le planning.
+  // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
+  // et les jours de fermeture habituels ; sinon le planning.
   const HS = schema.haccpDaySettings;
   const [st] = await dbx
-    .select({ closed: HS.closedWeekdays, openOn: HS.openOn })
+    .select({ closed: HS.closedWeekdays, openOn: HS.openOn, openDays: HS.openDays, closures: HS.closures })
     .from(HS)
     .where(eq(HS.establishmentId, establishmentId));
   const rule = openFromSettings(st ?? null, day);

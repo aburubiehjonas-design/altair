@@ -6,12 +6,19 @@ import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp
 import { ALERT_CHOICES, getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import { DEFAULT_DUE_BY, DEFAULT_READING_TIMES, effectiveDueBy, readingSlots } from "@/lib/haccp/now";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { buttonClass, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../ui";
-import { saveClosedWeekdaysAction, saveHaccpDaySettingsAction, saveWitnessSamplesAction } from "../actions";
+import {
+  removeClosureAction,
+  saveClosedWeekdaysAction,
+  saveClosureAction,
+  saveHaccpDaySettingsAction,
+  saveWitnessSamplesAction,
+} from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 
+const frDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 export const metadata: Metadata = { title: "Heures et rappels HACCP" };
@@ -165,6 +172,48 @@ export default async function HaccpHoursPage({
                   ))}
                 </div>
               </fieldset>
+            </ActionForm>
+          </Card>
+          {/* HACCP-01 : congés, travaux, jour férié ; « On est ouvert » sur la tablette rouvre quand même la journée. */}
+          <Card data-closures>
+            <CardTitle hint="Congés, travaux, jour férié : rien n'est attendu ni rappelé ces jours-là.">
+              Fermetures exceptionnelles
+            </CardTitle>
+            {settings.closures.length > 0 && (
+              <ul className="mb-4 divide-y divide-border/60 text-sm">
+                {settings.closures.map((c) => (
+                  <li key={c.from} className="flex flex-wrap items-center justify-between gap-2 py-2" data-closure>
+                    <span>
+                      <span className="font-medium">
+                        {c.from === c.to ? `Le ${frDay(c.from)}` : `Du ${frDay(c.from)} au ${frDay(c.to)}`}
+                      </span>
+                      {c.label && <span className="text-muted"> · {c.label}</span>}
+                    </span>
+                    <ActionForm
+                      action={removeClosureAction}
+                      submit="Retirer"
+                      buttonClass={buttonClass("ghost", "sm")}
+                      hidden={{ establishmentId: est.id, from: c.from }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ActionForm action={saveClosureAction} submit="Ajouter" hidden={{ establishmentId: est.id }}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="closure-from">Du</Label>
+                  <Input id="closure-from" name="from" type="date" required className="h-12" />
+                </div>
+                <div>
+                  <Label htmlFor="closure-to">Au (inclus)</Label>
+                  <Input id="closure-to" name="to" type="date" className="h-12" />
+                </div>
+                <div>
+                  <Label htmlFor="closure-label">Motif</Label>
+                  <Input id="closure-label" name="label" maxLength={80} placeholder="Congés d'été" className="h-12" />
+                </div>
+              </div>
             </ActionForm>
           </Card>
           <Card data-witness-option>

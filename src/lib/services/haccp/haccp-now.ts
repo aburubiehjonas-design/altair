@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { cleaningDue } from "@/lib/haccp/rules";
 import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
+import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
 import { parisHHMM } from "@/lib/team/clock";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
@@ -28,6 +29,8 @@ export type DaySettings = {
   readingTimes: string[];
   alertAfterMinutes: number | null;
   closedWeekdays: number[] | null;
+  /** Fermetures exceptionnelles (HACCP-01), triées. */
+  closures: Closure[];
   defaultDueBy: string | null;
   witnessSamples: boolean;
   saved: boolean;
@@ -40,6 +43,7 @@ async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettin
         readingTimes: normalizeTimes(r.readingTimes ?? []),
         alertAfterMinutes: r.alertAfterMinutes,
         closedWeekdays: Array.isArray(r.closedWeekdays) ? r.closedWeekdays : null,
+        closures: Array.isArray(r.closures) ? r.closures : [],
         defaultDueBy: r.defaultDueBy && isHHMM(r.defaultDueBy) ? r.defaultDueBy : null,
         witnessSamples: r.witnessSamples,
         saved: true,
@@ -48,6 +52,7 @@ async function readSettings(dbx: DB, establishmentId: string): Promise<DaySettin
         readingTimes: [],
         alertAfterMinutes: DEFAULT_ALERT_AFTER,
         closedWeekdays: null,
+        closures: [],
         defaultDueBy: null,
         witnessSamples: false,
         saved: false,
@@ -153,6 +158,70 @@ export async function saveClosedWeekdays(
   });
 }
 
+/** Fermetures exceptionnelles (HACCP-01) : congés, travaux, jour férié ; rien n'est attendu ni rappelé ces jours-là. */
+export async function saveClosure(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { from: string; to: string; label?: string | null },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return changeClosures(ctx, establishmentId, "haccp_day_settings.closure_add", dbx, (list) => {
+    try {
+      return addClosure(list, { from: input.from, to: input.to, label: input.label ?? null });
+    } catch (e) {
+      throw new HaccpError(e instanceof Error ? e.message : "Fermeture invalide.");
+    }
+  });
+}
+
+export async function removeClosure(ctx: AccessContext, establishmentId: string, from: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return changeClosures(ctx, establishmentId, "haccp_day_settings.closure_remove", dbx, (list) =>
+    list.filter((c) => c.from !== from),
+  );
+}
+
+async function changeClosures(
+  ctx: AccessContext,
+  establishmentId: string,
+  action: string,
+  dbx: DB,
+  change: (list: Closure[]) => Closure[],
+) {
+  return dbx.transaction(async (tx) => {
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    const closures = change(Array.isArray(before?.closures) ? before.closures : []);
+    const [row] = await tx
+      .insert(S)
+      .values({
+        establishmentId,
+        organizationId: ctx.organizationId,
+        closures,
+        updatedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { closures, updatedBy: ctx.userId, updatedAt: new Date() },
+        where: eq(S.organizationId, ctx.organizationId),
+      })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action,
+      entityType: "haccp_day_settings",
+      entityId: establishmentId,
+      before: { closures: before?.closures ?? [] },
+      after: { closures },
+    });
+    return row!;
+  });
+}
+
 /** Plats témoins (H-17) : option de l'établissement (traiteur, banquets), cachée par défaut. */
 export async function saveWitnessSamples(
   ctx: AccessContext,
@@ -206,16 +275,22 @@ export async function markOpenToday(
   const today = parisDay(now);
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    // HACCP-02 : chaque jour rouvert est gardé (l'ancienne date unique était écrasée, l'historique changeait après coup).
+    const openDays = addOpenDay(before?.openDays, today);
     const [row] = await tx
       .insert(S)
       .values({
         establishmentId,
         organizationId: ctx.organizationId,
         openOn: today,
+        openDays,
         updatedBy: ctx.userId,
         updatedAt: now,
       })
-      .onConflictDoUpdate({ target: S.establishmentId, set: { openOn: today, updatedBy: ctx.userId, updatedAt: now } })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { openOn: today, openDays, updatedBy: ctx.userId, updatedAt: now },
+      })
       .returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

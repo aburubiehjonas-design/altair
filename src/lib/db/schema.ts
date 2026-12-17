@@ -3190,6 +3190,10 @@ export const haccpDaySettings = pgTable("haccp_day_settings", {
   closedWeekdays: jsonb("closed_weekdays").$type<number[]>(),
   /** « On est ouvert aujourd'hui » touché sur la tablette ou le téléphone : ce jour-là compte comme ouvert. */
   openOn: date("open_on"),
+  /** Jours rouverts (HACCP-02, v0.546) : une date par « On est ouvert », gardée pour que l'historique ne bouge plus. */
+  openDays: jsonb("open_days").$type<string[]>().notNull().default([]),
+  /** Fermetures exceptionnelles (HACCP-01, v0.546) : congés, travaux, jour férié ; rien n'est attendu ces jours-là. */
+  closures: jsonb("closures").$type<{ from: string; to: string; label: string | null }[]>().notNull().default([]),
   /** Heure limite du nettoyage et des listes sans heure (H-20, « HH:MM ») ; null : 15:00 (DEFAULT_DUE_BY). */
   defaultDueBy: text("default_due_by"),
   /** Plats témoins (H-17) : proposés dans Étiquettes seulement si l'établissement fait traiteur ou banquets. */

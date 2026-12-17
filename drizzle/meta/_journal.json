@@ -1730,6 +1730,13 @@
       "when": 1797514661804,
       "tag": "0248_gerants_groupe_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1797534159552,
+      "tag": "0249_haccp_fermetures",
+      "breakpoints": true
     }
   ]
 }

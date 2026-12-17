@@ -51,6 +51,8 @@ import { productTempKindLabel } from "@/lib/haccp/rules";
 import {
   markOpenToday,
   saveClosedWeekdays,
+  saveClosure,
+  removeClosure,
   saveHaccpDaySettings,
   saveWitnessSamples,
 } from "@/lib/services/haccp/haccp-now";
@@ -657,6 +659,22 @@ export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Prom
     const planning = str(f, "mode") !== "fixe";
     await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
     return "Enregistré.";
+  });
+}
+
+/** Fermeture exceptionnelle (HACCP-01) : congés, travaux, jour férié. */
+export async function saveClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    const from = str(f, "from");
+    await saveClosure(ctx, str(f, "establishmentId"), { from, to: str(f, "to") || from, label: str(f, "label") });
+    return "Fermeture notée : rien ne sera attendu ces jours-là.";
+  });
+}
+
+export async function removeClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  return run("haccp.manage", async (ctx) => {
+    await removeClosure(ctx, str(f, "establishmentId"), str(f, "from"));
+    return "Fermeture retirée.";
   });
 }
 
