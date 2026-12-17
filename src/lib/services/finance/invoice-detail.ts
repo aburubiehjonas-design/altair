@@ -115,7 +115,6 @@ export async function invoiceDetail(ctx: AccessContext, recordId: string, dbx: D
     hasFile: typeof raw.public_file_url === "string" || typeof raw.filename === "string",
   };
 }
-export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof invoiceDetail>>>;
 
 /**
  * Fichier de la facture (PDF ou image) : le lien Pennylane ne vit que 30 minutes, donc la facture est relue juste avant
