@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LogIn, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { listPlatformOrganizations, platformAccess } from "@/lib/services/platform/platform";
+import { isPlatformAdmin, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
@@ -22,8 +22,7 @@ export default async function PlatformPage({
   searchParams: Promise<{ q?: string; supprime?: string }>;
 }) {
   const s = await requirePage();
-  const access = await platformAccess(s.user.id);
-  if (!access) notFound();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
   const all = await listPlatformOrganizations(s.user.id);
@@ -39,7 +38,7 @@ export default async function PlatformPage({
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="clients" admin={access.admin} poles={access.poles} />
+      <PlatformTabs active="clients" />
       {sp.supprime === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Client supprimé." />

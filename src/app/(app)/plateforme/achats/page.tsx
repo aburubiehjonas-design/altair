@@ -310,7 +310,7 @@ export default async function PlatformPurchasingPage({
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="achats" admin={role === "admin"} />
+      <PlatformTabs active="achats" />
       <p className="mb-5 max-w-3xl text-sm text-muted">
         La base de départ de chaque nouvel abonné Achats : produits, fournisseurs et prix. Un ajout arrive chez tous les
         abonnés ; une modification aussi, tant que le restaurant n&apos;a pas changé ce champ ou ce prix ; une

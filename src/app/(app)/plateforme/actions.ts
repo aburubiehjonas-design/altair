@@ -9,13 +9,10 @@ import {
   setEstablishmentStyle,
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
-import { inviteTeamMember, setTeamClients, setTeamPoles } from "@/lib/services/platform/platform-team";
-import { MemberError } from "@/lib/services/account/members";
 import {
   PlatformAccessError,
   PlatformActionError,
   isPlatformAdmin,
-  platformAccess,
   reactivateOrganization,
   setPlatformMailOrganization,
   setSignupOpen,
@@ -30,13 +27,6 @@ import type { FormState } from "@/components/ui/action-form";
 async function admin() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
-}
-
-/** Membre de l'équipe Admin ALTAIR (super-administrateur ou pôle) : relu en base. */
-async function teamMember() {
-  const s = await requirePage();
-  if (!(await platformAccess(s.user.id))) notFound();
   return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
 }
 
@@ -108,7 +98,7 @@ export async function setPlatformMailAction(_p: FormState, f: FormData): Promise
  * la session d'assistance la remplace, puis ouverture de l'accueil du client. Bouton « Quitter » du bandeau pour revenir.
  */
 export async function startAssistanceAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await teamMember();
+  const a = await admin();
   const own = await readSessionToken();
   const mine = own ? await getSession(own) : null;
   if (!own || !mine || mine.user.id !== a.userId)
@@ -158,68 +148,6 @@ export async function renameClientAction(_p: FormState, f: FormData): Promise<Fo
   }
   revalidatePath("/", "layout");
   return { status: "success", message: "Nom enregistré." };
-}
-
-export async function inviteTeamMemberAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await admin();
-  let r: Awaited<ReturnType<typeof inviteTeamMember>>;
-  try {
-    r = await inviteTeamMember(
-      a.userId,
-      {
-        name: String(f.get("name") ?? ""),
-        email: String(f.get("email") ?? ""),
-        poles: f.getAll("poles").map(String) as never,
-      },
-      a.meta,
-    );
-  } catch (e) {
-    if (e instanceof Error && e.name === "ZodError")
-      return { status: "error", message: "Nom, e-mail et au moins un pôle sont obligatoires." };
-    if (e instanceof MemberError) return { status: "error", message: e.message };
-    return fail(e);
-  }
-  revalidatePath("/plateforme/equipe");
-  return {
-    status: "success",
-    message: r.created
-      ? r.invite?.emailed
-        ? "Invitation envoyée par e-mail."
-        : "Compte créé ; l'e-mail n'a pas pu partir, renvoyez l'invitation depuis Administration › Membres."
-      : "Pôles ajoutés à son compte.",
-  };
-}
-
-export async function setTeamPolesAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await admin();
-  try {
-    await setTeamPoles(a.userId, String(f.get("userId") ?? ""), f.getAll("poles").map(String), a.meta);
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/plateforme/equipe");
-  return { status: "success", message: "Enregistré." };
-}
-
-/** Restaurants confiés à un membre de l'équipe (v0.307) : tous ceux de ses pôles, ou seulement ceux cochés. */
-export async function setTeamClientsAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await admin();
-  const selection = f.get("mode") === "selection";
-  try {
-    await setTeamClients(
-      a.userId,
-      String(f.get("userId") ?? ""),
-      selection ? f.getAll("clientIds").map(String).slice(0, 2000) : null,
-      a.meta,
-    );
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/plateforme/equipe");
-  return {
-    status: "success",
-    message: selection ? "Restaurants confiés enregistrés." : "Tous les restaurants de ses pôles.",
-  };
 }
 
 /** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */
@@ -287,6 +215,8 @@ export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise
     return fail(e);
   }
 }
+
+/* Fonds d'affiche retirés avec Affichage (v0.519) : seul le type de restaurant reste, pour le ton des publications. */
 
 /** Type de restaurant d'un établissement (ton des actualités Google). */
 export async function setEstablishmentStyleAction(_p: FormState, f: FormData): Promise<FormState> {

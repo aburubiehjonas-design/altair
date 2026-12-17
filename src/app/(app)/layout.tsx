@@ -113,8 +113,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     view: viewOf(s.org),
     centralPurchasing: isCentralPurchasing(s.user),
   });
-  // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
-  // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
+  // Compte ALTAIR du fondateur (société de test, audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement
+  // Réglages, et aucun raccourci de restaurant (Résultat, Stock…) dans la barre du bas ; l'administration passe par « Admin ALTAIR » sous le logo, l'aide à un restaurant par « Se connecter ».
+  const platformConsole = s.org.isTest && s.user.platformAdmin;
   const allCategories = categoriesFor(
     nav.personal,
     nav.modules,
@@ -124,8 +125,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     },
     {
       centralPurchasing: isCentralPurchasing(s.user),
-      platformPoles: s.org.isTest ? s.user.platformPoles : null,
-      platformAdmin: s.user.platformAdmin,
+      platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
     },
   );
@@ -157,7 +157,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       version={CURRENT_RELEASE.version}
       seenRelease={seen}
       platformAdmin={s.user.platformAdmin}
-      platformTeam={s.user.platformTeam}
       before={
         <>
           <OrgSwitcher
@@ -380,23 +379,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
-      <TabBar
-        tabs={tabs}
-        purchasing={
-          hasPermission(s.ctx, "purchases.view")
-            ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") }
-            : null
-        }
-        rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
-        finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
-        reglages={
-          !storeApp
-            ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") }
-            : null
-        }
-        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
-        categories={storeApp ? [] : categories}
-      />
+      {platformConsole ? (
+        <TabBar tabs={[]} />
+      ) : (
+        <TabBar
+          tabs={tabs}
+          purchasing={
+            hasPermission(s.ctx, "purchases.view")
+              ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") }
+              : null
+          }
+          rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
+          finance={
+            !storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null
+          }
+          reglages={
+            !storeApp
+              ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") }
+              : null
+          }
+          haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}
+          categories={storeApp ? [] : categories}
+        />
+      )}
     </div>
   );
 }
