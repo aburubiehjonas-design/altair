@@ -99,7 +99,8 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     await db.update(schema.memberships).set({ role: "director" }).where(eq(schema.memberships.id, mx!.id));
     await setGroupEstablishments(A.userId, groupId, [x1, x2, y1], META);
     expect(await membership(gerant, X.org.id)).toMatchObject({ role: "admin", viaGroup: true });
-    expect((await loadAccessContext(gerant, X.org.id))?.establishmentIds?.sort()).toEqual([x1, x2].sort());
+    const ids = (await loadAccessContext(gerant, X.org.id))?.establishmentIds ?? [];
+    expect([...ids].sort()).toEqual([x1, x2].sort());
   });
 
   it("un accès donné par le restaurant lui-même n'est jamais touché par le groupe", async () => {
