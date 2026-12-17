@@ -7,7 +7,8 @@
 - [ ] Audit Réglages lots 2 (menu Réglages en 6 entrées, pages courtes, un seul écran d'accès) et 3 (journal lisible, tests), chacun avec le feu vert de Jonas.
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
-- [ ] Groupes du Club : brancher la lecture des vraies pages du Club (pages enregistrées par Jonas), puis dépôt d'une fiche PDF en secours.
+- [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.528).
+- [ ] Groupes du Club : dépôt manuel d'une fiche PDF en secours ; confirmer la lecture des créneaux d'arrivée sur une vraie fiche qui en a.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
 - [x] Achats : exporter les fournisseurs et le planning fournisseurs (avec logos et images) et les importer dans un autre établissement du groupe, numéro client à saisir (v0.517).
 - [x] Site public : « Connexion » brouillé en haut à droite sur grand écran (v0.512).

@@ -1,5 +1,6 @@
 # Feuille de route
 
+**17/12/2026 (v0.528)** : Groupes du Club, menu, tarif, TVA et créneaux recopiés depuis la fiche PDF du Club.
 **17/12/2026 (v0.524)** : audit du code lot 4, le dernier : services rangés par domaine, code mis en forme automatiquement (Prettier) et vérifié en CI. Chantier terminé, note 86/100.
 
 **16/12/2026 (v0.523)** : Marketing, Ma carte, Affichage et Calendrier retirés à la demande de Jonas (ALTAIR n'est pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis pour les réimprimer.
