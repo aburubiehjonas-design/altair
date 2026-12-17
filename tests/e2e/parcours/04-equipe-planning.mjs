@@ -547,6 +547,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const photoCard = p.locator("[data-photo-mode]");
       assert.ok(await photoCard.getByRole("radio", { name: /Au hasard/ }).isChecked());
       await photoCard.getByRole("radio", { name: "À chaque pointage" }).check();
+      // Audit 60 métiers A-14 (v0.554) : « À chaque pointage » demande un motif écrit.
+      await photoCard.locator('input[name="photoReason"]').fill("Essai e2e : fraude constatée");
       await photoCard.getByRole("button", { name: "Enregistrer" }).click();
       await photoCard.getByText("Réglage de la photo enregistré.").waitFor();
       await p.goto(BASE + "/pointeuse/borne");
