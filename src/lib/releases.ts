@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.534.0",
+    date: "2026-12-17",
+    title: "Le gérant d'un groupe devient Administrateur",
+    highlights: [
+      {
+        text: "Le gérant d'un groupe d'établissements a le rôle Administrateur (et non plus Directeur) dans chaque restaurant coché du groupe : il gère aussi les équipes, les accès et les réglages, toujours limité aux établissements du groupe. Les gérants déjà ajoutés passent Administrateur tout seuls.",
+      },
+    ],
+  },
+  {
     version: "0.532.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : un espace rangé pour le fondateur",

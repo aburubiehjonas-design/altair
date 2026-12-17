@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.534.0] — 17/12/2026 — Gérant de groupe en Administrateur
+
+### Modifié (choix de Jonas du 17/12 : « sur le rôle il y a écrit Directeur, faut que ce soit écrit Administration »)
+- `GROUP_MANAGER_ROLE` passe de `director` à `admin` : le gérant d'un groupe d'établissements (Admin ALTAIR › Groupes) est Administrateur dans chaque compte client du groupe, limité aux établissements cochés (`membership_establishments`, inchangé).
+- `syncManager` remet le rôle d'un accès `via_group` qui n'est pas celui des gérants (journal `platform.group_access_update`, sessions du compte fermées) ; migration `0248_gerants_groupe_admin` : accès `via_group` en `director` passés `admin`. Un accès donné par le restaurant lui-même n'est jamais touché.
+- Texte de la carte « Gérants » : « en Administrateur ». Test : `tests/integration/establishment-groups.test.ts`.
+
 ## [0.532.0] — 17/12/2026 — Admin ALTAIR, lot 3 : ranger l'espace du fondateur
 
 ### Modifié (audit de l'espace administrateur du 16/12/2026, lot 3, le dernier ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)

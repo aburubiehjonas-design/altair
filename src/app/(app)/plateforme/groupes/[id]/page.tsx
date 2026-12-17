@@ -122,7 +122,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
         </Card>
         <div className="space-y-6">
           <Card>
-            <CardTitle hint="Un seul identifiant pour tous les établissements du groupe, en Directeur.">
+            <CardTitle hint="Un seul identifiant pour tous les établissements du groupe, en Administrateur.">
               Gérants
             </CardTitle>
             {g.managers.length === 0 ? (
