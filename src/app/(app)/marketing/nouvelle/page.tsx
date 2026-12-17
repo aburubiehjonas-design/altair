@@ -28,7 +28,7 @@ export default async function NewCampaignPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · Newsletter"
         title="Nouvelle campagne"
         description="Choisissez à qui écrire, rédigez votre message : vous le relisez et vous l'envoyez à vous-même avant l'envoi réel."
       />

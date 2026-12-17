@@ -19,7 +19,6 @@ import {
   saveMetaConnection,
   saveSocialSettings,
   schedulePhotoPost,
-  schedulePost,
   updatePost,
 } from "@/lib/services/marketing/social";
 import type { FormState } from "@/components/ui/action-form";
@@ -41,25 +40,6 @@ const done = (message: string): FormState => {
   refresh();
   return { status: "success", message };
 };
-
-export async function scheduleAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("marketing.manage");
-  try {
-    await schedulePost(s.ctx, {
-      visualId: str(f, "visualId"),
-      networks: f.getAll("networks").map(String),
-      caption: str(f, "caption"),
-      scheduledAt: str(f, "scheduledAt"),
-      kind: str(f, "kind"),
-    });
-  } catch (e) {
-    return fail(e);
-  }
-  refresh();
-  redirect(
-    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
-  );
-}
 
 /** Publication à partir de photos de la photothèque : photo, carrousel ou story. */
 export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<FormState> {

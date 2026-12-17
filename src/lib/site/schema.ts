@@ -23,7 +23,7 @@ export const FEATURES = [
   "Réception des livraisons",
   "Inventaires",
   "Fiches techniques et coût par portion",
-  "Affiches et carte du restaurant",
+  "Avis Google et réseaux sociaux",
   "Suivi des avis clients",
   "Plusieurs sociétés et établissements",
 ];
