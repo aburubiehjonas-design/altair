@@ -59,7 +59,7 @@ export default async function PennylanePricesPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection !== "all" ? scope.selection : null;
-  const canEdit = hasPermission(s.ctx.role, "purchases.manage");
+  const canEdit = hasPermission(s.ctx, "purchases.manage");
   const review = est ? await pennylanePriceReview(s.ctx, est) : null;
   const ok = typeof sp.ok === "string" ? sp.ok : null,
     err = typeof sp.err === "string" ? sp.err : null;

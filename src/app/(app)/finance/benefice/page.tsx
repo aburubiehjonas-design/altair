@@ -184,7 +184,12 @@ export default async function ProfitPage({
     n2Label = yearOf(y2?.comparePeriod);
 
   const dishes = data ? await getDishProfits(s.ctx, scope.establishmentIds, data.period, data.total.line) : null;
-  const context = data
+  // FIN-16 : météo de Paris-Montsouris et hôtels de Paris : seulement pour des restaurants d'Île-de-France.
+  const IDF = ["75", "77", "78", "91", "92", "93", "94", "95"];
+  const inParisArea = scope.establishments
+    .filter((e) => scope.establishmentIds.includes(e.id))
+    .every((e) => !e.postalCode || IDF.includes(e.postalCode.trim().slice(0, 2)));
+  const context = data && inParisArea
     ? await readContext(s.ctx, [
         data.period,
         ...(data.comparePeriod ? [data.comparePeriod] : []),

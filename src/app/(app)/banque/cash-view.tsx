@@ -46,7 +46,7 @@ export async function CashView({
   today: string;
 }) {
   const horizon = (CASH_HORIZONS as readonly number[]).includes(Number(sp.h)) ? Number(sp.h) : 30;
-  const manage = hasPermission(ctx.role, "bank.manage");
+  const manage = hasPermission(ctx, "bank.manage");
   const p = await cashPosition(ctx, est.id, today, horizon);
   const alerts = cashAlertsOf(p, est.id);
   const pill = (on: boolean) =>

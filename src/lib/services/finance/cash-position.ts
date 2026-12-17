@@ -491,7 +491,16 @@ export async function cashPosition(
       if (custTax.length)
         collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
       let deductible: Money | null = null;
-      if (synced("supplier_invoice")) deductible = Money.sum(suppliers.filter(inP).map((r) => Money.of(r.tax ?? "0")));
+      if (synced("supplier_invoice")) {
+        const inPeriod = suppliers.filter(inP);
+        // FIN-12 : une facture sans TVA lisible n'est pas « 0 € de TVA » : elle est signalée.
+        const noTax = inPeriod.filter((r) => r.tax === null || r.tax === undefined || r.tax === "").length;
+        if (noTax)
+          w.push(
+            `${noTax} facture${noTax > 1 ? "s" : ""} fournisseur sans TVA lue dans Pennylane : TVA déductible sous-estimée, TVA à payer peut-être surestimée.`,
+          );
+        deductible = Money.sum(inPeriod.filter((r) => r.tax !== null && r.tax !== undefined && r.tax !== "").map((r) => Money.of(r.tax!)));
+      }
       else {
         const [pi] = await dbx
           .select({
