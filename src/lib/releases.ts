@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.533.0",
+    version: "0.534.0",
     date: "2026-12-17",
     title: "Le gérant d'un groupe devient Administrateur",
     highlights: [

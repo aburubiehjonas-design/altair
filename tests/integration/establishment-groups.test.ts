@@ -94,7 +94,7 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     await setGroupEstablishments(A.userId, groupId, [x1, x2, y1], META);
   });
 
-  it("un gérant ajouté en Directeur (avant la v0.533) repasse Administrateur au prochain recalcul", async () => {
+  it("un gérant ajouté en Directeur (avant la v0.534) repasse Administrateur au prochain recalcul", async () => {
     const mx = await membership(gerant, X.org.id);
     await db.update(schema.memberships).set({ role: "director" }).where(eq(schema.memberships.id, mx!.id));
     await setGroupEstablishments(A.userId, groupId, [x1, x2, y1], META);

@@ -142,7 +142,7 @@ export async function syncManager(tx: DB, adminUserId: string, userId: string, m
       changed.push(org);
       continue;
     }
-    // Gérants ajoutés en Directeur avant la v0.533 : passés Administrateur (choix de Jonas du 17/12).
+    // Gérants ajoutés en Directeur avant la v0.534 : passés Administrateur (choix de Jonas du 17/12).
     if (m.role !== GROUP_MANAGER_ROLE) {
       await tx.update(schema.memberships).set({ role: GROUP_MANAGER_ROLE }).where(eq(schema.memberships.id, m.id));
       await closeSessions(org);

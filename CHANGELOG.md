@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.533.0] — 17/12/2026 — Gérant de groupe en Administrateur
+## [0.534.0] — 17/12/2026 — Gérant de groupe en Administrateur
 
 ### Modifié (choix de Jonas du 17/12 : « sur le rôle il y a écrit Directeur, faut que ce soit écrit Administration »)
 - `GROUP_MANAGER_ROLE` passe de `director` à `admin` : le gérant d'un groupe d'établissements (Admin ALTAIR › Groupes) est Administrateur dans chaque compte client du groupe, limité aux établissements cochés (`membership_establishments`, inchangé).
