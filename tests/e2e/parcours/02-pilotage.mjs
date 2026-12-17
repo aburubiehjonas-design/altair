@@ -269,7 +269,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       await p.locator('[data-sim-line="revenue"]').waitFor();
       await shot(p, "70-previsions");
       await p.goto(BASE + "/finance/previsions?f=abc");
-      await p.getByText(/Food cost visé : nombre invalide/).waitFor();
+      await p.getByText(/Coût nourriture visé : nombre invalide/).waitFor();
       const ro = await loginAs("demo.lecture@altair.local");
       await ro.page.waitForURL(BASE + "/");
       await ro.page.goto(BASE + "/finance/previsions");

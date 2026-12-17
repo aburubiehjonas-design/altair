@@ -147,7 +147,7 @@ describe("tableau de bord groupe : règles pures", () => {
     expect(s.subject).toBe("ALTAIR · AJM · du 23/11/2026 au 29/11/2026");
     expect(s.text).toContain("CA HT : 1");
     expect(s.text).toContain("(+10,0 % vs période précédente)");
-    expect(s.text).toContain("Food cost : Donnée manquante\n");
+    expect(s.text).toContain("Coût nourriture : Donnée manquante\n");
     expect(s.text).toContain("Couverts : Donnée manquante");
     expect(s.text).toContain("Avis : 4,5 / 5 sur 2 avis");
     expect(s.text).toContain("Conformité : non vérifiable");

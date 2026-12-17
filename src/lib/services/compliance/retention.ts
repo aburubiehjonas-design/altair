@@ -71,6 +71,8 @@ function dueQuery(key: RetentionRuleKey, org: string, cutoff: Date): SQL {
       UNION ALL SELECT id FROM whatsapp_sends WHERE organization_id = ${org} AND created_at < ${c}`;
     case "telechargements":
       return sql`SELECT id FROM file_downloads WHERE organization_id = ${org} AND created_at < ${c}`;
+    case "emails":
+      return sql`SELECT id FROM email_outbox WHERE organization_id = ${org} AND status <> 'en_attente' AND created_at < ${c}`;
   }
 }
 
@@ -146,6 +148,11 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
       await tx.execute(sql`SELECT set_config('altair.purge_organization', ${org}, true)`);
       await tx.execute(sql`DELETE FROM file_downloads WHERE organization_id = ${org} AND id IN (${list})`);
       await tx.execute(sql`SELECT set_config('altair.purge_organization', '', true)`);
+      return;
+    case "emails":
+      await tx.execute(
+        sql`DELETE FROM email_outbox WHERE organization_id = ${org} AND status <> 'en_attente' AND id IN (${list})`,
+      );
       return;
   }
 }

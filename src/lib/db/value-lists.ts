@@ -163,4 +163,5 @@ export const RETENTION_RULE_KEYS = [
   "liste_attente",
   "marketing",
   "telechargements",
+  "emails",
 ] as const;

@@ -273,7 +273,7 @@ const NAV_GROUPS: Partial<
     {
       label: "Réseaux sociaux",
       icon: "Share2",
-      hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux", "/studio"],
+      hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux"],
     },
   ],
   finance: [{ label: "Trésorerie", icon: "Landmark", hrefs: ["/banque", "/banque/pennylane"], absorb: true }],

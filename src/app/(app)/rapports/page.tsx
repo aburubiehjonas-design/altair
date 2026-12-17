@@ -592,8 +592,8 @@ export default async function ReportsPage({
                       />
                     </div>
                     <p className="mt-1 text-xs text-muted">
-                      Exemple : « Food cost (%) est au-dessus de 32 ». Pourcentages en points, montants en euros HT.
-                      Donnée manquante = pas d&apos;envoi (noté au journal).
+                      Exemple : « Coût nourriture (%) est au-dessus de 32 ». Pourcentages en points, montants en euros
+                      HT. Donnée manquante = pas d&apos;envoi (noté au journal).
                     </p>
                   </fieldset>
                   <div>

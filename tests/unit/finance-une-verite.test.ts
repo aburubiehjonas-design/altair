@@ -20,6 +20,10 @@ describe("audit Finance lot 2 : règles pures", () => {
     expect(salesSide("Bar")).toBe("drinks");
     expect(salesSide("Gâteaux")).toBe("food"); // « gâteau » ne contient pas le mot « eau »
     expect(salesSide("Barbecue")).toBe("food");
+    // FIN-07 : mots ambigus seuls ou avec un fruit seulement.
+    for (const c of ["Plat chaud", "Entrées froides", "Jus de viande", "Café gourmand", "Le bar à huîtres"])
+      expect(salesSide(c)).toBe("food");
+    for (const c of ["Cafés", "Jus d'orange", "Boissons froides", "Le bar"]) expect(salesSide(c)).toBe("drinks");
     expect(salesSide("Plats")).toBe("food");
     expect(salesSide(null)).toBeNull();
     expect(salesSide("  ")).toBeNull();

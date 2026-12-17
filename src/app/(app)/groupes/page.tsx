@@ -65,7 +65,7 @@ export default async function GroupesPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · Groupes"
         title="Groupes"
         description={`Les groupes du ${GROUP_SOURCE_LABEL} arrivent ici tout seuls : nouveaux, modifiés, annulés. Les couverts s'affichent sous chaque jour du planning.`}
         actions={<EstablishmentPicker action="/groupes" establishments={scope.establishments} selected={est.id} />}

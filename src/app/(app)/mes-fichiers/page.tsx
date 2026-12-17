@@ -16,12 +16,12 @@ import { UploadForm } from "./upload-form";
 export const metadata: Metadata = { title: "Mes fichiers" };
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-const chip = "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm";
+const chip = "inline-flex h-11 lg:h-9 items-center gap-1.5 rounded-full border px-3 text-sm";
 const small =
   "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
 
 /**
- * Mes fichiers (Marketing, v0.505) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
+ * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
  * rangés au même endroit pour les réimprimer. Rien ne se modifie ici : on dépose, on retrouve, on ouvre, on télécharge.
  */
 export default async function MesFichiersPage({
@@ -53,7 +53,7 @@ export default async function MesFichiersPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · Mes fichiers"
         title="Mes fichiers"
         description="Vos menus, affiches et visuels d'événement rangés au même endroit, prêts à réimprimer."
         actions={<EstablishmentPicker action="/mes-fichiers" establishments={scope.establishments} selected={est.id} />}

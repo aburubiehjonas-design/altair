@@ -6,6 +6,7 @@
  * - À la fin, le serveur calcule la sortie de zone de danger (première mesure sous la cible) et la conformité ; un écart exige
  *   l'action corrective (contrainte en base).
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -27,7 +28,6 @@ import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 const optText = (max: number) =>
   z
     .string()
@@ -531,7 +531,7 @@ export async function listCoolings(
             : sql`false`
           : opts.inProgressOnly
             ? and(eq(P.status, "en_cours"), isNull(P.cancelledAt))
-            : sql`${dayOf(P.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+            : parisDayBetween(P.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(P.startAt))

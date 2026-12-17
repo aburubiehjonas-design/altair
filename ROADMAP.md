@@ -1,6 +1,9 @@
 # Feuille de route
 
 **17/12/2026 (v0.550)** : Audit complet lot 7 sur 7, finitions : lecture des bons par l'IA réparée avec repli local, navigation au clavier, noms uniques des écrans. Audit complet terminé.
+**17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
+**17/12/2026 (v0.548)** : Audit complet lot 5 sur 7, Marketing et site : publications à partir d'une photo, droits RGPD sur la réservation, attente de l'accord de Meta affichée, site et captures sans fonctions retirées.
+**17/12/2026 (v0.547)** : Audit complet lot 4 sur 7, Finance et Pennylane : lecture Pennylane sans délai dépassé ni doublon, impôt nul sur une perte, phrases et mots français dans Mon argent, TVA manquante signalée, imports lourds refusés clairement.
 **17/12/2026 (v0.546)** : Audit complet lot 3 sur 7, HACCP sans fausses alertes : fermetures exceptionnelles, nettoyage midi et soir, refroidissement et nettoyage sans réseau, tablette sans données personnelles, dossier exact et plus rapide, historiques par pages.
 **17/12/2026 (v0.545)** : Audit complet lot 2 sur 7, paie juste : repos compensateur au-delà du contrat, heures sup converties en repos sorties des heures payées, absences au mois civil, services de nuit sur une journée, signature gardée hors ligne et exigée au QR code et au téléphone, alertes du planning sur tous les restaurants, arrivée sans départ signalée avant l'envoi, une seule masse salariale.
 **17/12/2026 (v0.541)** : Audit complet lot 1 sur 7, applis et impasses : salarié « planning seul » dans la POINTEUSE, documents dans toutes les applis, liens hors appli masqués, barre HACCP au téléphone, pages Achats réservées redirigées, notifications oubliées à la déconnexion.

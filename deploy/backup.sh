@@ -67,7 +67,7 @@ if [ -n "$REMOTE_TYPE" ] && [ "$LABEL" != "pre-deploy" ]; then
       -e RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true "$RCLONE_IMAGE" "$@"
   }
   rclone copyto "/data/$ARCHIVE" "offsite:$BUCKET/$ARCHIVE" --retries 3 || { rm -f "backups/$ARCHIVE"; fail "Copie hors serveur en échec"; }
-  rclone delete "offsite:$BUCKET" --min-age 30d --include 'altair-*.tar' || echo "Nettoyage distant : échec (non bloquant)" >&2
+  rclone delete "offsite:$BUCKET" --min-age 14d --include 'altair-*.tar' || echo "Nettoyage distant : échec (non bloquant)" >&2
   rm -f "backups/$ARCHIVE"
   echo "Copie chiffrée hors serveur : $BUCKET/$ARCHIVE"
 fi

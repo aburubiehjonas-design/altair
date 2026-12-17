@@ -250,10 +250,10 @@ describe("déclencheurs financiers", () => {
   });
 
   it("food cost : sans objectif, rien n'est signalé (« Donnée manquante » dans l'aperçu) ; avec l'objectif du budget, signalé", async () => {
-    const rule = await createRule(A.ctx, { name: "Food cost", trigger: "food_cost", recipientIds: [managerId] });
+    const rule = await createRule(A.ctx, { name: "Coût nourriture", trigger: "food_cost", recipientIds: [managerId] });
     const p = await previewRule(A.ctx, rule.id, TODAY, undefined, NOW);
     expect(p[0]!.items).toHaveLength(0);
-    expect(p[0]!.notes!.join(" ")).toMatch(/objectif food cost non défini : Donnée manquante/);
+    expect(p[0]!.notes!.join(" ")).toMatch(/objectif coût nourriture non défini : Donnée manquante/);
     expect((await runAutomations(org(), TODAY, 11, db, NOW)).notified).toBe(0);
     // Achats de matières du mois : le food cost du mois devient calculable.
     const sup = (await createSupplier(A.ctx, { name: "Primeur" })).id;
@@ -278,7 +278,7 @@ describe("déclencheurs financiers", () => {
     expect(r.foodCostRatio.value).not.toBeNull();
     await saveBudget(A.ctx, { establishmentId: est, month: "2026-11", foodCostPct: "10" });
     expect((await runAutomations(org(), TODAY, 12, db, NOW)).notified).toBe(1);
-    expect((await bell(managerId, "Food cost"))[0]!.title).toMatch(/food cost .* % \(objectif 10 %\)/);
+    expect((await bell(managerId, "Coût nourriture"))[0]!.title).toMatch(/coût nourriture .* % \(objectif 10 %\)/);
     expect((await runAutomations(org(), TODAY, 13, db, NOW)).notified).toBe(0); // une fois par jour
   });
 

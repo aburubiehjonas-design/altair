@@ -7,6 +7,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "../../haccp/ui";
 import { ShiftKiosk } from "./shift-kiosk";
 import { KioskQr } from "./qr";
+import { KeepAwake } from "@/components/pwa/keep-awake";
 
 export const metadata: Metadata = { title: "Borne de pointage" };
 
@@ -25,6 +26,7 @@ export default async function KioskPage({
   if (sp.plein === "1" && est && r)
     return (
       <div className="fixed inset-0 z-[60] overflow-y-auto bg-canvas p-3 sm:p-4" data-kiosk-full>
+        <KeepAwake />
         <div className="mb-2 flex justify-end print:hidden">
           <Link
             href={`/pointeuse/borne?e=${est.id}`}

@@ -3,6 +3,7 @@
  * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, listes de contrôle). Rien à saisir.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -81,7 +82,7 @@ export async function haccpDailyGrid(
           eq(R.organizationId, org),
           eq(R.establishmentId, establishmentId),
           isNull(R.cancelledAt),
-          sql`${dayOf(R.readAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(R.readAt, from, to),
         ),
       )
       .groupBy(sql`1`, R.equipmentId),
@@ -108,7 +109,7 @@ export async function haccpDailyGrid(
           eq(C.establishmentId, establishmentId),
           isNull(C.cancelledAt),
           sql`${T.frequency} IN ('jour', 'service')`,
-          sql`${dayOf(C.doneAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(C.doneAt, from, to),
         ),
       )
       .groupBy(sql`1`, C.taskId),
@@ -124,7 +125,7 @@ export async function haccpDailyGrid(
           eq(CR.organizationId, org),
           eq(CR.establishmentId, establishmentId),
           isNull(CR.cancelledAt),
-          sql`${dayOf(CR.doneAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(CR.doneAt, from, to),
         ),
       )
       .groupBy(sql`1`, CR.templateId),
@@ -136,7 +137,7 @@ export async function haccpDailyGrid(
           eq(O.organizationId, org),
           eq(O.establishmentId, establishmentId),
           isNull(O.cancelledAt),
-          sql`${dayOf(O.checkedAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(O.checkedAt, from, to),
         ),
       )
       .groupBy(sql`1`),
@@ -148,7 +149,7 @@ export async function haccpDailyGrid(
           eq(L.organizationId, org),
           eq(L.establishmentId, establishmentId),
           isNull(L.cancelledAt),
-          sql`${dayOf(L.takenAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(L.takenAt, from, to),
         ),
       )
       .groupBy(sql`1`),
@@ -160,7 +161,7 @@ export async function haccpDailyGrid(
           eq(RC.organizationId, org),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          sql`${dayOf(RC.receivedAt)} BETWEEN ${from}::date AND ${to}::date`,
+          parisDayBetween(RC.receivedAt, from, to),
         ),
       )
       .groupBy(sql`1`),

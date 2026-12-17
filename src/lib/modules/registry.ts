@@ -199,7 +199,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/finance/budget",
     specSection: 10,
     summary:
-      "Objectifs mensuels par établissement (CA HT, couverts, charges, food, beverage et labor cost) face au réalisé estimé, au prorata du mois en cours ; objectifs calculés depuis le même mois N-1 ou le mois précédent avec un % choisi, et objectif jour par jour (J-364).",
+      "Objectifs mensuels par établissement (CA HT, couverts, charges, coût nourriture, coût boissons et coût du personnel) face au réalisé estimé, au prorata du mois en cours ; objectifs calculés depuis le même mois N-1 ou le mois précédent avec un % choisi, et objectif jour par jour (J-364).",
   },
   {
     slug: "previsions",
@@ -212,7 +212,7 @@ export const MODULES: readonly ModuleDef[] = [
     menu: false,
     specSection: 10,
     summary:
-      "Chiffre d'affaires prévu jour par jour (même jour de semaine N-1 et couverts réservés) avec fourchette basse et haute, seuil de rentabilité et point mort, simulateur « et si » (prix, couverts, food cost, masse salariale, charges). Prévisions de gestion, jamais un résultat comptable.",
+      "Chiffre d'affaires prévu jour par jour (même jour de semaine N-1 et couverts réservés) avec fourchette basse et haute, seuil de rentabilité et point mort, simulateur « et si » (prix, couverts, coût nourriture, masse salariale, charges). Prévisions de gestion, jamais un résultat comptable.",
   },
   {
     slug: "simulations",
@@ -251,7 +251,7 @@ export const MODULES: readonly ModuleDef[] = [
     menu: false,
     specSection: 10,
     summary:
-      "Masse salariale chargée estimée (heures validées, pointées ou planning publié × taux du contrat × coefficient de charges patronales saisi, à valider par l'expert-comptable), injectée dans le labor cost et le résultat estimé sans double comptage avec les charges saisies ; suivi prévu / réel, écart, projection, ratio au CA jour par jour, par équipe et par semaine ; alerte masse salariale / CA. Ce n'est pas la paie.",
+      "Masse salariale chargée estimée (heures validées, pointées ou planning publié × taux du contrat × coefficient de charges patronales saisi, à valider par l'expert-comptable), injectée dans le coût du personnel et le résultat estimé sans double comptage avec les charges saisies ; suivi prévu / réel, écart, projection, ratio au CA jour par jour, par équipe et par semaine ; alerte masse salariale / CA. Ce n'est pas la paie.",
   },
   {
     slug: "charges",
@@ -346,7 +346,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/menus",
     specSection: 16,
     summary:
-      "Fiches techniques, coût matière par portion, food cost et coefficient ; correspondance produits vendus ↔ fiches et menu engineering (popularité × marge, estimation de gestion) ; formules, menus de groupe et menus d'événement datés gérés dans Commercial › Menus prédéfinis.",
+      "Fiches techniques, coût matière par portion, coût nourriture et coefficient ; correspondance produits vendus ↔ fiches et menu engineering (popularité × marge, estimation de gestion) ; formules, menus de groupe et menus d'événement datés gérés dans Commercial › Menus prédéfinis.",
   },
   {
     slug: "rh",
@@ -503,7 +503,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/whatsapp",
     specSection: 24,
     summary:
-      "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, événement du calendrier marketing, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
+      "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
   },
   {
     slug: "mes-fichiers",
@@ -696,7 +696,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/automatisations",
     specSection: 33,
     summary:
-      "Règles SI une situation apparaît (HACCP, stock, commande, panne, document, relance commerciale…) ALORS prévenir les bonnes personnes dans la cloche et par e-mail, chacun selon ses droits ; une fois par jour et par personne, de 7 h à 22 h ; aperçu, pause, journal et arrêt d'urgence. Déclencheurs finances (masse salariale, food cost, hausse de prix, écart de stock inexpliqué) et pointage (retard, départ non pointé, heures au-delà du planning). Actions « préparer un brouillon » : bon de commande (produit sous son seuil), demande d'avoir (écart de réception ou de facture), demande d'intervention (panne, entretien dépassé), à valider par une personne qui en a le droit ; rien n'est commandé, envoyé ni payé automatiquement.",
+      "Règles SI une situation apparaît (HACCP, stock, commande, panne, document, relance commerciale…) ALORS prévenir les bonnes personnes dans la cloche et par e-mail, chacun selon ses droits ; une fois par jour et par personne, de 7 h à 22 h ; aperçu, pause, journal et arrêt d'urgence. Déclencheurs finances (masse salariale, coût nourriture, hausse de prix, écart de stock inexpliqué) et pointage (retard, départ non pointé, heures au-delà du planning). Actions « préparer un brouillon » : bon de commande (produit sous son seuil), demande d'avoir (écart de réception ou de facture), demande d'intervention (panne, entretien dépassé), à valider par une personne qui en a le droit ; rien n'est commandé, envoyé ni payé automatiquement.",
   },
   {
     slug: "rapports",
@@ -732,7 +732,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/groupe",
     specSection: 37,
     summary:
-      "Tableau de bord du propriétaire : tous les établissements et toutes les sociétés côte à côte (CA, couverts, ticket moyen, marges, food cost, masse salariale / CA, objectif de CA du mois, trésorerie, note des avis, score de conformité, alertes du jour), totaux par société et pour l'ensemble, meilleur et moins bon établissement par indicateur, comparaison avec la période précédente ou N-1, clic vers le détail de chaque module ; résumé de la semaine préparé pour l'e-mail du lundi (aperçu, pas encore envoyé). Flux entre sociétés liées repérés dans les factures et la banque, opérations internes à éliminer et encours (à valider par l'expert-comptable). Sociétés, participations et établissements dans Administration.",
+      "Tableau de bord du propriétaire : tous les établissements et toutes les sociétés côte à côte (CA, couverts, ticket moyen, marges, coût nourriture, masse salariale / CA, objectif de CA du mois, trésorerie, note des avis, score de conformité, alertes du jour), totaux par société et pour l'ensemble, meilleur et moins bon établissement par indicateur, comparaison avec la période précédente ou N-1, clic vers le détail de chaque module ; résumé de la semaine préparé pour l'e-mail du lundi (aperçu, pas encore envoyé). Flux entre sociétés liées repérés dans les factures et la banque, opérations internes à éliminer et encours (à valider par l'expert-comptable). Sociétés, participations et établissements dans Administration.",
   },
   {
     slug: "configuration",

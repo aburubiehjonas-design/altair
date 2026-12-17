@@ -259,8 +259,8 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
     const op = canFinance ? await getOperatingResult(ctx, [e.id], period, dbx) : null;
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
     const foodCost = op
-      ? { ...op.foodCostRatio, key: "compare.food_cost", label: "Ratio matière (food cost)" }
-      : noRight("compare.food_cost", "Ratio matière (food cost)", "percent", "Finance");
+      ? { ...op.foodCostRatio, key: "compare.food_cost", label: "Ratio matière (coût nourriture)" }
+      : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
     const gap = canStock
       ? await lastStockGap(ctx, e.id, asOf, isDemo, dbx)

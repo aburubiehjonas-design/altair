@@ -193,7 +193,7 @@ export default async function RecallsPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const q = typeof sp.q === "string" ? sp.q : "";
-  const canRecord = hasPermission(s.ctx.role, "haccp.record");
+  const canRecord = hasPermission(s.ctx, "haccp.record");
   const data = est ? await recallOverview(s.ctx, est.id, { search: q }) : null;
   const open = data?.mine.filter((r) => !r.action?.closedAt) ?? [];
   const closed = data?.mine.filter((r) => r.action?.closedAt) ?? [];

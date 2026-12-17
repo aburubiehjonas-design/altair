@@ -2,6 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
+import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -550,7 +551,7 @@ export async function cleaningPlan(
               tasks.map((t) => t.id),
             ),
             isNull(r.cancelledAt),
-            sql`${dayOf(r.doneAt)} = ${today}::date`,
+            parisDayIs(r.doneAt, today),
           ),
         )
         .groupBy(r.taskId)
@@ -622,7 +623,7 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
   const onDay = await dbx
     .select({ id: r.taskId, n: sql<number>`count(*)::int` })
     .from(r)
-    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${dayOf(r.doneAt)} = ${day}::date`))
+    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), parisDayIs(r.doneAt, day)))
     .groupBy(r.taskId);
   const last = new Map(before.map((x) => [x.id, x.last])),
     n = new Map(onDay.map((x) => [x.id, Number(x.n)]));
@@ -757,7 +758,7 @@ export async function listCleaningRecords(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -1079,7 +1080,7 @@ export async function listChecklistRuns(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        sql`${dayOf(r.doneAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -1198,7 +1199,7 @@ export async function listOilChecks(
       and(
         eq(o.organizationId, ctx.organizationId),
         inArray(o.establishmentId, establishmentIds),
-        sql`${dayOf(o.checkedAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(o.checkedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(o.checkedAt))

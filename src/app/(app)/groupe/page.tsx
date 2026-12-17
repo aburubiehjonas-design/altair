@@ -364,8 +364,8 @@ export default async function GroupDashboardPage({
         <Card>
           <CardTitle>Résumé de la semaine par e-mail</CardTitle>
           <p className="text-sm text-muted">
-            Le résumé de la période écoulée pour tout le groupe : ventes, marges, food cost, masse salariale, avis,
-            conformité et alertes, comparés à la semaine d&apos;avant.
+            Le résumé de la période écoulée pour tout le groupe : ventes, marges, coût nourriture, masse salariale,
+            avis, conformité et alertes, comparés à la semaine d&apos;avant.
           </p>
           <p className="mt-2 text-sm text-muted">
             Choisissez la fréquence, le jour, l&apos;heure et les destinataires : ALTAIR l&apos;envoie tout seul.

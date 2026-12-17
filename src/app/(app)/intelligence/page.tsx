@@ -167,7 +167,7 @@ export default async function AssistantPage({
                 minLength={2}
                 maxLength={2000}
                 className={area}
-                placeholder={conv ? "Une autre question…" : "Ex. Quel est mon food cost ce mois-ci ?"}
+                placeholder={conv ? "Une autre question…" : "Ex. Quel est mon coût nourriture ce mois-ci ?"}
               />
             </ActionForm>
           )}

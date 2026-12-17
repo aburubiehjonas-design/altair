@@ -1,4 +1,5 @@
 "use client";
+import { checkFileSize } from "@/lib/web/file-size";
 import { useActionState } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/primitives";
@@ -39,6 +40,7 @@ export function ImportForm({
           name="file"
           required
           accept=".csv,.txt,.ofx,.qfx,text/csv"
+          onChange={(e) => checkFileSize(e.currentTarget)}
           className="mt-1.5 block w-full cursor-pointer rounded-xl border border-dashed border-border-strong bg-surface-2/60 p-4 text-sm text-muted hover:border-accent file:mr-3 file:h-9 file:cursor-pointer file:rounded-btn file:border file:border-solid file:border-border file:bg-surface file:px-3 file:text-meta file:font-semibold file:text-fg file:shadow-xs"
         />
       </label>

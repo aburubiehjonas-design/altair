@@ -26,13 +26,24 @@ export function parseTrialBalanceLine(o: Record<string, unknown>): TrialBalanceL
           ? String(o.number)
           : null;
   if (!num || !/^\d/.test(num.trim())) return null;
-  const amt = (v: unknown) =>
-    typeof v === "number" ? String(v) : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "0";
+  // FIN-20 : un montant absent vaut 0 (aucun mouvement) ; un montant présent mais illisible n'est jamais lu comme 0 :
+  // la ligne est écartée (le contrôle « balance équilibrée » le signale).
+  const amt = (v: unknown): string | null =>
+    v === undefined || v === null
+      ? "0"
+      : typeof v === "number" && Number.isFinite(v)
+        ? String(v)
+        : typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim())
+          ? v.trim()
+          : null;
+  const debits = amt(o.debits),
+    credits = amt(o.credits);
+  if (debits === null || credits === null) return null;
   return {
     number: num.trim(),
     label: typeof o.label === "string" ? o.label : "",
-    debits: amt(o.debits),
-    credits: amt(o.credits),
+    debits,
+    credits,
   };
 }
 

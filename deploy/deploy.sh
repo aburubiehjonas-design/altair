@@ -12,17 +12,16 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 [[ "$TOOLS_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+(:[A-Za-z0-9._-]+|@sha256:[a-f0-9]{64})$ ]] || { echo "Image invalide"; exit 2; }
 
 # Jeton GHCR (lecture des images) reçu sur l'entrée standard : jamais en argument ni dans les journaux.
-# Lignes suivantes (facultatives) : identifiants des applications Google puis Canva d'ALTAIR (secrets GitHub), écrits dans .env,
+# Lignes suivantes (facultatives) : identifiants de l'application Google d'ALTAIR (puis 2 lignes vides) (secrets GitHub), écrits dans .env,
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
-GOOGLE_ID=""; GOOGLE_SECRET=""; CANVA_ID=""; CANVA_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""
+GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
   GOOGLE_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 2p)
   GOOGLE_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 3p)
-  CANVA_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 4p)
-  CANVA_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 5p)
+  # Lignes 4 et 5 : ancienne application Canva (retirée, audit APP-12), laissées vides pour garder l'ordre.
   FCM_SA=$(printf '%s\n' "$STDIN_DATA" | sed -n 6p)
   APNS_P8=$(printf '%s\n' "$STDIN_DATA" | sed -n 7p)
   APNS_KID=$(printf '%s\n' "$STDIN_DATA" | sed -n 8p)
@@ -30,6 +29,11 @@ if [ ! -t 0 ]; then
   HC_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 10p)
   META_ID=$(printf '%s\n' "$STDIN_DATA" | sed -n 11p)
   META_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 12p)
+  # Copie de la base hors serveur (OPS-03, Jonas 17/12/2026) : stockage compatible S3 (Cloudflare R2), facultative.
+  OFF_END=$(printf '%s\n' "$STDIN_DATA" | sed -n 13p)
+  OFF_BUCKET=$(printf '%s\n' "$STDIN_DATA" | sed -n 14p)
+  OFF_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 15p)
+  OFF_SECRET=$(printf '%s\n' "$STDIN_DATA" | sed -n 16p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -39,6 +43,8 @@ if [ ! -t 0 ]; then
 fi
 
 PREVIOUS_IMAGE=$(grep '^ALTAIR_IMAGE=' .env | cut -d= -f2- || true)
+# Outils (migrations, création d'administrateur) remis avec l'application en cas de retour arrière (audit OPS-09).
+PREVIOUS_TOOLS=$(grep '^ALTAIR_TOOLS_IMAGE=' .env | cut -d= -f2- || true)
 # Images de cette version exportées pour Docker Compose (indispensable au premier déploiement, quand .env ne les contient pas encore).
 export ALTAIR_IMAGE="$APP_IMAGE" ALTAIR_TOOLS_IMAGE="$TOOLS_IMAGE"
 set_var() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
@@ -57,13 +63,6 @@ elif [ -n "$GOOGLE_ID$GOOGLE_SECRET" ]; then
 fi
 unset GOOGLE_ID GOOGLE_SECRET
 
-# Application Canva d'ALTAIR (v0.279, liaison Canva de Ma carte et Affichage) : même règle.
-if [[ "$CANVA_ID" =~ ^[A-Za-z0-9_-]{6,100}$ ]] && [[ "$CANVA_SECRET" =~ ^[A-Za-z0-9_.+/=-]{10,300}$ ]]; then
-  set_var CANVA_CLIENT_ID "$CANVA_ID"; set_var CANVA_CLIENT_SECRET "$CANVA_SECRET"; echo "Application Canva : identifiants à jour dans .env"
-elif [ -n "$CANVA_ID$CANVA_SECRET" ]; then
-  echo "Application Canva : identifiants ignorés (forme inattendue)" >&2
-fi
-unset CANVA_ID CANVA_SECRET
 
 # Application Meta d'ALTAIR (v0.449, Instagram et Facebook) : identifiant numérique et clé hexadécimale, même règle.
 if [[ "$META_ID" =~ ^[0-9]{5,25}$ ]] && [[ "$META_SECRET" =~ ^[a-f0-9]{20,64}$ ]]; then
@@ -72,6 +71,19 @@ elif [ -n "$META_ID$META_SECRET" ]; then
   echo "Application Meta : identifiants ignorés (forme inattendue)" >&2
 fi
 unset META_ID META_SECRET
+# Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
+# sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ».
+if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \
+  && [[ "$OFF_KEY" =~ ^[A-Za-z0-9]{16,128}$ ]] && [[ "$OFF_SECRET" =~ ^[A-Za-z0-9/+=_-]{16,128}$ ]]; then
+  if [[ "$OFF_END" == *.r2.cloudflarestorage.com ]]; then set_var BACKUP_REMOTE_TYPE Cloudflare; set_var BACKUP_REMOTE_REGION auto
+  else set_var BACKUP_REMOTE_TYPE Other; fi
+  set_var BACKUP_REMOTE_ENDPOINT "$OFF_END"; set_var BACKUP_REMOTE_BUCKET "$OFF_BUCKET"
+  set_var BACKUP_REMOTE_ACCESS_KEY "$OFF_KEY"; set_var BACKUP_REMOTE_SECRET_KEY "$OFF_SECRET"
+  echo "Copie hors serveur : réglages à jour dans .env"
+elif [ -n "$OFF_END$OFF_BUCKET$OFF_KEY$OFF_SECRET" ]; then
+  echo "Copie hors serveur : réglages ignorés (forme inattendue)" >&2
+fi
+unset OFF_END OFF_BUCKET OFF_KEY OFF_SECRET
 
 # Contrôle d'une valeur base64 longue SANS expression régulière à répétition bornée : `[[ =~ ^[…]{100,12000}$ ]]` a bloqué
 # le bash du serveur et saturé le VPS aux déploiements du 13/12/2026 (19 h 09 et 19 h 50 UTC, K-482, ADR-283).
@@ -217,5 +229,9 @@ for i in $(seq 1 30); do
   sleep 2
 done
 echo "Contrôle de santé en échec : retour à $PREVIOUS_IMAGE" >&2
-if [ -n "$PREVIOUS_IMAGE" ]; then set_var ALTAIR_IMAGE "$PREVIOUS_IMAGE"; export ALTAIR_IMAGE="$PREVIOUS_IMAGE"; $COMPOSE up -d app; fi
+if [ -n "$PREVIOUS_IMAGE" ]; then
+  set_var ALTAIR_IMAGE "$PREVIOUS_IMAGE"; export ALTAIR_IMAGE="$PREVIOUS_IMAGE"
+  if [ -n "$PREVIOUS_TOOLS" ]; then set_var ALTAIR_TOOLS_IMAGE "$PREVIOUS_TOOLS"; export ALTAIR_TOOLS_IMAGE="$PREVIOUS_TOOLS"; fi
+  $COMPOSE up -d app
+fi
 exit 1

@@ -44,7 +44,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <PageHeader
-        eyebrow={`ALTAIR Marketing · ${c.establishment}`}
+        eyebrow={`Marketing · Newsletter · ${c.establishment}`}
         title={c.title}
         description={`${segmentLabel(c.segment)}${c.sentAt ? ` · envoyée le ${stamp(c.sentAt)}` : ""}`}
         actions={

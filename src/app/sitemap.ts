@@ -1,17 +1,15 @@
 import type { MetadataRoute } from "next";
 import { ALL_SITE_PATHS, SITE_HOME } from "@/lib/site/nav";
 import { siteUrl } from "@/lib/site/url";
-import { CURRENT_RELEASE } from "@/lib/releases";
 
-/** Date de la version en ligne : le site public change à chaque version. */
-const LAST_MODIFIED = CURRENT_RELEASE.date;
+/* SITE-13 : pas de date de mise à jour commune à toutes les pages (Google n'en tient plus compte si elle ne suit pas un
+   vrai changement de la page). */
 
 /** Plan du site public : l'accueil (« / ») et toutes les pages de /decouvrir. */
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
   return ALL_SITE_PATHS.map((p) => ({
     url: p === SITE_HOME ? `${base}/` : `${base}${p}`,
-    lastModified: LAST_MODIFIED,
     changeFrequency: "weekly",
     priority:
       p === SITE_HOME

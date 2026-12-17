@@ -406,10 +406,6 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
             <p className="mt-2 text-xs">
               <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
                 Ajouter des photos
-              </Link>{" "}
-              ·{" "}
-              <Link href="/reseaux-sociaux/nouveau" className="text-accent hover:underline">
-                Un visuel du Studio
               </Link>
             </p>
           </Card>
@@ -832,6 +828,12 @@ export async function NetworkConnection({ s, network, sp }: { s: Session; networ
               <Badge>Non relié</Badge> rien n'est publié tant que la page n'est pas reliée
             </p>
           )}
+          {meta.state !== "connected" && (
+            <p className="mb-3 text-sm text-muted" data-meta-review>
+              En attente de l'accord de Meta : tant que Meta n'a pas validé ALTAIR, seuls les comptes de test peuvent
+              relier leur page.
+            </p>
+          )}
           {meta.state === "error" && (
             <div className="mb-3">
               <Alert tone="danger" title={`Refusé par Meta : ${meta.lastError ?? "erreur"}`} />
@@ -865,7 +867,7 @@ export async function NetworkConnection({ s, network, sp }: { s: Session; networ
           )}
           {connect && (
             <details className="mt-4 text-sm">
-              <summary className="cursor-pointer text-muted">Coller un jeton de page (avancé)</summary>
+              <summary className="cursor-pointer text-muted">Relier avec un code fourni par Meta</summary>
               <ActionForm
                 action={connectMetaAction}
                 hidden={{ establishmentId: est.id }}

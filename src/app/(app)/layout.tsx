@@ -30,6 +30,7 @@ import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { TabletTabs } from "../tablette/tablet-tabs";
+import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
@@ -89,6 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Suspense fallback={null}>
             <KeepScroll />
             <ScrollRegions />
+            <KeepAwake />
           </Suspense>
           {children}
         </main>

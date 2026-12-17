@@ -1,4 +1,5 @@
 "use client";
+import { checkFileSize } from "@/lib/web/file-size";
 import { useActionState } from "react";
 import { importSalesAction, type ImportState, type MappingStep } from "./actions";
 import { MAPPING_TARGETS, VAT_RATES } from "@/lib/imports/sales-mapping-targets";
@@ -41,6 +42,7 @@ export function ImportForm({
             type="file"
             accept=".csv,text/csv,.txt"
             required
+            onChange={(e) => checkFileSize(e.currentTarget)}
             className="cursor-pointer border-dashed border-border-strong py-1.5 text-meta text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
           />
         </div>
