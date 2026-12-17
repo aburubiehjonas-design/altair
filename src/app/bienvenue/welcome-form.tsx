@@ -1,35 +1,59 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { acceptInviteAction, inviteInfoAction, type WelcomeState } from "./actions";
-import { Button, Input, Label } from "@/components/ui/primitives";
+import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
+
+type LinkStatus = Awaited<ReturnType<typeof inviteInfoAction>>;
+
+/** Lien inutilisable : jamais d'impasse, toujours un chemin vers la connexion (v0.529). */
+function DeadLink({ status }: { status: "expired" | "invalid" | "missing" }) {
+  return (
+    <div className="space-y-4">
+      <p role="alert" className="text-sm text-muted">
+        {status === "expired"
+          ? "Ce lien a expiré ou a été remplacé. Si vous avez déjà choisi votre mot de passe, connectez-vous. Sinon, demandez un nouveau lien à votre responsable."
+          : "Ce lien est incomplet ou inconnu. Ouvrez-le directement depuis l'e-mail reçu, ou connectez-vous si votre accès est déjà créé."}
+      </p>
+      <Link href="/login" className={buttonClass("primary") + " w-full"}>
+        Se connecter
+      </Link>
+      <p className="text-center text-sm">
+        <Link href="/mot-de-passe-oublie" className="font-medium text-accent hover:underline">
+          Mot de passe oublié ?
+        </Link>
+      </p>
+    </div>
+  );
+}
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
 export function WelcomeForm() {
   const urlToken = useUrlToken();
   const token = urlToken ?? "";
-  const [loaded, setInfo] = useState<{ name: string; email: string; organization: string } | null | undefined>(
-    undefined,
-  );
-  const info = urlToken === null ? null : loaded;
+  const router = useRouter();
+  const [loaded, setLoaded] = useState<LinkStatus | undefined>(undefined);
   useEffect(() => {
     if (!token) return;
     hideUrlToken();
-    void inviteInfoAction(token).then(setInfo);
-  }, [token]);
+    void inviteInfoAction(token).then((r) => {
+      // Accès déjà créé : la page de connexion habituelle, pas un message d'erreur.
+      if (r.status === "active") router.replace("/login?acces=actif");
+      setLoaded(r);
+    });
+  }, [token, router]);
   const [state, action, pending] = useActionState<WelcomeState, FormData>(acceptInviteAction, { error: null });
-  if (info === undefined)
+  if (urlToken === null) return <DeadLink status="missing" />;
+  if (loaded === undefined || loaded.status === "active")
     return (
       <p role="status" className="text-sm text-muted">
         Vérification du lien…
       </p>
     );
-  if (!info)
-    return (
-      <p role="alert" className="text-sm text-muted">
-        Ce lien n&apos;est plus valable (déjà utilisé ou expiré). Demandez-en un nouveau à votre responsable.
-      </p>
-    );
+  if (loaded.status !== "ok") return <DeadLink status={loaded.status} />;
+  const info = loaded.info;
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="token" value={token} />

@@ -16,9 +16,9 @@ export const metadata: Metadata = { title: "Connexion" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string; suite?: string }>;
+  searchParams: Promise<{ expire?: string; nouveau?: string; confirme?: string; suite?: string; acces?: string }>;
 }) {
-  const { expire, nouveau, confirme, suite: rawSuite } = await searchParams;
+  const { expire, nouveau, confirme, acces, suite: rawSuite } = await searchParams;
   // Page à rouvrir après la connexion (icône d'un module sur l'écran d'accueil) : chemin interne vérifié seulement.
   const suite = safeReturnPath(rawSuite);
   const existing = await currentSession();
@@ -84,6 +84,14 @@ export default async function LoginPage({
           className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success"
         >
           Adresse e-mail confirmée. Connectez-vous pour démarrer.
+        </p>
+      )}
+      {acces && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-sm text-success"
+        >
+          Votre accès est déjà créé. Connectez-vous avec votre e-mail et votre mot de passe.
         </p>
       )}
       {nouveau && (

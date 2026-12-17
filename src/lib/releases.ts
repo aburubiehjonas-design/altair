@@ -17,6 +17,22 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.529.0",
+    date: "2026-12-17",
+    title: "Le lien de l'espace salarié marche à tous les coups",
+    highlights: [
+      {
+        text: "Si vous renvoyez l'accès ou changez les modules d'un salarié avant qu'il ait cliqué, son premier e-mail reste bon : il n'a plus « Ce lien n'est plus valable ».",
+      },
+      {
+        text: "Un salarié qui a déjà créé son mot de passe et rouvre l'e-mail arrive sur la page de connexion, avec un message clair.",
+      },
+      {
+        text: "Lien expiré ou incomplet : la page explique pourquoi et propose « Se connecter » et « Mot de passe oublié », plus d'impasse.",
+      },
+    ],
+  },
+  {
     version: "0.528.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : aider un restaurant plus vite",

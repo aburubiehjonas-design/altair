@@ -18,6 +18,7 @@ import {
   employeeAccess,
   grantEmployeeAccess,
   inviteInfo,
+  inviteLinkStatus,
   listAbsenceRequests,
   myAbsenceRequests,
   myFiles,
@@ -111,13 +112,18 @@ describe("Accès salarié", () => {
     const r = await grantEmployeeAccess(A.ctx, cook);
     expect(r.token).toMatch(/^[\w-]{40,}$/);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local", organization: "Espace" });
-    // Un nouveau lien annule le précédent.
+    // Un nouveau lien (accès renvoyé, modules changés) ne casse pas le premier e-mail tant que le compte n'est pas créé (v0.529).
     const r2 = await grantEmployeeAccess(A.ctx, cook);
-    expect(await inviteInfo(r.token!)).toBeNull();
+    expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local" });
+    expect(await inviteLinkStatus("jeton-inconnu")).toEqual({ status: "invalid" });
     await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/6 caractères/);
-    const s = await acceptInvite(r2.token!, "MotDePasseInes-2026", META);
+    const s = await acceptInvite(r.token!, "MotDePasseInes-2026", META);
     expect(s.ok).toBe(true);
-    await expect(acceptInvite(r2.token!, "MotDePasseInes-2026", META)).rejects.toThrow(SpaceError);
+    // Accès créé : chaque lien de ce compte mène désormais à la connexion, aucun ne refixe le mot de passe.
+    await expect(acceptInvite(r.token!, "MotDePasseInes-2026", META)).rejects.toThrow(SpaceError);
+    await expect(acceptInvite(r2.token!, "AutreMotDePasse-2026", META)).rejects.toThrow(SpaceError);
+    expect(await inviteLinkStatus(r.token!)).toEqual({ status: "active" });
+    expect(await inviteLinkStatus(r2.token!)).toEqual({ status: "active" });
     cookCtx = (await loadAccessContext(s.userId, A.org.id))!;
     expect(cookCtx.role).toBe("staff");
     expect(cookCtx.establishmentIds).toEqual([est]);
@@ -497,6 +503,25 @@ describe("Retrait d'accès", () => {
     expect(await loadAccessContext(waiterCtx.userId, A.org.id)).toBeNull();
     expect(await employeeAccess(A.ctx, waiter)).toMatchObject({ linked: true, active: false });
     void other;
+  });
+
+  it("retirer l'accès annule aussi les liens remplacés, jamais d'impasse sans explication", async () => {
+    const lea = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Léa",
+        birthName: "Exemple",
+        email: "lea-retrait@test.local",
+      })
+    ).id;
+    const l1 = await grantEmployeeAccess(A.ctx, lea);
+    const l2 = await grantEmployeeAccess(A.ctx, lea);
+    expect((await inviteLinkStatus(l1.token!)).status).toBe("ok");
+    await revokeEmployeeAccess(A.ctx, lea);
+    expect(await inviteLinkStatus(l1.token!)).toEqual({ status: "expired" });
+    expect(await inviteLinkStatus(l2.token!)).toEqual({ status: "expired" });
+    await expect(acceptInvite(l1.token!, "MotDePasseLea-2026", META)).rejects.toThrow(/plus valable/);
   });
 });
 
