@@ -45,9 +45,9 @@ const pdfText = async (bytes: Uint8Array) => {
 };
 
 describe("trames de contrats de l'avocat (v0.268)", () => {
-  it("dépôt réservé au super-administrateur et au pôle RH & Planning", async () => {
+  it("dépôt réservé au super-administrateur (pôles retirés, v0.523)", async () => {
     await expect(uploadTrames(A.ctx.userId, [{ name: "t.docx", bytes: trame() }])).rejects.toThrow(PlatformAccessError);
-    await db.update(schema.users).set({ platformRh: true }).where(eq(schema.users.id, A.ctx.userId));
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.ctx.userId));
     const r = await uploadTrames(A.ctx.userId, [{ name: "lot.zip", bytes: zipSync({ "trames/14_CDI-Chef_hotesse-42H.docx": trame(), "trames/~$brouillon.docx": trame(), "notes.txt": new Uint8Array([1]) }) }]);
     expect(r.rejected).toEqual([]);
     expect(r.saved).toEqual([{ position: "Responsable hôtesse", fileName: "14_CDI-Chef_hotesse-42H.docx", note: "intitulé de la trame « Chef Hôtesse », le contrat écrira « Responsable hôtesse »" }]);

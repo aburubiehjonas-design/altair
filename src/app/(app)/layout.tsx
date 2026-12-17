@@ -69,9 +69,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
-  // Compte ALTAIR (société de test) : chaque catégorie de module montre tous les comptes clients en lecture (Achats v0.242,
-  // HACCP, RH & Planning et Marketing v0.330), sans planning, « Nouveau salarié » ni « Commander » à lui.
-  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformPoles: s.org.isTest ? s.user.platformPoles : null, platformAdmin: s.user.platformAdmin, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
+  // Compte ALTAIR du fondateur (société de test, audit admin v0.523) : ni pages de restaurant ni suivi des clients, seulement
+  // Réglages, et aucun raccourci de restaurant (Résultat, Stock…) dans la barre du bas ; l'administration passe par « Admin ALTAIR » sous le logo, l'aide à un restaurant par « Se connecter ».
+  const platformConsole = s.org.isTest && s.user.platformAdmin;
+  const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformConsole, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
   const categories = storeApp
@@ -86,7 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
   const switchGroups = await organizationSwitchGroups(s);
   const tools = (
-    <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} platformTeam={s.user.platformTeam} before={<>
+    <SideTools search={nav.search} unread={notes} version={CURRENT_RELEASE.version} seenRelease={seen} platformAdmin={s.user.platformAdmin} before={<>
       <OrgSwitcher action={switchOrganizationAction} current={s.org.id} groups={switchGroups} back={await requestPath()} />
       {s.org.isTest && <p className="nav-extra mb-1 ml-1 inline-flex w-fit items-center rounded-full bg-info/15 px-2 py-0.5 text-xs font-semibold text-info" title="Société qui exploite ALTAIR : ce n'est pas un restaurant client.">Compte ALTAIR</p>}
     </>} />
@@ -181,10 +182,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
-      <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
+      {platformConsole ? <TabBar tabs={[]} /> : <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
         finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
-        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />
+        haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />}
     </div>
   );
 }

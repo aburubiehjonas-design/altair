@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 type Sp = { sujet?: string; lignes?: string; colonnes?: string; mesure?: string; mois?: string; org?: string };
 
 /**
- * Cube de données (lot 5 Base de données, v0.493) : deux dimensions au choix sur l'activité, les achats, les relevés HACCP
- * ou les heures planifiées, toutes organisations, lecture seule, export Excel.
+ * Cube de données (lot 5 Base de données, v0.493) : deux dimensions au choix sur l'activité du journal, toutes organisations,
+ * lecture seule, export Excel. v0.523 (AD-08) : achats, relevés HACCP et heures planifiées retirés, seule l'activité reste.
  */
 export default async function DatabaseCubePage({ searchParams }: { searchParams: Promise<Sp> }) {
   const s = await requirePage();
@@ -39,12 +39,9 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
         <Card>
           <CardTitle hint={`${subject.hint} Choisissez ce qui va en lignes et en colonnes. Les totaux sont calculés par la base, au centime près.`}
             action={<a className={buttonClass("secondary", "sm")} href={`/plateforme/base-de-donnees/cube/export?${params}`}><Download className="size-4" aria-hidden />Excel</a>}>
-            Cube de données
+            Cube de l'activité
           </CardTitle>
           <form className="flex flex-wrap items-end gap-2" method="get">
-            <label className="grid gap-1 text-meta text-muted">Sujet
-              <Select name="sujet" defaultValue={c.subject.key}>{catalog.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</Select>
-            </label>
             <label className="grid gap-1 text-meta text-muted">En lignes
               <Select name="lignes" defaultValue={c.rowDim.key}>{subject.dims.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}</Select>
             </label>
@@ -62,7 +59,6 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
             </label>
             <button className={buttonClass("primary", "sm")} type="submit">Calculer</button>
           </form>
-          <p className="mt-2 text-meta text-muted">Changer de sujet remet les lignes et colonnes par défaut si elles n&apos;existent pas pour ce sujet.</p>
         </Card>
 
         <Card>
@@ -91,7 +87,7 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
                 <p className="mt-2 text-meta text-muted">Écran limité à {CUBE_MAX_ROWS} lignes et {CUBE_MAX_COLUMNS} colonnes ({c.rows.length} × {c.cols.length} au total) : l&apos;export Excel contient tout, et les totaux couvrent tout.</p>
               ) : null}
             </>
-          ) : <EmptyState title="Rien sur cette période">Aucune donnée pour ce sujet et ces filtres.</EmptyState>}
+          ) : <EmptyState title="Rien sur cette période">Aucune activité pour ces filtres.</EmptyState>}
         </Card>
       </div>
     </>

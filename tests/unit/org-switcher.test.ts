@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { switchBack } from "@/lib/web/switch-back";
-import { assistanceModules, clientInScope } from "@/lib/services/platform";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 
 describe("retour après changement de restaurant", () => {
@@ -17,20 +16,10 @@ describe("retour après changement de restaurant", () => {
   });
 });
 
-describe("périmètre d'un membre de pôle", () => {
-  const rh = { admin: false, poles: ["rh" as const], clients: null };
-  it("clients de son module ; sélection respectée", () => {
-    expect(clientInScope(rh, ["rh", "haccp"], "o1")).toBe(true);
-    expect(clientInScope(rh, ["haccp"], "o1")).toBe(false);
-    expect(clientInScope({ ...rh, clients: ["o2"] }, ["rh"], "o1")).toBe(false);
-    expect(clientInScope({ admin: true, poles: [], clients: ["o2"] }, [], "o1")).toBe(true);
-  });
-  it("en assistance : ses modules seulement, sans l'Administration du client", () => {
-    expect(assistanceModules(rh, ["rh", "haccp", "achats"])).toEqual(["rh"]);
-    const view = viewOf({ modulePacks: ["rh"], assistanceRestricted: true });
-    expect(pathHidden("/administration", view)).toBe(true);
-    expect(pathHidden("/haccp", view)).toBe(true);
+describe("assistance du super-administrateur (pôles retirés, v0.523)", () => {
+  it("voit le compte du client entier, Administration comprise", () => {
+    const view = viewOf({ modulePacks: ["rh"] });
+    expect(pathHidden("/administration", view)).toBe(false);
     expect(pathHidden("/planning", view)).toBe(false);
-    expect(pathHidden("/administration", viewOf({ modulePacks: ["rh"] }))).toBe(false);
   });
 });

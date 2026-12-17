@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { clearAdminReturnCookie, currentSession, readAdminReturnToken, readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
 import { getSession } from "@/lib/services/auth";
 import { listUserOrganizations } from "@/lib/services/access";
-import { PlatformAccessError, PlatformActionError, assistanceModules, platformAccess, type PlatformAccess } from "@/lib/services/platform";
+import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform";
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
 import { endAssistance, startAssistance } from "@/lib/services/platform-admin";
 import { moveSessionToOrganization, organizationModulePacks } from "@/lib/services/session-organization";
@@ -15,20 +15,18 @@ import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
 
 /**
- * Rubrique d'arrivée : celle en cours si le restaurant choisi l'a (ses modules, et ceux du pôle pendant une assistance
- * d'un membre de l'équipe), sinon l'accueil. Évite une seconde redirection (page masquée) après le changement.
+ * Rubrique d'arrivée : celle en cours si le restaurant choisi a ce module, sinon l'accueil. Évite une seconde redirection
+ * (page masquée) après le changement.
  */
-async function landing(back: string, organizationId: string, access: PlatformAccess | null) {
+async function landing(back: string, organizationId: string) {
   const packs = await organizationModulePacks(organizationId);
   if (!packs) return "/";
-  const restricted = !!access && !access.admin;
-  const view = viewFor(restricted ? assistanceModules(access, packs) : packs, SIDES, !restricted);
-  return pathHidden(back, view) ? "/" : back;
+  return pathHidden(back, viewFor(packs, SIDES)) ? "/" : back;
 }
 
 /**
- * Sélecteur sous le logo. Société dont on est membre : changement ordinaire. Équipe ALTAIR (v0.307) : tout client de la
- * plateforme pour le super-administrateur, les clients confiés pour un membre de pôle, en ouvrant l'assistance existante (connexion auditée sur le compte du propriétaire, bandeau,
+ * Sélecteur sous le logo. Société dont on est membre : changement ordinaire. Super-administrateur (v0.307) : tout client de la
+ * plateforme, en ouvrant l'assistance existante (connexion auditée sur le compte du propriétaire, bandeau,
  * « Quitter ») ; d'un client à l'autre, l'assistance en cours est fermée et la suivante ouverte ; retour à sa propre
  * société, sa session d'administrateur est reprise. Le droit est relu en base à chaque fois.
  */
@@ -40,11 +38,11 @@ export async function switchOrganizationAction(form: FormData) {
     const back = switchBack(form.get("back"));
     const meta = await requestMeta();
     // Assistance en cours : l'administrateur qui l'a ouverte, s'il est toujours super-administrateur.
-    // Équipe ALTAIR (super-administrateur, ou membre d'un pôle sur les clients qui lui sont confiés) : relu en base.
-    const adminId = s.assistance ? (await platformAccess(s.assistance.adminId) ? s.assistance.adminId : null) : s.user.platformTeam && await platformAccess(s.user.id) ? s.user.id : null;
+    // Super-administrateur : relu en base.
+    const adminId = s.assistance ? (await isPlatformAdmin(s.assistance.adminId) ? s.assistance.adminId : null) : s.user.platformAdmin && await isPlatformAdmin(s.user.id) ? s.user.id : null;
     if (s.orgs.some((o) => o.id === orgId)) {
       await moveSessionToOrganization({ sessionId: s.sessionId, userId: s.user.id, organizationId: orgId, source: s.assistance ? "assistance" : undefined });
-      redirect(await landing(back, orgId, s.assistance?.access ?? null));
+      redirect(await landing(back, orgId));
     }
     if (!adminId) redirect("/acces-refuse?permission=organization");
     const current = await readSessionToken();
@@ -59,7 +57,7 @@ export async function switchOrganizationAction(form: FormData) {
         await clearAdminReturnCookie();
         await setSessionCookie(backToken, own.session.expiresAt);
         await moveSessionToOrganization({ sessionId: own.session.id, userId: adminId, organizationId: orgId });
-        redirect(await landing(back, orgId, null));
+        redirect(await landing(back, orgId));
       }
       // Autre client : la nouvelle assistance s'ouvre d'abord (en cas de refus, on reste où l'on est), puis l'ancienne est fermée.
       let started: Awaited<ReturnType<typeof startAssistance>>;
@@ -71,7 +69,7 @@ export async function switchOrganizationAction(form: FormData) {
       }
       if (current) await endAssistance(current, meta);
       await setSessionCookie(started.token, started.expiresAt);
-      redirect(await landing(back, orgId, await platformAccess(adminId)));
+      redirect(await landing(back, orgId));
     }
     // Super-administrateur sur sa propre session : assistance sur le client choisi, sa session gardée pour le retour.
     const mine = current ? await getSession(current) : null;
@@ -85,14 +83,13 @@ export async function switchOrganizationAction(form: FormData) {
     }
     await setAdminReturnCookie(current, mine.session.expiresAt);
     await setSessionCookie(started.token, started.expiresAt);
-    redirect(await landing(back, orgId, await platformAccess(adminId)));
+    redirect(await landing(back, orgId));
   });
 }
 
 /** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */
 export async function saveModulePacksAction(_p: FormState, form: FormData): Promise<FormState> {
   const s = await requirePage("structure.manage");
-  if (s.org.assistanceRestricted) return { status: "error", message: "Réservé au client et à l'administrateur ALTAIR." };
   try {
     const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));
     revalidatePath("/", "layout");

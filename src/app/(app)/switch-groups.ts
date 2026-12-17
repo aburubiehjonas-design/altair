@@ -12,8 +12,8 @@ const own = (orgs: readonly Org[]) => orgs.map((o) => ({ id: o.id, label: `${o.n
  * Groupes du sélecteur sous le logo (v0.307). Compte ordinaire : ses sociétés. Équipe ALTAIR : ses sociétés, puis les
  * restaurants clients ; pendant une assistance, le client ouvert en tête, puis « Mon compte » pour revenir.
  */
-export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformTeam: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {
-  const teamId = s.assistance?.adminId ?? (s.user.platformTeam ? s.user.id : null);
+export async function organizationSwitchGroups(s: { orgs: readonly Org[]; user: { id: string; platformAdmin: boolean }; assistance: { adminId: string } | null }): Promise<SwitchGroup[]> {
+  const teamId = s.assistance?.adminId ?? (s.user.platformAdmin ? s.user.id : null);
   if (!teamId) {
     // Gérant d'un groupe d'établissements (v0.343) : le nom du groupe au-dessus de ses restaurants.
     const names = s.orgs.length > 1 ? await managedGroupNames(s.user.id).catch(() => []) : [];

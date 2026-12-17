@@ -26,7 +26,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "./auth";
 import { writeAudit } from "./audit";
-import { PlatformActionError, assertPlatformAccess, assertPlatformAdmin, clientInScope } from "./platform";
+import { PlatformActionError, assertPlatformAdmin } from "./platform";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Meta = { ip: string | null; userAgent?: string | null };
@@ -55,10 +55,8 @@ async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
 
 /** Fiche d'un client : sociétés, établissements et comptes (informations de compte seulement). */
 async function getPlatformClientUnscoped(adminUserId: string, organizationId: string, dbx: DB = defaultDb): Promise<PlatformClient> {
-  const access = await assertPlatformAccess(adminUserId, dbx);
+  await assertPlatformAdmin(adminUserId, dbx);
   const org = await loadOrg(dbx, organizationId);
-  // Membre d'un pôle : un client hors de son module est « introuvable ».
-  if (!access.admin && (org.isTest || org.isDemo || !clientInScope(access, org.modulePacks, org.id))) throw new PlatformActionError("Client introuvable.");
   const [companies, establishments, members] = await Promise.all([
     dbx.select({ id: schema.companies.id, legalName: schema.companies.legalName, siren: schema.companies.siren }).from(schema.companies)
       .where(eq(schema.companies.organizationId, org.id)).orderBy(asc(schema.companies.legalName)),
@@ -91,11 +89,10 @@ async function assistanceTarget(dbx: DB | Tx, organizationId: string, userId?: s
  * est gardé à part par l'appelant, pour le retour). `userId` : un membre précis ; sinon le propriétaire.
  */
 async function startAssistanceUnscoped(adminUserId: string, organizationId: string, meta: Meta, userId?: string, dbx: DB = defaultDb) {
-  const access = await assertPlatformAccess(adminUserId, dbx);
+  await assertPlatformAdmin(adminUserId, dbx);
   if (userId && !idSchema.safeParse(userId).success) throw new PlatformActionError("Compte introuvable.");
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, organizationId);
-    if (!access.admin && (org.isTest || org.isDemo || !clientInScope(access, org.modulePacks, org.id))) throw new PlatformActionError("Client introuvable.");
     if (org.suspendedAt) throw new PlatformActionError("Client suspendu : réactivez-le d'abord.");
     const target = await assistanceTarget(tx, org.id, userId);
     if (!target) throw new PlatformActionError(userId ? "Ce compte ne peut pas être ouvert." : "Aucun propriétaire actif sur ce compte.");
@@ -126,19 +123,16 @@ async function endAssistanceUnscoped(token: string, meta: Meta = { ip: null }, d
 export type SwitchTarget = { id: string; name: string; establishments: string[]; available: boolean };
 
 /**
- * Sélecteur sous le logo (équipe ALTAIR, v0.307) : tous les clients de la plateforme (super-administrateur) ou ceux confiés
- * au membre d'un pôle, avec leurs établissements, pour
- * passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
+ * Sélecteur sous le logo (v0.307) : tous les clients de la plateforme (super-administrateur seul depuis v0.523), avec leurs
+ * établissements, pour passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
  * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif).
  */
 async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<SwitchTarget[]> {
-  const access = await assertPlatformAccess(adminUserId, dbx);
+  await assertPlatformAdmin(adminUserId, dbx);
   const o = schema.organizations, m = schema.memberships, u = schema.users, e = schema.establishments;
   const mine = dbx.select({ id: m.organizationId }).from(m).where(eq(m.userId, adminUserId));
-  // Membre d'un pôle : les clients de ses modules qui lui sont confiés (jamais la société ALTAIR ni la démonstration).
-  const orgs = (await dbx.select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt, isTest: o.isTest, isDemo: o.isDemo, packs: o.modulePacks }).from(o)
-    .where(and(isNull(o.deletedAt), notInArray(o.id, mine))).orderBy(sql`lower(${o.name})`))
-    .filter((x) => access.admin || (!x.isTest && !x.isDemo && clientInScope(access, x.packs, x.id)));
+  const orgs = (await dbx.select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt }).from(o)
+    .where(and(isNull(o.deletedAt), notInArray(o.id, mine))).orderBy(sql`lower(${o.name})`));
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
   const [ests, owners] = await Promise.all([

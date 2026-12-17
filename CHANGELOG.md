@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.523.0] — 17/12/2026 — Admin ALTAIR, lot 1 : le fondateur aide, il ne surveille plus
+
+### Retiré (audit de l'espace administrateur du 16/12/2026, lot 1 ; Jonas : « je ne suis pas là pour suivre les établissements, je suis juste le fondateur », carte du 17/12 : « Les 3 lots, un par un »)
+- **AD-01 à AD-06** : les 13 pages de surveillance de l'Admin ALTAIR qui montraient les salariés, pointages, relevés HACCP, commandes, avoirs, fiches techniques, inventaires, clients et avis de tous les restaurants (`/plateforme/haccp`, `plannings`, `salaries`, `pointages`, `commandes`, `avoirs`, `fiches`, `inventaires`, `marketing`, `marketing/avis`) et leurs services (`platform-oversight`, `platform-supervision`, `platform-inventories`). Elles contredisaient la page sous-traitance (accès « sur instruction du restaurant », RGPD art. 28.3).
+- **AD-07** : l'équipe ALTAIR par pôle (HACCP, RH, Marketing, clients attribués) : page `/plateforme/equipe`, service `platform-team`, colonnes `users.platform_haccp`, `platform_rh`, `platform_marketing`, `platform_clients` (migration 0246_retrait_poles_admin). Seul le super-administrateur entre dans l'Admin ALTAIR.
+- **AD-08** : le cube de données ne garde que l'activité du journal (écritures, personnes) ; « Achats commandés », « Relevés HACCP » et « Heures planifiées » retirés. Un ancien lien retombe sur l'activité.
+- Les actions des fonds d'affiche (déjà sans écran depuis le retrait d'Affichage) sont retirées.
+
+### Gardé
+- **« Se connecter »** sur la fiche d'un client (assistance de 2 h, bandeau, « Quitter », journal), le changement de restaurant en assistance, la liaison et la séparation des groupes d'établissements, les contenus partagés (photothèque, trames de contrat), le site, les pages Développeurs et Base de données.
+- Menu Admin : Clients (Clients, Groupes d'établissements) · Contenus partagés · Site · Développeurs · Base de données. En console de plateforme, seule la catégorie Réglages reste dans le menu du haut et la barre du bas du téléphone ne montre plus de raccourcis de restaurant.
+- Tests mis à jour : `platform-switcher`, `contract-trames`, `db-cube`, `navigation`, `org-switcher`. Décision : ADR-312. Limites : K-547.
+
 ## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
 
 ### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)

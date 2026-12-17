@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { platformAccess } from "@/lib/services/platform";
+import { isPlatformAdmin } from "@/lib/services/platform";
 import { listTrames } from "@/lib/services/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
@@ -17,14 +17,13 @@ export const dynamic = "force-dynamic";
  */
 export default async function PlatformContractsPage() {
   const s = await requirePage();
-  const access = await platformAccess(s.user.id);
-  if (!access || (!access.admin && !access.poles.includes("rh"))) notFound();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
   const rows = await listTrames(s.user.id);
   const done = rows.filter((r) => r.trame || r.builtIn).length;
   return (
     <>
       <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="contrats" admin={access.admin} poles={access.poles} />
+      <PlatformTabs active="contrats" />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardTitle>Trames de CDI · {done} / {rows.length} postes</CardTitle>
