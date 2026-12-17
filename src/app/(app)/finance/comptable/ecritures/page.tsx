@@ -29,14 +29,15 @@ export default async function EntriesPage({
   const to = ISO.test(one(sp.au)) ? one(sp.au) : today;
   const journal = /^\d+$/.test(one(sp.j)) ? one(sp.j) : "";
   const open = /^\d+$/.test(one(sp.voir)) ? one(sp.voir) : "";
-  let error = false;
-  const [journals, list] = await Promise.all([
+  const [journals, listed] = await Promise.all([
     listJournals(s.ctx, est).catch(() => null),
-    listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).catch(() => {
-      error = true;
-      return null;
-    }),
+    listLedgerEntries(s.ctx, est, { from, to, journalId: journal, cursor: one(sp.c) || null }).then(
+      (value) => ({ value, error: false }),
+      () => ({ value: null, error: true }),
+    ),
   ]);
+  const list = listed.value;
+  const error = listed.error;
   const lines = open ? await ledgerEntryLines(s.ctx, est, open).catch(() => null) : null;
   const jname = new Map((journals ?? []).map((j) => [j.id, j.code]));
   const href = (o: Record<string, string>) =>
