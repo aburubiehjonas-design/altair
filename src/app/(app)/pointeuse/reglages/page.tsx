@@ -60,6 +60,15 @@ export default async function KioskSettingsPage({
                   {m === "hasard" ? " (conseillé)" : ""}
                 </label>
               ))}
+              <label className="w-full text-sm">
+                <span className="text-muted">Motif, obligatoire pour « À chaque pointage » (gardé au journal)</span>
+                <input
+                  name="photoReason"
+                  maxLength={300}
+                  placeholder="Ex. fraude au pointage constatée le…"
+                  className="mt-1 block h-11 w-full rounded-btn border border-border bg-surface px-3"
+                />
+              </label>
             </ActionForm>
           </Card>
           <Card data-clock-qr>

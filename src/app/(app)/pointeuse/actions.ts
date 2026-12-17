@@ -160,7 +160,7 @@ export async function kioskBoardAction(establishmentId: string) {
 export async function setPhotoModeAction(_p: FormState, f: FormData): Promise<FormState> {
   const mode = str(f, "photoMode");
   return run("clock.manage", "photo_mode", async (ctx) => {
-    await setPhotoMode(ctx, str(f, "establishmentId"), mode);
+    await setPhotoMode(ctx, str(f, "establishmentId"), mode, undefined, str(f, "photoReason"));
     return "Réglage de la photo enregistré.";
   });
 }

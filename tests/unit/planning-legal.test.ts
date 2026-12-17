@@ -82,3 +82,29 @@ describe("contrôles légaux du planning", () => {
     expect(msgs(ok).some((m) => m.includes("12 semaines"))).toBe(false);
   });
 });
+
+// Audit 60 métiers A-13 (v0.554) : temps partiel sans accord, une seule coupure par jour, de 2 h au plus (L3123-30).
+describe("temps partiel : coupures", () => {
+  const MON2 = "2026-12-14";
+  const s = (id: string, start: string, end: string) => ({
+    id,
+    employeeId: "p",
+    team: "Salle",
+    date: MON2,
+    startTime: start,
+    endTime: end,
+    breakMinutes: 0,
+  });
+  it("alerte sur une coupure de plus de 2 h ou sur deux coupures, seulement à temps partiel", () => {
+    const long = [s("a", "11:00", "14:00"), s("b", "18:00", "21:00")];
+    const rule = (opts: { partTime?: boolean }, sh = long) =>
+      checkEmployeeWeek("p", "Salle", MON2, sh, [], opts).filter((x) => x.rule === "temps_partiel");
+    expect(rule({ partTime: true })).toHaveLength(1);
+    expect(rule({ partTime: false })).toHaveLength(0);
+    expect(rule({ partTime: true }, [s("a", "11:00", "14:00"), s("b", "15:30", "18:00")])).toHaveLength(0);
+    expect(
+      rule({ partTime: true }, [s("a", "08:00", "09:00"), s("b", "10:00", "11:00"), s("c", "12:00", "13:00")])[0]
+        ?.message,
+    ).toMatch(/2 coupures/);
+  });
+});

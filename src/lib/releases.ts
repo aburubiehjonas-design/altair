@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.554.0",
+    date: "2026-12-18",
+    title: "Planning : temps partiel surveillé",
+    highlights: [
+      { text: "Temps partiel : alerte si la journée a deux coupures ou une coupure de plus de 2 h." },
+      { text: "Photo à chaque pointage : un motif écrit est demandé." },
+    ],
+  },
+  {
     version: "0.553.0",
     date: "2026-12-18",
     title: "HACCP : tablette plus discrète",

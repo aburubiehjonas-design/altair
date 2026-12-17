@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.554.0] — 18/12/2026 — Audit 60 métiers, lot 4 : RH légal
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 4 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-13** : planning d'un salarié à temps partiel (contrat de moins de 35 h) : alerte si la journée a plus d'une coupure ou une coupure de plus de 2 h (C. trav. L3123-30, à défaut d'accord), avec la bulle « ? ». Alerte seulement, jamais de blocage.
+- **A-14** : « Photo à chaque pointage » demande un motif écrit (10 caractères au moins), gardé au journal ; « Au hasard » reste le réglage par défaut.
+- Non repris : A-12 (entretiens professionnels masqués par choix du porteur), A-31 (les 2 jours de repos HCR, déjà contrôlés, couvrent les 35 h), A-32 (payer le SMIC plein à un mineur reste permis).
+- Aucune migration. K-573.
+
 ## [0.553.0] — 18/12/2026 — Audit 60 métiers, lot 3 : HACCP prêt pour l'inspecteur
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 3 ; Jonas, 18/12 : « Lance tout les lots… »)
