@@ -598,7 +598,8 @@ export async function runPennylaneSync(
               currency: sql`excluded.currency`,
               tax: sql`excluded.tax`,
               bankAccountRef: sql`excluded.bank_account_ref`,
-              raw: sql`excluded.raw`,
+              // Les marques posées par ALTAIR (`altair_*` : rapprochements, demande d'achat reliée…) survivent à la relecture.
+              raw: sql`excluded.raw || coalesce((select jsonb_object_agg(k, v) from jsonb_each(${schema.pennylaneRecords.raw}) as x(k, v) where k like 'altair\\_%'), '{}'::jsonb)`,
               lines: sql`coalesce(excluded.lines, ${schema.pennylaneRecords.lines})`,
               categories: sql`coalesce(excluded.categories, ${schema.pennylaneRecords.categories})`,
               syncedAt: at,

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken, syncPennylane } from "@/lib/services/finance/pennylane";
 import {
   categorizeInPennylane,
   createSupplierInPennylane,
@@ -21,6 +21,7 @@ let est: string, inv: string;
 const TOKEN = "pl_test_0123456789abcdefWXYZ";
 const calls: { method: string; path: string; body: unknown }[] = [];
 let gets = 0;
+let serveList = false;
 const res = (status: number, body = ""): Awaited<ReturnType<Fetcher>> => ({
   status,
   headers: { get: () => null },
@@ -50,7 +51,12 @@ const fake: Fetcher = async (url, init) => {
           { id: 11, name: "Boucherie" },
         ]),
       );
-    return res(404);
+    if (path === "/supplier_invoices" && serveList)
+      return res(
+        200,
+        list([{ id: 4701, invoice_number: "F-7", date: "2026-12-01", amount: "60.00", accounting_status: "complete" }]),
+      );
+    return res(200, list([]));
   }
   const body = init.body instanceof FormData ? "form" : init.body ? JSON.parse(String(init.body)) : null;
   calls.push({ method: init.method, path, body });
@@ -206,5 +212,22 @@ describe("Pennylane dans ALTAIR, lot 2 : fournisseurs", () => {
         "pennylane.supplier.create",
       ]),
     );
+  });
+
+  it("relire Pennylane garde les liens posés par ALTAIR (altair_*)", async () => {
+    await db
+      .update(schema.pennylaneRecords)
+      .set({
+        raw: { accounting_status: "draft", altair_purchase_request_id: "88", altair_matched_transactions: ["5"] },
+      })
+      .where(eq(schema.pennylaneRecords.id, inv));
+    serveList = true;
+    await syncPennylane(A.ctx, est, db, fake);
+    const [r] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, inv));
+    expect(r!.raw).toMatchObject({
+      accounting_status: "complete",
+      altair_purchase_request_id: "88",
+      altair_matched_transactions: ["5"],
+    });
   });
 });
