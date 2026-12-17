@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit complet lot 4 (Finance et Pennylane, v0.547) : FIN-02 à 05 (05 reporté), 07 à 18, 20 à 22.
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
 - [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).

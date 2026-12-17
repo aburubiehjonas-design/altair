@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
 import { Fragment } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -176,8 +177,8 @@ function afterTaxCard(cur: MyMoney["years"][number], total: ProfitLine, prevTota
     value,
     status: value === null ? "missing" : total.profitAfterTax.status,
     reliability: value === null ? "none" : total.profitAfterTax.reliability,
-    formula:
-      "Bénéfice avant impôt − impôt sur les sociétés estimé (taux de l'exercice : 15 % jusqu'à 42 500 €, puis 25 %)",
+    // FIN-09 : la formule suit les réglages réels de la société (taux personnalisés, société non soumise à l'IS).
+    formula: `Bénéfice avant impôt − ${total.tax.formula.charAt(0).toLowerCase()}${total.tax.formula.slice(1)}`,
   };
   const sh =
     value !== null && revenue?.value && !Money.of(revenue.value).isZero()
@@ -209,13 +210,16 @@ function briefOf(
   if (ca?.value) {
     const d = caPrev ? profitDelta(ca, caPrev) : null;
     out.push(
-      `Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})` : ""}.`,
+      `Vous avez vendu ${eur(ca.value)} HT${d?.pct && prev ? (Money.of(d.amount).isZero() ? `, autant qu'en ${prev.label}` : `, ${d.amount.startsWith("-") ? "moins" : "plus"} qu'en ${prev.label} (${evolutionText(d.pct)})`) : ""}.`,
     );
   }
   const pr = card(cur, "profit")?.amount;
   if (pr?.value)
     out.push(
-      `Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`,
+      // FIN-10 : une perte s'écrit comme une perte.
+      Money.of(pr.value).isNegative()
+        ? `Perte de ${eur(Money.of(pr.value).negate().toFixed())} avant impôt.`
+        : `Il vous reste ${eur(pr.value)} avant impôt${afterTax?.value ? `, ${eur(afterTax.value)} après impôt` : ""}.`,
     );
   const costs = ["payroll", "purchases"].map((k) => card(cur, k)).filter((c) => c?.share?.value);
   const top = costs.sort((a, b) => Number(b!.share!.value) - Number(a!.share!.value))[0];
@@ -224,7 +228,8 @@ function briefOf(
       `Votre plus gros poste : ${top.amount.label.toLowerCase()}, ${top.share!.value!.replace(".", ",")} % du CA.`,
     );
   const food = card(cur, "food");
-  if (food?.share?.value) out.push(`Food cost : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
+  if (food?.share?.value)
+    out.push(`Coût nourriture : ${food.share.value.replace(".", ",")} % du ${food.shareBase ?? "CA"}.`);
   return out.slice(0, 4);
 }
 
@@ -252,6 +257,7 @@ export default async function MyMoneyPage({
   const error = !canSales ? "Ces chiffres partent des ventes : il faut aussi le droit « Ventes »." : null;
   if (canSales && !scope.error)
     data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate });
+  const pennylaneOn = hasPermission(s.ctx, "bank.view") && (await pennylaneAnswers(s.ctx));
   const links: MoneyLinks | null = data ? await moneyLinks(s.ctx, scope.establishmentIds, data, todayParis()) : null;
 
   const q = (over: Record<string, string>) =>
@@ -300,6 +306,22 @@ export default async function MyMoneyPage({
         </div>
       )}
       {error && <Alert tone="warning" title={error} />}
+      {/* FIN-02 : sans fichier de caisse, le CA saisi par le comptable dans Pennylane reste visible (balance 706/707). */}
+      {cur && !cur.cards.find((c) => c.key === "revenue")?.amount.value && pennylaneOn && (
+        <div className="mb-4" data-section="revenue-from-accounting">
+          <Alert tone="info" title="Aucune vente de caisse sur la période">
+            Importez votre fichier de caisse pour le détail par jour et par heure. En attendant, le chiffre
+            d&apos;affaires saisi par votre comptable dans Pennylane est dans{" "}
+            <Link
+              href={`/finance/comptable?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to })}`}
+              className="font-semibold text-accent hover:underline"
+            >
+              Chiffres du comptable
+            </Link>
+            .
+          </Alert>
+        </div>
+      )}
 
       {cur && (
         <>

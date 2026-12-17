@@ -25,14 +25,14 @@ export default async function ImportPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const [accounts, imports] = await Promise.all([listAccounts(s.ctx, est.id), listImports(s.ctx, est.id)]);
-  const manage = hasPermission(s.ctx.role, "bank.manage");
+  const manage = hasPermission(s.ctx, "bank.manage");
   const removed = count(sp.supprime),
     reopened = count(sp.factures) ?? 0;
   const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "?");
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
+        eyebrow="ALTAIR Finance"
         title="Importer un relevé"
         actions={
           <EstablishmentPicker action="/banque/import" establishments={scope.establishments} selected={est.id} />

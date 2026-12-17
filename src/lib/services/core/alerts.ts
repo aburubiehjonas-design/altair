@@ -583,7 +583,7 @@ export async function listAlerts(
           kind: "marge",
           severity: margin.lt(target.minus(10)) ? "danger" : "warning",
           title: `${r.recipe.name} : marge ${margin.toString().replace(".", ",")} %`,
-          detail: `Objectif ${target.toString().replace(".", ",")} % · food cost ${r.cost.foodCostPct.toString().replace(".", ",")} %`,
+          detail: `Objectif ${target.toString().replace(".", ",")} % · coût nourriture ${r.cost.foodCostPct.toString().replace(".", ",")} %`,
           href: `/menus/${r.recipe.id}`,
           date: null,
         });
@@ -641,7 +641,9 @@ export async function listAlerts(
           hours
             ? `heures : ${fmtPayrollHours(hours.validated + hours.clock)} validées ou pointées, ${fmtPayrollHours(hours.planning)} planifiées`
             : null,
-          t.source === "budget" ? "seuil : objectif labor cost du budget" : "seuil : paramètre de masse salariale",
+          t.source === "budget"
+            ? "seuil : objectif coût du personnel du budget"
+            : "seuil : paramètre de masse salariale",
           "estimation, pas la paie",
         ]
           .filter(Boolean)

@@ -37,8 +37,8 @@ export default async function GooglePage({
   // Connexion directe (v0.280) : retour sur cette page, sans passer par la page « Comptes à relier » (masquée).
   const connectHref = "/connect/oauth/google?retour=/reputation/google";
   // Relier le compte Google : bouton unique « Se connecter avec Google » (Comptes à relier, ADR-142). Ici : fiche par établissement.
-  const canConnect = hasPermission(s.ctx.role, "connect.manage");
-  const canSync = hasPermission(s.ctx.role, "reviews.manage");
+  const canConnect = hasPermission(s.ctx, "connect.manage");
+  const canSync = hasPermission(s.ctx, "reviews.manage");
   let locations: Awaited<ReturnType<typeof listGoogleLocations>> = [];
   let locError: string | null = null;
   // Compte relié mais Google n'a pas encore ouvert les API Business Profile au projet d'ALTAIR (quota 0 ou API non activées).
