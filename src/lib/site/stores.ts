@@ -7,8 +7,8 @@
  *
  * État au 14/12/2026 :
  * - Google Play : les 5 applications sont publiées (fiches vérifiées le 14/12/2026, éditeur affiché KLENCIO / AJM).
- * - App Store : en validation chez Apple → « Bientôt ». Le jour de la publication, renseigner `appUrl`
- *   avec l'adresse apps.apple.com de chaque application (identifiant numérique Apple, pas le bundleId).
+ * - App Store : les 5 applications sont acceptées par Apple (« Prête pour la distribution », vu par le porteur le
+ *   17/12/2026) ; adresse apps.apple.com d'après l'identifiant numérique Apple de chaque application (`APPLE_APP_IDS`).
  *
  * Badges officiels : Apple et Google interdisent de modifier leurs badges et les réservent aux applications
  * réellement disponibles (sources lues le 14/12/2026). Une boutique « Bientôt » n'utilise donc jamais
@@ -33,9 +33,28 @@ export interface StoreListing {
   badge: string | null;
 }
 
+/** Identifiant numérique de chaque application sur l'App Store (App Store Connect, 12/12/2026), par bundleId. */
+export const APPLE_APP_IDS: Readonly<Record<string, string>> = {
+  "fr.ajm.altair.haccp": "6846224861",
+  "fr.ajm.altair.planning": "6846225258",
+  "fr.ajm.altair.marketing": "6846225104",
+  "fr.ajm.altair.pointeuse": "6846225476",
+  "fr.ajm.altair.commande": "6846225346",
+};
+
 /** Ordre imposé par Apple : l'App Store en premier dans une rangée de badges. */
 export const STORES: readonly StoreListing[] = [
-  { id: "app-store", name: "App Store", devices: "iPhone et iPad", appUrl: null, badge: null },
+  {
+    id: "app-store",
+    name: "App Store",
+    devices: "iPhone et iPad",
+    appUrl: (id) => {
+      const n = APPLE_APP_IDS[id];
+      if (!n) throw new Error(`Identifiant App Store inconnu pour ${id}`);
+      return `https://apps.apple.com/fr/app/id${n}`;
+    },
+    badge: null,
+  },
   {
     id: "google-play",
     name: "Google Play",

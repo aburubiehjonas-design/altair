@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.539.0] — 17/12/2026 — Site : les 5 applications sur l'App Store
+
+### Modifié
+- **Liens App Store** sur le site public (accueil, partie Applications, pied de page, FAQ) : les 5 applications sont acceptées par Apple (« Prête pour la distribution », 17/12/2026). `src/lib/site/stores.ts` : `APPLE_APP_IDS` (identifiants App Store Connect), adresse `https://apps.apple.com/fr/app/id<identifiant>`. Bouton texte « Disponible sur l'App Store » (pas de badge officiel déposé).
+- Test : `tests/unit/site-stores.test.ts`. Aucune migration.
+
 ## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 2 ; carte de Jonas : « Les 3 lots, un par un » ; serveur lu en lecture seule le 17/12 avec son accord)

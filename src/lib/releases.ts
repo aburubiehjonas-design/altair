@@ -17,6 +17,14 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.539.0",
+    date: "2026-12-17",
+    title: "Les 5 applications ALTAIR sont sur l'App Store",
+    highlights: [
+      { text: "HACCP, Planning, Pointeuse, Commande et Marketing s'installent maintenant sur iPhone et iPad depuis l'App Store, comme sur Android depuis Google Play. Les liens sont sur l'accueil du site." },
+    ],
+  },
+  {
     version: "0.538.0",
     date: "2026-12-17",
     title: "Serveur encore mieux protégé",
