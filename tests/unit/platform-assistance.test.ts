@@ -6,7 +6,7 @@ import {
   pairAssistanceVisits,
 } from "@/lib/platform/assistance";
 
-/** Audit admin, lot 2 (v0.529) : temps restant, motif, historique des assistances. */
+/** Audit admin, lot 2 (v0.528) : temps restant, motif, historique des assistances. */
 describe("assistance ALTAIR", () => {
   const t0 = new Date("2026-12-17T10:00:00Z");
   const at = (min: number) => new Date(t0.getTime() + min * 60_000);

@@ -94,7 +94,7 @@ export default function CguPage() {
           </a>
           , acceptés à l&apos;inscription.
         </p>
-        {/* Assistance (audit admin AD-15, v0.529) : texte validé par le porteur avant la mise en ligne. */}
+        {/* Assistance (audit admin AD-15, v0.528) : texte validé par le porteur avant la mise en ligne. */}
         <p data-cgu-assistance>
           Assistance : pour aider le client, l&apos;équipe ALTAIR peut ouvrir son compte, à sa demande ou pour corriger
           un problème sur son compte. Chaque connexion dure 2 heures au plus et est inscrite au journal du compte (date,

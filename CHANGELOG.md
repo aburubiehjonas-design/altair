@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.529.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
+## [0.528.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
 
 ### Ajouté (audit de l'espace administrateur du 16/12/2026, lot 2 ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
 - **AD-09** : liste des clients au téléphone en cartes (nom, ville, modules, groupe) avec « Se connecter » toujours visible ; plus de tableau coupé à droite.

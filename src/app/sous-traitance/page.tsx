@@ -46,7 +46,7 @@ export default function SousTraitancePage() {
             Ne traiter les données que sur instruction du restaurant, donnée par son usage d&apos;ALTAIR ; prévenir
             s&apos;il pense qu&apos;une instruction est illégale.
           </li>
-          {/* Assistance (audit admin AD-15, v0.529) : texte validé par le porteur avant la mise en ligne. */}
+          {/* Assistance (audit admin AD-15, v0.528) : texte validé par le porteur avant la mise en ligne. */}
           <li data-dpa-assistance>
             N&apos;ouvrir le compte du restaurant que pour l&apos;aider, à sa demande ou pour corriger un problème sur
             son compte ; chaque connexion dure 2 heures au plus et est inscrite à son journal.

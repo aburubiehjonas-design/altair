@@ -1,5 +1,5 @@
 /**
- * Règles pures de l'assistance ALTAIR (audit admin, lot 2, v0.529) : temps restant affiché dans le bandeau (AD-13),
+ * Règles pures de l'assistance ALTAIR (audit admin, lot 2, v0.528) : temps restant affiché dans le bandeau (AD-13),
  * motif facultatif écrit au journal (AD-14) et historique relu depuis le journal du client (AD-12).
  */
 
