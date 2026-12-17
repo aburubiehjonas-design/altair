@@ -1634,7 +1634,7 @@ export const RELEASES = [
         text: "Tableau de bord des achats : il est indiqué qu'il est calculé sur les commandes reçues.",
         href: "/achats/tableau-de-bord",
       },
-      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte.", href: "/affichage" },
+      { text: "Affichage sur téléphone : une famille de modèles à la fois, moins de texte." },
     ],
   },
   {
@@ -1755,19 +1755,17 @@ export const RELEASES = [
     highlights: [
       {
         text: "Ma charte : ajoutez votre logo, ALTAIR prend ses couleurs tout seul. Choisissez la police des titres et des textes.",
-        href: "/affichage/charte",
       },
       {
         text: "Chaque nouvelle affiche et chaque modèle sortent à vos couleurs, avec votre logo. Un bouton « Ma charte » remet une affiche à vos couleurs.",
       },
       {
         text: "Tous les formats : la même affiche en story, carré, portrait, Facebook, Google, A4 et chevalet A6. « Vers Google » la range dans vos photos d'actualités.",
-        href: "/affichage",
       },
       {
         text: "Vos photos sont retouchées automatiquement (lumière, couleurs, netteté), sans effet filtre. « Photo d'origine » la remet.",
       },
-      { text: "Ma carte : les couleurs de votre charte en pastilles, un clic pour les poser.", href: "/ma-carte" },
+      { text: "Ma carte : les couleurs de votre charte en pastilles, un clic pour les poser." },
     ],
   },
   {
@@ -1777,7 +1775,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Donnez des dates à chaque carte (Été, Hiver, Saint-Valentin… en une touche) : la carte du jour change toute seule.",
-        href: "/ma-carte",
       },
       { text: "Un seul QR code pour vos tables, imprimé une fois : il montre toujours la carte du jour." },
       { text: "« Sur Google » : votre carte et vos prix partent sur votre fiche Google, puis à chaque changement." },
@@ -1811,15 +1808,12 @@ export const RELEASES = [
     highlights: [
       {
         text: "Nouveau : Marketing › Calendrier. Choisissez un type (match, karaoké, brunch, Saint-Valentin, fête des mères…) et une date, c'est tout.",
-        href: "/calendrier-marketing",
       },
       {
         text: "Quelques jours avant, ALTAIR prépare l'affiche à imprimer, l'image Instagram avec sa légende prête à copier et l'actualité Google de l'événement.",
-        href: "/calendrier-marketing",
       },
       {
         text: "Bouton « Automatique » : les moments de l'année (Noël, Saint-Valentin, fête des mères…) s'ajoutent tout seuls.",
-        href: "/calendrier-marketing",
       },
       { text: "Une carte peut être choisie pour la durée de l'événement." },
     ],
@@ -2179,7 +2173,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Mes cartes s'affichent en vignettes, avec un badge « En ligne » et le nombre de plats épuisés du jour.",
-        href: "/ma-carte",
       },
       {
         text: "Onglet « En ligne » d'une carte : mettez-la en ligne en un clic, puis imprimez la planche de QR codes (4 chevalets A6) pour vos tables. Vos clients lisent la carte sur leur téléphone, toujours à jour.",
@@ -2199,11 +2192,9 @@ export const RELEASES = [
     highlights: [
       {
         text: "Marketing › Affichage : vos affiches en vignettes, et les modèles rangés en Événements, Menus et formules, Infos pratiques.",
-        href: "/affichage",
       },
       {
         text: "Nouveaux modèles de tous les jours : Horaires d'ouverture, Nous recrutons, Code Wi-Fi, Laissez-nous un avis, Allergènes, Vente à emporter.",
-        href: "/affichage",
       },
       {
         text: "QR code sur l'affiche : avis Google, page allergènes, Instagram, site, Wi-Fi (le téléphone se connecte en scannant) ou le lien de votre choix.",
@@ -2864,18 +2855,15 @@ export const RELEASES = [
     date: "2026-12-11",
     title: "Ma carte : modifiez votre carte librement",
     highlights: [
-      { text: "Zoomez sur la carte (boutons ou Ctrl + molette) pour travailler les détails.", href: "/ma-carte" },
+      { text: "Zoomez sur la carte (boutons ou Ctrl + molette) pour travailler les détails." },
       {
         text: "Cliquez sur un texte pour le choisir, puis glissez-le où vous voulez. Les flèches du clavier le déplacent au point près, un second clic change le texte.",
-        href: "/ma-carte",
       },
       {
         text: "Pour le texte choisi : taille, gras, italique, couleur, dupliquer, remettre d'origine ou supprimer.",
-        href: "/ma-carte",
       },
       {
         text: "Ajoutez un texte, un trait ou un rectangle (par exemple pour cacher une partie de la carte). Tout se retrouve dans le PDF à imprimer.",
-        href: "/ma-carte",
       },
     ],
   },
@@ -3234,7 +3222,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Polices des textes et du titre dans une liste déroulante, chaque nom écrit dans sa police.",
-        href: "/affichage",
       },
       { text: "20 polices gratuites de plus (calligraphie, craie, enseigne, bistrot…), aussi dans le PDF." },
       {
@@ -3249,7 +3236,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Un texte modifié garde la police de votre carte, à l'écran comme dans le PDF à imprimer.",
-        href: "/ma-carte",
       },
       {
         text: "Annuler et Rétablir au-dessus de la carte (ou Ctrl+Z et Ctrl+Y) pour revenir sur une modification ou la remettre.",
@@ -3511,7 +3497,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Ma carte : écrivez ce qu'il faut changer (« Enlève le tartare », « Ajoute burger du chef 18 € dans les plats », « croque à 13,50 », « +1 € sur les desserts », « Déplace X après Y ») et la carte change tout de suite.",
-        href: "/ma-carte",
       },
       {
         text: "Un plat ajouté prend la police, la taille et la couleur des autres plats de la rubrique ; un plat retiré fait remonter ceux du dessous.",
@@ -3731,7 +3716,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Dans « Changer tous les prix », choisissez « En € » pour ajouter ou retirer un montant à tous les prix (par exemple +1 €, +2 € ou -0,50 €), en plus du choix en %.",
-        href: "/ma-carte",
       },
     ],
   },
@@ -3769,15 +3753,12 @@ export const RELEASES = [
     highlights: [
       {
         text: "Reliez le compte Canva de votre établissement (un compte gratuit suffit) : un petit tutoriel vous guide, puis il disparaît.",
-        href: "/affichage",
       },
       {
         text: "« Modifier dans Canva » ouvre votre carte ou votre affiche dans Canva ; le bouton « Retour » de Canva la ramène dans ALTAIR, prête à imprimer.",
-        href: "/ma-carte",
       },
       {
         text: "« Créer dans Canva » démarre une carte ou une affiche vierge au bon format (A4, A3, Instagram, story, Facebook, Google).",
-        href: "/affichage",
       },
     ],
   },
@@ -3788,9 +3769,8 @@ export const RELEASES = [
     highlights: [
       {
         text: "Vous pouvez déposer une carte jusqu'à 25 Mo (5 Mo avant) : elle part en plusieurs morceaux et la progression s'affiche.",
-        href: "/ma-carte",
       },
-      { text: "Les cartes faites sur Canva avec des fondus ou des ombres se lisent sans erreur.", href: "/ma-carte" },
+      { text: "Les cartes faites sur Canva avec des fondus ou des ombres se lisent sans erreur." },
     ],
   },
   {
@@ -3800,7 +3780,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Chaque modèle d'affiche montre maintenant une petite image de l'affiche (titre, textes, couleurs) : vous voyez le style avant de choisir.",
-        href: "/affichage",
       },
     ],
   },
@@ -3828,7 +3807,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Dans Format, choisissez directement Instagram (carré, portrait, story), Facebook (publication, couverture d'événement) ou Google (actualité de votre fiche) : l'image PNG sort à la bonne taille.",
-        href: "/affichage",
       },
       {
         text: "12 polices au choix (élégante, condensée, manuscrite, ardoise, rétro…), visibles dès le clic sur l'affiche, et une police différente pour le titre si vous voulez.",
@@ -3842,7 +3820,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Déposez votre carte en PDF : la mise en page reste la vôtre et chaque texte se modifie à sa place, en cliquant dessus (même taille, même couleur).",
-        href: "/ma-carte",
       },
       { text: "Changez tous les prix en un geste (par exemple +3 %, arrondi aux 10 centimes)." },
       {
@@ -3908,7 +3885,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Dans l'éditeur d'affiche, choisissez un fond préparé par ALTAIR pour votre événement (plusieurs au choix), puis posez vos textes dessus.",
-        href: "/affichage",
       },
       {
         text: "Glissez un texte ou la photo sur l'aperçu pour le placer où vous voulez ; un voile de couleur réglable garde les textes lisibles.",
@@ -3925,7 +3901,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Écrivez votre affiche comme vous parlez (« soirée match PSG contre OM samedi 21h, pinte à 5 €, fond bleu marine, A3 ») : le modèle, les équipes, la date, l'offre, les couleurs et la taille se règlent seuls, et l'aperçu change à chaque mot que vous modifiez.",
-        href: "/affichage",
       },
       {
         text: "Vos retouches à la main restent quand vous changez la phrase. ALTAIR ne dessine pas d'image : ajoutez votre photo.",
@@ -3981,7 +3956,6 @@ export const RELEASES = [
     highlights: [
       {
         text: "Le module Marketing revient, en commençant par l'Affichage : 13 modèles d'affiches (soirée match, petit déjeuner, tea time, happy hour, karaoké, brunch, formule, menu et plat du jour, Saint-Valentin, réveillon, fermeture, événement libre).",
-        href: "/affichage",
       },
       {
         text: "Un match dans deux jours ? Choisissez l'événement, la date et l'heure : l'affiche est prête, il ne reste qu'à changer les équipes et l'offre.",

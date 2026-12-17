@@ -34,7 +34,7 @@ export default async function MarketingPage({
   return (
     <>
       <PageHeader
-        eyebrow="ALTAIR Marketing"
+        eyebrow="Marketing · Newsletter"
         title="Newsletter"
         description="Écrivez à vos clients qui ont donné leur accord : menu de saison, soirée, événement, anniversaire. Chaque e-mail contient un lien de désabonnement. Gmail envoie environ 500 e-mails par jour."
         actions={

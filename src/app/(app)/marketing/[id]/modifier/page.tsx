@@ -24,7 +24,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const counts = await segmentCounts(s.ctx, c.establishmentId, today);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Marketing" title={`Modifier « ${c.title} »`} />
+      <PageHeader eyebrow="Marketing · Newsletter" title={`Modifier « ${c.title} »`} />
       <Card className="max-w-3xl">
         <ActionForm
           action={updateCampaignAction}
