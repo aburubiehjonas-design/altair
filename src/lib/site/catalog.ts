@@ -460,9 +460,17 @@ export const APPS: { name: string; text: string; icon: string }[] = [
     text: "La semaine de l'équipe pour les responsables, et son planning pour chaque salarié.",
     icon: "/brand/apps/store/planning-144.webp",
   },
-  { name: "Marketing", text: "Avis Google, Instagram, Facebook et Mes fichiers.", icon: "/brand/apps/store/marketing-144.webp" },
+  {
+    name: "Marketing",
+    text: "Avis Google, Instagram, Facebook et Mes fichiers.",
+    icon: "/brand/apps/store/marketing-144.webp",
+  },
   { name: "Pointeuse", text: "La borne de pointage de l'établissement.", icon: "/brand/apps/store/pointeuse-144.webp" },
-  { name: "Commande", text: "Commander, réceptionner et compter l'inventaire.", icon: "/brand/apps/store/commande-144.webp" },
+  {
+    name: "Commande",
+    text: "Commander, réceptionner et compter l'inventaire.",
+    icon: "/brand/apps/store/commande-144.webp",
+  },
 ];
 
 export type RoleGroup = "Direction" | "Salle et cuisine" | "Gestion" | "Groupe";
