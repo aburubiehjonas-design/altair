@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
-import { paidPax, serviceLabel, stateLabel, totalMismatch } from "@/lib/groups/club";
+import { paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 
@@ -60,6 +60,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
   }
   const g = d.group;
   const mismatch = d.prices ? totalMismatch(g) : null;
+  const vat = d.prices ? vatSummary(g) : null;
   return (
     <>
       <PageHeader
@@ -125,7 +126,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
               </div>
             )}
             {g.info && (
-              <p className="mt-3 text-sm">
+              <p className="mt-3 whitespace-pre-line text-sm">
                 <b>Infos :</b> {g.info}
               </p>
             )}
@@ -133,7 +134,9 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
           <Card data-group-menu>
             <h2 className="mb-2 text-lead font-bold">{g.menuTitle ?? "Menu"}</h2>
             {g.menu ? (
-              <p className="whitespace-pre-line text-sm">{g.menu}</p>
+              <p className="whitespace-pre-line text-sm" data-group-menu-text>
+                {g.menu}
+              </p>
             ) : (
               <p className="text-sm text-muted">Donnée manquante</p>
             )}
@@ -149,22 +152,43 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
                 </span>
               </h2>
               <Row k="Prix par personne TTC" v={eur(g.pricePerPax)} />
-              {g.vat10PerPax !== null && <Row k="dont part TVA 10 %" v={eur(g.vat10PerPax)} />}
-              {g.vat20PerPax !== null && <Row k="dont part TVA 20 %" v={eur(g.vat20PerPax)} />}
+              {g.vat10PerPax !== null && <Row k="dont TTC à TVA 10 %" v={eur(g.vat10PerPax)} />}
+              {g.vat20PerPax !== null && <Row k="dont TTC à TVA 20 %" v={eur(g.vat20PerPax)} />}
               <Row k="Personnes facturées" v={paidPax(g)} />
               {g.childPrice !== null && <Row k="Prix enfant" v={eur(g.childPrice)} />}
               {(g.divers10 !== null || g.divers20 !== null) && (
-                <Row k="Divers" v={`${eur(g.divers10)} (10 %) · ${eur(g.divers20)} (20 %)`} />
+                <Row
+                  k="Divers"
+                  v={[
+                    g.divers10 !== null && `${eur(g.divers10)} (10 %)`,
+                    g.divers20 !== null && `${eur(g.divers20)} (20 %)`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
               )}
               <div className="mt-2 border-t border-border pt-2">
                 <Row k="Total TTC annoncé par le Club" v={<b>{eur(g.totalTtc)}</b>} />
               </div>
+              {vat && (
+                <div className="mt-2 border-t border-border pt-2" data-group-vat>
+                  <Row k="TTC à 10 %" v={formatEUR(vat.ttc10)} />
+                  <Row k="TTC à 20 %" v={formatEUR(vat.ttc20)} />
+                  <Row k="Montant HT" v={formatEUR(vat.ht)} />
+                  <Row k="Total TVA" v={formatEUR(vat.vat)} />
+                  <p className="text-xs text-muted">Synthèse recalculée par ALTAIR depuis la fiche du Club.</p>
+                </div>
+              )}
               {mismatch && (
                 <p className="mt-2 text-xs text-warning">
                   Le total annoncé ne correspond pas au calcul personnes facturées × prix : vérifiez avec le Club.
                 </p>
               )}
-              {g.billing && <p className="mt-2 text-xs text-muted">{g.billing}</p>}
+              {g.billing && (
+                <p className="mt-2 text-xs text-muted">
+                  Facturation : <span className="lowercase first-letter:uppercase">{g.billing}</span>
+                </p>
+              )}
               {d.hasPdf && (
                 <a
                   href={`/groupes/${d.id}/pdf`}

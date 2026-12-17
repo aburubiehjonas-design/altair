@@ -194,6 +194,38 @@ export function totalMismatch(g: ClubGroup): boolean | null {
   return !c.equals(Money.of(g.totalTtc).round());
 }
 
+/**
+ * Synthèse comptable recalculée depuis la fiche du Club : TTC à 10 % et à 20 % (part par personne × personnes facturées
+ * + divers), HT et TVA. null si les parts de TVA manquent, ou s'il y a des enfants payants (répartition non donnée).
+ */
+export function vatSummary(
+  g: Pick<
+    ClubGroup,
+    | "pax"
+    | "freePax"
+    | "childPax"
+    | "childFreePax"
+    | "childPrice"
+    | "vat10PerPax"
+    | "vat20PerPax"
+    | "divers10"
+    | "divers20"
+  >,
+): { ttc10: Money; ttc20: Money; ht: Money; vat: Money } | null {
+  if (g.vat10PerPax === null && g.vat20PerPax === null) return null;
+  if (g.childPax - g.childFreePax > 0 && g.childPrice !== null && !Money.of(g.childPrice).isZero()) return null;
+  const n = paidPax(g);
+  const part = (perPax: string | null, divers: string | null) => {
+    let t = perPax === null ? Money.zero() : Money.of(perPax).mul(n);
+    if (divers !== null) t = t.add(Money.of(divers));
+    return t.round();
+  };
+  const ttc10 = part(g.vat10PerPax, g.divers10);
+  const ttc20 = part(g.vat20PerPax, g.divers20);
+  const ht = ttc10.div("1.1").add(ttc20.div("1.2")).round();
+  return { ttc10, ttc20, ht, vat: ttc10.add(ttc20).sub(ht) };
+}
+
 /** Champs suivis d'une lecture à l'autre, avec leur libellé (historique des changements). */
 export const TRACKED_FIELDS = [
   ["day", "Date"],
@@ -207,6 +239,8 @@ export const TRACKED_FIELDS = [
   ["menu", "Menu"],
   ["pricePerPax", "Prix par personne"],
   ["childPrice", "Prix enfant"],
+  ["vat10PerPax", "Part TVA 10 % par personne"],
+  ["vat20PerPax", "Part TVA 20 % par personne"],
   ["divers10", "Divers TVA 10 %"],
   ["divers20", "Divers TVA 20 %"],
   ["totalTtc", "Total TTC"],
@@ -221,6 +255,15 @@ export interface FieldChange {
   after: string | null;
 }
 
+const MONEY_FIELDS: string[] = [
+  "pricePerPax",
+  "childPrice",
+  "vat10PerPax",
+  "vat20PerPax",
+  "divers10",
+  "divers20",
+  "totalTtc",
+];
 const show = (k: keyof ClubGroup, v: unknown): string | null => {
   if (v === null || v === undefined || v === "") return null;
   if (k === "arrivals")
@@ -231,8 +274,7 @@ const show = (k: keyof ClubGroup, v: unknown): string | null => {
     );
   if (k === "state") return stateLabel(v as GroupState);
   if (k === "service") return serviceLabel(v as GroupService) || null;
-  if (["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k))
-    return Money.of(v as string).toFixed();
+  if (MONEY_FIELDS.includes(k)) return Money.of(v as string).toFixed();
   return String(v);
 };
 
@@ -242,10 +284,7 @@ export function diffGroups(before: ClubGroup, after: ClubGroup): FieldChange[] {
   for (const [k, label] of TRACKED_FIELDS) {
     const a = show(k, before[k]),
       b = show(k, after[k]);
-    const same =
-      ["pricePerPax", "childPrice", "divers10", "divers20", "totalTtc"].includes(k) && a !== null && b !== null
-        ? toDecimal(a).equals(toDecimal(b))
-        : a === b;
+    const same = MONEY_FIELDS.includes(k) && a !== null && b !== null ? toDecimal(a).equals(toDecimal(b)) : a === b;
     if (!same) out.push({ field: k, label, before: a, after: b });
   }
   return out;
