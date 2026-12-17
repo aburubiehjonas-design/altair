@@ -107,7 +107,8 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
 }
 
 export type CreditEmailResult =
-  { emailed: true; to: string } | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
+  | { emailed: true; to: string }
+  | { emailed: false; reason: "sans_adresse" | "sans_boite" | "adresse_invalide" };
 
 /**
  * Envoie la demande d'avoir au fournisseur depuis la boîte d'envoi du restaurant (adresse de la fiche, sinon boîte

@@ -741,3 +741,159 @@ export async function importInvoiceToPennylane(
   });
   return row?.id ?? id;
 }
+
+/* ───────── Lot 3 Pennylane dans ALTAIR : banque (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
+
+/** Opération bancaire Pennylane de l'organisation, établissement contrôlé, jeton déchiffré. */
+async function txTarget(ctx: AccessContext, recordId: string, dbx: DB) {
+  assertPermission(ctx, "pennylane.write");
+  const R = schema.pennylaneRecords;
+  const [t] = await dbx
+    .select()
+    .from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, recordId), eq(R.kind, "transaction")));
+  if (!t) throw new PennylaneError("Opération bancaire introuvable.");
+  await requireEstablishment(ctx, t.establishmentId, dbx);
+  if (!/^\d+$/.test(t.externalId)) throw new PennylaneError("Cette opération n'a pas d'identifiant Pennylane.");
+  const c = await connection(ctx, t.establishmentId, dbx);
+  if (!c?.secretEnc || c.status === "disabled")
+    throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  return { t, token: open(c.secretEnc), connId: c.id };
+}
+
+/** Classer une opération bancaire (PUT /transactions/{id}/categories, toute l'opération ; scope transactions:all). */
+export async function categorizeTransactionInPennylane(
+  ctx: AccessContext,
+  recordId: string,
+  category: { id: string; label: string; groupId: string | null },
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(category.id)) throw new PennylaneError("Catégorie inconnue.", 422);
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  await write(
+    connId,
+    token,
+    "PUT",
+    `/transactions/${t.externalId}/categories`,
+    [{ id: Number(category.id), weight: "1" }],
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  const next = [{ id: category.id, label: category.label.slice(0, 150), weight: "1", groupId: category.groupId }];
+  await dbx
+    .update(R)
+    .set({ categories: next })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.categorize",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: { categories: t.categories ?? null },
+    after: { label: t.label, categories: next },
+  });
+}
+
+/** Justifier une opération par une facture (fournisseur pour une sortie, client pour une entrée). */
+export async function matchInvoiceToTransaction(
+  ctx: AccessContext,
+  recordId: string,
+  invoiceRecordId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  const R = schema.pennylaneRecords;
+  const [inv] = await dbx
+    .select()
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.id, invoiceRecordId),
+        eq(R.establishmentId, t.establishmentId),
+      ),
+    );
+  if (!inv || !["supplier_invoice", "customer_invoice"].includes(inv.kind) || !/^\d+$/.test(inv.externalId))
+    throw new PennylaneError("Facture introuvable.");
+  const base = inv.kind === "supplier_invoice" ? "supplier_invoices" : "customer_invoices";
+  await write(
+    connId,
+    token,
+    "POST",
+    `/${base}/${inv.externalId}/matched_transactions`,
+    { transaction_id: Number(t.externalId) },
+    dbx,
+    fetcher,
+  );
+  await dbx
+    .update(R)
+    .set({
+      raw: sql`jsonb_set(jsonb_set(${R.raw}, '{reconciled}', 'true'::jsonb), '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) || to_jsonb(${t.externalId}::text))`,
+    })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, inv.id)));
+  await dbx
+    .update(R)
+    .set({ raw: sql`jsonb_set(${R.raw}, '{attachment_required}', 'false'::jsonb)` })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.id, t.id)));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.match_invoice",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: null,
+    after: { transaction: t.externalId, invoice: inv.externalId, kind: inv.kind, number: inv.number },
+  });
+}
+
+/** Défaire la justification d'une opération (DELETE /{supplier|customer}_invoices/{id}/matched_transactions/{tx}). */
+export async function unmatchInvoiceFromTransaction(
+  ctx: AccessContext,
+  recordId: string,
+  invoice: { type: "supplier" | "customer"; id: string },
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+) {
+  if (!/^\d+$/.test(invoice.id)) throw new PennylaneError("Facture introuvable.");
+  const { t, token, connId } = await txTarget(ctx, recordId, dbx);
+  const base = invoice.type === "supplier" ? "supplier_invoices" : "customer_invoices";
+  await write(
+    connId,
+    token,
+    "DELETE",
+    `/${base}/${invoice.id}/matched_transactions/${t.externalId}`,
+    null,
+    dbx,
+    fetcher,
+  );
+  const R = schema.pennylaneRecords;
+  await dbx
+    .update(R)
+    .set({
+      raw: sql`jsonb_set(${R.raw}, '{altair_matched_transactions}', coalesce(${R.raw}->'altair_matched_transactions', '[]'::jsonb) - ${t.externalId}::text)`,
+    })
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, t.establishmentId),
+        eq(R.kind, `${invoice.type}_invoice`),
+        eq(R.externalId, invoice.id),
+      ),
+    );
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pennylane.transaction.unmatch_invoice",
+    entityType: "pennylane_record",
+    entityId: t.id,
+    establishmentId: t.establishmentId,
+    before: { invoice: invoice.id, type: invoice.type },
+    after: { transaction: t.externalId },
+  });
+}

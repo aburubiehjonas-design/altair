@@ -868,6 +868,7 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
             date: iso(8),
             label: "PRLV SEPA BOUCHERIE DEMO",
             amount: "-1250.00",
+            attachment_required: true,
             bank_account: { id: 31 },
             supplier: { id: 2 },
             categories: [],
@@ -885,12 +886,15 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
             date: iso(12),
             label: "VIR LOYER SCI DEMO",
             amount: "-3200.00",
+            attachment_required: true,
             bank_account: { id: 31 },
             categories: [],
           },
         ],
       },
     };
+  if (/^\/transactions\/\d+\/matched_invoices$/.test(path))
+    return { status: 200, body: { has_more: false, next_cursor: null, items: [] } };
   if (path === "/bank_accounts")
     return {
       status: 200,

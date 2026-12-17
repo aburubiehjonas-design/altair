@@ -48,13 +48,13 @@ async function cached<T>(
 
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null);
 
-/** Catégories de dépenses Pennylane (hors catégories de recettes), par ordre alphabétique. */
-export async function pennylaneCategories(
+/** Toutes les catégories Pennylane (recettes et dépenses), par ordre alphabétique. */
+export async function pennylaneAllCategories(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
-): Promise<PlCategory[] | null> {
+): Promise<(PlCategory & { direction: "in" | "out" | null })[] | null> {
   return cached(
     ctx,
     establishmentId,
@@ -62,17 +62,28 @@ export async function pennylaneCategories(
     async (token) => {
       const { items } = await pennylaneList(token, "/categories", fetcher);
       return items
-        .filter((o) => o.direction !== "cash_in")
         .map((o) => ({
           id: str(o.id) ?? "",
           label: (str(o.label) ?? "").slice(0, 150),
           groupId: str((o.category_group as Record<string, unknown> | null)?.id),
+          direction: o.direction === "cash_in" ? ("in" as const) : o.direction === "cash_out" ? ("out" as const) : null,
         }))
         .filter((c) => /^\d+$/.test(c.id) && c.label)
         .sort((a, b) => a.label.localeCompare(b.label, "fr"));
     },
     dbx,
   );
+}
+
+/** Catégories de dépenses Pennylane (hors catégories de recettes), par ordre alphabétique. */
+export async function pennylaneCategories(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: Fetcher,
+): Promise<PlCategory[] | null> {
+  const all = await pennylaneAllCategories(ctx, establishmentId, dbx, fetcher);
+  return all?.filter((c) => c.direction !== "in").map(({ id, label, groupId }) => ({ id, label, groupId })) ?? null;
 }
 
 /** Fournisseurs Pennylane, par ordre alphabétique. */

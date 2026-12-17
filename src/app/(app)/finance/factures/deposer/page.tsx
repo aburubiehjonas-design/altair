@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { addDays } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { pennylaneSuppliers } from "@/lib/services/finance/pennylane-lists";
+import { operationDetail } from "@/lib/services/finance/bank-operations";
+import { Money } from "@/lib/finance";
 import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { depositAction } from "./actions";
@@ -42,13 +44,25 @@ export default async function DepositPage({
   const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(() => null) : null;
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   const today = todayParis();
+  // Justificatif d'une opération bancaire (lot 3) : montant et date repris de l'opération, puis rapprochement.
+  const op =
+    typeof sp.tx === "string" && /^[0-9a-f-]{36}$/i.test(sp.tx)
+      ? await operationDetail(s.ctx, sp.tx).catch(() => null)
+      : null;
+  const opAmount = op?.record.amount ? Money.of(op.record.amount) : null;
+  const prefillAmount = opAmount
+    ? (opAmount.isNegative() ? opAmount.negate() : opAmount).toFixed().replace(".", ",")
+    : "";
+  const prefillDate = op?.record.date ?? today;
 
   return (
     <>
       <PageHeader
         eyebrow="Finance › Factures"
         title="Déposer une facture"
-        description="Le fichier part dans Pennylane."
+        description={
+          op ? `Justificatif de « ${op.record.label ?? "l'opération"} ».` : "Le fichier part dans Pennylane."
+        }
         actions={
           <Link
             href="/finance/factures"
@@ -87,6 +101,7 @@ export default async function DepositPage({
         ) : (
           <form action={depositAction} className="space-y-4" data-form="deposit">
             <input type="hidden" name="e" value={est} />
+            {op && <input type="hidden" name="tx" value={op.record.id} />}
             <div>
               <Label htmlFor="d-file">Facture (PDF ou photo)</Label>
               <input
@@ -122,7 +137,14 @@ export default async function DepositPage({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="d-amount">Montant TTC (€)</Label>
-                <Input id="d-amount" name="amount" inputMode="decimal" required pattern="\d{1,7}([.,]\d{1,2})?" />
+                <Input
+                  id="d-amount"
+                  name="amount"
+                  inputMode="decimal"
+                  required
+                  pattern="\d{1,7}([.,]\d{1,2})?"
+                  defaultValue={prefillAmount}
+                />
               </div>
               <div>
                 <Label htmlFor="d-vat">TVA</Label>
@@ -136,11 +158,11 @@ export default async function DepositPage({
               </div>
               <div>
                 <Label htmlFor="d-date">Date</Label>
-                <Input id="d-date" name="date" type="date" defaultValue={today} required />
+                <Input id="d-date" name="date" type="date" defaultValue={prefillDate} required />
               </div>
               <div>
                 <Label htmlFor="d-deadline">Échéance</Label>
-                <Input id="d-deadline" name="deadline" type="date" defaultValue={addDays(today, 30)} required />
+                <Input id="d-deadline" name="deadline" type="date" defaultValue={addDays(prefillDate, 30)} required />
               </div>
             </div>
             <div>
