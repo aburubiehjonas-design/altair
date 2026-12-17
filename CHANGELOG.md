@@ -1,9 +1,20 @@
 # Journal des modifications
 
+## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 2 ; carte de Jonas : « Les 3 lots, un par un » ; serveur lu en lecture seule le 17/12 avec son accord)
+- **S-04 / S-12** : `deploy/durcir-nginx.sh` (à lancer une fois avec l'accord du porteur) : version de Nginx cachée et limites de débit par IP sur les seuls sites ALTAIR (30 requêtes/s avec réserve, 10 envois/min sur connexion, inscription, mot de passe, tablette, signature, contrôleur), réponse 429. Klencio non touché.
+- **Seuils de connexion secrets** : `deploy.sh` tire une fois au hasard, dans des plages sûres, les seuils `ALTAIR_LOGIN_*` et les garde dans `.env` (lus par l'application, absents du dépôt public).
+- **S-05** : toutes les actions GitHub épinglées par empreinte de commit (Dependabot les met à jour).
+- **S-09** : serveur vérifié (SSH par clé, pare-feu, fail2ban, mises à jour automatiques, Docker sans root, `.env` en 600).
+- **S-01** : 2 anciennes clés de déploiement retirées du serveur (17/12, accord du porteur) ; **S-04 / S-12** appliqués sur le serveur le 17/12 (tous les sites répondent comme avant). **S-06** gardé (voir K-558).
+- Aucune migration. ADR-315, K-558.
+
 ## [0.537.0] — 17/12/2026 — Confidentialité : données reçues de Google
 
 ### Ajouté (validation de l'application Google d'ALTAIR demandée par Jonas le 17/12)
 - Section « 4. Données reçues de Google » sur `/confidentialite` (ancre `#donnees-google`) : droits demandés (openid, email, profile, business.manage), ce qu'ALTAIR lit et en fait, ce qu'il ne fait jamais, jetons chiffrés, déconnexion qui révoque l'accès et efface les avis lus, et la déclaration exigée par Google (« Google API Services User Data Policy, including the Limited Use requirements »). Sections suivantes renumérotées. Aucune migration.
+
 ## [0.536.0] — 17/12/2026 — Sécurité, lot 1 : fermer les portes de l'appli
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 1 ; carte de Jonas : « Les 3 lots, un par un » ; retour du test d'intrusion du 17/12)
