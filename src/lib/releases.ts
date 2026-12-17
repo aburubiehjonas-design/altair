@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.550.0",
+    date: "2026-12-17",
+    title: "Finitions : IA, clavier et noms",
+    highlights: [
+      { text: "La lecture des bons de livraison par l'IA marche de nouveau, avec la lecture locale en secours." },
+      { text: "Au clavier : un lien « Aller au contenu » et un contour visible partout." },
+      { text: "Un seul nom par écran : Fiches techniques, Clients, Notifications." },
+      { text: "Tout nouveau mot de passe compte au moins 12 caractères ; les vôtres restent valables." },
+    ],
+  },
+  {
     version: "0.549.0",
     date: "2026-12-17",
     title: "Serveur et applis : plus solides",

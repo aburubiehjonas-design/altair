@@ -590,7 +590,7 @@ export default async function EmployeePage({
                         origin={origin}
                         hidden={hiddenParts}
                       />
-                      <PasswordField hint="Le salarié se connecte avec son e-mail et ce mot de passe (6 caractères au moins). Laissé vide : un lien d'invitation lui permet de choisir le sien." />
+                      <PasswordField hint="Le salarié se connecte avec son e-mail et ce mot de passe (12 caractères au moins). Laissé vide : un lien d'invitation lui permet de choisir le sien." />
                     </ActionForm>
                   )}
                   {access.linked && access.active && (!!access.lastLoginAt || access.shared) && access.parts && (
@@ -767,7 +767,7 @@ function PasswordField({ hint, required }: { hint: string; required?: boolean })
         name="password"
         type="text"
         autoComplete="new-password"
-        minLength={6}
+        minLength={12}
         maxLength={256}
         required={required}
         spellCheck={false}

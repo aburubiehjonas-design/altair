@@ -116,7 +116,7 @@ describe("Accès salarié", () => {
     const r2 = await grantEmployeeAccess(A.ctx, cook);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local" });
     expect(await inviteLinkStatus("jeton-inconnu")).toEqual({ status: "invalid" });
-    await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/6 caractères/);
+    await expect(acceptInvite(r2.token!, "court", META)).rejects.toThrow(/12 caractères/);
     const s = await acceptInvite(r.token!, "MotDePasseInes-2026", META);
     expect(s.ok).toBe(true);
     // Accès créé : chaque lien de ce compte mène désormais à la connexion, aucun ne refixe le mot de passe.

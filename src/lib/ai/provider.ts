@@ -174,7 +174,7 @@ const NOTE_TOOL: AiTool = {
 
 const NOTE_PROMPT =
   "Lis ce bon de livraison de fournisseur de restaurant. Recopie chaque ligne de produit livré : libellé, référence, quantité livrée, unité, prix unitaire HT et montant HT, " +
-  "exactement comme écrits (pas de calcul, pas de correction). Une valeur illisible ou absente vaut null. Ignore les totaux, la TVA, les consignes et les frais de port. Appelle l'outil bon_de_livraison.";
+  "exactement comme écrits (pas de calcul, pas de correction). Une valeur illisible ou absente vaut null. Ignore les totaux, la TVA, les consignes et les frais de port. Réponds uniquement en appelant l'outil bon_de_livraison, sans texte autour.";
 
 const decStr = (v: unknown) => {
   if (typeof v !== "string" && typeof v !== "number") return null;
@@ -246,7 +246,8 @@ export async function readDeliveryNote(
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       tools: [NOTE_TOOL],
-      tool_choice: { type: "tool", name: NOTE_TOOL.name },
+      // claude-opus-5-5 refuse un outil imposé (400, audit IA-01) : choix libre, la consigne demande l'outil.
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: [block, { type: "text", text: NOTE_PROMPT }] }],
     });
   } catch (e) {
@@ -294,7 +295,7 @@ const POST_SYSTEM =
   "Tu rédiges les actualités Google (Google Business Profile) d'un restaurant. Règles : n'utilise QUE les faits fournis, " +
   "n'invente aucun prix, aucune date, aucun plat, aucune promotion ; aucun nom de client ; aucun lien ni numéro de téléphone (le bouton d'action est géré à part) ; " +
   "pas de hashtag ; ton chaleureux et professionnel ; 1 500 caractères au plus ; n'emploie aucun des mots interdits donnés ; " +
-  "ne reprends pas les tournures des dernières actualités. Appelle l'outil actualite_google.";
+  "ne reprends pas les tournures des dernières actualités. Réponds uniquement en appelant l'outil actualite_google, sans texte autour.";
 
 /** Texte d'une actualité Google proposé par le modèle à partir des faits réunis par ALTAIR. Transport simulé : texte déterministe. */
 export async function suggestGooglePost(
@@ -340,7 +341,7 @@ export async function suggestGooglePost(
       fallbacks: "default",
       system: [{ type: "text", text: POST_SYSTEM }],
       tools: [POST_TOOL],
-      tool_choice: { type: "tool", name: POST_TOOL.name },
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: user }],
     });
   } catch (e) {

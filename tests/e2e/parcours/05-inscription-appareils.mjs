@@ -385,7 +385,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await p.waitForURL(BASE + "/");
       await p.goto(BASE + "/achats/catalogue");
       const tabs = p.locator('nav[aria-label="Module Achats"]');
-      for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Recettes"])
+      for (const name of ["Commande", "Réception", "Achats", "Inventaire", "Fiches"])
         await tabs.getByRole("link", { name }).waitFor();
       await tabs.locator("[data-module-more]").getByText("Plus").waitFor(); // UX-02 : « Plus » ouvre le menu
       await shot(p, "18i-commander-telephone");
@@ -401,7 +401,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         .getByRole("link", { name: /Terminés/ })
         .waitFor();
       await shot(p, "18k-inventaires-telephone");
-      await tabs.getByRole("link", { name: "Recettes" }).click();
+      await tabs.getByRole("link", { name: "Fiches" }).click();
       await p.waitForURL(/\/menus/);
       await p.locator("[data-recipe-cards]").waitFor();
       await shot(p, "18l-recettes-telephone");

@@ -18,7 +18,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: { default: "ALTAIR — Restaurant Operating System", template: "%s · ALTAIR" },
+  title: { default: "ALTAIR — Gestion du restaurant", template: "%s · ALTAIR" },
   description: "Tout voir. Tout comprendre. Tout anticiper.",
   applicationName: "ALTAIR",
   manifest: "/manifest.webmanifest",

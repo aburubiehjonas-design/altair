@@ -56,7 +56,7 @@ export function AuthShell({
           </ul>
         </div>
         <div className="relative mt-auto pt-10 text-xs text-muted">
-          <p>{ALTAIR_COPYRIGHT} · Restaurant Operating System</p>
+          <p>{ALTAIR_COPYRIGHT} · Gestion du restaurant</p>
           <p className="mt-1" data-brand-origin>
             {ALTAIR_ORIGIN}
           </p>

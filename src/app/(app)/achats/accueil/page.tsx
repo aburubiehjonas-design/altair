@@ -149,7 +149,7 @@ export default async function PurchasingHome({
         ]
       : []),
     ...(hasPermission(s.ctx, "recipes.view")
-      ? [{ href: "/menus", title: "Recettes", value: "", hint: "", icon: ChefHat }]
+      ? [{ href: "/menus", title: "Fiches techniques", value: "", hint: "", icon: ChefHat }]
       : []),
   ];
   // Le reste du module, en deux entrées (audit Achats A-02) : chaque page y retrouve ses onglets.

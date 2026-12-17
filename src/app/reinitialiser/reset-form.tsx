@@ -45,9 +45,9 @@ export function ResetForm() {
       </div>
       <div>
         <Label htmlFor="password" required>
-          Nouveau mot de passe (6 caractères minimum)
+          Nouveau mot de passe (12 caractères minimum)
         </Label>
-        <Input id="password" name="password" type="password" required minLength={6} autoComplete="new-password" />
+        <Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" />
       </div>
       <div>
         <Label htmlFor="confirm" required>

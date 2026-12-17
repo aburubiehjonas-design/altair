@@ -34,7 +34,7 @@ export function EstablishmentSelect({
           name="e"
           defaultValue={selected}
           onChange={() => form.current?.requestSubmit()}
-          className="h-10 min-w-0 flex-1 truncate border-0 bg-transparent pr-7 text-sm font-semibold text-fg focus:ring-0"
+          className="h-10 min-w-0 flex-1 truncate border-0 bg-transparent pr-7 text-sm font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {establishments.map((e) => (
             <option key={e.id} value={e.id}>

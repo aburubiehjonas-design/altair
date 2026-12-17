@@ -246,11 +246,11 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </div>
         {field("email", "Adresse e-mail de connexion", 200, { required: true, type: "email", autoComplete: "email" })}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("password", "Mot de passe (6 caractères minimum)", 256, {
+          {field("password", "Mot de passe (12 caractères minimum)", 256, {
             required: true,
             type: "password",
             autoComplete: "new-password",
-            minLength: "6",
+            minLength: "12",
           })}
           {field("confirm", "Confirmer le mot de passe", 256, {
             required: true,

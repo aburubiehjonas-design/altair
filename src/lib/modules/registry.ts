@@ -616,7 +616,7 @@ export const MODULES: readonly ModuleDef[] = [
   },
   {
     slug: "clientele",
-    label: "Clientèle",
+    label: "Clients",
     group: "Clients",
     icon: "Contact",
     phase: 7,

@@ -73,7 +73,7 @@ beforeAll(async () => {
         contract,
       })
     ).id;
-    await grantEmployeeAccess(A.ctx, ids[k]!, undefined, ["planning"], "soleil75");
+    await grantEmployeeAccess(A.ctx, ids[k]!, undefined, ["planning"], "soleil75-paris");
   }
   shiftIds.eva = (
     await createShift(A.ctx, {

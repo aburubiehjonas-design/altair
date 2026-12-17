@@ -69,11 +69,11 @@ async function ctxOf(employeeId: string): Promise<AccessContext> {
 describe("Application salarié « Mon planning » : accès créé par le responsable", () => {
   it("e-mail + mot de passe choisis par le responsable : connexion immédiate, sans lien d'invitation, planning seul", async () => {
     await expect(grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "12345")).rejects.toThrow(
-      /6 caractères/,
+      /12 caractères/,
     );
-    const r = await grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "soleil75");
+    const r = await grantEmployeeAccess(A.ctx, ids.eva!, undefined, ["planning"], "soleil75-paris");
     expect(r).toMatchObject({ token: null, reason: "password", passwordSet: true });
-    expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(true);
+    expect((await login("eva@test.local", "soleil75-paris", meta)).ok).toBe(true);
     const c = await ctxOf(ids.eva!);
     expect(isPlanningOnly(c)).toBe(true);
     for (const p of ["haccp.view", "tasks.do", "cash.count", "feedback.use", "team.view"] as const)
@@ -88,7 +88,7 @@ describe("Application salarié « Mon planning » : accès créé par le respons
   });
 
   it("le salarié ne voit que ses propres shifts, une fois la semaine publiée", async () => {
-    await grantEmployeeAccess(A.ctx, ids.leo!, undefined, ["planning"], "leo123");
+    await grantEmployeeAccess(A.ctx, ids.leo!, undefined, ["planning"], "leo-planning-2026");
     await createShift(A.ctx, {
       establishmentId: est,
       employeeId: ids.eva!,
@@ -116,11 +116,11 @@ describe("Application salarié « Mon planning » : accès créé par le respons
   });
 
   it("mot de passe oublié : le responsable en choisit un nouveau, les sessions du salarié sont fermées", async () => {
-    const before = await login("eva@test.local", "soleil75", meta);
+    const before = await login("eva@test.local", "soleil75-paris", meta);
     expect(before.ok).toBe(true);
-    await setEmployeePassword(A.ctx, ids.eva!, "nouveau1");
-    expect((await login("eva@test.local", "soleil75", meta)).ok).toBe(false);
-    expect((await login("eva@test.local", "nouveau1", meta)).ok).toBe(true);
+    await setEmployeePassword(A.ctx, ids.eva!, "nouveau-mot-2026");
+    expect((await login("eva@test.local", "soleil75-paris", meta)).ok).toBe(false);
+    expect((await login("eva@test.local", "nouveau-mot-2026", meta)).ok).toBe(true);
     const audit = await db
       .select()
       .from(schema.auditLog)
@@ -148,7 +148,7 @@ describe("Application salarié « Mon planning » : accès créé par le respons
       .where(eq(schema.users.id, u!.id));
     expect(after!.h).toBe("x");
     // Un responsable sans le droit de gérer l'équipe ne change aucun mot de passe.
-    await expect(setEmployeePassword({ ...A.ctx, role: "staff" }, ids.eva!, "autre12")).rejects.toThrow();
+    await expect(setEmployeePassword({ ...A.ctx, role: "staff" }, ids.eva!, "autre-mot-2026")).rejects.toThrow();
   });
 });
 
