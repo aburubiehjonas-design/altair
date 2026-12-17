@@ -337,6 +337,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
               "/stocks/pertes",
               "/stocks/ratio-matiere",
               "/stocks/ecarts",
+              "/stocks/dates-limites",
             ]),
           ]
         : []),

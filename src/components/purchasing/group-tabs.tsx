@@ -1,7 +1,9 @@
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { Suspense } from "react";
 import { PurchasingGroupTabsClient, type PurchasingGroup } from "./group-tabs-client";
+import { ReservedNotice } from "./reserved-notice";
 
 /**
  * Groupes du menu Achats des restaurants (audit Achats A-01, 14/12/2026) : le menu n'a plus que les gestes du quotidien ;
@@ -19,6 +21,7 @@ export async function PurchasingGroupTabs() {
             { href: "/stocks/inventaires", label: "Inventaires" },
             { href: "/stocks/pertes", label: "Pertes" },
             { href: "/stocks/ratio-matiere", label: "Ratio matière", also: ["/stocks/ecarts"] },
+            { href: "/stocks/dates-limites", label: "Dates limites" },
           ]
         : [],
     },
@@ -43,5 +46,12 @@ export async function PurchasingGroupTabs() {
       ],
     },
   ];
-  return <PurchasingGroupTabsClient groups={groups} />;
+  return (
+    <>
+      <PurchasingGroupTabsClient groups={groups} />
+      <Suspense fallback={null}>
+        <ReservedNotice />
+      </Suspense>
+    </>
+  );
 }

@@ -5,6 +5,7 @@
  * propose la place à la liste d'attente et confirme l'annulation au client par e-mail.
  * Page sans session : la réservation est retrouvée par son jeton (64 caractères aléatoires) et rien d'autre n'est exposé.
  */
+import { reservationNoticeHref } from "@/lib/reservations/links";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -121,7 +122,7 @@ export async function publicCancelReservation(token: string, meta: Meta, now = n
       kind: "reservation_annulee_client",
       title: `Réservation annulée par le client : ${r.name}, ${r.covers} pers.`,
       body: `${frDay} à ${r.time.replace(":", " h ")} · ${e.name}. Les tables sont libérées.`,
-      href: `/reservations?e=${r.establishmentId}&d=${r.day}`,
+      href: reservationNoticeHref(r.establishmentId, r.day),
     });
     // Place libérée proposée à la liste d'attente (v0.162). Pas de personne connectée : audit sans auteur.
     const system = {
