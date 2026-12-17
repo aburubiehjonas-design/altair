@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.531.0] — 17/12/2026 — Lien d'invitation d'un gérant de groupe
+
+### Corrigé (captures de Jonas du 17/12 : lien de « Ajouter un gérant » refusé)
+- Le gérant d'un groupe d'établissements reçoit un accès Directeur dans chaque compte client du groupe ; la règle « compte déjà utilisé dans une autre organisation » refusait donc toujours son lien /bienvenue. Les accès ouverts par un groupe (`viaGroup`) ne comptent plus dans cette règle pour le lien d'invitation (`hasOwnMembershipOutside`) ; un accès propre à un autre restaurant la déclenche toujours.
+- Test : `tests/integration/establishment-groups.test.ts` (le lien du gérant est valable). Aucune migration.
+
 ## [0.530.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
 
 ### Corrigé (capture de Jonas du 17/12 : « Ce lien n'est plus valable » en ouvrant un lien /bienvenue)

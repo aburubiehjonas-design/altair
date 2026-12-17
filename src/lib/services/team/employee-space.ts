@@ -1606,6 +1606,26 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
 type InviteRow = typeof schema.accountInvites.$inferSelect;
 
 /**
+ * Accès propre à une autre organisation. Les accès ouverts par un groupe d'établissements d'Admin ALTAIR (`viaGroup`)
+ * ne comptent pas : le gérant d'un groupe a un accès dans chaque compte client du groupe, et son lien d'invitation
+ * doit lui permettre de choisir son mot de passe (v0.530).
+ */
+async function hasOwnMembershipOutside(dbx: DB, userId: string, organizationId: string) {
+  const [r] = await dbx
+    .select({ id: schema.memberships.id })
+    .from(schema.memberships)
+    .where(
+      and(
+        eq(schema.memberships.userId, userId),
+        sql`${schema.memberships.organizationId} <> ${organizationId}`,
+        eq(schema.memberships.viaGroup, false),
+      ),
+    )
+    .limit(1);
+  return !!r;
+}
+
+/**
  * Lien d'invitation encore utilisable (v0.530) : non expiré, et soit jamais utilisé, soit seulement remplacé par un lien
  * plus récent encore ouvert pour le même compte et la même organisation (accès renvoyé ou modules changés avant le premier
  * clic). Le salarié qui ouvre le premier e-mail reçu n'arrive plus sur une impasse. Un lien annulé par un retrait d'accès,
@@ -1650,7 +1670,7 @@ export async function acceptInvite(
   if (!u || u.disabledAt || u.lastLoginAt)
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.
-  if (await hasMembershipOutside(dbx, u.id, inv.organizationId))
+  if (await hasOwnMembershipOutside(dbx, u.id, inv.organizationId))
     throw new SpaceError("Ce lien n'est plus valable : utilisez « mot de passe oublié » sur la page de connexion.");
   const passwordHash = await hashPassword(password);
   await dbx.transaction(async (tx) => {
@@ -1720,7 +1740,7 @@ export async function inviteLinkStatus(
     .limit(1);
   if (!inv || inv.inv.purpose !== "invite" || inv.disabledAt) return { status: "invalid" };
   // Compte déjà utilisé (premier mot de passe choisi, ou accès ailleurs) : il se connecte normalement.
-  if (inv.lastLoginAt || (await hasMembershipOutside(dbx, inv.inv.userId, inv.inv.organizationId)))
+  if (inv.lastLoginAt || (await hasOwnMembershipOutside(dbx, inv.inv.userId, inv.inv.organizationId)))
     return { status: "active" };
   if (!(await inviteUsable(dbx, inv.inv))) return { status: "expired" };
   return { status: "ok", info: { name: inv.name, email: inv.email, organization: inv.org } };
