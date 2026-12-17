@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.520.0] — 17/12/2026 — Réglages, lot 1 de l'audit : corriger et nettoyer
+## [0.522.0] — 17/12/2026 — Réglages, lot 1 de l'audit : corriger et nettoyer
 
 ### Corrigé (audit du module Réglages v0.499, 65/100 ; choix de Jonas par carte : « Les 3 lots, un par un »)
 - **RG-01 Confidentialité** : un accès limité à certains établissements ne voit que les sociétés qui les exploitent, sans les participations du groupe (`listCompanies`) ; il ne modifie pas une autre société (`updateCompany`) ni ne crée de participation (`createHolding`) ; la carte « Nouvelle participation » lui est cachée.
@@ -12,8 +12,18 @@
 - **RG-06** : la page « Ajouter ou retirer des accès » ne propose que les droits des modules ouverts (`modules` dans `permission-catalog.ts`, `visiblePermissionGroups`) ; boîte à idées jamais proposée ; « codes PIN » retiré du libellé. Un droit masqué déjà accordé est gardé à l'enregistrement. Préférences de notification : sujets des modules ouverts seulement (`topicShown`), « Mes idées » et « Idées de l'équipe » retirés, colonne et carte SMS cachées tant qu'aucun prestataire réel n'existe.
 - **RG-07** : en-tête d'Administration au nom du client (avant « ALTAIR Groupe ») et phrase simple ; fiche établissement sans la phrase « sans consulter le répertoire Sirene » ; Mon profil : « Gratuit » et lien vers les applications à télécharger ; exemples neutres.
 - **RG-08** : carte « Double authentification obligatoire » et bandeau d'activation retirés pour les clients (aucune 2FA depuis le 04/12/2026) ; le code du compte administrateur ALTAIR reste.
-- Aucune migration. Tests : `tests/unit/reglages-lot1.test.ts`, `tests/integration/reglages-perimetre.test.ts`. Limites : K-546.
+- Aucune migration. Tests : `tests/unit/reglages-lot1.test.ts`, `tests/integration/reglages-perimetre.test.ts`. Limites : K-551.
 
+
+## [0.520.0] — 17/12/2026 — « Tout le HACCP » clair et visuel
+
+### Modifié (demande de Jonas, 16/12/2026 : « un beau visuel clair et net, pour bien se situer »)
+- **`/haccp/registres` refaite en cartes** : une icône par page, la phrase d'explication visible (avant : au survol seulement), trois parties de couleur douce (Registres vert HACCP, Dossier de contrôle bleu, Réglages gris) avec leur rôle en une ligne, 1 colonne au téléphone, 2 sur tablette, 3 à l'ordinateur.
+- **Recherche dans la page** : sans accents, par nom, phrase ou mot du métier (`keywords` dans `src/lib/haccp/sections.ts` : « friteuse » → Huiles, « inspecteur » → Dossier PDF et Accès contrôleur) ; Entrée ouvre la première page trouvée, Échap efface.
+- **Vues** : Tout, Registres, Dossier, Réglages et « À reprendre » (seulement s'il y a quelque chose), gardées sur l'appareil.
+- **Pastilles d'état** tirées de la visite blanche (30 jours, mêmes règles, rien de recalculé : `src/lib/haccp/hub.ts`) : Urgent, À reprendre, Conseil, À jour seulement pour un registre réellement vérifié ; niveau estimé sur « Visite blanche ». La page s'affiche tout de suite, les pastilles arrivent juste après (Suspense).
+- **« Dernière ouverte »** : la dernière page ouverte depuis cette page est entourée, pour se resituer en revenant.
+- Aucune migration, aucun composant partagé modifié. Tests : `tests/unit/haccp-hub.test.ts`.
 
 ## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
 

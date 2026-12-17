@@ -244,9 +244,12 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
-## Audit Réglages, lot 1 (v0.520)
+## Audit Réglages, lot 1 (v0.522)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.
 
+
+## « Tout le HACCP » clair et visuel (v0.520)
+Cartes avec icônes, recherche par mot du métier, vues par partie et « À reprendre », pastilles de la visite blanche. Suite possible : les pages de « Tout le HACCP » dans la recherche Ctrl K (composant du fil UX).
 ## Site public : en-tête (v0.512)
 « Connexion » en haut à droite ne se superpose plus au menu sur les écrans de 1536 px et plus.
 

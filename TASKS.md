@@ -2,8 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.520).
+- [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.522).
 - [ ] Audit Réglages lots 2 (menu Réglages en 6 entrées, pages courtes, un seul écran d'accès) et 3 (journal lisible, tests), chacun avec le feu vert de Jonas.
+- [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
 - [ ] Groupes du Club : brancher la lecture des vraies pages du Club (pages enregistrées par Jonas), puis dépôt d'une fiche PDF en secours.
 - [x] Expérience utilisateur lot 3 : jetons du design system et lint, confirmation unique, pluriels, icônes, accusé de réception, filtres sans « Afficher », périodes en toutes lettres (v0.518).
