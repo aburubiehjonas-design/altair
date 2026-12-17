@@ -17,13 +17,29 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.529.0",
+    version: "0.531.0",
     date: "2026-12-17",
     title: "Groupes du Club : le menu et la TVA dans ALTAIR",
     highlights: [
       {
         text: "Fiche du groupe : la formule, le menu plat par plat, les infos et les créneaux d'arrivée sont recopiés depuis la fiche PDF du Club. La direction voit aussi le prix, la TVA 10 % et 20 % et le montant HT.",
         href: "/groupes",
+      },
+    ],
+  },
+  {
+    version: "0.530.0",
+    date: "2026-12-17",
+    title: "Le lien de l'espace salarié marche à tous les coups",
+    highlights: [
+      {
+        text: "Si vous renvoyez l'accès ou changez les modules d'un salarié avant qu'il ait cliqué, son premier e-mail reste bon : il n'a plus « Ce lien n'est plus valable ».",
+      },
+      {
+        text: "Un salarié qui a déjà créé son mot de passe et rouvre l'e-mail arrive sur la page de connexion, avec un message clair.",
+      },
+      {
+        text: "Lien expiré ou incomplet : la page explique pourquoi et propose « Se connecter » et « Mot de passe oublié », plus d'impasse.",
       },
     ],
   },

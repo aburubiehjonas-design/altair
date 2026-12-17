@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { acceptInvite } from "@/lib/services/team/employee-space";
+import { acceptInvite, inviteInfo } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   accessAdmins,
@@ -173,8 +173,10 @@ describe("membres de l'organisation", () => {
     const compta = (await listMembers(A.ctx)).find((m) => m.email === "compta@test.local")!;
     expect(compta.pendingInviteUntil).toBeTruthy();
     const r2 = await resendInvite(A.ctx, compta.id);
-    await expect(acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
+    // Le premier e-mail reste bon tant que le compte n'est pas créé (même adresse, v0.530) ; le retrait ferme tous les liens.
+    expect(await inviteInfo(r.token!)).toMatchObject({ email: "compta@test.local" });
     await removeMember(A.ctx, compta.id);
+    await expect(acceptInvite(r.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     await expect(acceptInvite(r2.token!, "UnTresBonMotDePasse-42", META)).rejects.toThrow(/plus valable/);
     expect(await loadAccessContext(compta.userId, A.org.id)).toBeNull();
     const audit = await db

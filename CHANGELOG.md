@@ -1,12 +1,21 @@
 # Journal des modifications
 
-## [0.529.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
+## [0.531.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
 
 ### Ajouté (Jonas, 16/12/2026 : « je souhaite avoir aussi le menu, créneaux d'arriver, TVA et le pdf »)
 - **Lecture de la fiche PDF du Club** (`src/lib/groups/club-pdf.ts`) : la fiche de chaque groupe (récupérée sur le compte du Club) est lue à partir de la position des mots (mise en page relevée le 17/12/2026 sur une fiche réelle, jamais versionnée) : nationalité, formule, menu plat par plat, prix par personne, part TTC à TVA 10 % et 20 %, enfants, divers 10 / 20 %, infos, mode de facturation, arrivées échelonnées (« GRP 1 : 20 PAX ARRIVEE 11H45 DEPART 13H15 »). Un bloc introuvable reste « Donnée manquante ».
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.530.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
+
+### Corrigé (capture de Jonas du 17/12 : « Ce lien n'est plus valable » en ouvrant un lien /bienvenue)
+- **Lien remplacé** : renvoyer l'accès ou changer les modules d'un salarié pas encore connecté créait un nouveau lien et annulait le précédent ; le premier e-mail reçu menait à « Ce lien n'est plus valable ». Un lien remplacé reste utilisable (jusqu'à son expiration, 7 jours) tant qu'un lien plus récent du même compte et de la même organisation est encore ouvert. Retirer l'accès, fixer le mot de passe à la place du salarié ou la première connexion ferment tous les liens.
+- **Un seul mot de passe** : choisir son mot de passe consomme d'un coup tous les liens d'invitation du compte dans l'organisation, sous verrou du compte (deux liens ouverts en même temps ne fixent pas deux mots de passe).
+- **Plus d'impasse** : `inviteLinkStatus` dit `ok`, `active`, `expired` ou `invalid`. Accès déjà créé → page de connexion avec « Votre accès est déjà créé » (`/login?acces=actif`) ; lien expiré, annulé, incomplet ou inconnu → explication + « Se connecter » + « Mot de passe oublié ».
+- **Messagerie retirée (05/12)** : « messages » enlevé du sous-titre de /bienvenue (« planning et documents ») et de l'e-mail d'invitation.
+- Tests : `tests/integration/employee-space.test.ts` (lien remplacé encore bon, tous les liens fermés après le mot de passe, retrait d'accès). Aucune migration.
+
 ## [0.528.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
 
 ### Ajouté (audit de l'espace administrateur du 16/12/2026, lot 2 ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
