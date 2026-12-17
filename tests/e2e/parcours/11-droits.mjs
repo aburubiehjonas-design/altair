@@ -72,6 +72,13 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const d = await loginAs("demo.direction@altair.local");
     await d.page.waitForURL(BASE + "/");
     await d.page.goto(BASE + "/equipe");
+    // « Vos pages » s'enregistre une fois la page affichée (effet côté navigateur) : attendre avant de repartir.
+    await d.page.locator("main h1").first().waitFor();
+    await d.page.waitForFunction(() =>
+      Object.keys(localStorage).some(
+        (k) => k.startsWith("altair:vos-pages:") && localStorage.getItem(k)?.includes("/equipe"),
+      ),
+    );
     await d.page.goto(BASE + "/");
     // La loupe d'abord (le clic attend que la page soit prête), le clavier ensuite.
     await d.page.locator("[data-quick-search-open]").click();
