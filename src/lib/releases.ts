@@ -17,6 +17,16 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.550.0",
+    date: "2026-12-17",
+    title: "Finitions : IA, clavier et noms",
+    highlights: [
+      { text: "La lecture des bons de livraison par l'IA marche de nouveau, avec la lecture locale en secours." },
+      { text: "Au clavier : un lien « Aller au contenu » et un contour visible partout." },
+      { text: "Un seul nom par écran : Fiches techniques, Clients, Borne, Notifications." },
+    ],
+  },
+  {
     version: "0.546.0",
     date: "2026-12-17",
     title: "HACCP : plus de fausses alertes",

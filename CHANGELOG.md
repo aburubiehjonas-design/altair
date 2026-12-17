@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## [0.550.0] — 17/12/2026 — Audit complet, lot 7 : finitions
+
+### Corrigé (audit complet du 17/12/2026, lot 7 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)
+- **IA-01** : la lecture des bons de livraison et la suggestion d'actualités Google n'imposent plus l'outil (`tool_choice` libre) : `claude-opus-5-5` refusait la demande (400).
+- **IA-02** : si l'IA échoue (clé refusée, refus, réseau), la lecture locale du bon prend le relais au lieu de tout faire ressaisir.
+- **A11Y-01** : contour visible au clavier sur les listes « Restaurant » et « Établissement » et sur les quantités et prix de la commande.
+- **A11Y-02** : lien « Aller au contenu », premier arrêt du clavier dans l'application.
+- **A11Y-04** : la zone de réponse à un avis a un nom pour les lecteurs d'écran.
+- **TXT-03**, **TXT-04**, **TXT-06** à **TXT-08** : titre d'onglet en français, « Fiches techniques » partout (« Fiches » dans la barre du bas), « Clients », « Borne », « Notifications » pour le réglage des notifications.
+- Aucune migration. K-569.
+
 ## [0.546.0] — 17/12/2026 — Audit complet, lot 3 : HACCP sans fausses alertes
 
 ### Corrigé (audit complet du 17/12/2026, lot 3 ; carte de Jonas : « Les 7 lots, un par un »)
