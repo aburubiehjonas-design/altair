@@ -112,14 +112,14 @@ export default async function Dashboard({
   // Administration ALTAIR (v0.234) : l'administrateur principal n'a pas de restaurant ; sans établissement dans le compte
   // ouvert, l'accueil d'un membre de l'équipe ALTAIR (super-administrateur ou pôle) est l'espace administrateur.
   // v0.330 : le compte ALTAIR lui-même (société de test) n'est jamais un restaurant, même s'il garde un établissement.
-  if (s0.user.platformTeam && !s0.tablet && (s0.org.isTest || (await listEstablishments(s0.ctx)).length === 0))
+  if (s0.user.platformAdmin && !s0.tablet && (s0.org.isTest || (await listEstablishments(s0.ctx)).length === 0))
     redirect("/plateforme");
   // Compte « Employé » : son espace remplace le centre de commande.
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view"))
     redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
   // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.348) : écran de choix à la première connexion.
-  if (!s0.org.modulesChosenAt && !s0.org.assistanceRestricted && hasPermission(s0.ctx, "structure.manage")) {
+  if (!s0.org.modulesChosenAt && hasPermission(s0.ctx, "structure.manage")) {
     return <ModuleChooser firstName={s0.user.displayName.split(" ")[0] ?? ""} summary={await chooserSummary(s0.ctx)} />;
   }
   // Côté Finance et Pilotage masqué (src/lib/modules/packs.ts) : accueil des modules choisis à la place du centre de commande.

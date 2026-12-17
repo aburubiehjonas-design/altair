@@ -16,7 +16,6 @@ export function SideTools({
   version,
   seenRelease,
   platformAdmin,
-  platformTeam = false,
   before,
 }: {
   search: boolean;
@@ -24,7 +23,6 @@ export function SideTools({
   version: string;
   seenRelease: string | null;
   platformAdmin: boolean;
-  platformTeam?: boolean;
   before?: React.ReactNode;
 }) {
   const path = usePathname();
@@ -42,7 +40,7 @@ export function SideTools({
           tile={tile}
         />
       )}
-      {(platformAdmin || platformTeam) && (
+      {platformAdmin && (
         <Link
           href="/plateforme"
           aria-current={on("/plateforme") ? "page" : undefined}

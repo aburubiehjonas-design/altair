@@ -1,12 +1,13 @@
 /**
  * Cube de données (lot 5 du chantier Base de données, v0.493, ADR-306) : Admin ALTAIR › Base de données › Cube.
  *
- * Croise deux dimensions au choix sur un sujet (activité du journal, achats commandés, relevés HACCP, heures planifiées),
- * toutes organisations, en lecture seule (même transaction READ ONLY que `db-explorer`). Les dimensions et mesures sont
+ * Croise deux dimensions au choix sur l'activité du journal (nombre d'écritures, de personnes), toutes organisations, en lecture seule (même transaction READ ONLY que `db-explorer`). Les dimensions et mesures sont
  * une liste fermée d'expressions SQL écrites ici : rien de ce que tape la personne n'entre dans la requête, sauf les
  * valeurs des filtres, passées en paramètres. Tous les totaux (lignes, colonnes, général) sont calculés par PostgreSQL
- * (GROUPING SETS) : aucun montant n'est additionné en JavaScript. Aucune donnée personnelle : clients = organisations,
- * fournisseurs = entreprises, jamais de nom de salarié ou de client du restaurant.
+ * (GROUPING SETS). Aucune donnée personnelle : clients = organisations, jamais de nom de salarié ou de client du restaurant.
+ *
+ * v0.525 (audit admin AD-08) : les sujets « Achats commandés », « Relevés HACCP » et « Heures planifiées » sont retirés.
+ * Le fondateur ne suit pas les restaurants au quotidien : le cube ne montre plus que l'activité (volumes d'usage).
  */
 import { sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
@@ -84,9 +85,6 @@ export function domainOfEntity(entityType: string): string {
 
 function subjects(entityDomain: SQL): Subject[] {
   const auditDate = sql`l.created_at`;
-  const poDate = sql`p.ordered_at`;
-  const trDate = sql`r.read_at`;
-  const shDate = sql`(s.date::timestamp AT TIME ZONE ${PARIS})`;
   return [
     {
       key: "activite",
@@ -119,87 +117,12 @@ function subjects(entityDomain: SQL): Subject[] {
         { key: "personnes", label: "Personnes", input: sql`l.user_id`, agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
       ],
     },
-    {
-      key: "achats",
-      label: "Achats commandés",
-      hint: "Commandes fournisseurs envoyées (hors annulées), à la date d'envoi.",
-      from: sql`purchase_orders p LEFT JOIN organizations o ON o.id = p.organization_id LEFT JOIN establishments e ON e.id = p.establishment_id
-        LEFT JOIN suppliers f ON f.id = p.supplier_id`,
-      date: poDate,
-      org: sql`p.organization_id`,
-      dims: [
-        ...common(poDate),
-        { key: "fournisseur", label: "Fournisseur", expr: sql`coalesce(f.name, 'Sans fournisseur')` },
-        { key: "statut", label: "Statut", expr: sql`p.status` },
-      ],
-      measures: [
-        {
-          key: "total",
-          label: "Montant HT (€)",
-          input: sql`p.total_ht`,
-          agg: sql`round(coalesce(sum(x.mi), 0), 2)`,
-          kind: "euros",
-        },
-        { key: "commandes", label: "Commandes", input: sql`1`, agg: sql`count(*)`, kind: "nombre" },
-      ],
-    },
-    {
-      key: "haccp",
-      label: "Relevés HACCP",
-      hint: "Relevés de température (hors annulés).",
-      from: sql`temperature_readings r LEFT JOIN organizations o ON o.id = r.organization_id LEFT JOIN establishments e ON e.id = r.establishment_id
-        LEFT JOIN equipment q ON q.id = r.equipment_id`,
-      date: trDate,
-      org: sql`r.organization_id`,
-      dims: [
-        ...common(trDate),
-        { key: "equipement", label: "Équipement", expr: sql`coalesce(q.name, 'Sans équipement')` },
-        { key: "conforme", label: "Conforme", expr: sql`CASE WHEN r.conform THEN 'Conforme' ELSE 'Non conforme' END` },
-        {
-          key: "saisie",
-          label: "Saisie",
-          expr: sql`CASE WHEN r.sensor_id IS NOT NULL THEN 'Sonde' ELSE 'À la main' END`,
-        },
-      ],
-      measures: [
-        { key: "releves", label: "Relevés", input: sql`1`, agg: sql`count(*)`, kind: "nombre" },
-        {
-          key: "non_conformes",
-          label: "Non conformes",
-          input: sql`r.conform`,
-          agg: sql`count(*) FILTER (WHERE NOT x.mi)`,
-          kind: "nombre",
-        },
-      ],
-    },
-    {
-      key: "heures",
-      label: "Heures planifiées",
-      hint: "Shifts du planning, pause déduite (un shift qui passe minuit compte jusqu'au lendemain).",
-      from: sql`shifts s LEFT JOIN organizations o ON o.id = s.organization_id LEFT JOIN establishments e ON e.id = s.establishment_id`,
-      date: shDate,
-      org: sql`s.organization_id`,
-      dims: [...common(shDate), { key: "equipe", label: "Équipe", expr: sql`coalesce(s.team, 'Sans équipe')` }],
-      measures: [
-        {
-          key: "heures",
-          label: "Heures",
-          input: sql`greatest(0, mod(extract(epoch FROM (s.end_time::time - s.start_time::time))::numeric + 86400, 86400) / 3600 - coalesce(s.break_minutes, 0)::numeric / 60)`,
-          agg: sql`round(coalesce(sum(x.mi), 0), 2)`,
-          kind: "heures",
-        },
-        { key: "shifts", label: "Shifts", input: sql`1`, agg: sql`count(*)`, kind: "nombre" },
-      ],
-    },
   ];
 }
 
 /** Filtres de chaque sujet (lignes annulées, brouillons). */
 const WHERE: Record<string, SQL> = {
   activite: sql`true`,
-  achats: sql`p.ordered_at IS NOT NULL AND p.cancelled_at IS NULL`,
-  haccp: sql`r.cancelled_at IS NULL`,
-  heures: sql`s.start_time ~ '^[0-9]{2}:[0-9]{2}$' AND s.end_time ~ '^[0-9]{2}:[0-9]{2}$'`,
 };
 
 export const CUBE_PERIODS = [1, 3, 6, 12, 24] as const;
@@ -250,9 +173,7 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
     const s = all.find((x) => x.key === q.sujet) ?? all[0]!;
     const rowDim =
       s.dims.find((d) => d.key === q.lignes) ??
-      s.dims.find(
-        (d) => d.key === (s.key === "achats" ? "fournisseur" : s.key === "activite" ? "domaine" : "etablissement"),
-      )!;
+      s.dims.find((d) => d.key === (s.key === "activite" ? "domaine" : "etablissement"))!;
     const colDim =
       s.dims.find((d) => d.key === q.colonnes && d.key !== rowDim.key) ??
       s.dims.find((d) => d.key === "mois" && d.key !== rowDim.key) ??

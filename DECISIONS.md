@@ -901,3 +901,8 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Croissance : une mesure par table et par jour (`db_table_stats`, 400 jours) ; seuils 1 Go en 7 jours ou × 3 au-delà de 100 Mo, avertissement seulement.
 - Délai des requêtes : la limite de l'application (ALTAIR_DB_STATEMENT_TIMEOUT_MS) reste entre 1 s et 2 min ; les pages Base de données lisent avec 5 s.
 
+## ADR-312 — Admin ALTAIR : le fondateur aide sur demande, il ne surveille pas les restaurants (v0.525, 17/12/2026)
+- Contexte : audit de l'espace administrateur (16/12/2026, 59/100). Jonas est le fondateur, il ne suit pas les établissements ; 13 pages montraient pourtant les données nominatives de tous les restaurants, contraire à l'engagement « sur instruction du restaurant » de la page sous-traitance (RGPD art. 28.3).
+- Décision : pages et services de surveillance supprimés (pas masqués) ; équipe par pôle supprimée avec ses colonnes ; `platformAccess` ne rend plus que `{ admin: true }` pour un super-administrateur actif. Le cube garde l'activité du journal (volumes sans personne).
+- Gardé : l'assistance « Se connecter » (session de 2 h, bandeau, journal, sans e-mail au client), la liaison des groupes, les contenus partagés, Développeurs et Base de données (lecture seule, colonnes personnelles jamais lues).
+- Migration 0247 : `ALTER TABLE users DROP COLUMN` des 4 pôles. `platform_purchasing` reste (Base Achats éteinte, ADR existant).

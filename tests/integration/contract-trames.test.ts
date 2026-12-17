@@ -131,9 +131,9 @@ const pdfText = async (bytes: Uint8Array) => {
 };
 
 describe("trames de contrats de l'avocat (v0.268)", () => {
-  it("dépôt réservé au super-administrateur et au pôle RH & Planning", async () => {
+  it("dépôt réservé au super-administrateur (pôles retirés, v0.525)", async () => {
     await expect(uploadTrames(A.ctx.userId, [{ name: "t.docx", bytes: trame() }])).rejects.toThrow(PlatformAccessError);
-    await db.update(schema.users).set({ platformRh: true }).where(eq(schema.users.id, A.ctx.userId));
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.ctx.userId));
     const r = await uploadTrames(A.ctx.userId, [
       {
         name: "lot.zip",
