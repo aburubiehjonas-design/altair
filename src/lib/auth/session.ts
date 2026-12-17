@@ -24,14 +24,7 @@ import {
 import { bindTenant } from "@/lib/db/tenant";
 import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
-import {
-  PLATFORM_POLES,
-  assistanceAdmin,
-  assistanceModules,
-  clientInScope,
-  type PlatformAccess,
-  type PlatformPole,
-} from "@/lib/services/platform/platform";
+import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -189,14 +182,7 @@ export const currentSession = cache(async () => {
   const ctx = orgId ? await loadAccessContext(s.user.id, orgId) : null;
   // Accès vérifié : la suite de la requête ne voit plus, dans la base, que les lignes de cette organisation (RLS, ADR-180).
   if (ctx) bindTenant(ctx.organizationId);
-  let org: SessionOrg | null = ctx ? await getOrganization(ctx) : null;
-  // Assistance par un membre d'un pôle (v0.307) : ce client doit lui être confié, et il n'y voit que les modules de ses pôles,
-  // sans l'Administration du client (réservée au client et au super-administrateur).
-  if (assistance && org && !assistance.access.admin) {
-    const modules = assistanceModules(assistance.access, org.modulePacks);
-    if (!clientInScope(assistance.access, org.modulePacks, org.id) || !modules.length) return null;
-    org = { ...org, modulePacks: modules, assistanceRestricted: true };
-  }
+  const org: SessionOrg | null = ctx ? await getOrganization(ctx) : null;
   return {
     user: {
       id: s.user.id,
@@ -205,27 +191,6 @@ export const currentSession = cache(async () => {
       mfaEnabled: !!s.user.totpEnabledAt,
       platformAdmin: s.user.platformAdmin && !assistance,
       platformPurchasing: s.user.platformPurchasing && !assistance,
-      platformTeam:
-        !assistance &&
-        (s.user.platformAdmin ||
-          s.user.platformPurchasing ||
-          s.user.platformHaccp ||
-          s.user.platformRh ||
-          s.user.platformMarketing),
-      // Pôles Admin ALTAIR (v0.330) : menu de supervision du compte ALTAIR, module par module ; aucun pendant une assistance.
-      platformPoles: (assistance
-        ? []
-        : s.user.platformAdmin
-          ? [...PLATFORM_POLES]
-          : PLATFORM_POLES.filter(
-              (p) =>
-                ({
-                  haccp: s.user.platformHaccp,
-                  rh: s.user.platformRh,
-                  achats: s.user.platformPurchasing,
-                  marketing: s.user.platformMarketing,
-                })[p],
-            )) as PlatformPole[],
     },
     sessionId: s.session.id,
     orgs,
@@ -236,8 +201,8 @@ export const currentSession = cache(async () => {
   };
 });
 
-/** Organisation ouverte ; `assistanceRestricted` : assistance d'un membre de pôle (modules de ses pôles, sans Administration). */
-type SessionOrg = NonNullable<Awaited<ReturnType<typeof getOrganization>>> & { assistanceRestricted?: boolean };
+/** Organisation ouverte. */
+type SessionOrg = NonNullable<Awaited<ReturnType<typeof getOrganization>>>;
 
 async function tabletAsSession() {
   const t = await currentTablet();
@@ -256,8 +221,6 @@ async function tabletAsSession() {
       mfaEnabled: true,
       platformAdmin: false,
       platformPurchasing: false,
-      platformTeam: false,
-      platformPoles: [] as PlatformPole[],
     },
     sessionId: `tablet:${t.device.id}`,
     orgs: [{ id: org.id, name: org.name, isDemo: org.isDemo, isTest: org.isTest, role: t.ctx.role }],

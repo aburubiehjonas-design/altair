@@ -5,7 +5,7 @@ import { ArrowLeft, LogIn, Pencil, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
-import { PlatformActionError, platformAccess } from "@/lib/services/platform/platform";
+import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { getPlatformClient } from "@/lib/services/platform/platform-admin";
 import { listOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { SuppliersCard } from "./suppliers-card";
@@ -31,8 +31,7 @@ export const dynamic = "force-dynamic";
 /** Fiche d'un client : actions (se connecter, suspendre, supprimer), établissements et comptes. */
 export default async function PlatformClientPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage();
-  const access = await platformAccess(s.user.id);
-  if (!access) notFound();
+  if (!(await isPlatformAdmin(s.user.id))) notFound();
   const { id } = await params;
   const c = await getPlatformClient(s.user.id, id).catch((e) => {
     if (e instanceof PlatformActionError) notFound();
@@ -40,15 +39,10 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   });
   // Fournisseurs attribués (v0.231) : réservé au super-administrateur (service relu en base).
   // Base Achats retirée (v0.336) : ni attribution de fournisseurs ni numéros client ici, le restaurant les gère lui-même.
-  const base = access.admin && BASE_ACHATS_ACTIVE ? await listOrganizationSuppliers(s.user.id, id) : null;
+  const base = BASE_ACHATS_ACTIVE ? await listOrganizationSuppliers(s.user.id, id) : null;
   // Numéros client par établissement (v0.296) : super-administrateur, comptes Achats.
-  const refs =
-    access.admin && BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats")
-      ? await listCustomerRefs(s.user.id, id)
-      : null;
+  const refs = BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
-  // Membre d'un pôle : seulement « Se connecter » (ni renommer, ni suspendre, ni supprimer).
-  const admin = access.admin;
   const companyName = new Map(c.companies.map((x) => [x.id, x.legalName]));
   return (
     <>
@@ -60,7 +54,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{c.name}</h1>
-            {admin && (
+            {
               <details className="group relative">
                 <summary
                   className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
@@ -83,7 +77,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   </ActionForm>
                 </div>
               </details>
-            )}
+            }
           </div>
           <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
@@ -111,7 +105,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               buttonClass="inline-flex h-10 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
             />
           )}
-          {!admin ? null : c.suspendedAt ? (
+          {c.suspendedAt ? (
             <ActionForm
               action={reactivateOrganizationAction}
               hidden={{ organizationId: c.id }}
@@ -132,7 +126,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               />
             )
           )}
-          {admin && !protectedOrg && (
+          {!protectedOrg && (
             <Link
               href={`/plateforme/${c.id}/supprimer`}
               className="inline-flex h-10 items-center gap-2 rounded-btn border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/8"
@@ -145,11 +139,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardTitle
-            hint={`${pluriel(c.companies.length, "société")}${admin ? " · le type de restaurant choisit les fonds d'affiche reçus" : ""}`}
-          >
-            Établissements
-          </CardTitle>
+          <CardTitle hint={`${pluriel(c.companies.length, "société")}`}>Établissements</CardTitle>
           {c.establishments.length === 0 ? (
             <p className="text-sm text-muted">Aucun établissement.</p>
           ) : (
@@ -162,38 +152,32 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                       {[e.city, companyName.get(e.companyId)].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  {admin ? (
-                    <ActionForm
-                      action={setEstablishmentStyleAction}
-                      hidden={{ establishmentId: e.id }}
-                      submit="OK"
-                      pending="…"
-                      buttonClass={iconButton}
-                      className="flex items-center gap-2 space-y-0"
+                  <ActionForm
+                    action={setEstablishmentStyleAction}
+                    hidden={{ establishmentId: e.id }}
+                    submit="OK"
+                    pending="…"
+                    buttonClass={iconButton}
+                    className="flex items-center gap-2 space-y-0"
+                  >
+                    <label htmlFor={`style-${e.id}`} className="sr-only">
+                      Type de restaurant de {e.name}
+                    </label>
+                    <Select
+                      id={`style-${e.id}`}
+                      name="style"
+                      defaultValue={e.restaurantStyle ?? ""}
+                      className="h-8 w-48 text-xs"
+                      data-restaurant-style
                     >
-                      <label htmlFor={`style-${e.id}`} className="sr-only">
-                        Type de restaurant de {e.name}
-                      </label>
-                      <Select
-                        id={`style-${e.id}`}
-                        name="style"
-                        defaultValue={e.restaurantStyle ?? ""}
-                        className="h-8 w-48 text-xs"
-                        data-restaurant-style
-                      >
-                        <option value="">Type de restaurant : non précisé</option>
-                        {Object.entries(RESTAURANT_STYLES).map(([k, label]) => (
-                          <option key={k} value={k}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    </ActionForm>
-                  ) : e.restaurantStyle ? (
-                    <Badge tone="neutral">
-                      {RESTAURANT_STYLES[e.restaurantStyle as keyof typeof RESTAURANT_STYLES] ?? e.restaurantStyle}
-                    </Badge>
-                  ) : null}
+                      <option value="">Type de restaurant : non précisé</option>
+                      {Object.entries(RESTAURANT_STYLES).map(([k, label]) => (
+                        <option key={k} value={k}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </ActionForm>
                 </li>
               ))}
             </ul>

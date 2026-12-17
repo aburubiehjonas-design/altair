@@ -28,6 +28,43 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.526.0",
+    date: "2026-12-17",
+    title: "Un vrai menu Réglages",
+    highlights: [
+      {
+        text: "Réglages a maintenant 6 entrées : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules, Journal et données.",
+        href: "/administration",
+      },
+      {
+        text: "Nouvelle page « Réglages des modules » : les heures HACCP, les équipements, les seuils d'achat, la borne et les tablettes de chaque module, au même endroit.",
+        href: "/administration/modules",
+      },
+      {
+        text: "Mes restaurants tient sur un écran : créer une société ou un restaurant se fait avec un bouton « + », et la suppression est rangée à part, en bas de la fiche.",
+      },
+      {
+        text: "Chaque membre a un seul écran d'accès : ses modules et ses restaurants en haut, le réglage fin replié dessous.",
+        href: "/administration/membres",
+      },
+      {
+        text: "La fiche d'un restaurant est en 3 onglets (Identité, Employeur, Signature) avec un point orange sur ce qu'il reste à compléter.",
+      },
+    ],
+  },
+  {
+    version: "0.525.0",
+    date: "2026-12-17",
+    title: "Admin ALTAIR : aider les restaurants sans les surveiller",
+    highlights: [
+      {
+        text: "L'Admin ALTAIR ne montre plus les salariés, pointages, relevés HACCP, commandes, inventaires ni les clients des restaurants. Pour aider un restaurant, « Se connecter » depuis sa fiche reste là.",
+      },
+      { text: "Les groupes d'établissements se lient et se séparent toujours depuis l'Admin ALTAIR." },
+      { text: "Le cube de la base de données ne compte plus que l'activité (nombre d'écritures)." },
+    ],
+  },
+  {
     version: "0.524.0",
     date: "2026-12-17",
     title: "Un code rangé pour les développeurs",
@@ -2661,6 +2698,22 @@ export const RELEASES = [
       },
       {
         text: "HACCP : une vue d'ensemble de tous les établissements (relevés, nettoyages, réceptions et actions ouvertes des 7 derniers jours), tous les relevés de température et toutes les actions correctives.",
+      },
+      {
+        text: "RH & Planning : les plannings de la semaine de chaque restaurant, tous les salariés avec leur contrat, les pointages du jour.",
+      },
+      {
+        text: "Marketing : cartes, affiches, avis (note moyenne, sans réponse) et posts Google de chaque établissement, et la liste de tous les avis.",
+      },
+      {
+        text: "Chaque page se filtre par client ou par établissement. Tout est en lecture : pour agir, « Se connecter » sur le compte du client. Un membre de l'équipe ALTAIR ne voit que ses modules et ses restaurants.",
+      },
+      {
+        text: "Le compte ALTAIR n'a plus de planning, de « Nouveau salarié » ni aucune page de restaurant à lui : il contrôle tous les comptes clients.",
+        href: "/plateforme",
+      },
+      {
+        text: "HACCP : une vue d'ensemble de tous les établissements (relevés, nettoyages, réceptions et actions ouvertes des 7 derniers jours), tous les relevés de température et toutes les actions correctives.",
         href: "/plateforme/haccp",
       },
       {
@@ -4023,6 +4076,13 @@ export const RELEASES = [
       },
       {
         text: "Admin ALTAIR : nouveaux onglets Commandes, Avoirs et Fiches techniques, avec les données de tous les établissements inscrits, filtrables par établissement.",
+      },
+      {
+        text: "Admin ALTAIR › Base Achats s'ouvre tout de suite : 20 produits par page, des catégories pour naviguer d'un clic, et « Modifier » ouvre un seul produit à la fois.",
+        href: "/plateforme/achats",
+      },
+      {
+        text: "Admin ALTAIR : nouveaux onglets Commandes, Avoirs et Fiches techniques, avec les données de tous les établissements inscrits, filtrables par établissement.",
         href: "/plateforme/commandes",
       },
       { text: "Le menu Achats du compte ALTAIR montre les établissements et la centrale d'achat, sans « Commander »." },
@@ -4129,6 +4189,18 @@ export const RELEASES = [
     date: "2026-12-06",
     title: "Admin ALTAIR : équipe par module et inventaires de tous les comptes",
     highlights: [
+      {
+        text: "Admin ALTAIR › Équipe : invitez une personne par e-mail et cochez son pôle (HACCP, RH & Planning, Achats).",
+      },
+      {
+        text: "Chaque pôle voit seulement les clients de son module et peut se connecter sur leur compte pour les aider ; le pôle Achats gère aussi la Base Achats. Vous gardez tout.",
+      },
+      {
+        text: "Admin ALTAIR › Inventaires : les inventaires de tous les comptes, par client et établissement, à ouvrir en lecture.",
+      },
+      {
+        text: "Le compte administrateur n'a plus besoin de restaurant : sans établissement, l'accueil ouvre directement l'Admin ALTAIR.",
+      },
       {
         text: "Admin ALTAIR › Équipe : invitez une personne par e-mail et cochez son pôle (HACCP, RH & Planning, Achats).",
         href: "/plateforme/equipe",

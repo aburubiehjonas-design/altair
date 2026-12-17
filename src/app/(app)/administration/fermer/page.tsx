@@ -33,7 +33,7 @@ export default async function CloseAccountPage() {
           }
         />
         <p className="mt-4 text-sm">
-          <Link href="/administration" className="underline">
+          <Link href="/administration/journal" className="underline">
             Retour
           </Link>
         </p>
@@ -95,7 +95,7 @@ export default async function CloseAccountPage() {
         </Card>
       </div>
       <p className="mt-4 text-sm">
-        <Link href="/administration" className="underline">
+        <Link href="/administration/journal" className="underline">
           Retour
         </Link>
       </p>

@@ -245,28 +245,14 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     const ctx = { role: "purchasing" } as unknown as AccessContext;
     expect(navigationFor(ctx, { hasEmployee: false, centralPurchasing: false }).tabs).not.toContain("/stocks");
   });
-  it("compte ALTAIR : supervision des établissements seulement, plus de Base Achats ni de centrale d'achat", async () => {
-    const { categoriesFor, platformPurchasingEntries } = await import("@/lib/shell/categories");
-    expect(platformPurchasingEntries(["achats"]).map((e) => e.href)).toEqual([
-      "/plateforme/commandes",
-      "/plateforme/avoirs",
-      "/plateforme/fiches",
-      "/plateforme/inventaires",
-    ]);
-    const achats = (o: { centralPurchasing?: boolean; platformPoles?: string[] }) =>
+  it("compte ALTAIR : plus de Base Achats ni de centrale d'achat dans le menu", async () => {
+    const { categoriesFor } = await import("@/lib/shell/categories");
+    const achats = (o: { centralPurchasing?: boolean }) =>
       categoriesFor([], ["achats", "stocks", "menus"], () => true, o)
         .find((c) => c.code === "achats")!
         .entries.map((e) => e.href);
-    const admin = achats({ centralPurchasing: true, platformPoles: ["achats"] });
-    for (const h of [
-      "/achats/catalogue",
-      "/achats/receptions",
-      "/achats/appareils",
-      "/achats/commandes",
-      "/plateforme/achats",
-      "/fournisseurs",
-    ])
-      expect(admin).not.toContain(h);
+    for (const h of ["/plateforme/achats", "/plateforme/commandes"])
+      expect(achats({ centralPurchasing: true })).not.toContain(h);
     expect(achats({ centralPurchasing: true })).toContain("/achats/catalogue");
   });
 
@@ -276,7 +262,7 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     expect(rh.entries.map((e) => e.href)).toEqual(["/planning", "/equipe", "/pointeuse", "/rh"]);
   });
 
-  it("compte ALTAIR (v0.330) : chaque catégorie supervise tous les clients, sans planning ni « Nouveau salarié » à lui", async () => {
+  it("compte ALTAIR du fondateur (audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement Réglages", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
     const mods = [
       "accueil",
@@ -291,29 +277,10 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
       "finance",
       "administration",
     ];
-    const all = categoriesFor([], mods, () => true, {
-      centralPurchasing: true,
-      platformPoles: ["haccp", "rh", "achats", "marketing"],
-      platformAdmin: true,
-    });
-    const by = Object.fromEntries(all.map((c) => [c.code, c.entries.map((e) => e.href)]));
-    expect(Object.keys(by)).toEqual(["haccp", "rh", "achats", "marketing", "reglages"]);
-    expect(by.haccp).toEqual(["/plateforme/haccp", "/plateforme/haccp/releves", "/plateforme/haccp/actions"]);
-    expect(by.rh).toEqual([
-      "/plateforme/plannings",
-      "/plateforme/salaries",
-      "/plateforme/pointages",
-      "/plateforme/contrats",
-    ]);
-    expect(by.marketing).toEqual(["/plateforme/marketing", "/plateforme/marketing/avis"]);
-    for (const h of ["/planning", "/equipe", "/equipe/nouveau", "/haccp", "/achats/catalogue"])
-      expect(Object.values(by).flat()).not.toContain(h);
-    // Membre du pôle RH : sa seule catégorie de module, sans les fonds d'affiche.
-    const rh = categoriesFor([], mods, () => true, { platformPoles: ["rh"] });
-    expect(rh.map((c) => c.code)).toEqual(["rh", "reglages"]);
-    // Restaurant client (aucun pôle) : menu habituel.
-    expect(
-      categoriesFor([], mods, () => true, { platformPoles: [] }).find((c) => c.code === "rh")!.entries[0]!.href,
-    ).toBe("/planning");
+    const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformConsole: true });
+    expect(all.map((c) => c.code)).toEqual(["reglages"]);
+    for (const h of all.flatMap((c) => c.entries.map((e) => e.href))) expect(h.startsWith("/plateforme/")).toBe(false);
+    // Restaurant client : menu habituel.
+    expect(categoriesFor([], mods, () => true, {}).find((c) => c.code === "rh")!.entries[0]!.href).toBe("/planning");
   });
 });

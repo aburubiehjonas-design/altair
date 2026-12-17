@@ -11,17 +11,11 @@ import {
 import type { PackCode } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
-import {
-  inviteMemberAction,
-  transferOwnershipAction,
-  removeMemberAction,
-  resendInviteAction,
-  resetLinkAction,
-  updateMemberAction,
-} from "./member-actions";
+import { Plus } from "lucide-react";
+import { inviteMemberAction } from "./member-actions";
 
-type Est = { id: string; name: string };
-type Member = {
+export type Est = { id: string; name: string };
+export type Member = {
   id: string;
   name: string;
   email: string;
@@ -137,7 +131,7 @@ function ModuleRolesField({
 }
 
 /** `restricted` : l'administrateur n'a lui-même accès qu'à certains établissements, il ne peut donc pas donner « tous ». */
-function RoleScope({
+export function RoleScope({
   prefix,
   ests,
   packs,
@@ -217,6 +211,10 @@ function RoleScope({
   );
 }
 
+/**
+ * Liste des membres (audit Réglages RG-12, lot 2, 17/12/2026) : une ligne par personne et un seul bouton « Gérer l'accès »,
+ * qui ouvre sa fiche (rôles, établissements, réglage fin, suppression). L'invitation est derrière « + Inviter un membre ».
+ */
 export function MembersCard({
   members,
   ests,
@@ -234,153 +232,91 @@ export function MembersCard({
     <div className="space-y-4">
       <ul className="divide-y divide-border">
         {members.map((m) => (
-          <li key={m.id} className="py-4 first:pt-0" data-member={m.email}>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-              <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>
-              {m.moduleRoles ? (
-                describeModuleRoles(m.moduleRoles).map((r) => (
-                  <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">
-                    {r.label}
-                  </Badge>
-                ))
-              ) : (
-                <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
-              )}
-              {m.self && <span className="text-xs text-muted">(vous)</span>}
-              {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && (
-                <Badge tone="warning">
-                  accès personnalisés{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
-                  {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
-                </Badge>
-              )}
-              {m.hidden ? <Badge tone="neutral">compte d&apos;une autre organisation</Badge> : null}
-              {!m.hidden &&
-                !m.lastLoginAt &&
-                (m.pendingInviteUntil ? (
-                  <Badge tone="warning">invitation en attente</Badge>
+          <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0" data-member={m.email}>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>
+                {m.moduleRoles ? (
+                  describeModuleRoles(m.moduleRoles).map((r) => (
+                    <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">
+                      {r.label}
+                    </Badge>
+                  ))
                 ) : (
-                  <Badge tone="neutral">jamais connecté</Badge>
-                ))}
-            </div>
-            <p className="mt-1 text-meta leading-snug text-muted">
-              {m.email} ·{" "}
-              {m.all
-                ? "Tous les établissements"
-                : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
-              {m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}
-            </p>
-            {(m.customizable || m.editable) && (
-              <div className="mt-3 flex flex-wrap items-start gap-2 [&>*]:m-0 [&_button]:m-0">
-                {m.customizable && (
-                  <Link
-                    href={`/administration/membres/${m.id}`}
-                    className="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
-                    data-custom-access
-                  >
-                    Ajouter ou retirer des accès
-                  </Link>
+                  <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
                 )}
-                {/* v0.303 : suppression visible directement (avant : cachée dans « Modifier l'accès »). Jamais soi-même ni le propriétaire (editable). */}
-                {m.editable && (
-                  <ActionForm
-                    action={removeMemberAction}
-                    hidden={{ id: m.id }}
-                    submit="Supprimer le membre"
-                    pending="Suppression…"
-                    className="space-y-0"
-                    buttonClass="inline-flex h-8 items-center rounded-btn border border-danger/25 bg-surface px-3 text-meta font-semibold text-danger shadow-xs hover:bg-danger/8"
-                    confirm={`Supprimer ${m.name} des membres ? La personne ne pourra plus se connecter à ce compte. Son historique (journal, documents) est conservé.`}
-                  />
+                {m.self && <span className="text-xs text-muted">(vous)</span>}
+                {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && (
+                  <Badge tone="warning">
+                    réglage fin{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
+                    {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
+                  </Badge>
                 )}
-                {/* UX-002 (v0.413) : transférer la direction en un clic à un membre déjà connecté. */}
-                {isOwner && m.customizable && !!m.lastLoginAt && !m.hidden && (
-                  <ActionForm
-                    action={transferOwnershipAction}
-                    hidden={{ id: m.id }}
-                    submit="Lui transférer la direction"
-                    pending="Transfert…"
-                    className="space-y-0"
-                    buttonClass="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                    confirm={`${m.name} devient propriétaire du compte ; vous restez administrateur. Vous serez déconnecté. Continuer ?`}
-                  />
-                )}
+                {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
+                {!m.hidden &&
+                  !m.lastLoginAt &&
+                  (m.pendingInviteUntil ? (
+                    <Badge tone="warning">invitation en attente</Badge>
+                  ) : (
+                    <Badge tone="neutral">jamais connecté</Badge>
+                  ))}
               </div>
-            )}
-            {m.editable && (
-              <details className="mt-2">
-                <summary className="inline-flex h-8 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-                  Modifier l&apos;accès
-                </summary>
-                <div className="mt-3 space-y-3 rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5">
-                  <ActionForm
-                    action={updateMemberAction}
-                    hidden={{ id: m.id }}
-                    submit="Enregistrer"
-                    buttonClass={small}
-                  >
-                    <RoleScope
-                      prefix={`m-${m.id}`}
-                      ests={ests}
-                      packs={packs}
-                      role={m.role}
-                      moduleRoles={m.moduleRoles ?? {}}
-                      all={m.all}
-                      selected={m.establishments.map((e) => e.id)}
-                      isOwner={isOwner}
-                      restricted={restricted}
-                    />
-                  </ActionForm>
-                  <div className="flex flex-wrap gap-3 border-t border-border pt-3">
-                    {m.shared ? (
-                      <p className="text-xs text-muted" data-shared>
-                        Compte partagé avec une autre organisation : la personne utilise « mot de passe oublié » sur la
-                        page de connexion.
-                      </p>
-                    ) : !m.lastLoginAt ? (
-                      <ActionForm
-                        action={resendInviteAction}
-                        hidden={{ id: m.id }}
-                        submit="Nouveau lien d'invitation"
-                        buttonClass={small}
-                      />
-                    ) : (
-                      <ActionForm
-                        action={resetLinkAction}
-                        hidden={{ id: m.id }}
-                        submit="Lien de nouveau mot de passe"
-                        buttonClass={small}
-                      />
-                    )}
-                  </div>
-                </div>
-              </details>
+              <p className="mt-1 text-meta leading-snug text-muted">
+                {m.email} ·{" "}
+                {m.all
+                  ? "Tous les établissements"
+                  : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
+                {m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}
+              </p>
+            </div>
+            {(m.customizable || m.editable) && (
+              <Link
+                href={`/administration/membres/${m.id}`}
+                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
+                data-manage-access
+              >
+                Gérer l&apos;accès
+              </Link>
             )}
           </li>
         ))}
       </ul>
-      <div className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
-        <p className="mb-3 text-body font-semibold text-fg">Inviter un membre</p>
-        <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="inv-name" required>
-                Nom
-              </Label>
-              <Input id="inv-name" name="name" required autoComplete="off" />
+      <details className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
+        <summary
+          className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
+          data-invite-open
+        >
+          <Plus aria-hidden className="h-4 w-4" />
+          Inviter un membre
+        </summary>
+        <div className="mt-4">
+          <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="inv-name" required>
+                  Nom
+                </Label>
+                <Input id="inv-name" name="name" required autoComplete="off" />
+              </div>
+              <div>
+                <Label htmlFor="inv-email" required>
+                  E-mail
+                </Label>
+                <Input id="inv-email" name="email" type="email" required autoComplete="off" />
+              </div>
             </div>
-            <div>
-              <Label htmlFor="inv-email" required>
-                E-mail
-              </Label>
-              <Input id="inv-email" name="email" type="email" required autoComplete="off" />
-            </div>
-          </div>
-          <RoleScope prefix="inv" ests={ests} packs={packs} isOwner={isOwner} restricted={restricted} />
-          <p className="text-xs text-muted">
-            Pour un salarié, ouvrez plutôt son accès depuis sa fiche dans Équipe (planning, bulletins, absences).
-          </p>
-        </ActionForm>
-      </div>
+            <RoleScope prefix="inv" ests={ests} packs={packs} isOwner={isOwner} restricted={restricted} />
+            {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
+            <p className="text-xs text-muted">
+              Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
+              <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
+                Ouvrir l&apos;Équipe
+              </Link>
+              .
+            </p>
+          </ActionForm>
+        </div>
+      </details>
     </div>
   );
 }

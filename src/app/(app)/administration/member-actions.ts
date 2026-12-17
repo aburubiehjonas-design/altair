@@ -48,7 +48,7 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("members.manage");
   try {
     const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     if (!r.token)
       return {
         status: "success",
@@ -78,7 +78,7 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
   return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
 }
 
@@ -87,7 +87,7 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
   try {
     const r = await resendInvite(s.ctx, str(f, "id"));
     if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     return {
       status: "success",
       message: r.emailed
@@ -108,7 +108,9 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
+  // Depuis la fiche du membre (audit Réglages RG-12, lot 2) : retour à la liste, la fiche n'existe plus.
+  if (str(f, "from") === "fiche") redirect("/administration/membres?supprime=1");
   return { status: "success", message: "Membre supprimé." };
 }
 
@@ -142,7 +144,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
   const s = await requirePage("members.manage");
   try {
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
@@ -160,7 +162,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
   const s = await requirePage("members.manage");
   try {
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
-    revalidatePath("/administration");
+    revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
@@ -178,7 +180,7 @@ export async function resetMemberPermissionsAction(_p: FormState, f: FormData): 
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/administration");
+  revalidatePath("/administration", "layout");
   revalidatePath(`/administration/membres/${str(f, "id")}`);
   return { status: "success", message: "Accès ramenés à ceux du rôle." };
 }

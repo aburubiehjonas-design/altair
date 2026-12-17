@@ -29,7 +29,7 @@ export default async function EmployerPage({
       />
     );
   // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
-  if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}#mentions-employeur`);
+  if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);
   return (

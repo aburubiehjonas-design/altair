@@ -1,6 +1,7 @@
 # Feuille de route
 
 **17/12/2026 (v0.528)** : Groupes du Club, menu, tarif, TVA et créneaux recopiés depuis la fiche PDF du Club.
+**17/12/2026 (v0.525)** : Admin ALTAIR lot 1 sur 3, pages de surveillance des restaurants et équipe par pôle retirées ; « Se connecter » et les groupes d'établissements gardés.
 **17/12/2026 (v0.524)** : audit du code lot 4, le dernier : services rangés par domaine, code mis en forme automatiquement (Prettier) et vérifié en CI. Chantier terminé, note 86/100.
 
 **16/12/2026 (v0.523)** : Marketing, Ma carte, Affichage et Calendrier retirés à la demande de Jonas (ALTAIR n'est pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis pour les réimprimer.
@@ -248,6 +249,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Audit Réglages, lot 2 (v0.526)
+Menu Réglages en 6 entrées, page « Réglages des modules », Mes restaurants court, un écran d'accès par membre, fiche établissement en 3 onglets. Suite : lot 3 (journal lisible, tests), avec le feu vert de Jonas.
 
 ## Audit Réglages, lot 1 (v0.522)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.

@@ -11,7 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { HCR_POSITIONS } from "@/lib/team/hr";
 import { TrameError, parseTrame } from "@/lib/team/contract-trames";
-import { assertPlatformAccess, PlatformAccessError } from "@/lib/services/platform/platform";
+import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { writeAudit } from "@/lib/services/core/audit";
 
 type Meta = { ip: string | null };
@@ -49,9 +49,7 @@ const MAX_ZIP = 5_000_000,
   MAX_FILES = 60;
 
 async function assertTrameManager(userId: string, dbx: DB) {
-  const access = await assertPlatformAccess(userId, dbx);
-  if (!access.admin && !access.poles.includes("rh")) throw new PlatformAccessError();
-  return access;
+  await assertPlatformAdmin(userId, dbx);
 }
 
 export interface TrameUploadResult {

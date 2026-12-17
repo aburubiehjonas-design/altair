@@ -7,6 +7,31 @@
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.526.0] — 17/12/2026 — Réglages, lot 2 de l'audit : un vrai module Réglages
+
+### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-09 Menu Réglages en 6 entrées** : Mon compte, Mes restaurants, Équipe et accès, Notifications, Modules (« Réglages des modules »), Journal et données (`reglagesEntries` dans `src/lib/shell/categories.ts`, selon les droits `members.manage` et `audit.view`). Aucune adresse ne change.
+- **RG-09b Réglages des modules** (`/administration/modules`) : une carte par module ouvert (HACCP, Achats, Planning, Pointeuse) avec les liens vers ses réglages existants, selon les droits (`src/lib/shell/module-settings.ts`). Les tablettes restent une page par module (choix de la v0.202).
+- **RG-10 Pages courtes** : Administration devient « Mes restaurants » (sociétés et établissements seulement, 950 px au lieu de 3 909 px sur ordinateur) ; « Nouvelle société », « Nouvel établissement », « Nouvelle participation » derrière un bouton « + » ; suppression d'une société en bas de « Modifier la société », d'un établissement en bas de sa fiche, dans une zone à part. Les membres ont leur page `/administration/membres` ; « Mes données » passe dans Journal et données.
+- **RG-11 Un seul Mon compte** : la page `/profil` s'appelle « Mon compte » ; la carte en double en bas d'Administration est retirée.
+- **RG-12 Un seul écran d'accès par personne** (`/administration/membres/[id]`) : rôles par module et établissements en haut, « Réglage fin » replié dessous (propriétaire, modules ouverts, nombre de différences avec le rôle ; ouvert s'il y en a), transfert de direction et suppression dans une zone à part. Dans la liste, un seul bouton « Gérer l'accès » ; l'invitation est derrière « + Inviter un membre ».
+- **RG-13 Fiche établissement en 3 onglets** (Identité, Employeur, Signature ; `?onglet=`), un point orange sur l'onglet à compléter. Les liens « Compléter les mentions employeur » ouvrent l'onglet Employeur.
+- **RG-17** : « Ouvrir l'Équipe » sous l'invitation, pour l'accès d'un salarié.
+- Téléphone : barre du bas Réglages = Restaurants, Accès, Mon compte, Alertes (Journal à la place d'Accès sans gestion des membres).
+- Aucune migration. Tests : `tests/unit/reglages-lot2.test.ts` ; parcours e2e Pilotage, Équipe, RH mis à jour (invitation, accès d'un membre, onglets de la fiche). Limites : K-553.
+
+## [0.525.0] — 17/12/2026 — Admin ALTAIR, lot 1 : le fondateur aide, il ne surveille plus
+
+### Retiré (audit de l'espace administrateur du 16/12/2026, lot 1 ; Jonas : « je ne suis pas là pour suivre les établissements, je suis juste le fondateur », carte du 17/12 : « Les 3 lots, un par un »)
+- **AD-01 à AD-06** : les 13 pages de surveillance de l'Admin ALTAIR qui montraient les salariés, pointages, relevés HACCP, commandes, avoirs, fiches techniques, inventaires, clients et avis de tous les restaurants (`/plateforme/haccp`, `plannings`, `salaries`, `pointages`, `commandes`, `avoirs`, `fiches`, `inventaires`, `marketing`, `marketing/avis`) et leurs services (`platform-oversight`, `platform-supervision`, `platform-inventories`). Elles contredisaient la page sous-traitance (accès « sur instruction du restaurant », RGPD art. 28.3).
+- **AD-07** : l'équipe ALTAIR par pôle (HACCP, RH, Marketing, clients attribués) : page `/plateforme/equipe`, service `platform-team`, colonnes `users.platform_haccp`, `platform_rh`, `platform_marketing`, `platform_clients` (migration 0247_retrait_poles_admin). Seul le super-administrateur entre dans l'Admin ALTAIR.
+- **AD-08** : le cube de données ne garde que l'activité du journal (écritures, personnes) ; « Achats commandés », « Relevés HACCP » et « Heures planifiées » retirés. Un ancien lien retombe sur l'activité.
+- Les actions des fonds d'affiche (déjà sans écran depuis le retrait d'Affichage) sont retirées.
+
+### Gardé
+- **« Se connecter »** sur la fiche d'un client (assistance de 2 h, bandeau, « Quitter », journal), le changement de restaurant en assistance, la liaison et la séparation des groupes d'établissements, les contenus partagés (photothèque, trames de contrat), le site, les pages Développeurs et Base de données.
+- Menu Admin : Clients (Clients, Groupes d'établissements) · Contenus partagés · Site · Développeurs · Base de données. En console de plateforme, seule la catégorie Réglages reste dans le menu du haut et la barre du bas du téléphone ne montre plus de raccourcis de restaurant.
+- Tests mis à jour : `platform-switcher`, `contract-trames`, `db-cube`, `navigation`, `org-switcher`. Décision : ADR-312. Limites : K-552.
 
 ## [0.524.0] — 17/12/2026 — Audit du code, lot 4 : un code rangé et formaté
 
