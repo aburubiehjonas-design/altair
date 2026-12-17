@@ -31,7 +31,7 @@ export default function CguPage() {
           <li>ALTAIR ne tient pas la comptabilité officielle, ne fait pas la paie et ne remplace ni l&apos;expert-comptable ni la caisse.</li>
           <li>Les alertes (planning, hygiène…) aident sans décider : le client reste responsable du respect de ses obligations.</li>
           <li>Les documents générés (contrats, registres, affiches…) sont des modèles à vérifier avant usage.</li>
-          <li>Les liaisons avec d&apos;autres services (Pennylane, Google, Canva…) ne marchent qu&apos;avec les accès du client.</li>
+          <li>Les liaisons avec d&apos;autres services (Pennylane, Google, Meta…) ne marchent qu&apos;avec les accès du client.</li>
         </ul>
       </section>
       <section>

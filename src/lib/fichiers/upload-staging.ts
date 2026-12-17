@@ -1,0 +1,76 @@
+/**
+ * Mes fichiers (v0.523) : dépôt d'un fichier lourd en plusieurs morceaux (repris de l'ancien dépôt de Ma carte, v0.278).
+ * Une action serveur accepte 5 Mo au plus et le proxy du site 6 Mo : le navigateur envoie donc le fichier en morceaux de
+ * 3 Mo, rangés ici dans le dossier temporaire du serveur au nom de l'utilisateur et de l'organisation, puis réassemblés
+ * une seule fois. Un dépôt abandonné est effacé au bout d'une heure. Serveur seulement.
+ */
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CHUNK_BYTES, MAX_FILE_BYTES, chunkCount, frSize } from "./rules";
+
+export class FileUploadError extends Error {}
+
+type Owner = { organizationId: string; userId: string };
+type Meta = Owner & { size: number; chunks: number; fileName: string; createdAt: number };
+
+const TTL_MS = 60 * 60 * 1000;
+const ID_RE = /^[0-9a-f-]{36}$/;
+const root = () => join(process.env.ALTAIR_UPLOAD_STAGING_DIR || tmpdir(), "altair-fichiers");
+const dirOf = (id: string) => join(root(), id);
+
+async function sweep(now = Date.now()) {
+  let names: string[] = [];
+  try { names = await readdir(root()); } catch { return; }
+  await Promise.all(names.map(async (n) => {
+    try { if (now - (await stat(join(root(), n))).mtimeMs > TTL_MS) await rm(join(root(), n), { recursive: true, force: true }); } catch { /* déjà effacé */ }
+  }));
+}
+
+async function metaOf(owner: Owner, id: string): Promise<Meta> {
+  if (!ID_RE.test(id)) throw new FileUploadError("Envoi inconnu : redéposez le fichier.");
+  let meta: Meta;
+  try { meta = JSON.parse(await readFile(join(dirOf(id), "meta.json"), "utf8")) as Meta; } catch { throw new FileUploadError("Envoi expiré ou interrompu : redéposez le fichier."); }
+  if (meta.organizationId !== owner.organizationId || meta.userId !== owner.userId) throw new FileUploadError("Envoi inconnu : redéposez le fichier.");
+  return meta;
+}
+
+/** Ouvre un dépôt : vérifie la taille annoncée et renvoie son identifiant et le nombre de morceaux attendus. */
+export async function startUpload(owner: Owner, input: { size: number; fileName: string }): Promise<{ uploadId: string; chunks: number; chunkBytes: number }> {
+  const size = Math.floor(Number(input.size));
+  if (!Number.isFinite(size) || size <= 0) throw new FileUploadError("Choisissez un fichier.");
+  if (size > MAX_FILE_BYTES) throw new FileUploadError(`Le fichier fait ${frSize(size)} : ${frSize(MAX_FILE_BYTES)} au plus.`);
+  await sweep();
+  const uploadId = randomUUID();
+  const chunks = chunkCount(size);
+  await mkdir(dirOf(uploadId), { recursive: true });
+  const meta: Meta = { ...owner, size, chunks, fileName: String(input.fileName || "fichier").slice(0, 160), createdAt: Date.now() };
+  await writeFile(join(dirOf(uploadId), "meta.json"), JSON.stringify(meta));
+  return { uploadId, chunks, chunkBytes: CHUNK_BYTES };
+}
+
+/** Range un morceau (numéroté à partir de 0). Chaque morceau a la taille attendue, le dernier le reste. */
+export async function putChunk(owner: Owner, uploadId: string, index: number, bytes: Uint8Array): Promise<void> {
+  const meta = await metaOf(owner, uploadId);
+  if (!Number.isInteger(index) || index < 0 || index >= meta.chunks) throw new FileUploadError("Morceau inattendu : redéposez le fichier.");
+  const expected = index === meta.chunks - 1 ? meta.size - CHUNK_BYTES * (meta.chunks - 1) : CHUNK_BYTES;
+  if (bytes.length !== expected) throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier.");
+  await writeFile(join(dirOf(uploadId), `${index}.part`), bytes);
+}
+
+/** Réassemble le fichier (tous les morceaux doivent être arrivés) puis efface le dépôt. */
+export async function takeUpload(owner: Owner, uploadId: string): Promise<{ bytes: Uint8Array; fileName: string }> {
+  const meta = await metaOf(owner, uploadId);
+  const parts: Buffer[] = [];
+  try {
+    for (let i = 0; i < meta.chunks; i++) {
+      try { parts.push(await readFile(join(dirOf(uploadId), `${i}.part`))); } catch { throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier."); }
+    }
+  } finally {
+    await rm(dirOf(uploadId), { recursive: true, force: true });
+  }
+  const bytes = Buffer.concat(parts);
+  if (bytes.length !== meta.size) throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier.");
+  return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileName: meta.fileName };
+}

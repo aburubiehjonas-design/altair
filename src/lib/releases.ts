@@ -27,6 +27,15 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.523.0",
+    date: "2026-12-17",
+    title: "Marketing : « Mes fichiers » remplace Ma carte, Affichage et Calendrier",
+    highlights: [
+      { text: "Nouveau : Marketing › Mes fichiers. Déposez vos menus, affiches et visuels d'événement finis (PDF ou image, faits sur Canva ou ailleurs) : ils restent rangés au même endroit, prêts à être rouverts, imprimés ou téléchargés.", href: "/mes-fichiers" },
+      { text: "Ma carte, Affichage et le Calendrier marketing sont retirés : ALTAIR ne crée ni ne modifie d'images. Les cartes PDF déjà déposées ont été recopiées dans Mes fichiers." },
+    ],
+  },
+  {
     version: "0.522.0",
     date: "2026-12-17",
     title: "Réglages plus clairs et plus sûrs",

@@ -3,7 +3,7 @@ import { PDFDocument } from "pdf-lib";
 import {
   CARD_FORMATS, applyCardMessage, cardSheet, cardSize, defaultCard, hasVerso, layoutCard, parseCard, qrPath, reviewCardSchema, textOps, type CardOp,
 } from "@/lib/reputation/review-card";
-import { textWidth } from "@/lib/affichage/rules";
+import { textWidth } from "@/lib/typo/rules";
 import { reviewCardPdf } from "@/lib/reputation/review-card-pdf";
 
 const D = { name: "Le Bistrot d'Essai", adresse: "1 rue de l'Exemple, 75001 Paris", brand: null };

@@ -867,6 +867,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Aucune donnée personnelle : les axes sont des organisations, restaurants, fournisseurs, équipements, équipes, rôles ; jamais une personne.
 - Export Excel complet journalisé (`platform.db_cube_export`). Pas de migration.
 
+## ADR-311 — Ma carte, Affichage et Calendrier marketing retirés, « Mes fichiers » à la place (v0.523, 16/12/2026)
+- Contexte : Jonas (16/12/2026) : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images, ce n'est pas son rôle » ; il veut à la place un endroit pour ranger ses menus, affiches et visuels d'événement finis pour les réimprimer. Règle : ne jamais réintroduire Ma carte, Affichage, le Calendrier marketing ni la liaison Canva.
+- Choix : code supprimé (pas masqué) ; tables supprimées par la migration 0246 (choix de Jonas par carte : « Supprimer les tables »), après recopie des PDF d'origine de Ma carte et des derniers PDF Canva dans `marketing_files`. Anciennes adresses redirigées vers `/mes-fichiers`.
+- Mes fichiers : fichiers gardés dans la base (comme les autres fichiers, ADR-282), jamais modifiés ; PDF, JPEG, PNG, WebP reconnus par leur signature ; 25 Mo au plus envoyés en morceaux (limite des actions serveur et du proxy) ; retrait = `archived_at` (rien n'est effacé par l'utilisateur).
+- Gardé : type de restaurant (actualités Google), typographie de la carte d'avis (`src/lib/typo/`), Studio (module masqué, non concerné par la demande).
+- Réversible : non pour les données supprimées ; oui pour le reste.
+
 ## ADR-310 — Design system verrouillé : jetons nommés, lint, confirmation et accusé de réception uniques (v0.518, 16/12/2026)
 - Contexte : audit UX v0.462, lot 3 (UX-17 à 24), fait avant le lot 4 « rangement » du chantier code (choix du coordinateur, 16/12).
 - Jetons : les valeurs écrites en dur sont remplacées par des jetons de MÊMES valeurs (palette d'état nommée, rayons btn/tile/panel/sheet, échelle de texte) ; quelques écarts ≤ 2 px fusionnés (9→8, 11→10, 18→16, 28→26 px de rayon ; 19→18, 38→36, 44→46 px de texte). Les jetons d'échelle n'ont pas de hauteur de ligne : la ligne hérite comme avant. Lint `no-restricted-syntax` sur les littéraux des fichiers .tsx de src.
@@ -891,4 +898,4 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Contexte : audit de l'espace administrateur (16/12/2026, 59/100). Jonas est le fondateur, il ne suit pas les établissements ; 13 pages montraient pourtant les données nominatives de tous les restaurants, contraire à l'engagement « sur instruction du restaurant » de la page sous-traitance (RGPD art. 28.3).
 - Décision : pages et services de surveillance supprimés (pas masqués) ; équipe par pôle supprimée avec ses colonnes ; `platformAccess` ne rend plus que `{ admin: true }` pour un super-administrateur actif. Le cube garde l'activité du journal (volumes sans personne).
 - Gardé : l'assistance « Se connecter » (session de 2 h, bandeau, journal, sans e-mail au client), la liaison des groupes, les contenus partagés, Développeurs et Base de données (lecture seule, colonnes personnelles jamais lues).
-- Migration 0246 : `ALTER TABLE users DROP COLUMN` des 4 pôles. `platform_purchasing` reste (Base Achats éteinte, ADR existant).
+- Migration 0247 : `ALTER TABLE users DROP COLUMN` des 4 pôles. `platform_purchasing` reste (Base Achats éteinte, ADR existant).

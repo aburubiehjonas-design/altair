@@ -40,7 +40,7 @@ export const GUIDES: Guide[] = [
         "HACCP : relevés de température, contrôle à réception, plan de nettoyage, traçabilité par photo d'étiquette, étiquettes de date limite, accès en lecture seule pour l'inspecteur.",
         "RH & Planning : planning de la semaine par glisser-déposer, pointeuse sur tablette avec photo et signature, fiches salariés, contrats, congés, registre unique du personnel, export mensuel pour le comptable.",
         "Achats : commandes fournisseurs avec bon de commande envoyé par e-mail, réception sur tablette, demandes d'avoir, inventaires chiffrés, fiches techniques et coût par portion.",
-        "Marketing : affiches au bon format, carte modifiable en ligne, suivi et réponse aux avis.",
+        "Marketing : suivi et réponse aux avis, fiche et actualités Google, menus et affiches rangés.",
         "Plusieurs sociétés et établissements dans un seul compte, avec des rôles par module.",
       ] },
       { h2: "Ce qu'ALTAIR ne remplace pas", paragraphs: [

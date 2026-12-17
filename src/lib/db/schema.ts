@@ -266,23 +266,13 @@ export const establishments = pgTable("establishments", {
   planningSignatureAutoLast: date("planning_signature_auto_last", { mode: "string" }),
   createdAt: createdAt(),
   /**
-   * Lien permanent de la carte (v0.404) : /carte/[jeton] montre la carte du jour de l'établissement (cartes datées, voir
-   * src/lib/carte/schedule.ts). Un QR imprimé une fois sert toute l'année ; null = lien pas encore créé.
-   */
-  menuToken: text("menu_token"),
-  /**
-   * Menu sur la fiche Google (v0.404) : `auto` = la carte du jour part sur Google toute seule ; dernier envoi (carte,
-   * empreinte du contenu, nombre de plats) ou dernière erreur. Null = jamais activé.
-   */
-  menuGoogle: jsonb("menu_google").$type<{ auto: boolean; cardId?: string | null; hash?: string | null; at?: string | null; dishes?: number; skipped?: number; error?: string | null; errorAt?: string | null }>(),
-  /**
    * Météo du planning (v0.446) : lieu météo de l'établissement (« 48.8566,2.3522 », 4 décimales, clé de `weather_places`),
    * trouvé par le planificateur à partir de l'adresse ; `weatherAddress` = adresse géocodée (une adresse modifiée relance la
    * recherche). Null = pas encore trouvé ou adresse incomplète : le planning n'affiche rien.
    */
   weatherPlace: text("weather_place"),
   weatherAddress: text("weather_address"),
-}, (t) => [index("establishments_org_idx").on(t.organizationId), uniqueIndex("establishments_menu_token_uq").on(t.menuToken), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`),
+}, (t) => [index("establishments_org_idx").on(t.organizationId), check("establishments_signature_auto_ck", sql`${t.planningSignatureAuto} IS NULL OR ${t.planningSignatureAuto} IN ('semaine', 'mois')`),
   check("establishments_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(ESTABLISHMENT_KIND_CODES))})`),
 ]);
 
@@ -5233,15 +5223,6 @@ export const studioVisuals = pgTable("studio_visuals", {
 ]);
 
 /**
- * Affiches à imprimer du module Marketing (Affichage, v0.266) : modèle, textes, couleurs et tailles réglés par l'utilisateur,
- * photo prise dans la médiathèque, format d'impression préféré. Le PDF est fabriqué à la demande (src/lib/affichage/pdf.ts).
- */
-/**
- * Fonds d'affiche partagés par Admin ALTAIR (v0.270) : plusieurs fonds par événement (thème = code du modèle, ou « tous »).
- * Destinataires : tous les restaurants, certains types de restaurant, ou certains établissements. Table de la plateforme
- * (sans organization_id) : lue par les restaurants seulement à travers `poster-backgrounds.ts`, qui applique les destinataires.
- */
-/**
  * Photothèque ALTAIR des produits (v0.366, demande du porteur) : photos déposées une fois par l'administration ALTAIR
  * (ZIP, une image par produit nommée par produit, rangée par catégorie) et montrées automatiquement sur les produits de
  * même nom de TOUS les comptes, sans rien copier chez eux. La photo mise par un restaurant passe toujours avant.
@@ -5278,242 +5259,39 @@ export const productPhotoFolders = pgTable("product_photo_folders", {
   createdAt: createdAt(),
 });
 
-export const posterBackgrounds = pgTable("poster_backgrounds", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  theme: text("theme").notNull(),
-  title: text("title").notNull(),
-  mime: text("mime").notNull(),
-  data: bytea("data").notNull(),
-  /** Vignette JPEG (480 px) pour les listes. */
-  thumb: bytea("thumb").notNull(),
-  size: integer("size").notNull(),
-  width: integer("width").notNull(),
-  height: integer("height").notNull(),
-  sha256: text("sha256").notNull(),
-  audience: text("audience").notNull().default("tous"),
-  styles: text("styles").array().notNull().default(sql`'{}'::text[]`),
-  establishmentIds: uuid("establishment_ids").array().notNull().default(sql`'{}'::uuid[]`),
-  createdBy: uuid("created_by"),
-  updatedBy: uuid("updated_by"),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("poster_backgrounds_theme_idx").on(t.theme, t.createdAt),
-  check("poster_backgrounds_audience_ck", sql`${t.audience} IN ('tous', 'types', 'restaurants')`),
-]);
-
-export const marketingPosters = pgTable("marketing_posters", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  template: text("template").notNull(),
-  title: text("title").notNull(),
-  fields: jsonb("fields").$type<Record<string, string>>().notNull(),
-  style: jsonb("style").$type<Record<string, unknown>>().notNull(),
-  photoMediaId: uuid("photo_media_id").references(() => mediaAssets.id, { onDelete: "set null" }),
-  /** Fond d'affiche de la bibliothèque ALTAIR (v0.270). */
-  backgroundId: uuid("background_id").references(() => posterBackgrounds.id, { onDelete: "set null" }),
-  format: text("format").notNull().default("a4"),
-  orientation: text("orientation").notNull().default("portrait"),
-  /** Taille libre (v0.268) : largeur, hauteur et unité saisies (« 1080 × 1350 px », « 30 × 80 cm ») quand format = 'libre'. */
-  customSize: jsonb("custom_size").$type<{ w: number; h: number; unit: string }>(),
-  /** Phrase qui décrit l'affiche (v0.268), lue par règles à chaque frappe ; gardée pour la reprendre. */
-  prompt: text("prompt"),
-  /** Date de l'événement annoncé (soirée match, brunch…), pour ranger et retrouver les affiches. */
-  eventDate: date("event_date"),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("marketing_posters_est_idx").on(t.establishmentId, t.updatedAt),
-  index("marketing_posters_org_idx").on(t.organizationId),
-  index("marketing_posters_photo_idx").on(t.photoMediaId),
-  index("marketing_posters_background_idx").on(t.backgroundId),
-  check("marketing_posters_format_ck", sql`${t.format} IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')`),
-  check("marketing_posters_libre_ck", sql`${t.format} <> 'libre' OR ${t.customSize} IS NOT NULL`),
-  check("marketing_posters_orientation_ck", sql`${t.orientation} IN ('portrait', 'paysage')`),
-]);
-
 /**
- * Calendrier marketing (v0.402) : un événement daté prépare tout seul, `lead_days` jours avant, l'affiche à imprimer
- * (`poster_id`), l'image Instagram et Facebook (`social_poster_id`) avec sa légende (`caption`), et l'actualité Google
- * (`google_post_id`, à valider sauf publication automatique). `menu_card_id` : carte prévue pendant l'événement, lue par
- * les cartes de l'année (`scheduledMenuCard`). `kind` : type d'événement (src/lib/marketing-calendar/rules.ts).
+ * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
+ * rangés pour être retrouvés et réimprimés. Rien n'est modifiable : on dépose, on ouvre, on télécharge. Remplace Ma carte,
+ * Affichage et le Calendrier marketing (retirés à la demande du porteur, 16/12/2026). `kind` : menu, affiche, evenement, autre.
+ * `archived_at` : fichier supprimé par l'utilisateur (gardé en base, plus montré).
  */
-export const marketingEvents = pgTable("marketing_events", {
+export const marketingFiles = pgTable("marketing_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(),
   title: text("title").notNull(),
-  eventDate: date("event_date", { mode: "string" }).notNull(),
-  endDate: date("end_date", { mode: "string" }),
-  eventTime: text("event_time"),
-  detail: text("detail"),
-  offer: text("offer"),
-  leadDays: integer("lead_days").notNull().default(7),
-  wantPoster: boolean("want_poster").notNull().default(true),
-  wantSocial: boolean("want_social").notNull().default(true),
-  wantGoogle: boolean("want_google").notNull().default(true),
-  menuCardId: uuid("menu_card_id").references(() => menuCards.id, { onDelete: "set null" }),
-  /** a_venir (préparé au jour venu), pret (tout est préparé). */
-  status: text("status").notNull().default("a_venir"),
-  /** Ajouté tout seul par les moments de l'année (jamais rajouté une fois retiré). */
-  auto: boolean("auto").notNull().default(false),
-  posterId: uuid("poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
-  socialPosterId: uuid("social_poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
-  googlePostId: uuid("google_post_id").references(() => googlePosts.id, { onDelete: "set null" }),
-  caption: text("caption"),
-  /** Ce qui n'a pas pu être préparé, en clair (droit manquant, Google non relié…). */
-  notes: jsonb("notes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
-  preparedAt: timestamp("prepared_at", { withTimezone: true }),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("marketing_events_est_idx").on(t.establishmentId, t.eventDate),
-  index("marketing_events_org_idx").on(t.organizationId),
-  index("marketing_events_due_idx").on(t.status, t.eventDate),
-  index("marketing_events_card_idx").on(t.menuCardId),
-  index("marketing_events_poster_idx").on(t.posterId),
-  index("marketing_events_social_poster_idx").on(t.socialPosterId),
-  index("marketing_events_google_idx").on(t.googlePostId),
-  index("marketing_events_created_by_idx").on(t.createdBy),
-  index("marketing_events_updated_by_idx").on(t.updatedBy),
-  uniqueIndex("marketing_events_moment_uq").on(t.establishmentId, t.kind, t.eventDate).where(sql`${t.auto}`),
-  check("marketing_events_status_ck", sql`${t.status} IN ('a_venir', 'pret')`),
-  check("marketing_events_lead_ck", sql`${t.leadDays} BETWEEN 0 AND 60`),
-  check("marketing_events_end_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.eventDate}`),
-  check("marketing_events_event_time_ck", sql`${t.eventTime} IS NULL OR ${t.eventTime} ~ ${sql.raw(`'${TIME_HHMM_PATTERN}'`)}`),
-]);
-
-/** Calendrier marketing (v0.402) : moments de l'année ajoutés tout seuls, par établissement. */
-export const marketingCalendarSettings = pgTable("marketing_calendar_settings", {
-  establishmentId: uuid("establishment_id").primaryKey().references(() => establishments.id, { onDelete: "cascade" }),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  autoMoments: boolean("auto_moments").notNull().default(false),
-  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  index("marketing_calendar_settings_org_idx").on(t.organizationId),
-  index("marketing_calendar_settings_updated_by_idx").on(t.updatedBy),
-]);
-
-/**
- * Ma carte (module Marketing, v0.274) : carte PDF déposée par un établissement. Le PDF d'origine est gardé tel quel
- * (l'export réécrit seulement les textes modifiés par-dessus) ; `items` = textes lus avec position, taille, police et couleurs ;
- * `pages` = taille et origine de chaque page (points PDF) pour replacer les textes à l'export.
- */
-export const menuCardSources = pgTable("menu_card_sources", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
   fileName: text("file_name").notNull(),
-  pdf: bytea("pdf").notNull(),
+  mime: text("mime").notNull(),
   size: integer("size").notNull(),
   sha256: text("sha256").notNull(),
-  pages: jsonb("pages").$type<{ n: number; w: number; h: number; ox: number; top: number; rotate: number; pxW: number; pxH: number }[]>().notNull(),
-  items: jsonb("items").$type<Record<string, unknown>[]>().notNull(),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  createdAt: createdAt(),
-}, (t) => [
-  index("menu_card_sources_est_idx").on(t.establishmentId, t.createdAt),
-  index("menu_card_sources_org_idx").on(t.organizationId),
-  index("menu_card_sources_created_by_idx").on(t.createdBy),
-]);
-
-/** Image de chaque page de la carte d'origine (PNG), fond verrouillé de l'éditeur. */
-export const menuCardPages = pgTable("menu_card_pages", {
-  /** Date de création (v0.461, ADR-288) : vide pour les lignes créées avant cette version (date inconnue). */
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  sourceId: uuid("source_id").notNull().references(() => menuCardSources.id, { onDelete: "cascade" }),
-  pageNo: integer("page_no").notNull(),
-  png: bytea("png").notNull(),
-}, (t) => [
-  uniqueIndex("menu_card_pages_source_page_uq").on(t.sourceId, t.pageNo),
-  index("menu_card_pages_org_idx").on(t.organizationId),
-]);
-
-/** Une version de la carte (« Carte d'hiver 2026 ») : textes modifiés par élément lu dans le PDF d'origine. */
-export const menuCards = pgTable("menu_cards", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  sourceId: uuid("source_id").notNull().references(() => menuCardSources.id, { onDelete: "cascade" }),
-  title: text("title").notNull(),
-  /** Saison : hiver, printemps, ete, automne, ou null (toute l'année). */
-  season: text("season"),
-  edits: jsonb("edits").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
-  /** Mise en page modifiée par le chat (v0.294) : textes déplacés (points) et plats ajoutés (`src/lib/carte/layout.ts`). */
-  layout: jsonb("layout").$type<{ moves: Record<string, number>; added: unknown[] }>().notNull().default(sql`'{"moves":{},"added":[]}'::jsonb`),
-  /**
-   * Carte en ligne (v0.379) : jeton de la page publique /carte/[jeton] (QR code sur les tables), null = pas en ligne.
-   * Un jeton retiré puis remis en ligne change : les anciens QR codes cessent de marcher.
-   */
-  publicToken: text("public_token"),
-  /** Plats épuisés (v0.379) : `{ day: "2026-12-12", ids: ["p1-4"] }`, montrés sur la carte en ligne ce jour-là seulement. */
-  soldOut: jsonb("sold_out").$type<{ day?: string; ids?: string[] }>().notNull().default(sql`'{}'::jsonb`),
-  /** Dates de la carte (v0.404) : `{ from, to, yearly }` (AAAA-MM-JJ) ; null = sans dates (ou selon sa saison). */
-  schedule: jsonb("schedule").$type<{ from: string; to: string; yearly: boolean }>(),
-  /** Historique des prix (v0.404) : `[{ at, by, changes: [{ name, from, to }] }]`, 100 enregistrements au plus, récent d'abord. */
-  priceHistory: jsonb("price_history").$type<{ at: string; by: string | null; changes: { name: string; from: string; to: string }[] }[]>().notNull().default(sql`'[]'::jsonb`),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
+  data: bytea("data").notNull(),
+  /** Date du menu, de l'affiche ou de l'événement (facultative), pour ranger et retrouver. */
+  fileDate: date("file_date", { mode: "string" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  index("menu_cards_est_idx").on(t.establishmentId, t.updatedAt),
-  index("menu_cards_org_idx").on(t.organizationId),
-  index("menu_cards_source_idx").on(t.sourceId),
-  index("menu_cards_created_by_idx").on(t.createdBy),
-  index("menu_cards_updated_by_idx").on(t.updatedBy),
-  uniqueIndex("menu_cards_public_token_uq").on(t.publicToken),
-  check("menu_cards_season_ck", sql`${t.season} IS NULL OR ${t.season} IN ('hiver', 'printemps', 'ete', 'automne')`),
+  index("marketing_files_est_idx").on(t.establishmentId, t.createdAt),
+  index("marketing_files_org_idx").on(t.organizationId),
+  index("marketing_files_created_by_idx").on(t.createdBy),
+  index("marketing_files_updated_by_idx").on(t.updatedBy),
+  check("marketing_files_kind_ck", sql`${t.kind} IN ('menu', 'affiche', 'evenement', 'autre')`),
+  check("marketing_files_mime_ck", sql`${t.mime} IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')`),
 ]);
 
-/**
- * Canva (v0.279) : un design Canva relié à ALTAIR, par établissement (compte Canva de l'établissement, connexion « canva »
- * dans integration_connections). Une carte (menu_card_id), une affiche (poster_id) ou une création libre (ni l'une ni l'autre).
- * `correlation` : clé courte passée à Canva pour reconnaître le design au retour (bouton « Retour » de l'éditeur Canva).
- * Le dernier rendu récupéré (PDF, PNG) est gardé pour le téléchargement et l'aperçu.
- */
-export const canvaDesigns = pgTable("canva_designs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  establishmentId: uuid("establishment_id").notNull().references(() => establishments.id, { onDelete: "cascade" }),
-  /** carte ou affiche */
-  kind: text("kind").notNull(),
-  menuCardId: uuid("menu_card_id").references(() => menuCards.id, { onDelete: "set null" }),
-  posterId: uuid("poster_id").references(() => marketingPosters.id, { onDelete: "set null" }),
-  canvaDesignId: text("canva_design_id").notNull(),
-  correlation: text("correlation").notNull(),
-  title: text("title").notNull(),
-  width: integer("width"),
-  height: integer("height"),
-  lastPdf: bytea("last_pdf"),
-  lastPng: bytea("last_png"),
-  lastImportAt: timestamp("last_import_at", { withTimezone: true }),
-  createdBy: uuid("created_by").notNull().references(() => users.id),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: createdAt(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [
-  uniqueIndex("canva_designs_correlation_uq").on(t.correlation),
-  index("canva_designs_est_idx").on(t.establishmentId, t.updatedAt),
-  index("canva_designs_org_idx").on(t.organizationId),
-  index("canva_designs_card_idx").on(t.menuCardId),
-  index("canva_designs_poster_idx").on(t.posterId),
-  index("canva_designs_created_by_idx").on(t.createdBy),
-  check("canva_designs_kind_ck", sql`${t.kind} IN ('carte', 'affiche')`),
-]);
 
 /**
  * Paramètres de masse salariale chargée estimée (v0.82, FIN-PAYROLL-002 et 004), versionnés par établissement :

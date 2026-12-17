@@ -74,8 +74,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     { code: "quotes.manage", label: "Créer et envoyer les devis", modules: ["devis"] },
   ] },
   { module: "Marketing et réputation", items: [
-    { code: "marketing.view", label: "Voir les campagnes", modules: ["marketing", "affichage", "ma-carte"] },
-    { code: "marketing.manage", label: "Préparer et envoyer les campagnes", modules: ["marketing", "affichage", "ma-carte"] },
+    { code: "marketing.view", label: "Voir les campagnes", modules: ["marketing", "mes-fichiers"] },
+    { code: "marketing.manage", label: "Préparer et envoyer les campagnes", modules: ["marketing", "mes-fichiers"] },
     { code: "reviews.view", label: "Voir les avis clients", modules: ["reputation"] },
     { code: "reviews.manage", label: "Répondre aux avis", modules: ["reputation"] },
   ] },

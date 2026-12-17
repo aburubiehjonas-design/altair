@@ -1,5 +1,5 @@
 {
-  "id": "2c4dc672-1e33-43b9-85aa-962e8336d822",
+  "id": "f4af70d7-5d9b-4fdf-a7f8-46a7f0afb00a",
   "prevId": "ba229251-96e7-43b0-82e2-00eb254c4e08",
   "version": "7",
   "dialect": "postgresql",
@@ -4525,298 +4525,6 @@
         "candidates_source_ck": {
           "name": "candidates_source_ck",
           "value": "\"candidates\".\"source\" IN ('indeed', 'france_travail', 'site', 'reseaux', 'cooptation', 'spontanee', 'ecole', 'autre')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.canva_designs": {
-      "name": "canva_designs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "menu_card_id": {
-          "name": "menu_card_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "poster_id": {
-          "name": "poster_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "canva_design_id": {
-          "name": "canva_design_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "correlation": {
-          "name": "correlation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_pdf": {
-          "name": "last_pdf",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_png": {
-          "name": "last_png",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_import_at": {
-          "name": "last_import_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "canva_designs_correlation_uq": {
-          "name": "canva_designs_correlation_uq",
-          "columns": [
-            {
-              "expression": "correlation",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_est_idx": {
-          "name": "canva_designs_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_org_idx": {
-          "name": "canva_designs_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_card_idx": {
-          "name": "canva_designs_card_idx",
-          "columns": [
-            {
-              "expression": "menu_card_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_poster_idx": {
-          "name": "canva_designs_poster_idx",
-          "columns": [
-            {
-              "expression": "poster_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "canva_designs_created_by_idx": {
-          "name": "canva_designs_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "canva_designs_organization_id_organizations_id_fk": {
-          "name": "canva_designs_organization_id_organizations_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "canva_designs_establishment_id_establishments_id_fk": {
-          "name": "canva_designs_establishment_id_establishments_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "canva_designs_menu_card_id_menu_cards_id_fk": {
-          "name": "canva_designs_menu_card_id_menu_cards_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "menu_cards",
-          "columnsFrom": [
-            "menu_card_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "canva_designs_poster_id_marketing_posters_id_fk": {
-          "name": "canva_designs_poster_id_marketing_posters_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "marketing_posters",
-          "columnsFrom": [
-            "poster_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "canva_designs_created_by_users_id_fk": {
-          "name": "canva_designs_created_by_users_id_fk",
-          "tableFrom": "canva_designs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "canva_designs_kind_ck": {
-          "name": "canva_designs_kind_ck",
-          "value": "\"canva_designs\".\"kind\" IN ('carte', 'affiche')"
         }
       },
       "isRLSEnabled": false
@@ -13845,18 +13553,6 @@
           "notNull": true,
           "default": "now()"
         },
-        "menu_token": {
-          "name": "menu_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "menu_google": {
-          "name": "menu_google",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "weather_place": {
           "name": "weather_place",
           "type": "text",
@@ -13882,21 +13578,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "establishments_menu_token_uq": {
-          "name": "establishments_menu_token_uq",
-          "columns": [
-            {
-              "expression": "menu_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -16667,512 +16348,6 @@
         "google_posts_event_end_time_ck": {
           "name": "google_posts_event_end_time_ck",
           "value": "\"google_posts\".\"event_end_time\" IS NULL OR \"google_posts\".\"event_end_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.group_booking_changes": {
-      "name": "group_booking_changes",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "group_booking_id": {
-          "name": "group_booking_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changes": {
-          "name": "changes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "group_booking_changes_idx": {
-          "name": "group_booking_changes_idx",
-          "columns": [
-            {
-              "expression": "group_booking_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "group_booking_changes_org_idx": {
-          "name": "group_booking_changes_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "group_booking_changes_organization_id_organizations_id_fk": {
-          "name": "group_booking_changes_organization_id_organizations_id_fk",
-          "tableFrom": "group_booking_changes",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "group_booking_changes_group_booking_id_group_bookings_id_fk": {
-          "name": "group_booking_changes_group_booking_id_group_bookings_id_fk",
-          "tableFrom": "group_booking_changes",
-          "tableTo": "group_bookings",
-          "columnsFrom": [
-            "group_booking_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "group_booking_changes_kind_ck": {
-          "name": "group_booking_changes_kind_ck",
-          "value": "\"group_booking_changes\".\"kind\" IN ('creation', 'modification', 'annulation', 'reprise')"
-        },
-        "group_booking_changes_origin_ck": {
-          "name": "group_booking_changes_origin_ck",
-          "value": "\"group_booking_changes\".\"origin\" IN ('compte', 'pdf')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.group_bookings": {
-      "name": "group_bookings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'club_groupes'"
-        },
-        "external_ref": {
-          "name": "external_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "time": {
-          "name": "time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "service": {
-          "name": "service",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_validate": {
-          "name": "to_validate",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "pax": {
-          "name": "pax",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "free_pax": {
-          "name": "free_pax",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "child_pax": {
-          "name": "child_pax",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "child_free_pax": {
-          "name": "child_free_pax",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "agency": {
-          "name": "agency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "group_name": {
-          "name": "group_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "nationality": {
-          "name": "nationality",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "menu_title": {
-          "name": "menu_title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "menu": {
-          "name": "menu",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_per_pax": {
-          "name": "price_per_pax",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "child_price": {
-          "name": "child_price",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vat10_per_pax": {
-          "name": "vat10_per_pax",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "vat20_per_pax": {
-          "name": "vat20_per_pax",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "divers10": {
-          "name": "divers10",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "divers20": {
-          "name": "divers20",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "total_ttc": {
-          "name": "total_ttc",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "arrivals": {
-          "name": "arrivals",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "info": {
-          "name": "info",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "billing": {
-          "name": "billing",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_updated_on": {
-          "name": "source_updated_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "change_note": {
-          "name": "change_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pdf": {
-          "name": "pdf",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_name": {
-          "name": "pdf_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unseen": {
-          "name": "unseen",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "cancelled_at": {
-          "name": "cancelled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "group_bookings_ref_uq": {
-          "name": "group_bookings_ref_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "group_bookings_day_idx": {
-          "name": "group_bookings_day_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "group_bookings_organization_id_organizations_id_fk": {
-          "name": "group_bookings_organization_id_organizations_id_fk",
-          "tableFrom": "group_bookings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "group_bookings_establishment_id_establishments_id_fk": {
-          "name": "group_bookings_establishment_id_establishments_id_fk",
-          "tableFrom": "group_bookings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "group_bookings_state_ck": {
-          "name": "group_bookings_state_ck",
-          "value": "\"group_bookings\".\"state\" IN ('option', 'confirmee', 'annulee')"
-        },
-        "group_bookings_service_ck": {
-          "name": "group_bookings_service_ck",
-          "value": "\"group_bookings\".\"service\" IN ('dejeuner', 'diner', 'autre')"
-        },
-        "group_bookings_origin_ck": {
-          "name": "group_bookings_origin_ck",
-          "value": "\"group_bookings\".\"origin\" IN ('compte', 'pdf')"
-        },
-        "group_bookings_pax_ck": {
-          "name": "group_bookings_pax_ck",
-          "value": "\"group_bookings\".\"pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"free_pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"child_pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"child_free_pax\" BETWEEN 0 AND 2000"
-        },
-        "group_bookings_time_ck": {
-          "name": "group_bookings_time_ck",
-          "value": "\"group_bookings\".\"time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         }
       },
       "isRLSEnabled": false
@@ -25148,122 +24323,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.marketing_calendar_settings": {
-      "name": "marketing_calendar_settings",
-      "schema": "",
-      "columns": {
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "auto_moments": {
-          "name": "auto_moments",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "marketing_calendar_settings_org_idx": {
-          "name": "marketing_calendar_settings_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_calendar_settings_updated_by_idx": {
-          "name": "marketing_calendar_settings_updated_by_idx",
-          "columns": [
-            {
-              "expression": "updated_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "marketing_calendar_settings_establishment_id_establishments_id_fk": {
-          "name": "marketing_calendar_settings_establishment_id_establishments_id_fk",
-          "tableFrom": "marketing_calendar_settings",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_calendar_settings_organization_id_organizations_id_fk": {
-          "name": "marketing_calendar_settings_organization_id_organizations_id_fk",
-          "tableFrom": "marketing_calendar_settings",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_calendar_settings_updated_by_users_id_fk": {
-          "name": "marketing_calendar_settings_updated_by_users_id_fk",
-          "tableFrom": "marketing_calendar_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.marketing_campaigns": {
       "name": "marketing_campaigns",
       "schema": "",
@@ -25433,8 +24492,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.marketing_events": {
-      "name": "marketing_events",
+    "public.marketing_files": {
+      "name": "marketing_files",
       "schema": "",
       "columns": {
         "id": {
@@ -25468,118 +24527,39 @@
           "primaryKey": false,
           "notNull": true
         },
-        "event_date": {
-          "name": "event_date",
-          "type": "date",
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "end_date": {
-          "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "event_time": {
-          "name": "event_time",
+        "mime": {
+          "name": "mime",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "offer": {
-          "name": "offer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lead_days": {
-          "name": "lead_days",
+        "size": {
+          "name": "size",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 7
+          "notNull": true
         },
-        "want_poster": {
-          "name": "want_poster",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "want_social": {
-          "name": "want_social",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "want_google": {
-          "name": "want_google",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "menu_card_id": {
-          "name": "menu_card_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
+        "sha256": {
+          "name": "sha256",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'a_venir'"
+          "notNull": true
         },
-        "auto": {
-          "name": "auto",
-          "type": "boolean",
+        "data": {
+          "name": "data",
+          "type": "bytea",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": true
         },
-        "poster_id": {
-          "name": "poster_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "social_poster_id": {
-          "name": "social_poster_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "google_post_id": {
-          "name": "google_post_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caption": {
-          "name": "caption",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notes": {
-          "name": "notes",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "prepared_at": {
-          "name": "prepared_at",
-          "type": "timestamp with time zone",
+        "file_date": {
+          "name": "file_date",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -25587,7 +24567,7 @@
           "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "updated_by": {
           "name": "updated_by",
@@ -25617,8 +24597,8 @@
         }
       },
       "indexes": {
-        "marketing_events_est_idx": {
-          "name": "marketing_events_est_idx",
+        "marketing_files_est_idx": {
+          "name": "marketing_files_est_idx",
           "columns": [
             {
               "expression": "establishment_id",
@@ -25627,7 +24607,7 @@
               "nulls": "last"
             },
             {
-              "expression": "event_date",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -25638,8 +24618,8 @@
           "method": "btree",
           "with": {}
         },
-        "marketing_events_org_idx": {
-          "name": "marketing_events_org_idx",
+        "marketing_files_org_idx": {
+          "name": "marketing_files_org_idx",
           "columns": [
             {
               "expression": "organization_id",
@@ -25653,89 +24633,8 @@
           "method": "btree",
           "with": {}
         },
-        "marketing_events_due_idx": {
-          "name": "marketing_events_due_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_events_card_idx": {
-          "name": "marketing_events_card_idx",
-          "columns": [
-            {
-              "expression": "menu_card_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_events_poster_idx": {
-          "name": "marketing_events_poster_idx",
-          "columns": [
-            {
-              "expression": "poster_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_events_social_poster_idx": {
-          "name": "marketing_events_social_poster_idx",
-          "columns": [
-            {
-              "expression": "social_poster_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_events_google_idx": {
-          "name": "marketing_events_google_idx",
-          "columns": [
-            {
-              "expression": "google_post_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_events_created_by_idx": {
-          "name": "marketing_events_created_by_idx",
+        "marketing_files_created_by_idx": {
+          "name": "marketing_files_created_by_idx",
           "columns": [
             {
               "expression": "created_by",
@@ -25749,8 +24648,8 @@
           "method": "btree",
           "with": {}
         },
-        "marketing_events_updated_by_idx": {
-          "name": "marketing_events_updated_by_idx",
+        "marketing_files_updated_by_idx": {
+          "name": "marketing_files_updated_by_idx",
           "columns": [
             {
               "expression": "updated_by",
@@ -25763,40 +24662,12 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "marketing_events_moment_uq": {
-          "name": "marketing_events_moment_uq",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "event_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"marketing_events\".\"auto\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
-        "marketing_events_organization_id_organizations_id_fk": {
-          "name": "marketing_events_organization_id_organizations_id_fk",
-          "tableFrom": "marketing_events",
+        "marketing_files_organization_id_organizations_id_fk": {
+          "name": "marketing_files_organization_id_organizations_id_fk",
+          "tableFrom": "marketing_files",
           "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
@@ -25807,9 +24678,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "marketing_events_establishment_id_establishments_id_fk": {
-          "name": "marketing_events_establishment_id_establishments_id_fk",
-          "tableFrom": "marketing_events",
+        "marketing_files_establishment_id_establishments_id_fk": {
+          "name": "marketing_files_establishment_id_establishments_id_fk",
+          "tableFrom": "marketing_files",
           "tableTo": "establishments",
           "columnsFrom": [
             "establishment_id"
@@ -25820,61 +24691,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "marketing_events_menu_card_id_menu_cards_id_fk": {
-          "name": "marketing_events_menu_card_id_menu_cards_id_fk",
-          "tableFrom": "marketing_events",
-          "tableTo": "menu_cards",
-          "columnsFrom": [
-            "menu_card_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_events_poster_id_marketing_posters_id_fk": {
-          "name": "marketing_events_poster_id_marketing_posters_id_fk",
-          "tableFrom": "marketing_events",
-          "tableTo": "marketing_posters",
-          "columnsFrom": [
-            "poster_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_events_social_poster_id_marketing_posters_id_fk": {
-          "name": "marketing_events_social_poster_id_marketing_posters_id_fk",
-          "tableFrom": "marketing_events",
-          "tableTo": "marketing_posters",
-          "columnsFrom": [
-            "social_poster_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_events_google_post_id_google_posts_id_fk": {
-          "name": "marketing_events_google_post_id_google_posts_id_fk",
-          "tableFrom": "marketing_events",
-          "tableTo": "google_posts",
-          "columnsFrom": [
-            "google_post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_events_created_by_users_id_fk": {
-          "name": "marketing_events_created_by_users_id_fk",
-          "tableFrom": "marketing_events",
+        "marketing_files_created_by_users_id_fk": {
+          "name": "marketing_files_created_by_users_id_fk",
+          "tableFrom": "marketing_files",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -25882,12 +24701,12 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "marketing_events_updated_by_users_id_fk": {
-          "name": "marketing_events_updated_by_users_id_fk",
-          "tableFrom": "marketing_events",
+        "marketing_files_updated_by_users_id_fk": {
+          "name": "marketing_files_updated_by_users_id_fk",
+          "tableFrom": "marketing_files",
           "tableTo": "users",
           "columnsFrom": [
             "updated_by"
@@ -25903,312 +24722,13 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "marketing_events_status_ck": {
-          "name": "marketing_events_status_ck",
-          "value": "\"marketing_events\".\"status\" IN ('a_venir', 'pret')"
+        "marketing_files_kind_ck": {
+          "name": "marketing_files_kind_ck",
+          "value": "\"marketing_files\".\"kind\" IN ('menu', 'affiche', 'evenement', 'autre')"
         },
-        "marketing_events_lead_ck": {
-          "name": "marketing_events_lead_ck",
-          "value": "\"marketing_events\".\"lead_days\" BETWEEN 0 AND 60"
-        },
-        "marketing_events_end_ck": {
-          "name": "marketing_events_end_ck",
-          "value": "\"marketing_events\".\"end_date\" IS NULL OR \"marketing_events\".\"end_date\" >= \"marketing_events\".\"event_date\""
-        },
-        "marketing_events_event_time_ck": {
-          "name": "marketing_events_event_time_ck",
-          "value": "\"marketing_events\".\"event_time\" IS NULL OR \"marketing_events\".\"event_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.marketing_posters": {
-      "name": "marketing_posters",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template": {
-          "name": "template",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fields": {
-          "name": "fields",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "style": {
-          "name": "style",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "photo_media_id": {
-          "name": "photo_media_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "background_id": {
-          "name": "background_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'a4'"
-        },
-        "orientation": {
-          "name": "orientation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'portrait'"
-        },
-        "custom_size": {
-          "name": "custom_size",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "prompt": {
-          "name": "prompt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "event_date": {
-          "name": "event_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "marketing_posters_est_idx": {
-          "name": "marketing_posters_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_posters_org_idx": {
-          "name": "marketing_posters_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_posters_photo_idx": {
-          "name": "marketing_posters_photo_idx",
-          "columns": [
-            {
-              "expression": "photo_media_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "marketing_posters_background_idx": {
-          "name": "marketing_posters_background_idx",
-          "columns": [
-            {
-              "expression": "background_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "marketing_posters_organization_id_organizations_id_fk": {
-          "name": "marketing_posters_organization_id_organizations_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_establishment_id_establishments_id_fk": {
-          "name": "marketing_posters_establishment_id_establishments_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_photo_media_id_media_assets_id_fk": {
-          "name": "marketing_posters_photo_media_id_media_assets_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "media_assets",
-          "columnsFrom": [
-            "photo_media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_background_id_poster_backgrounds_id_fk": {
-          "name": "marketing_posters_background_id_poster_backgrounds_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "poster_backgrounds",
-          "columnsFrom": [
-            "background_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_created_by_users_id_fk": {
-          "name": "marketing_posters_created_by_users_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "marketing_posters_updated_by_users_id_fk": {
-          "name": "marketing_posters_updated_by_users_id_fk",
-          "tableFrom": "marketing_posters",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "marketing_posters_format_ck": {
-          "name": "marketing_posters_format_ck",
-          "value": "\"marketing_posters\".\"format\" IN ('a6', 'a5', 'a4', 'a3', 'a2', '40x60', '50x70', 'libre')"
-        },
-        "marketing_posters_libre_ck": {
-          "name": "marketing_posters_libre_ck",
-          "value": "\"marketing_posters\".\"format\" <> 'libre' OR \"marketing_posters\".\"custom_size\" IS NOT NULL"
-        },
-        "marketing_posters_orientation_ck": {
-          "name": "marketing_posters_orientation_ck",
-          "value": "\"marketing_posters\".\"orientation\" IN ('portrait', 'paysage')"
+        "marketing_files_mime_ck": {
+          "name": "marketing_files_mime_ck",
+          "value": "\"marketing_files\".\"mime\" IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')"
         }
       },
       "isRLSEnabled": false
@@ -26677,584 +25197,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.menu_card_pages": {
-      "name": "menu_card_pages",
-      "schema": "",
-      "columns": {
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "now()"
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "page_no": {
-          "name": "page_no",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "png": {
-          "name": "png",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "menu_card_pages_source_page_uq": {
-          "name": "menu_card_pages_source_page_uq",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "page_no",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_card_pages_org_idx": {
-          "name": "menu_card_pages_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "menu_card_pages_organization_id_organizations_id_fk": {
-          "name": "menu_card_pages_organization_id_organizations_id_fk",
-          "tableFrom": "menu_card_pages",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_card_pages_source_id_menu_card_sources_id_fk": {
-          "name": "menu_card_pages_source_id_menu_card_sources_id_fk",
-          "tableFrom": "menu_card_pages",
-          "tableTo": "menu_card_sources",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.menu_card_sources": {
-      "name": "menu_card_sources",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_name": {
-          "name": "file_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pdf": {
-          "name": "pdf",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pages": {
-          "name": "pages",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "menu_card_sources_est_idx": {
-          "name": "menu_card_sources_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_card_sources_org_idx": {
-          "name": "menu_card_sources_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_card_sources_created_by_idx": {
-          "name": "menu_card_sources_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "menu_card_sources_organization_id_organizations_id_fk": {
-          "name": "menu_card_sources_organization_id_organizations_id_fk",
-          "tableFrom": "menu_card_sources",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_card_sources_establishment_id_establishments_id_fk": {
-          "name": "menu_card_sources_establishment_id_establishments_id_fk",
-          "tableFrom": "menu_card_sources",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_card_sources_created_by_users_id_fk": {
-          "name": "menu_card_sources_created_by_users_id_fk",
-          "tableFrom": "menu_card_sources",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.menu_cards": {
-      "name": "menu_cards",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "establishment_id": {
-          "name": "establishment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "season": {
-          "name": "season",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "edits": {
-          "name": "edits",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "layout": {
-          "name": "layout",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"moves\":{},\"added\":[]}'::jsonb"
-        },
-        "public_token": {
-          "name": "public_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sold_out": {
-          "name": "sold_out",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "schedule": {
-          "name": "schedule",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_history": {
-          "name": "price_history",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "menu_cards_est_idx": {
-          "name": "menu_cards_est_idx",
-          "columns": [
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_cards_org_idx": {
-          "name": "menu_cards_org_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_cards_source_idx": {
-          "name": "menu_cards_source_idx",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_cards_created_by_idx": {
-          "name": "menu_cards_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_cards_updated_by_idx": {
-          "name": "menu_cards_updated_by_idx",
-          "columns": [
-            {
-              "expression": "updated_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "menu_cards_public_token_uq": {
-          "name": "menu_cards_public_token_uq",
-          "columns": [
-            {
-              "expression": "public_token",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "menu_cards_organization_id_organizations_id_fk": {
-          "name": "menu_cards_organization_id_organizations_id_fk",
-          "tableFrom": "menu_cards",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_cards_establishment_id_establishments_id_fk": {
-          "name": "menu_cards_establishment_id_establishments_id_fk",
-          "tableFrom": "menu_cards",
-          "tableTo": "establishments",
-          "columnsFrom": [
-            "establishment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_cards_source_id_menu_card_sources_id_fk": {
-          "name": "menu_cards_source_id_menu_card_sources_id_fk",
-          "tableFrom": "menu_cards",
-          "tableTo": "menu_card_sources",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "menu_cards_created_by_users_id_fk": {
-          "name": "menu_cards_created_by_users_id_fk",
-          "tableFrom": "menu_cards",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "menu_cards_updated_by_users_id_fk": {
-          "name": "menu_cards_updated_by_users_id_fk",
-          "tableFrom": "menu_cards",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "menu_cards_season_ck": {
-          "name": "menu_cards_season_ck",
-          "value": "\"menu_cards\".\"season\" IS NULL OR \"menu_cards\".\"season\" IN ('hiver', 'printemps', 'ete', 'automne')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.mfa_challenges": {
@@ -33577,7 +31519,7 @@
         },
         "platform_catalog_items_unit_ck": {
           "name": "platform_catalog_items_unit_ck",
-          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -33808,7 +31750,7 @@
         },
         "platform_catalog_offers_content_unit_ck": {
           "name": "platform_catalog_offers_content_unit_ck",
-          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -34788,160 +32730,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.poster_backgrounds": {
-      "name": "poster_backgrounds",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "theme": {
-          "name": "theme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "thumb": {
-          "name": "thumb",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "width": {
-          "name": "width",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "height": {
-          "name": "height",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'tous'"
-        },
-        "styles": {
-          "name": "styles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "establishment_ids": {
-          "name": "establishment_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::uuid[]"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "poster_backgrounds_theme_idx": {
-          "name": "poster_backgrounds_theme_idx",
-          "columns": [
-            {
-              "expression": "theme",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "poster_backgrounds_audience_ck": {
-          "name": "poster_backgrounds_audience_ck",
-          "value": "\"poster_backgrounds\".\"audience\" IN ('tous', 'types', 'restaurants')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.posting_records": {
       "name": "posting_records",
       "schema": "",
@@ -35301,7 +33089,7 @@
         },
         "price_request_lines_unit_ck": {
           "name": "price_request_lines_unit_ck",
-          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -38380,7 +36168,7 @@
         },
         "purchase_items_unit_ck": {
           "name": "purchase_items_unit_ck",
-          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -41047,7 +38835,7 @@
         },
         "recipe_versions_yield_unit_ck": {
           "name": "recipe_versions_yield_unit_ck",
-          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
+          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
         }
       },
       "isRLSEnabled": false
@@ -41330,7 +39118,7 @@
         },
         "recipes_yield_unit_ck": {
           "name": "recipes_yield_unit_ck",
-          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
+          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
         }
       },
       "isRLSEnabled": false
@@ -47518,7 +45306,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false
@@ -51409,7 +49197,7 @@
         },
         "supplier_offer_prices_content_unit_ck": {
           "name": "supplier_offer_prices_content_unit_ck",
-          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -51724,7 +49512,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",
@@ -54706,6 +52494,33 @@
           "notNull": true,
           "default": false
         },
+        "platform_haccp": {
+          "name": "platform_haccp",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "platform_rh": {
+          "name": "platform_rh",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "platform_marketing": {
+          "name": "platform_marketing",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "platform_clients": {
+          "name": "platform_clients",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email_verification_pending": {
           "name": "email_verification_pending",
           "type": "boolean",
@@ -55530,6 +53345,512 @@
         "whatsapp_settings_phone_ck": {
           "name": "whatsapp_settings_phone_ck",
           "value": "\"whatsapp_settings\".\"contact_phone\" IS NULL OR \"whatsapp_settings\".\"contact_phone\" ~ '^[1-9][0-9]{7,14}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.group_booking_changes": {
+      "name": "group_booking_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_booking_id": {
+          "name": "group_booking_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changes": {
+          "name": "changes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "group_booking_changes_idx": {
+          "name": "group_booking_changes_idx",
+          "columns": [
+            {
+              "expression": "group_booking_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "group_booking_changes_org_idx": {
+          "name": "group_booking_changes_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "group_booking_changes_organization_id_organizations_id_fk": {
+          "name": "group_booking_changes_organization_id_organizations_id_fk",
+          "tableFrom": "group_booking_changes",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "group_booking_changes_group_booking_id_group_bookings_id_fk": {
+          "name": "group_booking_changes_group_booking_id_group_bookings_id_fk",
+          "tableFrom": "group_booking_changes",
+          "tableTo": "group_bookings",
+          "columnsFrom": [
+            "group_booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "group_booking_changes_kind_ck": {
+          "name": "group_booking_changes_kind_ck",
+          "value": "\"group_booking_changes\".\"kind\" IN ('creation', 'modification', 'annulation', 'reprise')"
+        },
+        "group_booking_changes_origin_ck": {
+          "name": "group_booking_changes_origin_ck",
+          "value": "\"group_booking_changes\".\"origin\" IN ('compte', 'pdf')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.group_bookings": {
+      "name": "group_bookings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'club_groupes'"
+        },
+        "external_ref": {
+          "name": "external_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time": {
+          "name": "time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "service": {
+          "name": "service",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_validate": {
+          "name": "to_validate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "pax": {
+          "name": "pax",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "free_pax": {
+          "name": "free_pax",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "child_pax": {
+          "name": "child_pax",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "child_free_pax": {
+          "name": "child_free_pax",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "agency": {
+          "name": "agency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "group_name": {
+          "name": "group_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "nationality": {
+          "name": "nationality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "menu_title": {
+          "name": "menu_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "menu": {
+          "name": "menu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_per_pax": {
+          "name": "price_per_pax",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "child_price": {
+          "name": "child_price",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vat10_per_pax": {
+          "name": "vat10_per_pax",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vat20_per_pax": {
+          "name": "vat20_per_pax",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "divers10": {
+          "name": "divers10",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "divers20": {
+          "name": "divers20",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_ttc": {
+          "name": "total_ttc",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "arrivals": {
+          "name": "arrivals",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "info": {
+          "name": "info",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billing": {
+          "name": "billing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_updated_on": {
+          "name": "source_updated_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "change_note": {
+          "name": "change_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf": {
+          "name": "pdf",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf_name": {
+          "name": "pdf_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unseen": {
+          "name": "unseen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "group_bookings_ref_uq": {
+          "name": "group_bookings_ref_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "group_bookings_day_idx": {
+          "name": "group_bookings_day_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "group_bookings_organization_id_organizations_id_fk": {
+          "name": "group_bookings_organization_id_organizations_id_fk",
+          "tableFrom": "group_bookings",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "group_bookings_establishment_id_establishments_id_fk": {
+          "name": "group_bookings_establishment_id_establishments_id_fk",
+          "tableFrom": "group_bookings",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "group_bookings_state_ck": {
+          "name": "group_bookings_state_ck",
+          "value": "\"group_bookings\".\"state\" IN ('option', 'confirmee', 'annulee')"
+        },
+        "group_bookings_service_ck": {
+          "name": "group_bookings_service_ck",
+          "value": "\"group_bookings\".\"service\" IN ('dejeuner', 'diner', 'autre')"
+        },
+        "group_bookings_origin_ck": {
+          "name": "group_bookings_origin_ck",
+          "value": "\"group_bookings\".\"origin\" IN ('compte', 'pdf')"
+        },
+        "group_bookings_pax_ck": {
+          "name": "group_bookings_pax_ck",
+          "value": "\"group_bookings\".\"pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"free_pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"child_pax\" BETWEEN 0 AND 2000 AND \"group_bookings\".\"child_free_pax\" BETWEEN 0 AND 2000"
+        },
+        "group_bookings_time_ck": {
+          "name": "group_bookings_time_ck",
+          "value": "\"group_bookings\".\"time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
         }
       },
       "isRLSEnabled": false

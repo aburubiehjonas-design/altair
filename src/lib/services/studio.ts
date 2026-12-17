@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DEFAULT_BRAND_COLORS, isFont, isFormat, isHexColor, isTemplate, parseContent, visualTitle, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
 import { sourceLabel } from "@/lib/reputation/rules";
-import { isPosterFont } from "@/lib/affichage/rules";
+import { isPosterFont } from "@/lib/typo/rules";
 import { posterFontOf, type BrandKit } from "@/lib/charte/rules";
 import { Money } from "@/lib/finance/money";
 import { writeAudit } from "./audit";

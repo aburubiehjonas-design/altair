@@ -1713,8 +1713,15 @@
     {
       "idx": 244,
       "version": "7",
-      "when": 1797495189509,
-      "tag": "0246_retrait_poles_admin",
+      "when": 1797456219662,
+      "tag": "0246_retrait_carte_affichage",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1797499565740,
+      "tag": "0247_retrait_poles_admin",
       "breakpoints": true
     }
   ]

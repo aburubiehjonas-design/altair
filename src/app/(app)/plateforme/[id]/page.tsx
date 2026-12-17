@@ -14,7 +14,7 @@ import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import { listCustomerRefs } from "@/lib/services/supplier-customer-refs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, Input, Select, tableClass } from "@/components/ui/primitives";
-import { RESTAURANT_STYLES } from "@/lib/affichage/rules";
+import { RESTAURANT_STYLES } from "@/lib/etablissement/style";
 import { reactivateOrganizationAction, renameClientAction, setEstablishmentStyleAction, startAssistanceAction, suspendOrganizationAction } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
 import { pluriel } from "@/lib/format/pluriel";

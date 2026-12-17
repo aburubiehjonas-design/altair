@@ -4,7 +4,7 @@
 
 ### Retiré (audit de l'espace administrateur du 16/12/2026, lot 1 ; Jonas : « je ne suis pas là pour suivre les établissements, je suis juste le fondateur », carte du 17/12 : « Les 3 lots, un par un »)
 - **AD-01 à AD-06** : les 13 pages de surveillance de l'Admin ALTAIR qui montraient les salariés, pointages, relevés HACCP, commandes, avoirs, fiches techniques, inventaires, clients et avis de tous les restaurants (`/plateforme/haccp`, `plannings`, `salaries`, `pointages`, `commandes`, `avoirs`, `fiches`, `inventaires`, `marketing`, `marketing/avis`) et leurs services (`platform-oversight`, `platform-supervision`, `platform-inventories`). Elles contredisaient la page sous-traitance (accès « sur instruction du restaurant », RGPD art. 28.3).
-- **AD-07** : l'équipe ALTAIR par pôle (HACCP, RH, Marketing, clients attribués) : page `/plateforme/equipe`, service `platform-team`, colonnes `users.platform_haccp`, `platform_rh`, `platform_marketing`, `platform_clients` (migration 0246_retrait_poles_admin). Seul le super-administrateur entre dans l'Admin ALTAIR.
+- **AD-07** : l'équipe ALTAIR par pôle (HACCP, RH, Marketing, clients attribués) : page `/plateforme/equipe`, service `platform-team`, colonnes `users.platform_haccp`, `platform_rh`, `platform_marketing`, `platform_clients` (migration 0247_retrait_poles_admin). Seul le super-administrateur entre dans l'Admin ALTAIR.
 - **AD-08** : le cube de données ne garde que l'activité du journal (écritures, personnes) ; « Achats commandés », « Relevés HACCP » et « Heures planifiées » retirés. Un ancien lien retombe sur l'activité.
 - Les actions des fonds d'affiche (déjà sans écran depuis le retrait d'Affichage) sont retirées.
 
@@ -12,6 +12,21 @@
 - **« Se connecter »** sur la fiche d'un client (assistance de 2 h, bandeau, « Quitter », journal), le changement de restaurant en assistance, la liaison et la séparation des groupes d'établissements, les contenus partagés (photothèque, trames de contrat), le site, les pages Développeurs et Base de données.
 - Menu Admin : Clients (Clients, Groupes d'établissements) · Contenus partagés · Site · Développeurs · Base de données. En console de plateforme, seule la catégorie Réglages reste dans le menu du haut et la barre du bas du téléphone ne montre plus de raccourcis de restaurant.
 - Tests mis à jour : `platform-switcher`, `contract-trames`, `db-cube`, `navigation`, `org-switcher`. Décision : ADR-312. Limites : K-552.
+
+## [0.523.0] — 17/12/2026 — Marketing : Ma carte, Affichage et Calendrier retirés, « Mes fichiers » à la place
+
+### Retiré (demande de Jonas du 16/12/2026 : « ALTAIR ne remplacera jamais Canva ou un modificateur d'images »)
+- **Ma carte** (`/ma-carte`, carte PDF modifiable, cartes de l'année, carte en ligne `/carte/[jeton]` et QR des tables, épuisés, menu envoyé à la fiche Google, chat de la carte), **Affichage** (`/affichage`, éditeur d'affiches, modèles, phrase de description, formats réseaux, PDF imprimeur, Ma charte `/affichage/charte`, fonds d'affiche d'Admin ALTAIR `/plateforme/affichage`) et **Calendrier marketing** (`/calendrier-marketing`, préparation automatique des événements par le planificateur) : pages, actions, services, règles, étapes du planificateur (« menu Google », « calendrier marketing »), entrées de menu, onglets de l'application MARKETING, textes du site public et du comparateur, tests.
+- **Canva** : connexion OAuth, designs reliés, entrée du registre des intégrations (les variables `CANVA_CLIENT_*` du déploiement ne sont plus lues, K-546).
+- Les anciennes adresses (`/ma-carte`, `/affichage`, `/calendrier-marketing`, `/canva`) ouvrent « Mes fichiers ». Les QR codes de carte en ligne déjà imprimés ne mènent plus à rien (K-546).
+- Le type de restaurant choisi par Admin ALTAIR (ton des actualités Google) reste, déplacé dans `src/lib/etablissement/style.ts` ; la typographie de la carte d'avis Google passe dans `src/lib/typo/`.
+
+### Ajouté
+- **Marketing › Mes fichiers** (`/mes-fichiers`, module `mes-fichiers`, entrée du pack Marketing et page de départ de l'application MARKETING) : dépôt d'un ou plusieurs PDF ou images (25 Mo au plus, envoi en morceaux de 3 Mo), rangement Menus / Affiches / Événements / Autres (deviné d'après le nom si non choisi), date facultative, recherche, ouverture pour imprimer, téléchargement, nom/rangement/date modifiables, retrait (gardé en base, plus montré). Droits `marketing.view` / `marketing.manage`, établissement vérifié, chaque écriture auditée. Admin ALTAIR › Marketing compte les fichiers rangés (au lieu des cartes et affiches).
+
+### Base de données
+- Migration 0246 (`retrait_carte_affichage`) : table `marketing_files` (RLS) ; les PDF d'origine de Ma carte (`menu_card_sources`, titre de la dernière version) et les derniers PDF récupérés de Canva y sont recopiés ; puis suppression de `menu_cards`, `menu_card_pages`, `menu_card_sources`, `marketing_posters`, `marketing_events`, `marketing_calendar_settings`, `poster_backgrounds`, `canva_designs` et des colonnes `establishments.menu_token`, `establishments.menu_google` (choix de Jonas par carte : « Supprimer les tables »). Les affiches dessinées dans ALTAIR n'existaient pas en fichier : non recopiées.
+- Tests : `tests/integration/mes-fichiers.test.ts`, `tests/unit/mes-fichiers.test.ts`, parcours e2e « Mes fichiers ». Décision : ADR-311. Limites : K-546.
 
 ## [0.522.0] — 17/12/2026 — Réglages, lot 1 de l'audit : corriger et nettoyer
 

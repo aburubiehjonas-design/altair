@@ -62,16 +62,17 @@ export const PACKS: readonly PackDef[] = [
     ],
   },
   {
-    // Marketing (v0.266, demande du porteur du 08/12/2026) : revient module par module ; Affichage d'abord, puis Ma carte, Google et Instagram.
-    code: "marketing", label: "Marketing", dashboard: "/affichage",
-    pitch: "Affiches à imprimer pour vos événements (match, brunch, happy hour…), votre carte modifiable en ligne, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
-    replaces: "Logiciel de création graphique, imprimeur en ligne, outil d'avis et de référencement",
+    // Marketing (v0.266, demande du porteur du 08/12/2026). Ma carte, Affichage et le Calendrier marketing retirés en v0.523
+    // (demande du porteur : ALTAIR ne remplace pas un logiciel de création) ; « Mes fichiers » range les menus et affiches finis.
+    code: "marketing", label: "Marketing", dashboard: "/mes-fichiers",
+    pitch: "Vos menus et affiches rangés pour les réimprimer, vos avis Google avec réponses automatiques, vos actualités Google, le bouton Réserver de votre fiche Google, votre newsletter et WhatsApp.",
+    replaces: "Outil d'avis et de référencement, dossiers de fichiers éparpillés",
     // Google (v0.280) : avis, réponses, actualités et connexion (module « reputation », libellé « Google ») ; le référencement
     // s'ouvre depuis le sous-menu Google (pas d'entrée à part dans le menu).
     // Réservations Google, Clients, Newsletter et WhatsApp (v0.447) ; Instagram et Facebook (v0.449) sous Google, les pages communes des réseaux (/reseaux-sociaux : détail, image) suivent le pack.
-    modules: ["affichage", "calendrier-marketing", "ma-carte", "reputation", "instagram", "facebook", "referencement", "reservations-google", "groupes", "clientele", "marketing", "whatsapp"],
+    modules: ["mes-fichiers", "reputation", "instagram", "facebook", "referencement", "reservations-google", "groupes", "clientele", "marketing", "whatsapp"],
     shortcuts: [
-      { href: "/affichage", label: "Affichage", permission: "marketing.view" }, { href: "/ma-carte", label: "Ma carte", permission: "marketing.view" },
+      { href: "/mes-fichiers", label: "Mes fichiers", permission: "marketing.view" },
       { href: "/reputation", label: "Avis Google", permission: "reviews.view" },
     ],
   },
@@ -179,9 +180,8 @@ export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"]
  * Le plus long préfixe trouvé l'emporte sur les chemins des modules.
  */
 const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
-  { prefix: "/canva", owner: "marketing" },
-  // Ma charte (v0.405, Marketing › Affichage) : logo de la charte et ancienne adresse de la charte du Studio.
-  { prefix: "/studio/logo", owner: "marketing" }, { prefix: "/studio/charte", owner: "marketing" },
+  // Logo de la charte du Studio : repris par la carte d'avis et les images des réseaux sociaux.
+  { prefix: "/studio/logo", owner: "marketing" },
   // Compte Google relié (gérer, déconnecter) : ouvert avec le sous-menu Google du module Marketing (v0.280).
   { prefix: "/connect/google_account", owner: "marketing" },
   // Réseaux sociaux (v0.449) : détail d'une publication et image, ouverts depuis Instagram et Facebook.

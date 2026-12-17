@@ -3,12 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { readSessionToken, requestMeta, requirePage, setAdminReturnCookie, setSessionCookie } from "@/lib/auth/session";
 import { getSession } from "@/lib/services/auth";
-import { deleteClient, renameClient, startAssistance } from "@/lib/services/platform-admin";
+import { deleteClient, renameClient, setEstablishmentStyle, startAssistance } from "@/lib/services/platform-admin";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin, reactivateOrganization, setPlatformMailOrganization, setSignupOpen, suspendOrganization } from "@/lib/services/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform-catalog";
 import { setCustomerRefs } from "@/lib/services/supplier-customer-refs";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
-import { setEstablishmentStyle } from "@/lib/services/poster-backgrounds";
 import type { FormState } from "@/components/ui/action-form";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
@@ -134,6 +133,7 @@ export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise
 
 /* Fonds d'affiche retirés avec Affichage (v0.519) : seul le type de restaurant reste, pour le ton des publications. */
 
+/** Type de restaurant d'un établissement (ton des actualités Google). */
 export async function setEstablishmentStyleAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
   try { await setEstablishmentStyle(a.userId, { establishmentId: String(f.get("establishmentId") ?? ""), style: String(f.get("style") ?? "") }, a.meta); } catch (e) { return fail(e); }

@@ -56,7 +56,7 @@ describe("Visible partout", () => {
     const b = await setPublicPage(B.ctx, { establishmentId: estB, enabled: true });
     expect(b.publicSlug).toBe("le-bistrot-lyon-2");
     const page = await publicRestaurantPage("le-bistrot-lyon");
-    expect(page).toMatchObject({ name: "Le Bistrot", city: "Lyon", phone: "+33478000000", cuisines: ["française"], bookingToken: null, menu: null });
+    expect(page).toMatchObject({ name: "Le Bistrot", city: "Lyon", phone: "+33478000000", cuisines: ["française"], bookingToken: null, menuUrl: null });
     expect(page!.hours!.SUNDAY).toEqual([{ open: "12:00", close: "15:00" }]);
     expect(page!.links).toEqual([["instagram", "https://instagram.com/bistrot"]]);
     expect((await publishedRestaurantSlugs()).map((r) => r.slug).sort()).toEqual(["le-bistrot-lyon", "le-bistrot-lyon-2"]);

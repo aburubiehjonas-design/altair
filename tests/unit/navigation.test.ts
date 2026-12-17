@@ -171,11 +171,11 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
 
   it("compte ALTAIR du fondateur (audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement Réglages", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
-    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "finance", "administration"];
+    const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "mes-fichiers", "finance", "administration"];
     const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformConsole: true });
     expect(all.map((c) => c.code)).toEqual(["reglages"]);
     for (const h of all.flatMap((c) => c.entries.map((e) => e.href))) expect(h.startsWith("/plateforme/")).toBe(false);
     // Restaurant client : menu habituel.
     expect(categoriesFor([], mods, () => true, {}).find((c) => c.code === "rh")!.entries[0]!.href).toBe("/planning");
-  });;
+  });
 });
