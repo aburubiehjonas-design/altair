@@ -1,0 +1,74 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
+import { type Fetcher } from "@/lib/pennylane/client";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Lot 6 « Pennylane dans ALTAIR » : temps réel par les journaux de changements. Aucun réseau.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const TOKEN = "pl_test_0123456789abcdefWXYZ";
+let changes: { processed_at: string }[] = [];
+const paths: string[] = [];
+const res = (status: number, body: unknown): Awaited<ReturnType<Fetcher>> => ({
+  status,
+  headers: { get: () => null },
+  text: async () => JSON.stringify(body),
+});
+const fake: Fetcher = async (url) => {
+  const u = new URL(url);
+  const path = u.pathname.replace(/^.*\/v2/, "");
+  paths.push(path + (u.searchParams.get("start_date") ? `?${u.searchParams.get("start_date")}` : ""));
+  if (path === "/me") return res(200, { user: { first_name: "T" }, company: { id: 3, name: "Bistrot SAS" } });
+  if (path === "/changelogs/supplier_invoices") return res(200, { items: changes, has_more: false, next_cursor: null });
+  return res(200, { items: [], has_more: false, next_cursor: null });
+};
+const IC = schema.integrationConnections;
+const cfg = async () =>
+  (await db.select().from(IC).where(eq(IC.establishmentId, est)))[0]!.publicConfig as Record<string, unknown>;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("TempsReel");
+  const co = (await createCompany(A.ctx, { legalName: "Bistrot SAS" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: co, name: "Bistrot" })).id;
+  await savePennylaneToken(A.ctx, est, TOKEN, db, fake);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Pennylane dans ALTAIR, lot 6 : temps réel", () => {
+  it("rien sans lecture automatique ; premier passage pose le repère ; relit seulement après un vrai changement", async () => {
+    await db.update(IC).set({ autoSync: false }).where(eq(IC.establishmentId, est));
+    expect(await runPennylaneChanges(new Date("2026-12-17T10:00:00Z"), db, fake)).toEqual({
+      connections: 0,
+      synced: 0,
+    });
+    await db.update(IC).set({ autoSync: true }).where(eq(IC.establishmentId, est));
+    expect(await runPennylaneChanges(new Date("2026-12-17T10:00:00Z"), db, fake)).toEqual({
+      connections: 1,
+      synced: 0,
+    });
+    expect((await cfg()).changesSince).toBe("2026-12-17T10:00:00.000Z");
+    // Le changement « à partir de » déjà vu ne relance pas la lecture.
+    changes = [{ processed_at: "2026-12-17T10:00:00.000Z" }];
+    paths.length = 0;
+    expect(await runPennylaneChanges(new Date("2026-12-17T10:05:00Z"), db, fake)).toEqual({
+      connections: 1,
+      synced: 0,
+    });
+    expect(paths).toContain("/changelogs/supplier_invoices?2026-12-17T10:00:00.000Z");
+    changes = [{ processed_at: "2026-12-17T10:00:00.000Z" }, { processed_at: "2026-12-17T10:03:12.000Z" }];
+    paths.length = 0;
+    expect(await runPennylaneChanges(new Date("2026-12-17T10:10:00Z"), db, fake)).toEqual({
+      connections: 1,
+      synced: 1,
+    });
+    expect(paths).toContain("/supplier_invoices");
+    expect((await cfg()).changesSince).toBe("2026-12-17T10:03:12.000Z");
+  });
+});
