@@ -49,6 +49,11 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.record.doneAt.toISOString() === offline.at)).toBe(true);
   });
+  it("HACCP-08 : envoi en ligne avec identifiant d'appareil, renvoi sans doublon", async () => {
+    const clientRef = "8e1c7a52-3b5f-4c1d-9a7e-2f4b6c8d0e13";
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], clientRef }, db, {}, now)).toBe(1);
+    expect(await recordCleaning(A.ctx, { establishmentId: est, taskIds: [hotte], clientRef }, db, {}, now)).toBe(0);
+  });
   it("heure future ou de plus de 72 h refusée, autre restaurant refusé", async () => {
     await expect(
       recordCleaning(

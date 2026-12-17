@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checklistFromForm,
+  coolingFromForm,
   cleaningFromForm,
   failedActions,
   pendingActions,
@@ -63,5 +64,33 @@ describe("Nettoyage et listes hors ligne (H-12)", () => {
     expect(failedActions(q)).toHaveLength(1);
     s.setItem("altair:haccp:actions-hors-ligne:v1", "{pas du json");
     expect(readActions(s)).toEqual([]);
+  });
+});
+
+describe("HACCP-09 : mesure de refroidissement gardée sans réseau", () => {
+  it("point ou fin, avec l'heure de l'appareil, relu après rechargement", () => {
+    const f = new FormData();
+    f.set("id", "c1");
+    f.set("temperature", "12.5");
+    f.set("note", " remué ");
+    f.set("intent", "fin");
+    f.set("correctiveAction", "");
+    const now = new Date("2026-12-17T10:00:00Z");
+    const a = coolingFromForm(f, "e1", "Blanquette", () => "u1", now)!;
+    expect(a.label).toBe("Fin de refroidissement : Blanquette 12,5 °C");
+    expect(a.payload).toEqual({
+      kind: "refroidissement",
+      coolingId: "c1",
+      temperature: "12.5",
+      note: "remué",
+      finish: true,
+      correctiveAction: "",
+    });
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    writeActions(store, [a]);
+    expect(readActions(store)).toHaveLength(1);
+    f.delete("temperature");
+    expect(coolingFromForm(f, "e1", "Blanquette", () => "u2", now)).toBeNull();
   });
 });

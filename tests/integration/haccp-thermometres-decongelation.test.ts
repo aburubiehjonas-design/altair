@@ -244,7 +244,11 @@ describe("vérification mensuelle des thermomètres", () => {
     );
     await expect(listThermometerChecks(B.ctx, [est], { from: "2026-12-01", to: "2026-12-31" })).rejects.toThrow();
     const d = await haccpDossier(A.ctx, est, { from: "2026-12-01", to: "2026-12-31" }, NOW);
-    expect(d.counts.find((x) => x.label === "Vérifications des thermomètres")).toMatchObject({ n: 2, nc: 1 });
+    expect(d.counts.find((x) => x.label === "Vérifications des thermomètres")).toMatchObject({
+      n: 1,
+      cancelled: 1,
+      nc: 1,
+    });
     expect(d.counts.find((x) => x.label === "Décongélations")).toMatchObject({ n: 2 });
   });
 });

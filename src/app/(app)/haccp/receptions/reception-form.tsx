@@ -4,6 +4,7 @@
  * Étape 1 : BL (n° + photo), fournisseur, catégories livrées, état. Étape 2 : une température par catégorie, contrôles
  * complémentaires facultatifs, « Ma réception est terminée », Valider. La traçabilité produit par produit reste dans Traçabilité.
  */
+import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -371,11 +372,13 @@ export function ReceptionForm({
               tabIndex={-1}
               data-reception-photo
               onChange={(e) => {
-                const f = e.target.files?.[0];
+                const input = e.currentTarget;
+                const f = input.files?.[0];
                 setPhotoUrl((old) => {
                   if (old) URL.revokeObjectURL(old);
                   return f ? URL.createObjectURL(f) : null;
                 });
+                void shrinkInputPhoto(input);
               }}
             />
           </div>
@@ -557,7 +560,11 @@ export function ReceptionForm({
                       {f.label}
                       {f.required ? req : <span className="font-normal text-muted"> (facultatif)</span>}
                     </label>
-                    <p className="text-xs text-muted">{f.max ? `Maximum ${fmt(f.max)}` : "Sans seuil"}</p>
+                    <p className="text-xs text-muted">
+                      {f.max ? `Maximum ${fmt(f.max)}` : "Sans seuil"}
+                      {/* HACCP-05 : la viande hachée et le poisson frais ont un seuil plus bas, contrôlé à part. */}
+                      {f.code === "frais" && " · Viande hachée, poisson : à contrôler à part (2 °C maximum)"}
+                    </p>
                   </div>
                 </div>
                 {stepper(

@@ -7,12 +7,19 @@ import {
   allergenMatrix,
   getAllergenPage,
   haccpAllergens,
-  publicAllergenMenu,
+  clearPublicAllergensCache,
+  publicAllergenMenu as publicAllergenMenuCached,
   setAllergenPage,
 } from "@/lib/services/haccp/allergen-matrix";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+// La page publique garde son calcul 60 s (HACCP-10) : ces tests relisent toujours la donnée du moment.
+const publicAllergenMenu = (token: string) => {
+  clearPublicAllergensCache();
+  return publicAllergenMenuCached(token);
+};
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, estB: string, selId: string, farineId: string, beurreId: string;
@@ -181,5 +188,16 @@ describe("matrice des allergènes", () => {
     const r = await haccpDossier(A.ctx, est, { from: "2026-12-01", to: "2026-12-13" });
     expect(r.allergens).toEqual({ dishes: all.length, toComplete: all.filter((d) => d.undeclared.length).length });
     expect(r.allergens.toComplete).toBeGreaterThan(0);
+  });
+});
+
+describe("HACCP-10 : page publique gardée 60 s", () => {
+  it("deux scans rapprochés ne recalculent pas les fiches ; le cache vidé relit la donnée", async () => {
+    const p = await setAllergenPage(A.ctx, est, "activer");
+    const first = await publicAllergenMenu(p!.token);
+    await updateProduct(A.ctx, selId, { name: "Sel fin", unit: "kg", category: "food", allergensVerified: true });
+    const second = await publicAllergenMenuCached(p!.token);
+    expect(second?.dishes).toEqual(first?.dishes);
+    expect(second?.establishmentName).toBe(first?.establishmentName);
   });
 });

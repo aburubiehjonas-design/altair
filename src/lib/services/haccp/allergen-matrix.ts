@@ -177,6 +177,30 @@ export async function setAllergenPage(
   });
 }
 
+/**
+ * HACCP-10 : la page publique (QR en salle, sans connexion) ne recalcule plus toutes les fiches à chaque scan. Résultat
+ * gardé 60 s par société (court : une correction d'allergène apparaît vite), 200 sociétés au plus en mémoire.
+ */
+export const PUBLIC_ALLERGENS_TTL_MS = 60_000;
+const publicCache = new Map<
+  string,
+  { at: number; value: Promise<Awaited<ReturnType<typeof allergenDishesUnchecked>>> }
+>();
+function publicDishesCached(organizationId: string, dbx: DB, now = Date.now()) {
+  const hit = publicCache.get(organizationId);
+  if (hit && now - hit.at < PUBLIC_ALLERGENS_TTL_MS) return hit.value;
+  const value = allergenDishesUnchecked(organizationId, dbx);
+  value.catch(() => publicCache.delete(organizationId));
+  publicCache.delete(organizationId);
+  publicCache.set(organizationId, { at: now, value });
+  while (publicCache.size > 200) publicCache.delete(publicCache.keys().next().value!);
+  return value;
+}
+/** Vide le cache de la page publique (tests, ou après une modification). */
+export function clearPublicAllergensCache() {
+  publicCache.clear();
+}
+
 /** Page publique (sans connexion) : null si l'adresse est inconnue ou désactivée. */
 export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) return null;
@@ -186,7 +210,7 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
     .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
     .where(and(eq(P.token, token), eq(P.enabled, true)));
   if (!row) return null;
-  const { dishes, updatedAt } = await allergenDishesUnchecked(row.page.organizationId, dbx);
+  const { dishes, updatedAt } = await publicDishesCached(row.page.organizationId, dbx);
   return {
     establishmentName: row.name,
     city: row.city,

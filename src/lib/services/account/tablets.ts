@@ -60,6 +60,11 @@ const TABLET_DENIED_PATHS: readonly string[] = [
   "/haccp/appareils",
   "/pointeuse/appareils",
   "/achats/appareils",
+  // HACCP-11 : tablette partagée de cuisine : ni attestations de formation, ni signatures des salariés, ni dossier PDF
+  // complet (données personnelles). L'équipe signe toujours les règles d'hygiène sur la tablette.
+  "/haccp/personnel/attestation",
+  "/haccp/personnel/signature",
+  "/haccp/dossier",
 ];
 /** Pages ouvertes sur la tablette (tout le reste renvoie vers /tablette, puis vers l'accueil de son module). */
 export function tabletAllowedPath(mode: TabletMode, hasOperator: boolean, path: string): boolean {

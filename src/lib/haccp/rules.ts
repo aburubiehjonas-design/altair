@@ -121,6 +121,20 @@ export const RECEPTION_GOODS: readonly {
     required: false,
   },
 ];
+/**
+ * HACCP-05 (v0.546) : produits d'une commande qui ont leur propre seuil à réception (viande hachée ≤ 2 °C, arrêté du
+ * 21/12/2009 ; poisson frais ≤ 2 °C). Reconnus au nom du produit ; null si rien de tel.
+ */
+const COLD_STRICT: readonly { category: "viande_hachee" | "poisson"; re: RegExp }[] = [
+  { category: "viande_hachee", re: /\bhach[ée]e?s?\b|\bsteaks? hach|\bchair [àa] saucisse|\btartare\b/i },
+  {
+    category: "poisson",
+    re: /\b(poissons?|saumons?|cabillauds?|thons?|dorades?|daurades?|merlus?|lieus?|soles?|maquereaux?|sardines?|truites?|crevettes?|moules?|hu[iî]tres?|langoustines?|saint[- ]jacques|crustac[ée]s?|coquillages?|bars?|loups?)\b/i,
+  },
+];
+export function strictColdCategories(names: readonly string[]): ("viande_hachee" | "poisson")[] {
+  return COLD_STRICT.filter((c) => names.some((n) => c.re.test(n) && !/surgel|congel/i.test(n))).map((c) => c.category);
+}
 export const receptionGoodsLabel = (c: string) => RECEPTION_GOODS.find((g) => g.code === c)?.label ?? c;
 export const EXTRA_CONTROL_LABELS: Record<string, string> = {
   frais_global: "Frais",
@@ -209,6 +223,31 @@ export function cleaningDue(frequency: string, lastDay: string | null, today: st
   const days = CLEANING_FREQUENCIES.find((f) => f.code === frequency)?.days ?? 1;
   const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`)) / 86_400_000);
   return diff >= days;
+}
+
+/**
+ * « Après chaque service » (HACCP-03, v0.546) : un passage pour le midi et un pour le soir. Un passage fait avant
+ * `SERVICE_SPLIT` couvre le midi ; s'il y a un service du soir (quelqu'un au planning après 18 h), un nouveau passage est
+ * demandé à partir de `SERVICE_SPLIT`. `lastAt` : dernier passage « AAAA-MM-JJ HH:MM » à Paris.
+ */
+export const SERVICE_SPLIT = "17:00";
+export function cleaningDueNow(
+  frequency: string,
+  lastAt: string | null,
+  today: string,
+  nowHHMM: string,
+  eveningService: boolean,
+): boolean {
+  const lastDay = lastAt ? lastAt.slice(0, 10) : null;
+  if (
+    frequency === "service" &&
+    eveningService &&
+    nowHHMM >= SERVICE_SPLIT &&
+    lastDay === today &&
+    lastAt!.slice(11, 16) < SERVICE_SPLIT
+  )
+    return true;
+  return cleaningDue(frequency, lastDay, today);
 }
 
 /**

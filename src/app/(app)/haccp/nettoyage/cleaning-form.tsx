@@ -4,12 +4,11 @@ import { startTransition, useActionState, useMemo, useState, type FormEvent } fr
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Camera, Check } from "lucide-react";
-import { recordCleaningAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
-import { isOffline, keepOffline } from "../offline-sync";
+import { cleaningWithFallback, isOffline, keepOffline } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
 
 const idle: FormState = { status: "idle", message: null };
@@ -32,7 +31,26 @@ type Shot = { blob: Blob; url: string };
 
 /** Postes à nettoyer, cochés au doigt, validés en une fois. v0.263 : une photo facultative par poste coché, réduite avant l'envoi. */
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
-  const [s, action, pending] = useActionState(recordCleaningAction, idle);
+  // HACCP-08 : un identifiant par envoi (renvoi sans doublon) ; échec réseau ou serveur : gardé sur l'appareil.
+  const [ref, setRef] = useState(() => crypto.randomUUID());
+  const [s, action, pending] = useActionState(
+    cleaningWithFallback(
+      () => ref,
+      (a, ok) => {
+        setOfflineMsg(
+          ok && a
+            ? `Envoi impossible : ${pluriel(a.payload.kind === "nettoyage" ? a.payload.taskIds.length : 0, "poste gardé")} sur l'appareil (sans les photos), envoi au retour du réseau.`
+            : "Envoi impossible et stockage indisponible : recommencez au retour du réseau.",
+        );
+        if (ok) {
+          setChecked(new Set());
+          setComment("");
+          setRef(crypto.randomUUID());
+        }
+      },
+    ),
+    idle,
+  );
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [shots, setShots] = useState<Map<string, Shot>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,6 +58,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   if (useChanged(s) && s.status === "success") {
+    setRef(crypto.randomUUID());
     setChecked(new Set());
     setComment("");
     setShots(new Map());
@@ -77,7 +96,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     const fd = new FormData(e.currentTarget);
     // H-12 : sans réseau, gardé sur l'appareil avec l'heure réelle (sans les photos), envoyé au retour du réseau.
     if (isOffline()) {
-      const a = cleaningFromForm(fd, () => crypto.randomUUID(), new Date());
+      const a = cleaningFromForm(fd, () => ref, new Date());
       if (!a) return;
       setOfflineMsg(
         keepOffline(a)
@@ -98,6 +117,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   return (
     <form action={action} onSubmit={submit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input type="hidden" name="clientRef" value={ref} />
       {[...checked].map((id) => (
         <input key={id} type="hidden" name="taskId" value={id} />
       ))}

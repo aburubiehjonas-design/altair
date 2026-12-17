@@ -9,7 +9,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { cleaningDue } from "@/lib/haccp/rules";
+import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
@@ -191,10 +191,11 @@ export { openFromSettings };
  * le jour est ouvert seulement s'il porte un créneau. Sans aucun planning, tous les jours sont réputés ouverts.
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
-  // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les jours de fermeture habituels ; sinon le planning.
+  // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
+  // et les jours de fermeture habituels ; sinon le planning.
   const HS = schema.haccpDaySettings;
   const [st] = await dbx
-    .select({ closed: HS.closedWeekdays, openOn: HS.openOn })
+    .select({ closed: HS.closedWeekdays, openOn: HS.openOn, openDays: HS.openDays, closures: HS.closures })
     .from(HS)
     .where(eq(HS.establishmentId, establishmentId));
   const rule = openFromSettings(st ?? null, day);
@@ -315,6 +316,9 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         string | null
       >`(select max((c.done_at at time zone 'Europe/Paris')::date)::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date < ${yesterday}::date)`,
       onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date)`,
+      // HACCP-03 : passage du soir (à partir de 17 h) attendu si quelqu'un était au planning après 18 h ce jour-là.
+      evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date and to_char(c.done_at at time zone 'Europe/Paris', 'HH24:MI') >= ${SERVICE_SPLIT})`,
+      eveningShift: sql<boolean>`exists (select 1 from ${schema.shifts} s where s.establishment_id = ${Z.establishmentId} and s.date = ${yesterday}::date and (s.end_time > '18:00' or s.end_time < s.start_time))`,
     })
     .from(T)
     .innerJoin(Z, eq(Z.id, T.zoneId))
@@ -328,9 +332,10 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
     );
   const cleanByEst = new Map<string, { org: string; items: string[] }>();
   for (const t of tasks) {
-    if (Number(t.onDay) > 0 || !cleaningDue(t.freq, t.lastBefore, yesterday)) continue;
+    const eveningMissing = t.freq === "service" && Number(t.onDay) > 0 && t.eveningShift && Number(t.evening) === 0;
+    if (!eveningMissing && (Number(t.onDay) > 0 || !cleaningDue(t.freq, t.lastBefore, yesterday))) continue;
     const m = cleanByEst.get(t.est) ?? { org: t.org, items: [] };
-    m.items.push(`${t.zone} › ${t.name}`);
+    m.items.push(`${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);
     cleanByEst.set(t.est, m);
   }
   for (const [est, m] of cleanByEst) {

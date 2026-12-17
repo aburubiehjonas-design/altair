@@ -9,7 +9,9 @@ import {
   haccpNow,
   markOpenToday,
   runHaccpLateAlerts,
+  removeClosure,
   saveClosedWeekdays,
+  saveClosure,
   saveHaccpDaySettings,
   saveWitnessSamples,
 } from "@/lib/services/haccp/haccp-now";
@@ -111,6 +113,7 @@ describe("À faire maintenant (v0.383)", () => {
       readingTimes: ["08:00", "18:30"],
       alertAfterMinutes: 15,
       closedWeekdays: null,
+      closures: [],
       defaultDueBy: null,
       witnessSamples: false,
       saved: true,
@@ -201,6 +204,27 @@ describe("À faire maintenant (v0.383)", () => {
     expect(await openOnDay(db, est, "2026-12-21")).toBe(false); // lundi suivant : fermé à nouveau
     await saveClosedWeekdays(A.ctx, est, null);
     expect((await getHaccpDaySettings(A.ctx, est)).closedWeekdays).toBeNull();
+  });
+
+  it("HACCP-01/02 : fermeture exceptionnelle sans alerte, jours rouverts gardés dans l'historique", async () => {
+    await saveClosure(A.ctx, est, { from: "2026-08-03", to: "2026-08-23", label: "Congés d'été" });
+    expect(await openOnDay(db, est, "2026-08-10")).toBe(false);
+    expect(await openOnDay(db, est, "2026-08-24")).not.toBe(false);
+    await expect(saveClosure(A.ctx, est, { from: "2026-08-20", to: "2026-08-30" })).rejects.toThrow(/chevauche/);
+    await expect(saveClosure(B.ctx, est, { from: "2026-09-01", to: "2026-09-01" })).rejects.toThrow();
+    expect((await getHaccpDaySettings(A.ctx, est)).closures).toEqual([
+      { from: "2026-08-03", to: "2026-08-23", label: "Congés d'été" },
+    ]);
+    // Deux lundis rouverts : le premier reste ouvert dans l'historique.
+    await saveClosedWeekdays(A.ctx, est, [0]);
+    await markOpenToday(A.ctx, est, new Date("2026-12-14T09:00:00+01:00"));
+    await markOpenToday(A.ctx, est, new Date("2026-12-21T09:00:00+01:00"));
+    expect(await openOnDay(db, est, "2026-12-14")).toBe(true);
+    expect(await openOnDay(db, est, "2026-12-21")).toBe(true);
+    expect(await openOnDay(db, est, "2026-12-28")).toBe(false);
+    await removeClosure(A.ctx, est, "2026-08-03");
+    expect((await getHaccpDaySettings(A.ctx, est)).closures).toEqual([]);
+    await saveClosedWeekdays(A.ctx, est, null);
   });
 
   it("plats témoins : cachés par défaut, option de l'établissement (H-17)", async () => {

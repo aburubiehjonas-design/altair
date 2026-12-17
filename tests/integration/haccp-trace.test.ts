@@ -236,15 +236,18 @@ describe("températures produit", () => {
   });
 });
 
+// HACCP-19 : « n » = enregistrements valides, les annulés à part ; ici on compte tout ce qui est au dossier.
+const total = (c: { n: number; cancelled: number }) => c.n + c.cancelled;
+
 describe("dossier HACCP", () => {
   it("PDF de la période, cloisonné, période limitée à un an", async () => {
     const { haccpDossier } = await import("@/lib/services/haccp/haccp-dossier");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()); // jour de Paris (le dossier compte en heure de Paris)
     const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
-    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(3);
-    expect(d.counts.find((c) => c.label === "Refroidissements rapides")!.n).toBe(3);
-    expect(d.counts.find((c) => c.label === "Traçabilité (étiquettes)")!.n).toBe(3);
+    expect(total(d.counts.find((c) => c.label === "Températures produit")!)).toBe(3);
+    expect(total(d.counts.find((c) => c.label === "Refroidissements rapides")!)).toBe(3);
+    expect(total(d.counts.find((c) => c.label === "Traçabilité (étiquettes)")!)).toBe(3);
     await expect(haccpDossier(A.ctx, est, { from: "2024-01-01", to: "2026-01-01" })).rejects.toThrow(/un an/);
     await expect(haccpDossier(B.ctx, est, { from: "2026-01-01", to: "2026-02-01" })).rejects.toThrow();
   });
@@ -292,7 +295,7 @@ describe("dossier HACCP", () => {
       /Trop d'enregistrements.*températures produit, refroidissements.*Découpez/,
     );
     const d = await haccpDossier(A.ctx, est, period, new Date(), db, 3);
-    expect(d.counts.find((c) => c.label === "Températures produit")!.n).toBe(3);
-    expect(d.counts.find((c) => c.label === "Refroidissements rapides")!.n).toBe(3);
+    expect(total(d.counts.find((c) => c.label === "Températures produit")!)).toBe(3);
+    expect(total(d.counts.find((c) => c.label === "Refroidissements rapides")!)).toBe(3);
   });
 });
