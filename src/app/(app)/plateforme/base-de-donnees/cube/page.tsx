@@ -16,7 +16,7 @@ type Sp = { sujet?: string; lignes?: string; colonnes?: string; mesure?: string;
 
 /**
  * Cube de données (lot 5 Base de données, v0.493) : deux dimensions au choix sur l'activité du journal, toutes organisations,
- * lecture seule, export Excel. v0.523 (AD-08) : achats, relevés HACCP et heures planifiées retirés, seule l'activité reste.
+ * lecture seule, export Excel. v0.525 (AD-08) : achats, relevés HACCP et heures planifiées retirés, seule l'activité reste.
  */
 export default async function DatabaseCubePage({ searchParams }: { searchParams: Promise<Sp> }) {
   const s = await requirePage();

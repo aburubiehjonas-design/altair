@@ -43,7 +43,7 @@ describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
     await expect(listSwitchTargets(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
   });
 
-  it("accès relu en base : seul le super-administrateur entre, plus aucun pôle (v0.523)", async () => {
+  it("accès relu en base : seul le super-administrateur entre, plus aucun pôle (v0.525)", async () => {
     expect(await platformAccess(A.userId)).toEqual({ admin: true });
     expect(await platformAccess(R.userId)).toBeNull();
     await db.update(schema.users).set({ platformPurchasing: true }).where(eq(schema.users.id, R.userId));

@@ -95,7 +95,7 @@ export interface NavCategory {
 export function categoriesFor(personal: readonly string[], modules: readonly string[], started: (slug: string) => boolean = () => true, opts: { centralPurchasing?: boolean; platformConsole?: boolean; purchasingManage?: boolean } = {}): NavCategory[] {
   const bySlug = new Map(MODULES.map((m) => [m.slug, m]));
   const out: NavCategory[] = [];
-  // Compte ALTAIR du fondateur (audit admin v0.523, AD-05) : aucune page de restaurant ni de suivi des clients ; seul
+  // Compte ALTAIR du fondateur (audit admin v0.525, AD-05) : aucune page de restaurant ni de suivi des clients ; seul
   // Réglages reste dans les catégories, l'administration passe par « Admin ALTAIR » sous le logo.
   const platform = !!opts.platformConsole;
   for (const c of CATEGORIES) {
@@ -223,4 +223,15 @@ export function activeEntry(path: string, cats: readonly NavCategory[]): { categ
     if (len > 0 && (!best || len > best.len || (len === best.len && best.category === "espace" && c.code !== "espace"))) best = { category: c.code, href: e.href, len };
   }
   return best ? { category: best.category, href: best.href } : null;
+}
+
+/**
+ * Pages du compte sans entrée de menu (Mon compte, préférences de notification) : rangées dans Réglages (audit Réglages
+ * RG-05, 16/12/2026) au lieu de la première catégorie (la colonne de gauche montrait HACCP).
+ */
+const ACCOUNT_PAGES = ["/profil", "/notifications/preferences"];
+export function categoryOfPath(path: string, cats: readonly NavCategory[]): CategoryTone | null {
+  const hit = activeEntry(path, cats)?.category ?? null;
+  if (hit) return hit;
+  return ACCOUNT_PAGES.some((p) => path === p || path.startsWith(`${p}/`)) && cats.some((c) => c.code === "reglages") ? "reglages" : null;
 }

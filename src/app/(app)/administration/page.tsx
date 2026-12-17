@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { mfaAvailable, hasPermission, ROLE_LABEL } from "@/lib/auth/permissions";
+import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/structure";
 import { getEmployer } from "@/lib/services/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/structure-deletion-rights";
-import { getMfaPolicy, listMembers } from "@/lib/services/members";
+import { listMembers } from "@/lib/services/members";
 import { MembersCard } from "./members";
 import { normalizePacks } from "@/lib/modules/packs";
 import { getSecurityStatus } from "@/lib/services/account";
@@ -31,13 +31,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const contractNeeds = new Map(canManage && hasPermission(s.ctx, "team.manage") ? await Promise.all(ests.map(async ({ e }) =>
     [e.id, await getEmployer(s.ctx, e.id).then((x) => contractMentionsMissing(x.employer)).catch(() => [] as string[])] as const)) : []);
   const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
-  const mfa = members && mfaAvailable() ? await getMfaPolicy(s.ctx) : null;
   const canAudit = hasPermission(s.ctx, "audit.view");
   // v0.303 : « Mon compte » ici aussi (Mon profil n'est plus dans le menu) : e-mail, nom d'utilisateur et mot de passe de connexion.
   const me = await getSecurityStatus(s.user.id);
   return (
     <>
-      <PageHeader eyebrow="ALTAIR Groupe" title="Structure et administration" description="Organisation → sociétés (et participations) → établissements. Toutes les données métier sont isolées par organisation."
+      <PageHeader eyebrow={s.org.name} title="Structure et administration" description="Vos sociétés, vos restaurants et les personnes qui y ont accès."
         actions={canAudit ? <Link href="/administration/journal" className={buttonClass("secondary", "sm")} data-audit-journal-link>Journal d&apos;audit</Link> : undefined} />
       {deleted === "1" && <div className="mb-6"><Alert tone="success" title="Établissement supprimé, avec toutes ses données." /></div>}
       {deleted === "societe" && <div className="mb-6"><Alert tone="success" title="Société supprimée, avec ses établissements et toutes leurs données." /></div>}
@@ -91,7 +90,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           )}
         </Card>
         {canManage && <Card><CardTitle>Nouvelle société</CardTitle><CompanyForm /></Card>}
-        {canManage && <Card><CardTitle hint="Ex. holding AJM et ses filiales">Nouvelle participation</CardTitle><HoldingForm companies={companies} /></Card>}
+        {/* RG-01 : les participations concernent tout le groupe, réservées à l'accès à tous les établissements. */}
+        {canManage && s.ctx.establishmentIds === null && <Card><CardTitle hint="Ex. une holding et ses filiales">Nouvelle participation</CardTitle><HoldingForm companies={companies} /></Card>}
         </div>
         <div className="space-y-6">
         <Card id="etablissements" className="scroll-mt-24">
@@ -133,17 +133,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <Link href="/administration/donnees/conservation" className={buttonClass("secondary", "sm")} data-retention-link>Durées de conservation</Link>
               {s.ctx.role === "owner" && !s.org.isTest && <Link href="/administration/fermer" className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8" data-close-account>{s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}</Link>}
             </div>
-          </Card>
-        )}
-        {mfaAvailable() && members && mfa && (
-          <Card className="xl:col-span-2" data-mfa-policy>
-            <CardTitle hint={`Concerne : ${mfa.roles.map((r) => ROLE_LABEL[r]).join(", ")}.`}>Double authentification obligatoire</CardTitle>
-            {mfa.isDemo ? (
-              <p className="mb-3 text-sm text-muted">Organisation de démonstration : la double authentification n&apos;y est pas imposée.</p>
-            ) : (
-              <p className="mb-3 text-sm text-muted">Toujours obligatoire pour la direction : un compte concerné sans double authentification ne voit que « Mon profil » tant qu&apos;il ne l&apos;a pas activée. Ce réglage ne peut pas être retiré.</p>
-            )}
-            <p className="mt-2 text-xs text-muted">{members.filter((m) => mfa.roles.includes(m.role) && !m.mfa && !m.hidden).length} compte(s) de direction sans double authentification.</p>
           </Card>
         )}
       </div>

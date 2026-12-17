@@ -17,13 +17,35 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.523.0",
+    version: "0.525.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : aider les restaurants sans les surveiller",
     highlights: [
       { text: "L'Admin ALTAIR ne montre plus les salariés, pointages, relevés HACCP, commandes, inventaires ni les clients des restaurants. Pour aider un restaurant, « Se connecter » depuis sa fiche reste là." },
       { text: "Les groupes d'établissements se lient et se séparent toujours depuis l'Admin ALTAIR." },
       { text: "Le cube de la base de données ne compte plus que l'activité (nombre d'écritures)." },
+    ],
+  },
+  {
+    version: "0.522.0",
+    date: "2026-12-17",
+    title: "Réglages plus clairs et plus sûrs",
+    highlights: [
+      { text: "Un gérant qui n'a accès qu'à un restaurant ne voit plus que sa société dans Administration, plus les autres sociétés ni les parts du groupe.", href: "/administration" },
+      { text: "Sur tablette, le menu « Module ▾ » remplace la bande du haut : Réglages ne se cache plus derrière le choix du restaurant." },
+      { text: "Sur téléphone, les rôles d'un membre se choisissent avec 3 gros boutons par module (Aucun, Lecture seule, Lecture et modification)." },
+      { text: "Dans Réglages, la barre du bas propose Réglages, Journal, Mon compte et Alertes ; Mon compte et vos alertes sont rangés dans Réglages." },
+      { text: "Les droits et les notifications ne montrent plus que vos modules ouverts : plus de boîte à idées, de plan de salle ou de SMS simulés.", href: "/notifications/preferences" },
+    ],
+  },
+  {
+    version: "0.520.0",
+    date: "2026-12-17",
+    title: "« Tout le HACCP » plus clair",
+    highlights: [
+      { text: "Chaque page HACCP a maintenant son icône et sa phrase d'explication, rangée en trois parties de couleur : Registres, Dossier de contrôle, Réglages.", href: "/haccp/registres" },
+      { text: "Une recherche trouve une page par un mot du métier (« friteuse » ouvre Huiles), et des boutons n'affichent qu'une partie ou seulement ce qui est à reprendre." },
+      { text: "Des pastilles disent où vous en êtes (À jour, À reprendre, Urgent), d'après la visite blanche des 30 derniers jours." },
     ],
   },
   {

@@ -97,7 +97,7 @@ export const users = pgTable("users", {
    * copiée à chaque inscription Achats, sans aucun autre accès de l'administration ALTAIR. Donné par un super-administrateur.
    */
   platformPurchasing: boolean("platform_purchasing").notNull().default(false),
-  // Équipe Admin ALTAIR par pôle (platform_haccp, _rh, _marketing, _clients ; v0.234-v0.307) retirée en v0.523 (audit admin AD-07).
+  // Équipe Admin ALTAIR par pôle (platform_haccp, _rh, _marketing, _clients ; v0.234-v0.307) retirée en v0.525 (audit admin AD-07).
   /** Compte créé par l'inscription publique dont l'adresse e-mail n'est pas encore confirmée : connexion refusée tant que c'est vrai. */
   emailVerificationPending: boolean("email_verification_pending").notNull().default(false),
   /**

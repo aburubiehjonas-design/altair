@@ -1,7 +1,6 @@
-import { mfaAvailable } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account-closure";
-import { Bell, FlaskConical, LifeBuoy, LogOut, ShieldAlert } from "lucide-react";
+import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
@@ -69,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null, limited ? null : requestDashboardLayout(s.ctx)]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, { hasEmployee: !!me, preset: layout?.saved ? layout.preset : null, view: viewOf(s.org), centralPurchasing: isCentralPurchasing(s.user) });
-  // Compte ALTAIR du fondateur (société de test, audit admin v0.523) : ni pages de restaurant ni suivi des clients, seulement
+  // Compte ALTAIR du fondateur (société de test, audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement
   // Réglages, et aucun raccourci de restaurant (Résultat, Stock…) dans la barre du bas ; l'administration passe par « Admin ALTAIR » sous le logo, l'aide à un restaurant par « Se connecter ».
   const platformConsole = s.org.isTest && s.user.platformAdmin;
   const allCategories = categoriesFor(nav.personal, nav.modules, (slug) => { const m = MODULES.find((x) => x.slug === slug); return !m || isModuleStarted(m); }, { centralPurchasing: isCentralPurchasing(s.user), platformConsole, purchasingManage: hasPermission(s.ctx, "purchases.manage") });
@@ -156,12 +155,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>ENVIRONNEMENT DE DÉMONSTRATION — tous les comptes sont affichés comme reliés, avec des données fictives isolées de vos vraies données. Rien n&apos;est envoyé à l&apos;extérieur.</span>
           </div>
         )}
-        {mfaAvailable() && !s.org.isDemo && !s.user.mfaEnabled && !s.assistance && (
-          <div role="status" className="print:hidden flex items-center justify-center gap-2 bg-warning/10 px-4 py-1.5 text-center text-xs font-medium text-warning">
-            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
-            <span>La double authentification n&apos;est pas activée sur votre compte. <Link href="/profil" className="underline underline-offset-2">L&apos;activer maintenant</Link></span>
-          </div>
-        )}
+        {/* RG-08 (audit Réglages, 16/12/2026) : plus de bandeau de double authentification pour les clients (aucune 2FA depuis le 04/12/2026 ; seul le compte administrateur ALTAIR garde son code). */}
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
@@ -185,6 +179,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {platformConsole ? <TabBar tabs={[]} /> : <TabBar tabs={tabs} purchasing={hasPermission(s.ctx, "purchases.view") ? { inventory: hasPermission(s.ctx, "stock.view"), recipes: hasPermission(s.ctx, "recipes.view") } : null}
         rh={!storeApp && hasPermission(s.ctx, "team.view") ? { clock: hasPermission(s.ctx, "clock.view") } : null}
         finance={!storeApp && hasPermission(s.ctx, "finance.view") ? { bank: hasPermission(s.ctx, "bank.view") } : null}
+        reglages={!storeApp ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") } : null}
         haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null} categories={storeApp ? [] : categories} />}
     </div>
   );

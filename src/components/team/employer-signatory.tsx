@@ -31,7 +31,7 @@ export function EmployerSignatory({ establishmentId, info }: { establishmentId: 
       <ActionForm action={saveEmployerInitialsAction} hidden={{ establishmentId }} submit="Enregistrer le paraphe" className="space-y-2">
         <Label htmlFor={`ini-${establishmentId}`}>Paraphe (automatique : initiales)</Label>
         <div className="flex items-center gap-3">
-          <Input id={`ini-${establishmentId}`} name="initials" defaultValue={info.initialsCustom ? info.initials : ""} placeholder={info.initials || "J.D."} maxLength={12} className="w-28 font-semibold" data-employer-initials />
+          <Input id={`ini-${establishmentId}`} name="initials" defaultValue={info.initialsCustom ? info.initials : ""} placeholder={info.initials || "Ex. A.B."} maxLength={12} className="w-28 font-semibold" data-employer-initials />
           <span className="text-xs text-muted">modifiable · laissé vide : {info.initials || "initiales du nom"}</span>
         </div>
       </ActionForm>

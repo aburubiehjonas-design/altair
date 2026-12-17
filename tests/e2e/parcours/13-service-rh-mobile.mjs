@@ -227,17 +227,17 @@ export default async function parcours({ browser, step, shot, loginAs, state }) 
     await g.page.waitForURL(BASE + "/");
     await g.page.goto(BASE + "/notifications/preferences");
     await g.page.waitForLoadState("networkidle");
-    const box = g.page.getByLabel("Planning : SMS");
+    // v0.522 : pas de colonne SMS tant qu'aucun prestataire réel n'est branché.
+    assert.equal(await g.page.getByLabel("Planning : SMS").count(), 0);
+    assert.equal(await g.page.locator("#phone").count(), 0);
+    const box = g.page.getByLabel("Bulletins de paie et documents : E-mail");
     assert.equal(await box.isChecked(), false);
     await box.check();
     await g.page.waitForLoadState("networkidle");
-    await g.page.locator("#phone").fill("06 12 34 56 78");
-    await g.page.locator("form:has(#phone) button[type=submit]").click();
-    await g.page.getByText("Numéro enregistré : +33612345678.").waitFor();
     await g.page.locator("button:has-text(\"M'envoyer un essai\")").click();
     await g.page.getByText(/Essai envoyé : cloche/).waitFor();
     await g.page.reload();
-    assert.equal(await g.page.getByLabel("Planning : SMS").isChecked(), true);
+    assert.equal(await g.page.getByLabel("Bulletins de paie et documents : E-mail").isChecked(), true);
     await shot(g.page, "73-notifications-preferences");
     await g.page.goto(BASE + "/notifications/historique");
     await g.page.getByRole("cell", { name: "Notification d'essai" }).first().waitFor();

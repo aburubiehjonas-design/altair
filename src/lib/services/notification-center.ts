@@ -234,7 +234,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
   const sms = activeSmsProvider();
   return {
     categories: CATEGORIES.map((c) => ({
-      code: c.code, label: c.label, description: c.description,
+      code: c.code, label: c.label, description: c.description, modules: c.modules, retired: c.retired,
       channels: CHANNEL_CODES.map((ch) => {
         const rule = c.channels[ch];
         const s = prefs.find((p) => p.category === c.code && p.channel === ch)?.enabled;

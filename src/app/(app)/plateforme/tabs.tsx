@@ -18,7 +18,7 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
 ];
 
 /**
- * Onglets de l'espace administrateur ALTAIR, réservé au super-administrateur (audit admin v0.523) : Clients · Contenus partagés
+ * Onglets de l'espace administrateur ALTAIR, réservé au super-administrateur (audit admin v0.525) : Clients · Contenus partagés
  * · Site · Développeurs · Base de données, puis les pages de l'onglet ouvert. Plus aucune vue du quotidien des restaurants
  * (HACCP, RH, Achats, Marketing de tous les clients, retirées) : pour aider un restaurant, « Se connecter » sur sa fiche.
  */

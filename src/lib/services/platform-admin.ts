@@ -123,7 +123,7 @@ async function endAssistanceUnscoped(token: string, meta: Meta = { ip: null }, d
 export type SwitchTarget = { id: string; name: string; establishments: string[]; available: boolean };
 
 /**
- * Sélecteur sous le logo (v0.307) : tous les clients de la plateforme (super-administrateur seul depuis v0.523), avec leurs
+ * Sélecteur sous le logo (v0.307) : tous les clients de la plateforme (super-administrateur seul depuis v0.525), avec leurs
  * établissements, pour passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
  * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif).
  */

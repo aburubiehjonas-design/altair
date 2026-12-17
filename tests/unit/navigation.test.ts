@@ -169,7 +169,7 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     expect(rh.entries.map((e) => e.href)).toEqual(["/planning", "/equipe", "/pointeuse", "/rh"]);
   });
 
-  it("compte ALTAIR du fondateur (audit admin v0.523) : ni pages de restaurant ni suivi des clients, seulement Réglages", async () => {
+  it("compte ALTAIR du fondateur (audit admin v0.525) : ni pages de restaurant ni suivi des clients, seulement Réglages", async () => {
     const { categoriesFor } = await import("@/lib/shell/categories");
     const mods = ["accueil", "haccp", "planning", "rh", "pointeuse", "achats", "stocks", "menus", "finance", "administration"];
     const all = categoriesFor([], mods, () => true, { centralPurchasing: true, platformConsole: true });

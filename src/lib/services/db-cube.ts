@@ -6,7 +6,7 @@
  * valeurs des filtres, passées en paramètres. Tous les totaux (lignes, colonnes, général) sont calculés par PostgreSQL
  * (GROUPING SETS). Aucune donnée personnelle : clients = organisations, jamais de nom de salarié ou de client du restaurant.
  *
- * v0.523 (audit admin AD-08) : les sujets « Achats commandés », « Relevés HACCP » et « Heures planifiées » sont retirés.
+ * v0.525 (audit admin AD-08) : les sujets « Achats commandés », « Relevés HACCP » et « Heures planifiées » sont retirés.
  * Le fondateur ne suit pas les restaurants au quotidien : le cube ne montre plus que l'activité (volumes d'usage).
  */
 import { sql, type SQL } from "drizzle-orm";

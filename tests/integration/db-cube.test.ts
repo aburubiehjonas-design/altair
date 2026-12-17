@@ -8,7 +8,7 @@ import { DbExplorerError } from "@/lib/services/db-explorer";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Lot 5 Base de données (v0.493, ADR-306) : cube de données, totaux calculés par PostgreSQL. Données fictives.
- * v0.523 (AD-08) : seule l'activité du journal reste. */
+ * v0.525 (AD-08) : seule l'activité du journal reste. */
 let admin: Awaited<ReturnType<typeof makeTenant>>;
 let client: Awaited<ReturnType<typeof makeTenant>>;
 const now = new Date(Date.now() + 10 * 60_000); // après les écritures du jeu de test

@@ -56,7 +56,7 @@ export async function isPlatformAdminInTestOrg(ctx: { userId: string | null | un
 }
 
 /**
- * Accès à l'administration ALTAIR (v0.523, audit admin AD-07) : le super-administrateur seul, relu en base. Les pôles par
+ * Accès à l'administration ALTAIR (v0.525, audit admin AD-07) : le super-administrateur seul, relu en base. Les pôles par
  * module (HACCP, RH, Achats, Marketing, v0.234-v0.307) sont retirés : le fondateur aide un restaurant par « Se connecter »,
  * il ne suit pas leur quotidien. null : aucun accès (compte désactivé compris).
  */

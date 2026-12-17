@@ -16,7 +16,7 @@ describe("retour après changement de restaurant", () => {
   });
 });
 
-describe("assistance du super-administrateur (pôles retirés, v0.523)", () => {
+describe("assistance du super-administrateur (pôles retirés, v0.525)", () => {
   it("voit le compte du client entier, Administration comprise", () => {
     const view = viewOf({ modulePacks: ["rh"] });
     expect(pathHidden("/administration", view)).toBe(false);

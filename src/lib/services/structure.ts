@@ -24,11 +24,32 @@ export async function listEstablishments(ctx: AccessContext, dbx: DB = defaultDb
     .orderBy(schema.establishments.name);
 }
 
+/**
+ * Sociétés visibles (audit Réglages RG-01, 16/12/2026) : un accès limité à certains établissements ne voit que les sociétés
+ * qui les exploitent, et aucune participation du groupe ; l'accès à tous les établissements voit tout.
+ */
 export async function listCompanies(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.view");
-  const companies = await dbx.select().from(schema.companies).where(eq(schema.companies.organizationId, ctx.organizationId)).orderBy(schema.companies.legalName);
+  const all = await dbx.select().from(schema.companies).where(eq(schema.companies.organizationId, ctx.organizationId)).orderBy(schema.companies.legalName);
+  if (ctx.establishmentIds !== null) {
+    const mine = new Set(await scopedCompanyIds(ctx, dbx));
+    return { companies: all.filter((c) => mine.has(c.id)), holdings: [] as (typeof schema.companyHoldings.$inferSelect)[] };
+  }
   const holdings = await dbx.select().from(schema.companyHoldings).where(eq(schema.companyHoldings.organizationId, ctx.organizationId));
-  return { companies, holdings };
+  return { companies: all, holdings };
+}
+
+/** Sociétés qui exploitent les établissements du périmètre de l'utilisateur (accès limité). */
+async function scopedCompanyIds(ctx: AccessContext, dbx: DB): Promise<string[]> {
+  if (!ctx.establishmentIds?.length) return [];
+  const rows = await dbx.select({ c: schema.establishments.companyId }).from(schema.establishments)
+    .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, [...ctx.establishmentIds])));
+  return [...new Set(rows.map((r) => r.c))];
+}
+
+/** Une action sur le groupe (participations) demande l'accès à tous les établissements. */
+function assertWholeGroup(ctx: AccessContext) {
+  if (ctx.establishmentIds !== null) throw new PermissionDeniedError("structure.manage");
 }
 
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
@@ -67,6 +88,7 @@ export async function updateCompany(ctx: AccessContext, companyId: string, input
   const C = schema.companies;
   const [prev] = await dbx.select().from(C).where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId)));
   if (!prev) throw new Error("Société introuvable.");
+  if (ctx.establishmentIds !== null && !(await scopedCompanyIds(ctx, dbx)).includes(companyId)) throw new Error("Société introuvable.");
   const { representativeName, representativeTitle, registeredAddress, isHolding: _h, ...data } = companySchema.parse({ ...input, isHolding: prev.isHolding });
   const hrSettings = mergeHr(prev.hrSettings, { representativeName, representativeTitle, registeredAddress });
   const [c] = await dbx.update(C).set({ ...data, hrSettings }).where(and(eq(C.id, companyId), eq(C.organizationId, ctx.organizationId))).returning();
@@ -137,6 +159,7 @@ export const holdingSchema = z.object({
 
 export async function createHolding(ctx: AccessContext, input: z.input<typeof holdingSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
+  assertWholeGroup(ctx);
   const data = holdingSchema.parse(input);
   const owned = await dbx.select({ id: schema.companies.id }).from(schema.companies)
     .where(and(eq(schema.companies.organizationId, ctx.organizationId), inArray(schema.companies.id, [data.parentCompanyId, data.childCompanyId])));
