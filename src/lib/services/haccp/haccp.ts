@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   EQUIPMENT_KINDS,
   EXTRA_CONTROL_LABELS,
+  strictColdCategories,
   RECEPTION_CATEGORIES,
   RECEPTION_GOODS,
   TemperatureInputError,
@@ -745,6 +746,26 @@ export async function createReceptionControl(
       );
     if (!po || po.establishmentId !== data.establishmentId)
       throw new HaccpError("Commande introuvable pour cet établissement.");
+    // HACCP-05 : viande hachée ou poisson frais dans la commande : leur température se relève à part (≤ 2 °C).
+    if (data.goods.includes("frais") && data.decision !== "refuse") {
+      const names = await dbx
+        .select({ name: schema.purchaseItems.name })
+        .from(schema.purchaseOrderLines)
+        .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
+        .where(
+          and(
+            eq(schema.purchaseOrderLines.orderId, po.id),
+            eq(schema.purchaseItems.organizationId, ctx.organizationId),
+          ),
+        );
+      const missing = strictColdCategories(names.map((n) => n.name)).filter(
+        (c) => !data.lines.some((l) => l.category === c),
+      );
+      if (missing.length)
+        throw new HaccpError(
+          `${missing.map((c) => EXTRA_CONTROL_LABELS[c]).join(" et ")} dans la commande : ajoutez un contrôle complémentaire avec sa température (2 °C maximum).`,
+        );
+    }
   }
   const lines = receptionLines(data);
   const itemIds = [...new Set(lines.map((l) => l.itemId).filter((v): v is string => !!v))];
@@ -767,7 +788,8 @@ export async function createReceptionControl(
     if (!data.correctionReason || data.correctionReason.length < 3)
       throw new HaccpError("Indiquez le motif de la correction.");
   }
-  const day = parisDay(now);
+  // HACCP-04 : une correction garde la date de la livraison ; la DLC se juge ce jour-là, pas le jour de la correction.
+  const day = parisDay(replaced?.receivedAt ?? now);
   const checks = lines.map((l) => receptionLineCheck(l, day));
   const missingTemp = checks.findIndex((c) => c.problems.includes("température manquante"));
   if (missingTemp >= 0)

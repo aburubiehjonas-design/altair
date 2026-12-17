@@ -557,7 +557,11 @@ export function ReceptionForm({
                       {f.label}
                       {f.required ? req : <span className="font-normal text-muted"> (facultatif)</span>}
                     </label>
-                    <p className="text-xs text-muted">{f.max ? `Maximum ${fmt(f.max)}` : "Sans seuil"}</p>
+                    <p className="text-xs text-muted">
+                      {f.max ? `Maximum ${fmt(f.max)}` : "Sans seuil"}
+                      {/* HACCP-05 : la viande hachée et le poisson frais ont un seuil plus bas, contrôlé à part. */}
+                      {f.code === "frais" && " · Viande hachée, poisson : à contrôler à part (2 °C maximum)"}
+                    </p>
                   </div>
                 </div>
                 {stepper(
