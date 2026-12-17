@@ -53,9 +53,11 @@ export async function TabletHome({
       title: "Refroidir",
       hint: tr.cooling.late
         ? `${tr.cooling.late} hors délai`
-        : tr.cooling.inProgress
-          ? `${tr.cooling.inProgress} en cours : mesurer`
-          : "Départ, points, fin",
+        : tr.cooling.endDue
+          ? "Mesure de fin à prendre"
+          : tr.cooling.inProgress
+            ? `${tr.cooling.inProgress} en cours : mesurer`
+            : "Départ, points, fin",
       icon: Snowflake,
       alert: tr.cooling.late > 0 || tr.cooling.inProgress > 0,
     },

@@ -159,14 +159,28 @@ export async function haccpDossier(
     );
   // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
   const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
-  const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
+  // HACCP-19 : jamais tronqué en silence (lu avec une ligne de plus, refusé au-delà comme les autres rubriques).
+  const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows + 1 }, dbx);
+  if (corrective.length > maxRows)
+    throw new HaccpError(
+      `Trop d'actions correctives sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
+    );
   // HACCP-06 : une seule requête pour les lignes de toutes les livraisons (et non 4 à 5 par livraison).
   const receptionDetails = await receptionLinesFor(receptions, dbx);
   const asc = <T>(rows: T[]) => [...rows].reverse();
   const nc = (rows: { conform: boolean | null; cancelledAt: unknown }[]) =>
     rows.filter((r) => r.conform === false && !r.cancelledAt).length;
 
-  const counts = [
+  // HACCP-19 : « Nombre » compte les enregistrements valides ; les annulés sont dits à part.
+  const isCancelled = (o: unknown): boolean => {
+    if (!o || typeof o !== "object") return false;
+    const r = o as Record<string, unknown>;
+    if ("cancelledAt" in r) return !!r.cancelledAt;
+    return Object.values(r).some(
+      (v) => !!v && typeof v === "object" && !(v instanceof Date) && "cancelledAt" in v && !!v.cancelledAt,
+    );
+  };
+  const rawCounts = [
     {
       label: "Relevés de température",
       n: readings.length + sensorDays.reduce((t, d) => t + Number(d.n), 0),
@@ -191,6 +205,23 @@ export async function haccpDossier(
       nc: pests.filter((p) => !p.v.cancelledAt && p.v.activity && p.v.activity !== "aucune").length,
     },
   ];
+  const sizes = new Map<string, unknown[]>([
+    ["Relevés de température", readings],
+    ["Contrôles à réception", receptions],
+    ["Refroidissements rapides", coolings],
+    ["Températures produit", productTemps],
+    ["Huiles de friture", oils],
+    ["Nettoyage", cleaning],
+    ["Listes de contrôle", checklists],
+    ["Traçabilité (étiquettes)", traces],
+    ["Décongélations", thaws],
+    ["Vérifications des thermomètres", thermoChecks],
+    ["Passages nuisibles", pests],
+  ]);
+  const counts = rawCounts.map((c) => {
+    const cancelled = (sizes.get(c.label) ?? []).filter(isCancelled).length;
+    return { ...c, n: c.n - cancelled, cancelled };
+  });
   const none = (label: string): Block => ({
     kind: "para",
     text: `Aucun enregistrement sur la période (${label}) : donnée manquante.`,
@@ -216,7 +247,7 @@ export async function haccpDossier(
       ],
       rows: counts.map((c) => [
         c.label,
-        String(c.n),
+        c.cancelled ? `${c.n} (+ ${c.cancelled} annulé${c.cancelled > 1 ? "s" : ""})` : String(c.n),
         c.label === "Nettoyage" || c.label.startsWith("Traçabilité") || c.label === "Décongélations"
           ? "-"
           : String(c.nc),

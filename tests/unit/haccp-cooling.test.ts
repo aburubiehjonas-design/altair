@@ -107,3 +107,18 @@ describe("refroidissement rapide : courbe mesurée", () => {
     expect(dangerExitText({ ...row, dangerMinutes: null, dangerExitAt: null })).toBe("jamais mesuré sous 10 °C");
   });
 });
+
+describe("HACCP-14 : délai jugé à la seconde", () => {
+  it("2 h 00 min 29 s n'est plus arrondi à 2 h (non conforme), 2 h pile reste conforme", () => {
+    const sec = (s: number) => new Date(t0.getTime() + s * 1000);
+    const curve = (exitSec: number): CurvePoint[] => [
+      { at: t0, temp: "70", kind: "debut" },
+      { at: sec(exitSec), temp: "8", kind: "fin" },
+    ];
+    expect(analyseCooling(curve(7229), { finished: true }).conform).toBe(false);
+    expect(analyseCooling(curve(7200), { finished: true }).conform).toBe(true);
+    expect(
+      analyseCooling([{ at: t0, temp: "70", kind: "debut" }], { finished: false, now: sec(7229) }).problems,
+    ).toHaveLength(1);
+  });
+});
