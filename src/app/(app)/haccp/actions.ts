@@ -290,7 +290,12 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
     }
     const n = await recordCleaning(
       ctx,
-      { establishmentId: str(f, "establishmentId"), taskIds, comment: str(f, "comment") },
+      {
+        establishmentId: str(f, "establishmentId"),
+        taskIds,
+        comment: str(f, "comment"),
+        clientRef: str(f, "clientRef"),
+      },
       undefined,
       photos,
     );

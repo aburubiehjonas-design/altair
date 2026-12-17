@@ -655,14 +655,21 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
  */
 export async function recordCleaning(
   ctx: AccessContext,
-  input: { establishmentId: string; taskIds: string[]; comment?: string | null; offline?: OfflineMark | null },
+  input: {
+    establishmentId: string;
+    taskIds: string[];
+    comment?: string | null;
+    offline?: OfflineMark | null;
+    /** HACCP-08 : identifiant d'appareil d'un envoi en ligne, pour qu'un renvoi (réponse perdue) ne crée pas de doublon. */
+    clientRef?: string | null;
+  },
   dbx: DB = defaultDb,
   photos: Record<string, Uint8Array> = {},
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
   const doneAt = input.offline ? offlineTime(input.offline, now) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   const data = z
     .object({
       establishmentId: z.string().uuid("Établissement obligatoire"),

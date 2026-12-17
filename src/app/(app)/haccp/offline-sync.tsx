@@ -34,6 +34,32 @@ export function keepOffline(a: OfflineAction): boolean {
   return ok;
 }
 
+/** Message d'échec technique du serveur (rien d'enregistré) : la saisie peut être gardée sur l'appareil. */
+export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.";
+
+/**
+ * HACCP-08 : envoi d'un nettoyage avec repli sur l'appareil. Wi-Fi sans Internet ou serveur injoignable : la saisie est
+ * gardée (avec son identifiant d'appareil, donc jamais en double) et envoyée au retour du réseau.
+ */
+export function cleaningWithFallback(
+  clientRef: () => string,
+  onKept: (a: OfflineAction | null, kept: boolean) => void,
+): (prev: FormState, fd: FormData) => Promise<FormState> {
+  return async (prev, fd) => {
+    const keep = (): FormState => {
+      const a = cleaningFromForm(fd, clientRef, new Date());
+      onKept(a, !!a && keepOffline(a));
+      return { status: "idle", message: null };
+    };
+    try {
+      const r = await recordCleaningAction(prev, fd);
+      return r.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+    } catch {
+      return keep();
+    }
+  };
+}
+
 /** Bandeau des saisies gardées sur l'appareil + envoi automatique (retour du réseau, toutes les minutes). */
 export function HaccpOfflineSync() {
   const [queue, setQueue] = useState<OfflineAction[]>([]);
@@ -146,12 +172,19 @@ export function NowCleaningButton({
   label: ReactNode;
   className: string;
 }) {
-  const [s, action, pending] = useActionState(recordCleaningAction, idle);
   const [kept, setKept] = useState(false);
+  const [ref] = useState(() => crypto.randomUUID());
+  const [s, action, pending] = useActionState(
+    cleaningWithFallback(
+      () => ref,
+      (_a, ok) => setKept(ok),
+    ),
+    idle,
+  );
   const submit = (e: FormEvent<HTMLFormElement>) => {
     if (!isOffline()) return;
     e.preventDefault();
-    const a = cleaningFromForm(new FormData(e.currentTarget), () => crypto.randomUUID(), new Date());
+    const a = cleaningFromForm(new FormData(e.currentTarget), () => ref, new Date());
     if (a && keepOffline(a)) setKept(true);
   };
   if (kept)
@@ -164,6 +197,7 @@ export function NowCleaningButton({
     <form action={action} onSubmit={submit} className="space-y-2">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="clientRef" value={ref} />
       <button type="submit" disabled={pending} className={className}>
         {pending ? "Enregistrement…" : label}
       </button>
