@@ -144,7 +144,9 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
   };
   const code = j.error?.details?.find((d) => d.errorCode)?.errorCode ?? j.error?.status ?? "";
   // Jeton périmé (application désinstallée, notifications coupées) : l'appareil est retiré.
-  if (r.status === 404 || code === "UNREGISTERED")
+  // Jeton mal formé : Firebase répond 400 INVALID_ARGUMENT en citant le jeton ; on le retire aussi (audit APP-07).
+  const badToken = code === "INVALID_ARGUMENT" && /registration token/i.test(j.error?.message ?? "");
+  if (r.status === 404 || code === "UNREGISTERED" || badToken)
     return { ok: false, gone: true, error: "Appareil désinscrit (application désinstallée ou notifications coupées)." };
   if (r.status === 401) fcmToken = null;
   return { ok: false, gone: false, error: short(`Firebase : erreur ${r.status}${code ? ` ${code}` : ""}`) };

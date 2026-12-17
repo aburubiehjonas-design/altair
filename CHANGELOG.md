@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## [0.549.0] — 17/12/2026 — Audit complet, lot 6 : exploitation
+
+### Corrigé (audit complet du 17/12/2026, lot 6 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)
+- **OPS-02**, **OPS-08** : la relance automatique (`watchdog.sh`) trouve le Docker sans droits root sous cron et lit la santé dans le conteneur ; elle voyait jusqu'ici un conteneur absent.
+- **OPS-09** : un retour arrière remet aussi l'image des outils (migrations).
+- **OPS-05** : les filtres « jour de Paris » du HACCP comparent la date aux bornes du jour (`src/lib/db/paris-day.ts`) et gardent l'index ; même résultat, sans relire tout l'historique.
+- **OPS-07** : les copies des e-mails envoyés sont effacées après 12 mois (nouvelle règle « E-mails envoyés par ALTAIR », préavis de 30 jours comme les autres) ; index partiel de la file d'envoi. Migration 0250.
+- **OPS-06** : mémoire par copie du serveur portée à 700 Mo (recommandation du test de charge).
+- **OPS-01**, **OPS-04**, **OPS-12** : règles écrites dans le RUNBOOK (heures de mise en ligne, migrations compatibles avec la version précédente, sonde extérieure).
+- **APP-06** à **APP-12** : 2e essai de compilation Android si Maven refuse, jeton de notification mal formé retiré, cache de Mon planning limité, écran gardé allumé sur la borne et les tablettes, textes des stores en français, README mobile sans contradiction, secrets Canva retirés de la CI et du serveur.
+- **OPS-03** (choix de Jonas, 17/12) : copie chiffrée de la base hors du serveur chaque nuit, vers Cloudflare R2, réglée par 4 secrets GitHub `BACKUP_R2_*` ; 14 jours gardés là-bas.
+- Migration 0250. K-568.
+
 ## [0.548.0] — 17/12/2026 — Audit complet, lot 5 : Marketing et site
 
 ### Corrigé (audit complet du 17/12/2026, lot 5 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)

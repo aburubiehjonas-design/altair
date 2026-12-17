@@ -3,6 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -29,7 +30,6 @@ import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 const optText = (max: number) =>
   z
     .string()
@@ -293,7 +293,7 @@ export async function listTraces(
       and(
         eq(t.organizationId, ctx.organizationId),
         inArray(t.establishmentId, establishmentIds),
-        sql`${dayOf(t.takenAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        parisDayBetween(t.takenAt, period.from, period.to),
         like
           ? or(
               ilike(t.productLabel, like),
@@ -586,7 +586,7 @@ export async function listProductTemperatures(
         opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
         opts.inProgressOnly
           ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt))
-          : sql`${dayOf(p.startAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+          : parisDayBetween(p.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(p.startAt))

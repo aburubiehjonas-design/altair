@@ -1737,6 +1737,13 @@
       "when": 1797534159552,
       "tag": "0249_haccp_fermetures",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1797538208675,
+      "tag": "0250_audit_exploitation",
+      "breakpoints": true
     }
   ]
 }

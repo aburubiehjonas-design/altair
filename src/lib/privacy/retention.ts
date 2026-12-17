@@ -160,6 +160,17 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     effect: "Ligne effacée (adresse IP comprise).",
     source: "Minimisation (RGPD article 5), à confirmer",
   },
+  {
+    key: "emails",
+    label: "E-mails envoyés par ALTAIR",
+    where: "File d'envoi (planning, réservations, newsletter, factures)",
+    start: "Création de l'e-mail",
+    months: 12,
+    action: "effacer",
+    effect:
+      "Copie de l'e-mail (destinataire, objet, texte) effacée. Les e-mails pas encore partis ne sont jamais touchés.",
+    source: "Minimisation (RGPD article 5), à confirmer",
+  },
 ];
 
 /** Préavis : un responsable est prévenu au moins 30 jours avant tout effacement ; rien ne part avant. */

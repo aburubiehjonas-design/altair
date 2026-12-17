@@ -19,7 +19,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 ALTAIR - POINTEUSE enregistre les arrivées et départs de votre équipe.
 
 • Pointage sur tablette ou téléphone, avec photo et signature obligatoires
-• Shifts du jour et émargement
+• Horaires du jour et émargement
 • Retards et départs non pointés
 • Heures reportées dans le planning
 

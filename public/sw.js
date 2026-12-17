@@ -5,7 +5,21 @@
 const MY_CACHE = "altair-mon-planning-v1";
 const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/");
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
+// sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
+const MAX_STATIC = 120;
+async function trimStatic() {
+  const c = await caches.open(MY_CACHE);
+  const keys = (await c.keys()).filter((r) => !inMyApp(new URL(r.url)));
+  for (const r of keys.slice(0, Math.max(0, keys.length - MAX_STATIC))) await c.delete(r);
+}
+self.addEventListener("activate", (event) =>
+  event.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k.startsWith("altair-") && k !== MY_CACHE) await caches.delete(k);
+    await trimStatic().catch(() => {});
+    await self.clients.claim();
+  })()),
+);
 
 self.addEventListener("push", (event) => {
   let data = {};
@@ -70,7 +84,7 @@ self.addEventListener("fetch", (event) => {
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) await c.put(req, res.clone());
+      if (res.ok) { await c.put(req, res.clone()); trimStatic().catch(() => {}); }
       return res;
     })());
   }

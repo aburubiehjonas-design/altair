@@ -7,6 +7,9 @@
 # Ne touche qu'aux conteneurs du projet Docker « altair ». Journal : backups/watchdog.log.
 set -u
 cd "$(dirname "$0")" || exit 0
+# cron ne lit pas .profile : sans cette ligne, le Docker sans droits root (mode partagé, la production) n'est pas trouvé
+# et la relance ne voit jamais le conteneur (audit OPS-02).
+[ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 STATE=backups/.watchdog-state
 LOG=backups/watchdog.log
 LIMIT_PER_HOUR=3
@@ -40,8 +43,11 @@ APP_NAME=${APP%% *}; APP_STATE=${APP##* }
 # Application arrêtée à la main (ou jamais installée) : pas de relance.
 if [ -z "$APP_NAME" ] || [ "$APP_STATE" = "exited" ] || [ "$APP_STATE" = "created" ]; then FAILS=0; save; exit 0; fi
 
-PORT=$(grep '^ALTAIR_PORT=' .env 2>/dev/null | cut -d= -f2-)
-if curl -fsS -m 15 -o /dev/null "http://127.0.0.1:${PORT:-3100}/api/health"; then
+# Santé lue dans le conteneur, comme deploy.sh : marche aussi en mode autonome, où aucun port n'est publié (audit OPS-08).
+healthy() {
+  timeout 20 docker exec "$APP_NAME" node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1
+}
+if healthy; then
   [ "$FAILS" -gt 0 ] && log "santé revenue après $FAILS échec(s)"
   FAILS=0; save; exit 0
 fi

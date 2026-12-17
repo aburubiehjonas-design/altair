@@ -1,5 +1,6 @@
 # Feuille de route
 
+**17/12/2026 (v0.549)** : Audit complet lot 6 sur 7, exploitation : relance automatique réparée, retour arrière complet, HACCP sans relecture de l'historique, e-mails effacés après 12 mois, écran allumé sur la borne et les tablettes.
 **17/12/2026 (v0.548)** : Audit complet lot 5 sur 7, Marketing et site : publications à partir d'une photo, droits RGPD sur la réservation, attente de l'accord de Meta affichée, site et captures sans fonctions retirées.
 **17/12/2026 (v0.547)** : Audit complet lot 4 sur 7, Finance et Pennylane : lecture Pennylane sans délai dépassé ni doublon, impôt nul sur une perte, phrases et mots français dans Mon argent, TVA manquante signalée, imports lourds refusés clairement.
 **17/12/2026 (v0.546)** : Audit complet lot 3 sur 7, HACCP sans fausses alertes : fermetures exceptionnelles, nettoyage midi et soir, refroidissement et nettoyage sans réseau, tablette sans données personnelles, dossier exact et plus rapide, historiques par pages.
