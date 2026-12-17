@@ -250,6 +250,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
+## Audit Réglages, lot 3 (v0.527)
+Journal en français simple, filtre par module, noms au lieu des identifiants, cartes sur téléphone, tests gérant limité / lecture seule / téléphone / tablette. Audit Réglages terminé.
+
 ## Audit Réglages, lot 2 (v0.526)
 Menu Réglages en 6 entrées, page « Réglages des modules », Mes restaurants court, un écran d'accès par membre, fiche établissement en 3 onglets. Suite : lot 3 (journal lisible, tests), avec le feu vert de Jonas.
 

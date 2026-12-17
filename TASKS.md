@@ -7,7 +7,7 @@
 - [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.523). Ne jamais les réintroduire.
 - [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.522).
 - [x] Audit Réglages lot 2 : menu Réglages en 6 entrées, Réglages des modules, pages courtes, un écran d'accès, fiche en onglets (v0.526).
-- [ ] Audit Réglages lot 3 (journal lisible, tests), avec le feu vert de Jonas.
+- [x] Audit Réglages lot 3 v0.527 (journal lisible, filtre par module, cartes téléphone, tests RG-18).
 - [x] HACCP : « Tout le HACCP » en cartes avec icônes, recherche, vues et pastilles d'état (v0.520). Reste à décider : mêmes pages dans Ctrl K.
 - [x] Marketing › Groupes (Club des restaurants) : liste, fiche, historique, tarif confidentiel, couverts sous chaque jour du planning, compte chiffré, lecture toutes les 15 min (v0.519, migration 0245).
 - [x] Groupes du Club : lecture du compte du Club (v0.519) et des fiches PDF : menu, tarif, TVA, créneaux (v0.528).

@@ -9,6 +9,17 @@ import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { csvDoc } from "@/lib/reports/period";
+import {
+  JOURNAL_MODULES,
+  describeAction,
+  entityLabel,
+  isJournalModule,
+  journalSummary,
+  moduleLabel,
+  moduleOfAction,
+  nameFromData,
+  type JournalModule,
+} from "@/lib/compliance/journal-labels";
 
 export const AUDIT_PAGE_SIZE = 50;
 /** Plafond d'un export CSV (au-delà, resserrer les filtres). */
@@ -26,6 +37,8 @@ export interface AuditFilters {
   action?: string | null;
   /** Une seule fiche (v0.462) : identifiant de l'objet, avec son type. */
   entityId?: string | null;
+  /** Module (journal lisible, lot 3 Réglages) : HACCP, Achats, RH et Planning… (« autres » = codes non rangés). */
+  module?: JournalModule | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,8 +72,24 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
     entityType: tok("objet"),
     action: tok("action"),
     entityId: id("ligne"),
+    module: (() => {
+      const m = one("module");
+      return isJournalModule(m) ? m : null;
+    })(),
     page: Number.isFinite(page) && page >= 1 ? Math.min(page, 10_000) : 1,
   };
+}
+
+/** Débuts de codes sûrs (lettres, chiffres, « _ ») : assemblés dans une expression rationnelle sans risque. */
+const PREFIX_RE = (prefixes: readonly string[]) =>
+  `^(${prefixes.filter((p) => /^[a-z0-9_]+$/.test(p)).join("|")})(\\.|$)`;
+
+/** Filtre « Module » : l'action commence par l'un des débuts de code du module (ou par aucun, pour « Autres »). */
+function moduleCondition(m: JournalModule): SQL {
+  const A = schema.auditLog;
+  if (m === "autres") return sql`${A.action} !~ ${PREFIX_RE(JOURNAL_MODULES.flatMap((x) => x.prefixes))}`;
+  const mod = JOURNAL_MODULES.find((x) => x.code === m);
+  return mod ? sql`${A.action} ~ ${PREFIX_RE(mod.prefixes)}` : sql`false`;
 }
 
 function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
@@ -79,6 +108,7 @@ function conditions(ctx: AccessContext, f: AuditFilters): SQL[] {
   if (f.userId) c.push(eq(A.userId, f.userId));
   if (f.entityType) c.push(eq(A.entityType, f.entityType));
   if (f.entityId && UUID.test(f.entityId)) c.push(eq(A.entityId, f.entityId));
+  if (f.module) c.push(moduleCondition(f.module));
   if (f.action)
     c.push(or(eq(A.action, f.action), sql`${A.action} LIKE ${`${f.action.replace(/[%_\\]/g, "\\$&")}.%`}`)!);
   return c;
@@ -132,13 +162,114 @@ function select(dbx: DB) {
     );
 }
 
+/** Ligne du journal mise en mots (lot 3 Réglages) : ce qui s'est passé, module, nom de l'objet. */
+export type ReadableAuditRow = AuditRow & {
+  module: JournalModule;
+  moduleLabel: string;
+  label: string;
+  known: boolean;
+  summary: string;
+  entityLabel: string;
+  entityName: string | null;
+};
+
+/** Tables dont on sait lire un nom pour remplacer l'identifiant technique (toujours dans l'organisation du membre). */
+async function entityNames(ctx: AccessContext, rows: AuditRow[], dbx: DB): Promise<Map<string, string>> {
+  const ids = (types: string[]) => [
+    ...new Set(rows.filter((r) => r.entityId && types.includes(r.entityType)).map((r) => r.entityId!)),
+  ];
+  const org = ctx.organizationId;
+  const out = new Map<string, string>();
+  const put = (list: { id: string; name: string | null }[]) => {
+    for (const x of list) if (x.name) out.set(x.id, x.name);
+  };
+  const E = schema.employees;
+  const jobs: Promise<void>[] = [];
+  const emp = ids(["employee", "employee_contract"]).filter((x) => UUID.test(x));
+  if (emp.length)
+    jobs.push(
+      dbx
+        .select({ id: E.id, name: sql<string>`${E.firstName} || ' ' || ${E.lastName}` })
+        .from(E)
+        .where(and(eq(E.organizationId, org), inArray(E.id, emp)))
+        .then(put),
+    );
+  const users = ids(["user"]);
+  if (users.length)
+    jobs.push(
+      dbx
+        .select({ id: schema.users.id, name: schema.users.displayName })
+        .from(schema.users)
+        .innerJoin(
+          schema.memberships,
+          and(eq(schema.memberships.userId, schema.users.id), eq(schema.memberships.organizationId, org)),
+        )
+        .where(inArray(schema.users.id, users))
+        .then(put),
+    );
+  const members = ids(["membership"]);
+  if (members.length)
+    jobs.push(
+      dbx
+        .select({ id: schema.memberships.id, name: schema.users.displayName })
+        .from(schema.memberships)
+        .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+        .where(and(eq(schema.memberships.organizationId, org), inArray(schema.memberships.id, members)))
+        .then(put),
+    );
+  const simple = [
+    ["establishment", schema.establishments, schema.establishments.name],
+    ["company", schema.companies, schema.companies.legalName],
+    ["supplier", schema.suppliers, schema.suppliers.name],
+    ["purchase_item", schema.purchaseItems, schema.purchaseItems.name],
+    ["recipe", schema.recipes, schema.recipes.name],
+    ["equipment", schema.equipment, schema.equipment.name],
+  ] as const;
+  for (const [type, table, col] of simple) {
+    const list = ids([type]);
+    if (!list.length) continue;
+    jobs.push(
+      dbx
+        .select({ id: table.id, name: col })
+        .from(table)
+        .where(and(eq(table.organizationId, org), inArray(table.id, list)))
+        .then(put),
+    );
+  }
+  await Promise.all(jobs);
+  return out;
+}
+
+/** Met chaque ligne en mots : libellé, module, résumé des changements, nom de l'objet (base, sinon données). */
+export async function readableRows(
+  ctx: AccessContext,
+  rows: AuditRow[],
+  dbx: DB = defaultDb,
+): Promise<ReadableAuditRow[]> {
+  const names = await entityNames(ctx, rows, dbx);
+  return rows.map((r) => {
+    const d = describeAction(r.action);
+    const m = moduleOfAction(r.action);
+    return {
+      ...r,
+      module: m,
+      moduleLabel: moduleLabel(m),
+      label: d.label,
+      known: d.known,
+      summary: journalSummary(r),
+      entityLabel: entityLabel(r.entityType),
+      entityName: (r.entityId ? names.get(r.entityId) : null) ?? nameFromData(r.before, r.after),
+    };
+  });
+}
+
 /** Une page du journal, du plus récent au plus ancien, avec le nombre total de lignes correspondant aux filtres. */
 export async function listAuditLog(
   ctx: AccessContext,
   f: AuditFilters,
   page = 1,
   dbx: DB = defaultDb,
-): Promise<{ rows: AuditRow[]; total: number; pages: number; page: number }> {
+): Promise<{ rows: ReadableAuditRow[]; total: number; pages: number; page: number }> {
   assertPermission(ctx, "audit.view");
   const where = and(...conditions(ctx, f));
   const A = schema.auditLog;
@@ -156,7 +287,7 @@ export async function listAuditLog(
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
     .limit(AUDIT_PAGE_SIZE)
     .offset((p - 1) * AUDIT_PAGE_SIZE);
-  return { rows, total: n, pages, page: p };
+  return { rows: await readableRows(ctx, rows, dbx), total: n, pages, page: p };
 }
 
 /** Listes des filtres : auteurs et types d'objets présents dans le journal visible par ce membre. */
@@ -192,15 +323,23 @@ export async function exportAuditLogCsv(
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
     .limit(AUDIT_EXPORT_MAX + 1);
   const truncated = rows.length > AUDIT_EXPORT_MAX;
-  const kept = rows.slice(0, AUDIT_EXPORT_MAX);
+  const kept = rows.slice(0, AUDIT_EXPORT_MAX).map((r) => ({
+    ...r,
+    module: moduleLabel(moduleOfAction(r.action)),
+    summary: journalSummary(r),
+    name: nameFromData(r.before, r.after),
+  }));
   const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
   const body = csvDoc(
     [
       "Date (Paris)",
       "N° dans la chaîne",
       "Auteur",
-      "Action",
+      "Module",
+      "Ce qui s'est passé",
+      "Action (code)",
       "Objet",
+      "Nom de l'objet",
       "Identifiant de l'objet",
       "Établissement",
       "Motif",
@@ -214,8 +353,11 @@ export async function exportAuditLogCsv(
       fmt(r.createdAt),
       r.chainSeq,
       r.who ?? (r.userId ? "Compte supprimé" : "Système"),
+      r.module,
+      r.summary,
       r.action,
-      r.entityType,
+      entityLabel(r.entityType),
+      r.name,
       r.entityId,
       r.establishmentName ?? (r.establishmentId ? "Établissement supprimé" : ""),
       r.reason,

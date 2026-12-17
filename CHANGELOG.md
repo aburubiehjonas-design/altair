@@ -7,6 +7,17 @@
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.527.0] — 17/12/2026 — Réglages, lot 3 de l'audit : un journal qui se lit
+
+### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
+- **RG-15 Journal en français simple** : chaque événement dit ce qui s'est passé (« Commande fournisseur envoyée », « Fournisseur : modification · Modifié : nom, franco ») au lieu du code `purchase_order.send` ; l'objet est nommé (salarié, membre, établissement, société, fournisseur, produit, fiche technique, équipement, ou le nom porté par l'événement) au lieu de son identifiant. Le code, l'identifiant, l'avant / après et l'adresse IP restent dans « Détail technique », replié. Libellés dans `src/lib/compliance/journal-labels.ts` (plus de 90 % des 714 codes d'action du code source, le reste affiché « autre action » avec son code).
+- **Filtre par module** : pastilles Tout, Compte et accès, HACCP, Achats, RH et Planning, Pointeuse, Réservations et clients, Marketing, Finance et pilotage, Administration ALTAIR, Autres (adresse `?module=`). L'objet se choisit par son nom en français ; le champ « Action commençant par » disparaît de l'écran (l'adresse `?action=` marche toujours). Les filtres sont rangés sous « Filtrer ou exporter », ouvert quand un filtre est actif.
+- **Export CSV** : colonnes « Module », « Ce qui s'est passé » et « Nom de l'objet » à côté du code d'origine.
+- **RG-16 Téléphone** : le journal passe en cartes (ce qui s'est passé, qui, quand, où, module), sans tableau à faire défiler de côté ; les pastilles de modules défilent sur une ligne.
+- **Barre du bas** : l'onglet « Restaurants » ne s'allume plus sur le Journal, les Modules ou les accès d'un membre.
+- **RG-18 Tests** : parcours e2e Pilotage « Réglages : gérant limité au Café, lecture seule, téléphone, tablette en portrait » ; `tests/integration/journal-lisible.test.ts` (libellés, module, nom, filtre, cloisonnement, export) ; `tests/unit/reglages-lot3.test.ts` (couverture des libellés, chaque code rangé dans un module, onglet actif).
+- Aucune migration. Limites : K-554.
+
 ## [0.526.0] — 17/12/2026 — Réglages, lot 2 de l'audit : un vrai module Réglages
 
 ### Modifié (audit du module Réglages v0.499 ; choix de Jonas par carte : « Les 3 lots, un par un »)
