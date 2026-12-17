@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit complet lot 5 (Marketing et site, v0.548) : MKT-01, 03, 13, 17 à 22 ; SITE-01 à 06, 08 à 14, 16 (SITE-07 et SITE-15 : choix du porteur).
 - [x] Pennylane dans ALTAIR, lot 2 : déposer une facture, créer un fournisseur, catégorie, valider la comptabilité, défaire un rapprochement (v0.544).
 - [x] Pennylane dans ALTAIR, lot 3 : opérations bancaires à justifier, justifier par une facture, justificatif, catégorie (v0.544).
 - [x] Pennylane dans ALTAIR, lot 4 : factures client (créer, finaliser, envoyer, payée, nouveau client) (v0.544).

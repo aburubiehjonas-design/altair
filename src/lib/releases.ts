@@ -17,6 +17,20 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.548.0",
+    date: "2026-12-17",
+    title: "Marketing et site : à jour",
+    highlights: [
+      {
+        text: "Vos publications Instagram et Facebook partent d'une photo de Mes fichiers.",
+        href: "/instagram/programmer",
+      },
+      { text: "La page de réservation dit à vos clients comment exercer leurs droits." },
+      { text: "La connexion Facebook et Instagram indique qu'elle attend l'accord de Meta." },
+      { text: "Le site public ne montre plus Ma carte ni Affichage, captures refaites." },
+    ],
+  },
+  {
     version: "0.545.0",
     date: "2026-12-17",
     title: "Paie : des heures justes",

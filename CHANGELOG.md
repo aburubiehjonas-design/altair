@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## [0.548.0] — 17/12/2026 — Audit complet, lot 5 : Marketing et site
+
+### Corrigé (audit complet du 17/12/2026, lot 5 ; Jonas, 17/12 : « Je veux que tu met tout les lots aujourd'hui »)
+- **MKT-03** : une publication Instagram ou Facebook part d'une photo (Mes fichiers, Mes photos) ; plus aucun lien vers le Studio (choix de Jonas, 17/12).
+- **MKT-13** : la page de réservation donne le lien vers vos droits et la durée de conservation ; la page Confidentialité précise la durée des fiches clients.
+- **MKT-17** : la connexion Facebook et Instagram dit qu'elle attend l'accord de Meta ; plus de « jeton de page ».
+- **MKT-01**, **MKT-18** à **MKT-21** : registres des intégrations à jour (accès Google accordé le 10/12, menu de la fiche retiré), mots de fonctions retirées enlevés, anciens liens des Nouveautés retirés.
+- **MKT-22** : sur-titres « Marketing · … » partout, boutons de rangement à 44 px au doigt.
+- **SITE-01** à **SITE-06** : captures du module Marketing refaites (sans Ma carte ni Affichage), FAQ, données structurées et phrases du site à jour, « Bientôt » corrigé, une seule liste d'applications.
+- **SITE-08** à **SITE-14**, **SITE-16** : cookies et données clients dans Confidentialité, formulaire d'inscription, lien vers le contrat de sous-traitance, plan du site, test SEO.
+- Aucune migration. K-567.
+
 ## [0.545.0] — 17/12/2026 — Audit complet, lot 2 : paie juste
 
 ### Corrigé (audit complet du 17/12/2026, lot 2 ; carte de Jonas : « Les 7 lots, un par un »)
