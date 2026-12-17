@@ -265,8 +265,8 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Facebook Login (OAuth 2.0), jeton de page",
     dataScope:
       "Publication de photos, carrousels et stories avec légende, informations de la page Facebook, profil Instagram en lecture, statistiques des publications.",
-    fallback: "Export PNG et partage depuis le Studio, publication à la main",
-    fallbackHref: "/studio",
+    fallback: "Publication à la main depuis le téléphone, à partir de vos photos",
+    fallbackHref: "/instagram/programmer",
     docsUrl: "https://developers.facebook.com/docs/instagram-platform/content-publishing",
   },
   {

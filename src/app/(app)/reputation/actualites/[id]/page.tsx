@@ -287,10 +287,7 @@ export default async function GooglePostPage({
                 </ActionForm>
               ) : (
                 <p className="text-sm text-muted">
-                  Aucun visuel pour cet établissement.{" "}
-                  <Link href="/studio" className="text-accent underline">
-                    Créer un visuel dans le Studio
-                  </Link>
+                  Aucun visuel pour cet établissement : ajoutez plutôt une photo à l&apos;actualité.
                 </p>
               )}
             </Card>

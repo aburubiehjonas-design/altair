@@ -406,10 +406,6 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
             <p className="mt-2 text-xs">
               <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
                 Ajouter des photos
-              </Link>{" "}
-              ·{" "}
-              <Link href="/reseaux-sociaux/nouveau" className="text-accent hover:underline">
-                Un visuel du Studio
               </Link>
             </p>
           </Card>

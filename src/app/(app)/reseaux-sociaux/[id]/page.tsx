@@ -120,13 +120,6 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               calendrier par une personne qui peut modifier.
             </p>
           )}
-          {p.visual && (
-            <p className="mt-2 text-xs">
-              <Link href={`/studio/${p.visual.id}`} className="text-accent hover:underline">
-                Ouvrir le visuel dans le Studio
-              </Link>
-            </p>
-          )}
           {p.publishedAt && (
             <div className="mt-3 space-y-1 text-sm">
               <p>Publiée le {stamp(p.publishedAt)}.</p>

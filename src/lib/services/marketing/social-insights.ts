@@ -201,7 +201,8 @@ export async function socialInsights(
       .filter(Boolean),
   );
   const ideas: ContentIdea[] = [];
-  const studio = (q: Record<string, string>) => `/studio/nouveau?${new URLSearchParams({ e: e.id, ...q })}`;
+  // MKT-03 (choix de Jonas du 17/12 : « Partir d'une photo ») : une idée mène à « Programmer » à partir d'une photo.
+  const program = `/instagram/programmer?${new URLSearchParams({ e: e.id })}`;
 
   // Moments de l'année à venir.
   for (const m of seasonalMoments(today)) {
@@ -211,11 +212,7 @@ export async function socialInsights(
       kind: "moment",
       title: `Annoncer ${m.label}`,
       detail: `${m.hint}${m.day >= today ? ` Le ${m.day.split("-").reverse().join("/")}.` : ""}`,
-      href: studio({
-        m: "evenement",
-        titre: m.label.replace(/^(la |le |les |l')/, "").replace(/^./, (c) => c.toUpperCase()),
-        texte: m.hint,
-      }),
+      href: program,
     });
   }
 
@@ -259,7 +256,7 @@ export async function socialInsights(
         kind: "plat",
         title: `Mettre en avant « ${r!.name} »`,
         detail: `${s.qty.replace(/\.0+$/, "").replace(".", ",")} vendu(s) en 30 jours, pas publié depuis ${repeatDays} jours${photos.has(r!.id) ? " ; sa photo est prête" : " ; ajoutez sa photo sur la fiche technique"}.`,
-        href: studio({ m: "plat", fiche: r!.id }),
+        href: program,
       });
     // Nouveautés de la carte (fiches créées depuis 21 jours).
     const since = new Date(now.getTime() - 21 * 86_400_000);
@@ -270,7 +267,7 @@ export async function socialInsights(
         kind: "nouveau",
         title: `Présenter la nouveauté « ${r.name} »`,
         detail: `Fiche technique créée le ${parisDay(r.createdAt).split("-").reverse().join("/")}${photos.has(r.id) ? ", photo prête" : ""}.`,
-        href: studio({ m: "plat", fiche: r.id }),
+        href: program,
       });
     }
   }
@@ -297,7 +294,7 @@ export async function socialInsights(
         title: `Partager ${n.n} avis 5 ★ des 14 derniers jours`,
         detail:
           "La confiance des clients se partage : ALTAIR peut aussi les préparer tout seul (Automatique et connexion).",
-        href: studio({ m: "avis" }),
+        href: program,
       });
   }
 
@@ -319,8 +316,8 @@ export async function socialInsights(
       key: "photos",
       kind: "photos",
       title: `${unused.n} photo(s) jamais publiée(s)`,
-      detail: "Elles attendent dans la médiathèque : le Studio les propose en premier.",
-      href: "/studio/mediatheque",
+      detail: "Elles attendent dans vos photos : choisissez-en une pour votre prochaine publication.",
+      href: `/instagram/programmer?${new URLSearchParams({ e: e.id })}`,
     });
 
   // Rythme : au moins 3 publications par semaine.

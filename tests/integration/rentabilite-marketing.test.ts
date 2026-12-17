@@ -388,7 +388,8 @@ describe("Réseaux sociaux : horaires, idées et anti-répétition", () => {
     expect(r.best[(wd + 1) % 7]).toMatchObject({ time: "11:00", method: "defaut" });
     const idea = r.ideas.find((i) => i.kind === "plat");
     expect(idea).toMatchObject({ title: "Mettre en avant « Bourguignon »" });
-    expect(idea!.href).toMatch(/fiche=/);
+    // MKT-03 : une idée mène à « Programmer » à partir d'une photo (choix de Jonas du 17/12).
+    expect(idea!.href).toMatch(/^\/instagram\/programmer\?e=/);
     expect(r.ideas.some((i) => i.key === "rythme")).toBe(true);
     await expect(socialInsights({ ...A.ctx, role: "viewer" }, est, NOW)).resolves.toBeTruthy();
     await expect(socialInsights(B.ctx, est, NOW)).rejects.toBeInstanceOf(PermissionDeniedError);
