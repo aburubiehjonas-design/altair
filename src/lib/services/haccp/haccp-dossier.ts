@@ -26,9 +26,10 @@ import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import {
   decisionLabel,
-  getReceptionControl,
+  receptionLinesFor,
   listEquipment,
   listReadings,
+  sensorReadingsByDay,
   listReceptionControls,
 } from "@/lib/services/haccp/haccp";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
@@ -84,10 +85,10 @@ export async function haccpDossier(
   const ids = [establishmentId];
   // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
   const limit = maxRows + 1;
-  const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps, coolings] =
+  const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps, coolings, sensorDays] =
     await Promise.all([
       listEquipment(ctx, ids, { includeArchived: true }, dbx),
-      listReadings(ctx, ids, period, { limit }, dbx),
+      listReadings(ctx, ids, period, { limit, sensorExceptionsOnly: true }, dbx),
       listReceptionControls(ctx, ids, period, dbx, limit),
       listCleaningRecords(ctx, ids, period, dbx, limit),
       listChecklistRuns(ctx, ids, period, dbx, limit),
@@ -95,6 +96,7 @@ export async function haccpDossier(
       listTraces(ctx, ids, period, { limit }, dbx),
       listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
       listCoolings(ctx, ids, period, { limit }, dbx),
+      sensorReadingsByDay(ctx, ids, period, dbx),
     ]);
   const tooMany = [
     ["relevés de température", readings],
@@ -158,13 +160,18 @@ export async function haccpDossier(
   // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
   const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
   const corrective = await listCorrectiveActions(ctx, ids, { status: "toutes", period, limit: maxRows }, dbx);
-  const receptionDetails = await Promise.all(receptions.map((r) => getReceptionControl(ctx, r.control.id, dbx)));
+  // HACCP-06 : une seule requête pour les lignes de toutes les livraisons (et non 4 à 5 par livraison).
+  const receptionDetails = await receptionLinesFor(receptions, dbx);
   const asc = <T>(rows: T[]) => [...rows].reverse();
   const nc = (rows: { conform: boolean | null; cancelledAt: unknown }[]) =>
     rows.filter((r) => r.conform === false && !r.cancelledAt).length;
 
   const counts = [
-    { label: "Relevés de température", n: readings.length, nc: nc(readings.map((r) => r.reading)) },
+    {
+      label: "Relevés de température",
+      n: readings.length + sensorDays.reduce((t, d) => t + Number(d.n), 0),
+      nc: nc(readings.map((r) => r.reading)),
+    },
     { label: "Contrôles à réception", n: receptions.length, nc: nc(receptions.map((r) => r.control)) },
     { label: "Refroidissements rapides", n: coolings.length, nc: nc(coolings.map((r) => r.row)) },
     { label: "Températures produit", n: productTemps.length, nc: nc(productTemps.map((r) => r.row)) },
@@ -292,6 +299,29 @@ export async function haccpDossier(
           },
         ]
       : [none("températures")]),
+    // HACCP-07 : sondes connectées, relevés conformes résumés (un relevé toutes les 15 minutes ne tiendrait pas dans le dossier).
+    ...(sensorDays.length
+      ? [
+          { kind: "heading" as const, text: "Sondes connectées : relevés conformes, résumé par jour" },
+          {
+            kind: "table" as const,
+            columns: [
+              { label: "Jour", width: 1.6 },
+              { label: "Équipement", width: 3 },
+              { label: "Relevés", width: 1.2, align: "right" as const },
+              { label: "Minimum", width: 1.4, align: "right" as const },
+              { label: "Maximum", width: 1.4, align: "right" as const },
+            ],
+            rows: sensorDays.map((d) => [
+              d.day.split("-").reverse().join("/"),
+              d.equipmentName,
+              String(d.n),
+              t(d.min),
+              t(d.max),
+            ]),
+          },
+        ]
+      : []),
 
     { kind: "heading", text: "Contrôles à réception" },
     ...(receptionDetails.length
@@ -596,6 +626,8 @@ export async function haccpDossier(
     bytes,
     establishmentName: est.name,
     counts,
+    /** Lignes du résumé des sondes (jour × équipement), HACCP-07. */
+    sensorSummaryRows: sensorDays.length,
     allergens: {
       dishes: allergens.dishes.length,
       toComplete: allergens.dishes.filter((d) => d.undeclared.length).length,

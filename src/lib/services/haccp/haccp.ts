@@ -460,7 +460,7 @@ export async function listReadings(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
-  opts: { equipmentId?: string | null; nonConformOnly?: boolean; limit?: number } = {},
+  opts: { equipmentId?: string | null; nonConformOnly?: boolean; limit?: number; sensorExceptionsOnly?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.view");
@@ -487,10 +487,51 @@ export async function listReadings(
         sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
         opts.nonConformOnly ? eq(r.conform, false) : undefined,
+        // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
+        opts.sensorExceptionsOnly
+          ? sql`(${r.sensorId} IS NULL OR NOT ${r.conform} OR ${r.cancelledAt} IS NOT NULL OR ${r.correctiveAction} IS NOT NULL)`
+          : undefined,
       ),
     )
     .orderBy(desc(r.readAt), asc(schema.equipment.position))
     .limit(opts.limit ?? 5000);
+}
+
+/**
+ * Relevés de sonde conformes, résumés par jour et par équipement (HACCP-07) : nombre, minimum, maximum. Les relevés hors
+ * plage, annulés ou avec une action restent détaillés (`listReadings` avec `sensorExceptionsOnly`).
+ */
+export async function sensorReadingsByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const r = schema.temperatureReadings;
+  const day = sql<string>`${dayOf(r.readAt)}::text`;
+  return dbx
+    .select({
+      day,
+      equipmentName: schema.equipment.name,
+      n: sql<number>`count(*)::int`,
+      min: sql<string>`min(${r.temperature})::text`,
+      max: sql<string>`max(${r.temperature})::text`,
+    })
+    .from(r)
+    .innerJoin(schema.equipment, eq(schema.equipment.id, r.equipmentId))
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        inArray(r.establishmentId, establishmentIds),
+        sql`${dayOf(r.readAt)} BETWEEN ${period.from}::date AND ${period.to}::date`,
+        sql`${r.sensorId} IS NOT NULL AND ${r.conform} AND ${r.cancelledAt} IS NULL AND ${r.correctiveAction} IS NULL`,
+      ),
+    )
+    .groupBy(day, schema.equipment.name, schema.equipment.position)
+    .orderBy(day, asc(schema.equipment.position), schema.equipment.name);
 }
 
 export type RoundItem = {
@@ -1108,6 +1149,34 @@ export async function listReceptionControls(
     )
     .orderBy(desc(c.receivedAt))
     .limit(limit);
+}
+
+/**
+ * Lignes de plusieurs contrôles à réception en une requête (HACCP-06, dossier PDF et lien contrôleur) : les contrôles
+ * viennent de `listReceptionControls`, déjà filtrés par organisation et établissements autorisés.
+ */
+export async function receptionLinesFor<T extends { control: { id: string; organizationId: string } }>(
+  rows: readonly T[],
+  dbx: DB = defaultDb,
+): Promise<(T & { lines: (typeof schema.receptionControlLines.$inferSelect)[] })[]> {
+  if (!rows.length) return [];
+  const L = schema.receptionControlLines;
+  const lines = await dbx
+    .select()
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, rows[0]!.control.organizationId),
+        inArray(
+          L.controlId,
+          rows.map((r) => r.control.id),
+        ),
+      ),
+    )
+    .orderBy(asc(L.controlId), asc(L.position));
+  const by = new Map<string, (typeof lines)[number][]>();
+  for (const l of lines) by.set(l.controlId, [...(by.get(l.controlId) ?? []), l]);
+  return rows.map((r) => ({ ...r, lines: by.get(r.control.id) ?? [] }));
 }
 
 /* ──────────────── Tableau de bord ──────────────── */
