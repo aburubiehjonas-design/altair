@@ -127,6 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       centralPurchasing: isCentralPurchasing(s.user),
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+      reglages: { members: hasPermission(s.ctx, "members.manage"), journal: hasPermission(s.ctx, "audit.view") },
     },
   );
   // Application des stores (v0.333, « ALTAIR - HACCP »…) : seulement les pages de son module, et le bouton « Restaurant ».
@@ -395,7 +396,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           }
           reglages={
             !storeApp
-              ? { admin: hasPermission(s.ctx, "structure.view"), journal: hasPermission(s.ctx, "audit.view") }
+              ? {
+                  admin: hasPermission(s.ctx, "structure.view"),
+                  members: hasPermission(s.ctx, "members.manage"),
+                  journal: hasPermission(s.ctx, "audit.view"),
+                }
               : null
           }
           haccpRecord={!storeApp ? hasPermission(s.ctx, "haccp.record") : null}

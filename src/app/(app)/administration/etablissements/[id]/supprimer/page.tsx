@@ -29,7 +29,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm">
           <Link href="/administration" className="underline">
-            Retour à l&apos;administration
+            Retour à Mes restaurants
           </Link>
         </p>
       </>
@@ -109,7 +109,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           )}
           <p className="mt-4 text-sm">
             <Link href="/administration" className="underline">
-              Annuler et revenir à l&apos;administration
+              Annuler et revenir à Mes restaurants
             </Link>
           </p>
         </Card>

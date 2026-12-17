@@ -5,7 +5,6 @@ import { AltairMark } from "@/components/brand/logo";
 import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
 import { NavIcon } from "./sidebar";
 import {
-  Settings,
   Sparkles,
   Bell,
   Camera,
@@ -88,7 +87,8 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
   "/haccp/suivi": { label: "Tâches", icon: ClipboardList },
   "/mes-fichiers": { label: "Fichiers", icon: FolderOpen },
   // Barre Réglages (audit Réglages RG-04, 16/12/2026).
-  "/administration": { label: "Réglages", icon: Settings },
+  "/administration": { label: "Restaurants", icon: Store },
+  "/administration/membres": { label: "Accès", icon: Users },
   "/administration/journal": { label: "Journal", icon: History },
   "/profil": { label: "Mon compte", icon: UserRound },
   "/notifications/preferences": { label: "Alertes", icon: Bell },
@@ -149,15 +149,13 @@ export function haccpTabs(path: string, record: boolean): string[] | null {
  * du bas devient Administration · Journal · Mon compte · Notifications, au lieu des raccourcis de la fonction (Résultat, Inventaire…).
  */
 const REGLAGES_PREFIXES = ["/administration", "/profil", "/notifications/preferences"];
-export type ReglagesTabsOptions = { admin: boolean; journal: boolean };
+export type ReglagesTabsOptions = { admin: boolean; members?: boolean; journal: boolean };
+/** Lot 2 (RG-09) : Restaurants · Accès · Mon compte · Alertes ; le Journal prend la place d'Accès pour qui ne gère pas les membres. */
 export function reglagesTabs(path: string, opts: ReglagesTabsOptions | null): string[] | null {
   if (!opts || !REGLAGES_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  return [
-    ...(opts.admin ? ["/administration"] : []),
-    ...(opts.journal ? ["/administration/journal"] : []),
-    "/profil",
-    "/notifications/preferences",
-  ];
+  const second =
+    opts.admin && opts.members ? ["/administration/membres"] : opts.journal ? ["/administration/journal"] : [];
+  return [...(opts.admin ? ["/administration"] : []), ...second, "/profil", "/notifications/preferences"];
 }
 
 /** Onglet actif : le plus long chemin d'onglet qui contient la page (« / » et « /moi » seulement exacts). */

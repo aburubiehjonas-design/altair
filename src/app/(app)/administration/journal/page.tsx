@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/compliance/audit-journal";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Journal d'audit" };
 
@@ -64,18 +65,49 @@ export default async function AuditJournalPage({
     return q.toString();
   };
   const restricted = s.ctx.establishmentIds !== null;
+  // Mes données (AUTONOMIE-001/004, v0.416) : rangées ici depuis le lot 2 de l'audit Réglages (« Journal et données »).
+  const mayDelete = await canDeleteStructure(s.ctx);
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
-        title="Journal d'audit"
+        eyebrow="Réglages"
+        title="Journal et données"
         description="Qui a fait quoi, quand, où et pourquoi. Journal en ajout seul et chaîné : aucune ligne ne peut être modifiée ni supprimée. Les données personnelles y sont masquées."
-        actions={
-          <Link href="/administration" className={buttonClass("secondary", "sm")}>
-            Retour à l&apos;administration
-          </Link>
-        }
       />
+      {mayDelete && (
+        <Card className="mb-4" data-my-data>
+          <p className="mb-3 text-body font-semibold text-fg">
+            Mes données{" "}
+            <span className="text-meta font-normal text-muted">· toutes vos données, photos et documents compris</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href="/administration/donnees/export"
+              download
+              className={buttonClass("secondary", "sm")}
+              data-export-all
+            >
+              Tout télécharger (ZIP)
+            </a>
+            <Link
+              href="/administration/donnees/conservation"
+              className={buttonClass("secondary", "sm")}
+              data-retention-link
+            >
+              Durées de conservation
+            </Link>
+            {s.ctx.role === "owner" && !s.org.isTest && (
+              <Link
+                href="/administration/fermer"
+                className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
+                data-close-account
+              >
+                {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}
+              </Link>
+            )}
+          </div>
+        </Card>
+      )}
       <ActionForm
         action={verifyAuditChainAction}
         submit="Vérifier l'intégrité du journal"

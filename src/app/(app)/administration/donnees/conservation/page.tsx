@@ -33,7 +33,7 @@ export default async function RetentionPage() {
         title="Durées de conservation"
         description={`Chaque donnée personnelle est gardée le temps prévu, puis effacée ou anonymisée chaque nuit. Vous êtes prévenu ${NOTICE_DAYS} jours avant au moins, et vous pouvez garder une fiche en écrivant pourquoi.`}
         actions={
-          <Link href="/administration#mes-donnees" className={buttonClass("secondary", "sm")}>
+          <Link href="/administration/journal" className={buttonClass("secondary", "sm")}>
             Retour
           </Link>
         }

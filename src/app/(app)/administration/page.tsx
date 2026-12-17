@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
 import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
-import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
-import { listMembers } from "@/lib/services/account/members";
-import { MembersCard } from "./members";
-import { normalizePacks } from "@/lib/modules/packs";
-import { getSecurityStatus } from "@/lib/services/account/account";
-import { LoginForm, PasswordForm } from "../profil/forms";
 import { pluriel } from "@/lib/format/pluriel";
 
-export const metadata: Metadata = { title: "Administration" };
+export const metadata: Metadata = { title: "Mes restaurants" };
 
 export default async function AdminPage({
   searchParams,
@@ -47,23 +43,13 @@ export default async function AdminPage({
         )
       : [],
   );
-  const members = hasPermission(s.ctx, "members.manage") ? await listMembers(s.ctx) : null;
-  const canAudit = hasPermission(s.ctx, "audit.view");
-  // v0.303 : « Mon compte » ici aussi (Mon profil n'est plus dans le menu) : e-mail, nom d'utilisateur et mot de passe de connexion.
-  const me = await getSecurityStatus(s.user.id);
   return (
     <>
+      {/* Audit Réglages lot 2 (RG-10, RG-11) : Mes restaurants seulement ; membres, journal et Mon compte ont leur page dans le menu Réglages. */}
       <PageHeader
         eyebrow={s.org.name}
-        title="Structure et administration"
-        description="Vos sociétés, vos restaurants et les personnes qui y ont accès."
-        actions={
-          canAudit ? (
-            <Link href="/administration/journal" className={buttonClass("secondary", "sm")} data-audit-journal-link>
-              Journal d&apos;audit
-            </Link>
-          ) : undefined
-        }
+        title="Mes restaurants"
+        description="Vos sociétés et vos restaurants : identité, adresse, mentions employeur."
       />
       {deleted === "1" && (
         <div className="mb-6">
@@ -83,50 +69,6 @@ export default async function AdminPage({
           </Alert>
         </div>
       )}
-      {/* Sommaire (audit UX lot 2c, UX-08) : chaque réglage à 2 clics ; « Mon compte » passe en bas (il est aussi dans le menu de la pastille). */}
-      <nav
-        aria-label="Sommaire de l'administration"
-        className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        data-admin-summary
-      >
-        {[
-          {
-            href: "#societes",
-            label: "Sociétés et participations",
-            hint: `${companies.length} société${companies.length > 1 ? "s" : ""}`,
-          },
-          {
-            href: "#etablissements",
-            label: "Établissements",
-            hint: `${ests.length} établissement${ests.length > 1 ? "s" : ""}`,
-          },
-          ...(members
-            ? [
-                {
-                  href: "#membres",
-                  label: "Membres et accès",
-                  hint: `${members.length} membre${members.length > 1 ? "s" : ""}`,
-                },
-              ]
-            : []),
-          ...(canAudit
-            ? [{ href: "/administration/journal", label: "Journal d'audit", hint: "Qui a fait quoi, et quand" }]
-            : []),
-          ...(mayDelete
-            ? [{ href: "#mes-donnees", label: "Mes données", hint: "Tout télécharger, fermer le compte" }]
-            : []),
-          { href: "#mon-compte", label: "Mon compte", hint: "E-mail, identifiant, mot de passe" },
-        ].map((t) => (
-          <Link
-            key={t.href}
-            href={t.href}
-            className="flex min-h-16 flex-col justify-center rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-          >
-            <span className="text-body font-semibold text-fg">{t.label}</span>
-            <span className="text-meta text-muted">{t.hint}</span>
-          </Link>
-        ))}
-      </nav>
       {/* Deux colonnes indépendantes : chaque carte suit directement celle du dessus, sans vide (05/12). */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="space-y-6">
@@ -193,16 +135,22 @@ export default async function AdminPage({
                             }}
                           />
                         </div>
+                        {/* RG-10 : suppression à part, en bas de la fiche de la société (avant : au même niveau que Modifier). */}
+                        {mayDelete && (
+                          <div className="mt-4 border-t border-danger/20 pt-3" data-danger-zone>
+                            <p className="mb-2 text-xs text-muted">
+                              Supprimer la société efface aussi ses établissements et toutes leurs données.
+                            </p>
+                            <Link
+                              href={`/administration/societes/${c.id}/supprimer`}
+                              className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
+                              data-delete-company={c.legalName}
+                            >
+                              Supprimer cette société…
+                            </Link>
+                          </div>
+                        )}
                       </details>
-                    )}
-                    {mayDelete && (
-                      <Link
-                        href={`/administration/societes/${c.id}/supprimer`}
-                        className="mt-3 inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
-                        data-delete-company={c.legalName}
-                      >
-                        Supprimer cette société…
-                      </Link>
                     )}
                   </li>
                 ))}
@@ -210,28 +158,20 @@ export default async function AdminPage({
             )}
           </Card>
           {canManage && (
-            <Card>
-              <CardTitle>Nouvelle société</CardTitle>
+            <AddPanel label="Nouvelle société" data="company">
               <CompanyForm />
-            </Card>
+            </AddPanel>
           )}
           {/* RG-01 : les participations concernent tout le groupe, réservées à l'accès à tous les établissements. */}
           {canManage && s.ctx.establishmentIds === null && (
-            <Card>
-              <CardTitle hint="Ex. une holding et ses filiales">Nouvelle participation</CardTitle>
+            <AddPanel label="Nouvelle participation" hint="Ex. une holding et ses filiales" data="holding">
               <HoldingForm companies={companies} />
-            </Card>
+            </AddPanel>
           )}
         </div>
         <div className="space-y-6">
           <Card id="etablissements" className="scroll-mt-24">
             <CardTitle hint={`${pluriel(ests.length, "établissement accessible")}`}>Établissements</CardTitle>
-            {canManage && (
-              <p className="mb-2 text-xs text-muted">
-                Vous pouvez gérer plusieurs restaurants dans le même compte : ajoutez-en un avec « Nouvel établissement
-                » ci-dessous.
-              </p>
-            )}
             {ests.length === 0 ? (
               <EmptyState title="Aucun établissement" />
             ) : (
@@ -256,7 +196,7 @@ export default async function AdminPage({
                       >
                         Pour remplir les contrats, il manque : {contractNeeds.get(e.id)!.join(", ")}.{" "}
                         <Link
-                          href={`/administration/etablissements/${e.id}#mentions-employeur`}
+                          href={`/administration/etablissements/${e.id}?onglet=employeur`}
                           className="font-semibold underline"
                         >
                           Compléter
@@ -272,98 +212,49 @@ export default async function AdminPage({
                         Modifier la fiche
                       </Link>
                     )}
-                    {mayDelete && (
-                      <Link
-                        href={`/administration/etablissements/${e.id}/supprimer`}
-                        className="mt-3 inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
-                        data-delete-establishment={e.name}
-                      >
-                        Supprimer cet établissement…
-                      </Link>
-                    )}
                   </li>
                 ))}
               </ul>
             )}
           </Card>
           {canManage && (
-            <Card>
-              <CardTitle>Nouvel établissement</CardTitle>
+            <AddPanel
+              label="Nouvel établissement"
+              hint="Plusieurs restaurants dans le même compte"
+              data="establishment"
+            >
               <EstablishmentForm companies={companies} />
-            </Card>
+            </AddPanel>
           )}
         </div>
-        {members && (
-          <Card id="membres" className="scroll-mt-24 xl:col-span-2" data-members>
-            <CardTitle hint="Rôle et établissements de chacun. Les droits changent dès la prochaine connexion.">
-              Membres ({members.length})
-            </CardTitle>
-            <MembersCard
-              members={members}
-              packs={normalizePacks(s.org.modulePacks)}
-              ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
-              isOwner={s.ctx.role === "owner"}
-              restricted={s.ctx.establishmentIds !== null}
-            />
-          </Card>
-        )}
-        {/* AUTONOMIE-001 / 004 (v0.416) : tout télécharger, et fermer son compte seul. Propriétaire avec accès complet. */}
-        {mayDelete && (
-          <Card id="mes-donnees" className="scroll-mt-24 xl:col-span-2" data-my-data>
-            <CardTitle hint="Toutes vos données, photos et documents compris">Mes données</CardTitle>
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href="/administration/donnees/export"
-                download
-                className={buttonClass("secondary", "sm")}
-                data-export-all
-              >
-                Tout télécharger (ZIP)
-              </a>
-              <Link
-                href="/administration/donnees/conservation"
-                className={buttonClass("secondary", "sm")}
-                data-retention-link
-              >
-                Durées de conservation
-              </Link>
-              {s.ctx.role === "owner" && !s.org.isTest && (
-                <Link
-                  href="/administration/fermer"
-                  className="inline-flex h-8 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
-                  data-close-account
-                >
-                  {s.org.closureRequestedAt ? "Fermeture prévue…" : "Fermer mon compte…"}
-                </Link>
-              )}
-            </div>
-          </Card>
-        )}
       </div>
-      <Card id="mon-compte" className="mt-6 scroll-mt-24" data-my-account>
-        <CardTitle hint={s.user.platformAdmin ? "Compte administrateur ALTAIR" : "Votre propre compte"}>
-          Mon compte
-        </CardTitle>
-        <p className="mb-4 text-sm text-muted">
-          Connecté en tant que <strong className="text-fg">{me.displayName}</strong> · {me.email}
-          {me.username ? (
-            <>
-              {" "}
-              · nom d&apos;utilisateur <strong className="text-fg">{me.username}</strong>
-            </>
-          ) : null}
-        </p>
-        <div className="grid gap-6 md:grid-cols-2">
-          <div>
-            <p className="mb-3 text-body font-semibold text-fg">E-mail et nom d&apos;utilisateur</p>
-            <LoginForm email={me.email} username={me.username} />
-          </div>
-          <div>
-            <p className="mb-3 text-body font-semibold text-fg">Mot de passe</p>
-            <PasswordForm />
-          </div>
-        </div>
-      </Card>
     </>
+  );
+}
+
+/** Création derrière un bouton « + » (RG-10) : la page reste courte, le formulaire s'ouvre sur place. */
+function AddPanel({
+  label,
+  hint,
+  data,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  data: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details
+      className="rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface p-4 sm:p-5"
+      data-add={data}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-body font-semibold text-accent [&::-webkit-details-marker]:hidden">
+        <Plus aria-hidden className="h-4 w-4" />
+        {label}
+        {hint && <span className="text-meta font-normal text-muted">{hint}</span>}
+      </summary>
+      <div className="mt-4">{children}</div>
+    </details>
   );
 }
