@@ -24,6 +24,8 @@ export const RELEASES = [
       {
         text: "HACCP, Planning, Pointeuse, Commande et Marketing s'installent maintenant sur iPhone et iPad depuis l'App Store, comme sur Android depuis Google Play. Les liens sont sur l'accueil du site.",
       },
+    ],
+  },
   {
     version: "0.542.0",
     date: "2026-12-17",
