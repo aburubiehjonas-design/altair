@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## [0.555.0] — 18/12/2026 — Audit 60 métiers, lot 5 : Finance
+
+### Corrigé (audit « 60 métiers et 25 concurrents », lot 5 ; Jonas, 18/12 : « Lance tout les lots… »)
+- **A-21** : « Déposer une facture » accepte une facture à deux taux de TVA (« Facture à deux taux de TVA » : part TTC au second taux) ; Pennylane reçoit une ligne par taux, HT et TVA au centime.
+- Reste pour le porteur : A-09 (essai réel de chaque écriture avec l'expert-comptable). Reste à faire : A-22 (écran « Facturation électronique : êtes-vous prêt ? »), A-26 (CA de la balance Pennylane en secours).
+- Aucune migration. K-574.
+
 ## [0.554.0] — 18/12/2026 — Audit 60 métiers, lot 4 : RH légal
 
 ### Corrigé (audit « 60 métiers et 25 concurrents », lot 4 ; Jonas, 18/12 : « Lance tout les lots… »)

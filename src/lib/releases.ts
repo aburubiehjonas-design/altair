@@ -17,6 +17,12 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.555.0",
+    date: "2026-12-18",
+    title: "Factures à deux taux de TVA",
+    highlights: [{ text: "Déposez dans Pennylane une facture à deux taux : une ligne par taux, au centime." }],
+  },
+  {
     version: "0.554.0",
     date: "2026-12-18",
     title: "Planning : temps partiel surveillé",

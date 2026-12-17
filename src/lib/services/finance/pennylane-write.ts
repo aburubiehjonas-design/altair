@@ -660,11 +660,13 @@ export interface NewInvoice {
   deadline: string;
   amountTtc: string;
   vatRate: string;
+  /** Audit 60 métiers A-21 (v0.555) : part du TTC à un second taux (facture à deux taux), comprise dans amountTtc. */
+  second?: { amountTtc: string; vatRate: string } | null;
 }
 
 /**
  * Déposer une facture fournisseur dans Pennylane depuis ALTAIR (photo ou PDF) : fichier envoyé (POST /file_attachments),
- * puis facture importée sur une ligne au taux choisi (POST /supplier_invoices/import). Elle apparaît tout de suite
+ * puis facture importée sur une ligne par taux choisi, deux au plus (POST /supplier_invoices/import). Elle apparaît tout de suite
  * dans Finance › Factures, et la synchronisation suivante relit sa version Pennylane.
  */
 export async function importInvoiceToPennylane(
@@ -681,9 +683,26 @@ export async function importInvoiceToPennylane(
   if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim())) throw new PennylaneError("Montant invalide.", 422);
   const ttc = Money.of(inv.amountTtc.trim().replace(",", "."));
   if (ttc.isZero() || ttc.isNegative()) throw new PennylaneError("Montant invalide.", 422);
-  const rate = new D(inv.vatRate).toFixed(4);
-  // TTC saisi → HT et TVA (arrondis au centime, TVA = TTC − HT).
-  const ht = ttc.div(new D(1).plus(rate)).round();
+  // TTC saisi → HT et TVA par taux (arrondis au centime, TVA = TTC − HT).
+  const parts: { ttc: Money; rate: string; code: string }[] = [];
+  if (inv.second?.amountTtc.trim()) {
+    const code2 = pennylaneVatCode(inv.second.vatRate);
+    if (!code2) throw new PennylaneError("Second taux de TVA inconnu.", 422);
+    if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.second.amountTtc.trim()))
+      throw new PennylaneError("Montant invalide.", 422);
+    const ttc2 = Money.of(inv.second.amountTtc.trim().replace(",", "."));
+    const ttc1 = ttc.sub(ttc2);
+    if (ttc2.isZero() || ttc2.isNegative() || ttc1.isZero() || ttc1.isNegative())
+      throw new PennylaneError("Le montant au second taux doit être inférieur au total TTC.", 422);
+    if (code2 === code) throw new PennylaneError("Choisissez deux taux différents.", 422);
+    parts.push({ ttc: ttc1, rate: new D(inv.vatRate).toFixed(4), code });
+    parts.push({ ttc: ttc2, rate: new D(inv.second.vatRate).toFixed(4), code: code2 });
+  } else parts.push({ ttc, rate: new D(inv.vatRate).toFixed(4), code });
+  const lines = parts.map((p) => {
+    const lineHt = p.ttc.div(new D(1).plus(p.rate)).round();
+    return { ttc: p.ttc, ht: lineHt, tax: p.ttc.sub(lineHt), code: p.code };
+  });
+  const ht = lines.reduce((a, l) => a.add(l.ht), Money.zero());
   const tax = ttc.sub(ht);
   const { token, connId } = await establishmentTarget(ctx, establishmentId, dbx);
   const fileId = await (async () => {
@@ -702,7 +721,11 @@ export async function importInvoiceToPennylane(
     currency_amount_before_tax: ht.toFixed(),
     currency_amount: ttc.toFixed(),
     currency_tax: tax.toFixed(),
-    invoice_lines: [{ currency_amount: ttc.toFixed(), currency_tax: tax.toFixed(), vat_rate: code }],
+    invoice_lines: lines.map((l) => ({
+      currency_amount: l.ttc.toFixed(),
+      currency_tax: l.tax.toFixed(),
+      vat_rate: l.code,
+    })),
   };
   if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
   const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
