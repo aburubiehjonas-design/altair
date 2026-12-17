@@ -6,8 +6,11 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  // HTTPS obligatoire pour ce seul sous-domaine (pas de includeSubDomains : ne concerne pas les autres sites du domaine).
-  ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+  // HTTPS obligatoire 2 ans, sous-domaines compris (audit sécurité S-13, v0.542) : ne vise que les sous-domaines de
+  // l'adresse servie (www.altair.paris, tous en HTTPS), jamais klencio.fr ni ses autres sites. Pas de « preload ».
+  ...(process.env.NODE_ENV === "production"
+    ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+    : []),
 ];
 
 const nextConfig: NextConfig = {

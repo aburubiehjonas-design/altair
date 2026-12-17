@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## [0.542.0] — 17/12/2026 — Sécurité, lot 3 : domaine, base et dossier pour l'expert
+
+### Sécurité (audit cybersécurité du 17/12/2026, lot 3, le dernier ; carte de Jonas : « Les 3 lots, un par un »)
+- **S-13** : HSTS 2 ans, sous-domaines compris (sans « preload ») ; ne vise que l'adresse servie, jamais Klencio.
+- **S-11** : `SECURITY.md` remis à jour (double authentification réservée à l'admin plateforme, inscription sans confirmation, serveur vérifié, choix assumés du porteur, consignes pour l'expert) ; `/.well-known/security.txt` (RFC 9116) pour signaler une faille.
+- **RH-12** (audit global) : double clic sur « Envoyer la DPAE » : un seul envoi à l'URSSAF (verrou par contrat), l'autre clic est refusé.
+- **S-08** : cloisonnement mesuré (260 tables sur 293), K-284 précisé. **S-18**, **S-20** documentés comme choix assumés. DMARC, CAA et DNSSEC à poser par le porteur chez OVH.
+- Tests : `tests/integration/dpae-api-test.test.ts` (double envoi). Aucune migration. K-559.
+
 ## [0.538.0] — 17/12/2026 — Sécurité, lot 2 : le serveur et la mise en ligne
 
 ### Sécurité (audit cybersécurité du 17/12/2026, lot 2 ; carte de Jonas : « Les 3 lots, un par un » ; serveur lu en lecture seule le 17/12 avec son accord)

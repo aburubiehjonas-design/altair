@@ -17,6 +17,15 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.542.0",
+    date: "2026-12-17",
+    title: "Sécurité : dernières finitions",
+    highlights: [
+      { text: "Un double clic sur « Envoyer la DPAE » n'envoie plus jamais deux déclarations à l'URSSAF." },
+      { text: "Le site impose HTTPS plus fortement et indique comment signaler une faille de sécurité." },
+    ],
+  },
+  {
     version: "0.538.0",
     date: "2026-12-17",
     title: "Serveur encore mieux protégé",
