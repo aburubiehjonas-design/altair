@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LogIn, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
+import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
+import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
+import { founderSummary } from "@/lib/platform/founder-summary";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { startAssistanceAction } from "./actions";
@@ -13,9 +17,16 @@ import { PlatformTabs, dateFr, dateTimeFr, iconButton } from "./tabs";
 export const metadata: Metadata = { title: "Administration ALTAIR" };
 export const dynamic = "force-dynamic";
 
+const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "neutral"; label: string }> = {
+  ok: { tone: "success", label: "Tout va bien" },
+  attention: { tone: "warning", label: "À surveiller" },
+  panne: { tone: "danger", label: "En panne" },
+  inconnu: { tone: "neutral", label: "Non mesuré" },
+};
+
 /**
- * Espace administrateur ALTAIR : tous les clients (informations de compte seulement), accès à leur fiche et connexion
- * d'assistance. Réservé aux administrateurs de la plateforme (relu en base à chaque affichage), « introuvable » sinon.
+ * Espace administrateur ALTAIR : en tête, l'accueil du fondateur (chiffres sur ALTAIR seulement, AD-16), puis tous les
+ * clients (informations de compte seulement), accès à leur fiche et connexion d'assistance. Réservé aux administrateurs de la plateforme (relu en base à chaque affichage), « introuvable » sinon.
  */
 export default async function PlatformPage({
   searchParams,
@@ -26,18 +37,41 @@ export default async function PlatformPage({
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
-  const all = await listPlatformOrganizations(s.user.id);
+  const [all, settings, health] = await Promise.all([
+    listPlatformOrganizations(s.user.id),
+    getPlatformSettings(),
+    systemChecks(s.user.id)
+      .then(overall)
+      .catch((): CheckStatus => "inconnu"),
+  ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10).
   const orgs = q
     ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => v.toLowerCase().includes(q)))
     : all;
-  // Compteurs : vrais restaurants seulement, ni le compte de démonstration ni le compte ALTAIR (AD-10).
-  const real = all.filter((o) => o.kind === "production");
-  const stats = [
-    { label: "Clients", value: real.length },
-    { label: "Établissements", value: real.reduce((n, o) => n + o.establishments, 0) },
-    { label: "Comptes actifs", value: real.reduce((n, o) => n + o.activeMembers, 0) },
-    { label: "Suspendus", value: real.filter((o) => o.suspendedAt).length },
+  // Accueil du fondateur (AD-16) : vrais restaurants seulement, ni le compte de démonstration ni le compte ALTAIR.
+  const sum = founderSummary(all);
+  const stats: { label: string; value: ReactNode; hint?: string; href?: string }[] = [
+    {
+      label: "Restaurants inscrits",
+      value: sum.restaurants,
+      hint: [
+        `${sum.establishments} établissement${sum.establishments > 1 ? "s" : ""}`,
+        sum.suspended ? `${sum.suspended} suspendu${sum.suspended > 1 ? "s" : ""}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+    { label: "Nouveaux cette semaine", value: sum.newThisWeek },
+    {
+      label: "Santé du site",
+      value: <Badge tone={HEALTH[health].tone}>{HEALTH[health].label}</Badge>,
+      href: "/plateforme/site",
+    },
+    {
+      label: "Inscriptions",
+      value: settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>,
+      href: "/plateforme/site",
+    },
   ];
   const canAssist = (o: (typeof all)[number]) => !o.suspendedAt && !o.hasPlatformAdmin;
   const kindBadge = (o: (typeof all)[number]) =>
@@ -70,17 +104,33 @@ export default async function PlatformPage({
           <Alert tone="success" title="Client supprimé." />
         </div>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((x) => (
-          <div
-            key={x.label}
-            className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs"
-          >
-            <p className="text-xs text-muted">{x.label}</p>
-            <p className="num font-display text-2xl font-bold text-fg">{x.value}</p>
-          </div>
-        ))}
-      </div>
+      <section aria-label="ALTAIR en chiffres" className="mb-6 space-y-3" data-founder-summary>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {stats.map((x) => {
+            const body = (
+              <>
+                <p className="text-xs text-muted">{x.label}</p>
+                <div className="num font-display text-2xl font-bold text-fg">{x.value}</div>
+                {x.hint && <p className="text-xs text-muted">{x.hint}</p>}
+              </>
+            );
+            const cls = "block rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-xs";
+            return x.href ? (
+              <Link key={x.label} href={x.href} className={`${cls} hover:border-accent`}>
+                {body}
+              </Link>
+            ) : (
+              <div key={x.label} className={cls}>
+                {body}
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-sm text-muted" data-founder-modules>
+          <span className="font-medium text-fg">Modules choisis : </span>
+          {sum.modules.length ? sum.modules.map((m) => `${m.label} ${m.count}`).join(" · ") : "aucun pour l'instant"}
+        </p>
+      </section>
       <Card className="p-0 sm:p-0">
         <form method="get" className="flex items-center gap-2 border-b border-border px-4 py-3">
           <Search className="h-4 w-4 text-muted" aria-hidden />

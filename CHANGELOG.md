@@ -1,12 +1,22 @@
 # Journal des modifications
 
-## [0.532.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
+## [0.533.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
 
 ### Ajouté (Jonas, 16/12/2026 : « je souhaite avoir aussi le menu, créneaux d'arriver, TVA et le pdf »)
 - **Lecture de la fiche PDF du Club** (`src/lib/groups/club-pdf.ts`) : la fiche de chaque groupe (récupérée sur le compte du Club) est lue à partir de la position des mots (mise en page relevée le 17/12/2026 sur une fiche réelle, jamais versionnée) : nationalité, formule, menu plat par plat, prix par personne, part TTC à TVA 10 % et 20 %, enfants, divers 10 / 20 %, infos, mode de facturation, arrivées échelonnées (« GRP 1 : 20 PAX ARRIVEE 11H45 DEPART 13H15 »). Un bloc introuvable reste « Donnée manquante ».
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.532.0] — 17/12/2026 — Admin ALTAIR, lot 3 : ranger l'espace du fondateur
+
+### Modifié (audit de l'espace administrateur du 16/12/2026, lot 3, le dernier ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
+- **AD-16 Accueil du fondateur** : en tête de `/plateforme`, restaurants inscrits (avec établissements et suspendus), nouveaux cette semaine, santé du site (supervision, lien vers Site), inscriptions ouvertes ou fermées, et nombre de clients par module choisi. Des nombres seulement ; le compte de démonstration et le compte ALTAIR ne comptent pas. Règle pure `src/lib/platform/founder-summary.ts`.
+- **AD-17 Cinq onglets** : Clients · Groupes · Contenus partagés (Photothèque, Trames de contrat) · Site · Technique (Développeurs, Base de données et ses pages). Les adresses ne changent pas.
+- **AD-18 Groupe depuis la fiche client** : chaque établissement montre ses groupes (lien vers le groupe) avec une croix pour l'en retirer, et un choix « Ajouter au groupe ». Service `setEstablishmentInGroup` (même contrôle, même journal `platform.group_establishments` et même mise à jour des accès du gérant que la page du groupe). Refusé pour le compte de démonstration.
+- **AD-19 Sélecteur sous le logo** : le groupe « Clients ALTAIR » devient « Aider un restaurant » ; une recherche (sans accents ni majuscules) apparaît à partir de 6 restaurants ; le restaurant ouvert reste toujours dans la liste.
+- **AD-20 Finitions** : « Nouveautés » n'est plus coupé dans la colonne (une pastille signale une nouvelle version, le numéro est dans l'infobulle) ; la carte Établissements de la fiche compte les établissements (les sociétés sont dans « Qui appeler » depuis le lot 2). L'alerte « Nouvelle connexion » ne part déjà que pour un navigateur inconnu du compte (cookie de 400 jours) : celles vues pendant l'audit venaient des navigateurs neufs des captures, rien à changer.
+- Tests : `tests/unit/platform-lot3.test.ts`, `tests/integration/platform-groupe-fiche.test.ts`. Aucune migration. Limites : K-556.
+
 ## [0.531.0] — 17/12/2026 — Lien d'invitation d'un gérant de groupe
 
 ### Corrigé (captures de Jonas du 17/12 : lien de « Ajouter un gérant » refusé)

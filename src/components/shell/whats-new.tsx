@@ -39,20 +39,23 @@ export function WhatsNewLink({
     return () => window.removeEventListener(EVENT, sync);
   }, [version, seen]);
   return (
-    <Link href="/nouveautes" aria-current={active ? "page" : undefined} title="Nouveautés" className={className}>
+    <Link
+      href="/nouveautes"
+      aria-current={active ? "page" : undefined}
+      title={`Nouveautés · version ${version}`}
+      className={className}
+    >
       <span className={tile}>
         <Sparkles className={`h-4 w-4 shrink-0 ${active || unseen ? "text-aube" : ""}`} aria-hidden />
       </span>
       <span className="nav-label flex-1 truncate">Nouveautés</span>
-      {unseen ? (
+      {/* Une pastille seulement quand il y a du nouveau, le numéro dans l'infobulle : sinon « Nouveautés » était coupé (AD-20). */}
+      {unseen && (
         <span
-          className="nav-extra rounded-full bg-accent px-1.5 py-0.5 text-xs font-bold text-white"
-          aria-label="Nouvelle mise à jour"
-        >
-          v{version}
-        </span>
-      ) : (
-        <span className="nav-extra text-xs text-muted">v{version}</span>
+          className="nav-extra h-2 w-2 shrink-0 rounded-full bg-accent"
+          role="img"
+          aria-label={`Nouvelle mise à jour : version ${version}`}
+        />
       )}
     </Link>
   );

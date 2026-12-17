@@ -10,6 +10,7 @@ import {
   deleteEstablishmentGroup,
   removeGroupManager,
   renameEstablishmentGroup,
+  setEstablishmentInGroup,
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -126,4 +127,23 @@ export async function deleteGroupAction(_p: FormState, f: FormData): Promise<For
   }
   refresh();
   redirect("/plateforme/groupes");
+}
+
+/** Fiche d'un client (AD-18) : ajouter un établissement à un groupe, ou l'en retirer, en un geste. */
+async function establishmentGroup(f: FormData, inGroup: boolean): Promise<FormState> {
+  const a = await admin();
+  try {
+    await setEstablishmentInGroup(a.userId, str(f, "groupId"), str(f, "establishmentId"), inGroup, a.meta);
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message: inGroup ? "Ajouté au groupe." : "Retiré du groupe." };
+}
+export async function addEstablishmentToGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  return establishmentGroup(f, true);
+}
+export async function removeEstablishmentFromGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  return establishmentGroup(f, false);
 }
