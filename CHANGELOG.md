@@ -1,12 +1,18 @@
 # Journal des modifications
 
-## [0.531.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
+## [0.532.0] — 17/12/2026 — Groupes du Club : menu, tarif et TVA lus dans la fiche PDF
 
 ### Ajouté (Jonas, 16/12/2026 : « je souhaite avoir aussi le menu, créneaux d'arriver, TVA et le pdf »)
 - **Lecture de la fiche PDF du Club** (`src/lib/groups/club-pdf.ts`) : la fiche de chaque groupe (récupérée sur le compte du Club) est lue à partir de la position des mots (mise en page relevée le 17/12/2026 sur une fiche réelle, jamais versionnée) : nationalité, formule, menu plat par plat, prix par personne, part TTC à TVA 10 % et 20 %, enfants, divers 10 / 20 %, infos, mode de facturation, arrivées échelonnées (« GRP 1 : 20 PAX ARRIVEE 11H45 DEPART 13H15 »). Un bloc introuvable reste « Donnée manquante ».
 - La fiche reçue l'emporte ; sans nouvelle fiche, les champs déjà lus sont gardés (pas de faux changement). Les fiches gardées avant cette version sont lues une fois, sans historique.
 - **Fiche du groupe** : synthèse comptable recalculée (TTC à 10 %, TTC à 20 %, montant HT, total TVA), réservée à `reservations.manage` ; parts TVA suivies dans l'historique.
 - Tests : `tests/unit/groups-club-pdf.test.ts`, 3 cas de plus dans `tests/integration/group-bookings.test.ts`, fiche fictive `tests/fixtures/club-sheet.ts`.
+## [0.531.0] — 17/12/2026 — Lien d'invitation d'un gérant de groupe
+
+### Corrigé (captures de Jonas du 17/12 : lien de « Ajouter un gérant » refusé)
+- Le gérant d'un groupe d'établissements reçoit un accès Directeur dans chaque compte client du groupe ; la règle « compte déjà utilisé dans une autre organisation » refusait donc toujours son lien /bienvenue. Les accès ouverts par un groupe (`viaGroup`) ne comptent plus dans cette règle pour le lien d'invitation (`hasOwnMembershipOutside`) ; un accès propre à un autre restaurant la déclenche toujours.
+- Test : `tests/integration/establishment-groups.test.ts` (le lien du gérant est valable). Aucune migration.
+
 ## [0.530.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
 
 ### Corrigé (capture de Jonas du 17/12 : « Ce lien n'est plus valable » en ouvrant un lien /bienvenue)

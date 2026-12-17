@@ -15,6 +15,7 @@ import {
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
+import { inviteLinkStatus } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.20" };
@@ -81,6 +82,8 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     const [g] = await listEstablishmentGroups(A.userId);
     expect(g!.establishments.map((e) => e.name)).toEqual(["Lune Nice", "Soleil Paris"]);
     expect(g!.managers.map((m) => m.email)).toEqual(["gerant@exemple.test"]);
+    // Le lien du gérant marche malgré ses accès dans plusieurs comptes clients (bug du 17/12, v0.530).
+    expect(await inviteLinkStatus(r.token!)).toMatchObject({ status: "ok", info: { email: "gerant@exemple.test" } });
   });
 
   it("changer les établissements recalcule les accès ; un client retiré perd l'accès du gérant", async () => {
