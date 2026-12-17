@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.544.0] — 17/12/2026 — Pennylane dans ALTAIR, lot 2 : fournisseurs
+
+### Ajouté (Jonas, 17/12/2026 : « toutes les fonctionnalités de Pennylane sur ALTAIR » ; carte « Tous, lots 2 à 6 dans l'ordre » ; accord permanent pour le module Finance)
+- **Finance › Factures › Déposer une facture** (`/finance/factures/deposer`) : PDF ou photo (5 Mo au plus, type reconnu aux premiers octets), fournisseur Pennylane (ou nouveau fournisseur créé dans Pennylane, `POST /suppliers`), montant TTC, TVA, date, échéance, numéro. Le fichier part dans Pennylane (`POST /file_attachments`) et la facture est importée sur une ligne (`POST /supplier_invoices/import`, HT et TVA calculés au centime depuis le TTC) ; elle s'ouvre aussitôt dans ALTAIR.
+- **Une facture › Comptabilité** : catégorie Pennylane lue en direct (`GET /categories`, dépenses seulement, gardée 10 minutes) et **Ranger** (`PUT …/categories`, toute la facture) ; **Valider la comptabilité** (`PUT …/validate_accounting`) ; état Brouillon / À valider / Validée.
+- **Paiement en banque** : **Défaire** un rapprochement (`DELETE …/matched_transactions/{id}`).
+- Toujours sur un clic (droit « pennylane.write »), une seule écriture, journalisée. Tests : `tests/integration/pennylane-suppliers.test.ts`. Limites : K-562.
+
 ## [0.540.0] — 17/12/2026 — Finance : la facture comme dans Pennylane
 
 ### Ajouté (Jonas, 17/12/2026 16:49-16:51 : voir les factures, zoomer, changer, à payer, rapprocher commandes et factures dans Pennylane ; accord permanent pour le module Finance)
