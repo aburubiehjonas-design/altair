@@ -59,7 +59,7 @@ export class PennylaneError extends Error {
 
 export type Fetcher = (
   url: string,
-  init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST"; body?: string | FormData },
+  init: { headers: Record<string, string>; method?: "GET" | "PUT" | "POST" | "DELETE"; body?: string | FormData },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 export function explainStatus(status: number): string {
@@ -121,9 +121,9 @@ export async function pennylanePut(
  */
 export async function pennylaneWrite(
   token: string,
-  method: "PUT" | "POST",
+  method: "PUT" | "POST" | "DELETE",
   path: string,
-  body: Record<string, unknown> | FormData,
+  body: Record<string, unknown> | unknown[] | FormData | null,
   fetcher: Fetcher = defaultFetcher(),
 ): Promise<Record<string, unknown> | null> {
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -134,9 +134,9 @@ export async function pennylaneWrite(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(isForm || body === null ? {} : { "Content-Type": "application/json" }),
       },
-      body: isForm ? (body as FormData) : JSON.stringify(body),
+      ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
     throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
@@ -168,9 +168,10 @@ export async function pennylaneUpload(
   bytes: Uint8Array,
   filename: string,
   fetcher: Fetcher = defaultFetcher(),
+  type = "application/pdf",
 ): Promise<number> {
   const form = new FormData();
-  form.append("file", new Blob([bytes as BlobPart], { type: "application/pdf" }), filename);
+  form.append("file", new Blob([bytes as BlobPart], { type }), filename);
   form.append("filename", filename.slice(0, 255));
   const j = await pennylaneWrite(token, "POST", "/file_attachments", form, fetcher);
   const id = Number(j?.id);
@@ -580,6 +581,33 @@ function mockBody(path: string, token: string, params: Record<string, string>): 
         ],
       },
     };
+  if (path === "/suppliers")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 1, name: "Primeurs Démo" },
+          { id: 2, name: "Boucherie Démo" },
+          { id: 3, name: "Boissons Démo" },
+        ],
+      },
+    };
+  if (path === "/categories")
+    return {
+      status: 200,
+      body: {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { id: 500, label: "Non catégorisé", category_group: { id: 50 }, direction: null },
+          { id: 501, label: "Food", category_group: { id: 50 }, direction: null },
+          { id: 502, label: "Beverage", category_group: { id: 50 }, direction: null },
+          { id: 503, label: "Entretien", category_group: { id: 50 }, direction: null },
+        ],
+      },
+    };
   if (/^\/suppliers\/\d+$/.test(path)) {
     const names: Record<string, string> = { "1": "Primeurs Démo", "2": "Boucherie Démo", "3": "Boissons Démo" };
     const id = path.split("/")[2]!;
@@ -880,16 +908,37 @@ function defaultFetcher(): Fetcher {
     return async (url, init) => {
       const u = new URL(url);
       // Écritures en mode fictif : jamais de réseau, acceptées telles quelles.
-      if (init.method === "PUT" || init.method === "POST") {
+      if (init.method === "PUT" || init.method === "POST" || init.method === "DELETE") {
         const path = u.pathname;
-        const empty = /\/(payment_status|linked_purchase_requests|matched_transactions)$/.test(path);
+        const empty =
+          init.method === "DELETE" || /\/(payment_status|linked_purchase_requests|matched_transactions)$/.test(path);
+        const today = new Date().toISOString().slice(0, 10);
         const body = /\/file_attachments$/.test(path)
           ? { id: 7001, filename: "bon.pdf" }
           : /\/purchase_requests\/imports$/.test(path)
             ? { id: 8001, status: "approved", linked_invoices: [] }
-            : {};
+            : /\/supplier_invoices\/import$/.test(path)
+              ? {
+                  id: 9101,
+                  invoice_number: "DEPOT-1",
+                  label: "Facture déposée depuis ALTAIR",
+                  date: today,
+                  deadline: today,
+                  currency: "EUR",
+                  amount: "120.00",
+                  currency_amount_before_tax: "100.00",
+                  payment_status: "to_be_paid",
+                  remaining_amount_with_tax: "120.00",
+                  accounting_status: "draft",
+                  supplier: { id: 1 },
+                }
+              : /\/suppliers$/.test(path)
+                ? { id: 601, name: "Nouveau fournisseur" }
+                : /\/categories$/.test(path)
+                  ? []
+                  : {};
         return {
-          status: empty ? 204 : /\/(file_attachments|imports)$/.test(path) ? 201 : 200,
+          status: empty ? 204 : /\/(file_attachments|imports|import|suppliers)$/.test(path) ? 201 : 200,
           headers: { get: () => null },
           text: async () => (empty ? "" : JSON.stringify(body)),
         };
