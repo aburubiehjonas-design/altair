@@ -289,7 +289,7 @@ export function TabBar({
 }
 
 /** Libellés courts de la barre Marketing (UX-02) : un mot lisible sous l'icône, même à 360 px. */
-const SHORT_LABELS: Record<string, string> = { "Réservations Google": "Résas", "Calendrier marketing": "Calendrier" };
+const SHORT_LABELS: Record<string, string> = { "Réservations Google": "Résas" };
 
 const MODULE_LABELS: Record<string, string> = {
   "/achats/catalogue": "Commande",

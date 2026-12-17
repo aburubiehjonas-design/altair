@@ -503,7 +503,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/whatsapp",
     specSection: 24,
     summary:
-      "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, événement du calendrier marketing, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
+      "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
   },
   {
     slug: "mes-fichiers",

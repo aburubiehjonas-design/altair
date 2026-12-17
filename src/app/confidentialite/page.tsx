@@ -54,12 +54,16 @@ export default function PrivacyPage() {
             (contrat de travail, obligations légales).
           </li>
           <li>
-            <strong>Clients du restaurant</strong>, si le restaurant les saisit : avis, coordonnées, consentements.
+            <strong>Clients du restaurant</strong>, si le restaurant les saisit ou s&apos;ils réservent en ligne :
+            coordonnées, réservations, accords pour la newsletter, les SMS ou WhatsApp, allergies signalées (donnée de
+            santé, utilisée seulement pour le service), avis. Le restaurant en est responsable ; ALTAIR les traite pour son
+            compte (voir le contrat de sous-traitance).
           </li>
         </ul>
         <p>
-          Aucune publicité, aucune revente, aucune reconnaissance faciale. Un seul cookie, nécessaire à la connexion ;
-          aucun cookie de mesure d&apos;audience.
+          Aucune publicité, aucune revente, aucune reconnaissance faciale. Seulement des cookies nécessaires au
+          fonctionnement (connexion, appareil ou tablette reconnus, établissement choisi) ; aucun cookie de mesure
+          d&apos;audience ni de publicité.
         </p>
       </section>
       <section>

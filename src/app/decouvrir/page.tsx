@@ -17,13 +17,13 @@ import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter, EcosystemOrbit, FaqList, StackCompare, ZeroForever } from "@/components/site/scenes";
-import { APPS, COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
+import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
   title: { absolute: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, pointeuse, achats" },
   description:
-    "ALTAIR est un logiciel de gestion de restaurant gratuit, à vie : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et affichage, sur ordinateur, tablette et téléphone.",
+    "ALTAIR est un logiciel de gestion de restaurant gratuit, à vie : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
   alternates: { canonical: "/" },
 };
 
@@ -212,22 +212,6 @@ export default async function SiteHome() {
           title="Une icône par métier, sur chaque écran."
           lead="Chaque module s'installe comme une application sur le téléphone ou la tablette. La tablette de la cuisine s'ouvre sur l'HACCP, celle de l'entrée sur la pointeuse."
         />
-        <ul className="mx-auto mt-14 grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {APPS.map((a, i) => (
-            <li key={a.name} className="st-card st-tilt p-5 text-center" data-reveal="scale" style={delay(i * 90)}>
-              <Img
-                src={a.icon}
-                alt=""
-                width={76}
-                height={76}
-                loading="lazy"
-                className="mx-auto h-[76px] w-[76px] rounded-panel shadow-pop"
-              />
-              <p className="mt-4 font-display text-base font-bold">{a.name}</p>
-              <p className="mt-1 text-meta leading-snug text-muted">{a.text}</p>
-            </li>
-          ))}
-        </ul>
         <p className="mt-6 text-center text-sm text-muted">Incluses pour tous les membres.</p>
         <StoreAppsPanel />
       </section>

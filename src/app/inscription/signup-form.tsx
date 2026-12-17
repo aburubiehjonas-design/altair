@@ -190,7 +190,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
           {field("companyName", "Raison sociale", 120, {
             required: true,
             autoComplete: "organization",
-            placeholder: "Ex. SAS Le Bon Coin",
+            placeholder: "Ex. SAS Les Tilleuls",
           })}
           {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
           {field("vatNumber", "N° TVA intracommunautaire", 20, { placeholder: "FR…" })}
@@ -219,7 +219,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         {legend(3, "Le restaurant")}
         {field("establishmentName", "Nom du restaurant (enseigne)", 120, {
           required: true,
-          placeholder: "Ex. Le Bon Coin",
+          placeholder: "Ex. Les Tilleuls",
         })}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           {field("addressLine", "Adresse", 200, { autoComplete: "address-line1" })}
@@ -261,12 +261,12 @@ export function SignupForm({ stamp }: { stamp: string }) {
       </fieldset>
 
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="acceptTerms" required className="mt-1 accent-[var(--accent)]" />
+        <input type="checkbox" name="acceptTerms" required className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" />
         <span>
           J&apos;accepte les{" "}
           <Link href="/cgu" target="_blank" className="text-accent hover:underline">
             conditions générales d&apos;utilisation
-          </Link>{" "}
+          </Link>
           , la{" "}
           <Link href="/confidentialite" target="_blank" className="text-accent hover:underline">
             politique de confidentialité

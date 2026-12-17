@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MODULES } from "@/lib/site/catalog";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { ALL_SITE_PATHS, GUIDE_LINKS } from "@/lib/site/nav";
@@ -36,7 +36,10 @@ describe("site public : référencement", () => {
   });
 
   it("robots ouvre le site public et llms.txt, ferme l'application", () => {
+    // SITE-14 : adresse publique forcée (un poste de développement a souvent APP_URL=http://localhost:3000).
+    vi.stubEnv("APP_URL", "https://altair.paris");
     const r = robots();
+    vi.unstubAllEnvs();
     expect(ROBOTS_ALLOW).toContain("/llms.txt");
     expect(ROBOTS_ALLOW).toContain("/decouvrir");
     expect(JSON.stringify(r.rules)).toContain('"disallow":["/"]');

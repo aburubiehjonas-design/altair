@@ -437,8 +437,7 @@ export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slu
 export const COMING_SOON: { name: string; text: string }[] = [
   { name: "Finance", text: "Résultat, bénéfice du jour, budget et prévisions, reliés à votre comptabilité." },
   { name: "Pilotage", text: "Tableau de bord, alertes et rapports, avec la vue consolidée d'un groupe." },
-  { name: "Réservations", text: "Agenda, plan de salle et réservation en ligne." },
-  { name: "Clientèle", text: "Fichier clients, devis et événements." },
+  { name: "Réservations", text: "Agenda et plan de salle (la réservation en ligne est déjà dans Marketing)." },
   { name: "Service du jour", text: "Le déroulé du service, sans papier." },
   { name: "Maintenance", text: "Équipements, pannes et interventions." },
   { name: "Documents", text: "Le coffre des documents de l'entreprise." },
@@ -446,25 +445,24 @@ export const COMING_SOON: { name: string; text: string }[] = [
   { name: "Caisse et comptabilité", text: "Les liaisons avec votre caisse et votre logiciel comptable." },
 ];
 
-/** Applications installables sur téléphone et tablette (une icône par module, v0.224). */
+/**
+ * Applications installables (SITE-06) : les mêmes 5 que sur l'App Store et Google Play (`STORE_APPS`), dans le même ordre,
+ * pour qu'il n'y ait qu'une seule liste sur le site.
+ */
 export const APPS: { name: string; text: string; icon: string }[] = [
   {
     name: "HACCP",
     text: "Les relevés du jour, sur la tablette de la cuisine ou au téléphone.",
-    icon: "/brand/apps/haccp-icon-192.png",
+    icon: "/brand/apps/store/haccp-144.webp",
   },
-  { name: "Achats", text: "Commander, réceptionner et compter l'inventaire.", icon: "/brand/apps/achats-icon-192.png" },
   {
     name: "Planning",
-    text: "La semaine de l'équipe, pour les responsables.",
-    icon: "/brand/apps/planning-icon-192.png",
+    text: "La semaine de l'équipe pour les responsables, et son planning pour chaque salarié.",
+    icon: "/brand/apps/store/planning-144.webp",
   },
-  { name: "Pointeuse", text: "La borne de pointage de l'établissement.", icon: "/brand/apps/pointeuse-icon-192.png" },
-  {
-    name: "Mon planning",
-    text: "Pour chaque salarié : son planning, et seulement le sien.",
-    icon: "/brand/apps/mon-planning-icon-192.png",
-  },
+  { name: "Marketing", text: "Avis Google, Instagram, Facebook et Mes fichiers.", icon: "/brand/apps/store/marketing-144.webp" },
+  { name: "Pointeuse", text: "La borne de pointage de l'établissement.", icon: "/brand/apps/store/pointeuse-144.webp" },
+  { name: "Commande", text: "Commander, réceptionner et compter l'inventaire.", icon: "/brand/apps/store/commande-144.webp" },
 ];
 
 export type RoleGroup = "Direction" | "Salle et cuisine" | "Gestion" | "Groupe";
@@ -490,7 +488,7 @@ export const ROLES: SiteRole[] = [
       },
       { module: "haccp", text: "Vous voyez d'un coup d'œil si les relevés du jour sont faits." },
       { module: "achats", text: "Vous validez les commandes et gardez une trace de chaque livraison." },
-      { module: "marketing", text: "Vous sortez l'affiche du prochain événement et répondez à vos avis." },
+      { module: "marketing", text: "Vous répondez à vos avis Google et retrouvez vos menus dans Mes fichiers." },
     ],
   },
   {
@@ -534,7 +532,7 @@ export const ROLES: SiteRole[] = [
     day: [
       { module: "rh-planning", text: "Vous dupliquez la semaine type, ajustez et publiez." },
       { module: "rh-planning", text: "L'émargement vous montre les retards et les écarts." },
-      { module: "marketing", text: "Vous préparez l'affichage de la vitrine et des tables." },
+      { module: "marketing", text: "Vous programmez la publication de la semaine à partir d'une photo." },
     ],
   },
   {
@@ -674,7 +672,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques) et Marketing (affichage, carte, avis Google), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques) et Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",

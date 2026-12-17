@@ -23,6 +23,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
         { href: "/mentions-legales", label: "Mentions légales" },
         { href: "/cgu", label: "Conditions d'utilisation" },
         { href: "/confidentialite", label: "Confidentialité" },
+        { href: "/sous-traitance", label: "Sous-traitance des données" },
       ],
     },
   ];
