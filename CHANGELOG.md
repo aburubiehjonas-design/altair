@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## [0.520.0] — 17/12/2026 — « Tout le HACCP » clair et visuel
+
+### Modifié (demande de Jonas, 16/12/2026 : « un beau visuel clair et net, pour bien se situer »)
+- **`/haccp/registres` refaite en cartes** : une icône par page, la phrase d'explication visible (avant : au survol seulement), trois parties de couleur douce (Registres vert HACCP, Dossier de contrôle bleu, Réglages gris) avec leur rôle en une ligne, 1 colonne au téléphone, 2 sur tablette, 3 à l'ordinateur.
+- **Recherche dans la page** : sans accents, par nom, phrase ou mot du métier (`keywords` dans `src/lib/haccp/sections.ts` : « friteuse » → Huiles, « inspecteur » → Dossier PDF et Accès contrôleur) ; Entrée ouvre la première page trouvée, Échap efface.
+- **Vues** : Tout, Registres, Dossier, Réglages et « À reprendre » (seulement s'il y a quelque chose), gardées sur l'appareil.
+- **Pastilles d'état** tirées de la visite blanche (30 jours, mêmes règles, rien de recalculé : `src/lib/haccp/hub.ts`) : Urgent, À reprendre, Conseil, À jour seulement pour un registre réellement vérifié ; niveau estimé sur « Visite blanche ». La page s'affiche tout de suite, les pastilles arrivent juste après (Suspense).
+- **« Dernière ouverte »** : la dernière page ouverte depuis cette page est entourée, pour se resituer en revenant.
+- Aucune migration, aucun composant partagé modifié. Tests : `tests/unit/haccp-hub.test.ts`.
+
 ## [0.519.0] — 16/12/2026 — Marketing › Groupes : les groupes du Club des restaurants
 
 ### Ajouté (Jonas, 15/12/2026 : « que ça transmette la même chose chez moi », sans e-mail, sans changement pour le Club ; carte : « Lire ton compte du Club (auto) »)
