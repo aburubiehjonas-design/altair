@@ -4,7 +4,7 @@
 
 - [x] Admin ALTAIR lot 1 (audit du 16/12) : surveillance des restaurants retirée (AD-01 à AD-06), équipe par pôle retirée (AD-07), cube limité à l'activité (AD-08) (v0.525, migration 0247).
 - [x] Admin ALTAIR lot 2 « Aider vite » (AD-09 à AD-15) (v0.528).
-- [x] Admin ALTAIR lot 3 « Ranger » (AD-16 à AD-20) (v0.531).
+- [x] Admin ALTAIR lot 3 « Ranger » (AD-16 à AD-20) (v0.532).
 - [x] Marketing : Ma carte, Affichage, Calendrier et Canva retirés ; « Mes fichiers » pour ranger et réimprimer menus et affiches (v0.523). Ne jamais les réintroduire.
 - [x] Audit Réglages lot 1 : périmètre des sociétés, tablette, rôles au téléphone, barre du bas, droits et notifications des modules ouverts (v0.522).
 - [x] Audit Réglages lot 2 : menu Réglages en 6 entrées, Réglages des modules, pages courtes, un écran d'accès, fiche en onglets (v0.526).

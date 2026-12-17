@@ -1,7 +1,7 @@
 type SwitchOption = { id: string; label: string; disabled?: boolean };
 export type SwitchGroup = { label: string | null; options: SwitchOption[] };
 
-/** Groupe du sélecteur qui liste les restaurants clients pour l'équipe ALTAIR (audit admin lot 3, v0.531). */
+/** Groupe du sélecteur qui liste les restaurants clients pour l'équipe ALTAIR (audit admin lot 3, v0.532). */
 export const HELP_GROUP = "Aider un restaurant";
 /** Au-delà de ce nombre de restaurants clients, une recherche apparaît au-dessus du sélecteur. */
 export const SEARCH_FROM = 6;

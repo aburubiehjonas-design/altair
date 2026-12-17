@@ -45,7 +45,7 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
 ];
 
 /**
- * Onglets de l'espace administrateur ALTAIR, réservé au fondateur (audit admin lot 3, v0.531) : cinq onglets Clients · Groupes
+ * Onglets de l'espace administrateur ALTAIR, réservé au fondateur (audit admin lot 3, v0.532) : cinq onglets Clients · Groupes
  * · Contenus partagés · Site · Technique (Développeurs et Base de données), puis les pages de l'onglet ouvert. Plus aucune vue du quotidien des restaurants
  * (HACCP, RH, Achats, Marketing de tous les clients, retirées) : pour aider un restaurant, « Se connecter » sur sa fiche.
  */

@@ -15,7 +15,7 @@ export default function WelcomePage() {
         <div className="mb-8 flex flex-col items-center text-center">
           <AltairMark className="h-16 w-16" />
           <h1 className="mt-4 text-xl font-semibold tracking-[0.4em] text-fg">ALTAIR</h1>
-          <p className="mt-2 text-sm text-muted">Votre espace salarié : planning, documents, messages.</p>
+          <p className="mt-2 text-sm text-muted">Votre espace salarié : planning et documents.</p>
         </div>
         <div className="rounded-[var(--radius-card)] border border-border bg-surface/80 p-6 shadow-card backdrop-blur">
           <WelcomeForm />

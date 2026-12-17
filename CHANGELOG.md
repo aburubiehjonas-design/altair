@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.531.0] — 17/12/2026 — Admin ALTAIR, lot 3 : ranger l'espace du fondateur
+## [0.532.0] — 17/12/2026 — Admin ALTAIR, lot 3 : ranger l'espace du fondateur
 
 ### Modifié (audit de l'espace administrateur du 16/12/2026, lot 3, le dernier ; carte de Jonas du 17/12 : « Les 3 lots, un par un »)
 - **AD-16 Accueil du fondateur** : en tête de `/plateforme`, restaurants inscrits (avec établissements et suspendus), nouveaux cette semaine, santé du site (supervision, lien vers Site), inscriptions ouvertes ou fermées, et nombre de clients par module choisi. Des nombres seulement ; le compte de démonstration et le compte ALTAIR ne comptent pas. Règle pure `src/lib/platform/founder-summary.ts`.
@@ -9,6 +9,21 @@
 - **AD-19 Sélecteur sous le logo** : le groupe « Clients ALTAIR » devient « Aider un restaurant » ; une recherche (sans accents ni majuscules) apparaît à partir de 6 restaurants ; le restaurant ouvert reste toujours dans la liste.
 - **AD-20 Finitions** : « Nouveautés » n'est plus coupé dans la colonne (une pastille signale une nouvelle version, le numéro est dans l'infobulle) ; la carte Établissements de la fiche compte les établissements (les sociétés sont dans « Qui appeler » depuis le lot 2). L'alerte « Nouvelle connexion » ne part déjà que pour un navigateur inconnu du compte (cookie de 400 jours) : celles vues pendant l'audit venaient des navigateurs neufs des captures, rien à changer.
 - Tests : `tests/unit/platform-lot3.test.ts`, `tests/integration/platform-groupe-fiche.test.ts`. Aucune migration. Limites : K-556.
+
+## [0.531.0] — 17/12/2026 — Lien d'invitation d'un gérant de groupe
+
+### Corrigé (captures de Jonas du 17/12 : lien de « Ajouter un gérant » refusé)
+- Le gérant d'un groupe d'établissements reçoit un accès Directeur dans chaque compte client du groupe ; la règle « compte déjà utilisé dans une autre organisation » refusait donc toujours son lien /bienvenue. Les accès ouverts par un groupe (`viaGroup`) ne comptent plus dans cette règle pour le lien d'invitation (`hasOwnMembershipOutside`) ; un accès propre à un autre restaurant la déclenche toujours.
+- Test : `tests/integration/establishment-groups.test.ts` (le lien du gérant est valable). Aucune migration.
+
+## [0.530.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
+
+### Corrigé (capture de Jonas du 17/12 : « Ce lien n'est plus valable » en ouvrant un lien /bienvenue)
+- **Lien remplacé** : renvoyer l'accès ou changer les modules d'un salarié pas encore connecté créait un nouveau lien et annulait le précédent ; le premier e-mail reçu menait à « Ce lien n'est plus valable ». Un lien remplacé reste utilisable (jusqu'à son expiration, 7 jours) tant qu'un lien plus récent du même compte et de la même organisation est encore ouvert. Retirer l'accès, fixer le mot de passe à la place du salarié ou la première connexion ferment tous les liens.
+- **Un seul mot de passe** : choisir son mot de passe consomme d'un coup tous les liens d'invitation du compte dans l'organisation, sous verrou du compte (deux liens ouverts en même temps ne fixent pas deux mots de passe).
+- **Plus d'impasse** : `inviteLinkStatus` dit `ok`, `active`, `expired` ou `invalid`. Accès déjà créé → page de connexion avec « Votre accès est déjà créé » (`/login?acces=actif`) ; lien expiré, annulé, incomplet ou inconnu → explication + « Se connecter » + « Mot de passe oublié ».
+- **Messagerie retirée (05/12)** : « messages » enlevé du sous-titre de /bienvenue (« planning et documents ») et de l'e-mail d'invitation.
+- Tests : `tests/integration/employee-space.test.ts` (lien remplacé encore bon, tous les liens fermés après le mot de passe, retrait d'accès). Aucune migration.
 
 ## [0.528.0] — 17/12/2026 — Admin ALTAIR, lot 2 : aider un restaurant vite
 

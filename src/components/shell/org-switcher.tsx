@@ -4,7 +4,7 @@ import { filterSwitchGroups, HELP_GROUP, SEARCH_FROM, type SwitchGroup } from ".
 
 /**
  * Sélecteur de restaurant sous le logo : le choix suffit, il s'applique aussitôt. Équipe ALTAIR (v0.307) : un groupe « Aider un restaurant » liste les restaurants de la plateforme, avec une recherche quand ils sont
- * nombreux (audit admin lot 3, v0.531).
+ * nombreux (audit admin lot 3, v0.532).
  */
 export function OrgSwitcher({
   action,

@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.531.0",
+    version: "0.532.0",
     date: "2026-12-17",
     title: "Admin ALTAIR : un espace rangé pour le fondateur",
     highlights: [
@@ -31,6 +31,32 @@ export const RELEASES = [
       },
       {
         text: "Le sélecteur sous le logo s'appelle « Aider un restaurant », avec une recherche quand la liste est longue.",
+      },
+    ],
+  },
+  {
+    version: "0.531.0",
+    date: "2026-12-17",
+    title: "Le lien d'un gérant de groupe marche",
+    highlights: [
+      {
+        text: "Le gérant ajouté à un groupe d'établissements (Admin ALTAIR › Groupes) peut enfin choisir son mot de passe avec son lien : il n'a plus « Ce lien n'est plus valable ».",
+      },
+    ],
+  },
+  {
+    version: "0.530.0",
+    date: "2026-12-17",
+    title: "Le lien de l'espace salarié marche à tous les coups",
+    highlights: [
+      {
+        text: "Si vous renvoyez l'accès ou changez les modules d'un salarié avant qu'il ait cliqué, son premier e-mail reste bon : il n'a plus « Ce lien n'est plus valable ».",
+      },
+      {
+        text: "Un salarié qui a déjà créé son mot de passe et rouvre l'e-mail arrive sur la page de connexion, avec un message clair.",
+      },
+      {
+        text: "Lien expiré ou incomplet : la page explique pourquoi et propose « Se connecter » et « Mot de passe oublié », plus d'impasse.",
       },
     ],
   },
