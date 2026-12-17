@@ -112,7 +112,7 @@ describe("Accès salarié", () => {
     const r = await grantEmployeeAccess(A.ctx, cook);
     expect(r.token).toMatch(/^[\w-]{40,}$/);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local", organization: "Espace" });
-    // Un nouveau lien (accès renvoyé, modules changés) ne casse pas le premier e-mail tant que le compte n'est pas créé (v0.529).
+    // Un nouveau lien (accès renvoyé, modules changés) ne casse pas le premier e-mail tant que le compte n'est pas créé (v0.530).
     const r2 = await grantEmployeeAccess(A.ctx, cook);
     expect(await inviteInfo(r.token!)).toMatchObject({ email: "ines@test.local" });
     expect(await inviteLinkStatus("jeton-inconnu")).toEqual({ status: "invalid" });

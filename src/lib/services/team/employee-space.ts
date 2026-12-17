@@ -1606,7 +1606,7 @@ export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: strin
 type InviteRow = typeof schema.accountInvites.$inferSelect;
 
 /**
- * Lien d'invitation encore utilisable (v0.529) : non expiré, et soit jamais utilisé, soit seulement remplacé par un lien
+ * Lien d'invitation encore utilisable (v0.530) : non expiré, et soit jamais utilisé, soit seulement remplacé par un lien
  * plus récent encore ouvert pour le même compte et la même organisation (accès renvoyé ou modules changés avant le premier
  * clic). Le salarié qui ouvre le premier e-mail reçu n'arrive plus sur une impasse. Un lien annulé par un retrait d'accès,
  * un mot de passe fixé par le responsable ou une première connexion reste refusé : aucun lien ouvert ne subsiste alors.
@@ -1694,7 +1694,7 @@ export async function inviteInfo(token: string, dbx: DB = defaultDb) {
 }
 
 /**
- * État d'un lien /bienvenue, pour ne jamais laisser une impasse (v0.529) : `ok` (choisir son mot de passe), `active`
+ * État d'un lien /bienvenue, pour ne jamais laisser une impasse (v0.530) : `ok` (choisir son mot de passe), `active`
  * (le compte est déjà créé : direction la page de connexion), `expired` (lien périmé ou annulé), `invalid` (lien inconnu).
  */
 export async function inviteLinkStatus(

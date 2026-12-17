@@ -8,7 +8,7 @@ import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 
 type LinkStatus = Awaited<ReturnType<typeof inviteInfoAction>>;
 
-/** Lien inutilisable : jamais d'impasse, toujours un chemin vers la connexion (v0.529). */
+/** Lien inutilisable : jamais d'impasse, toujours un chemin vers la connexion (v0.530). */
 function DeadLink({ status }: { status: "expired" | "invalid" | "missing" }) {
   return (
     <div className="space-y-4">

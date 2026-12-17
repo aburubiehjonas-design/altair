@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.529.0",
+    version: "0.530.0",
     date: "2026-12-17",
     title: "Le lien de l'espace salarié marche à tous les coups",
     highlights: [

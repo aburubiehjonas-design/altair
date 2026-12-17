@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.529.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
+## [0.530.0] — 17/12/2026 — Lien d'accès à l'espace salarié sans impasse
 
 ### Corrigé (capture de Jonas du 17/12 : « Ce lien n'est plus valable » en ouvrant un lien /bienvenue)
 - **Lien remplacé** : renvoyer l'accès ou changer les modules d'un salarié pas encore connecté créait un nouveau lien et annulait le précédent ; le premier e-mail reçu menait à « Ce lien n'est plus valable ». Un lien remplacé reste utilisable (jusqu'à son expiration, 7 jours) tant qu'un lien plus récent du même compte et de la même organisation est encore ouvert. Retirer l'accès, fixer le mot de passe à la place du salarié ou la première connexion ferment tous les liens.
